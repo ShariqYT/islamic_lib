@@ -2,6 +2,7 @@ import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { LoginForm } from "@/app/login/login-form";
 import { auth } from "@/auth";
 import { hasAdminAccess } from "@/lib/auth/permissions";
@@ -15,6 +16,8 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false, fo
 type LoginPageProps = { searchParams: Promise<{ callbackUrl?: string | string[]; error?: string | string[] }> };
 
 async function LoginContent({ searchParams }: LoginPageProps) {
+  // Auth.js creates a CSRF token when it reads the session, so render this page per request.
+  await connection();
   const query = await searchParams;
   const session = await auth();
   const fallbackPath = session?.user?.role && hasAdminAccess(session.user.role) ? "/admin" : "/library";
