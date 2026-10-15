@@ -2,15 +2,22 @@
 
 import { signOut } from "next-auth/react";
 import { useState } from "react";
+import { LoaderCircle, LogOut, MonitorSmartphone } from "lucide-react";
+import { confirmAction } from "@/app/ui/confirm-dialog";
+import { showToast } from "@/app/ui/toast-viewport";
 
 export function SessionRevocation() {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
 
   async function revoke() {
-    if (!window.confirm("Sign out of NasheedLibrary on every device, including this one?")) return;
+    const confirmed = await confirmAction({
+      title: "Sign out everywhere?",
+      description: "This revokes every active NasheedLibrary session, including this device. You’ll need to sign in again.",
+      confirmLabel: "Sign out everywhere",
+      tone: "warning",
+    });
+    if (!confirmed) return;
     setPending(true);
-    setError("");
     try {
       const response = await fetch("/api/account/sessions/revoke", {
         method: "POST",
@@ -19,18 +26,24 @@ export function SessionRevocation() {
       });
       const result: { error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not revoke your sessions.");
+      showToast("All sessions revoked", "success", { description: "Signing you out on this device…" });
       await signOut({ redirectTo: "/login" });
     } catch (revokeError) {
-      setError(revokeError instanceof Error ? revokeError.message : "Could not revoke your sessions.");
+      showToast(revokeError instanceof Error ? revokeError.message : "Could not revoke your sessions.", "error");
       setPending(false);
     }
   }
 
   return (
-    <div className="session-revoke-area">
-      <div><h3>Sign out everywhere</h3><p>This revokes all active sessions, including this device. You’ll need to sign in again.</p></div>
-      {error && <p className="form-message form-error" role="alert">{error}</p>}
-      <button className="button button-outline" type="button" disabled={pending} onClick={() => void revoke()}>{pending ? "Signing out…" : "Revoke all sessions"}</button>
+    <div className="settings-row">
+      <span className="settings-row-icon" aria-hidden="true"><MonitorSmartphone size={19} /></span>
+      <div className="settings-row-copy">
+        <strong>Sign out everywhere</strong>
+        <span>Revokes all active sessions on every device, including this one.</span>
+      </div>
+      <button className="ui-btn ui-btn-secondary" type="button" disabled={pending} onClick={() => void revoke()}>
+        {pending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <LogOut size={15} aria-hidden="true" />} {pending ? "Signing out…" : "Revoke sessions"}
+      </button>
     </div>
   );
 }

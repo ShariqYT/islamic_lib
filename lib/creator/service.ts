@@ -9,6 +9,8 @@ import { ListeningHistoryModel } from "@/models/listening-history";
 import { SubmissionModel } from "@/models/submission";
 import { TrackModel } from "@/models/track";
 import { UserModel } from "@/models/user";
+import { ArtistModel } from "@/models/artist";
+import { escapeRegex } from "@/lib/validation/catalog";
 import type { CreatorProfileInput } from "@/lib/validation/creator";
 
 export class CreatorResourceError extends Error {
@@ -106,16 +108,36 @@ export async function saveOwnCreatorProfile(userId: string, input: CreatorProfil
   return savedProfile.id;
 }
 
-export async function listPublicCreatorProfiles(page = 1, limit = 24) {
+export type PublicCreatorSort = "name" | "recent" | "releases";
+
+export async function listPublicCreatorProfiles(page = 1, limit = 24, options: { query?: string; sort?: PublicCreatorSort } = {}) {
   await connectToDatabase();
   const safePage = Math.max(1, Math.min(10_000, page));
   const safeLimit = Math.max(1, Math.min(50, limit));
+  const query = options.query?.trim().slice(0, 120);
+  const sort: Record<string, 1 | -1> = options.sort === "recent"
+    ? { verifiedAt: -1, _id: -1 }
+    : options.sort === "releases"
+      ? { releaseCount: -1, displayName: 1, _id: 1 }
+      : { displayName: 1, _id: 1 };
   const [result] = await CreatorProfileModel.aggregate([
-    { $match: { status: "VERIFIED" } },
+    { $match: { status: "VERIFIED", ...(query ? { displayName: new RegExp(escapeRegex(query), "i") } : {}) } },
     { $lookup: { from: UserModel.collection.name, localField: "user", foreignField: "_id", as: "account" } },
     { $unwind: "$account" },
     { $match: { "account.status": "ACTIVE" } },
-    { $sort: { displayName: 1, _id: 1 } },
+    { $lookup: {
+      from: TrackModel.collection.name,
+      let: { owner: "$account._id" },
+      pipeline: [
+        { $match: { $expr: { $and: [{ $eq: ["$rightsDeclaredBy", "$$owner"] }, { $eq: ["$status", "PUBLISHED"] }] } } },
+        { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+        { $match: { "artist.status": "PUBLISHED" } },
+        { $project: { _id: 0, language: 1 } },
+      ],
+      as: "publishedTracks",
+    } },
+    { $addFields: { releaseCount: { $size: "$publishedTracks" }, languages: { $setUnion: ["$publishedTracks.language", []] } } },
+    { $sort: sort },
     { $facet: {
       items: [
         { $skip: (safePage - 1) * safeLimit },
@@ -126,13 +148,22 @@ export async function listPublicCreatorProfiles(page = 1, limit = 24) {
           displayName: 1,
           biography: 1,
           verifiedAt: 1,
+          releaseCount: 1,
+          languages: 1,
+          hasLinks: { $or: [{ $gt: [{ $strLenCP: { $ifNull: ["$websiteUrl", ""] } }, 0] }, { $gt: [{ $size: { $ifNull: ["$socialLinks", []] } }, 0] }] },
         } },
       ],
       total: [{ $count: "value" }],
     } },
   ]);
   const total = Number(result?.total?.[0]?.value ?? 0);
-  return { items: (result?.items ?? []) as Array<{ id: string; displayName: string; biography?: string; verifiedAt?: Date | null }>, page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) };
+  return {
+    items: (result?.items ?? []) as Array<{ id: string; displayName: string; biography?: string; verifiedAt?: Date | null; releaseCount: number; languages: string[]; hasLinks: boolean }>,
+    page: safePage,
+    limit: safeLimit,
+    total,
+    pages: Math.ceil(total / safeLimit),
+  };
 }
 
 export async function getPublicCreatorById(profileId: string) {

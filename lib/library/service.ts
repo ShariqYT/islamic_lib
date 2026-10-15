@@ -61,6 +61,8 @@ export async function listFavoriteTracks(userId: string, page: number, limit: nu
                 durationSeconds: "$track.durationSeconds",
                 offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
                 releaseDate: "$track.releaseDate",
+                artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+                album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
               },
             },
           },

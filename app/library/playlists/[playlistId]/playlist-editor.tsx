@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ArrowDown, ArrowUp, Trash2, X } from "lucide-react";
 import { TrackActions } from "@/app/explore/track-actions";
+import { confirmAction } from "@/app/ui/confirm-dialog";
+import { SelectField } from "@/app/ui/select";
+import { showToast } from "@/app/ui/toast-viewport";
 import type { PlayerTrack } from "@/lib/player/types";
 
 type PlaylistTrack = { track: PlayerTrack; position: number; addedAt?: string };
@@ -90,14 +94,21 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
   }
 
   async function deletePlaylist() {
-    if (!window.confirm(`Delete “${title}”? This removes the playlist and its order.`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete “${title}”?`,
+      description: "This permanently removes the playlist and its track order. The recordings stay in the catalog.",
+      confirmLabel: "Delete playlist",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setPending(true);
     setError("");
     try {
       const response = await fetch(`/api/library/playlists/${initialPlaylist.id}`, { method: "DELETE" });
       const result: { error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not delete this playlist.");
-      router.push("/library");
+      showToast("Playlist deleted", "success", { description: title });
+      router.push("/library/playlists");
       router.refresh();
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Could not delete this playlist.");
@@ -115,11 +126,13 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
       <form className="playlist-edit-form" onSubmit={saveDetails}>
         <label>Playlist name<input value={title} onChange={(event) => setTitle(event.currentTarget.value)} maxLength={120} required /></label>
         <label>Description<textarea value={description} onChange={(event) => setDescription(event.currentTarget.value)} maxLength={2_000} rows={3} /></label>
-        <label>Visibility<select value={visibility} onChange={(event) => setVisibility(event.currentTarget.value as Playlist["visibility"])}>
-          <option value="PRIVATE">Private</option><option value="UNLISTED">Unlisted</option><option value="PUBLIC">Public</option>
-        </select></label>
+        <label>Visibility<SelectField value={visibility} onValueChange={(value) => setVisibility(value as Playlist["visibility"])} options={[
+          { value: "PRIVATE", label: "Private", description: "Only you can see it" },
+          { value: "UNLISTED", label: "Unlisted", description: "Anyone with the link" },
+          { value: "PUBLIC", label: "Public", description: "Listed in public playlists" },
+        ]} /></label>
         <div className="playlist-edit-actions"><button className="button button-dark" type="submit" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
-          <button className="button button-outline playlist-delete-button" type="button" disabled={pending} onClick={() => void deletePlaylist()}>Delete playlist</button>
+          <button className="ui-btn ui-btn-danger-soft playlist-delete-button" type="button" disabled={pending} onClick={() => void deletePlaylist()}><Trash2 size={15} aria-hidden="true" /> Delete playlist</button>
         </div>
       </form>
       {message && <p className="form-message form-success" role="status">{message}</p>}
@@ -131,9 +144,9 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
             <span className="catalog-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
             <div className="playlist-editor-track-copy"><Link href={`/tracks/${track.slug}`}>{track.title}</Link><span><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language}</span></div>
             <div className="playlist-track-controls">
-              <button type="button" aria-label={`Move ${track.title} up`} disabled={pending || index === 0} onClick={() => void reorder(index, index - 1)}>↑</button>
-              <button type="button" aria-label={`Move ${track.title} down`} disabled={pending || index === tracks.length - 1} onClick={() => void reorder(index, index + 1)}>↓</button>
-              <button type="button" disabled={pending} onClick={() => void removeTrack(track.id)}>Remove</button>
+              <button className="ui-icon-btn" type="button" aria-label={`Move ${track.title} up`} disabled={pending || index === 0} onClick={() => void reorder(index, index - 1)}><ArrowUp size={15} aria-hidden="true" /></button>
+              <button className="ui-icon-btn" type="button" aria-label={`Move ${track.title} down`} disabled={pending || index === tracks.length - 1} onClick={() => void reorder(index, index + 1)}><ArrowDown size={15} aria-hidden="true" /></button>
+              <button className="ui-icon-btn" type="button" aria-label={`Remove ${track.title} from this playlist`} disabled={pending} onClick={() => void removeTrack(track.id)}><X size={15} aria-hidden="true" /></button>
             </div>
             <TrackActions track={track} />
           </li>)}

@@ -4,8 +4,11 @@ import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
+import { ArrowLeft, BadgeCheck, ExternalLink, Globe2, Info } from "lucide-react";
 import { CatalogTrackList } from "@/app/catalog/catalog-track-list";
 import { getPublicCreatorById } from "@/lib/creator/service";
+import { avatarToneFor, initialsFor } from "@/app/ui/initials";
+import { CreatorActions } from "@/app/creators/[id]/creator-actions";
 
 type Props = { params: Promise<{ id: string }> };
 const getCreator = cache((id: string) => getPublicCreatorById(id));
@@ -29,32 +32,56 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function hostnameOf(url: string) {
+  try { return new URL(url).hostname.replace(/^www\./u, ""); } catch { return url; }
+}
+
+function formatListeningTime(seconds: number) {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+}
+
 async function CreatorContent({ params }: Props) {
   const { id } = await params;
   await io();
   const creator = await getCreator(id);
   if (!creator) notFound();
+  const totalSeconds = creator.releases.reduce((sum, track) => sum + track.durationSeconds, 0);
+  const languages = [...new Set(creator.releases.map((track) => track.language))];
 
   return (
-    <main className="subpage page-width catalog-detail-page">
+    <main className="subpage page-width catalog-detail-page creator-profile-page">
       <div className="section-kicker"><span>CREATOR PROFILE</span><span className="kicker-line" /> REVIEWED BY NASHEEDLIBRARY</div>
-      <div className="catalog-detail-heading">
-        <p className="creator-verified-badge"><span aria-hidden="true">✓</span> VERIFIED CREATOR</p>
-        <h1>{creator.displayName}</h1>
-        {creator.biography && <p className="subpage-lede catalog-biography">{creator.biography}</p>}
-        <p className="catalog-detail-meta">{creator.releases.length} approved {creator.releases.length === 1 ? "recording" : "recordings"} shown</p>
-        {creator.verifiedAt && <p className="catalog-detail-meta">Profile verified <time dateTime={new Date(creator.verifiedAt).toISOString()}>{new Date(creator.verifiedAt).toLocaleDateString()}</time></p>}
-        <div className="creator-public-links">
-          {creator.websiteUrl && <a href={creator.websiteUrl} target="_blank" rel="noopener noreferrer">Website ↗</a>}
-          {creator.socialLinks.map((url) => <a href={url} key={url} target="_blank" rel="noopener noreferrer">{new URL(url).hostname} ↗</a>)}
+      <section className="creator-hero" aria-labelledby="creator-name">
+        <span className="ui-avatar ui-avatar-xl" data-tone={avatarToneFor(creator.displayName)} aria-hidden="true">{initialsFor(creator.displayName)}</span>
+        <div>
+          <span className="ui-badge" data-tone="success"><BadgeCheck size={13} aria-hidden="true" /> Verified creator</span>
+          <h1 id="creator-name">{creator.displayName}</h1>
+          {creator.biography ? <p className="creator-hero-bio">{creator.biography}</p> : <p className="creator-hero-bio">This creator hasn’t added a biography yet.</p>}
+          <div className="creator-hero-stats">
+            <div className="creator-stat"><strong>{creator.releases.length}</strong><span>{creator.releases.length === 1 ? "Approved recording" : "Approved recordings"}</span></div>
+            <div className="creator-stat"><strong>{totalSeconds ? formatListeningTime(totalSeconds) : "—"}</strong><span>Total listening time</span></div>
+            <div className="creator-stat"><strong>{languages.length || "—"}</strong><span>{languages.length ? languages.slice(0, 3).join(" · ") : "Languages"}</span></div>
+            {creator.verifiedAt ? <div className="creator-stat"><strong><time dateTime={new Date(creator.verifiedAt).toISOString()}>{new Date(creator.verifiedAt).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })}</time></strong><span>Profile verified</span></div> : null}
+          </div>
+          <CreatorActions name={creator.displayName} tracks={creator.releases} />
+          {creator.websiteUrl || creator.socialLinks.length ? (
+            <div className="creator-links-row">
+              {creator.websiteUrl ? <a href={creator.websiteUrl} target="_blank" rel="noopener noreferrer"><Globe2 size={14} aria-hidden="true" /> Website <ExternalLink size={12} aria-hidden="true" /></a> : null}
+              {creator.socialLinks.map((url) => <a href={url} key={url} target="_blank" rel="noopener noreferrer">{hostnameOf(url)} <ExternalLink size={12} aria-hidden="true" /></a>)}
+            </div>
+          ) : null}
+          <p className="creator-note"><Info size={14} aria-hidden="true" /> Verification applies to this profile. Catalog recordings are reviewed separately.</p>
         </div>
-        <p className="creator-verification-note">Verification applies to this profile. Catalog recordings are reviewed separately.</p>
-      </div>
-      <section className="catalog-detail-section" aria-labelledby="creator-recordings">
-        <div className="search-result-heading"><h2 id="creator-recordings">Approved recordings</h2><span>Currently public</span></div>
-        {creator.releases.length ? <CatalogTrackList tracks={creator.releases} label={`${creator.displayName} recordings`} /> : <p className="library-empty">No approved public recordings are currently linked to this creator profile.</p>}
       </section>
-      <Link className="text-link dark-link" href="/creators">← Back to verified creators</Link>
+      <section className="track-section" aria-labelledby="creator-recordings">
+        <header className="track-section-header">
+          <div><h2 id="creator-recordings">Approved recordings</h2><p>Currently public in the catalog</p></div>
+        </header>
+        <CatalogTrackList tracks={creator.releases} label={`${creator.displayName} recordings`} />
+      </section>
+      <Link className="ui-btn ui-btn-ghost creator-back" href="/creators"><ArrowLeft size={16} aria-hidden="true" /> Back to verified creators</Link>
     </main>
   );
 }

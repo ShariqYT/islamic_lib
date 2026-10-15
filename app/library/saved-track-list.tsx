@@ -1,55 +1,51 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { usePlayerStore } from "@/lib/player/store";
+import { HeartOff, LoaderCircle } from "lucide-react";
 import type { PlayerTrack } from "@/lib/player/types";
+import { TrackCard, TrackList } from "@/app/ui/track-card";
+import { showToast } from "@/app/ui/toast-viewport";
 
-type SavedTrack = PlayerTrack & { language: string };
+type SavedTrack = PlayerTrack & { language: string; album?: { title: string; slug: string } | null };
+type SavedTrackEntry = SavedTrack | { savedAt?: string | Date; track: SavedTrack };
 
-export function SavedTrackList({ initialTracks }: { initialTracks: SavedTrack[] }) {
-  const [tracks, setTracks] = useState(initialTracks);
+/** Accepts the favorites service rows ({ savedAt, track }) as well as plain track objects. */
+export function SavedTrackList({ initialTracks }: { initialTracks: SavedTrackEntry[] }) {
+  const [tracks, setTracks] = useState<SavedTrack[]>(() => initialTracks.map((entry) => "track" in entry ? entry.track : entry));
   const [pendingId, setPendingId] = useState("");
-  const [error, setError] = useState("");
-  const playTrack = usePlayerStore((state) => state.playTrack);
-  const addToQueue = usePlayerStore((state) => state.addToQueue);
 
-  async function removeTrack(trackId: string) {
-    setPendingId(trackId);
-    setError("");
+  async function removeTrack(track: SavedTrack) {
+    setPendingId(track.id);
     try {
       const response = await fetch("/api/library/favorites", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackId }),
+        body: JSON.stringify({ trackId: track.id }),
       });
       const result: { error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not remove this saved track.");
-      setTracks((current) => current.filter((track) => track.id !== trackId));
+      setTracks((current) => current.filter((item) => item.id !== track.id));
+      showToast("Removed from liked nasheeds", "success", { description: track.title });
     } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : "Could not remove this saved track.");
+      showToast(removeError instanceof Error ? removeError.message : "Could not remove this saved track.", "error");
     } finally {
       setPendingId("");
     }
   }
 
-  return <>
-    <ul className="library-track-list">
+  return (
+    <TrackList label="Liked nasheeds">
       {tracks.map((track, index) => (
-        <li className="saved-track-row" key={track.id}>
-          <span className="track-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-          <div className="history-track-copy">
-            <Link className="track-title" href={`/tracks/${track.slug}`}>{track.title}</Link>
-            <span><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language} · {Math.floor(track.durationSeconds / 60)}:{String(track.durationSeconds % 60).padStart(2, "0")}</span>
-          </div>
-          <div className="saved-track-controls">
-            <button className="history-play-button" type="button" onClick={() => playTrack(track)}>Play</button>
-            <button className="history-play-button" type="button" onClick={() => addToQueue(track)}>Queue</button>
-            <button className="track-save" type="button" disabled={pendingId === track.id} onClick={() => void removeTrack(track.id)}>{pendingId === track.id ? "Removing…" : "Remove"}</button>
-          </div>
+        <li key={track.id}>
+          <TrackCard
+            track={track}
+            position={index + 1}
+            meta={<button className="ui-btn ui-btn-ghost ui-btn-sm saved-track-remove" type="button" disabled={pendingId === track.id} onClick={() => void removeTrack(track)} aria-label={`Remove ${track.title} from liked nasheeds`}>
+              {pendingId === track.id ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <HeartOff size={15} aria-hidden="true" />} Unlike
+            </button>}
+          />
         </li>
       ))}
-    </ul>
-    {error && <p className="track-action-message track-action-error" role="status">{error}</p>}
-  </>;
+    </TrackList>
+  );
 }

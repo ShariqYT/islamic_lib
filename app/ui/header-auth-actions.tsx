@@ -8,6 +8,8 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, ChevronDown, Compass, FileCheck, History, Library, LoaderCircle, LogOut, PanelsTopLeft, Settings2, ShieldCheck, UploadCloud } from "lucide-react";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import type { UserRole } from "@/models/user";
+import { initialsFor } from "@/app/ui/initials";
+import { useHydrated } from "@/app/ui/use-hydrated";
 
 const roleLabels: Record<UserRole, string> = {
   USER: "Listener",
@@ -17,20 +19,18 @@ const roleLabels: Record<UserRole, string> = {
   SUPER_ADMIN: "Super administrator",
 };
 
-export function initialsFor(name?: string | null, email?: string | null) {
-  const source = (name || email || "?").trim();
-  const words = source.split(/[\s@._-]+/u).filter(Boolean);
-  return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[1][0] : "")).toUpperCase();
-}
-
 export function HeaderAuthActions() {
   const pathname = usePathname();
   const previousPath = useRef(pathname);
-  const { data: session, status, update } = useSession();
+  const { data: session, status: sessionStatus, update } = useSession();
+  // The session request can finish before this streamed boundary hydrates; treat it as loading until hydration completes.
+  const hydrated = useHydrated();
+  const status = hydrated ? sessionStatus : "loading";
   const [unread, setUnread] = useState(0);
   const [signingOut, setSigningOut] = useState(false);
   const role = session?.user?.role;
   const canUseLibrary = role ? hasPermission(role, "library:manage-own") : false;
+  const canReadNotifications = role ? hasPermission(role, "account:manage-own") : false;
 
   useEffect(() => {
     if (previousPath.current === pathname) return;
@@ -39,7 +39,13 @@ export function HeaderAuthActions() {
   }, [pathname, update]);
 
   useEffect(() => {
-    if (status !== "authenticated" || !canUseLibrary) return;
+    const refresh = () => { void update(); };
+    window.addEventListener("nasheedlibrary:session-changed", refresh);
+    return () => window.removeEventListener("nasheedlibrary:session-changed", refresh);
+  }, [update]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !canReadNotifications) return;
     const controller = new AbortController();
     void fetch("/api/notifications?page=1&limit=1", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -49,7 +55,7 @@ export function HeaderAuthActions() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [status, canUseLibrary, pathname]);
+  }, [status, canReadNotifications, pathname]);
 
   if (status === "loading") {
     return <span className="header-auth-placeholder" aria-hidden="true"><span className="ui-skeleton" /></span>;
@@ -101,10 +107,10 @@ export function HeaderAuthActions() {
               <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/library"><Library size={16} aria-hidden="true" /> My library</Link></DropdownMenu.Item>
               <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/recommendations"><Compass size={16} aria-hidden="true" /> For you</Link></DropdownMenu.Item>
               <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/history"><History size={16} aria-hidden="true" /> Listening history</Link></DropdownMenu.Item>
-              <DropdownMenu.Item className="ui-menu-item" asChild>
-                <Link href="/notifications"><Bell size={16} aria-hidden="true" /> Notifications{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
-              </DropdownMenu.Item>
             </DropdownMenu.Group> : null}
+            <DropdownMenu.Item className="ui-menu-item" asChild>
+              <Link href="/notifications"><Bell size={16} aria-hidden="true" /> Notifications{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
+            </DropdownMenu.Item>
             {canSubmit || canOpenStudio ? <>
               <DropdownMenu.Separator className="ui-menu-separator" />
               <DropdownMenu.Group>

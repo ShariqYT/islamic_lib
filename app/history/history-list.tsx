@@ -3,6 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { TrackCard, TrackList, formatTrackDuration } from "@/app/ui/track-card";
 import { useHydrated } from "@/app/ui/use-hydrated";
+import { useNow } from "@/app/ui/use-now";
 import type { PlayerTrack } from "@/lib/player/types";
 
 export type HistoryEntry = {
@@ -42,7 +43,7 @@ export function HistoryList({ entries, serverNow }: { entries: HistoryEntry[]; s
   const hydrated = useHydrated();
   // Server and hydration renders use UTC; after hydration the listener's local time zone is used.
   const timeZone = hydrated ? undefined : "UTC";
-  const now = hydrated ? Date.now() : serverNow;
+  const now = useNow(serverNow);
   const groups = groupEntries(entries, now, timeZone);
   const timeFormatter = new Intl.DateTimeFormat("en", { timeZone, hour: "numeric", minute: "2-digit" });
 

@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { SelectField } from "@/app/ui/select";
+import { showToast } from "@/app/ui/toast-viewport";
 
 export function CreatePlaylistForm() {
   const router = useRouter();
@@ -25,6 +27,7 @@ export function CreatePlaylistForm() {
       if (!response.ok) throw new Error(result.error ?? "Playlist could not be created.");
       formElement.reset();
       setMessage("Playlist created.");
+      showToast("Playlist created", "success", { description: String(form.get("title") ?? "") });
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Playlist could not be created.");
@@ -38,11 +41,11 @@ export function CreatePlaylistForm() {
       <label htmlFor="playlist-title">New playlist</label>
       <div className="playlist-create-fields">
         <input id="playlist-title" name="title" type="text" required maxLength={120} placeholder="Give it a name" />
-        <select name="visibility" aria-label="Playlist visibility" defaultValue="PRIVATE">
-          <option value="PRIVATE">Private</option>
-          <option value="UNLISTED">Unlisted</option>
-          <option value="PUBLIC">Public</option>
-        </select>
+        <SelectField name="visibility" aria-label="Playlist visibility" defaultValue="PRIVATE" options={[
+          { value: "PRIVATE", label: "Private", description: "Only you can see it" },
+          { value: "UNLISTED", label: "Unlisted", description: "Anyone with the link" },
+          { value: "PUBLIC", label: "Public", description: "Listed in public playlists" },
+        ]} />
         <button className="button button-dark" type="submit" disabled={pending}>
           {pending ? "Creating…" : "Create playlist"}
         </button>

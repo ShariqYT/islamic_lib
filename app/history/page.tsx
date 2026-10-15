@@ -8,6 +8,7 @@ import { auth } from "@/auth";
 import { listListeningHistory } from "@/lib/library/service";
 import { HistoryList, type HistoryEntry } from "@/app/history/history-list";
 import { historyPageSchema } from "@/lib/validation/library";
+import { requestTimestamp } from "@/lib/request-time";
 
 export const metadata = { title: "Listening history", robots: { index: false, follow: false } };
 
@@ -62,7 +63,7 @@ async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?:
           {query ? <Link className="ui-btn ui-btn-ghost" href="/history"><X size={15} aria-hidden="true" /> Clear</Link> : null}
         </form>
         {entries.length
-          ? <HistoryList entries={entries} serverNow={Date.now()} />
+          ? <HistoryList entries={entries} serverNow={requestTimestamp()} />
           : <div className="ui-empty">
             <span className="ui-empty-icon"><History size={24} aria-hidden="true" /></span>
             <h3>{query ? "No listening history matches this search." : "Nothing played yet."}</h3>
