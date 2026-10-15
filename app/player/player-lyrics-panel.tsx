@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
+import { SelectField } from "@/app/ui/select";
 
 type LyricLine = {
   startMs: number;
@@ -94,11 +95,20 @@ export function PlayerLyricsPanel({
     <header className="player-lyrics-heading">
       <h2><Captions size={18} aria-hidden="true" /> Lyrics</h2>
       <div className="player-lyrics-tools">
-        {hasTranslation && <label className="visually-hidden" htmlFor="player-lyrics-language">Lyrics language</label>}
-        {hasTranslation && <select id="player-lyrics-language" value={selectedLanguage} onChange={(event) => setSelectedLanguage(event.currentTarget.value)}>
-          <option value="original">Original · {lyrics?.language ?? ""}</option>
-          <option value="translation">{translationLabel}</option>
-        </select>}
+        {hasTranslation ? (
+          <SelectField
+            id="player-lyrics-language"
+            aria-label="Lyrics language"
+            size="sm"
+            className="player-lyrics-language"
+            value={selectedLanguage}
+            onValueChange={setSelectedLanguage}
+            options={[
+              { value: "original", label: `Original${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
+              { value: "translation", label: translationLabel },
+            ]}
+          />
+        ) : null}
         <button type="button" onClick={onClose} aria-label="Close lyrics"><X size={17} aria-hidden="true" /></button>
       </div>
     </header>

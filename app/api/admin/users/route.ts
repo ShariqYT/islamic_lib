@@ -16,6 +16,7 @@ export async function GET(request: Request) {
       limit: query.data.limit,
       query: query.data.q,
       status: query.data.status,
+      role: query.data.role,
     });
     return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import * as Accordion from "@radix-ui/react-accordion";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  ChevronDown, CircleAlert, Disc3, ExternalLink, Info, LoaderCircle, Mic2, Music2, Plus, RefreshCw, Save, Search, Trash2, X,
+} from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
+import { confirmAction } from "@/app/ui/confirm-dialog";
+import { SelectField } from "@/app/ui/select";
 import { TrackEditor } from "@/app/admin/catalog/track-editor";
 
 type Entity = "tracks" | "artists" | "albums";
@@ -25,21 +32,39 @@ type CatalogItem = {
   album?: RelatedEntity | null;
 };
 
-const entityLabels: Record<Entity, string> = { tracks: "Tracks", artists: "Artists", albums: "Albums" };
+const PAGE_SIZE = 25;
+const entityLabels: Record<Entity, { plural: string; singular: string; icon: typeof Music2 }> = {
+  tracks: { plural: "Tracks", singular: "track", icon: Music2 },
+  artists: { plural: "Artists", singular: "artist", icon: Mic2 },
+  albums: { plural: "Albums", singular: "album", icon: Disc3 },
+};
+const catalogStatusLabels: Record<Status, string> = { DRAFT: "Draft", PUBLISHED: "Published", HIDDEN: "Hidden", TAKEN_DOWN: "Taken down" };
+const statusTones: Record<Status, string | undefined> = { DRAFT: undefined, PUBLISHED: "success", HIDDEN: "warning", TAKEN_DOWN: "danger" };
+const updatedFormatter = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+function recordsUrl(entity: Entity, status: "ALL" | Status, page: number, query: string) {
+  const params = new URLSearchParams({ entity, status, page: String(page), limit: String(PAGE_SIZE) });
+  if (query) params.set("q", query);
+  return `/api/admin/catalog?${params.toString()}`;
+}
 
 export function CatalogManager({ initialEntity = "tracks" }: { initialEntity?: Entity }) {
   const [entity, setEntity] = useState<Entity>(initialEntity);
   const [status, setStatus] = useState<"ALL" | Status>("ALL");
+  const [queryDraft, setQueryDraft] = useState("");
+  const [query, setQuery] = useState("");
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [openRecord, setOpenRecord] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const response = await fetch(`/api/admin/catalog?entity=${entity}&status=${status}&page=${page}&limit=25`, { cache: "no-store" });
+      const response = await fetch(recordsUrl(entity, status, page, query), { cache: "no-store" });
       const result: { items?: CatalogItem[]; total?: number; error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not load catalog records.");
       setItems(result.items ?? []);
@@ -49,90 +74,309 @@ export function CatalogManager({ initialEntity = "tracks" }: { initialEntity?: E
     } finally {
       setLoading(false);
     }
-  }, [entity, page, status]);
+  }, [entity, page, query, status]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function fetchRecords() {
-      try {
-        const response = await fetch(`/api/admin/catalog?entity=${entity}&status=${status}&page=${page}&limit=25`, { cache: "no-store" });
+    const controller = new AbortController();
+    fetch(recordsUrl(entity, status, page, query), { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
         const result: { items?: CatalogItem[]; total?: number; error?: string } = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load catalog records.");
-        if (!cancelled) {
-          setItems(result.items ?? []);
-          setTotal(result.total ?? 0);
-        }
-      } catch (loadError) {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load catalog records.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    void fetchRecords();
-    return () => { cancelled = true; };
-  }, [entity, page, status]);
+        if (controller.signal.aborted) return;
+        setItems(result.items ?? []);
+        setTotal(result.total ?? 0);
+      })
+      .catch((loadError: unknown) => { if (!controller.signal.aborted) setError(loadError instanceof Error ? loadError.message : "Could not load catalog records."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [entity, page, query, status]);
+
+  function resetView() {
+    setLoading(true);
+    setError("");
+    setOpenRecord("");
+    setPage(1);
+  }
 
   function changeEntity(next: Entity) {
-    setLoading(true);
-    setPage(1);
+    if (next === entity) return;
+    resetView();
     setStatus("ALL");
+    setQueryDraft("");
+    setQuery("");
     setEntity(next);
+    window.history.replaceState(null, "", `/admin/catalog?entity=${next}`);
   }
 
-  function changeStatus(next: "ALL" | Status) {
-    setLoading(true);
-    setPage(1);
-    setStatus(next);
+  function changeStatus(next: string) {
+    resetView();
+    setStatus(next as "ALL" | Status);
   }
 
-  const refreshAfterCreate = useCallback(() => {
-    setPage(1);
-    setStatus("ALL");
-    if (page === 1 && status === "ALL") {
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    resetView();
+    setQuery(queryDraft.trim());
+  }
+
+  function clearSearch() {
+    resetView();
+    setQueryDraft("");
+    setQuery("");
+  }
+
+  const afterCreate = useCallback(() => {
+    setOpenRecord("");
+    if (page === 1 && status === "ALL" && !query) {
       setLoading(true);
       void load();
+    } else {
+      resetView();
+      setStatus("ALL");
+      setQueryDraft("");
+      setQuery("");
     }
-  }, [load, page, status]);
+  }, [load, page, query, status]);
+
+  const label = entityLabels[entity];
+  const EmptyIcon = label.icon;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const statusOptions = [
+    { value: "ALL", label: "All statuses" },
+    { value: "DRAFT", label: "Draft" },
+    { value: "PUBLISHED", label: "Published" },
+    { value: "HIDDEN", label: "Hidden" },
+    ...(entity === "tracks" ? [{ value: "TAKEN_DOWN", label: "Taken down" }] : []),
+  ];
 
   return (
-    <section className="catalog-manager" aria-label="Manage catalog records">
-      <div className="review-tabs" role="group" aria-label="Choose catalog type">
-        {(Object.keys(entityLabels) as Entity[]).map((item) => <button key={item} type="button" aria-pressed={entity === item} onClick={() => changeEntity(item)}>{entityLabels[item]}</button>)}
-        <button className="review-refresh" type="button" disabled={loading} onClick={() => { setLoading(true); void load(); }}>Refresh</button>
+    <section className="admin-section" aria-label="Manage catalog records">
+      <div className="admin-queue-toolbar">
+        <div className="ui-tabs-list" role="group" aria-label="Choose catalog type">
+          {(Object.keys(entityLabels) as Entity[]).map((item) => {
+            const Icon = entityLabels[item].icon;
+            return <button key={item} className="ui-tab" type="button" aria-pressed={entity === item} onClick={() => changeEntity(item)}><Icon size={15} aria-hidden="true" /> {entityLabels[item].plural}</button>;
+          })}
+        </div>
+        <div className="admin-queue-toolbar-actions">
+          {entity === "tracks"
+            ? <span className="admin-toolbar-note"><Info size={14} aria-hidden="true" /> New tracks come from approved submissions</span>
+            : <button className="ui-btn ui-btn-sm" type="button" onClick={() => setCreateOpen(true)}><Plus size={15} aria-hidden="true" /> New {label.singular}</button>}
+        </div>
       </div>
-      <div className="catalog-manager-filters" role="group" aria-label="Filter catalog status">
-        {(["ALL", "DRAFT", "PUBLISHED", "HIDDEN", ...(entity === "tracks" ? ["TAKEN_DOWN"] : [])] as Array<"ALL" | Status>).map((item) => <button key={item} type="button" aria-pressed={status === item} onClick={() => changeStatus(item)}>{item.replaceAll("_", " ")}</button>)}
+
+      <form className="ui-card admin-filter-bar" onSubmit={search} role="search">
+        <label className="visually-hidden" htmlFor="catalog-search">Search {label.plural.toLowerCase()}</label>
+        <span className="ui-input-icon admin-filter-search">
+          <Search size={16} aria-hidden="true" />
+          <input id="catalog-search" className="ui-input" type="search" value={queryDraft} maxLength={120} placeholder={entity === "artists" ? "Search by artist name, alias, or slug" : entity === "albums" ? "Search by album title or slug" : "Search by title, transliteration, or slug"} onChange={(event) => setQueryDraft(event.currentTarget.value)} />
+        </span>
+        <SelectField aria-label="Visibility status" value={status} onValueChange={changeStatus} options={statusOptions} className="admin-filter-select" />
+        <button className="ui-btn" type="submit"><Search size={15} aria-hidden="true" /> Search</button>
+        {query ? <button className="ui-btn ui-btn-ghost" type="button" onClick={clearSearch}><X size={15} aria-hidden="true" /> Clear</button> : null}
+        <button className="ui-icon-btn" type="button" aria-label="Refresh records" title="Refresh records" disabled={loading} onClick={() => { setLoading(true); void load(); }}><RefreshCw className={loading ? "ui-spinner" : undefined} size={16} aria-hidden="true" /></button>
+      </form>
+
+      {error ? <div className="ui-alert" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Catalog records could not be loaded</strong><p>{error}</p></div></div> : null}
+
+      <div className="ui-card admin-table-card">
+        <div className="admin-table-toolbar">
+          <p><strong>{total.toLocaleString("en")}</strong> {total === 1 ? label.singular : label.plural.toLowerCase()}{query ? ` matching “${query}”` : ""}{status !== "ALL" ? ` · ${catalogStatusLabels[status].toLowerCase()}` : ""}</p>
+          {loading ? <span className="admin-table-loading" aria-live="polite"><LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> Loading…</span> : <span className="admin-table-hint">Select a record to edit it</span>}
+        </div>
+        {loading && !items.length ? (
+          <div className="admin-table-placeholder" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span className="ui-skeleton" key={index} />)}</div>
+        ) : items.length ? (
+          <Accordion.Root type="single" collapsible value={openRecord} onValueChange={setOpenRecord} className="admin-record-list">
+            {items.map((item) => <CatalogRecord key={`${entity}-${item._id}`} entity={entity} item={item} open={openRecord === item._id} onUpdated={load} onDeleted={() => { setOpenRecord(""); setLoading(true); void load(); }} />)}
+          </Accordion.Root>
+        ) : (
+          <div className="ui-empty admin-table-empty">
+            <span className="ui-empty-icon"><EmptyIcon size={24} aria-hidden="true" /></span>
+            <h3>No {label.plural.toLowerCase()} match</h3>
+            <p>{query || status !== "ALL" ? "Try another search or visibility status." : entity === "tracks" ? "Approved submissions become catalog tracks." : `Create a draft ${label.singular} to get started.`}</p>
+            {query || status !== "ALL" ? <button className="ui-btn ui-btn-secondary" type="button" onClick={() => { resetView(); setStatus("ALL"); setQueryDraft(""); setQuery(""); }}>Clear filters</button> : null}
+          </div>
+        )}
+        {total > PAGE_SIZE ? (
+          <div className="ui-pagination admin-table-footer">
+            <span>Page {page} of {pages}</span>
+            <div className="ui-pagination-controls">
+              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page === 1} onClick={() => { resetView(); setPage(page - 1); }}>Previous</button>
+              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page >= pages} onClick={() => { resetView(); setPage(page + 1); }}>Next</button>
+            </div>
+          </div>
+        ) : null}
       </div>
-      <CatalogCreateForm entity={entity} onCreated={refreshAfterCreate} />
-      <p className="catalog-manager-count">{total} {entityLabels[entity].toLowerCase()} · Page {page} of {Math.max(1, Math.ceil(total / 25))}</p>
-      {error && <p className="form-message form-error" role="alert">{error}</p>}
-      {loading ? <p className="library-empty" aria-live="polite">Loading catalog records…</p> : items.length ? <div className="review-card-list">
-        {items.map((item) => <CatalogRecordForm key={`${entity}-${item._id}`} entity={entity} item={item} onUpdated={load} />)}
-      </div> : <div className="catalog-empty review-empty"><span className="empty-label">NO RECORDS</span><h2>No {entityLabels[entity].toLowerCase()} match this filter.</h2><p>Choose another status or catalog type.</p></div>}
-      {!loading && total > 25 && <div className="library-pagination" aria-label="Catalog record pages">
-        <button type="button" disabled={page === 1} onClick={() => { setLoading(true); setPage((current) => current - 1); }}>Previous</button>
-        <span>Page {page} of {Math.ceil(total / 25)}</span>
-        <button type="button" disabled={page >= Math.ceil(total / 25)} onClick={() => { setLoading(true); setPage((current) => current + 1); }}>Next</button>
-      </div>}
+
+      {entity !== "tracks" ? <CatalogCreateDialog entity={entity} open={createOpen} onOpenChange={setCreateOpen} onCreated={afterCreate} /> : null}
     </section>
   );
 }
 
-function CatalogCreateForm({ entity, onCreated }: { entity: Entity; onCreated: () => void }) {
+function CatalogRecord({ entity, item, open, onUpdated, onDeleted }: { entity: Entity; item: CatalogItem; open: boolean; onUpdated: () => Promise<void>; onDeleted: () => void }) {
+  const [status, setStatus] = useState<Status>(item.status);
+  const title = item.name ?? item.title ?? "Catalog record";
+  const Icon = entityLabels[entity].icon;
+  const meta = [
+    item.primaryArtist ? (item.primaryArtist.name ?? item.primaryArtist.title) : null,
+    item.album ? item.album.title : null,
+    item.language ?? null,
+    entity === "artists" && item.aliases?.length ? `${item.aliases.length} ${item.aliases.length === 1 ? "alias" : "aliases"}` : null,
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <Accordion.Item value={item._id} className="admin-record" data-open={open ? "true" : undefined}>
+      <Accordion.Header className="admin-record-header">
+        <Accordion.Trigger className="admin-record-trigger">
+          <span className="admin-record-icon" data-entity={entity} aria-hidden="true"><Icon size={17} /></span>
+          <span className="admin-record-copy">
+            <strong>{title}</strong>
+            <small>{meta || `/${entity}/${item.slug}`}</small>
+          </span>
+          {item.rightsDeclaration === false ? <span className="ui-badge" data-tone="danger">No rights declaration</span> : null}
+          <span className="ui-badge ui-badge-dot" data-tone={statusTones[status]}>{catalogStatusLabels[status]}</span>
+          <time className="admin-record-updated" dateTime={item.updatedAt}>Updated {updatedFormatter.format(new Date(item.updatedAt))}</time>
+          <ChevronDown className="admin-record-chevron" size={17} aria-hidden="true" />
+        </Accordion.Trigger>
+      </Accordion.Header>
+      <Accordion.Content className="ui-accordion-content admin-record-content">
+        <div className="admin-record-body">
+          {entity === "tracks"
+            ? <TrackEditor trackId={item._id} onUpdated={onUpdated} onStatusChange={setStatus} />
+            : <CatalogRecordForm entity={entity} item={item} status={status} onStatusChange={setStatus} onUpdated={onUpdated} />}
+          <CatalogRecordFooter entity={entity} item={item} status={status} title={title} onDeleted={onDeleted} />
+        </div>
+      </Accordion.Content>
+    </Accordion.Item>
+  );
+}
+
+function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entity: Entity; item: CatalogItem; status: Status; title: string; onDeleted: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const deletable = status === "DRAFT" || status === "HIDDEN";
+
+  async function remove() {
+    const detail = entity === "tracks"
+      ? "Its favorites, listening history, lyrics, and playlist entries are removed too. Tracks linked to a copyright report can’t be deleted."
+      : entity === "albums"
+        ? "Saved-album entries are removed too. Albums that still have tracks can’t be deleted."
+        : "Artist follows are removed too. Artists with albums, tracks, or submissions can’t be deleted.";
+    if (!await confirmAction({ title: `Permanently delete “${title}”?`, description: `${detail} This can’t be undone.`, confirmLabel: `Delete ${entityLabels[entity].singular}`, tone: "danger" })) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "DELETE" });
+      const result: { deleted?: boolean; affectedPlaylists?: number; cleanupFailures?: number; error?: string } = await response.json();
+      if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this record.");
+      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some private media files could not be removed. Check the R2 bucket for orphaned objects.", duration: 8000 });
+      else showToast(`“${title}” was deleted`, "success", result.affectedPlaylists ? { description: `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` } : undefined);
+      onDeleted();
+    } catch (deleteError) {
+      showToast(deleteError instanceof Error ? deleteError.message : "Could not delete this record.", "error");
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="admin-record-footer">
+      {status === "PUBLISHED" ? <Link className="ui-btn ui-btn-ghost ui-btn-sm" href={`/${entity}/${item.slug}`} target="_blank"><ExternalLink size={14} aria-hidden="true" /> View public page</Link> : <span className="ui-hint">/{entity}/{item.slug}</span>}
+      {deletable
+        ? <button className="ui-btn ui-btn-danger-soft ui-btn-sm" type="button" disabled={deleting} onClick={() => void remove()}>{deleting ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />} Delete {entityLabels[entity].singular}</button>
+        : <span className="ui-hint">Hide or unpublish this {entityLabels[entity].singular} to enable deletion.</span>}
+    </div>
+  );
+}
+
+function CatalogRecordForm({ entity, item, status, onStatusChange, onUpdated }: { entity: Exclude<Entity, "tracks">; item: CatalogItem; status: Status; onStatusChange: (status: Status) => void; onUpdated: () => Promise<void> }) {
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    const payload: Record<string, unknown> = { status };
+    if (entity === "artists") {
+      payload.name = form.get("name");
+      payload.aliases = String(form.get("aliases") ?? "").split("\n").map((alias) => alias.trim()).filter(Boolean);
+      payload.biography = form.get("biography");
+    } else {
+      payload.title = form.get("title");
+      payload.releaseDate = form.get("releaseDate");
+    }
+    try {
+      const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result: { status?: Status; changed?: boolean; error?: string } = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not update this record.");
+      if (result.status) onStatusChange(result.status);
+      showToast(result.changed ? "Catalog record saved" : "No changes to save", result.changed ? "success" : "info");
+      await onUpdated();
+    } catch (saveError) {
+      const message = saveError instanceof Error ? saveError.message : "Could not update this record.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="admin-form-grid" onSubmit={(event) => void save(event)}>
+      {entity === "artists" ? <>
+        <div className="ui-field"><label className="ui-label" htmlFor={`catalog-name-${item._id}`}>Artist name</label><input className="ui-input" id={`catalog-name-${item._id}`} name="name" defaultValue={item.name} required minLength={2} maxLength={120} /></div>
+        <div className="ui-field"><label className="ui-label" id={`catalog-status-label-${item._id}`}>Visibility</label><SelectField aria-labelledby={`catalog-status-label-${item._id}`} value={status} onValueChange={(value) => onStatusChange(value as Status)} disabled={pending} options={(["DRAFT", "PUBLISHED", "HIDDEN"] as Status[]).map((option) => ({ value: option, label: catalogStatusLabels[option] }))} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`catalog-aliases-${item._id}`}>Aliases <small>One per line</small></label><textarea className="ui-textarea" id={`catalog-aliases-${item._id}`} name="aliases" rows={4} maxLength={4_000} defaultValue={(item.aliases ?? []).join("\n")} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`catalog-biography-${item._id}`}>Biography</label><textarea className="ui-textarea" id={`catalog-biography-${item._id}`} name="biography" rows={4} maxLength={4_000} defaultValue={item.biography ?? ""} /></div>
+      </> : <>
+        <div className="ui-field"><label className="ui-label" htmlFor={`catalog-title-${item._id}`}>Album title</label><input className="ui-input" id={`catalog-title-${item._id}`} name="title" defaultValue={item.title} required minLength={1} maxLength={180} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`catalog-release-date-${item._id}`}>Release date</label><input className="ui-input" id={`catalog-release-date-${item._id}`} name="releaseDate" type="date" defaultValue={item.releaseDate?.slice(0, 10) ?? ""} /></div>
+        <div className="ui-field"><label className="ui-label" id={`catalog-status-label-${item._id}`}>Visibility</label><SelectField aria-labelledby={`catalog-status-label-${item._id}`} value={status} onValueChange={(value) => onStatusChange(value as Status)} disabled={pending} options={(["DRAFT", "PUBLISHED", "HIDDEN"] as Status[]).map((option) => ({ value: option, label: catalogStatusLabels[option] }))} /></div>
+        {item.primaryArtist ? <div className="ui-field"><span className="ui-label">Primary artist</span><p className="admin-readonly">{item.primaryArtist.name ?? item.primaryArtist.title}<span className="ui-badge" data-tone={item.primaryArtist.status === "PUBLISHED" ? "success" : undefined}>{catalogStatusLabels[item.primaryArtist.status as Status] ?? item.primaryArtist.status}</span></p></div> : null}
+      </>}
+      {error ? <div className="ui-alert admin-form-wide" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not save</strong><p>{error}</p></div></div> : null}
+      <div className="admin-form-footer admin-form-wide">
+        <p className="ui-hint">Published {entity} appear in public search, browse, and detail pages.</p>
+        <button className="ui-btn" type="submit" disabled={pending}>{pending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <Save size={15} aria-hidden="true" />} Save changes</button>
+      </div>
+    </form>
+  );
+}
+
+function CatalogCreateDialog({ entity, open, onOpenChange, onCreated }: { entity: Exclude<Entity, "tracks">; open: boolean; onOpenChange: (open: boolean) => void; onCreated: () => void }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="ui-dialog-overlay" />
+        <Dialog.Content className="ui-dialog ui-dialog-wide">
+          <Dialog.Close asChild><button className="ui-icon-btn ui-dialog-close" type="button" aria-label="Close"><X size={17} aria-hidden="true" /></button></Dialog.Close>
+          <span className="ui-dialog-icon" aria-hidden="true">{entity === "artists" ? <Mic2 size={22} /> : <Disc3 size={22} />}</span>
+          <Dialog.Title className="ui-dialog-title">New draft {entity === "artists" ? "artist" : "album"}</Dialog.Title>
+          <Dialog.Description className="ui-dialog-description">Drafts stay private until you publish them from the catalog list.</Dialog.Description>
+          <CatalogCreateForm entity={entity} onCancel={() => onOpenChange(false)} onCreated={() => { onOpenChange(false); onCreated(); }} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function CatalogCreateForm({ entity, onCancel, onCreated }: { entity: Exclude<Entity, "tracks">; onCancel: () => void; onCreated: () => void }) {
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [artists, setArtists] = useState<Array<{ _id: string; name: string; status: string }>>([]);
   const [artistTotal, setArtistTotal] = useState(0);
   const [artistSearch, setArtistSearch] = useState("");
   const [selectedArtistId, setSelectedArtistId] = useState("");
-  const [artistsLoading, setArtistsLoading] = useState(false);
+  const [artistsLoading, setArtistsLoading] = useState(entity === "albums");
 
   useEffect(() => {
     if (entity !== "albums") return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      setArtistsLoading(true);
       const params = new URLSearchParams({ entity: "artists", purpose: "artist-options", artistQuery: artistSearch });
       void fetch(`/api/admin/catalog?${params.toString()}`, { cache: "no-store" })
         .then(async (response) => {
@@ -151,19 +395,17 @@ function CatalogCreateForm({ entity, onCreated }: { entity: Entity; onCreated: (
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+    const form = new FormData(event.currentTarget);
     const data = entity === "artists" ? {
       name: form.get("name"),
       aliases: String(form.get("aliases") ?? "").split("\n").map((alias) => alias.trim()).filter(Boolean),
       biography: form.get("biography"),
     } : {
       title: form.get("title"),
-      primaryArtistId: form.get("primaryArtistId"),
+      primaryArtistId: selectedArtistId,
       releaseDate: form.get("releaseDate"),
     };
     setPending(true);
-    setMessage("");
     setError("");
     try {
       const response = await fetch("/api/admin/catalog", {
@@ -173,9 +415,7 @@ function CatalogCreateForm({ entity, onCreated }: { entity: Entity; onCreated: (
       });
       const result: { slug?: string; error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not create this draft record.");
-      formElement.reset();
-      setSelectedArtistId("");
-      setMessage(`Draft created${result.slug ? ` as ${result.slug}` : ""}. Review it before publishing.`);
+      showToast(`Draft ${entity === "artists" ? "artist" : "album"} created`, "success", { description: result.slug ? `Saved as /${entity}/${result.slug}. Review it before publishing.` : "Review it before publishing." });
       onCreated();
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Could not create this draft record.");
@@ -185,147 +425,27 @@ function CatalogCreateForm({ entity, onCreated }: { entity: Entity; onCreated: (
   }
 
   return (
-    <details className="catalog-create-details">
-      <summary>Create a draft {entity === "artists" ? "artist" : entity === "albums" ? "album" : "track"}</summary>
-      {entity === "tracks" ? <p className="review-uploader">Track records are created from audio submissions after review, so rights and media checks stay attached to their source.</p> : <form className="catalog-record-form catalog-create-form" onSubmit={(event) => void create(event)}>
-        {entity === "artists" ? <>
-          <label htmlFor="new-catalog-artist-name">Artist name</label>
-          <input id="new-catalog-artist-name" name="name" required minLength={2} maxLength={120} />
-          <label htmlFor="new-catalog-artist-aliases">Aliases <span className="field-hint">one per line</span></label>
-          <textarea id="new-catalog-artist-aliases" name="aliases" rows={3} maxLength={4_000} />
-          <label htmlFor="new-catalog-artist-biography">Biography</label>
-          <textarea id="new-catalog-artist-biography" name="biography" rows={4} maxLength={4_000} />
-        </> : <>
-          <label htmlFor="new-catalog-album-title">Album title</label>
-          <input id="new-catalog-album-title" name="title" required minLength={1} maxLength={180} />
-          <label htmlFor="new-catalog-album-artist-search">Find an artist</label>
-          <input id="new-catalog-album-artist-search" type="search" value={artistSearch} maxLength={120} placeholder="Search by artist name" onChange={(event) => { setArtistSearch(event.currentTarget.value); setSelectedArtistId(""); }} />
-          <label htmlFor="new-catalog-album-artist">Artist</label>
-          <select id="new-catalog-album-artist" name="primaryArtistId" required value={selectedArtistId} onChange={(event) => setSelectedArtistId(event.currentTarget.value)} disabled={artistsLoading || artists.length === 0}>
-            <option value="" disabled>{artistsLoading ? "Loading artists…" : "Choose an artist"}</option>
-            {artists.map((artist) => <option key={artist._id} value={artist._id}>{artist.name} · {artist.status}</option>)}
-          </select>
-          {artistTotal > artists.length && <p className="review-uploader">{artistTotal} artists match; refine the search to narrow the list.</p>}
-          {!artistsLoading && !artists.length && <p className="review-uploader">Create a draft artist first, then return to add an album.</p>}
-          <label htmlFor="new-catalog-album-date">Release date <span className="field-hint">optional</span></label>
-          <input id="new-catalog-album-date" name="releaseDate" type="date" />
-        </>}
-        {message && <p className="form-message form-success" role="status">{message}</p>}
-        {error && <p className="form-message form-error" role="alert">{error}</p>}
-        <button className="button button-dark" type="submit" disabled={pending || (entity === "albums" && (artistsLoading || artists.length === 0 || !selectedArtistId))}>{pending ? "Creating…" : "Create draft"}<span aria-hidden="true">→</span></button>
-      </form>}
-    </details>
-  );
-}
-
-function CatalogRecordForm({ entity, item, onUpdated }: { entity: Entity; item: CatalogItem; onUpdated: () => Promise<void> }) {
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState<Status>(item.status);
-  const takenDown = entity === "tracks" && item.status === "TAKEN_DOWN";
-  const title = item.name ?? item.title ?? "Catalog record";
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
-    setMessage("");
-    setError("");
-    const form = new FormData(event.currentTarget);
-    const payload: Record<string, unknown> = {};
-    if (entity === "artists") {
-      payload.name = form.get("name");
-      payload.aliases = String(form.get("aliases") ?? "").split("\n").map((alias) => alias.trim()).filter(Boolean);
-      payload.biography = form.get("biography");
-    } else {
-      payload.title = form.get("title");
-      payload.releaseDate = form.get("releaseDate");
-      if (entity === "tracks") {
-        payload.transliteration = form.get("transliteration");
-        payload.language = form.get("language");
-      }
-    }
-    if (!takenDown) payload.status = form.get("status");
-
-    try {
-      const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result: { status?: Status; changed?: boolean; error?: string } = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not update this record.");
-      if (result.status) setStatus(result.status);
-      setMessage(result.changed ? "Catalog record saved." : "No changes to save.");
-      await onUpdated();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not update this record.");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function remove() {
-    const detail = entity === "tracks"
-      ? "Its favorites, listening history, lyrics, and playlist entries will also be removed. Tracks linked to a copyright report cannot be deleted."
-      : entity === "albums"
-        ? "Saved-album entries will also be removed. Albums with tracks cannot be deleted."
-        : "Artist follows will also be removed. Artists with albums, tracks, or submissions cannot be deleted.";
-    if (!window.confirm(`Permanently delete “${title}”? ${detail}`)) return;
-
-    setPending(true);
-    setMessage("");
-    setError("");
-    try {
-      const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "DELETE" });
-      const result: { deleted?: boolean; affectedPlaylists?: number; cleanupFailures?: number; error?: string } = await response.json();
-      if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this record.");
-      if (result.cleanupFailures) {
-        showToast("The catalog record was deleted, but some private media files could not be removed. Check the R2 bucket for orphaned objects.", "error");
-      } else if (result.affectedPlaylists) {
-        showToast(`The track was deleted and removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.`, "info");
-      }
-      await onUpdated();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Could not delete this record.");
-      setPending(false);
-    }
-  }
-
-  return (
-    <article className="review-card catalog-record-card">
-      <div className="review-card-top">
-        <div><p className="eyebrow">{entity.slice(0, -1).toUpperCase()} · {item.status === "PUBLISHED" ? <Link href={`/${entity}/${item.slug}`}>{item.slug}</Link> : item.slug}</p><h2>{title}</h2>
-          {item.primaryArtist && <p className="review-uploader">Artist: {item.primaryArtist.name ?? item.primaryArtist.title} · {item.primaryArtist.status}</p>}
-          {item.album && <p className="review-uploader">Album: {item.album.title} · {item.album.status}</p>}
-          {item.rightsDeclaration === false && <p className="form-message form-error">No rights declaration is recorded.</p>}
+    <form className="ui-dialog-body admin-dialog-form" onSubmit={(event) => void create(event)}>
+      {entity === "artists" ? <>
+        <div className="ui-field"><label className="ui-label" htmlFor="new-catalog-artist-name">Artist name</label><input className="ui-input" id="new-catalog-artist-name" name="name" required minLength={2} maxLength={120} autoFocus /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor="new-catalog-artist-aliases">Aliases <small>Optional · one per line</small></label><textarea className="ui-textarea" id="new-catalog-artist-aliases" name="aliases" rows={3} maxLength={4_000} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor="new-catalog-artist-biography">Biography <small>Optional</small></label><textarea className="ui-textarea" id="new-catalog-artist-biography" name="biography" rows={4} maxLength={4_000} /></div>
+      </> : <>
+        <div className="ui-field"><label className="ui-label" htmlFor="new-catalog-album-title">Album title</label><input className="ui-input" id="new-catalog-album-title" name="title" required minLength={1} maxLength={180} autoFocus /></div>
+        <div className="ui-field">
+          <label className="ui-label" htmlFor="new-catalog-album-artist-search">Primary artist <small>{artistsLoading ? "Loading…" : `${artistTotal} available`}</small></label>
+          <span className="ui-input-icon"><Search size={16} aria-hidden="true" /><input className="ui-input" id="new-catalog-album-artist-search" type="search" value={artistSearch} maxLength={120} placeholder="Search by artist name" onChange={(event) => { setArtistSearch(event.currentTarget.value); setSelectedArtistId(""); setArtistsLoading(true); }} /></span>
+          <SelectField aria-label="Choose the album artist" value={selectedArtistId} onValueChange={setSelectedArtistId} disabled={artistsLoading || artists.length === 0} required options={[{ value: "", label: artistsLoading ? "Loading artists…" : artists.length ? "Choose an artist" : "No artists match", disabled: true }, ...artists.map((artist) => ({ value: artist._id, label: artist.name, description: catalogStatusLabels[artist.status as Status] ?? artist.status }))]} />
+          {artistTotal > artists.length ? <p className="ui-hint">{artistTotal} artists match; refine the search to narrow the list.</p> : null}
+          {!artistsLoading && !artists.length && !artistSearch ? <p className="ui-hint">Create a draft artist first, then return to add an album.</p> : null}
         </div>
-        <span className={`status-pill status-${status.toLowerCase()}`}>{status.replaceAll("_", " ")}</span>
+        <div className="ui-field"><label className="ui-label" htmlFor="new-catalog-album-date">Release date <small>Optional</small></label><input className="ui-input" id="new-catalog-album-date" name="releaseDate" type="date" /></div>
+      </>}
+      {error ? <div className="ui-alert" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not create the draft</strong><p>{error}</p></div></div> : null}
+      <div className="ui-dialog-actions">
+        <button className="ui-btn ui-btn-secondary" type="button" onClick={onCancel}>Cancel</button>
+        <button className="ui-btn" type="submit" disabled={pending || (entity === "albums" && (artistsLoading || !selectedArtistId))}>{pending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />} Create draft</button>
       </div>
-      {entity === "tracks" ? <TrackEditor trackId={item._id} currentTitle={title} onUpdated={onUpdated} onStatusChange={setStatus} /> : <form className="catalog-record-form" onSubmit={(event) => void save(event)}>
-        {entity === "artists" ? <>
-          <label htmlFor={`catalog-name-${item._id}`}>Artist name</label>
-          <input id={`catalog-name-${item._id}`} name="name" defaultValue={item.name} required minLength={2} maxLength={120} />
-          <label htmlFor={`catalog-aliases-${item._id}`}>Aliases <span className="field-hint">one per line</span></label>
-          <textarea id={`catalog-aliases-${item._id}`} name="aliases" rows={3} maxLength={4_000} defaultValue={(item.aliases ?? []).join("\n")} />
-          <label htmlFor={`catalog-biography-${item._id}`}>Biography</label>
-          <textarea id={`catalog-biography-${item._id}`} name="biography" rows={4} maxLength={4_000} defaultValue={item.biography ?? ""} />
-        </> : <>
-          <label htmlFor={`catalog-title-${item._id}`}>{entity === "albums" ? "Album title" : "Track title"}</label>
-          <input id={`catalog-title-${item._id}`} name="title" defaultValue={item.title} required minLength={1} maxLength={180} />
-          <label htmlFor={`catalog-release-date-${item._id}`}>Release date</label>
-          <input id={`catalog-release-date-${item._id}`} name="releaseDate" type="date" defaultValue={item.releaseDate?.slice(0, 10) ?? ""} />
-        </>}
-        <label htmlFor={`catalog-status-${item._id}`}>Visibility status</label>
-        <select id={`catalog-status-${item._id}`} name="status" value={status} disabled={pending || takenDown} onChange={(event) => setStatus(event.currentTarget.value as Status)}>
-          {(["DRAFT", "PUBLISHED", "HIDDEN", ...(takenDown ? ["TAKEN_DOWN"] : [])] as Status[]).map((option) => <option key={option} value={option}>{option.replaceAll("_", " ")}</option>)}
-        </select>
-        {takenDown && <p className="review-uploader">This rights takedown can only be changed through the copyright review queue.</p>}
-        {message && <p className="form-message form-success" role="status">{message}</p>}
-        {error && <p className="form-message form-error" role="alert">{error}</p>}
-        <button className="button button-dark" type="submit" disabled={pending}>{pending ? "Saving…" : "Save record"}<span aria-hidden="true">→</span></button>
-      </form>}
-      {(status === "DRAFT" || status === "HIDDEN") && <button className="button button-outline catalog-delete-button" type="button" disabled={pending} onClick={() => void remove()}>{pending ? "Deleting…" : `Delete ${entity.slice(0, -1)}`}</button>}
-    </article>
+    </form>
   );
 }

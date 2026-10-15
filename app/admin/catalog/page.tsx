@@ -3,9 +3,15 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Disc3, FileCheck, ListMusic } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
+import { connectToDatabase } from "@/lib/db/connect";
+import { AlbumModel } from "@/models/album";
+import { ArtistModel } from "@/models/artist";
+import { TrackModel } from "@/models/track";
 import { CatalogManager } from "@/app/admin/catalog/catalog-manager";
+import { AdminPageHeader, formatCount } from "@/app/admin/admin-ui";
 
 export const metadata = { title: "Catalog management", robots: { index: false, follow: false } };
 
@@ -19,20 +25,34 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
   const query = await searchParams;
   const entity = Array.isArray(query.entity) ? "tracks" : query.entity;
   const initialEntity = entity === "artists" || entity === "albums" || entity === "tracks" ? entity : "tracks";
+  await connectToDatabase();
+  const [tracks, publishedTracks, drafts, artists, albums] = await Promise.all([
+    TrackModel.countDocuments({}),
+    TrackModel.countDocuments({ status: "PUBLISHED" }),
+    Promise.all([TrackModel.countDocuments({ status: "DRAFT" }), ArtistModel.countDocuments({ status: "DRAFT" }), AlbumModel.countDocuments({ status: "DRAFT" })]).then((counts) => counts.reduce((total, count) => total + count, 0)),
+    ArtistModel.countDocuments({ status: "PUBLISHED" }),
+    AlbumModel.countDocuments({ status: "PUBLISHED" }),
+  ]);
 
   return (
-    <main className="subpage page-width admin-submissions-page">
-      <div className="section-kicker"><span>ADMINISTRATION</span><span className="kicker-line" /> CATALOG MANAGEMENT</div>
-      <div className="subpage-heading">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Published collection</p>
-        <h1>Keep the catalog<br /><em>clear and accurate.</em></h1>
-        <p className="subpage-lede">Refine titles, credits, artist links, lyrics, translations, and catalog visibility across reviewed recordings. Create artist and album records here, while protected rights declarations and takedowns stay in their review workflows.</p>
-      </div>
-      <nav className="admin-catalog-links" aria-label="Other review queues">
-        <Link className="text-link dark-link" href="/admin/submissions">Submission review →</Link>
-        <Link className="text-link dark-link" href="/admin/copyright">Copyright reports →</Link>
-        {hasPermission(session.user.role, "users:manage") && <Link className="text-link dark-link" href="/admin/users">User management →</Link>}
-      </nav>
+    <main className="admin-page">
+      <AdminPageHeader
+        eyebrow="Library"
+        icon={<Disc3 size={14} aria-hidden="true" />}
+        title="Catalog management"
+        description="Refine titles, credits, artist links, lyrics, translations, and visibility across reviewed recordings. Rights declarations and takedowns stay in their review workflows."
+        actions={<>
+          {hasPermission(session.user.role, "submission:review") ? <Link className="ui-btn ui-btn-secondary" href="/admin/submissions"><FileCheck size={15} aria-hidden="true" /> Submissions</Link> : null}
+          <Link className="ui-btn ui-btn-secondary" href="/admin/playlists"><ListMusic size={15} aria-hidden="true" /> Playlists</Link>
+        </>}
+      />
+      <dl className="admin-stat-strip" aria-label="Catalog totals">
+        <div><dt>All tracks</dt><dd>{formatCount(tracks)}</dd></div>
+        <div><dt>Published tracks</dt><dd data-tone="success">{formatCount(publishedTracks)}</dd></div>
+        <div><dt>Published artists</dt><dd>{formatCount(artists)}</dd></div>
+        <div><dt>Published albums</dt><dd>{formatCount(albums)}</dd></div>
+        <div><dt>Drafts</dt><dd data-tone={drafts ? "warning" : undefined}>{formatCount(drafts)}</dd></div>
+      </dl>
       <CatalogManager initialEntity={initialEntity} />
     </main>
   );

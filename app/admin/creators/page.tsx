@@ -3,10 +3,12 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { BookOpen, ExternalLink, Users } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listCreatorProfilesForReview } from "@/lib/creator/service";
+import { countCreatorProfilesByStatus, listCreatorProfilesForReview } from "@/lib/creator/service";
 import { CreatorProfileManager } from "@/app/admin/creators/creator-profile-manager";
+import { AdminPageHeader } from "@/app/admin/admin-ui";
 
 export const metadata = { title: "Creator profiles", robots: { index: false, follow: false } };
 type Props = { searchParams: Promise<{ status?: string | string[] }> };
@@ -21,13 +23,20 @@ async function AdminCreatorsContent({ searchParams }: Props) {
   const raw = (await searchParams).status;
   const requested = Array.isArray(raw) ? "" : raw;
   const status = ["VERIFIED", "SUSPENDED"].includes(requested ?? "") ? requested as "VERIFIED" | "SUSPENDED" : "PENDING";
-  const initialPage = await listCreatorProfilesForReview(status);
+  const [initialPage, counts] = await Promise.all([listCreatorProfilesForReview(status), countCreatorProfilesByStatus()]);
   return (
-    <main className="subpage page-width admin-submissions-page">
-      <div className="section-kicker"><span>ADMINISTRATION</span><span className="kicker-line" /> CREATOR PROFILES</div>
-      <div className="subpage-heading"><p className="eyebrow"><span className="eyebrow-dot" /> Creator verification</p><h1>Recognize the<br /><em>people behind it.</em></h1><p className="subpage-lede">Review creator profile details and links. Verification does not change catalog rights or submission decisions; those remain in their existing review workflows.</p></div>
-      <nav className="admin-catalog-links" aria-label="Other administration areas"><Link href="/admin">Dashboard →</Link><Link href="/admin/users">User management →</Link><Link href="/admin/audit-logs">Audit log →</Link></nav>
-      <CreatorProfileManager initialPage={initialPage} initialStatus={status} />
+    <main className="admin-page">
+      <AdminPageHeader
+        eyebrow="Creator verification"
+        icon={<BookOpen size={14} aria-hidden="true" />}
+        title="Creator profiles"
+        description="Review creator profile details and links. Verification confirms the profile itself; catalog rights and submission decisions stay in their own review workflows."
+        actions={<>
+          <Link className="ui-btn ui-btn-secondary" href="/creators" target="_blank"><ExternalLink size={15} aria-hidden="true" /> Public directory</Link>
+          <Link className="ui-btn ui-btn-secondary" href="/admin/users"><Users size={15} aria-hidden="true" /> Accounts</Link>
+        </>}
+      />
+      <CreatorProfileManager initialPage={initialPage} initialStatus={status} initialCounts={counts} />
     </main>
   );
 }

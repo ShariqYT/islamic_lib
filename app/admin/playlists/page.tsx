@@ -3,10 +3,14 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ExternalLink, History, ListMusic } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
+import { connectToDatabase } from "@/lib/db/connect";
 import { listAdminPlaylists } from "@/lib/admin/playlists";
+import { PlaylistModel } from "@/models/playlist";
 import { AdminPlaylistManager } from "@/app/admin/playlists/playlist-manager";
+import { AdminPageHeader, formatCount } from "@/app/admin/admin-ui";
 
 export const metadata = { title: "Playlist moderation", robots: { index: false, follow: false } };
 type Visibility = "ALL" | "PUBLIC" | "UNLISTED" | "PRIVATE";
@@ -24,12 +28,31 @@ async function AdminPlaylistsContent({ searchParams }: Props) {
   const rawVisibility = one(query.visibility);
   const visibility: Visibility = ["PUBLIC", "UNLISTED", "PRIVATE"].includes(rawVisibility) ? rawVisibility as Visibility : "ALL";
   const q = one(query.q).trim().slice(0, 120);
-  const initialPage = await listAdminPlaylists({ page: 1, limit: 25, visibility, ...(q ? { query: q } : {}) });
+  await connectToDatabase();
+  const [initialPage, totals, hidden] = await Promise.all([
+    listAdminPlaylists({ page: 1, limit: 25, visibility, ...(q ? { query: q } : {}) }),
+    PlaylistModel.aggregate<{ _id: string; count: number }>([{ $group: { _id: "$visibility", count: { $sum: 1 } } }]),
+    PlaylistModel.countDocuments({ moderationStatus: "HIDDEN" }),
+  ]);
+  const count = (key: string) => Number(totals.find((row) => row._id === key)?.count ?? 0);
   return (
-    <main className="subpage page-width admin-submissions-page">
-      <div className="section-kicker"><span>ADMINISTRATION</span><span className="kicker-line" /> PLAYLIST MODERATION</div>
-      <div className="subpage-heading"><p className="eyebrow"><span className="eyebrow-dot" /> Community sharing</p><h1>Keep shared lists<br /><em>in good order.</em></h1><p className="subpage-lede">Search community playlists and temporarily hide a list that violates service rules. Hidden playlists are removed from public and unlisted views, and owners cannot make them shareable until moderation restores them.</p></div>
-      <nav className="admin-catalog-links" aria-label="Other administration areas"><Link href="/admin">Dashboard →</Link><Link href="/admin/catalog">Catalog management →</Link><Link href="/admin/audit-logs">Audit log →</Link></nav>
+    <main className="admin-page">
+      <AdminPageHeader
+        eyebrow="Community sharing"
+        icon={<ListMusic size={14} aria-hidden="true" />}
+        title="Playlist moderation"
+        description="Search community playlists and hide a shared list that breaks the service rules. Hidden playlists leave public and unlisted views until moderation restores them."
+        actions={<>
+          <Link className="ui-btn ui-btn-secondary" href="/playlists" target="_blank"><ExternalLink size={15} aria-hidden="true" /> Public playlists</Link>
+          {hasPermission(session.user.role, "audit:read") ? <Link className="ui-btn ui-btn-secondary" href="/admin/audit-logs?action=PLAYLIST_MODERATED"><History size={15} aria-hidden="true" /> Moderation history</Link> : null}
+        </>}
+      />
+      <dl className="admin-stat-strip" aria-label="Playlist totals">
+        <div><dt>Public</dt><dd>{formatCount(count("PUBLIC"))}</dd></div>
+        <div><dt>Unlisted</dt><dd>{formatCount(count("UNLISTED"))}</dd></div>
+        <div><dt>Private</dt><dd>{formatCount(count("PRIVATE"))}</dd></div>
+        <div><dt>Hidden by moderation</dt><dd data-tone={hidden ? "danger" : undefined}>{formatCount(hidden)}</dd></div>
+      </dl>
       <AdminPlaylistManager initialPage={initialPage} initialVisibility={visibility} initialQuery={q} />
     </main>
   );

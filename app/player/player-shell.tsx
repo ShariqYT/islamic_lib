@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
-import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, MoonStar, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { usePlayerStore } from "@/lib/player/store";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { isSleepTimerExpired } from "@/lib/player/sleep-timer";
 import { getOfflineTrack } from "@/lib/player/offline-library";
 import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
+import { SelectField } from "@/app/ui/select";
 
 export function PlayerShell() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -675,9 +676,25 @@ function PlayerControls(props: {
       </button>
       <input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={props.volume} onChange={(event) => props.onVolume(Number(event.currentTarget.value))} />
     </div>
-    <label className="expanded-sleep-timer">Sleep timer<select aria-label="Sleep timer" value={props.sleepTimerMode} onChange={(event) => props.onSleepTimer(event.currentTarget.value as ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"])}>
-      <option value="off">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="end">End of current track</option>
-    </select></label>
+    <div className="expanded-sleep-timer">
+      <span id="expanded-sleep-timer-label"><MoonStar size={14} aria-hidden="true" /> Sleep timer</span>
+      <SelectField
+        aria-labelledby="expanded-sleep-timer-label"
+        size="sm"
+        tone="dark"
+        className="expanded-sleep-select"
+        value={props.sleepTimerMode}
+        onValueChange={(value) => props.onSleepTimer(value as ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"])}
+        options={[
+          { value: "off", label: "Off" },
+          { value: "15", label: "15 minutes" },
+          { value: "30", label: "30 minutes" },
+          { value: "45", label: "45 minutes" },
+          { value: "60", label: "60 minutes" },
+          { value: "end", label: "End of current track" },
+        ]}
+      />
+    </div>
   </>;
 }
 

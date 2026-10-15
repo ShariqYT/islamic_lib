@@ -258,3 +258,11 @@ export async function reviewCreatorProfile(actorId: string, profileId: string, s
   if (!result) throw new CreatorResourceError(409, "The creator profile changed during review. Refresh and retry.");
   return result;
 }
+
+/** Profile totals per review status for the administration tabs. */
+export async function countCreatorProfilesByStatus() {
+  await connectToDatabase();
+  const rows = await CreatorProfileModel.aggregate<{ _id: string; count: number }>([{ $group: { _id: "$status", count: { $sum: 1 } } }]);
+  const count = (status: string) => Number(rows.find((row) => row._id === status)?.count ?? 0);
+  return { PENDING: count("PENDING"), VERIFIED: count("VERIFIED"), SUSPENDED: count("SUSPENDED") };
+}

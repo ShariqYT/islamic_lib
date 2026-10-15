@@ -2,8 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Stamp } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
+import { SelectField } from "@/app/ui/select";
 
+type TrackStatus = "DRAFT" | "PUBLISHED" | "HIDDEN" | "TAKEN_DOWN";
 type TrackDetails = {
   _id: string;
   title: string;
@@ -19,7 +22,7 @@ type TrackDetails = {
   description: string;
   credits: string;
   releaseDate: string;
-  status: "DRAFT" | "PUBLISHED" | "HIDDEN" | "TAKEN_DOWN";
+  status: TrackStatus;
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
   durationSeconds: number;
@@ -35,32 +38,29 @@ type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "
 
 type Option = { _id: string; name?: string; title?: string; status: string };
 
-const catalogLanguages = ["Arabic", "Bengali", "English", "Malay", "Turkish", "Urdu", "Other"];
-const translationLanguages = ["English", "Hindi", "Urdu", "Bengali", "Other"];
+const statusLabels: Record<string, string> = { DRAFT: "Draft", PUBLISHED: "Published", HIDDEN: "Hidden", TAKEN_DOWN: "Taken down" };
+const catalogLanguages = ["Arabic", "Bengali", "English", "Malay", "Turkish", "Urdu", "Other"].map((language) => ({ value: language, label: language }));
+const translationLanguages = [{ value: "", label: "Not specified" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map((language) => ({ value: language, label: language }))];
 
-export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }: {
+/** Full track editor. Mounted when its catalog row opens, so it loads the private details on demand. */
+export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
   trackId: string;
-  currentTitle: string;
   onUpdated: () => Promise<void>;
-  onStatusChange?: (status: TrackDetails["status"]) => void;
+  onStatusChange?: (status: TrackStatus) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [details, setDetails] = useState<TrackDetails | null>(null);
   const [fields, setFields] = useState<EditFields | null>(null);
   const [artists, setArtists] = useState<Option[]>([]);
   const [albums, setAlbums] = useState<Option[]>([]);
   const [artistSearch, setArtistSearch] = useState("");
   const [selectedArtistLabel, setSelectedArtistLabel] = useState("");
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lyricsRef = useRef<HTMLTextAreaElement | null>(null);
   const translationRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (!open || details) return;
     let cancelled = false;
     void fetch(`/api/admin/catalog/tracks/${trackId}`, { cache: "no-store" })
       .then(async (response) => {
@@ -68,7 +68,7 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
         if (!response.ok || !result.item) throw new Error(result.error ?? "Could not load track details.");
         if (cancelled) return;
         setDetails(result.item);
-        setSelectedArtistLabel(`${result.item.primaryArtistName} · ${result.item.primaryArtistStatus}`);
+        setSelectedArtistLabel(result.item.primaryArtistName);
         setFields({
           title: result.item.title,
           primaryArtistId: result.item.primaryArtistId,
@@ -84,13 +84,13 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
           translationLanguage: result.translationLanguage ?? "",
         });
       })
-      .catch((loadError) => { if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load track details."); })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .catch((loadError) => { if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load track details."); });
     return () => { cancelled = true; };
-  }, [details, open, trackId]);
+  }, [trackId]);
 
+  const detailsLoaded = Boolean(details);
   useEffect(() => {
-    if (!open || !details) return;
+    if (!detailsLoaded) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ entity: "artists", purpose: "artist-options", ...(artistSearch.trim() ? { artistQuery: artistSearch.trim() } : {}) });
@@ -103,12 +103,13 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
         .catch((loadError) => { if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load artists."); });
     }, 160);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [artistSearch, details, open]);
+  }, [artistSearch, detailsLoaded]);
 
+  const primaryArtistId = fields?.primaryArtistId;
   useEffect(() => {
-    if (!open || !fields?.primaryArtistId) return;
+    if (!primaryArtistId) return;
     let cancelled = false;
-    const params = new URLSearchParams({ entity: "albums", purpose: "album-options", artistId: fields.primaryArtistId });
+    const params = new URLSearchParams({ entity: "albums", purpose: "album-options", artistId: primaryArtistId });
     void fetch(`/api/admin/catalog?${params}`, { cache: "no-store" })
       .then(async (response) => {
         const result: { items?: Option[]; error?: string } = await response.json();
@@ -117,10 +118,17 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
       })
       .catch((loadError) => { if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Could not load albums."); });
     return () => { cancelled = true; };
-  }, [fields?.primaryArtistId, open]);
+  }, [primaryArtistId]);
 
   function update<K extends keyof EditFields>(key: K, value: EditFields[K]) {
     setFields((current) => current ? { ...current, [key]: value } : current);
+  }
+
+  function chooseArtist(nextArtistId: string) {
+    const selected = artists.find((artist) => artist._id === nextArtistId);
+    if (selected) setSelectedArtistLabel(selected.name ?? selected.title ?? "");
+    setAlbums([]);
+    setFields((current) => current ? { ...current, primaryArtistId: nextArtistId, albumId: "" } : current);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -128,23 +136,21 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
     if (!fields) return;
     setSaving(true);
     setError("");
-    setMessage("");
     try {
       const response = await fetch(`/api/admin/catalog/tracks/${trackId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(fields),
       });
-      const result: { status?: TrackDetails["status"]; changed?: boolean; error?: string } = await response.json();
+      const result: { status?: TrackStatus; changed?: boolean; error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save track changes.");
       if (result.status) {
-        update("status", result.status);
-        setDetails((current) => current ? { ...current, status: result.status! } : current);
-        onStatusChange?.(result.status);
+        const nextStatus = result.status;
+        update("status", nextStatus);
+        setDetails((current) => current ? { ...current, status: nextStatus } : current);
+        onStatusChange?.(nextStatus);
       }
-      const savedMessage = result.changed ? "Track refinements saved." : "No changes to save.";
-      setMessage(savedMessage);
-      showToast(savedMessage, "success");
+      showToast(result.changed ? "Track saved" : "No changes to save", result.changed ? "success" : "info", result.changed ? { description: fields.title } : undefined);
       await onUpdated();
     } catch (saveError) {
       const errorMessage = saveError instanceof Error ? saveError.message : "Could not save track changes.";
@@ -174,44 +180,67 @@ export function TrackEditor({ trackId, currentTitle, onUpdated, onStatusChange }
     });
   }
 
+  if (error && !details) return <div className="ui-alert" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Track details could not be loaded</strong><p>{error}</p></div></div>;
+  if (!details || !fields) return <p className="admin-inline-loading" aria-live="polite"><LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> Loading complete track details…</p>;
+
+  const artistOptions = [
+    { value: "", label: "Choose an artist", disabled: true },
+    ...(fields.primaryArtistId && !artists.some((artist) => artist._id === fields.primaryArtistId) ? [{ value: fields.primaryArtistId, label: selectedArtistLabel || details.primaryArtistName, description: statusLabels[details.primaryArtistStatus] ?? details.primaryArtistStatus }] : []),
+    ...artists.map((artist) => ({ value: artist._id, label: artist.name ?? artist.title ?? "Unnamed artist", description: statusLabels[artist.status] ?? artist.status })),
+  ];
+  const albumOptions = [
+    { value: "", label: "No album" },
+    ...(fields.albumId && !albums.some((album) => album._id === fields.albumId) ? [{ value: fields.albumId, label: details.albumTitle, description: statusLabels[details.albumStatus] ?? details.albumStatus }] : []),
+    ...albums.map((album) => ({ value: album._id, label: album.title ?? album.name ?? "Untitled album", description: statusLabels[album.status] ?? album.status })),
+  ];
+  const takenDown = fields.status === "TAKEN_DOWN";
+
   return (
-    <details className="catalog-track-editor" onToggle={(event) => { const nextOpen = event.currentTarget.open; setOpen(nextOpen); if (nextOpen && !details) setLoading(true); }}>
-      <summary>Refine “{currentTitle}”</summary>
-      {loading && <p className="review-uploader" aria-live="polite">Loading complete track details…</p>}
-      {error && <p className="form-message form-error" role="alert">{error}</p>}
-      {details && fields && <div className="catalog-track-editor-body">
-        <div className="catalog-track-preview">
-          {details.artworkUrl && <Image src={details.artworkUrl} alt={`Artwork for ${details.title}`} width={96} height={96} unoptimized />}
-          <div><p className="eyebrow">CURRENT RECORDING · {formatDuration(details.durationSeconds)}</p><audio ref={audioRef} controls preload="metadata" crossOrigin="anonymous" src={details.audioUrl}>Your browser does not support audio playback.</audio></div>
+    <div className="admin-track-editor">
+      <div className="admin-track-preview">
+        <span className="admin-review-art" aria-hidden="true">{details.artworkUrl ? <Image src={details.artworkUrl} alt="" width={64} height={64} unoptimized /> : <Headphones size={22} />}</span>
+        <div className="admin-track-preview-copy">
+          <span>Current recording · {formatDuration(details.durationSeconds)}</span>
+          <audio ref={audioRef} controls preload="metadata" crossOrigin="anonymous" src={details.audioUrl}>Your browser does not support audio playback.</audio>
         </div>
-        <form className="catalog-record-form catalog-track-edit-form" onSubmit={(event) => void save(event)}>
-          <div className="review-refine-grid">
-            <label htmlFor={`edit-track-title-${trackId}`}>Nasheed title<input id={`edit-track-title-${trackId}`} required maxLength={180} value={fields.title} onChange={(event) => update("title", event.currentTarget.value)} /></label>
-            <label htmlFor={`edit-track-artist-search-${trackId}`}>Find a primary artist<input id={`edit-track-artist-search-${trackId}`} type="search" maxLength={120} value={artistSearch} placeholder="Search the artist catalog" onChange={(event) => setArtistSearch(event.currentTarget.value)} /></label>
-            <label htmlFor={`edit-track-artist-${trackId}`}>Primary artist<select id={`edit-track-artist-${trackId}`} required value={fields.primaryArtistId} onChange={(event) => { const primaryArtistId = event.currentTarget.value; const selected = artists.find((artist) => artist._id === primaryArtistId); if (selected) setSelectedArtistLabel(`${selected.name ?? selected.title} · ${selected.status}`); setAlbums([]); setFields((current) => current ? { ...current, primaryArtistId, albumId: "" } : current); }}><option value="">Choose an artist</option>{fields.primaryArtistId && !artists.some((artist) => artist._id === fields.primaryArtistId) && <option value={fields.primaryArtistId}>{selectedArtistLabel || `${details.primaryArtistName} · ${details.primaryArtistStatus}`}</option>}{artists.map((artist) => <option key={artist._id} value={artist._id}>{artist.name} · {artist.status}</option>)}</select></label>
-            <label htmlFor={`edit-track-album-${trackId}`}>Album<select id={`edit-track-album-${trackId}`} value={fields.albumId} onChange={(event) => update("albumId", event.currentTarget.value)} disabled={!fields.primaryArtistId}><option value="">No album</option>{fields.albumId && !albums.some((album) => album._id === fields.albumId) && <option value={fields.albumId}>{details.albumTitle} · {details.albumStatus}</option>}{albums.map((album) => <option key={album._id} value={album._id}>{album.title} · {album.status}</option>)}</select></label>
-            <label htmlFor={`edit-track-language-${trackId}`}>Language<select id={`edit-track-language-${trackId}`} value={fields.language} onChange={(event) => update("language", event.currentTarget.value)}>{catalogLanguages.map((language) => <option key={language}>{language}</option>)}</select></label>
-            <label htmlFor={`edit-track-transliteration-${trackId}`}>Transliteration<input id={`edit-track-transliteration-${trackId}`} maxLength={300} value={fields.transliteration} onChange={(event) => update("transliteration", event.currentTarget.value)} /></label>
-            <label htmlFor={`edit-track-release-${trackId}`}>Release date<input id={`edit-track-release-${trackId}`} type="date" value={fields.releaseDate} onChange={(event) => update("releaseDate", event.currentTarget.value)} /></label>
-            <label className="review-refine-wide" htmlFor={`edit-track-description-${trackId}`}>Description<textarea id={`edit-track-description-${trackId}`} rows={3} maxLength={4_000} value={fields.description} onChange={(event) => update("description", event.currentTarget.value)} /></label>
-            <label className="review-refine-wide" htmlFor={`edit-track-credits-${trackId}`}>Credits<textarea id={`edit-track-credits-${trackId}`} rows={2} maxLength={2_000} value={fields.credits} onChange={(event) => update("credits", event.currentTarget.value)} /></label>
-            <label className="review-refine-wide" htmlFor={`edit-track-lyrics-${trackId}`}>Lyrics<textarea ref={lyricsRef} id={`edit-track-lyrics-${trackId}`} rows={8} maxLength={20_000} value={fields.lyrics} onChange={(event) => update("lyrics", event.currentTarget.value)} /></label>
-            <div className="review-refine-wide review-timestamp-tools"><span>Keep existing <code>[mm:ss.mmm]</code> line and <code>&lt;mm:ss.mmm&gt;</code> word stamps, or add a line stamp from the audio preview.</span><button className="button button-outline" type="button" disabled={saving} onClick={() => insertTimestamp("lyrics")}>Insert current timestamp</button></div>
-            <label className="review-refine-wide" htmlFor={`edit-track-translation-${trackId}`}>Translation<textarea ref={translationRef} id={`edit-track-translation-${trackId}`} rows={8} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} /></label>
-            <div className="review-refine-wide review-timestamp-tools">
-              <label htmlFor={`edit-track-translation-language-${trackId}`}>Translation language<select id={`edit-track-translation-language-${trackId}`} value={fields.translationLanguage} onChange={(event) => update("translationLanguage", event.currentTarget.value)}><option value="">Not specified</option>{translationLanguages.map((language) => <option key={language}>{language}</option>)}</select></label>
-              <button className="button button-outline" type="button" disabled={saving} onClick={() => insertTimestamp("translation")}>Insert current timestamp</button>
-            </div>
-            <p className="catalog-track-permission"><strong>Offline listening:</strong> {details.offlineAllowed ? "authorized by the submitter" : "not authorized by the submitter"}. This permission stays tied to the original upload declaration.</p>
-            <label htmlFor={`edit-track-status-${trackId}`}>Visibility<select id={`edit-track-status-${trackId}`} value={fields.status} disabled={saving || fields.status === "TAKEN_DOWN"} onChange={(event) => update("status", event.currentTarget.value as EditFields["status"])}>{["DRAFT", "PUBLISHED", "HIDDEN", ...(fields.status === "TAKEN_DOWN" ? ["TAKEN_DOWN"] : [])].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
-          </div>
-          {fields.status === "TAKEN_DOWN" && <p className="review-uploader">Copyright takedowns must be handled in the rights review queue.</p>}
-          {message && <p className="form-message form-success" role="status">{message}</p>}
-          <p className="field-hint">The original rights declaration and audio file stay attached to the uploader’s review record. Update takedown decisions in the copyright queue.</p>
-          <button className="button button-dark" type="submit" disabled={saving}>{saving ? "Saving refinements…" : "Save all refinements"}<span aria-hidden="true">→</span></button>
-        </form>
-      </div>}
-    </details>
+        <div className="admin-track-flags">
+          <span className="ui-badge" data-tone={details.offlineAllowed ? "success" : undefined}>{details.offlineAllowed ? "Offline listening allowed" : "Streaming only"}</span>
+          <span className="ui-badge" data-tone={details.rightsDeclaration ? "success" : "danger"}><ShieldCheck size={12} aria-hidden="true" />{details.rightsDeclaration ? "Rights declared" : "No rights declaration"}</span>
+        </div>
+      </div>
+
+      <form className="admin-form-grid" onSubmit={(event) => void save(event)}>
+        <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-title-${trackId}`}>Nasheed title</label><input className="ui-input" id={`edit-track-title-${trackId}`} required maxLength={180} value={fields.title} onChange={(event) => update("title", event.currentTarget.value)} /></div>
+        <div className="ui-field"><label className="ui-label" id={`edit-track-status-label-${trackId}`}>Visibility</label><SelectField aria-labelledby={`edit-track-status-label-${trackId}`} value={fields.status} disabled={saving || takenDown} onValueChange={(value) => update("status", value as TrackStatus)} options={[...(["DRAFT", "PUBLISHED", "HIDDEN"] as const).map((status) => ({ value: status, label: statusLabels[status] })), ...(takenDown ? [{ value: "TAKEN_DOWN", label: "Taken down" }] : [])]} /></div>
+        <div className="ui-field">
+          <label className="ui-label" htmlFor={`edit-track-artist-search-${trackId}`}>Primary artist</label>
+          <span className="ui-input-icon"><Search size={16} aria-hidden="true" /><input className="ui-input" id={`edit-track-artist-search-${trackId}`} type="search" maxLength={120} value={artistSearch} placeholder="Search the artist catalog" onChange={(event) => setArtistSearch(event.currentTarget.value)} /></span>
+          <SelectField aria-label="Primary artist" value={fields.primaryArtistId} onValueChange={chooseArtist} required options={artistOptions} />
+        </div>
+        <div className="ui-field"><label className="ui-label" id={`edit-track-album-label-${trackId}`}>Album <small>Albums by the chosen artist</small></label><SelectField aria-labelledby={`edit-track-album-label-${trackId}`} value={fields.albumId} onValueChange={(value) => update("albumId", value)} disabled={!fields.primaryArtistId} options={albumOptions} /></div>
+        <div className="ui-field"><label className="ui-label" id={`edit-track-language-label-${trackId}`}>Language</label><SelectField aria-labelledby={`edit-track-language-label-${trackId}`} value={fields.language} onValueChange={(value) => update("language", value)} options={catalogLanguages} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-release-${trackId}`}>Release date</label><input className="ui-input" id={`edit-track-release-${trackId}`} type="date" value={fields.releaseDate} onChange={(event) => update("releaseDate", event.currentTarget.value)} /></div>
+        <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={`edit-track-transliteration-${trackId}`}>Transliteration <small>Optional</small></label><input className="ui-input" id={`edit-track-transliteration-${trackId}`} maxLength={300} value={fields.transliteration} onChange={(event) => update("transliteration", event.currentTarget.value)} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-description-${trackId}`}>Description</label><textarea className="ui-textarea" id={`edit-track-description-${trackId}`} rows={3} maxLength={4_000} value={fields.description} onChange={(event) => update("description", event.currentTarget.value)} /></div>
+        <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-credits-${trackId}`}>Credits</label><textarea className="ui-textarea" id={`edit-track-credits-${trackId}`} rows={3} maxLength={2_000} value={fields.credits} onChange={(event) => update("credits", event.currentTarget.value)} /></div>
+        <div className="ui-field">
+          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-lyrics-${trackId}`}>Lyrics</label><button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("lyrics")}><Stamp size={14} aria-hidden="true" /> Stamp current time</button></div>
+          <textarea className="ui-textarea admin-mono" ref={lyricsRef} id={`edit-track-lyrics-${trackId}`} rows={9} maxLength={20_000} value={fields.lyrics} onChange={(event) => update("lyrics", event.currentTarget.value)} />
+        </div>
+        <div className="ui-field">
+          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-translation-${trackId}`}>Translation</label><button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("translation")}><Stamp size={14} aria-hidden="true" /> Stamp current time</button></div>
+          <textarea className="ui-textarea admin-mono" ref={translationRef} id={`edit-track-translation-${trackId}`} rows={9} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} />
+        </div>
+        <div className="ui-field"><label className="ui-label" id={`edit-track-translation-language-label-${trackId}`}>Translation language</label><SelectField aria-labelledby={`edit-track-translation-language-label-${trackId}`} value={fields.translationLanguage} onValueChange={(value) => update("translationLanguage", value)} options={translationLanguages} /></div>
+        <p className="ui-hint admin-lyrics-hint">Keep existing <code>[mm:ss.mmm]</code> line and <code>&lt;mm:ss.mmm&gt;</code> word stamps, or select a line and stamp the preview’s current position.</p>
+        {takenDown ? <div className="ui-alert admin-form-wide" data-tone="warning"><Info size={17} aria-hidden="true" /><div><strong>Taken down after a rights report</strong><p>Visibility can only change through the copyright review queue.</p></div></div> : null}
+        {error ? <div className="ui-alert admin-form-wide" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not save</strong><p>{error}</p></div></div> : null}
+        <div className="admin-form-footer admin-form-wide">
+          <p className="ui-hint">The rights declaration, offline permission, and audio file stay tied to the original upload.</p>
+          <button className="ui-btn" type="submit" disabled={saving}>{saving ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <Save size={15} aria-hidden="true" />} Save track</button>
+        </div>
+      </form>
+    </div>
   );
 }
 

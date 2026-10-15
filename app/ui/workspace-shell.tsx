@@ -61,12 +61,14 @@ function WorkspaceSidebar({ kind }: { kind: keyof typeof menus }) {
 }
 
 /** Presentation only. Every destination still enforces its original server permissions. */
-export function WorkspaceShell({ children, kind = "listener" }: { children: ReactNode; kind?: keyof typeof menus }) {
+export function WorkspaceShell({ children, kind = "listener", sidebar }: { children: ReactNode; kind?: keyof typeof menus; sidebar?: ReactNode }) {
   return (
     <div className={`workspace-shell workspace-${kind}`}>
-      <Suspense fallback={<WorkspaceSidebarContent kind={kind} pathname="" />}>
-        <WorkspaceSidebar kind={kind} />
-      </Suspense>
+      {sidebar ?? (
+        <Suspense fallback={<WorkspaceSidebarContent kind={kind} pathname="" />}>
+          <WorkspaceSidebar kind={kind} />
+        </Suspense>
+      )}
       <div className="workspace-content">{children}</div>
     </div>
   );

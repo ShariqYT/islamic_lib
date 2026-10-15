@@ -26,6 +26,10 @@
   .profile-trigger { padding-right: 3px; }
   .profile-trigger-name, .profile-trigger-chevron { display: none; }
 }
+@media (max-width: 640px) {
+  /* The profile menu already links to the admin workspace on small screens. */
+  .header-actions .header-admin-link { display: none; }
+}
 @media (max-width: 760px) {
   .profile-trigger { min-height: 36px; }
   .profile-trigger-avatar { width: 30px; height: 30px; font-size: 11px; }

@@ -23,10 +23,12 @@ export async function listAdminUsers(input: {
   limit: number;
   query?: string;
   status: "ALL" | "ACTIVE" | "SUSPENDED";
+  role?: UserRole;
 }) {
   await connectToDatabase();
   const filter: Record<string, unknown> = {
     status: input.status === "ALL" ? { $in: ["ACTIVE", "SUSPENDED"] } : input.status,
+    ...(input.role ? { role: input.role } : {}),
   };
   if (input.query) {
     const query = new RegExp(escapeRegex(input.query), "i");
@@ -146,4 +148,21 @@ export async function updateAdminUser(input: {
 
   if (!result) throw new AdminUserError(409, "The account could not be updated.");
   return result;
+}
+
+/** Account totals for the user management header. */
+export async function getAdminUserSummary() {
+  await connectToDatabase();
+  const rows = await UserModel.aggregate<{ _id: { status: string; role: UserRole }; count: number }>([
+    { $match: { status: { $in: ["ACTIVE", "SUSPENDED"] } } },
+    { $group: { _id: { status: "$status", role: "$role" }, count: { $sum: 1 } } },
+  ]);
+  const sum = (predicate: (row: (typeof rows)[number]) => boolean) => rows.filter(predicate).reduce((total, row) => total + Number(row.count), 0);
+  return {
+    total: sum(() => true),
+    active: sum((row) => row._id.status === "ACTIVE"),
+    suspended: sum((row) => row._id.status === "SUSPENDED"),
+    staff: sum((row) => row._id.status === "ACTIVE" && ["MODERATOR", "ADMIN", "SUPER_ADMIN"].includes(row._id.role)),
+    creators: sum((row) => row._id.status === "ACTIVE" && row._id.role === "CREATOR"),
+  };
 }

@@ -1,70 +1,241 @@
 import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import {
+  ArrowRight, BadgeCheck, CheckCircle2, Clock3, Disc3, ExternalLink, FileAudio, Flag, Headphones, History, Languages,
+  LayoutDashboard, ListMusic, MailWarning, Mic2, Music2, ShieldCheck, Sparkles, TrendingUp, UserPlus, UsersRound,
+} from "lucide-react";
 import { auth } from "@/auth";
-import { hasPermission } from "@/lib/auth/permissions";
-import { connectToDatabase } from "@/lib/db/connect";
-import { AlbumModel } from "@/models/album";
-import { ArtistModel } from "@/models/artist";
-import { CopyrightReportModel } from "@/models/copyright-report";
-import { PlaylistModel } from "@/models/playlist";
-import { SubmissionModel } from "@/models/submission";
-import { TrackModel } from "@/models/track";
-import { UserModel } from "@/models/user";
+import { adminDashboardScope, getAdminDashboard, type AttentionItem, type Kpi } from "@/lib/admin/analytics";
+import { requestTimestamp } from "@/lib/request-time";
+import { ActivityChart, DonutChart, GrowthChart } from "@/app/admin/dashboard-charts";
+import { AdminPageHeader, DeltaBadge, ShareBar, Sparkline, formatAge, formatCount, formatHours, formatShortDay } from "@/app/admin/admin-ui";
 
 export const metadata = { title: "Administration", robots: { index: false, follow: false } };
 
 export const instant = false;
+
+const kpiIcons: Record<string, ReactNode> = {
+  plays: <Headphones size={16} aria-hidden="true" />,
+  listeners: <UsersRound size={16} aria-hidden="true" />,
+  hours: <Clock3 size={16} aria-hidden="true" />,
+  accounts: <UserPlus size={16} aria-hidden="true" />,
+  received: <FileAudio size={16} aria-hidden="true" />,
+  decisions: <CheckCircle2 size={16} aria-hidden="true" />,
+  pending: <Clock3 size={16} aria-hidden="true" />,
+  reports: <Flag size={16} aria-hidden="true" />,
+};
+
+const trackStatusColors = { PUBLISHED: "var(--chart-1)", DRAFT: "var(--chart-6)", HIDDEN: "var(--chart-3)", TAKEN_DOWN: "var(--chart-4)" };
+const decisionColors = { APPROVED: "var(--chart-2)", CHANGES_REQUESTED: "var(--chart-3)", REJECTED: "var(--chart-4)" };
+
+const attentionIcons: Record<AttentionItem["kind"], ReactNode> = {
+  submission: <FileAudio size={17} aria-hidden="true" />,
+  report: <Flag size={17} aria-hidden="true" />,
+  creator: <BadgeCheck size={17} aria-hidden="true" />,
+  delivery: <MailWarning size={17} aria-hidden="true" />,
+};
+
+function auditTone(action: string) {
+  if (action.startsWith("USER")) return "accounts";
+  if (action.startsWith("COPYRIGHT") || action === "TRACK_TAKEN_DOWN") return "rights";
+  if (action.startsWith("SUBMISSION")) return "submissions";
+  if (action.startsWith("PLAYLIST") || action.startsWith("CREATOR")) return "community";
+  return "catalog";
+}
+
+function KpiCard({ kpi }: { kpi: Kpi }) {
+  const value = kpi.format === "hours" ? formatHours(kpi.value) : formatCount(kpi.value);
+  const body = (
+    <>
+      <span className="admin-kpi-label">{kpiIcons[kpi.id]}{kpi.label}</span>
+      <strong className="admin-kpi-value">{value}</strong>
+      {kpi.previous !== null ? <DeltaBadge value={kpi.value} previous={kpi.previous} /> : <span className="admin-kpi-hint">{kpi.hint}</span>}
+      {kpi.series.length > 1 ? <Sparkline values={kpi.series} label={kpi.label} /> : null}
+    </>
+  );
+  return kpi.href
+    ? <Link className="admin-kpi admin-kpi-link" href={kpi.href} title={kpi.hint}>{body}</Link>
+    : <article className="admin-kpi" title={kpi.hint}>{body}</article>;
+}
+
+function Panel({ title, description, icon, action, className = "", children }: { title: string; description?: string; icon: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={`ui-card admin-panel ${className}`} aria-label={title}>
+      <header className="admin-panel-header">
+        <span className="admin-panel-icon" aria-hidden="true">{icon}</span>
+        <div><h2>{title}</h2>{description ? <p>{description}</p> : null}</div>
+        {action ? <div className="admin-panel-action">{action}</div> : null}
+      </header>
+      {children}
+    </section>
+  );
+}
 
 async function AdminDashboardContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin");
   const role = session.user.role;
-  const isAdmin = hasPermission(role, "catalog:manage") || hasPermission(role, "users:manage");
-  const isReviewer = hasPermission(role, "submission:review");
-  const isRightsReviewer = hasPermission(role, "copyright:review");
-  if (!isAdmin && !isReviewer && !isRightsReviewer) redirect("/library");
-  await connectToDatabase();
-  const [pendingSubmissions, openReports, publishedTracks, publishedArtists, publishedAlbums, publicPlaylists, activeUsers] = await Promise.all([
-    isReviewer ? SubmissionModel.countDocuments({ status: "PENDING" }) : Promise.resolve(null),
-    isRightsReviewer ? CopyrightReportModel.countDocuments({ status: "OPEN" }) : Promise.resolve(null),
-    isAdmin ? TrackModel.countDocuments({ status: "PUBLISHED" }) : Promise.resolve(null),
-    isAdmin ? ArtistModel.countDocuments({ status: "PUBLISHED" }) : Promise.resolve(null),
-    isAdmin ? AlbumModel.countDocuments({ status: "PUBLISHED" }) : Promise.resolve(null),
-    isAdmin ? PlaylistModel.countDocuments({ visibility: "PUBLIC", $or: [{ moderationStatus: "ACTIVE" }, { moderationStatus: { $exists: false } }] }) : Promise.resolve(null),
-    hasPermission(role, "users:manage") ? UserModel.countDocuments({ status: "ACTIVE" }) : Promise.resolve(null),
-  ]);
-  const metrics = [
-    ...(pendingSubmissions === null ? [] : [{ label: "PENDING SUBMISSIONS", value: pendingSubmissions, href: "/admin/submissions" }]),
-    ...(openReports === null ? [] : [{ label: "OPEN RIGHTS REPORTS", value: openReports, href: "/admin/copyright" }]),
-    ...(publishedTracks === null ? [] : [
-      { label: "PUBLIC TRACKS", value: publishedTracks, href: "/admin/catalog?entity=tracks" },
-      { label: "PUBLIC ARTISTS", value: publishedArtists ?? 0, href: "/admin/catalog?entity=artists" },
-      { label: "PUBLIC ALBUMS", value: publishedAlbums ?? 0, href: "/admin/catalog?entity=albums" },
-      { label: "PUBLIC PLAYLISTS", value: publicPlaylists ?? 0, href: "/playlists" },
-    ]),
-    ...(activeUsers === null ? [] : [{ label: "ACTIVE ACCOUNTS", value: activeUsers, href: "/admin/users" }]),
+  const scope = adminDashboardScope(role);
+  if (!scope.catalog && !scope.accounts && !scope.submissions && !scope.rights) redirect("/library");
+  const now = requestTimestamp();
+  const dashboard = await getAdminDashboard(scope, now);
+  const { queue } = dashboard;
+  const firstName = (session.user.name || session.user.email || "there").split(/[\s@]+/u)[0];
+
+  const kpis: Kpi[] = [...dashboard.kpis];
+  if (!scope.listening && queue.submissions) kpis.unshift({ id: "pending", label: "Awaiting review", value: queue.submissions.pending, previous: null, format: "number", hint: queue.submissions.oldestPending ? `Oldest waiting ${formatAge(queue.submissions.oldestPending, now)}` : "The queue is clear", series: [], href: "/admin/submissions" });
+  if (!scope.listening && queue.rights) kpis.push({ id: "reports", label: "Open rights reports", value: queue.rights.open, previous: null, format: "number", hint: `${queue.rights.inReview} in review`, series: [], href: "/admin/copyright" });
+
+  const waiting = (queue.submissions?.pending ?? 0) + (queue.rights?.open ?? 0) + (queue.creators?.pending ?? 0);
+  const growthSeries = [
+    ...(scope.accounts ? ["accounts" as const] : []),
+    ...(scope.submissions ? ["submissions" as const, "decisions" as const] : []),
   ];
+  const topMax = Math.max(1, ...(dashboard.topTracks ?? []).map((track) => track.plays));
+  const languageMax = Math.max(1, ...(dashboard.catalog?.languages ?? []).map((language) => language.value));
+  const publishedTracks = dashboard.catalog?.statuses.find((slice) => slice.key === "PUBLISHED")?.value ?? 0;
+
   return (
-    <main className="subpage page-width admin-submissions-page">
-      <div className="section-kicker"><span>ADMINISTRATION</span><span className="kicker-line" /> OPERATIONS</div>
-      <div className="subpage-heading"><p className="eyebrow"><span className="eyebrow-dot" /> Role-restricted workspace</p><h1>Care for the<br /><em>library.</em></h1><p className="subpage-lede">Review operational counts and open the areas your account is authorized to manage.</p></div>
-      <section className="admin-metric-grid" aria-label="Operational metrics">{metrics.map((metric) => <Link href={metric.href} key={metric.label}><span>{metric.label}</span><strong>{metric.value}</strong><small>Open related area ↗</small></Link>)}</section>
-      <nav className="admin-tool-grid" aria-label="Administration areas">
-        {hasPermission(role, "submission:review") && <Link href="/admin/submissions"><strong>Submission review</strong><span>Privately preview submissions and record decisions.</span></Link>}
-        {hasPermission(role, "copyright:review") && <Link href="/admin/copyright"><strong>Rights reports</strong><span>Review claims and evidence, and document takedowns.</span></Link>}
-        {hasPermission(role, "catalog:manage") && <Link href="/admin/catalog"><strong>Catalog management</strong><span>Edit approved artist, album, and track records.</span></Link>}
-        {hasPermission(role, "catalog:manage") && <Link href="/admin/playlists"><strong>Playlist moderation</strong><span>Search shared lists and manage public visibility.</span></Link>}
-        {(isReviewer || isRightsReviewer || hasPermission(role, "catalog:manage")) && <Link href="/admin/moderation"><strong>Moderation hub</strong><span>Open the queues your account is authorized to review.</span></Link>}
-        {hasPermission(role, "users:manage") && <Link href="/admin/users"><strong>User management</strong><span>Manage account status and authorized roles.</span></Link>}
-        {hasPermission(role, "users:manage") && <Link href="/admin/creators"><strong>Creator profiles</strong><span>Verify or suspend creator profile submissions.</span></Link>}
-        {hasPermission(role, "audit:read") && <Link href="/admin/audit-logs"><strong>Audit log</strong><span>Search recorded security, catalog, and moderation decisions.</span></Link>}
-        {hasPermission(role, "users:manage") && <Link href="/admin/notifications"><strong>Notification delivery</strong><span>Review private in-app and email delivery totals.</span></Link>}
-        {hasPermission(role, "settings:manage") && <Link href="/admin/settings"><strong>System settings</strong><span>Check which integrations are configured in this deployment.</span></Link>}
-      </nav>
+    <main className="admin-page admin-dashboard">
+      <AdminPageHeader
+        eyebrow="Library operations"
+        icon={<LayoutDashboard size={14} aria-hidden="true" />}
+        title={<>Welcome back, {firstName}</>}
+        description={<>Here’s how NasheedLibrary is doing · <span className="admin-range">{formatShortDay(dashboard.range.start)} – {formatShortDay(dashboard.range.end)}</span></>}
+        actions={<>
+          <Link className="ui-btn ui-btn-secondary" href="/explore"><ExternalLink size={15} aria-hidden="true" /> View site</Link>
+          {queue.submissions ? <Link className="ui-btn" href="/admin/submissions"><ShieldCheck size={15} aria-hidden="true" /> Review queue{queue.submissions.pending ? <span className="admin-btn-count">{queue.submissions.pending}</span> : null}</Link> : null}
+        </>}
+      />
+
+      {kpis.length ? <section className="admin-kpis" aria-label="Key metrics for the last 30 days">{kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}</section> : null}
+
+      <div className="admin-dashboard-grid">
+        {dashboard.activity ? (
+          <Panel className="span-8" title="Listening activity" description="Daily qualifying plays across the published catalog" icon={<TrendingUp size={17} />}>
+            <ActivityChart data={dashboard.activity} />
+          </Panel>
+        ) : null}
+
+        {dashboard.catalog ? (
+          <Panel className="span-4" title="Catalog health" description="Recordings by visibility status" icon={<Disc3 size={17} />} action={<Link className="ui-link" href="/admin/catalog">Manage <ArrowRight size={13} aria-hidden="true" /></Link>}>
+            <DonutChart data={dashboard.catalog.statuses} centerLabel="recordings" colors={trackStatusColors} />
+            <dl className="admin-mini-stats">
+              <div><dt>Published artists</dt><dd>{formatCount(dashboard.catalog.publishedArtists)}</dd></div>
+              <div><dt>Published albums</dt><dd>{formatCount(dashboard.catalog.publishedAlbums)}</dd></div>
+              <div><dt>Public playlists</dt><dd>{formatCount(dashboard.catalog.publicPlaylists)}</dd></div>
+              <div><dt>New this period</dt><dd>{formatCount(dashboard.catalog.newTracks)}</dd></div>
+            </dl>
+          </Panel>
+        ) : null}
+
+        {dashboard.growth && growthSeries.length ? (
+          <Panel className={dashboard.decisionMix && !dashboard.catalog ? "span-8" : "span-6"} title={scope.accounts ? "Community growth" : "Review pipeline"} description="Weekly totals over the last 12 weeks" icon={<Sparkles size={17} />}>
+            <GrowthChart data={dashboard.growth} series={growthSeries} />
+          </Panel>
+        ) : null}
+
+        {dashboard.decisionMix && !dashboard.catalog ? (
+          <Panel className="span-4" title="Decision mix" description="Review outcomes in the last 30 days" icon={<CheckCircle2 size={17} />}>
+            <DonutChart data={dashboard.decisionMix} centerLabel="decisions" emptyLabel="No decisions yet" colors={decisionColors} />
+          </Panel>
+        ) : null}
+
+        {dashboard.topTracks ? (
+          <Panel className="span-6" title="Top recordings" description="Most played in the last 30 days" icon={<Music2 size={17} />} action={<Link className="ui-link" href="/trending">Trending <ArrowRight size={13} aria-hidden="true" /></Link>}>
+            {dashboard.topTracks.length ? (
+              <ol className="admin-top-tracks">
+                {dashboard.topTracks.map((track, index) => (
+                  <li key={track.id}>
+                    <span className="admin-top-rank">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="admin-top-copy">
+                      {track.status === "PUBLISHED" && track.slug ? <Link href={`/tracks/${track.slug}`}>{track.title}</Link> : <strong>{track.title}</strong>}
+                      <small>{track.artist} · {track.listeners} {track.listeners === 1 ? "listener" : "listeners"} · {track.completionRate}% completed</small>
+                    </span>
+                    <span className="admin-top-plays"><b>{formatCount(track.plays)}</b><ShareBar value={track.plays} max={topMax} /></span>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="admin-panel-empty">No qualifying plays in this period yet.</p>}
+          </Panel>
+        ) : null}
+
+        <Panel
+          className={dashboard.audit ? "span-6" : dashboard.topTracks ? "span-6" : "span-12"}
+          title="Needs attention"
+          description={waiting ? `${waiting} ${waiting === 1 ? "item is" : "items are"} waiting for a decision` : "Every queue you can act on is clear"}
+          icon={<Clock3 size={17} />}
+          action={scope.submissions || scope.rights ? <Link className="ui-link" href="/admin/moderation">All queues <ArrowRight size={13} aria-hidden="true" /></Link> : null}
+        >
+          <div className="admin-queue-summary">
+            {queue.submissions ? <Link href="/admin/submissions"><FileAudio size={15} aria-hidden="true" /><b>{queue.submissions.pending}</b> waiting · {queue.submissions.inReview} in review</Link> : null}
+            {queue.rights ? <Link href="/admin/copyright"><Flag size={15} aria-hidden="true" /><b>{queue.rights.open}</b> new reports · {queue.rights.inReview} in review</Link> : null}
+            {queue.creators ? <Link href="/admin/creators"><Mic2 size={15} aria-hidden="true" /><b>{queue.creators.pending}</b> creator {queue.creators.pending === 1 ? "profile" : "profiles"}</Link> : null}
+          </div>
+          {queue.items.length ? (
+            <ul className="admin-attention-list">
+              {queue.items.map((item) => (
+                <li key={item.id}>
+                  <Link href={item.href}>
+                    <span className="admin-attention-icon" data-kind={item.kind}>{attentionIcons[item.kind]}</span>
+                    <span className="admin-attention-copy"><strong>{item.title}</strong><small>{item.detail}</small></span>
+                    {item.createdAt ? <span className="ui-badge" data-tone={now - new Date(item.createdAt).getTime() > 3 * 86_400_000 ? "warning" : undefined}>{formatAge(item.createdAt, now)}</span> : <span className="ui-badge" data-tone="danger">Action needed</span>}
+                    <ArrowRight className="admin-attention-arrow" size={15} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="admin-all-clear"><CheckCircle2 size={22} aria-hidden="true" /><div><strong>All caught up</strong><span>New submissions, reports, and creator profiles will appear here.</span></div></div>
+          )}
+        </Panel>
+
+        {dashboard.audit ? (
+          <Panel className="span-6" title="Recent activity" description="Latest recorded administrative decisions" icon={<History size={17} />} action={<Link className="ui-link" href="/admin/audit-logs">Audit trail <ArrowRight size={13} aria-hidden="true" /></Link>}>
+            {dashboard.audit.length ? (
+              <ol className="admin-timeline">
+                {dashboard.audit.map((entry) => (
+                  <li key={entry.id} data-tone={auditTone(entry.action)}>
+                    <span className="admin-timeline-dot" aria-hidden="true" />
+                    <div>
+                      <p>{entry.summary}</p>
+                      <small>{entry.actor ?? "System"} · {entry.action.replaceAll("_", " ").toLowerCase()} · <time dateTime={entry.createdAt}>{formatAge(entry.createdAt, now)}</time></small>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="admin-panel-empty">No administrative actions have been recorded yet.</p>}
+          </Panel>
+        ) : null}
+
+        {dashboard.roles ? (
+          <Panel className="span-4" title="Community" description="Active accounts by role" icon={<UsersRound size={17} />} action={<Link className="ui-link" href="/admin/users">Accounts <ArrowRight size={13} aria-hidden="true" /></Link>}>
+            <DonutChart data={dashboard.roles} centerLabel="accounts" />
+          </Panel>
+        ) : null}
+
+        {dashboard.catalog ? (
+          <Panel className="span-4" title="Languages" description={`${formatCount(publishedTracks)} published recordings`} icon={<Languages size={17} />}>
+            {dashboard.catalog.languages.length ? (
+              <ul className="admin-bars">
+                {dashboard.catalog.languages.slice(0, 7).map((language, index) => (
+                  <li key={language.key}><span>{language.label}</span><ShareBar value={language.value} max={languageMax} tone={index % 3 === 1 ? "mint" : index % 3 === 2 ? "amber" : "primary"} /><b>{language.value}</b></li>
+                ))}
+              </ul>
+            ) : <p className="admin-panel-empty">No published recordings yet.</p>}
+          </Panel>
+        ) : null}
+
+        {dashboard.decisionMix && dashboard.catalog ? (
+          <Panel className="span-4" title="Decision mix" description="Review outcomes in the last 30 days" icon={<ListMusic size={17} />}>
+            <DonutChart data={dashboard.decisionMix} centerLabel="decisions" emptyLabel="No decisions yet" colors={decisionColors} />
+          </Panel>
+        ) : null}
+      </div>
     </main>
   );
 }

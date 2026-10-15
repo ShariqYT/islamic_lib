@@ -7,8 +7,16 @@ import { PageLoading } from "@/app/ui/page-loading";
 import { RouteError } from "@/app/ui/route-error";
 import { FileDropzone } from "@/app/ui/file-dropzone";
 import GlobalError from "@/app/global-error";
+import { readdirSync, statSync } from "node:fs";
+import { adminDashboardScope } from "@/lib/admin/dashboard-scope";
+import { DeltaBadge, formatAge } from "@/app/admin/admin-ui";
 
 const read = (relPath: string) => readFileSync(path.join(process.cwd(), relPath), "utf8");
+const listSourceFiles = (directory: string): string[] => readdirSync(path.join(process.cwd(), directory)).flatMap((entry) => {
+  const relative = path.join(directory, entry);
+  if (statSync(path.join(process.cwd(), relative)).isDirectory()) return listSourceFiles(relative);
+  return /\.tsx?$/u.test(entry) ? [relative] : [];
+});
 
 describe("Complete screen-by-screen UX redesign", () => {
   it("renders accessible PageLoading states across all variants", () => {
@@ -67,16 +75,48 @@ describe("Complete screen-by-screen UX redesign", () => {
     }
   });
 
-  it("aligns all 5 columns of .catalog-track across catalog, search, trending, and recommendations", () => {
+  it("renders every listener track list through the shared TrackCard with artwork", () => {
+    expect(read("app/ui/track-card.tsx")).toContain("CatalogArtwork");
+    expect(read("app/catalog/catalog-track-list.tsx")).toContain("TrackList");
     for (const filePath of [
-      "app/catalog/catalog-track-list.tsx",
       "app/search/page.tsx",
       "app/trending/page.tsx",
       "app/recommendations/page.tsx",
+      "app/history/history-list.tsx",
+      "app/library/saved-track-list.tsx",
     ]) {
       const source = read(filePath);
-      expect(source, `${filePath} must include CatalogArtwork in .catalog-track`).toContain("catalog-track-artwork");
+      expect(source, `${filePath} must render tracks with the shared TrackCard`).toMatch(/TrackCard|CatalogTrackList/u);
     }
+  });
+
+  it("uses the Radix-based SelectField and confirm dialog instead of native controls", () => {
+    const sources = listSourceFiles("app");
+    for (const filePath of sources) {
+      const source = read(filePath);
+      if (filePath !== path.join("app", "ui", "select.tsx")) expect(source, `${filePath} should use SelectField instead of <select>`).not.toMatch(/<select[\s>]/u);
+      expect(source, `${filePath} should use confirmAction instead of window.confirm`).not.toContain("window.confirm(");
+      expect(source, `${filePath} should use toasts instead of window.alert`).not.toMatch(/(?:window\.)?\balert\(/u);
+    }
+  });
+
+  it("scopes the administration dashboard to each role's permissions", () => {
+    expect(adminDashboardScope("MODERATOR")).toEqual({ listening: false, catalog: false, accounts: false, creators: false, submissions: true, rights: true, audit: false });
+    expect(adminDashboardScope("ADMIN")).toEqual({ listening: true, catalog: true, accounts: true, creators: true, submissions: true, rights: true, audit: true });
+    expect(Object.values(adminDashboardScope("SUPER_ADMIN")).every(Boolean)).toBe(true);
+    expect(Object.values(adminDashboardScope("USER")).some(Boolean)).toBe(false);
+  });
+
+  it("formats administration deltas and ages for the analytics dashboard", () => {
+    const now = Date.UTC(2026, 9, 15, 12);
+    expect(formatAge(new Date(now - 30 * 60_000), now)).toBe("30m ago");
+    expect(formatAge(new Date(now - 5 * 3_600_000), now)).toBe("5h ago");
+    expect(formatAge(new Date(now - 3 * 86_400_000), now)).toBe("3d ago");
+    expect(renderToStaticMarkup(createElement(DeltaBadge, { value: 12, previous: 0 }))).toContain("New");
+    const growth = renderToStaticMarkup(createElement(DeltaBadge, { value: 150, previous: 100 }));
+    expect(growth).toContain("50%");
+    expect(growth).toContain('data-tone="good"');
+    expect(renderToStaticMarkup(createElement(DeltaBadge, { value: 80, previous: 100 }))).toContain('data-tone="bad"');
   });
 
   it("renders FileDropzone for audio, artwork, and evidence with optional remove control", () => {
