@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
@@ -104,7 +105,7 @@ function searchPageHref(query: CatalogSearch, page: number) {
 }
 
 function SearchLoading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="eyebrow"><span className="eyebrow-dot" /> Searching the public catalog</p><h1>Find a recording.</h1><p className="subpage-lede">Loading published nasheeds…</p></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function SearchPage({ searchParams }: { searchParams: SearchParams }) {

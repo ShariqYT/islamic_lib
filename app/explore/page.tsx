@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
@@ -49,7 +50,7 @@ async function ExploreContent() {
 }
 
 function ExploreLoading() {
-  return <main className="explore-page page-width" aria-busy="true"><div className="explore-intro"><div><p className="eyebrow">THE NASHEEDLIBRARY COLLECTION</p><h1>Discover your<br /><em>next listen.</em></h1></div></div><section className="explore-skeleton"><span /><span /><span /><span /></section></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function ExplorePage() {

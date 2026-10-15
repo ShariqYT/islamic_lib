@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense, cache } from "react";
 import { io } from "next/cache";
@@ -65,7 +66,7 @@ async function PublicPlaylistContent({ params }: Props) {
 }
 
 function PublicPlaylistLoading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Loading playlist…</p></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function PublicPlaylistPage({ params }: Props) {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
+<title id="title">NasheedLibrary — Less noise. More soul.</title><desc id="desc">An indigo and mint listening space with an arch and sound wave.</desc>
+<defs><radialGradient id="glow"><stop stop-color="#5360A8" stop-opacity=".45"/><stop offset="1" stop-color="#5360A8" stop-opacity="0"/></radialGradient><linearGradient id="panel" x2="1" y2="1"><stop stop-color="#283355"/><stop offset="1" stop-color="#192238"/></linearGradient></defs>
+<rect width="1200" height="630" fill="#10141F"/><ellipse cx="1050" cy="200" rx="600" ry="500" fill="url(#glow)"/>
+<rect x="25" y="25" width="1150" height="580" rx="28" fill="none" stroke="#AAB8EF" stroke-opacity=".18"/>
+<svg x="64" y="62" width="52" height="52" viewBox="0 0 192 192"><rect width="192" height="192" rx="48" fill="#5360A8"/><path d="M48 132V80a48 48 0 0 1 96 0v52" fill="none" stroke="#F5F7FC" stroke-width="12" stroke-linecap="round"/><path d="M72 100v16m24-44v56m24-28v16" fill="none" stroke="#BEEBD7" stroke-width="12" stroke-linecap="round"/></svg>
+<text x="131" y="97" fill="#F5F7FC" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" letter-spacing="-1">Nasheed<tspan font-weight="400">Library</tspan></text>
+<rect x="65" y="169" width="249" height="30" rx="15" fill="#BEEBD7" fill-opacity=".1" stroke="#BEEBD7" stroke-opacity=".25"/><circle cx="81" cy="184" r="3" fill="#BEEBD7"/><text x="93" y="188" fill="#BEEBD7" font-family="Arial,Helvetica,sans-serif" font-size="10" letter-spacing="2">YOUR DAILY RESET STARTS HERE</text>
+<text x="60" y="293" fill="#F5F7FC" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="700" letter-spacing="-5">Less noise.</text><text x="60" y="384" fill="#BEEBD7" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="700" letter-spacing="-5">More soul.</text>
+<text x="65" y="435" fill="#AAB4CE" font-family="Arial,Helvetica,sans-serif" font-size="19">Meaningful nasheeds. Real voices. A space to slow down.</text>
+<path d="M65 513h482" stroke="#AAB8EF" stroke-opacity=".18"/><text x="65" y="553" fill="#AAB8EF" font-family="Arial,Helvetica,sans-serif" font-size="12" letter-spacing="3">DISCOVER. LISTEN. CONNECT.</text>
+<circle cx="925" cy="315" r="206" fill="none" stroke="#AAB8EF" stroke-opacity=".12"/><circle cx="925" cy="315" r="175" fill="none" stroke="#AAB8EF" stroke-opacity=".13"/>
+<rect x="768" y="135" width="310" height="360" rx="78" transform="rotate(8 923 315)" fill="url(#panel)" stroke="#AAB8EF" stroke-opacity=".3"/>
+<path d="M828 407V277a96 96 0 0 1 192 0v130" fill="none" stroke="#F5F7FC" stroke-width="18" stroke-linecap="round"/>
+<path d="M876 343v32m48-88v112m48-56v32" fill="none" stroke="#BEEBD7" stroke-width="20" stroke-linecap="round"/>
+<rect x="813" y="461" width="217" height="41" rx="20" fill="#BEEBD7"/><text x="921" y="487" text-anchor="middle" fill="#203C35" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">FIND YOUR SOUND ↗</text>
+</svg>

@@ -13,7 +13,7 @@ export function SiteHeader() {
       <div className="header-inner">
         <Link className="brand" href="/" aria-label="NasheedLibrary home"><BrandLogo /></Link>
         <HeaderAuthProvider>
-          <Suspense fallback={<div className="site-navigation"><nav className="main-nav" aria-label="Main navigation"><Link href="/explore">Explore</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link><Link href="/search">Search</Link></nav></div>}>
+          <Suspense fallback={<div className="site-navigation"><nav className="main-nav" aria-label="Main navigation"><Link href="/">Discover</Link><Link href="/explore">Explore</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link></nav></div>}>
             <SiteNavigation />
           </Suspense>
           <div className="header-actions">

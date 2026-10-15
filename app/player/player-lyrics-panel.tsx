@@ -34,6 +34,7 @@ export function PlayerLyricsPanel({
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
   const [selectedLanguage, setSelectedLanguage] = useState("original");
   const lineRefs = useRef(new Map<number, HTMLButtonElement>());
 
@@ -52,7 +53,7 @@ export function PlayerLyricsPanel({
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [slug]);
+  }, [slug, retryKey]);
 
   const activeIndex = useMemo(() => {
     if (!lyrics?.lines.length) return -1;
@@ -86,7 +87,7 @@ export function PlayerLyricsPanel({
 
   useEffect(() => {
     if (activeIndex < 0) return;
-    lineRefs.current.get(activeIndex)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    lineRefs.current.get(activeIndex)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
   }, [activeIndex]);
 
   return <section className="player-lyrics" aria-label="Lyrics" aria-busy={loading}>
@@ -103,7 +104,7 @@ export function PlayerLyricsPanel({
     </header>
     <div className="player-lyrics-content" aria-live="polite">
       {loading ? <div className="player-lyrics-loading"><LoaderCircle className="is-spinning" size={18} aria-hidden="true" /> Loading lyrics</div>
-        : error ? <p className="player-lyrics-empty" role="status">{error}</p>
+        : error ? <div className="player-lyrics-empty" role="status"><p>{error}</p><button className="button button-outline" type="button" onClick={() => { setLoading(true); setError(""); setRetryKey((key) => key + 1); }}>Retry lyrics</button></div>
           : !lyrics || (!lyrics.lines.length && !lyrics.unsyncedText && !lyrics.unsyncedTranslation)
             ? <p className="player-lyrics-empty">Lyrics have not been added for this recording.</p>
             : <>

@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -19,8 +20,8 @@ async function UploadContent() {
       <div className="auth-page auth-page-single upload-layout">
         <section className="auth-card" aria-labelledby="upload-heading">
           <p className="eyebrow"><span className="eyebrow-dot" /> Submit for review</p>
-          <h2 id="upload-heading">Share your nasheed</h2>
-          <p className="auth-description">Add the details and upload your audio directly to private storage. It will not appear in the catalog until it has been reviewed.</p>
+          <h1 id="upload-heading">A voice worth<br /><em>sharing.</em></h1>
+          <p className="auth-description">From your recording to someone’s next meaningful listen. Add the details, bring your audio, and send it for a thoughtful review.</p><div className="upload-trust-note">Private by default · Reviewed before publishing · Your credits stay with your work</div>
           <UploadForm />
         </section>
       </div>
@@ -29,7 +30,7 @@ async function UploadContent() {
 }
 
 function UploadLoading() {
-  return <main className="subpage page-width"><p className="subpage-lede">Checking your account…</p></main>;
+  return <PageLoading variant="upload" label="Preparing your upload studio" />;
 }
 
 export const instant = false;

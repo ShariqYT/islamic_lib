@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -27,7 +28,7 @@ async function CopyrightQueueContent() {
 }
 
 function CopyrightQueueLoading() {
-  return <main className="subpage page-width"><p className="subpage-lede">Checking reviewer access…</p></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

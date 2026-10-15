@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -67,16 +68,7 @@ async function LibraryContent() {
 }
 
 function LibraryLoading() {
-  return (
-    <main className="subpage library-page page-width" aria-busy="true">
-      <div className="section-kicker"><span>YOUR SPACE</span><span className="kicker-line" /> PRIVATE TO YOU</div>
-      <div className="library-welcome">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Checking your session</p>
-        <h1>Your library<br /><em>starts here.</em></h1>
-        <p className="subpage-lede">Loading your private space…</p>
-      </div>
-    </main>
-  );
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

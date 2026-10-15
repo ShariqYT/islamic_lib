@@ -8,11 +8,13 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/offline",
     scope: "/",
     display: "standalone",
-    background_color: "#f4f1e9",
-    theme_color: "#163c31",
+    background_color: "#f5f7fc",
+    theme_color: "#5360a8",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

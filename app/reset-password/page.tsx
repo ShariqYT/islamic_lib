@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ResetForm } from "@/app/reset-password/reset-form";
@@ -11,7 +12,7 @@ async function ResetPasswordContent({ searchParams }: { searchParams: Promise<{ 
 }
 
 function ResetPasswordLoading() {
-  return <p className="auth-description" aria-busy="true">Loading the reset link…</p>;
+  return <PageLoading variant="inline" label="Preparing secure sign-in" />;
 }
 
 export default function ResetPasswordPage(props: {

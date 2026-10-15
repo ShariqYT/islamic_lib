@@ -6,10 +6,19 @@ import { DeferredPlayerShell } from "@/app/player/deferred-player-shell";
 import { ServiceWorkerRegistration } from "@/app/ui/service-worker-registration";
 import { ToastViewport } from "@/app/ui/toast-viewport";
 import "./globals.css";
+import "./redesign.css";
+import "./experience.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
   applicationName: "NasheedLibrary",
+  icons: {
+    icon: [
+      { url: "/icon.svg?v=indigo-mint", type: "image/svg+xml", sizes: "any" },
+      { url: "/brand/icon-512.png?v=indigo-mint", type: "image/png", sizes: "512x512" },
+      { url: "/brand/icon-192.png?v=indigo-mint", type: "image/png", sizes: "192x192" },
+    ],
+  },
   title: {
     default: "NasheedLibrary — Discover and listen to nasheeds",
     template: "%s | NasheedLibrary",
@@ -24,10 +33,10 @@ export const metadata: Metadata = {
     description:
       "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
     images: [{
-      url: "/brand/nasheedlibrary-opengraph.png",
+      url: "/brand/nasheedlibrary-opengraph.png?v=indigo-mint",
       width: 1200,
       height: 630,
-      alt: "NasheedLibrary — a considered home for nasheeds, with an illuminated arch and flowing sound lines.",
+      alt: "NasheedLibrary — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
     }],
   },
   twitter: {
@@ -36,8 +45,8 @@ export const metadata: Metadata = {
     description:
       "Discover reviewed nasheeds, lyrics, artists, releases, and playlists.",
     images: [{
-      url: "/brand/nasheedlibrary-opengraph.png",
-      alt: "NasheedLibrary — a considered home for nasheeds, with an illuminated arch and flowing sound lines.",
+      url: "/brand/nasheedlibrary-opengraph.png?v=indigo-mint",
+      alt: "NasheedLibrary — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
     }],
   },
 };
@@ -45,8 +54,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: "light dark",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f1e9" },
-    { media: "(prefers-color-scheme: dark)", color: "#111a14" },
+    { media: "(prefers-color-scheme: light)", color: "#f5f7fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#10141f" },
   ],
 };
 
@@ -57,7 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           id="theme-preference"
           dangerouslySetInnerHTML={{
-            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#111a14":"#f4f1e9";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
+            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
           }}
         />
       </head>

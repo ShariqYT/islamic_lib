@@ -1,0 +1,48 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
+
+describe("Indigo + Mint brand assets", () => {
+  it("keeps browser and public SVG icons identical to the canonical mark", () => {
+    const mark = read("public/brand/nasheedlibrary-mark.svg").toString();
+    expect(read("public/icon.svg").toString()).toBe(mark);
+    expect(read("app/layout.tsx").toString()).toContain("/icon.svg?v=indigo-mint");
+    expect(mark).toContain("#5360A8");
+    expect(mark).toContain("#BEEBD7");
+    expect(mark).not.toContain("#163c31");
+  });
+
+  it("ships correctly sized social, touch, and installable PNGs", () => {
+    for (const [path, width, height] of [
+      ["public/brand/nasheedlibrary-opengraph.png", 1200, 630],
+      ["app/apple-icon.png", 180, 180],
+      ["public/brand/icon-192.png", 192, 192],
+      ["public/brand/icon-512.png", 512, 512],
+      ["public/brand/icon-maskable-512.png", 512, 512],
+    ] as const) {
+      const png = read(path);
+      expect(png.subarray(1, 4).toString()).toBe("PNG");
+      expect(png.readUInt32BE(16)).toBe(width);
+      expect(png.readUInt32BE(20)).toBe(height);
+    }
+  });
+
+  it("includes real multi-size favicon entries", () => {
+    const ico = read("app/favicon.ico");
+    expect(ico.readUInt16LE(2)).toBe(1);
+    expect(ico.readUInt16LE(4)).toBe(4);
+    for (let i = 0; i < 4; i++) {
+      const at = 6 + i * 16;
+      const offset = ico.readUInt32LE(at + 12);
+      const length = ico.readUInt32LE(at + 8);
+      expect(offset + length).toBeLessThanOrEqual(ico.length);
+      expect(ico.subarray(offset + 1, offset + 4).toString()).toBe("PNG");
+    }
+  });
+
+  it("supports both light and dark wordmarks", () => {
+    expect(read("public/brand/nasheedlibrary-wordmark.svg").toString()).toContain("#23283D");
+    expect(read("public/brand/nasheedlibrary-wordmark-dark.svg").toString()).toContain("#F5F7FC");
+  });
+});

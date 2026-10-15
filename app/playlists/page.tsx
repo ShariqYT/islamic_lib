@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -87,7 +88,7 @@ function playlistPageHref(page: number, query?: string) {
 }
 
 function Loading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Loading public playlists…</p></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function PublicPlaylistsPage(props: Props) {

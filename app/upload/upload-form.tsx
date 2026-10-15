@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { FileDropzone } from "@/app/ui/file-dropzone";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AudioLines, CheckCircle2, Clock3, ImagePlus, LoaderCircle, RotateCcw, UploadCloud } from "lucide-react";
@@ -12,6 +13,9 @@ type UploadLinks = { uploadUrl: string; artworkUploadUrl?: string };
 type UploadStart = UploadLinks & { submissionId: string };
 
 export function UploadForm() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [step, setStep] = useState(1);
+  const [summary, setSummary] = useState({ title: "", artist: "", language: "" });
   const [file, setFile] = useState<File | null>(null);
   const [artworkFile, setArtworkFile] = useState<File | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
@@ -92,6 +96,11 @@ export function UploadForm() {
       setError("Choose an audio file to continue.");
       return;
     }
+    if (file.size > 100 * 1024 * 1024 || (artworkFile && artworkFile.size > 5 * 1024 * 1024)) {
+      setError("Choose audio up to 100 MB and artwork up to 5 MB.");
+      setStep(2);
+      return;
+    }
     if (!file.type) {
       setError("Your browser could not identify this audio format. Choose a supported audio file.");
       return;
@@ -168,8 +177,39 @@ export function UploadForm() {
     }
   }
 
+  function validateSteps(through: number) {
+    const form = formRef.current;
+    if (!form) return false;
+    for (let index = 1; index <= through; index++) {
+      const fields = form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[data-upload-step="${index}"] input, [data-upload-step="${index}"] select, [data-upload-step="${index}"] textarea`);
+      const invalid = Array.from(fields).find((field) => !field.disabled && !field.checkValidity());
+      if (invalid) {
+        setStep(index);
+        requestAnimationFrame(() => { invalid.reportValidity(); invalid.focus(); });
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function goToStep(target: number) {
+    if (pending || (target > step && !validateSteps(target - 1))) return;
+    const data = new FormData(formRef.current!);
+    setSummary({ title: String(data.get("title") ?? ""), artist: String(data.get("artistName") ?? ""), language: String(data.get("language") ?? "") });
+    setStep(target);
+    requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-upload-step="${target}"] legend`)?.focus());
+  }
+
+  function submitStep(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (step < 3) { goToStep(step + 1); return; }
+    if (validateSteps(3)) void start(event);
+  }
+
   return (
-    <form className="auth-form upload-form" onSubmit={start}>
+    <form ref={formRef} className="auth-form upload-form" onSubmit={submitStep} noValidate>
+      <nav className="upload-steps" aria-label="Submission steps">{["The details", "Audio & artwork", "Review & submit"].map((title, index) => <button key={title} type="button" aria-current={step === index + 1 ? "step" : undefined} onClick={() => goToStep(index + 1)} disabled={pending}><span>{step > index + 1 ? <CheckCircle2 size={15} /> : `0${index + 1}`}</span><strong>{title}</strong></button>)}</nav>
+      <fieldset className="upload-step" data-upload-step="1" hidden={step !== 1}><legend tabIndex={-1}>Start with the story.</legend><p className="upload-step-intro">Tell listeners what they’re hearing and give every contributor their credit.</p>
       <label htmlFor="upload-title">Nasheed title</label>
       <input id="upload-title" name="title" required maxLength={180} disabled={pending || Boolean(submissionId)} />
 
@@ -202,16 +242,10 @@ export function UploadForm() {
       </select>
       <p className="upload-file-hint">Only provide a translation you can verify. Machine translations can miss cultural and devotional meaning.</p>
 
+      </fieldset>
+      <fieldset className="upload-step" data-upload-step="2" hidden={step !== 2}><legend tabIndex={-1}>Make it sound like you.</legend><p className="upload-step-intro">Add your original recording, preview it, and choose optional cover artwork.</p>
       <label htmlFor="upload-audio">Audio file</label>
-      <input
-        id="upload-audio"
-        name="audio"
-        type="file"
-        required
-        accept=".aac,.flac,.m4a,.mp3,.mp4,.oga,.ogg,.opus,.wav,.webm"
-        disabled={pending || Boolean(submissionId)}
-        onChange={(event) => selectAudioFile(event.currentTarget.files?.[0] ?? null)}
-      />
+      <FileDropzone id="upload-audio" name="audio" kind="audio" file={file} required accept=".aac,.flac,.m4a,.mp3,.mp4,.oga,.ogg,.opus,.wav,.webm" disabled={pending || Boolean(submissionId)} onSelect={selectAudioFile} />
       <p className="upload-file-hint">MP3, AAC, FLAC, MP4/M4A, Ogg, WAV, or WebM · up to 100 MB</p>
       {audioPreviewUrl && <section className="upload-audio-preview" aria-label="Audio preview">
         <div className="upload-preview-heading"><span className="upload-preview-icon"><AudioLines size={17} aria-hidden="true" /></span><div><strong>Preview your recording</strong><span>{file?.name} · {file ? formatBytes(file.size) : ""}{audioDuration !== null ? ` · ${formatDuration(audioDuration)}` : ""}</span></div><CheckCircle2 size={17} aria-label="Ready to preview" /></div>
@@ -227,19 +261,15 @@ export function UploadForm() {
       </section>}
 
       <label htmlFor="upload-artwork">Cover artwork <span className="field-hint">optional</span></label>
-      <input
-        id="upload-artwork"
-        name="artwork"
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-        disabled={pending || Boolean(submissionId)}
-        onChange={(event) => selectArtworkFile(event.currentTarget.files?.[0] ?? null)}
-      />
+      <FileDropzone id="upload-artwork" name="artwork" kind="artwork" file={artworkFile} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={pending || Boolean(submissionId)} onSelect={selectArtworkFile} />
       <p className="upload-file-hint">JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
       {artworkPreviewUrl && <figure className="upload-artwork-preview"><Image src={artworkPreviewUrl} alt="Selected cover artwork preview" width={176} height={176} unoptimized /><figcaption><ImagePlus size={14} aria-hidden="true" /> Cover preview <span>{artworkFile ? formatBytes(artworkFile.size) : ""}</span></figcaption></figure>}
 
       <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. You can tighten it by capturing the start of each line in the preview. Word highlighting is paced automatically between lines, so you never need to timestamp every word.</p>
 
+      </fieldset>
+      <fieldset className="upload-step" data-upload-step="3" hidden={step !== 3}><legend tabIndex={-1}>One last look.</legend><p className="upload-step-intro">Make sure the details are right and confirm your permission to share.</p>
+      <dl className="upload-review-summary"><div><dt>Recording</dt><dd>{summary.title || "Untitled recording"}</dd></div><div><dt>Artist</dt><dd>{summary.artist || "—"}</dd></div><div><dt>Language</dt><dd>{summary.language || "—"}</dd></div><div><dt>Audio</dt><dd>{file?.name ?? "No audio selected"}</dd></div><div><dt>Artwork</dt><dd>{artworkFile?.name ?? "No artwork — optional"}</dd></div></dl>
       <label className="rights-check">
         <input name="rightsDeclaration" type="checkbox" required disabled={pending || Boolean(submissionId)} />
         <span>I own or am authorized to submit this recording and any artwork I provide, and I agree to the review process.</span>
@@ -249,6 +279,8 @@ export function UploadForm() {
         <span>I also have permission for NasheedLibrary to let listeners save this recording for offline listening. This is optional.</span>
       </label>
 
+      </fieldset>
+      <div className="upload-step-feedback" aria-live="polite">
       {message && <p className="form-message form-success" role="status">{message}</p>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       {pending && <div className="upload-progress-panel" aria-live="polite">
@@ -256,6 +288,10 @@ export function UploadForm() {
         <progress value={uploadStage === "uploading" ? uploadProgress : uploadStage === "verifying" ? 100 : 0} max="100" aria-label="Upload progress" />
         <span className="upload-progress-note">Your recording stays private during review.</span>
       </div>}
+      </div>
+      <div className="upload-step-actions">
+      {step > 1 && <button className="button button-outline" type="button" disabled={pending} onClick={() => goToStep(step - 1)}>← Back</button>}
+      {step < 3 ? <button className="button button-dark" type="submit">Continue <span aria-hidden="true">→</span></button> : <>
       {!submissionId ? (
         <button className="button button-dark auth-submit" type="submit" disabled={pending}>
           {pending ? <><LoaderCircle className="is-spinning" size={16} /> {uploadStage === "uploading" ? "Uploading…" : uploadStage === "verifying" ? "Verifying…" : "Preparing…"}</> : <><UploadCloud size={16} aria-hidden="true" /> Upload for review</>}
@@ -267,6 +303,8 @@ export function UploadForm() {
           {pending ? "Working…" : "Retry private upload"}
         </button>
       )}
+      </>}
+      </div>
       <p className="upload-private-note">Your audio stays private while the team reviews it.</p>
     </form>
   );

@@ -11,7 +11,7 @@ type ViewTransitionDocument = Document & {
 };
 
 const storageKey = "nasheedlibrary-theme";
-const themeColors: Record<Theme, string> = { light: "#f4f1e9", dark: "#111a14" };
+const themeColors: Record<Theme, string> = { light: "#f5f7fc", dark: "#10141f" };
 const themeEvent = "nasheedlibrary-theme-change";
 
 function readTheme(): Theme {
@@ -137,9 +137,9 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
     ref={buttonRef}
     className="theme-toggle"
     type="button"
-    aria-label="Toggle color theme"
+    aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
     aria-pressed={theme === "dark"}
-    title="Toggle color theme"
+    title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
     onClick={() => void toggleTheme()}
     disabled={isAnimating}
   >

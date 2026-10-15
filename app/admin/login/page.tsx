@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -37,7 +38,7 @@ async function AdminLoginContent({ searchParams }: AdminLoginPageProps) {
 }
 
 function AdminLoginLoading() {
-  return <main className="auth-page auth-page-single page-width" aria-busy="true"><section className="auth-card"><p className="section-kicker"><span>RESTRICTED ACCESS</span><span className="kicker-line" /></p><h1>Preparing sign in…</h1><div className="skeleton-line" /></section></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export default function AdminLoginPage(props: AdminLoginPageProps) {

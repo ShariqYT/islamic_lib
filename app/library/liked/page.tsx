@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -44,5 +45,5 @@ async function LikedTracksContent({ searchParams }: { searchParams: Promise<{ pa
 export const instant = false;
 
 export default function LikedTracksPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
-  return <Suspense fallback={<main className="subpage library-page page-width" aria-busy="true"><p className="subpage-lede">Loading your liked tracks…</p></main>}><LikedTracksContent searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing your collection" />}><LikedTracksContent searchParams={searchParams} /></Suspense>;
 }
