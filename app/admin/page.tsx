@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -16,7 +18,7 @@ export const metadata = { title: "Administration", robots: { index: false, follo
 
 export const instant = false;
 
-export default async function AdminDashboardPage() {
+async function AdminDashboardContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin");
@@ -65,4 +67,8 @@ export default async function AdminDashboardPage() {
       </nav>
     </main>
   );
+}
+
+export default function AdminDashboardPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing administration workspace" />}><AdminDashboardContent /></Suspense>;
 }

@@ -15,7 +15,7 @@ type UploadStart = UploadLinks & { submissionId: string };
 export function UploadForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState(1);
-  const [summary, setSummary] = useState({ title: "", artist: "", language: "" });
+  const [summary, setSummary] = useState({ title: "", artist: "", album: "", language: "" });
   const [file, setFile] = useState<File | null>(null);
   const [artworkFile, setArtworkFile] = useState<File | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
@@ -43,6 +43,10 @@ export function UploadForm() {
 
   function selectAudioFile(nextFile: File | null) {
     if (audioPreviewRef.current) URL.revokeObjectURL(audioPreviewRef.current);
+    setError("");
+    if (nextFile && nextFile.size > 100 * 1024 * 1024) {
+      setError("Audio files must be 100 MB or smaller.");
+    }
     audioPreviewRef.current = nextFile ? URL.createObjectURL(nextFile) : "";
     setAudioPreviewUrl(audioPreviewRef.current);
     setAudioDuration(null);
@@ -52,6 +56,10 @@ export function UploadForm() {
 
   function selectArtworkFile(nextFile: File | null) {
     if (artworkPreviewRef.current) URL.revokeObjectURL(artworkPreviewRef.current);
+    setError("");
+    if (nextFile && nextFile.size > 5 * 1024 * 1024) {
+      setError("Artwork files must be 5 MB or smaller.");
+    }
     artworkPreviewRef.current = nextFile ? URL.createObjectURL(nextFile) : "";
     setArtworkPreviewUrl(artworkPreviewRef.current);
     setArtworkFile(nextFile);
@@ -194,8 +202,18 @@ export function UploadForm() {
 
   function goToStep(target: number) {
     if (pending || (target > step && !validateSteps(target - 1))) return;
+    if (target > 2 && ((file && file.size > 100 * 1024 * 1024) || (artworkFile && artworkFile.size > 5 * 1024 * 1024))) {
+      setError("Choose audio up to 100 MB and artwork up to 5 MB.");
+      setStep(2);
+      return;
+    }
     const data = new FormData(formRef.current!);
-    setSummary({ title: String(data.get("title") ?? ""), artist: String(data.get("artistName") ?? ""), language: String(data.get("language") ?? "") });
+    setSummary({
+      title: String(data.get("title") ?? ""),
+      artist: String(data.get("artistName") ?? ""),
+      album: String(data.get("albumTitle") ?? ""),
+      language: String(data.get("language") ?? ""),
+    });
     setStep(target);
     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>(`[data-upload-step="${target}"] legend`)?.focus());
   }
@@ -261,7 +279,7 @@ export function UploadForm() {
       </section>}
 
       <label htmlFor="upload-artwork">Cover artwork <span className="field-hint">optional</span></label>
-      <FileDropzone id="upload-artwork" name="artwork" kind="artwork" file={artworkFile} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={pending || Boolean(submissionId)} onSelect={selectArtworkFile} />
+      <FileDropzone id="upload-artwork" name="artwork" kind="artwork" file={artworkFile} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={pending || Boolean(submissionId)} onSelect={selectArtworkFile} onClear={() => selectArtworkFile(null)} />
       <p className="upload-file-hint">JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
       {artworkPreviewUrl && <figure className="upload-artwork-preview"><Image src={artworkPreviewUrl} alt="Selected cover artwork preview" width={176} height={176} unoptimized /><figcaption><ImagePlus size={14} aria-hidden="true" /> Cover preview <span>{artworkFile ? formatBytes(artworkFile.size) : ""}</span></figcaption></figure>}
 
@@ -269,7 +287,7 @@ export function UploadForm() {
 
       </fieldset>
       <fieldset className="upload-step" data-upload-step="3" hidden={step !== 3}><legend tabIndex={-1}>One last look.</legend><p className="upload-step-intro">Make sure the details are right and confirm your permission to share.</p>
-      <dl className="upload-review-summary"><div><dt>Recording</dt><dd>{summary.title || "Untitled recording"}</dd></div><div><dt>Artist</dt><dd>{summary.artist || "—"}</dd></div><div><dt>Language</dt><dd>{summary.language || "—"}</dd></div><div><dt>Audio</dt><dd>{file?.name ?? "No audio selected"}</dd></div><div><dt>Artwork</dt><dd>{artworkFile?.name ?? "No artwork — optional"}</dd></div></dl>
+      <dl className="upload-review-summary"><div><dt>Recording</dt><dd>{summary.title || "Untitled recording"}</dd></div><div><dt>Artist</dt><dd>{summary.artist || "—"}</dd></div><div><dt>Album</dt><dd>{summary.album || "Single release"}</dd></div><div><dt>Language</dt><dd>{summary.language || "—"}</dd></div><div><dt>Audio</dt><dd>{file ? `${file.name} (${formatBytes(file.size)}${audioDuration !== null ? ` · ${formatDuration(audioDuration)}` : ""})` : "No audio selected"}</dd></div><div><dt>Artwork</dt><dd>{artworkFile ? `${artworkFile.name} (${formatBytes(artworkFile.size)})` : "No artwork — optional"}</dd></div><div><dt>Lyrics</dt><dd>{lyricsText.trim() ? `${parseLyricEditorLines(lyricsText).length} lines included` : "No lyrics — optional"}</dd></div></dl>
       <label className="rights-check">
         <input name="rightsDeclaration" type="checkbox" required disabled={pending || Boolean(submissionId)} />
         <span>I own or am authorized to submit this recording and any artwork I provide, and I agree to the review process.</span>

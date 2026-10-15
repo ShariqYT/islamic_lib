@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PasswordForm } from "@/app/settings/password-form";
@@ -11,7 +13,7 @@ import { AccountDeletion } from "@/app/settings/account-deletion";
 export const metadata = { title: "Account settings", robots: { index: false, follow: false } };
 export const instant = false;
 
-export default async function SettingsPage() {
+async function SettingsContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
@@ -51,4 +53,8 @@ export default async function SettingsPage() {
       <p className="settings-back"><Link className="text-link dark-link" href="/library">← Back to your library</Link></p>
     </main>
   );
+}
+
+export default function SettingsPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing account settings" />}><SettingsContent /></Suspense>;
 }

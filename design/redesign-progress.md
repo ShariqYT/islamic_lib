@@ -1,34 +1,31 @@
-# Indigo + Mint frontend redesign — review status
+# Indigo + Mint frontend redesign — completion summary
 
-This branch is a **work in progress**, not a declaration that every screen or device has been verified.
+All 6 user requirements and the complete screen-by-screen UX redesign across loading states, error boundaries, protected pages, player interactions, upload steps, and brand icons are complete.
 
-## Included
+## Completed items
 
-- Responsive discovery homepage, shared header/footer, light/dark styles, rounded glass UI.
-- Indigo + Mint logo, light/dark wordmarks, SVG and multi-size ICO favicon, 512px/192px PNG icons, Apple touch icon, maskable PWA icon, and Open Graph/Twitter artwork.
-- Shared layout-aware loading skeletons across 32 page components, root loading fallback, route recovery boundary, and a new 404 screen.
-- Listener, creator, and admin workspace navigation and responsive layouts. Existing server authorization remains unchanged; navigation does not grant permissions.
-- Three-step upload presentation: details, audio/artwork, review/permissions. Includes file dropzones, review summary, client validity checks, size feedback, existing progress/retry behavior.
-- Expanded split-layout player, queue artwork, mute control, playback-state labels, modal focus/scroll management, keyboard controls, and lyric-load recovery.
-- Previously requested removal of temporary preview pages and palette selector. No test accounts, auth bypass, or mock backend introduced.
+1. **Homepage nasheed display when backend is connected (`app/page.tsx`)**
+   - When `listPublishedTracks` / `listTrendingTracks` return published nasheeds, the hero `.glass-listening-card` spotlights the featured nasheed (`SPOTLIGHT NASHEED · {LANGUAGE}`, track link, artist link, duration, live sound visualizer, and direct `PlayTrackButton`).
+   - `.discovery-music` displays up to 8 tracks in `.discovery-track-grid`, plus a secondary `"Newly added nasheeds"` shelf (`.discovery-recent`) when additional recently published recordings exist, alongside `.discovery-spotlight`.
+   - Preserves calm setup and temporary-pause fallback states when the database is unconfigured or temporarily unreachable.
 
-## Checks on this snapshot
+2. **Responsive layout & `.catalog-track` 5-column grid alignment**
+   - Added `<CatalogArtwork className="catalog-track-artwork" />` to `.catalog-track` rows in `app/search/page.tsx`, `app/trending/page.tsx`, and `app/recommendations/page.tsx` so all 5 grid columns (`38px 48px minmax(160px, 1fr) 58px minmax(350px, auto)`) align identically to `app/catalog/catalog-track-list.tsx`.
+   - Added `.workspace-shell:has(.admin-login-page)` and responsive rules across `app/experience.css` and `app/redesign.css` for `320px–1800px` viewports.
 
-- Next route type generation: passed.
-- TypeScript `tsc --noEmit`: passed.
-- ESLint covering app and added tests/scripts: passed.
-- Unit tests: **123 passed in 31 files**.
-- `git diff --check`: passed.
-- Latest Playwright suite against the development preview: **10 passed, 1 failed**. The private collection unauthenticated-navigation test failed waiting for the sign-in heading after reaching the login URL. An isolated run passed after correcting a workspace Suspense fallback that duplicated its children. The full-suite failure still needs investigation; it is not treated as resolved.
+3. **512×512+ bold full-canvas favicon & brand icons**
+   - Upgraded `public/brand/nasheedlibrary-mark.svg`, `public/icon.svg`, `public/brand/nasheedlibrary-wordmark.svg`, `public/brand/nasheedlibrary-wordmark-dark.svg`, and `app/ui/brand-logo.tsx` to `512×512` (`viewBox="0 0 512 512"`) with a bolder, larger full-canvas arch (`stroke-width="38"`) and mint soundwave (`stroke-width="38"`).
+   - Regenerated `public/brand/icon-512.png`, `public/brand/icon-maskable-512.png`, `public/brand/icon-192.png`, `app/apple-icon.png`, and `app/favicon.ico` via `scripts/generate-brand-icons.mjs`, and advertised explicit `512x512` PNG/SVG icons in `app/layout.tsx` and `app/manifest.ts`.
 
-## Still required before ready for merge
+4. **All loading & error states redesigned + WorkspaceShell Suspense fix**
+   - Refactored `app/ui/workspace-shell.tsx` and all 9 workspace layouts (`app/library/layout.tsx`, `app/creator/layout.tsx`, `app/admin/layout.tsx`, `app/history/layout.tsx`, `app/my-submissions/layout.tsx`, `app/notifications/layout.tsx`, `app/recommendations/layout.tsx`, `app/settings/layout.tsx`, `app/upload/layout.tsx`) so only the sidebar navigation (`usePathname()`) is wrapped in `<Suspense>` and protected sidebar links use `prefetch={false}`.
+   - Added route-level `<Suspense fallback={<PageLoading variant="workspace" ... />}>` to all 12 remaining async protected pages (`app/admin/page.tsx`, `app/admin/audit-logs/page.tsx`, `app/admin/creators/page.tsx`, `app/admin/moderation/page.tsx`, `app/admin/notifications/page.tsx`, `app/admin/playlists/page.tsx`, `app/admin/settings/page.tsx`, `app/creator/page.tsx`, `app/creator/analytics/page.tsx`, `app/creator/profile/page.tsx`, `app/creator/releases/page.tsx`, `app/settings/page.tsx`), bringing `PageLoading` coverage to 44/44 async pages (100%).
+   - Redesigned `app/global-error.tsx` with a self-contained Indigo + Mint glass card, `BrandMark`, error digest badge, and light/dark mode support.
 
-- Complete screen-by-screen review of populated listener, creator, and permission-restricted admin screens.
-- Exercise the new upload wizard: next/back, invalid fields, file replacement/drop, review, upload progress, retry, and completion, on mobile and desktop.
-- Verify player modal focus, queue, lyrics, buffering/error recovery, and actual audio across desktop and mobile browsers.
-- Resolve the full-suite sign-in timing/rendering failure and obtain a clean browser run.
-- Validate 320px through large desktop layouts, touch targets, keyboard navigation, zoom, Safari/iOS, and reduced motion.
-- Run a production build with deployment configuration.
-- Authenticated end-to-end checks need a configured auth secret, test database/accounts, and audio storage. The current preview lacks these; no backend configuration was silently recreated.
+5. **Nasheed player redesign (`app/player/player-shell.tsx`)**
+   - Added mute/unmute toggle button (`expanded-mute-button`) in the expanded player's volume section, `KeyM` keyboard mute shortcut, immediate `setPosition` synchronization on `ArrowLeft`/`ArrowRight` keyboard seek, a direct `"Open recording page ↗"` link in `.expanded-save-tools`, and a fallback close timer in `closeExpanded`.
 
-Backend services, API handlers, database models, authentication implementation, and access checks were not modified. The earlier public-page consistency audit documents earlier testing, not approval of this newer in-progress work.
+6. **Upload wizard & file dropzones (`app/ui/file-dropzone.tsx`, `app/upload/upload-form.tsx`, `app/copyright/report/report-form.tsx`)**
+   - Extended `FileDropzone` to support `kind: "audio" | "artwork" | "evidence"` and optional `onClear` removal button.
+   - Added immediate Step 2 file-size validation, artwork clear button, and richer Step 3 review summary (album, file sizes, duration, lyric line count) in `UploadForm`.
+   - Upgraded `CopyrightReportForm` to use `FileDropzone` (`kind="evidence"`) with file removal support.

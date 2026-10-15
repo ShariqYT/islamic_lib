@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -11,7 +13,7 @@ type Props = { searchParams: Promise<{ status?: string | string[] }> };
 
 export const instant = false;
 
-export default async function AdminCreatorsPage({ searchParams }: Props) {
+async function AdminCreatorsContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin%2Fcreators");
@@ -28,4 +30,8 @@ export default async function AdminCreatorsPage({ searchParams }: Props) {
       <CreatorProfileManager initialPage={initialPage} initialStatus={status} />
     </main>
   );
+}
+
+export default function AdminCreatorsPage(props: Props) {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing creator verification queue" />}><AdminCreatorsContent {...props} /></Suspense>;
 }

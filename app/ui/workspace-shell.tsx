@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ArrowUpRight, Bell, BookOpen, ChartNoAxesCombined, Compass, Disc3, Heart, History, LayoutDashboard, ListMusic, Settings2, ShieldCheck, UploadCloud, Users, FileCheck, Flag, PanelsTopLeft } from "lucide-react";
 
 const menus = {
@@ -19,18 +19,55 @@ const menus = {
   ],
 };
 
+function WorkspaceSidebarContent({ kind, pathname }: { kind: keyof typeof menus; pathname: string }) {
+  if (pathname === "/admin/login") return null;
+  const group = menus[kind];
+  return (
+    <aside className="workspace-sidebar">
+      <div className="workspace-brand">
+        <span>{kind === "admin" ? <ShieldCheck size={20} /> : kind === "creator" ? <UploadCloud size={20} /> : <Heart size={20} />}</span>
+        <div>
+          <strong>{kind === "admin" ? "Library operations" : kind === "creator" ? "Creator studio" : "Your listening home"}</strong>
+          <small>{kind === "admin" ? "Role-restricted workspace" : "A little space for what matters"}</small>
+        </div>
+      </div>
+      <nav aria-label={`${kind} workspace navigation`}>
+        {group.map((section) => (
+          <section key={section.title}>
+            <h2>{section.title}</h2>
+            {section.links.map(({ href, label, icon: Icon }) => {
+              const active = pathname === href || (href !== "/admin" && href !== "/library" && href !== "/creator" && pathname.startsWith(href + "/"));
+              return (
+                <Link key={href} href={href} prefetch={false} aria-current={active ? "page" : undefined}>
+                  <Icon size={17} strokeWidth={1.7} />
+                  {label}
+                </Link>
+              );
+            })}
+          </section>
+        ))}
+      </nav>
+      <Link className="workspace-return" href="/explore" prefetch={false}>
+        <Compass size={17} />Back to discovery<ArrowUpRight size={14} />
+      </Link>
+      {kind === "admin" && <p className="workspace-permission-note">Available actions depend on your role. Permissions are checked on every page.</p>}
+    </aside>
+  );
+}
+
+function WorkspaceSidebar({ kind }: { kind: keyof typeof menus }) {
+  const pathname = usePathname();
+  return <WorkspaceSidebarContent kind={kind} pathname={pathname} />;
+}
+
 /** Presentation only. Every destination still enforces its original server permissions. */
 export function WorkspaceShell({ children, kind = "listener" }: { children: ReactNode; kind?: keyof typeof menus }) {
-  const pathname = usePathname();
-  if (pathname === "/admin/login") return children;
-  const group = menus[kind];
-  return <div className={`workspace-shell workspace-${kind}`}>
-    <aside className="workspace-sidebar"><div className="workspace-brand"><span>{kind === "admin" ? <ShieldCheck size={20} /> : kind === "creator" ? <UploadCloud size={20} /> : <Heart size={20} />}</span><div><strong>{kind === "admin" ? "Library operations" : kind === "creator" ? "Creator studio" : "Your listening home"}</strong><small>{kind === "admin" ? "Role-restricted workspace" : "A little space for what matters"}</small></div></div>
-      <nav aria-label={`${kind} workspace navigation`}>{group.map((section) => <section key={section.title}><h2>{section.title}</h2>{section.links.map(({ href, label, icon: Icon }) => {
-        const active = pathname === href || (href !== "/admin" && href !== "/library" && href !== "/creator" && pathname.startsWith(href + "/"));
-        return <Link key={href} href={href} aria-current={active ? "page" : undefined}><Icon size={17} strokeWidth={1.7} />{label}</Link>;
-      })}</section>)}</nav><Link className="workspace-return" href="/explore"><Compass size={17} />Back to discovery<ArrowUpRight size={14} /></Link>
-      {kind === "admin" && <p className="workspace-permission-note">Available actions depend on your role. Permissions are checked on every page.</p>}
-    </aside><div className="workspace-content">{children}</div>
-  </div>;
+  return (
+    <div className={`workspace-shell workspace-${kind}`}>
+      <Suspense fallback={<WorkspaceSidebarContent kind={kind} pathname="" />}>
+        <WorkspaceSidebar kind={kind} />
+      </Suspense>
+      <div className="workspace-content">{children}</div>
+    </div>
+  );
 }

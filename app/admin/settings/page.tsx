@@ -1,4 +1,6 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -7,7 +9,7 @@ export const metadata = { title: "System configuration", robots: { index: false,
 
 export const instant = false;
 
-export default async function AdminSettingsPage() {
+async function AdminSettingsContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin%2Fsettings");
@@ -27,4 +29,8 @@ export default async function AdminSettingsPage() {
       <dl className="admin-config-checks">{checks.map((check) => <div key={check.name}><dt>{check.name}<small>{check.required ? "Required integration" : "Optional integration"}</small></dt><dd className={check.ready ? "config-ready" : check.required ? "config-missing" : "config-optional"}>{check.ready ? "Configured" : check.required ? "Missing" : "Not configured"}</dd></div>)}</dl>
     </main>
   );
+}
+
+export default function AdminSettingsPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing system configuration" />}><AdminSettingsContent /></Suspense>;
 }

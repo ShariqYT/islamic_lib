@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { FileDropzone } from "@/app/ui/file-dropzone";
 
 type EvidenceUploadDetails = { url: string; token: string; contentType: string; sizeBytes: number; expiresInSeconds: number };
 type EvidenceRetry = { file: File; reportId: string; upload: EvidenceUploadDetails };
@@ -13,6 +14,7 @@ export function CopyrightReportForm() {
   const [reference, setReference] = useState("");
   const [evidenceAttached, setEvidenceAttached] = useState(false);
   const [evidenceRetry, setEvidenceRetry] = useState<EvidenceRetry | null>(null);
+  const [selectedEvidence, setSelectedEvidence] = useState<File | null>(null);
   const [error, setError] = useState("");
 
   async function uploadEvidence(file: File, reportId: string, upload: EvidenceUploadDetails) {
@@ -66,6 +68,7 @@ export function CopyrightReportForm() {
         }
       }
       formElement.reset();
+      setSelectedEvidence(null);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Could not submit your report.");
     } finally {
@@ -99,7 +102,16 @@ export function CopyrightReportForm() {
       <textarea id="work-description" name="workDescription" rows={6} minLength={20} maxLength={4_000} required disabled={pending || Boolean(reference)} aria-describedby="rights-description-help" />
       <p id="rights-description-help">Include the title or URL of the work, the rights you represent, and any relevant context. Do not include passwords or payment details.</p>
       <label htmlFor="copyright-evidence">Supporting evidence <span className="field-hint">optional · PDF, JPEG, or PNG · up to 10 MB</span></label>
-      <input id="copyright-evidence" name="evidence" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" disabled={pending || Boolean(reference)} />
+      <FileDropzone
+        id="copyright-evidence"
+        name="evidence"
+        kind="evidence"
+        file={selectedEvidence}
+        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+        disabled={pending || Boolean(reference)}
+        onSelect={setSelectedEvidence}
+        onClear={() => setSelectedEvidence(null)}
+      />
       <label className="rights-check" htmlFor="claim-authority">
         <input id="claim-authority" name="claimOfAuthority" type="checkbox" required disabled={pending || Boolean(reference)} />
         <span>I confirm that I am the rights holder or am authorized to act on the rights holder’s behalf, and that the information in this report is accurate to the best of my knowledge.</span>

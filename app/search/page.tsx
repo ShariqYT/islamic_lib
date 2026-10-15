@@ -5,6 +5,7 @@ import { io } from "next/cache";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { catalogLanguages, catalogSearchSchema, type CatalogSearch } from "@/lib/validation/catalog";
 import { TrackActions } from "@/app/explore/track-actions";
+import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { SearchHistoryControls } from "@/app/search/search-history-controls";
 
 export const metadata = {
@@ -77,6 +78,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
           {result.items.length ? <div className="catalog-track-list" aria-label="Search results">
             {result.items.map((track, index) => <article className="catalog-track" key={track.id}>
               <span className="catalog-track-index" aria-hidden="true">{String((result!.page - 1) * result!.limit + index + 1).padStart(2, "0")}</span>
+              <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-track-artwork" />
               <div className="catalog-track-info"><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language}{track.albumTitle && track.albumSlug ? <> · <Link href={`/albums/${track.albumSlug}`}>{track.albumTitle}</Link></> : ""}</p></div>
               <span className="track-meta">{Math.floor(track.durationSeconds / 60)}:{String(track.durationSeconds % 60).padStart(2, "0")}</span>
               <TrackActions track={track} />
