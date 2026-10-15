@@ -9,7 +9,8 @@ import { FileDropzone } from "@/app/ui/file-dropzone";
 import GlobalError from "@/app/global-error";
 import { readdirSync, statSync } from "node:fs";
 import { adminDashboardScope } from "@/lib/admin/dashboard-scope";
-import { DeltaBadge, formatAge } from "@/app/admin/admin-ui";
+import { DeltaBadge, Sparkline, formatAge } from "@/app/admin/admin-ui";
+import { hasPermission } from "@/lib/auth/permissions";
 
 const read = (relPath: string) => readFileSync(path.join(process.cwd(), relPath), "utf8");
 const listSourceFiles = (directory: string): string[] => readdirSync(path.join(process.cwd(), directory)).flatMap((entry) => {
@@ -117,6 +118,29 @@ describe("Complete screen-by-screen UX redesign", () => {
     expect(growth).toContain("50%");
     expect(growth).toContain('data-tone="good"');
     expect(renderToStaticMarkup(createElement(DeltaBadge, { value: 80, previous: 100 }))).toContain('data-tone="bad"');
+  });
+
+  it("draws discrete daily counts as bars and continuous series as a line", () => {
+    const bars = renderToStaticMarkup(createElement(Sparkline, { values: [0, 2, 0, 1], label: "New accounts", variant: "bars" }));
+    expect(bars.match(/<rect/gu)).toHaveLength(4);
+    expect(bars).toContain('opacity="0.2"');
+    expect(bars).not.toContain("<path");
+    const line = renderToStaticMarkup(createElement(Sparkline, { values: [3, 5, 4], label: "Plays" }));
+    expect(line).toContain("<path");
+    expect(line).not.toContain("<rect");
+  });
+
+  it("only syncs the personal library for accounts that have one", () => {
+    expect(hasPermission("USER", "library:manage-own")).toBe(true);
+    expect(hasPermission("CREATOR", "library:manage-own")).toBe(true);
+    expect(hasPermission("MODERATOR", "library:manage-own")).toBe(false);
+    expect(hasPermission("ADMIN", "library:manage-own")).toBe(false);
+    for (const filePath of ["app/player/player-shell.tsx", "app/catalog/save-to-library-button.tsx", "app/explore/track-actions.tsx"]) {
+      const source = read(filePath);
+      expect(source, `${filePath} should read the shared client session`).toContain("useSession()");
+      expect(source, `${filePath} should check the personal library permission`).toContain('"library:manage-own"');
+    }
+    expect(read("app/layout.tsx"), "the session provider must wrap the header, pages, and player").toMatch(/<AuthSessionProvider>[\s\S]*<SiteHeader \/>[\s\S]*<DeferredPlayerShell \/>[\s\S]*<\/AuthSessionProvider>/u);
   });
 
   it("renders FileDropzone for audio, artwork, and evidence with optional remove control", () => {

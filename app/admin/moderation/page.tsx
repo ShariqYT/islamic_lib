@@ -73,10 +73,11 @@ async function AdminModerationContent() {
           <Link className="admin-hub-row" href={row.href} key={row.href}>
             <span className="admin-hub-icon" data-tone={row.tone} aria-hidden="true">{row.icon}</span>
             <span className="admin-hub-copy"><strong>{row.title}</strong><small>{row.description}</small></span>
+            {/* Fixed slots keep the counts and age badges aligned from one queue to the next. */}
             <span className="admin-hub-stats">
-              <span><b data-active={row.primary.value > 0 && row.primary.label !== "shared" ? "true" : undefined}>{row.primary.value}</b>{row.primary.label}</span>
-              {row.secondary ? <span><b>{row.secondary.value}</b>{row.secondary.label}</span> : null}
-              {row.oldest ? <span className="ui-badge" data-tone={now - new Date(row.oldest).getTime() > 3 * 86_400_000 ? "warning" : undefined}>Oldest {formatAge(row.oldest, now)}</span> : null}
+              <span className="admin-hub-stat"><b data-active={row.primary.value > 0 && row.primary.label !== "shared" ? "true" : undefined}>{row.primary.value}</b>{row.primary.label}</span>
+              {row.secondary ? <span className="admin-hub-stat"><b>{row.secondary.value}</b>{row.secondary.label}</span> : <span className="admin-hub-slot" aria-hidden="true" />}
+              {row.oldest ? <span className="ui-badge" data-tone={now - new Date(row.oldest).getTime() > 3 * 86_400_000 ? "warning" : undefined}>Oldest {formatAge(row.oldest, now)}</span> : <span className="admin-hub-slot" aria-hidden="true" />}
             </span>
             <span className="admin-hub-open">Open <ArrowRight size={15} aria-hidden="true" /></span>
           </Link>

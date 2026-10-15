@@ -175,7 +175,7 @@ export function UserManager({
                       <td data-label="Account">
                         <div className="admin-identity">
                           <span className="ui-avatar" data-tone={avatarToneFor(user.name)} aria-hidden="true">{initialsFor(user.name, user.email)}</span>
-                          <div><strong>{user.name}{self ? <span className="ui-badge admin-you-badge" data-tone="primary">You</span> : null}</strong><small>{user.email}</small></div>
+                          <div><strong title={user.name}><span className="admin-identity-text">{user.name}</span>{self ? <span className="ui-badge admin-you-badge" data-tone="primary">You</span> : null}</strong><small>{user.email}</small></div>
                         </div>
                       </td>
                       <td data-label="Role"><span className="ui-badge" data-tone={roleTones[user.role]}>{user.role === "SUPER_ADMIN" || user.role === "ADMIN" ? <ShieldCheck size={12} aria-hidden="true" /> : null}{roleLabels[user.role]}</span></td>

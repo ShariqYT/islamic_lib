@@ -269,7 +269,9 @@ export async function getAttentionQueue(scope: Pick<AdminDashboardScope, "submis
   const items: AttentionItem[] = [];
   for (const submission of oldestSubmissions ?? []) {
     const uploader = submission.uploader as unknown as { name?: string } | null;
-    items.push({ id: `submission-${String(submission._id)}`, kind: "submission", title: submission.title, detail: `${submission.artistName} · submitted by ${uploader?.name ?? "a listener"}`, createdAt: submission.createdAt ? new Date(submission.createdAt).toISOString() : null, href: "/admin/submissions" });
+    const uploaderName = uploader?.name ?? "a listener";
+    const detail = submission.artistName && submission.artistName !== uploader?.name ? `${submission.artistName} · submitted by ${uploaderName}` : `Submitted by ${uploaderName}`;
+    items.push({ id: `submission-${String(submission._id)}`, kind: "submission", title: submission.title, detail, createdAt: submission.createdAt ? new Date(submission.createdAt).toISOString() : null, href: "/admin/submissions" });
   }
   for (const report of oldestReports ?? []) {
     const track = report.track as unknown as { title?: string } | null;

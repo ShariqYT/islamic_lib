@@ -33,6 +33,7 @@ The requested application feature set is implemented, including the recent publi
 
 ## Verification (2026-10-15)
 
+- After the follow-up polish pass (balanced KPI band with bar sparklines for daily counts, aligned moderation hub, roomier playlist moderation table, wider small-laptop admin sidebar, album/artist save controls, and signed-out/staff-aware library requests that no longer produce 401/403 console errors): `pnpm lint` passed, `pnpm exec tsc --noEmit` passed, `pnpm test` passed (136 tests across 33 files), `pnpm build` completed, and `pnpm test:e2e` passed all 11 browser workflows against the production build, using the same sandbox database and demo seed.
 - After the listener and administration UI redesign: `pnpm lint` passed, `pnpm exec tsc --noEmit` passed, `pnpm test` passed (134 tests across 33 files), `pnpm build` completed, and `pnpm test:e2e` passed all 11 browser workflows against the production build. The checks ran in a sandbox against a local MongoDB-compatible test database with seeded demo data and no SMTP or R2 credentials. Every redesigned screen was also reviewed in light and dark themes and at a 390 px mobile width.
 - `pnpm lint` and `pnpm exec tsc --noEmit` passed after the admin refinement and editor-layout changes.
 - The automated suites and production build were not rerun for this increment. A local Next development server was already serving port 3000, and the previous build attempt had stopped on the generated `.next` directory permission error noted below.

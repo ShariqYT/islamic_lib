@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { gsap } from "gsap";
 import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, MoonStar, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { usePlayerStore } from "@/lib/player/store";
@@ -12,6 +13,7 @@ import { getOfflineTrack } from "@/lib/player/offline-library";
 import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { SelectField } from "@/app/ui/select";
+import { hasPermission } from "@/lib/auth/permissions";
 
 export function PlayerShell() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -50,6 +52,11 @@ export function PlayerShell() {
   const syncedUserId = usePlayerStore((state) => state.syncedUserId);
   const hydrateSyncedState = usePlayerStore((state) => state.hydrateSyncedState);
   const pathname = usePathname();
+  const { data: authSession, status: sessionStatus } = useSession();
+  // Only accounts with a personal library sync playback and record listening history;
+  // skipping the requests for everyone else avoids guaranteed 401/403 responses.
+  const sessionRole = authSession?.user?.role;
+  const canSyncLibrary = sessionStatus === "authenticated" && Boolean(sessionRole && hasPermission(sessionRole, "library:manage-own"));
 
   const [mediaSource, setMediaSource] = useState<{ trackId: string; url: string } | null>(null);
   const [historySessionId, setHistorySessionId] = useState<string | null>(null);
@@ -100,9 +107,16 @@ export function PlayerShell() {
     } catch { /* Keep local playback available during a network interruption. */ }
   }, [hydrateSyncedState]);
 
-  useEffect(() => { void refreshSyncedPlayer(); }, [pathname, refreshSyncedPlayer]);
+  useEffect(() => {
+    if (!canSyncLibrary) {
+      playerSyncReady.current = false;
+      return;
+    }
+    void refreshSyncedPlayer();
+  }, [pathname, refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
+    if (!canSyncLibrary) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshSyncedPlayer();
     };
@@ -114,7 +128,7 @@ export function PlayerShell() {
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [refreshSyncedPlayer]);
+  }, [refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
     if (!playerSyncReady.current || !syncedUserId || updatedAt <= serverUpdatedAt || playerSyncTimer.current !== null) return;
@@ -160,6 +174,7 @@ export function PlayerShell() {
   }, []);
 
   const recordHistory = useCallback((trackId: string) => {
+    if (!canSyncLibrary) return;
     let session = historySessionRef.current;
     if (!session || session.trackId !== trackId) {
       session = { trackId, sessionId: crypto.randomUUID() };
@@ -175,7 +190,7 @@ export function PlayerShell() {
     }).then((response) => {
       if (response.ok && historySessionRef.current?.sessionId === sessionId) setHistorySessionId(sessionId);
     }).catch(() => undefined);
-  }, [historySessionId]);
+  }, [historySessionId, canSyncLibrary]);
 
   useEffect(() => {
     const session = historySessionRef.current;

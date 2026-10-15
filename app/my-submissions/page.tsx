@@ -40,7 +40,7 @@ function timelineFor(status: SubmissionStatus) {
   const submitted = status === "DRAFT" || status === "UPLOADING" ? "current" : "done";
   const review = status === "PENDING" ? "upcoming" : status === "IN_REVIEW" ? "current" : status === "DRAFT" || status === "UPLOADING" ? "upcoming" : "done";
   return [
-    { label: status === "UPLOADING" ? "Uploading" : "Submitted", state: submitted },
+    { label: status === "UPLOADING" ? "Uploading" : status === "DRAFT" ? "Started" : "Submitted", state: submitted },
     { label: status === "PENDING" ? "Queued for review" : "In review", state: status === "PENDING" ? "current" : review },
     decision,
   ];
@@ -122,7 +122,7 @@ async function MySubmissionsContent({ searchParams }: { searchParams: Promise<{ 
                   </div>
                 ) : null}
                 <div className="submission-item-foot">
-                  <span className="submission-dates">Submitted {formatDate(submission.createdAt)}{submission.updatedAt && formatDate(submission.updatedAt) !== formatDate(submission.createdAt) ? ` · Updated ${formatDate(submission.updatedAt)}` : ""}</span>
+                  <span className="submission-dates">{submission.status === "DRAFT" || submission.status === "UPLOADING" ? "Started" : "Submitted"} {formatDate(submission.createdAt)}{submission.updatedAt && formatDate(submission.updatedAt) !== formatDate(submission.createdAt) ? ` · Updated ${formatDate(submission.updatedAt)}` : ""}</span>
                   <div className="submission-item-actions">
                     {submission.status === "APPROVED" && submission.publishedTrack?.status === "PUBLISHED" ? <Link className="ui-btn ui-btn-soft ui-btn-sm" href={`/tracks/${submission.publishedTrack.slug}`}><Headphones size={15} aria-hidden="true" /> Listen</Link> : null}
                     {submission.status === "CHANGES_REQUESTED" ? <Link className="ui-btn ui-btn-sm" href="/upload"><UploadCloud size={15} aria-hidden="true" /> Submit a revised version</Link> : null}

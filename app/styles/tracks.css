@@ -162,3 +162,15 @@ html[data-theme="dark"] .player-lyrics .player-lyrics-tools button.ui-select-tri
 .expanded-sleep-timer { display: flex; align-items: center; gap: 12px; }
 .expanded-sleep-timer > span { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: #bdc0cc; font-size: 12px; font-weight: 600; }
 .expanded-sleep-timer .ui-select-trigger.expanded-sleep-select { flex: 1; min-width: 0; border-radius: 12px; }
+
+/* ---------- Album and artist headers: save / follow control ---------- */
+.catalog-detail-heading .library-save-control { margin-top: 22px; }
+.catalog-detail-heading .library-save-control .ui-btn, .catalog-detail-heading .library-save-link { white-space: nowrap; }
+.catalog-album-heading > .catalog-release-art { grid-row: 1 / span 5; }
+.catalog-album-heading > .library-save-control { grid-column: 2; justify-self: start; }
+.library-save-control .ui-btn[data-saved="true"] { color: var(--ui-primary); }
+
+/* ---------- Track detail ---------- */
+.catalog-track-heading .catalog-track-description { margin: 16px 0 4px; }
+/* Right-to-left lyric lines keep their own text direction but stay aligned with the timing column. */
+.synced-lyrics .lyric-text { text-align: left; unicode-bidi: plaintext; }

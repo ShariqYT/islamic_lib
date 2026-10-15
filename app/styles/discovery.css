@@ -1,5 +1,11 @@
 /* Search, listening history, and creator directory screens. */
 
+/* ---------- Explore collection pills ---------- */
+/* The pill row scrolls horizontally; leave room so the active pill's shadow is not clipped into a hard-edged box. */
+.explore-filter-pills { padding: 6px 10px 16px; margin-inline: -10px; scroll-padding-inline: 10px; }
+.explore-filter-pills a.is-active, .explore-filter-pills a[aria-current="page"] { box-shadow: 0 4px 10px rgba(24, 30, 59, .1); }
+html[data-theme="dark"] .explore-filter-pills a.is-active { box-shadow: 0 4px 10px rgba(0, 0, 0, .25); }
+
 /* ---------- Search ---------- */
 .search-panel { display: grid; gap: 14px; margin-top: 40px; padding: clamp(16px, 2.4vw, 24px); border: 1px solid var(--glass-border); border-radius: 28px; background: var(--glass-bg); box-shadow: 0 18px 50px rgba(27, 33, 66, .06), inset 0 1px rgba(255, 255, 255, .4); }
 .search-bar { display: flex; gap: 10px; }
@@ -46,6 +52,9 @@ html #main-content .search-bar-field input:focus, .search-bar-field input:focus 
 .search-empty { margin-top: 18px; }
 
 /* ---------- Listening history ---------- */
+/* Library heroes inside the workspace use the same display scale as the other workspace pages. */
+.workspace-content .library-welcome h1 { font-size: clamp(34px, 4vw, 62px); }
+@media (max-width: 480px) { .workspace-content .library-welcome h1 { font-size: 38px; } }
 .history-page .library-welcome { margin-top: 64px; }
 .history-search-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .history-search-bar .ui-input-icon { flex: 1 1 280px; }

@@ -3,6 +3,7 @@ import type { Viewport } from "next";
 import { SiteFooter } from "@/app/ui/site-footer";
 import { SiteHeader } from "@/app/ui/site-header";
 import { DeferredPlayerShell } from "@/app/player/deferred-player-shell";
+import { AuthSessionProvider } from "@/app/ui/auth-session-provider";
 import { ServiceWorkerRegistration } from "@/app/ui/service-worker-registration";
 import { ToastViewport } from "@/app/ui/toast-viewport";
 import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
@@ -80,11 +81,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <SiteHeader />
-        <ServiceWorkerRegistration />
-        <div id="main-content">{children}</div>
-        <SiteFooter />
-        <DeferredPlayerShell />
+        <AuthSessionProvider>
+          <SiteHeader />
+          <ServiceWorkerRegistration />
+          <div id="main-content">{children}</div>
+          <SiteFooter />
+          <DeferredPlayerShell />
+        </AuthSessionProvider>
         <ToastViewport />
         <ConfirmDialogHost />
         <div id="theme-transition-overlay" aria-hidden="true" />

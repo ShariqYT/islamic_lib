@@ -62,7 +62,7 @@ export function AccountDeletion() {
           <input id="delete-current-password" className="ui-input" name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.currentTarget.value)} />
         </div>
         <div className="ui-field">
-          <label className="ui-label" htmlFor="delete-confirmation">Type <code>DELETE</code> to confirm</label>
+          <label className="ui-label" htmlFor="delete-confirmation"><span>Type <code>DELETE</code> to confirm</span></label>
           <input id="delete-confirmation" className="ui-input" name="confirmation" type="text" autoComplete="off" maxLength={6} required value={confirmation} onChange={(event) => setConfirmation(event.currentTarget.value)} placeholder="DELETE" />
         </div>
       </div>

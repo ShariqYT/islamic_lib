@@ -23,7 +23,7 @@ export function SyncedLyrics({ track, lines }: { track: PlayerTrack; lines: Line
       {lines.map((line, index) => <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
         <button type="button" onClick={() => seekToTrack(track, line.startMs / 1_000)} aria-label={`Play from ${Math.floor(line.startMs / 60_000)}:${String(Math.floor(line.startMs / 1_000) % 60).padStart(2, "0")}`}>
           <span className="lyric-time">{Math.floor(line.startMs / 60_000)}:{String(Math.floor(line.startMs / 1_000) % 60).padStart(2, "0")}</span>
-          <span><span>{line.text}</span>{line.transliteration && <small>{line.transliteration}</small>}{line.translation && <small>{line.translation}</small>}</span>
+          <span><span className="lyric-text" dir="auto">{line.text}</span>{line.transliteration && <small>{line.transliteration}</small>}{line.translation && <small>{line.translation}</small>}</span>
         </button>
       </li>)}
     </ol>

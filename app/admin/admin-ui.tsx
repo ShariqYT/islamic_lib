@@ -87,11 +87,23 @@ export function DeltaBadge({ value, previous, invert = false, suffix = "vs previ
 }
 
 /** Lightweight SVG trend line; rendered on the server, so it costs no client JavaScript. */
-export function Sparkline({ values, label }: { values: number[]; label: string }) {
+export function Sparkline({ values, label, variant = "line" }: { values: number[]; label: string; variant?: "line" | "bars" }) {
   const width = 120;
   const height = 36;
   if (values.length < 2) return null;
   const max = Math.max(...values, 1);
+  if (variant === "bars") {
+    const slot = width / values.length;
+    const barWidth = Math.max(1, slot * 0.68);
+    return (
+      <svg className="admin-sparkline admin-sparkline-bars" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={`${label} trend`}>
+        {values.map((value, index) => {
+          const barHeight = value > 0 ? Math.max(3, (value / max) * (height - 4)) : 1.5;
+          return <rect key={index} x={(index * slot + (slot - barWidth) / 2).toFixed(2)} y={(height - barHeight).toFixed(2)} width={barWidth.toFixed(2)} height={barHeight.toFixed(2)} fill="currentColor" opacity={value > 0 ? 0.85 : 0.2} />;
+        })}
+      </svg>
+    );
+  }
   const step = width / (values.length - 1);
   const points = values.map((value, index) => [index * step, height - 3 - (value / max) * (height - 8)] as const);
   const line = points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");

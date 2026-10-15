@@ -46,6 +46,9 @@ function auditTone(action: string) {
   return "catalog";
 }
 
+/** Daily counts of discrete events read better as bars than as a zig-zag line. */
+const discreteKpis = new Set(["accounts", "received", "decisions"]);
+
 function KpiCard({ kpi }: { kpi: Kpi }) {
   const value = kpi.format === "hours" ? formatHours(kpi.value) : formatCount(kpi.value);
   const body = (
@@ -53,7 +56,7 @@ function KpiCard({ kpi }: { kpi: Kpi }) {
       <span className="admin-kpi-label">{kpiIcons[kpi.id]}{kpi.label}</span>
       <strong className="admin-kpi-value">{value}</strong>
       {kpi.previous !== null ? <DeltaBadge value={kpi.value} previous={kpi.previous} /> : <span className="admin-kpi-hint">{kpi.hint}</span>}
-      {kpi.series.length > 1 ? <Sparkline values={kpi.series} label={kpi.label} /> : null}
+      {kpi.series.length > 1 ? <Sparkline values={kpi.series} label={kpi.label} variant={discreteKpis.has(kpi.id) ? "bars" : "line"} /> : null}
     </>
   );
   return kpi.href
@@ -112,7 +115,11 @@ async function AdminDashboardContent() {
         </>}
       />
 
-      {kpis.length ? <section className="admin-kpis" aria-label="Key metrics for the last 30 days">{kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}</section> : null}
+      {kpis.length ? (
+        <section className="admin-kpis" aria-label="Key metrics for the last 30 days">
+          <div className="admin-kpis-grid" data-count={kpis.length}>{kpis.map((kpi) => <KpiCard key={kpi.id} kpi={kpi} />)}</div>
+        </section>
+      ) : null}
 
       <div className="admin-dashboard-grid">
         {dashboard.activity ? (
@@ -154,9 +161,13 @@ async function AdminDashboardContent() {
                     <span className="admin-top-rank">{String(index + 1).padStart(2, "0")}</span>
                     <span className="admin-top-copy">
                       {track.status === "PUBLISHED" && track.slug ? <Link href={`/tracks/${track.slug}`}>{track.title}</Link> : <strong>{track.title}</strong>}
-                      <small>{track.artist} · {track.listeners} {track.listeners === 1 ? "listener" : "listeners"} · {track.completionRate}% completed</small>
+                      <small>{track.artist}</small>
+                      <span className="admin-top-stats">
+                        <span><UsersRound size={12} aria-hidden="true" /> {formatCount(track.listeners)} {track.listeners === 1 ? "listener" : "listeners"}</span>
+                        <span><CheckCircle2 size={12} aria-hidden="true" /> {track.completionRate}% completed</span>
+                      </span>
                     </span>
-                    <span className="admin-top-plays"><b>{formatCount(track.plays)}</b><ShareBar value={track.plays} max={topMax} /></span>
+                    <span className="admin-top-plays"><b>{formatCount(track.plays)}<span className="visually-hidden"> plays</span></b><ShareBar value={track.plays} max={topMax} /></span>
                   </li>
                 ))}
               </ol>

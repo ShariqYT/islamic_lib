@@ -115,7 +115,7 @@ export function AdminPlaylistManager({ initialPage, initialVisibility, initialQu
         {result.items.length ? (
           <div className="admin-table-scroll">
             <table className="admin-table admin-playlist-table">
-              <thead><tr><th scope="col">Playlist</th><th scope="col">Owner</th><th scope="col">Tracks</th><th scope="col">Visibility</th><th scope="col">Updated</th><th scope="col"><span className="visually-hidden">Moderation</span></th></tr></thead>
+              <thead><tr><th scope="col">Playlist</th><th scope="col">Owner</th><th scope="col">Visibility</th><th scope="col">Updated</th><th scope="col"><span className="visually-hidden">Moderation</span></th></tr></thead>
               <tbody>
                 {result.items.map((item) => {
                   const meta = visibilityMeta[item.visibility];
@@ -126,16 +126,15 @@ export function AdminPlaylistManager({ initialPage, initialVisibility, initialQu
                       <td data-label="Playlist">
                         <div className="admin-identity">
                           <span className="admin-record-icon" aria-hidden="true"><ListMusic size={17} /></span>
-                          <div><strong>{item.title}</strong><small>{item.description || "No description"}</small></div>
+                          <div><strong title={item.title}>{item.title}</strong><small><span className="admin-number">{item.trackCount} {item.trackCount === 1 ? "track" : "tracks"}</span>{item.description ? ` · ${item.description}` : ""}</small></div>
                         </div>
                       </td>
                       <td data-label="Owner">
                         {item.owner ? <div className="admin-identity admin-identity-compact">
                           <span className="ui-avatar" data-tone={avatarToneFor(item.owner.name)} aria-hidden="true">{initialsFor(item.owner.name, item.owner.email)}</span>
-                          <div><strong>{item.owner.name}</strong><small>{item.owner.status === "ACTIVE" ? item.owner.email : `${item.owner.email} · ${item.owner.status.toLowerCase()}`}</small></div>
+                          <div><strong title={item.owner.name}>{item.owner.name}</strong><small>{item.owner.status === "ACTIVE" ? item.owner.email : `${item.owner.email} · ${item.owner.status.toLowerCase()}`}</small></div>
                         </div> : <span className="ui-hint">Deleted account</span>}
                       </td>
-                      <td data-label="Tracks"><span className="admin-number">{item.trackCount}</span></td>
                       <td data-label="Visibility">
                         <div className="admin-badge-stack">
                           <span className="ui-badge" data-tone={meta.tone}><VisibilityIcon size={12} aria-hidden="true" />{meta.label}</span>
@@ -148,7 +147,7 @@ export function AdminPlaylistManager({ initialPage, initialVisibility, initialQu
                           ? <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={busy} onClick={() => void moderate(item)}>{busy ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />} Restore</button>
                           : item.visibility !== "PRIVATE"
                             ? <button className="ui-btn ui-btn-danger-soft ui-btn-sm" type="button" disabled={busy} onClick={() => void moderate(item)}>{busy ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />} Hide</button>
-                            : <span className="ui-hint" title="Private playlists are only visible to their owner.">No action needed</span>}
+                            : <span className="ui-hint" title="Private playlists are only visible to their owner.">No action</span>}
                       </td>
                     </tr>
                   );

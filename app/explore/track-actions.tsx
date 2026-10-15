@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Disc3, Heart, Link2, ListEnd, ListMusic, ListPlus, MoreHorizontal, Pause, Play, UserRound } from "lucide-react";
@@ -10,6 +11,7 @@ import type { PlayerTrack } from "@/lib/player/types";
 import { showToast } from "@/app/ui/toast-viewport";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { AddToPlaylistDialog } from "@/app/explore/add-to-playlist-dialog";
+import { hasPermission } from "@/lib/auth/permissions";
 
 type TrackActionsProps = {
   track: PlayerTrack;
@@ -22,6 +24,11 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
   const router = useRouter();
   const pathname = usePathname();
   const hydrated = useHydrated();
+  const { data: authSession, status: sessionStatus } = useSession();
+  const signedOut = sessionStatus === "unauthenticated";
+  const sessionRole = authSession?.user?.role;
+  // Staff accounts (moderators, administrators) have no personal library to save into.
+  const libraryUnavailable = sessionStatus === "authenticated" && !(sessionRole && hasPermission(sessionRole, "library:manage-own"));
   const isCurrent = usePlayerStore((state) => state.queue[state.currentIndex]?.id === track.id);
   const playing = usePlayerStore((state) => state.playing);
   const playTrack = usePlayerStore((state) => state.playTrack);
@@ -46,6 +53,10 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
   }
 
   async function saveTrack() {
+    if (signedOut) {
+      promptSignIn("Sign in to save tracks to your library.");
+      return;
+    }
     setSaving(true);
     try {
       const response = await fetch("/api/library/favorites", {
@@ -112,13 +123,20 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
             <DropdownMenu.Item className="ui-menu-item" onSelect={() => { addToQueue(track); showToast("Added to your queue", "success", { description: track.title }); }}>
               <ListPlus size={16} aria-hidden="true" /> Add to queue
             </DropdownMenu.Item>
-            <DropdownMenu.Separator className="ui-menu-separator" />
-            <DropdownMenu.Item className="ui-menu-item" disabled={saving} onSelect={() => void saveTrack()}>
-              <Heart size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save to library"}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item className="ui-menu-item" onSelect={() => window.setTimeout(() => setPlaylistOpen(true), 0)}>
-              <ListMusic size={16} aria-hidden="true" /> Add to playlist…
-            </DropdownMenu.Item>
+            {libraryUnavailable ? null : (
+              <>
+                <DropdownMenu.Separator className="ui-menu-separator" />
+                <DropdownMenu.Item className="ui-menu-item" disabled={saving} onSelect={() => void saveTrack()}>
+                  <Heart size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save to library"}
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className="ui-menu-item" onSelect={() => {
+                  if (signedOut) promptSignIn("Sign in to add tracks to a playlist.");
+                  else window.setTimeout(() => setPlaylistOpen(true), 0);
+                }}>
+                  <ListMusic size={16} aria-hidden="true" /> Add to playlist…
+                </DropdownMenu.Item>
+              </>
+            )}
             <DropdownMenu.Separator className="ui-menu-separator" />
             <DropdownMenu.Item className="ui-menu-item" asChild>
               <Link href={`/tracks/${track.slug}`}><Disc3 size={16} aria-hidden="true" /> Go to track</Link>
