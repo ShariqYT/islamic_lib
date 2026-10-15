@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -29,7 +30,7 @@ async function NotificationsContent() {
 }
 
 function NotificationsLoading() {
-  return <main className="subpage page-width notifications-page" aria-busy="true"><p className="subpage-lede">Loading your notifications…</p></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -38,7 +39,7 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
 }
 
 function CatalogManagerLoading() {
-  return <main className="subpage page-width"><p className="subpage-lede">Checking catalog manager access…</p></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

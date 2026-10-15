@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -50,5 +51,5 @@ async function LibraryPlaylistsContent({ searchParams }: { searchParams: Promise
 export const instant = false;
 
 export default function LibraryPlaylistsPage({ searchParams }: { searchParams: Promise<{ page?: string | string[] }> }) {
-  return <Suspense fallback={<main className="subpage library-page page-width" aria-busy="true"><p className="subpage-lede">Loading your playlists…</p></main>}><LibraryPlaylistsContent searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing your collection" />}><LibraryPlaylistsContent searchParams={searchParams} /></Suspense>;
 }

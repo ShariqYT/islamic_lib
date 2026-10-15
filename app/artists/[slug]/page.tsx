@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -66,7 +67,7 @@ async function ArtistContent({ params }: Props) {
 }
 
 function ArtistLoading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Loading artist details…</p></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function ArtistPage({ params }: Props) {

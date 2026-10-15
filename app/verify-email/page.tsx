@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { VerifyEmailForm } from "@/app/verify-email/verify-form";
@@ -26,15 +27,7 @@ async function VerifyEmailContent({
 }
 
 function VerifyEmailLoading() {
-  return (
-    <main className="auth-page auth-page-single page-width" aria-busy="true">
-      <section className="auth-card" aria-labelledby="verify-title">
-        <p className="section-kicker"><span>ONE LAST STEP</span><span className="kicker-line" /></p>
-        <h2 id="verify-title">Verify your email</h2>
-        <p>Preparing email verification…</p>
-      </section>
-    </main>
-  );
+  return <PageLoading variant="auth" label="Preparing secure sign-in" />;
 }
 
 export default function VerifyEmailPage(props: {

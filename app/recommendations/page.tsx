@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -62,7 +63,7 @@ async function RecommendationsContent() {
 }
 
 function Loading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Finding your next listen…</p></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
@@ -59,7 +60,7 @@ async function CreatorsContent({ searchParams }: Props) {
 }
 
 function Loading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Loading verified creators…</p></main>;
+  return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
 export default function CreatorsPage(props: Props) {

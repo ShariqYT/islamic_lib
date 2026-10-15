@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ async function PlaylistContent({ params }: Props) {
 }
 
 function PlaylistLoading() {
-  return <main className="subpage page-width" aria-busy="true"><p className="subpage-lede">Loading your playlist…</p></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

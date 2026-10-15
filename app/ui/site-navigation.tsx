@@ -21,7 +21,8 @@ export function SiteNavigation() {
 
   return <div className={`site-navigation${open ? " is-open" : ""}`}>
     <nav className="main-nav" aria-label="Main navigation">
-      {links.map(({ href, label }) => <Link href={href} key={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}
+      <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>Discover</Link>
+      {links.filter((link) => link.href !== "/search").map(({ href, label }) => <Link href={href} key={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>)}
       {status === "authenticated" ? <Link className="mobile-nav-library" href="/library">My library</Link> : null}
       {status !== "authenticated" ? <Link className="mobile-nav-join" href="/login">Sign in</Link> : null}
     </nav>

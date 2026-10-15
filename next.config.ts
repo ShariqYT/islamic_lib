@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Allow the browser preview to receive development assets and hot updates.
+  allowedDevOrigins: ["*.e2b.app"],
   cacheComponents: true,
   partialPrefetching: true,
   async headers() {

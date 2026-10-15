@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -75,7 +76,7 @@ async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?:
 }
 
 function HistoryLoading() {
-  return <main className="subpage library-page page-width" aria-busy="true"><div className="section-kicker"><span>YOUR LISTENING</span><span className="kicker-line" /> PRIVATE TO YOU</div><div className="library-welcome"><p className="eyebrow"><span className="eyebrow-dot" /> Checking your session</p><h1>Your recent plays.</h1><p className="subpage-lede">Loading your private history…</p></div></main>;
+  return <PageLoading variant="workspace" label="Preparing your workspace" />;
 }
 
 export const instant = false;

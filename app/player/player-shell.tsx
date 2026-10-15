@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { gsap } from "gsap";
-import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
 import { usePlayerStore } from "@/lib/player/store";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { isSleepTimerExpired } from "@/lib/player/sleep-timer";
@@ -54,6 +54,8 @@ export function PlayerShell() {
   const [historySessionId, setHistorySessionId] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [buffering, setBuffering] = useState(false);
+  const lastVolume = useRef(0.8);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [expandedVisible, setExpandedVisible] = useState(false);
@@ -405,6 +407,37 @@ export function PlayerShell() {
     return () => window.removeEventListener("keydown", handleEscape);
   }, [closeExpanded, expanded, lyricsOpen, queueOpen]);
 
+  useEffect(() => {
+    if (!expanded || !expandedPanelRef.current) return;
+    const panel = expandedPanelRef.current;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer"));
+    const inertBefore = background.map((node) => node.inert);
+    background.forEach((node) => { node.inert = true; });
+    document.body.style.overflow = "hidden";
+    panel.querySelector<HTMLButtonElement>(".player-close")?.focus();
+    function trapFocus(event: KeyboardEvent) {
+      if (event.key !== "Tab") return;
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]')).filter((node) => node.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    }
+    panel.addEventListener("keydown", trapFocus);
+    return () => {
+      panel.removeEventListener("keydown", trapFocus);
+      document.body.style.overflow = previousOverflow;
+      background.forEach((node, i) => { node.inert = inertBefore[i]; });
+      previouslyFocused?.focus();
+    };
+  }, [expanded]);
+
+  function toggleMute() {
+    if (volume > 0) { lastVolume.current = volume; setVolume(0); }
+    else setVolume(lastVolume.current || 0.8);
+  }
+
   async function startPlayback() {
     if (!current || !currentId || !currentSlug) return;
     setLoading(true);
@@ -461,6 +494,26 @@ export function PlayerShell() {
 
   if (!current) return null;
 
+  const lyricsPanel = lyricsOpen && currentSlug && <PlayerLyricsPanel key={currentSlug} slug={currentSlug} positionSeconds={lyricsPosition} onSeek={(seconds) => {
+        setLyricsClock({ trackId: currentId, position: seconds });
+        setPosition(seconds);
+        if (audioRef.current) audioRef.current.currentTime = seconds;
+      }} onClose={() => setLyricsOpen(false)} />;
+  const queuePanel = queueOpen && <section className="player-queue" role="region" aria-label="Playback queue">
+          <div className="player-panel-heading"><h2><ListMusic size={18} aria-hidden="true" /> Up next</h2><button type="button" onClick={clearQueue}>Clear queue</button><button type="button" aria-label="Close queue" onClick={() => setQueueOpen(false)}><X size={18} aria-hidden="true" /></button></div>
+        <ol>
+          {queue.map((track, index) => <li className={index === currentIndex ? "queue-current" : ""} key={`${track.id}-${index}`}>
+            <span className="queue-rank">{index === currentIndex ? <span className="queue-playing-dot" /> : String(index + 1).padStart(2, "0")}</span><CatalogArtwork src={track.artworkUrl} title={track.title} className="queue-artwork" /><button className="queue-track" type="button" aria-current={index === currentIndex ? "true" : undefined} onClick={() => playTrack(track)}><span>{track.title}</span><small>{track.primaryArtist.name}</small></button>
+            <div className="queue-item-actions">
+              <button type="button" aria-label={`Move ${track.title} up`} disabled={index === 0} onClick={() => moveQueueItem(index, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
+              <button type="button" aria-label={`Move ${track.title} down`} disabled={index === queue.length - 1} onClick={() => moveQueueItem(index, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
+              <button type="button" aria-label={`Remove ${track.title} from queue`} onClick={() => removeFromQueue(index)}><X size={14} aria-hidden="true" /></button>
+            </div>
+          </li>)}
+        </ol>
+      </section>;
+  const playbackLabel = loading ? "Connecting to your recording…" : buffering ? "Buffering audio…" : playing ? "Now playing" : "Ready when you are";
+
   return (
     <>
       <audio
@@ -484,6 +537,9 @@ export function PlayerShell() {
             setPosition(currentTime);
           }
         }}
+        onWaiting={() => setBuffering(true)}
+        onPlaying={() => setBuffering(false)}
+        onCanPlay={() => setBuffering(false)}
         onEnded={handleEnded}
         onError={() => { if (playing) setError("Audio link expired or unavailable. Press Play to refresh it."); }}
       />
@@ -491,8 +547,11 @@ export function PlayerShell() {
       {expandedVisible && <section ref={expandedPanelRef} className="player-expanded" role="dialog" aria-modal="true" aria-label="Expanded audio player" aria-hidden={!expanded} inert={!expanded}>
         <button className="player-close" type="button" aria-label="Collapse expanded player" onClick={closeExpanded}><X size={19} aria-hidden="true" /></button>
         <button className={`player-expanded-lyrics-toggle${lyricsOpen ? " is-active" : ""}`} type="button" aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)}><Captions size={17} aria-hidden="true" /> Lyrics</button>
-        <p className="eyebrow"><span className="eyebrow-dot" /> NOW LISTENING</p>
+        <header className="expanded-topline"><span className="eyebrow"><span className="eyebrow-dot" /> YOUR LISTENING SPACE</span><button type="button" className="expanded-queue-toggle" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><ListMusic size={17} /> Up next · {queue.length}</button></header>
+        <div className="expanded-listening-layout"><div className="expanded-visual">
         <CatalogArtwork src={current.artworkUrl} title={current.title} className="expanded-art" />
+        <span className="expanded-art-caption">LESS NOISE. MORE SOUL.</span></div><div className="expanded-details">
+        <span className="expanded-playback-state" role="status">{(loading || buffering) && <LoaderCircle size={13} className="is-spinning" />}{playbackLabel}</span>
         <h2>{current.title}</h2>
         <p>{current.primaryArtist.name} · {current.language}</p>
         <PlayerControls
@@ -514,37 +573,22 @@ export function PlayerShell() {
           sleepTimerMode={sleepTimerMode}
           onSleepTimer={setSleepTimerMode}
         />
-        <OfflineSaveControl track={current} />
+        <div className="expanded-save-tools"><OfflineSaveControl track={current} />
         <Link className="offline-library-link" href="/offline">Manage offline recordings <span aria-hidden="true">↗</span></Link>
-        {error && <p className="player-error" role="status">{error}</p>}
+        </div>{error && <div className="player-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={() => void startPlayback()}>Try again</button></div>}
+        <p className="player-keyboard-hint">Space to pause · Arrow keys to seek · Escape to close</p></div></div>
+        {lyricsPanel}{queuePanel}
       </section>}
 
-      {lyricsOpen && currentSlug && <PlayerLyricsPanel key={currentSlug} slug={currentSlug} positionSeconds={lyricsPosition} onSeek={(seconds) => {
-        setLyricsClock({ trackId: currentId, position: seconds });
-        setPosition(seconds);
-        if (audioRef.current) audioRef.current.currentTime = seconds;
-      }} onClose={() => setLyricsOpen(false)} />}
+      {!expandedVisible && lyricsPanel}
+      {!expandedVisible && queuePanel}
 
-      {queueOpen && <section className="player-queue" role="region" aria-label="Playback queue">
-          <div className="player-panel-heading"><h2><ListMusic size={18} aria-hidden="true" /> Up next</h2><button type="button" onClick={clearQueue}>Clear queue</button><button type="button" aria-label="Close queue" onClick={() => setQueueOpen(false)}><X size={18} aria-hidden="true" /></button></div>
-        <ol>
-          {queue.map((track, index) => <li className={index === currentIndex ? "queue-current" : ""} key={`${track.id}-${index}`}>
-            <button className="queue-track" type="button" onClick={() => playTrack(track)}><span>{track.title}</span><small>{track.primaryArtist.name}</small></button>
-            <div className="queue-item-actions">
-              <button type="button" aria-label={`Move ${track.title} up`} disabled={index === 0} onClick={() => moveQueueItem(index, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
-              <button type="button" aria-label={`Move ${track.title} down`} disabled={index === queue.length - 1} onClick={() => moveQueueItem(index, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
-              <button type="button" aria-label={`Remove ${track.title} from queue`} onClick={() => removeFromQueue(index)}><X size={14} aria-hidden="true" /></button>
-            </div>
-          </li>)}
-        </ol>
-      </section>}
-
-      <div className="mini-player" aria-label="Audio player">
+      <div className="mini-player" aria-label="Audio player" inert={expanded}>
         <div className="mini-track">
           <button className="mini-art" type="button" aria-label="Expand player" onClick={openExpanded}>
             <CatalogArtwork src={current.artworkUrl} title={current.title} className="mini-art-image" />
           </button>
-          <div className="mini-track-copy"><strong>{current.title}</strong><span>{current.primaryArtist.name}</span></div>
+          <div className="mini-track-copy"><strong>{current.title}</strong><span>{current.primaryArtist.name}<small className="mini-playback-state">{playbackLabel}</small></span></div>
         </div>
         <div className="mini-playback">
           <div className="mini-controls">
@@ -565,13 +609,13 @@ export function PlayerShell() {
           </div>
         </div>
         <div className="mini-tools">
-          <label className="volume-control"><Volume2 size={16} aria-hidden="true" /><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.currentTarget.value))} /></label>
+          <label className="volume-control"><button type="button" onClick={toggleMute} aria-label={volume === 0 ? "Unmute audio" : "Mute audio"}>{volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}</button><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.currentTarget.value))} /></label>
           <button type="button" aria-label="Toggle queue" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><ListMusic size={19} aria-hidden="true" /></button>
           <button type="button" aria-label="Toggle lyrics" aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)}><Captions size={18} aria-hidden="true" /></button>
           <button type="button" aria-label="Expand player" onClick={openExpanded}><Maximize2 size={17} aria-hidden="true" /></button>
           <button className="mini-player-dismiss" type="button" aria-label="Close player and clear queue" title="Close player" onClick={clearQueue}><X size={16} aria-hidden="true" /></button>
         </div>
-        {error && <p className="mini-player-error" role="status">{error}</p>}
+        {error && <div className="mini-player-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={() => void startPlayback()}>Try again</button></div>}
       </div>
     </>
   );

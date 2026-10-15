@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -12,7 +13,7 @@ async function RegisterFormContent() {
 }
 
 function RegisterFormLoading() {
-  return <div className="auth-form" aria-busy="true" aria-label="Preparing account form"><div className="skeleton-line" /><div className="skeleton-line" /><div className="skeleton-line" /></div>;
+  return <PageLoading variant="inline" label="Preparing secure sign-in" />;
 }
 
 export default function RegisterPage() {

@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -40,7 +41,7 @@ async function LoginContent({ searchParams }: LoginPageProps) {
 }
 
 function LoginLoading() {
-  return <main className="auth-page page-width" aria-busy="true"><div className="auth-aside"><p className="eyebrow"><span className="eyebrow-dot" /> Your listening home</p><h1>Good to<br /><em>have you back.</em></h1><p>Sign in to return to your library and the artists you follow.</p></div><section className="auth-card"><p className="section-kicker"><span>WELCOME BACK</span><span className="kicker-line" /></p><h2 id="login-title">Preparing sign in…</h2><div className="skeleton-line" /></section></main>;
+  return <PageLoading variant="auth" label="Preparing secure sign-in" />;
 }
 
 export default function LoginPage(props: LoginPageProps) {

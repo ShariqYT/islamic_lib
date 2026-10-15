@@ -1,3 +1,4 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { Suspense } from "react";
 import Link from "next/link";
 import { VerifyEmailChange } from "@/app/settings/verify-email/verify-email-change";
@@ -14,7 +15,7 @@ export default function VerifyEmailChangePage() {
         <p className="subpage-lede">We’ll verify the link, update your email, and sign out any existing sessions.</p>
       </div>
       <section className="auth-card email-verify-card" aria-label="Email change verification">
-        <Suspense fallback={<p className="subpage-lede">Checking the verification link…</p>}><VerifyEmailChange /></Suspense>
+        <Suspense fallback={<PageLoading variant="inline" label="Preparing your form" />}><VerifyEmailChange /></Suspense>
       </section>
       <p className="settings-back"><Link className="text-link dark-link" href="/login">← Go to sign in</Link></p>
     </main>
