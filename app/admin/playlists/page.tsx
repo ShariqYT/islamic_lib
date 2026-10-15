@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -13,7 +15,7 @@ const one = (value?: string | string[]) => Array.isArray(value) ? "" : value ?? 
 
 export const instant = false;
 
-export default async function AdminPlaylistsPage({ searchParams }: Props) {
+async function AdminPlaylistsContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin%2Fplaylists");
@@ -31,4 +33,8 @@ export default async function AdminPlaylistsPage({ searchParams }: Props) {
       <AdminPlaylistManager initialPage={initialPage} initialVisibility={visibility} initialQuery={q} />
     </main>
   );
+}
+
+export default function AdminPlaylistsPage(props: Props) {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing playlist moderation" />}><AdminPlaylistsContent {...props} /></Suspense>;
 }

@@ -327,6 +327,16 @@ export function PlayerShell() {
     };
   }, [currentId, current, nextTrack, previousTrack, setPlaying, setPosition]);
 
+  const toggleMute = useCallback(() => {
+    const currentVolume = usePlayerStore.getState().volume;
+    if (currentVolume > 0) {
+      lastVolume.current = currentVolume;
+      setVolume(0);
+    } else {
+      setVolume(lastVolume.current || 0.8);
+    }
+  }, [setVolume]);
+
   useEffect(() => {
     function handleKeyboard(event: KeyboardEvent) {
       const target = event.target;
@@ -336,6 +346,9 @@ export function PlayerShell() {
       if (event.code === "Space") {
         event.preventDefault();
         setPlaying(!usePlayerStore.getState().playing);
+      } else if (event.code === "KeyM" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        toggleMute();
       } else if (event.altKey && event.key === "ArrowRight") {
         event.preventDefault();
         nextTrack();
@@ -343,14 +356,18 @@ export function PlayerShell() {
         event.preventDefault();
         previousTrack();
       } else if (event.key === "ArrowRight" && audioRef.current) {
-        audioRef.current.currentTime = Math.min(audioRef.current.duration || duration, audioRef.current.currentTime + 10);
+        const next = Math.min(audioRef.current.duration || duration, audioRef.current.currentTime + 10);
+        audioRef.current.currentTime = next;
+        setPosition(next);
       } else if (event.key === "ArrowLeft" && audioRef.current) {
-        audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - 10);
+        const next = Math.max(0, audioRef.current.currentTime - 10);
+        audioRef.current.currentTime = next;
+        setPosition(next);
       }
     }
     window.addEventListener("keydown", handleKeyboard);
     return () => window.removeEventListener("keydown", handleKeyboard);
-  }, [duration, nextTrack, previousTrack, setPlaying]);
+  }, [duration, nextTrack, previousTrack, setPlaying, setPosition, toggleMute]);
 
   const formattedPosition = useMemo(() => formatTime(position), [position]);
   const maxDuration = Math.max(1, duration || current?.durationSeconds || 1);
@@ -362,7 +379,11 @@ export function PlayerShell() {
 
   const closeExpanded = useCallback(() => {
     setExpanded(false);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setExpandedVisible(false);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setExpandedVisible(false);
+      return;
+    }
+    window.setTimeout(() => setExpandedVisible(false), 300);
   }, []);
 
   useEffect(() => {
@@ -432,11 +453,6 @@ export function PlayerShell() {
       previouslyFocused?.focus();
     };
   }, [expanded]);
-
-  function toggleMute() {
-    if (volume > 0) { lastVolume.current = volume; setVolume(0); }
-    else setVolume(lastVolume.current || 0.8);
-  }
 
   async function startPlayback() {
     if (!current || !currentId || !currentSlug) return;
@@ -569,14 +585,16 @@ export function PlayerShell() {
           onRepeat={cycleRepeat}
           onSeek={(value) => { setPosition(value); if (audioRef.current) audioRef.current.currentTime = value; }}
           onVolume={setVolume}
+          onToggleMute={toggleMute}
           formattedPosition={formattedPosition}
           sleepTimerMode={sleepTimerMode}
           onSleepTimer={setSleepTimerMode}
         />
         <div className="expanded-save-tools"><OfflineSaveControl track={current} />
-        <Link className="offline-library-link" href="/offline">Manage offline recordings <span aria-hidden="true">↗</span></Link>
+        <Link className="offline-library-link" href={`/tracks/${current.slug}`} onClick={closeExpanded}>Open recording page <span aria-hidden="true">↗</span></Link>
+        <Link className="offline-library-link" href="/offline" onClick={closeExpanded}>Manage offline recordings <span aria-hidden="true">↗</span></Link>
         </div>{error && <div className="player-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={() => void startPlayback()}>Try again</button></div>}
-        <p className="player-keyboard-hint">Space to pause · Arrow keys to seek · Escape to close</p></div></div>
+        <p className="player-keyboard-hint">Space to pause · M to mute · Arrow keys to seek · Escape to close</p></div></div>
         {lyricsPanel}{queuePanel}
       </section>}
 
@@ -638,6 +656,7 @@ function PlayerControls(props: {
   onRepeat: () => void;
   onSeek: (value: number) => void;
   onVolume: (value: number) => void;
+  onToggleMute: () => void;
   onSleepTimer: (mode: ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"]) => void;
 }) {
   return <>
@@ -649,7 +668,13 @@ function PlayerControls(props: {
       <button className={props.repeat !== "off" ? "control-active" : ""} type="button" aria-pressed={props.repeat !== "off"} aria-label={`Repeat ${props.repeat}`} onClick={props.onRepeat}>{props.repeat === "one" ? <Repeat1 size={17} aria-hidden="true" /> : <Repeat size={17} aria-hidden="true" />}</button>
     </div>
     <div className="expanded-progress"><span>{props.formattedPosition}</span><input aria-label="Seek audio" type="range" min={0} max={props.duration} value={Math.min(props.position, props.duration)} onChange={(event) => props.onSeek(Number(event.currentTarget.value))} /><span>{formatTime(props.duration)}</span></div>
-    <label className="expanded-volume">Volume<input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={props.volume} onChange={(event) => props.onVolume(Number(event.currentTarget.value))} /></label>
+    <div className="expanded-volume">
+      <button type="button" className="expanded-mute-button" onClick={props.onToggleMute} aria-label={props.volume === 0 ? "Unmute audio" : "Mute audio"}>
+        {props.volume === 0 ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+        <span>Volume</span>
+      </button>
+      <input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={props.volume} onChange={(event) => props.onVolume(Number(event.currentTarget.value))} />
+    </div>
     <label className="expanded-sleep-timer">Sleep timer<select aria-label="Sleep timer" value={props.sleepTimerMode} onChange={(event) => props.onSleepTimer(event.currentTarget.value as ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"])}>
       <option value="off">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="end">End of current track</option>
     </select></label>

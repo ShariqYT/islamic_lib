@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -9,7 +11,7 @@ export const metadata = { title: "Creator studio", alternates: { canonical: "/cr
 
 export const instant = false;
 
-export default async function CreatorDashboardPage() {
+async function CreatorDashboardContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fcreator");
@@ -35,4 +37,8 @@ export default async function CreatorDashboardPage() {
       </section>
     </main>
   );
+}
+
+export default function CreatorDashboardPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing creator studio" />}><CreatorDashboardContent /></Suspense>;
 }

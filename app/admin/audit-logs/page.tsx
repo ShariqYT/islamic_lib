@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -13,7 +15,7 @@ type Search = { page?: string | string[]; action?: string | string[]; subjectTyp
 type Props = { searchParams: Promise<Search> };
 const value = (item?: string | string[]) => Array.isArray(item) ? "" : item ?? "";
 
-export default async function AuditLogsPage({ searchParams }: Props) {
+async function AuditLogsContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin%2Faudit-logs");
@@ -53,4 +55,8 @@ function auditPageHref(page: number, action: string, subjectType: string) {
   if (action) params.set("action", action);
   if (subjectType) params.set("subjectType", subjectType);
   return `/admin/audit-logs?${params.toString()}`;
+}
+
+export default function AuditLogsPage(props: Props) {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing audit trail" />}><AuditLogsContent {...props} /></Suspense>;
 }

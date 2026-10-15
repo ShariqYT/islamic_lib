@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { listTrendingTracks } from "@/lib/catalog/service";
 import { DatabaseConfigurationError } from "@/lib/config/env";
+import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { TrackActions } from "@/app/explore/track-actions";
 
 export const metadata = {
@@ -41,6 +42,7 @@ async function TrendingContent() {
         <div className="catalog-track-list" aria-label="Trending recordings">
           {tracks.map((track, index) => <article className="catalog-track" key={track.id}>
             <span className="catalog-track-index" aria-label={`Rank ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
+            <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-track-artwork" />
             <div className="catalog-track-info">
               <h2><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h2>
               <p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language} · {track.plays} qualifying {track.plays === 1 ? "listen" : "listens"}</p>

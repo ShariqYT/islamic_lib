@@ -14,10 +14,12 @@ export const metadata: Metadata = {
   applicationName: "NasheedLibrary",
   icons: {
     icon: [
-      { url: "/icon.svg?v=indigo-mint", type: "image/svg+xml", sizes: "any" },
       { url: "/brand/icon-512.png?v=indigo-mint", type: "image/png", sizes: "512x512" },
+      { url: "/icon.svg?v=indigo-mint", type: "image/svg+xml", sizes: "512x512" },
       { url: "/brand/icon-192.png?v=indigo-mint", type: "image/png", sizes: "192x192" },
     ],
+    shortcut: [{ url: "/brand/icon-512.png?v=indigo-mint", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   title: {
     default: "NasheedLibrary — Discover and listen to nasheeds",

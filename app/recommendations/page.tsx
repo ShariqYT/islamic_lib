@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { getRecommendations } from "@/lib/recommendations/service";
+import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { TrackActions } from "@/app/explore/track-actions";
 
 export const metadata = {
@@ -44,6 +45,7 @@ async function RecommendationsContent() {
       </section> : recommendations.length ? <section className="catalog-track-list" aria-label="Recommended recordings">
         {recommendations.map(({ track, reason }, index) => <article className="catalog-track" key={track.id}>
           <span className="catalog-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-track-artwork" />
           <div className="catalog-track-info">
             <h2><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h2>
             <p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language}</p>

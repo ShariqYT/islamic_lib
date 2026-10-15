@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -10,7 +12,7 @@ export const metadata = { title: "Creator profile", alternates: { canonical: "/c
 
 export const instant = false;
 
-export default async function CreatorProfilePage() {
+async function CreatorProfileContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fcreator%2Fprofile");
@@ -24,4 +26,8 @@ export default async function CreatorProfilePage() {
       <CreatorProfileForm initialProfile={overview.profile} />
     </main>
   );
+}
+
+export default function CreatorProfilePage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing creator profile" />}><CreatorProfileContent /></Suspense>;
 }

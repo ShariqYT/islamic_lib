@@ -15,7 +15,7 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
-async function HomeDiscovery() {
+export async function HomeDiscovery() {
   await io();
 
   const [publishedResult, trendingResult] = await Promise.allSettled([
@@ -26,6 +26,9 @@ async function HomeDiscovery() {
   const trending: PlayerTrack[] = trendingResult.status === "fulfilled" ? trendingResult.value : [];
   const feature = trending[0] ?? tracks[0] ?? null;
   const collection = trending.length ? trending : tracks;
+  const primaryGrid = collection.slice(0, 8);
+  const shownIds = new Set(primaryGrid.map((track) => track.id));
+  const recentAdditions = tracks.filter((track) => !shownIds.has(track.id)).slice(0, 4);
   const anyUnavailable = [publishedResult, trendingResult].some((result) =>
     result.status === "rejected" && !(result.reason instanceof DatabaseConfigurationError),
   );
@@ -48,7 +51,20 @@ async function HomeDiscovery() {
           <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
           <span className="floating-tag"><Sparkles size={14} /> Less noise. More soul.</span>
           <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>NASHEED<br />LIBRARY</span><i /></div></div>
-          <div className="glass-listening-card"><div className="listening-card-top"><span className="live-dot" /> YOUR DAILY RESET <Headphones size={16} /></div><h2>A little closer.<br />A little calmer.</h2><div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div><Link href="/explore">Find your next listen <span><ArrowRight size={18} /></span></Link></div>
+          {feature ? (
+            <div className="glass-listening-card">
+              <div className="listening-card-top"><span className="live-dot" /> SPOTLIGHT NASHEED · {feature.language.toUpperCase()} <Headphones size={16} /></div>
+              <h2><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2>
+              <p className="listening-card-artist"><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {formatDuration(feature.durationSeconds)}</p>
+              <div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div>
+              <div className="listening-card-footer">
+                <Link href={`/tracks/${feature.slug}`}>Open recording & lyrics <ArrowRight size={15} /></Link>
+                <PlayTrackButton track={feature} label={`Play ${feature.title}`} className="home-feature-play" />
+              </div>
+            </div>
+          ) : (
+            <div className="glass-listening-card"><div className="listening-card-top"><span className="live-dot" /> YOUR DAILY RESET <Headphones size={16} /></div><h2>A little closer.<br />A little calmer.</h2><div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div><Link href="/explore">Find your next listen <span><ArrowRight size={18} /></span></Link></div>
+          )}
           <span className="floating-note"><span>✦</span> Good for your soul.</span>
         </div>
       </section>
@@ -63,10 +79,17 @@ async function HomeDiscovery() {
 
       <section className="discovery-music" aria-labelledby="home-trending-title">
         <div className="discovery-section-heading"><div><p className="discovery-eyebrow">ON REPEAT, FOR A REASON</p><h2 id="home-trending-title">Your next obsession<span>.</span></h2></div><Link href={trending.length ? "/trending" : "/explore"}>View all nasheeds <ArrowRight size={16} /></Link></div>
-        {collection.length ? <div className="discovery-track-grid">{collection.slice(0, 4).map((track) => <article className="discovery-track" key={track.id}><div className="discovery-track-cover"><Link href={`/tracks/${track.slug}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="discovery-track-art" /></Link><PlayTrackButton track={track} label={`Play ${track.title}`} className="home-feature-play" /></div><span className="discovery-track-language">{track.language} · {formatDuration(track.durationSeconds)}</span><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></article>)}</div> : <div className="discovery-empty"><span className="discovery-empty-symbol"><AudioLines size={30} /></span><div><span className="discovery-eyebrow">GOOD THINGS TAKE A LITTLE CARE</span><h3>{anyUnavailable ? "A brief pause in the music." : "A new collection is taking shape."}</h3><p>{anyUnavailable ? "The recordings are temporarily unavailable. Please try again in a little while." : catalogUnconfigured ? "We’re connecting the library. Reviewed nasheeds will appear here when the catalog is ready." : "Our first reviewed recordings are on their way. Come back soon to find your next listen."}</p></div><Link href="/about">Get to know the library <ArrowRight size={16} /></Link></div>}
+        {primaryGrid.length ? <div className="discovery-track-grid">{primaryGrid.map((track) => <article className="discovery-track" key={track.id}><div className="discovery-track-cover"><Link href={`/tracks/${track.slug}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="discovery-track-art" /></Link><PlayTrackButton track={track} label={`Play ${track.title}`} className="home-feature-play" /></div><span className="discovery-track-language">{track.language} · {formatDuration(track.durationSeconds)}</span><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></article>)}</div> : <div className="discovery-empty"><span className="discovery-empty-symbol"><AudioLines size={30} /></span><div><span className="discovery-eyebrow">GOOD THINGS TAKE A LITTLE CARE</span><h3>{anyUnavailable ? "A brief pause in the music." : "A new collection is taking shape."}</h3><p>{anyUnavailable ? "The recordings are temporarily unavailable. Please try again in a little while." : catalogUnconfigured ? "We’re connecting the library. Reviewed nasheeds will appear here when the catalog is ready." : "Our first reviewed recordings are on their way. Come back soon to find your next listen."}</p></div><Link href="/about">Get to know the library <ArrowRight size={16} /></Link></div>}
       </section>
 
-      {feature && <section className="discovery-spotlight"><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="discovery-spotlight-art" /><div><p className="discovery-eyebrow">IN THE LISTENING SPOTLIGHT</p><h2>{feature.title}</h2><p>{feature.primaryArtist.name} · {feature.language}</p></div><PlayTrackButton track={feature} label="Play spotlight" className="home-feature-play" /></section>}
+      {recentAdditions.length > 0 && (
+        <section className="discovery-music discovery-recent" aria-labelledby="home-recent-title">
+          <div className="discovery-section-heading"><div><p className="discovery-eyebrow">FRESH FROM REVIEW</p><h2 id="home-recent-title">Newly added nasheeds<span>.</span></h2></div><Link href="/explore">Browse full catalog <ArrowRight size={16} /></Link></div>
+          <div className="discovery-track-grid">{recentAdditions.map((track) => <article className="discovery-track" key={track.id}><div className="discovery-track-cover"><Link href={`/tracks/${track.slug}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="discovery-track-art" /></Link><PlayTrackButton track={track} label={`Play ${track.title}`} className="home-feature-play" /></div><span className="discovery-track-language">{track.language} · {formatDuration(track.durationSeconds)}</span><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></article>)}</div>
+        </section>
+      )}
+
+      {feature && <section className="discovery-spotlight" aria-label="Featured recording"><Link href={`/tracks/${feature.slug}`}><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="discovery-spotlight-art" /></Link><div><p className="discovery-eyebrow">IN THE LISTENING SPOTLIGHT</p><h2><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2><p><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {feature.language} · {formatDuration(feature.durationSeconds)}</p></div><PlayTrackButton track={feature} label="Play spotlight" className="home-feature-play" /></section>}
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">MORE CONNECTION. LESS SCROLLING.</p><h2>More than a playlist.<br /><em>A moment for yourself.</em></h2><p>Discover the voices, the stories, and the words behind every recording.</p></div><Link className="button" href="/creators">Meet the voices <ArrowRight size={16} /></Link></section>
       <Link className="discovery-search" href="/search"><Search size={19} /><span>Looking for something? Search nasheeds, artists, and lyrics</span><ArrowRight size={18} /></Link>
     </main>

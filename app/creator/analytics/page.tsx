@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -9,7 +11,7 @@ export const metadata = { title: "Creator analytics", alternates: { canonical: "
 
 export const instant = false;
 
-export default async function CreatorAnalyticsPage() {
+async function CreatorAnalyticsContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fcreator%2Fanalytics");
@@ -24,4 +26,8 @@ export default async function CreatorAnalyticsPage() {
       <p className="creator-analytics-note">Listener accounts, precise locations, and per-person listening histories are not shown in creator analytics. <Link href="/privacy">Read the privacy page</Link>.</p>
     </main>
   );
+}
+
+export default function CreatorAnalyticsPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing listening analytics" />}><CreatorAnalyticsContent /></Suspense>;
 }

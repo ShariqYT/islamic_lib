@@ -1,5 +1,7 @@
+import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -8,7 +10,7 @@ export const metadata = { title: "Moderation", robots: { index: false, follow: f
 
 export const instant = false;
 
-export default async function AdminModerationPage() {
+async function AdminModerationContent() {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/admin/login?callbackUrl=%2Fadmin%2Fmoderation");
@@ -27,4 +29,8 @@ export default async function AdminModerationPage() {
       <nav className="admin-tool-grid" aria-label="Moderation queues">{queues.map((queue) => <Link href={queue.href} key={queue.href}><strong>{queue.title}</strong><span>{queue.description}</span></Link>)}</nav>
     </main>
   );
+}
+
+export default function AdminModerationPage() {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing moderation hub" />}><AdminModerationContent /></Suspense>;
 }
