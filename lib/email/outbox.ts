@@ -1,0 +1,94 @@
+import "server-only";
+import { connectToDatabase } from "@/lib/db/connect";
+import { sendNotificationEmail } from "@/lib/email/verification";
+import { notificationEmailMaxAttempts, notificationEmailRetryDelay, safeEmailErrorCode } from "@/lib/email/outbox-policy";
+import { NotificationModel } from "@/models/notification";
+import { UserModel } from "@/models/user";
+
+const leaseDurationMs = 5 * 60_000;
+
+export async function processNotificationEmailOutbox(maxItems = 10) {
+  await connectToDatabase();
+  const limit = Math.max(1, Math.min(25, Math.floor(maxItems)));
+  let sent = 0;
+  let failed = 0;
+
+  const staleClaim = new Date(Date.now() - leaseDurationMs);
+  const exhausted = await NotificationModel.updateMany(
+    {
+      emailState: "SENDING",
+      emailAttemptCount: { $gte: notificationEmailMaxAttempts },
+      $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lte: staleClaim } }],
+    },
+    { $set: { emailState: "FAILED", emailClaimedAt: null, emailLastError: "DELIVERY_ATTEMPTS_EXHAUSTED" } },
+  );
+  failed += exhausted.modifiedCount;
+
+  for (let processed = 0; processed < limit; processed += 1) {
+    const now = new Date();
+    const reclaimBefore = new Date(now.getTime() - leaseDurationMs);
+    const notification = await NotificationModel.findOneAndUpdate(
+      { emailAttemptCount: { $lt: notificationEmailMaxAttempts }, $or: [
+        { emailState: "QUEUED", $or: [{ emailNextAttemptAt: null }, { emailNextAttemptAt: { $lte: now } }] },
+        { emailState: "SENDING", $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lte: reclaimBefore } }] },
+      ] },
+      {
+        $set: { emailState: "SENDING", emailClaimedAt: now },
+        $inc: { emailAttemptCount: 1 },
+      },
+      { new: true, sort: { createdAt: 1, _id: 1 } },
+    ).select("user title body actionPath emailAttemptCount +emailNextAttemptAt +emailClaimedAt").lean();
+
+    if (!notification) break;
+    const recipient = await UserModel.findOne({
+      _id: notification.user,
+      status: "ACTIVE",
+      emailVerifiedAt: { $type: "date" },
+    }).select("email name").lean();
+
+    if (!recipient) {
+      await NotificationModel.updateOne(
+        { _id: notification._id, emailState: "SENDING" },
+        { $set: { emailState: "FAILED", emailClaimedAt: null, emailLastError: "VERIFIED_RECIPIENT_REQUIRED" } },
+      );
+      failed += 1;
+      continue;
+    }
+
+    try {
+      await sendNotificationEmail({
+        email: recipient.email,
+        name: recipient.name,
+        title: notification.title,
+        body: notification.body,
+        actionPath: notification.actionPath,
+        notificationId: notification._id.toString(),
+      });
+      await NotificationModel.updateOne(
+        { _id: notification._id, emailState: "SENDING" },
+        { $set: { emailState: "SENT", emailSentAt: new Date(), emailClaimedAt: null }, $unset: { emailLastError: 1 } },
+      );
+      sent += 1;
+    } catch (error) {
+      const errorCode = safeEmailErrorCode(error);
+      const attempt = notification.emailAttemptCount;
+      const isExhausted = attempt >= notificationEmailMaxAttempts;
+      const delay = notificationEmailRetryDelay(attempt);
+      await NotificationModel.updateOne(
+        { _id: notification._id, emailState: "SENDING" },
+        {
+          $set: {
+            emailState: isExhausted ? "FAILED" : "QUEUED",
+            emailClaimedAt: null,
+            emailNextAttemptAt: new Date(Date.now() + delay),
+            emailLastError: errorCode,
+          },
+        },
+      );
+      failed += 1;
+    }
+  }
+
+  const remaining = await NotificationModel.countDocuments({ emailState: "QUEUED" });
+  return { sent, failed, remaining };
+}

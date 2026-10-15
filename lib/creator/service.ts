@@ -1,0 +1,229 @@
+import "server-only";
+import mongoose, { Types } from "mongoose";
+import { connectToDatabase } from "@/lib/db/connect";
+import { listPublishedTracksByRightsHolder } from "@/lib/catalog/service";
+import { verifiedProfileNeedsReview } from "@/lib/creator/policy";
+import { AuditLogModel } from "@/models/audit-log";
+import { CreatorProfileModel } from "@/models/creator-profile";
+import { ListeningHistoryModel } from "@/models/listening-history";
+import { SubmissionModel } from "@/models/submission";
+import { TrackModel } from "@/models/track";
+import { UserModel } from "@/models/user";
+import type { CreatorProfileInput } from "@/lib/validation/creator";
+
+export class CreatorResourceError extends Error {
+  constructor(readonly status: 400 | 403 | 404 | 409 | 429, message: string) {
+    super(message);
+    this.name = "CreatorResourceError";
+  }
+}
+
+const id = (value: string) => new Types.ObjectId(value);
+
+export async function getOwnCreatorOverview(userId: string) {
+  await connectToDatabase();
+  const user = id(userId);
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000);
+  const [profile, submissionGroups, tracks, [playTotals]] = await Promise.all([
+    CreatorProfileModel.findOne({ user }).select("displayName biography websiteUrl socialLinks status verifiedAt updatedAt").lean(),
+    SubmissionModel.aggregate([
+      { $match: { uploader: user } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    TrackModel.find({ rightsDeclaredBy: user }).select("title slug language status releaseDate durationSeconds").sort({ releaseDate: -1, _id: -1 }).limit(100).lean(),
+    ListeningHistoryModel.aggregate([
+      { $match: { $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] } },
+      { $lookup: { from: TrackModel.collection.name, localField: "track", foreignField: "_id", as: "ownedTrack" } },
+      { $unwind: "$ownedTrack" },
+      { $match: { "ownedTrack.rightsDeclaredBy": user } },
+      { $group: {
+        _id: null,
+        allTimePlays: { $sum: 1 },
+        last30DaysPlays: { $sum: { $cond: [{ $gte: ["$playedAt", since] }, 1, 0] } },
+      } },
+    ]),
+  ]);
+  return {
+    profile: profile ? {
+      id: profile._id.toString(),
+      displayName: profile.displayName,
+      biography: profile.biography ?? "",
+      websiteUrl: profile.websiteUrl ?? "",
+      socialLinks: profile.socialLinks ?? [],
+      status: profile.status,
+      verifiedAt: profile.verifiedAt ?? null,
+      updatedAt: profile.updatedAt ?? new Date(0),
+    } : null,
+    submissions: Object.fromEntries(submissionGroups.map(({ _id: status, count }) => [status, count])) as Record<string, number>,
+    releases: tracks.map((track) => ({
+      id: track._id.toString(),
+      title: track.title,
+      slug: track.slug,
+      language: track.language,
+      status: track.status,
+      releaseDate: track.releaseDate ?? null,
+      durationSeconds: track.durationSeconds,
+    })),
+    analytics: { allTimePlays: playTotals?.allTimePlays ?? 0, last30DaysPlays: playTotals?.last30DaysPlays ?? 0, publishedReleases: tracks.filter(({ status }) => status === "PUBLISHED").length },
+  };
+}
+
+export async function saveOwnCreatorProfile(userId: string, input: CreatorProfileInput) {
+  await connectToDatabase();
+  const user = id(userId);
+  const session = await mongoose.startSession();
+  const savedProfile = { id: null as string | null };
+  try {
+    await session.withTransaction(async () => {
+      const existing = await CreatorProfileModel.findOne({ user }).select("status displayName biography websiteUrl socialLinks").session(session).lean();
+      if (existing?.status === "SUSPENDED") throw new CreatorResourceError(403, "This creator profile is suspended.");
+      const returnToReview = verifiedProfileNeedsReview(existing, input);
+      const profile = await CreatorProfileModel.findOneAndUpdate(
+        { user },
+        {
+          $set: {
+            displayName: input.displayName,
+            biography: input.biography,
+            websiteUrl: input.websiteUrl,
+            socialLinks: input.socialLinks,
+            ...(returnToReview ? { status: "PENDING", verifiedAt: null } : {}),
+          },
+          $setOnInsert: { user, status: "PENDING", verifiedAt: null },
+        },
+        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true, session },
+      ).select("displayName biography websiteUrl socialLinks status verifiedAt updatedAt").lean();
+      if (!profile) throw new CreatorResourceError(409, "The creator profile could not be saved. Retry the request.");
+      savedProfile.id = profile._id.toString();
+      await AuditLogModel.create([{
+        actor: user,
+        action: "CREATOR_PROFILE_UPDATED",
+        subjectType: "CreatorProfile",
+        subjectId: profile._id,
+        summary: returnToReview ? "A creator changed a verified profile; the update was sent for review." : existing ? "A creator updated their profile details." : "A creator created a profile for review.",
+      }], { session });
+    });
+  } finally { await session.endSession(); }
+  return savedProfile.id;
+}
+
+export async function listPublicCreatorProfiles(page = 1, limit = 24) {
+  await connectToDatabase();
+  const safePage = Math.max(1, Math.min(10_000, page));
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  const [result] = await CreatorProfileModel.aggregate([
+    { $match: { status: "VERIFIED" } },
+    { $lookup: { from: UserModel.collection.name, localField: "user", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $match: { "account.status": "ACTIVE" } },
+    { $sort: { displayName: 1, _id: 1 } },
+    { $facet: {
+      items: [
+        { $skip: (safePage - 1) * safeLimit },
+        { $limit: safeLimit },
+        { $project: {
+          _id: 0,
+          id: { $toString: "$_id" },
+          displayName: 1,
+          biography: 1,
+          verifiedAt: 1,
+        } },
+      ],
+      total: [{ $count: "value" }],
+    } },
+  ]);
+  const total = Number(result?.total?.[0]?.value ?? 0);
+  return { items: (result?.items ?? []) as Array<{ id: string; displayName: string; biography?: string; verifiedAt?: Date | null }>, page: safePage, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) };
+}
+
+export async function getPublicCreatorById(profileId: string) {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(profileId)) return null;
+  const [profile] = await CreatorProfileModel.aggregate([
+    { $match: { _id: new Types.ObjectId(profileId), status: "VERIFIED" } },
+    { $lookup: { from: UserModel.collection.name, localField: "user", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $match: { "account.status": "ACTIVE" } },
+    { $project: {
+      _id: 0,
+      id: { $toString: "$_id" },
+      userId: { $toString: "$account._id" },
+      displayName: 1,
+      biography: 1,
+      websiteUrl: 1,
+      socialLinks: 1,
+      verifiedAt: 1,
+    } },
+    { $limit: 1 },
+  ]);
+  if (!profile) return null;
+  const releases = await listPublishedTracksByRightsHolder(profile.userId, 50);
+  return {
+    id: profile.id as string,
+    displayName: profile.displayName as string,
+    biography: (profile.biography ?? "") as string,
+    websiteUrl: (profile.websiteUrl ?? "") as string,
+    socialLinks: (profile.socialLinks ?? []) as string[],
+    verifiedAt: (profile.verifiedAt ?? null) as Date | null,
+    releases,
+  };
+}
+
+export async function listCreatorProfilesForReview(status: "PENDING" | "VERIFIED" | "SUSPENDED" = "PENDING", page = 1, limit = 25) {
+  await connectToDatabase();
+  const filter = { status };
+  const [items, total] = await Promise.all([
+    CreatorProfileModel.find(filter).select("user displayName biography websiteUrl socialLinks status verifiedAt createdAt updatedAt")
+      .populate({ path: "user", select: "name email role status" })
+      .sort({ createdAt: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
+    CreatorProfileModel.countDocuments(filter),
+  ]);
+  return {
+    items: items.map((profile) => {
+      const user = profile.user as unknown as { _id?: unknown; name?: unknown; email?: unknown; role?: unknown; status?: unknown } | null | undefined;
+      return ({
+      id: profile._id.toString(),
+      displayName: profile.displayName,
+      biography: profile.biography ?? "",
+      websiteUrl: profile.websiteUrl ?? "",
+      socialLinks: profile.socialLinks ?? [],
+      status: profile.status,
+      createdAt: profile.createdAt ?? new Date(0),
+      user: user && typeof user === "object" && "_id" in user
+        ? { id: String(user._id), name: String(user.name), email: String(user.email), role: String(user.role), status: String(user.status) }
+        : null,
+    });}),
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+  };
+}
+
+export async function reviewCreatorProfile(actorId: string, profileId: string, status: "VERIFIED" | "SUSPENDED") {
+  await connectToDatabase();
+  const session = await mongoose.startSession();
+  let result: { id: string; status: string } | undefined;
+  try {
+    await session.withTransaction(async () => {
+      const existing = await CreatorProfileModel.findById(profileId).select("displayName user").session(session).lean();
+      if (!existing) throw new CreatorResourceError(404, "Creator profile not found.");
+      const account = await UserModel.findById(existing.user).select("status").session(session).lean();
+      if (account?.status !== "ACTIVE") throw new CreatorResourceError(409, "The creator account is not active.");
+      const profile = await CreatorProfileModel.findByIdAndUpdate(profileId,
+        { $set: { status, verifiedAt: status === "VERIFIED" ? new Date() : null } },
+        { new: true, runValidators: true, session },
+      ).select("displayName status").lean();
+      if (!profile) throw new CreatorResourceError(404, "Creator profile not found.");
+      await AuditLogModel.create([{
+        actor: id(actorId),
+        action: "CREATOR_PROFILE_REVIEWED",
+        subjectType: "CreatorProfile",
+        subjectId: profile._id,
+        summary: `Creator profile for ${profile.displayName} was marked ${status.toLocaleLowerCase()}.`,
+      }], { session });
+      result = { id: profile._id.toString(), status: profile.status };
+    });
+  } finally { await session.endSession(); }
+  if (!result) throw new CreatorResourceError(409, "The creator profile changed during review. Refresh and retry.");
+  return result;
+}

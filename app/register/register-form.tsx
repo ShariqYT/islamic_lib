@@ -1,0 +1,77 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { showToast } from "@/app/ui/toast-viewport";
+import { VerificationCodeForm } from "@/app/verify-email/verification-code-form";
+import { OAuthSignInButtons } from "@/app/login/oauth-signin-buttons";
+import type { OAuthProviderId } from "@/lib/auth/provider-types";
+
+type FormStatus = { kind: "error" | "success"; message: string } | null;
+
+export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
+  const [status, setStatus] = useState<FormStatus>(null);
+  const [pending, setPending] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
+
+  async function submit(formData: FormData) {
+    setPending(true);
+    setStatus(null);
+    try {
+      const response = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      const result = await response.json() as { message?: string; error?: string };
+      if (!response.ok) {
+        const message = result.error ?? "Account registration is temporarily unavailable.";
+        setStatus({ kind: "error", message });
+        showToast(message, "error");
+        return;
+      }
+      const email = String(formData.get("email") ?? "").trim().toLowerCase();
+      setVerificationEmail(email);
+      showToast("If this address needs verification, a one-time code has been sent.", "success");
+    } catch {
+      const message = "We couldn’t reach the account service. Please try again.";
+      setStatus({ kind: "error", message });
+      showToast(message, "error");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (verificationEmail) {
+    return (
+      <div className="register-verification-step">
+        <p className="register-verification-lede">If this address needs verification, an 8-digit code is on its way. Already have an account? Sign in below.</p>
+        <VerificationCodeForm initialEmail={verificationEmail} showContinueLink />
+        <button className="verification-back-button" type="button" onClick={() => setVerificationEmail("")}>Use a different email</button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <form className="auth-form" action={submit}>
+        <label htmlFor="name">Your name</label>
+        <input id="name" name="name" type="text" autoComplete="name" required minLength={2} maxLength={100} />
+        <label htmlFor="email">Email address</label>
+        <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
+        <label htmlFor="password">Password <span className="field-hint">12 characters or more</span></label>
+        <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
+        {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
+        <button className="button button-dark auth-submit" type="submit" disabled={pending}>
+          {pending ? "Creating account…" : "Create account"}<span aria-hidden="true">→</span>
+        </button>
+        <p className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></p>
+      </form>
+      <OAuthSignInButtons providers={providers} redirectTo="/library" />
+    </>
+  );
+}

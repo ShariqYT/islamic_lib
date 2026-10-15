@@ -1,0 +1,469 @@
+import "server-only";
+import { Types } from "mongoose";
+import { connectToDatabase } from "@/lib/db/connect";
+import { TrackModel } from "@/models/track";
+import { ArtistModel } from "@/models/artist";
+import { AlbumModel } from "@/models/album";
+import { LyricModel } from "@/models/lyric";
+import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
+import { canStreamPublishedTrack } from "@/lib/catalog/visibility";
+import { ListeningHistoryModel } from "@/models/listening-history";
+import type { PlayerTrack } from "@/lib/player/types";
+import { escapeRegex, type CatalogSearch } from "@/lib/validation/catalog";
+import { fuzzySearchMatches } from "@/lib/search/normalization";
+
+export async function searchPublishedTracks(query: CatalogSearch) {
+  await connectToDatabase();
+  const trackFilter = {
+    status: "PUBLISHED" as const,
+    ...(query.language ? { language: query.language } : {}),
+    ...(query.releaseFrom || query.releaseTo ? {
+      releaseDate: {
+        ...(query.releaseFrom ? { $gte: new Date(`${query.releaseFrom}T00:00:00.000Z`) } : {}),
+        ...(query.releaseTo ? { $lte: new Date(`${query.releaseTo}T23:59:59.999Z`) } : {}),
+      },
+    } : {}),
+  };
+  const conditions: Record<string, unknown>[] = [];
+  const catalogConditions: Record<string, unknown>[] = [];
+  const lyricsSearch = query.lyrics ? new RegExp(escapeRegex(query.lyrics), "i") : undefined;
+  if (query.q) {
+    const expression = new RegExp(escapeRegex(query.q), "i");
+    conditions.push({ $or: [
+      { title: expression },
+      { transliteration: expression },
+      { "artist.name": expression },
+      { "artist.aliases": expression },
+      { "album.title": expression },
+    ] });
+  }
+  if (query.lyrics) conditions.push({ "matchingLyrics.0": { $exists: true } });
+  if (query.artist) {
+    const expression = new RegExp(escapeRegex(query.artist), "i");
+    const condition = { $or: [{ "artist.name": expression }, { "artist.aliases": expression }] };
+    conditions.push(condition);
+    catalogConditions.push(condition);
+  }
+  if (query.album) {
+    const condition = { "album.title": new RegExp(escapeRegex(query.album), "i") };
+    conditions.push(condition);
+    catalogConditions.push(condition);
+  }
+
+  const sort: Record<string, 1 | -1> = query.sort === "title"
+    ? { title: 1, _id: 1 }
+    : { releaseDate: -1, _id: -1 };
+  const basePipeline = [
+    { $match: trackFilter },
+    {
+      $lookup: {
+        from: ArtistModel.collection.name,
+        localField: "primaryArtist",
+        foreignField: "_id",
+        as: "artist",
+      },
+    },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $set: { albumId: "$album" } },
+    {
+      $lookup: {
+        from: AlbumModel.collection.name,
+        localField: "albumId",
+        foreignField: "_id",
+        as: "album",
+      },
+    },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+    ...(lyricsSearch ? [{
+      $lookup: {
+        from: LyricModel.collection.name,
+        let: { trackId: "$_id" },
+        pipeline: [
+          { $match: { status: "PUBLISHED", $expr: { $eq: ["$track", "$$trackId"] } } },
+          { $match: { $or: [
+            { unsyncedText: lyricsSearch },
+            { unsyncedTranslation: lyricsSearch },
+            { "lines.text": lyricsSearch },
+            { "lines.transliteration": lyricsSearch },
+            { "lines.translation": lyricsSearch },
+          ] } },
+        ],
+        as: "matchingLyrics",
+      },
+    }] : []),
+  ];
+  const [result] = await TrackModel.aggregate([
+    ...basePipeline,
+    ...(conditions.length ? [{ $match: { $and: conditions } }] : []),
+    {
+      $facet: {
+        items: [
+          { $sort: sort },
+          { $skip: (query.page - 1) * query.limit },
+          { $limit: query.limit },
+          {
+            $project: {
+              _id: 0,
+              id: { $toString: "$_id" },
+              title: "$title",
+              slug: "$slug",
+              language: "$language",
+              transliteration: "$transliteration",
+              durationSeconds: "$durationSeconds",
+              offlineAllowed: { $eq: ["$offlineAllowed", true] },
+              artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
+              releaseDate: "$releaseDate",
+              albumTitle: "$album.title",
+              albumSlug: "$album.slug",
+              primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
+            },
+          },
+        ],
+        total: [{ $count: "value" }],
+      },
+    },
+  ]);
+  const total = Number(result?.total?.[0]?.value ?? 0);
+  if (total === 0 && query.q && !query.lyrics) {
+    const candidates = await TrackModel.aggregate([
+      ...basePipeline,
+      ...(catalogConditions.length ? [{ $match: { $and: catalogConditions } }] : []),
+      { $sort: sort },
+      { $limit: 300 },
+      { $project: {
+        _id: 0,
+        id: { $toString: "$_id" },
+        title: 1,
+        slug: 1,
+        language: 1,
+        transliteration: 1,
+        durationSeconds: 1,
+        offlineAllowed: { $eq: ["$offlineAllowed", true] },
+        artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
+        releaseDate: 1,
+        albumTitle: "$album.title",
+        albumSlug: "$album.slug",
+        primaryArtist: { name: "$artist.name", slug: "$artist.slug", aliases: "$artist.aliases" },
+      } },
+    ]);
+    const matches = candidates.filter((item) => fuzzySearchMatches(query.q!, [
+      item.title,
+      item.transliteration,
+      item.primaryArtist?.name,
+      ...(item.primaryArtist?.aliases ?? []),
+      item.albumTitle,
+    ])).map(({ primaryArtist, ...item }) => ({
+      ...item,
+      primaryArtist: { name: primaryArtist.name, slug: primaryArtist.slug },
+    }));
+    if (query.sort === "title") matches.sort((left, right) => String(left.title).localeCompare(String(right.title)) || String(left.id).localeCompare(String(right.id)));
+    const start = (query.page - 1) * query.limit;
+    return {
+      items: matches.slice(start, start + query.limit) as (PlayerTrack & { releaseDate?: Date | null; albumTitle?: string; albumSlug?: string })[],
+      page: query.page,
+      limit: query.limit,
+      total: matches.length,
+      pages: Math.ceil(matches.length / query.limit),
+    };
+  }
+  return { items: (result?.items ?? []) as (PlayerTrack & { releaseDate?: Date | null; albumTitle?: string; albumSlug?: string })[], page: query.page, limit: query.limit, total, pages: Math.ceil(total / query.limit) };
+}
+
+export interface CatalogTrackSummary extends PlayerTrack {
+  releaseDate?: Date | null;
+  album?: { title: string; slug: string } | null;
+  offlineAllowed?: boolean;
+}
+
+async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit = 50): Promise<CatalogTrackSummary[]> {
+  const items = await TrackModel.aggregate([
+    { $match: { ...filter, status: "PUBLISHED" } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $set: { albumId: "$album" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "albumId", foreignField: "_id", as: "album" } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+    { $sort: { releaseDate: -1, _id: -1 } },
+    { $limit: Math.max(1, Math.min(100, limit)) },
+    { $project: {
+      _id: 0,
+      id: { $toString: "$_id" },
+      title: 1,
+      slug: 1,
+      language: 1,
+      transliteration: 1,
+      durationSeconds: 1,
+      offlineAllowed: { $eq: ["$offlineAllowed", true] },
+      artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
+      releaseDate: 1,
+      primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
+      album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
+    } },
+  ]);
+  return items as CatalogTrackSummary[];
+}
+
+export async function getPublishedArtistBySlug(slug: string) {
+  await connectToDatabase();
+  const artist = await ArtistModel.findOne({ slug, status: "PUBLISHED" })
+    .select("name slug aliases biography")
+    .lean();
+  if (!artist) return null;
+
+  const [albums, tracks] = await Promise.all([
+    AlbumModel.find({ primaryArtist: artist._id, status: "PUBLISHED" })
+      .select("title slug releaseDate")
+      .sort({ releaseDate: -1, _id: -1 })
+      .limit(50)
+      .lean(),
+    listRelatedPublishedTracks({ primaryArtist: artist._id }, 50),
+  ]);
+  return {
+    id: artist._id.toString(),
+    name: artist.name,
+    slug: artist.slug,
+    aliases: artist.aliases ?? [],
+    biography: artist.biography,
+    albums: albums.map((album) => ({ title: album.title, slug: album.slug, releaseDate: album.releaseDate })),
+    tracks,
+  };
+}
+
+export async function getPublishedAlbumBySlug(slug: string) {
+  await connectToDatabase();
+  const album = await AlbumModel.findOne({ slug, status: "PUBLISHED" })
+    .select("title slug primaryArtist releaseDate")
+    .lean();
+  if (!album) return null;
+  const artist = await ArtistModel.findOne({ _id: album.primaryArtist, status: "PUBLISHED" })
+    .select("name slug")
+    .lean();
+  if (!artist) return null;
+  const tracks = await listRelatedPublishedTracks({ album: album._id }, 100);
+  return {
+    id: album._id.toString(),
+    title: album.title,
+    slug: album.slug,
+    releaseDate: album.releaseDate,
+    artist: { name: artist.name, slug: artist.slug },
+    tracks,
+  };
+}
+
+export async function getPublishedTrackBySlug(slug: string) {
+  await connectToDatabase();
+  const track = await TrackModel.findOne({ slug, status: "PUBLISHED" })
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed +artworkObjectKey")
+    .lean();
+  if (!track) return null;
+  const [artist, album, lyrics] = await Promise.all([
+    ArtistModel.findOne({ _id: track.primaryArtist, status: "PUBLISHED" }).select("name slug").lean(),
+    track.album
+      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist, status: "PUBLISHED" }).select("title slug").lean()
+      : Promise.resolve(null),
+    LyricModel.findOne({ track: track._id, status: "PUBLISHED" }).select("language translationLanguage lines unsyncedText unsyncedTranslation").lean(),
+  ]);
+  if (!artist || (track.album && !album)) return null;
+  const estimatedLegacyLyrics = lyrics && lyrics.lines.length === 0 && lyrics.unsyncedText
+    ? parseSubmissionLyrics(lyrics.unsyncedText, lyrics.unsyncedTranslation, track.durationSeconds)
+    : null;
+  return {
+    id: track._id.toString(),
+    title: track.title,
+    slug: track.slug,
+    language: track.language,
+    transliteration: track.transliteration,
+    description: track.description,
+    credits: track.credits,
+    durationSeconds: track.durationSeconds,
+    offlineAllowed: track.offlineAllowed === true,
+    artworkUrl: track.artworkObjectKey ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork` : null,
+    releaseDate: track.releaseDate,
+    primaryArtist: { name: artist.name, slug: artist.slug },
+    album: album ? { title: album.title, slug: album.slug } : null,
+    lyrics: lyrics ? {
+      language: lyrics.language,
+      translationLanguage: lyrics.translationLanguage,
+      lines: lyrics.lines.length ? lyrics.lines : estimatedLegacyLyrics?.lines ?? [],
+      unsyncedText: lyrics.lines.length ? lyrics.unsyncedText : estimatedLegacyLyrics?.unsyncedText ?? lyrics.unsyncedText,
+      unsyncedTranslation: lyrics.lines.length ? lyrics.unsyncedTranslation : estimatedLegacyLyrics?.unsyncedTranslation ?? lyrics.unsyncedTranslation,
+    } : null,
+  };
+}
+
+export async function getPublishedTrackMediaBySlug(slug: string) {
+  await connectToDatabase();
+  const track = await TrackModel.findOne({ slug })
+    .select("status durationSeconds primaryArtist album +mediaObjectKey")
+    .lean();
+  if (!track?.mediaObjectKey) return null;
+  const [artist, album] = await Promise.all([
+    ArtistModel.findById(track.primaryArtist).select("status").lean(),
+    track.album
+      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean()
+      : Promise.resolve(null),
+  ]);
+  if (!canStreamPublishedTrack({
+    trackStatus: track.status,
+    artistStatus: artist?.status ?? null,
+    albumRequired: Boolean(track.album),
+    albumStatus: album?.status ?? null,
+  })) return null;
+  return { mediaObjectKey: track.mediaObjectKey, durationSeconds: track.durationSeconds };
+}
+
+export async function getOfflineEligibleTrackMediaBySlug(slug: string) {
+  await connectToDatabase();
+  const track = await TrackModel.findOne({ slug, status: "PUBLISHED", offlineAllowed: true })
+    .select("status durationSeconds primaryArtist album +mediaObjectKey")
+    .lean();
+  if (!track?.mediaObjectKey) return null;
+  const [artist, album] = await Promise.all([
+    ArtistModel.findById(track.primaryArtist).select("status").lean(),
+    track.album
+      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean()
+      : Promise.resolve(null),
+  ]);
+  if (!canStreamPublishedTrack({
+    trackStatus: track.status,
+    artistStatus: artist?.status ?? null,
+    albumRequired: Boolean(track.album),
+    albumStatus: album?.status ?? null,
+  })) return null;
+  return { mediaObjectKey: track.mediaObjectKey, durationSeconds: track.durationSeconds };
+}
+
+export async function getPublishedTrackArtworkBySlug(slug: string) {
+  await connectToDatabase();
+  const track = await TrackModel.findOne({ slug })
+    .select("status primaryArtist album +artworkObjectKey")
+    .lean();
+  if (!track?.artworkObjectKey) return null;
+  const [artist, album] = await Promise.all([
+    ArtistModel.findById(track.primaryArtist).select("status").lean(),
+    track.album
+      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean()
+      : Promise.resolve(null),
+  ]);
+  if (!canStreamPublishedTrack({
+    trackStatus: track.status,
+    artistStatus: artist?.status ?? null,
+    albumRequired: Boolean(track.album),
+    albumStatus: album?.status ?? null,
+  })) return null;
+  return { artworkObjectKey: track.artworkObjectKey };
+}
+
+export async function listPublishedTracks(limit = 24): Promise<PlayerTrack[]> {
+  await connectToDatabase();
+  return listRelatedPublishedTracks({}, limit);
+}
+
+export async function listPublishedTracksByRightsHolder(userId: string, limit = 50): Promise<CatalogTrackSummary[]> {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(userId)) return [];
+  return listRelatedPublishedTracks({ rightsDeclaredBy: new Types.ObjectId(userId) }, limit);
+}
+
+export async function listNewReleases(page = 1, limit = 24) {
+  await connectToDatabase();
+  const [result] = await AlbumModel.aggregate([
+    { $match: { status: "PUBLISHED", releaseDate: { $ne: null } } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    {
+      $lookup: {
+        from: TrackModel.collection.name,
+        let: { albumId: "$_id", artistId: "$primaryArtist" },
+        pipeline: [
+          { $match: { $expr: { $and: [
+            { $eq: ["$album", "$$albumId"] },
+            { $eq: ["$primaryArtist", "$$artistId"] },
+            { $eq: ["$status", "PUBLISHED"] },
+          ] } } },
+          { $count: "value" },
+        ],
+        as: "publishedTracks",
+      },
+    },
+    { $addFields: { trackCount: { $ifNull: [{ $arrayElemAt: ["$publishedTracks.value", 0] }, 0] } } },
+    { $match: { trackCount: { $gt: 0 } } },
+    { $sort: { releaseDate: -1, _id: -1 } },
+    { $facet: {
+      items: [
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        { $project: {
+          _id: 0,
+          id: { $toString: "$_id" },
+          title: 1,
+          slug: 1,
+          releaseDate: 1,
+          trackCount: 1,
+          artist: { name: "$artist.name", slug: "$artist.slug" },
+        } },
+      ],
+      total: [{ $count: "value" }],
+    } },
+  ]);
+  const total = Number(result?.total?.[0]?.value ?? 0);
+  return { items: (result?.items ?? []) as NewReleaseSummary[], page, limit, total, pages: Math.ceil(total / limit) };
+}
+
+export interface NewReleaseSummary {
+  id: string;
+  title: string;
+  slug: string;
+  releaseDate: Date;
+  trackCount: number;
+  artist: { name: string; slug: string };
+}
+
+export async function listTrendingTracks(limit = 24, days = 30) {
+  await connectToDatabase();
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const items = await ListeningHistoryModel.aggregate([
+    { $match: { playedAt: { $gte: since }, $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] } },
+    { $group: { _id: "$track", plays: { $sum: 1 }, lastListenedAt: { $max: "$playedAt" } } },
+    { $lookup: { from: TrackModel.collection.name, localField: "_id", foreignField: "_id", as: "track" } },
+    { $unwind: "$track" },
+    { $match: { "track.status": "PUBLISHED" } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "track.primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $lookup: {
+      from: AlbumModel.collection.name,
+      let: { albumId: "$track.album", artistId: "$track.primaryArtist" },
+      pipeline: [{ $match: { $expr: { $and: [
+        { $eq: ["$_id", "$$albumId"] },
+        { $eq: ["$primaryArtist", "$$artistId"] },
+        { $eq: ["$status", "PUBLISHED"] },
+      ] } } }],
+      as: "album",
+    } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ "track.album": null }, { album: { $ne: null } }] } },
+    { $sort: { plays: -1, lastListenedAt: -1, _id: 1 } },
+    { $limit: Math.max(1, Math.min(50, limit)) },
+    { $project: {
+      _id: 0,
+      id: { $toString: "$track._id" },
+      title: "$track.title",
+      slug: "$track.slug",
+      language: "$track.language",
+      transliteration: "$track.transliteration",
+      durationSeconds: "$track.durationSeconds",
+      offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
+      artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+      plays: 1,
+      primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
+      album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
+    } },
+  ]);
+  return items as (PlayerTrack & { plays: number; album?: { title: string; slug: string } | null })[];
+}

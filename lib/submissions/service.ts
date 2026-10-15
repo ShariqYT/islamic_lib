@@ -1,0 +1,703 @@
+import "server-only";
+import mongoose, { Types } from "mongoose";
+import { randomUUID } from "node:crypto";
+import { AuditLogModel } from "@/models/audit-log";
+import { AlbumModel } from "@/models/album";
+import { ArtistModel } from "@/models/artist";
+import { LyricModel } from "@/models/lyric";
+import { NotificationModel } from "@/models/notification";
+import { SubmissionModel } from "@/models/submission";
+import { TrackModel } from "@/models/track";
+import { UserModel } from "@/models/user";
+import { connectToDatabase } from "@/lib/db/connect";
+import { consumeAuthAttempt } from "@/lib/auth/rate-limit";
+import { getR2Environment } from "@/lib/config/r2";
+import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
+import {
+  copyPrivateAudioObject,
+  createPrivateAudioUploadUrl,
+  deletePrivateAudioObject,
+  verifyPrivateArtworkUpload,
+  verifyPrivateAudioUpload,
+} from "@/lib/storage/r2";
+import { hasSupportedArtworkSignature, hasSupportedAudioSignature, type SubmissionUpload } from "@/lib/validation/submission";
+import { escapeRegex } from "@/lib/validation/catalog";
+import { canUploaderCancelSubmission, transitionSubmission } from "@/lib/submissions/transitions";
+import type { UserRole } from "@/models/user";
+import type { SubmissionRefineInput, SubmissionReviewInput } from "@/lib/validation/submission-review";
+
+export class SubmissionResourceError extends Error {
+  constructor(readonly status: 400 | 403 | 404 | 409 | 429, message: string) {
+    super(message);
+    this.name = "SubmissionResourceError";
+  }
+}
+
+export async function listMySubmissions(userId: string, page = 1, limit = 25) {
+  await connectToDatabase();
+  const filter = { uploader: objectId(userId) };
+  const [items, total] = await Promise.all([
+    SubmissionModel.find(filter)
+      .select("title artistName albumTitle language status reviewNote reviewedAt createdAt updatedAt")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    SubmissionModel.countDocuments(filter),
+  ]);
+  return { items, page, limit, total, pages: Math.ceil(total / limit) };
+}
+
+function objectId(value: string) {
+  return new Types.ObjectId(value);
+}
+
+export async function startSubmission(input: {
+  userId: string;
+  request: Request;
+  data: SubmissionUpload;
+}) {
+  getR2Environment();
+  const allowed = await consumeAuthAttempt({
+    purpose: "submission",
+    email: input.userId,
+    request: input.request,
+    limit: 5,
+    windowSeconds: 60 * 60,
+  });
+  if (!allowed) throw new SubmissionResourceError(429, "Upload limit reached. Try again later.");
+
+  const submissionId = new Types.ObjectId();
+  const uploader = objectId(input.userId);
+  const uploadObjectKey = `upload-staging/${input.userId}/${submissionId.toString()}/audio`;
+  const uploadArtworkObjectKey = input.data.artwork
+    ? `upload-staging/${input.userId}/${submissionId.toString()}/artwork`
+    : undefined;
+  const uploadUrl = await createPrivateAudioUploadUrl({
+    key: uploadObjectKey,
+    contentType: input.data.audio.contentType,
+    contentLength: input.data.audio.sizeBytes,
+  });
+  const artworkUploadUrl = uploadArtworkObjectKey && input.data.artwork
+    ? await createPrivateAudioUploadUrl({
+      key: uploadArtworkObjectKey,
+      contentType: input.data.artwork.contentType,
+      contentLength: input.data.artwork.sizeBytes,
+    })
+    : undefined;
+
+  await connectToDatabase();
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await SubmissionModel.create([{
+        _id: submissionId,
+        uploader,
+        title: input.data.title,
+        artistName: input.data.artistName,
+        albumTitle: input.data.albumTitle,
+        language: input.data.language,
+        transliteration: input.data.transliteration,
+        description: input.data.description,
+        credits: input.data.credits,
+        lyrics: input.data.lyrics,
+        translation: input.data.translation,
+        translationLanguage: input.data.translationLanguage,
+        uploadObjectKey,
+        uploadArtworkObjectKey,
+        uploadActivityAt: new Date(),
+        offlinePermissionDeclaration: input.data.offlinePermissionDeclaration,
+        audioContentType: input.data.audio.contentType,
+        audioSizeBytes: input.data.audio.sizeBytes,
+        artworkContentType: input.data.artwork?.contentType,
+        artworkSizeBytes: input.data.artwork?.sizeBytes,
+        rightsDeclaration: true,
+        status: "UPLOADING",
+      }], { session });
+      await AuditLogModel.create([{
+        actor: uploader,
+        action: "SUBMISSION_CREATED",
+        subjectType: "NasheedSubmission",
+        subjectId: submissionId,
+        summary: "A private nasheed submission was created for upload.",
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return { submissionId: submissionId.toString(), uploadUrl, artworkUploadUrl, expiresInSeconds: 600 };
+}
+
+export async function refreshSubmissionUploadUrl(userId: string, submissionId: string) {
+  await connectToDatabase();
+  const submission = await SubmissionModel.findOneAndUpdate({
+    _id: objectId(submissionId),
+    uploader: objectId(userId),
+    status: "UPLOADING",
+    cleanupClaimToken: { $exists: false },
+  }, { $set: { uploadActivityAt: new Date() } }, { new: true })
+    .select("+uploadObjectKey +uploadArtworkObjectKey +audioContentType +audioSizeBytes +artworkContentType +artworkSizeBytes")
+    .lean();
+  if (!submission?.uploadObjectKey || !submission.audioContentType || !submission.audioSizeBytes) {
+    throw new SubmissionResourceError(404, "Uploadable submission not found.");
+  }
+  const uploadUrl = await createPrivateAudioUploadUrl({
+    key: submission.uploadObjectKey,
+    contentType: submission.audioContentType,
+    contentLength: submission.audioSizeBytes,
+  });
+  const artworkUploadUrl = submission.uploadArtworkObjectKey && submission.artworkContentType && submission.artworkSizeBytes
+    ? await createPrivateAudioUploadUrl({
+      key: submission.uploadArtworkObjectKey,
+      contentType: submission.artworkContentType,
+      contentLength: submission.artworkSizeBytes,
+    })
+    : undefined;
+  return { uploadUrl, artworkUploadUrl, expiresInSeconds: 600 };
+}
+
+async function ensureReviewNotifications(input: {
+  session: mongoose.ClientSession;
+  submissionId: Types.ObjectId;
+  uploader: Types.ObjectId;
+  title: string;
+}) {
+  const reviewers = await UserModel.find({
+    role: { $in: ["MODERATOR", "ADMIN", "SUPER_ADMIN"] },
+    status: "ACTIVE",
+    emailVerifiedAt: { $type: "date" },
+  }).select("_id").session(input.session).lean();
+  const recipients = [
+    { id: input.uploader, kind: "SUBMISSION_RECEIVED" as const, title: "Submission received", body: "Your audio was verified and is waiting for review.", path: "/my-submissions" },
+    ...reviewers.map(({ _id }) => ({
+      id: _id,
+      kind: "SUBMISSION_REVIEW" as const,
+      title: "Nasheed ready for review",
+      body: `“${input.title}” is waiting in the review queue.`,
+      path: "/admin/submissions",
+    })),
+  ];
+
+  for (const { id, kind, title, body, path } of recipients) {
+    const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}`;
+    await NotificationModel.updateOne(
+      { user: id, dedupeKey },
+      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+      { upsert: true, session: input.session },
+    );
+  }
+}
+
+export async function completeSubmissionUpload(userId: string, submissionId: string) {
+  await connectToDatabase();
+  const filter = { _id: objectId(submissionId), uploader: objectId(userId), cleanupClaimToken: { $exists: false } };
+  const submission = await SubmissionModel.findOne(filter)
+    .select("uploader title status +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
+    .lean();
+  if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+  if (submission.status !== "UPLOADING" && submission.status !== "PENDING") {
+    throw new SubmissionResourceError(409, "This submission cannot be completed in its current state.");
+  }
+  if (
+    !submission.audioContentType ||
+    !submission.audioSizeBytes ||
+    (submission.status === "PENDING" && (!submission.audioObjectKey || (submission.artworkContentType && !submission.artworkObjectKey)))
+  ) throw new SubmissionResourceError(409, "The upload is not ready to verify.");
+  if (submission.status === "UPLOADING" && Boolean(submission.artworkContentType || submission.artworkSizeBytes || submission.uploadArtworkObjectKey) &&
+    (!submission.artworkContentType || !submission.artworkSizeBytes || !submission.uploadArtworkObjectKey)) {
+    throw new SubmissionResourceError(409, "The optional artwork upload is incomplete.");
+  }
+
+  let durationSeconds = submission.durationSeconds;
+  let copiedAudioObjectKey: string | undefined;
+  let copiedArtworkObjectKey: string | undefined;
+  if (submission.status === "UPLOADING") {
+    if (!submission.uploadObjectKey) throw new SubmissionResourceError(409, "The upload is not ready to verify.");
+    copiedAudioObjectKey = `submissions/${userId}/${submissionId}/verified/${randomUUID()}.audio`;
+    try {
+      await copyPrivateAudioObject(submission.uploadObjectKey, copiedAudioObjectKey);
+      durationSeconds = await verifyPrivateAudioUpload({
+        key: copiedAudioObjectKey,
+        contentType: submission.audioContentType,
+        contentLength: submission.audioSizeBytes,
+        signatureCheck: (bytes) => hasSupportedAudioSignature(
+          submission.audioContentType as Parameters<typeof hasSupportedAudioSignature>[0],
+          bytes,
+        ),
+      });
+      if (submission.uploadArtworkObjectKey && submission.artworkContentType && submission.artworkSizeBytes) {
+        const artworkExtension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[submission.artworkContentType as "image/jpeg" | "image/png" | "image/webp"];
+        copiedArtworkObjectKey = `submissions/${userId}/${submissionId}/verified/${randomUUID()}.${artworkExtension}`;
+        await copyPrivateAudioObject(submission.uploadArtworkObjectKey, copiedArtworkObjectKey);
+        await verifyPrivateArtworkUpload({
+          key: copiedArtworkObjectKey,
+          contentType: submission.artworkContentType,
+          contentLength: submission.artworkSizeBytes,
+          signatureCheck: (bytes) => hasSupportedArtworkSignature(
+            submission.artworkContentType as Parameters<typeof hasSupportedArtworkSignature>[0],
+            bytes,
+          ),
+        });
+      }
+    } catch (error) {
+      await Promise.allSettled([copiedAudioObjectKey, copiedArtworkObjectKey]
+        .filter((key): key is string => Boolean(key))
+        .map((key) => deletePrivateAudioObject(key)));
+      throw error;
+    }
+  }
+  if (!durationSeconds) {
+    await Promise.allSettled([copiedAudioObjectKey, copiedArtworkObjectKey]
+      .filter((key): key is string => Boolean(key))
+      .map((key) => deletePrivateAudioObject(key)));
+    throw new SubmissionResourceError(409, "Verified audio duration is missing.");
+  }
+
+  const session = await mongoose.startSession();
+  let resultStatus: string = "PENDING";
+  let committedVerifiedObject = false;
+  try {
+    await session.withTransaction(async () => {
+      const changed = await SubmissionModel.findOneAndUpdate(
+        { ...filter, status: "UPLOADING" },
+        { $set: {
+          status: "PENDING",
+          durationSeconds,
+          audioObjectKey: copiedAudioObjectKey,
+          ...(copiedArtworkObjectKey ? { artworkObjectKey: copiedArtworkObjectKey } : {}),
+        } },
+        { new: true, session },
+      ).select("uploader title").lean();
+      if (!changed) {
+        const current = await SubmissionModel.findOne(filter).select("uploader title status").session(session).lean();
+        if (current?.status !== "PENDING") {
+          resultStatus = "CONFLICT";
+          return;
+        }
+      } else {
+        committedVerifiedObject = true;
+        await AuditLogModel.create([{
+          actor: objectId(userId),
+          action: "SUBMISSION_SUBMITTED",
+          subjectType: "NasheedSubmission",
+          subjectId: objectId(submissionId),
+          summary: "A verified private audio upload was sent for review.",
+        }], { session });
+      }
+
+      await ensureReviewNotifications({
+        session,
+        submissionId: objectId(submissionId),
+        uploader: submission.uploader,
+        title: submission.title,
+      });
+    });
+  } catch (error) {
+    await Promise.allSettled([copiedAudioObjectKey, copiedArtworkObjectKey]
+      .filter((key): key is string => Boolean(key))
+      .map((key) => deletePrivateAudioObject(key)));
+    throw error;
+  } finally {
+    await session.endSession();
+  }
+  if (!committedVerifiedObject) await Promise.allSettled([copiedAudioObjectKey, copiedArtworkObjectKey]
+    .filter((key): key is string => Boolean(key))
+    .map((key) => deletePrivateAudioObject(key)));
+  if (resultStatus === "CONFLICT") throw new SubmissionResourceError(409, "Submission state changed. Reload and try again.");
+  if (committedVerifiedObject) {
+    const stagingKeys = [submission.uploadObjectKey, submission.uploadArtworkObjectKey]
+      .filter((key): key is string => Boolean(key));
+    await Promise.allSettled(stagingKeys.map((key) => deletePrivateAudioObject(key)));
+  }
+  return { submissionId, status: "PENDING" as const };
+}
+
+export async function cancelOwnSubmission(userId: string, submissionId: string) {
+  await connectToDatabase();
+  const submissionObjectId = objectId(submissionId);
+  const uploader = objectId(userId);
+  const session = await mongoose.startSession();
+  let storageKeys: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const submission = await SubmissionModel.findOne({ _id: submissionObjectId, uploader })
+        .select("status +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey")
+        .session(session)
+        .lean();
+      if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+      if (!canUploaderCancelSubmission(submission.status)) {
+        throw new SubmissionResourceError(409, "A submission can only be withdrawn while it is a draft, uploading, or waiting for review.");
+      }
+
+      const removed = await SubmissionModel.deleteOne({
+        _id: submissionObjectId,
+        uploader,
+        status: submission.status,
+      }, { session });
+      if (removed.deletedCount !== 1) throw new SubmissionResourceError(409, "The submission changed during withdrawal. Reload and retry.");
+
+      await NotificationModel.deleteMany({ dedupeKey: { $regex: `^submission:${submissionObjectId.toString()}:` } }, { session });
+      await AuditLogModel.create([{
+        actor: uploader,
+        action: "SUBMISSION_CANCELLED",
+        subjectType: "NasheedSubmission",
+        subjectId: submissionObjectId,
+        summary: "The uploader withdrew the submission before a reviewer started work.",
+      }], { session });
+
+      storageKeys = [submission.uploadObjectKey, submission.audioObjectKey, submission.uploadArtworkObjectKey, submission.artworkObjectKey]
+        .filter((key): key is string => Boolean(key));
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  let cleanupFailures = 0;
+  const uniqueKeys = [...new Set(storageKeys)];
+  for (let offset = 0; offset < uniqueKeys.length; offset += 25) {
+    const results = await Promise.allSettled(uniqueKeys.slice(offset, offset + 25).map((key) => deletePrivateAudioObject(key)));
+    cleanupFailures += results.filter((result) => result.status === "rejected").length;
+  }
+  return { cancelled: true, cleanupFailures };
+}
+
+function normalizeEntityName(value: string) {
+  return value.normalize("NFKC").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+}
+
+function slugBase(value: string) {
+  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "nasheed";
+}
+
+async function findOrCreateArtist(input: {
+  name: string;
+  creatorId: Types.ObjectId;
+  session: mongoose.ClientSession;
+}) {
+  const normalizedName = normalizeEntityName(input.name);
+  const existing = await ArtistModel.findOne({
+    $or: [
+      { normalizedName },
+      { name: new RegExp(`^${escapeRegex(input.name.trim())}$`, "i") },
+    ],
+  }).session(input.session);
+  if (existing) {
+    if (existing.status === "PUBLISHED") return existing;
+    throw new SubmissionResourceError(409, "This artist already exists but is not published. Ask an administrator to resolve the catalog entry.");
+  }
+
+  const artistId = new Types.ObjectId();
+  const slug = `${slugBase(input.name).slice(0, 125)}-${artistId.toString().slice(-10)}`;
+  const [artist] = await ArtistModel.create([{
+    _id: artistId,
+    name: input.name.trim(),
+    normalizedName,
+    slug,
+    createdBy: input.creatorId,
+    status: "PUBLISHED",
+  }], { session: input.session });
+  return artist;
+}
+
+async function findOrCreateAlbum(input: {
+  title: string;
+  artistId: Types.ObjectId;
+  creatorId: Types.ObjectId;
+  session: mongoose.ClientSession;
+}) {
+  const normalizedTitle = normalizeEntityName(input.title);
+  const existing = await AlbumModel.findOne({
+    primaryArtist: input.artistId,
+    $or: [
+      { normalizedTitle },
+      { title: new RegExp(`^${escapeRegex(input.title.trim())}$`, "i") },
+    ],
+  }).session(input.session);
+  if (existing) {
+    if (existing.status === "PUBLISHED") return existing;
+    throw new SubmissionResourceError(409, "This album already exists but is not published. Ask an administrator to resolve the catalog entry.");
+  }
+
+  const albumId = new Types.ObjectId();
+  const slug = `${slugBase(input.title).slice(0, 187)}-${albumId.toString().slice(-10)}`;
+  const [album] = await AlbumModel.create([{
+    _id: albumId,
+    title: input.title.trim(),
+    normalizedTitle,
+    slug,
+    primaryArtist: input.artistId,
+    createdBy: input.creatorId,
+    status: "PUBLISHED",
+  }], { session: input.session });
+  return album;
+}
+
+async function ensureDecisionNotification(input: {
+  session: mongoose.ClientSession;
+  submissionId: Types.ObjectId;
+  uploader: Types.ObjectId;
+  status: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+  note?: string;
+}) {
+  const content = {
+    APPROVED: { kind: "SUBMISSION_APPROVED" as const, title: "Nasheed approved", body: "Your nasheed has been approved and added to the catalog." },
+    REJECTED: { kind: "SUBMISSION_REJECTED" as const, title: "Submission update", body: input.note ?? "Your nasheed submission was not approved." },
+    CHANGES_REQUESTED: { kind: "CHANGES_REQUESTED" as const, title: "Changes requested", body: input.note ?? "The review team requested changes to your submission." },
+  }[input.status];
+  const dedupeKey = `submission:${input.submissionId.toString()}:${input.status.toLowerCase()}`;
+  await NotificationModel.updateOne(
+    { user: input.uploader, dedupeKey },
+    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+    { upsert: true, session: input.session },
+  );
+}
+
+export async function reviewSubmission(input: {
+  submissionId: string;
+  reviewerId: string;
+  reviewerRole: UserRole;
+  decision: SubmissionReviewInput;
+}) {
+  await connectToDatabase();
+  const submissionObjectId = objectId(input.submissionId);
+  const reviewer = objectId(input.reviewerId);
+  const session = await mongoose.startSession();
+  let outcome: { status: string; trackId?: string; trackSlug?: string } = { status: "IN_REVIEW" };
+
+  try {
+    await session.withTransaction(async () => {
+      const submission = await SubmissionModel.findById(submissionObjectId)
+        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage rightsDeclaration offlinePermissionDeclaration status reviewer +audioObjectKey +artworkObjectKey +durationSeconds")
+        .session(session)
+        .lean();
+      if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+
+      if (input.decision.action === "start") {
+        if (submission.status === "IN_REVIEW" && submission.reviewer?.toString() === reviewer.toString()) {
+          outcome = { status: "IN_REVIEW" };
+          return;
+        }
+        const transition = transitionSubmission({
+          from: submission.status,
+          to: "IN_REVIEW",
+          actorRole: input.reviewerRole,
+          isUploader: submission.uploader.toString() === reviewer.toString(),
+        });
+        if (!transition.ok) throw transitionError(transition.reason);
+        const changed = await SubmissionModel.updateOne(
+          { _id: submissionObjectId, status: "PENDING" },
+          { $set: { status: "IN_REVIEW", reviewer } },
+          { session },
+        );
+        if (!changed.modifiedCount) throw new SubmissionResourceError(409, "Another reviewer started this submission. Reload the queue.");
+        await AuditLogModel.create([{
+          actor: reviewer,
+          action: "SUBMISSION_REVIEWED",
+          subjectType: "NasheedSubmission",
+          subjectId: submissionObjectId,
+          summary: "A reviewer started a private submission review.",
+        }], { session });
+        outcome = { status: "IN_REVIEW" };
+        return;
+      }
+
+      if (submission.status !== "IN_REVIEW" || submission.reviewer?.toString() !== reviewer.toString()) {
+        throw new SubmissionResourceError(409, "Start this review before recording a decision.");
+      }
+
+      const nextStatus: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" =
+        input.decision.action === "approve" ? "APPROVED"
+          : input.decision.action === "reject" ? "REJECTED"
+            : input.decision.action === "request_changes" ? "CHANGES_REQUESTED"
+              : (() => { throw new SubmissionResourceError(400, "Invalid review action."); })();
+      const reviewNote = "reviewNote" in input.decision ? input.decision.reviewNote : undefined;
+      const transition = transitionSubmission({
+        from: submission.status,
+        to: nextStatus,
+        actorRole: input.reviewerRole,
+        isUploader: false,
+        reviewNote,
+      });
+      if (!transition.ok) throw transitionError(transition.reason);
+
+      let publishedTrack: { _id: Types.ObjectId; slug: string } | undefined;
+      let artistId: Types.ObjectId | undefined;
+      if (nextStatus === "APPROVED") {
+        if (!submission.audioObjectKey || !submission.durationSeconds || !submission.rightsDeclaration) {
+          throw new SubmissionResourceError(409, "Verified audio, duration, and rights declaration are required for publication.");
+        }
+        const artist = await findOrCreateArtist({ name: submission.artistName, creatorId: submission.uploader, session });
+        artistId = artist._id;
+        const album = submission.albumTitle?.trim()
+          ? await findOrCreateAlbum({ title: submission.albumTitle, artistId, creatorId: submission.uploader, session })
+          : undefined;
+        const trackId = new Types.ObjectId();
+        const slug = `${slugBase(submission.title).slice(0, 187)}-${trackId.toString().slice(-10)}`;
+        const [track] = await TrackModel.create([{
+          _id: trackId,
+          title: submission.title,
+          slug,
+          primaryArtist: artistId,
+          album: album?._id ?? null,
+          language: submission.language,
+          transliteration: submission.transliteration,
+          description: submission.description,
+          credits: submission.credits,
+          durationSeconds: submission.durationSeconds,
+          releaseDate: new Date(),
+          mediaObjectKey: submission.audioObjectKey,
+          artworkObjectKey: submission.artworkObjectKey,
+          status: "PUBLISHED",
+          rightsDeclaredBy: submission.uploader,
+          rightsDeclaration: true,
+          offlineAllowed: submission.offlinePermissionDeclaration === true,
+        }], { session });
+        if (submission.lyrics?.trim() || submission.translation?.trim()) {
+          const parsedLyrics = parseSubmissionLyrics(submission.lyrics, submission.translation, submission.durationSeconds);
+          await LyricModel.create([{
+            track: track._id,
+            language: submission.language,
+            translationLanguage: submission.translationLanguage,
+            lines: parsedLyrics.lines,
+            unsyncedText: parsedLyrics.unsyncedText,
+            unsyncedTranslation: parsedLyrics.unsyncedTranslation,
+            status: "PUBLISHED",
+            submittedBy: submission.uploader,
+          }], { session });
+        }
+        publishedTrack = { _id: track._id, slug: track.slug };
+      }
+
+      const update: Record<string, unknown> = {
+        status: nextStatus,
+        reviewer,
+        reviewedAt: new Date(),
+        reviewNote: transition.reviewNote,
+      };
+      if (artistId) update.artist = artistId;
+      if (publishedTrack) update.publishedTrack = publishedTrack._id;
+      const changed = await SubmissionModel.updateOne(
+        { _id: submissionObjectId, status: "IN_REVIEW", reviewer },
+        { $set: update },
+        { session },
+      );
+      if (!changed.modifiedCount) throw new SubmissionResourceError(409, "Submission changed while the decision was being saved.");
+
+      await ensureDecisionNotification({
+        session,
+        submissionId: submissionObjectId,
+        uploader: submission.uploader,
+        status: nextStatus as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
+        note: transition.reviewNote,
+      });
+      await AuditLogModel.create([{
+        actor: reviewer,
+        action: "SUBMISSION_REVIEWED",
+        subjectType: "NasheedSubmission",
+        subjectId: submissionObjectId,
+        summary: `Submission review recorded as ${nextStatus}${transition.reviewNote ? `: ${transition.reviewNote}` : "."}`,
+      }], { session });
+      if (publishedTrack) {
+        await AuditLogModel.create([{
+          actor: reviewer,
+          action: "TRACK_CREATED",
+          subjectType: "Track",
+          subjectId: publishedTrack._id,
+          summary: "A track record was created from an approved submission.",
+        }], { session });
+        await AuditLogModel.create([{
+          actor: reviewer,
+          action: "TRACK_PUBLISHED",
+          subjectType: "Track",
+          subjectId: publishedTrack._id,
+          summary: "A reviewed track was published to the public catalog.",
+        }], { session });
+      }
+      outcome = {
+        status: nextStatus,
+        ...(publishedTrack ? { trackId: publishedTrack._id.toString(), trackSlug: publishedTrack.slug } : {}),
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return outcome;
+}
+
+export async function getSubmissionRefinement(input: { submissionId: string; reviewerId: string }) {
+  await connectToDatabase();
+  const submission = await SubmissionModel.findById(objectId(input.submissionId))
+    .select("title artistName albumTitle language transliteration description credits status reviewer +lyrics +translation +translationLanguage")
+    .lean();
+  if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+  if (submission.status !== "IN_REVIEW" || submission.reviewer?.toString() !== input.reviewerId) {
+    throw new SubmissionResourceError(409, "Start this review before refining its details.");
+  }
+  return {
+    title: submission.title,
+    artistName: submission.artistName,
+    albumTitle: submission.albumTitle ?? "",
+    language: submission.language,
+    transliteration: submission.transliteration ?? "",
+    description: submission.description ?? "",
+    credits: submission.credits ?? "",
+    lyrics: submission.lyrics ?? "",
+    translation: submission.translation ?? "",
+    translationLanguage: submission.translationLanguage ?? "",
+  };
+}
+
+export async function refineSubmission(input: {
+  submissionId: string;
+  reviewerId: string;
+  changes: SubmissionRefineInput;
+}) {
+  await connectToDatabase();
+  const submissionId = objectId(input.submissionId);
+  const reviewer = objectId(input.reviewerId);
+  const session = await mongoose.startSession();
+  let changed = false;
+
+  try {
+    await session.withTransaction(async () => {
+      const submission = await SubmissionModel.findById(submissionId)
+        .select("status reviewer")
+        .session(session)
+        .lean();
+      if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+      if (submission.status !== "IN_REVIEW" || submission.reviewer?.toString() !== reviewer.toString()) {
+        throw new SubmissionResourceError(409, "Start this review before refining its details.");
+      }
+
+      const set = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined));
+      const result = await SubmissionModel.updateOne(
+        { _id: submissionId, status: "IN_REVIEW", reviewer },
+        { $set: set },
+        { session },
+      );
+      if (!result.matchedCount) throw new SubmissionResourceError(409, "This submission changed during the update. Reload and retry.");
+      changed = result.modifiedCount > 0;
+      if (changed) {
+        await AuditLogModel.create([{
+          actor: reviewer,
+          action: "SUBMISSION_REVIEWED",
+          subjectType: "NasheedSubmission",
+          subjectId: submissionId,
+          summary: "A reviewer refined submission metadata and lyrics before a decision.",
+        }], { session });
+      }
+    });
+    return { changed };
+  } finally {
+    await session.endSession();
+  }
+}
+
+function transitionError(reason: "FORBIDDEN" | "INVALID_TRANSITION" | "REVIEW_NOTE_REQUIRED") {
+  if (reason === "FORBIDDEN") return new SubmissionResourceError(403, "You cannot make this review decision.");
+  if (reason === "REVIEW_NOTE_REQUIRED") return new SubmissionResourceError(400, "Provide a review note of at least 10 characters.");
+  return new SubmissionResourceError(409, "This submission cannot move to that review state.");
+}

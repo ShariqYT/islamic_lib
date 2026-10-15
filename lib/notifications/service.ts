@@ -1,0 +1,53 @@
+import "server-only";
+import { Types } from "mongoose";
+import { connectToDatabase } from "@/lib/db/connect";
+import { NotificationModel } from "@/models/notification";
+
+function userObjectId(userId: string) {
+  return new Types.ObjectId(userId);
+}
+
+export async function listNotifications(userId: string, page = 1, limit = 25) {
+  await connectToDatabase();
+  const user = userObjectId(userId);
+  const filter = { user };
+  const [items, total, unread] = await Promise.all([
+    NotificationModel.find(filter)
+      .select("kind title body actionPath readAt createdAt")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    NotificationModel.countDocuments(filter),
+    NotificationModel.countDocuments({ ...filter, readAt: null }),
+  ]);
+  return {
+    items: items.map((item) => ({
+      _id: item._id.toString(),
+      kind: item.kind,
+      title: item.title,
+      body: item.body,
+      actionPath: item.actionPath?.startsWith("/") && !item.actionPath.startsWith("//") && !item.actionPath.includes("\\")
+        ? item.actionPath
+        : undefined,
+      readAt: item.readAt ?? null,
+      createdAt: item.createdAt,
+    })),
+    page,
+    limit,
+    total,
+    unread,
+    pages: Math.ceil(total / limit),
+  };
+}
+
+export async function markNotificationRead(userId: string, notificationId?: string) {
+  await connectToDatabase();
+  const filter = { user: userObjectId(userId), readAt: null, ...(notificationId ? { _id: userObjectId(notificationId) } : {}) };
+  if (notificationId) {
+    const result = await NotificationModel.updateOne(filter, { $set: { readAt: new Date() } });
+    return { updated: result.modifiedCount };
+  }
+  const result = await NotificationModel.updateMany(filter, { $set: { readAt: new Date() } });
+  return { updated: result.modifiedCount };
+}

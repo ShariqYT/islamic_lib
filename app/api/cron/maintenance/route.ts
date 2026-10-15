@@ -1,0 +1,31 @@
+import { apiErrorResponse } from "@/lib/api/errors";
+import { authorizeCronRequest } from "@/lib/cron/authorization";
+import { cleanupStaleSubmissionUploads } from "@/lib/submissions/stale-upload-cleanup";
+import { processNotificationEmailOutbox } from "@/lib/email/outbox";
+import { processCopyrightReportEmailOutbox } from "@/lib/email/copyright-outbox";
+
+async function runJob<T>(work: () => Promise<T>) {
+  try {
+    return { ok: true as const, result: await work() };
+  } catch {
+    return { ok: false as const };
+  }
+}
+
+export async function GET(request: Request) {
+  const authorization = authorizeCronRequest(request);
+  if (authorization === "misconfigured") return Response.json({ error: "Scheduled maintenance is not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  if (authorization !== "authorized") return Response.json({ error: "Unauthorized." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  try {
+    const staleUploads = await runJob(() => cleanupStaleSubmissionUploads());
+    const submissionEmails = await runJob(() => processNotificationEmailOutbox(25));
+    const copyrightEmails = await runJob(() => processCopyrightReportEmailOutbox(25));
+    const failedJobs = [staleUploads, submissionEmails, copyrightEmails].filter((job) => !job.ok).length;
+    return Response.json({ staleUploads, submissionEmails, copyrightEmails, failedJobs }, {
+      status: failedJobs ? 500 : 200,
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch (error) {
+    return apiErrorResponse(error, "Could not run scheduled maintenance.");
+  }
+}
