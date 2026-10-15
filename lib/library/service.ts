@@ -577,6 +577,12 @@ export async function listListeningHistory(userId: string, page: number, limit: 
                 language: "$track.language",
                 durationSeconds: "$track.durationSeconds",
                 offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
+                artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+                album: { $cond: [
+                  { $gt: [{ $size: "$historyAlbum" }, 0] },
+                  { title: { $arrayElemAt: ["$historyAlbum.title", 0] }, slug: { $arrayElemAt: ["$historyAlbum.slug", 0] } },
+                  null,
+                ] },
                 primaryArtist: {
                   name: "$artist.name",
                   slug: "$artist.slug",

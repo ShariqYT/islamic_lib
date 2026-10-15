@@ -1,49 +1,75 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { Toaster, toast } from "sonner";
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
 
-export type ToastTone = "success" | "error" | "info";
-type ToastItem = { id: number; message: string; tone: ToastTone };
-const eventName = "nasheedlibrary:toast";
+export type ToastTone = "success" | "error" | "info" | "warning";
 
-export function showToast(message: string, tone: ToastTone = "success") {
+export type ToastOptions = {
+  description?: string;
+  duration?: number;
+  action?: { label: string; onClick: () => void };
+};
+
+/**
+ * Shows an application toast. The signature stays compatible with the original helper,
+ * while the presentation is handled by Sonner for smooth stacking and swipe-to-dismiss.
+ */
+export function showToast(message: string, tone: ToastTone = "success", options: ToastOptions = {}) {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(eventName, { detail: { message, tone } }));
+  const show = tone === "error" ? toast.error : tone === "info" ? toast.info : tone === "warning" ? toast.warning : toast.success;
+  show(message, {
+    description: options.description,
+    duration: options.duration ?? (tone === "error" ? 6500 : 4200),
+    action: options.action ? { label: options.action.label, onClick: options.action.onClick } : undefined,
+  });
+}
+
+function subscribeTheme(listener: () => void) {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+function getTheme(): "light" | "dark" {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 export function ToastViewport() {
-  const [toasts, setToasts] = useState<ToastItem[]>([]);
-
-  useEffect(() => {
-    let nextId = 0;
-    const timers = new Map<number, number>();
-    function receive(event: Event) {
-      const detail = (event as CustomEvent<{ message?: string; tone?: ToastTone }>).detail;
-      if (!detail?.message) return;
-      const id = ++nextId;
-      const toast = { id, message: detail.message, tone: detail.tone ?? "success" };
-      setToasts((current) => [...current.slice(-2), toast]);
-      timers.set(id, window.setTimeout(() => dismiss(id), toast.tone === "error" ? 6500 : 4200));
-    }
-    function dismiss(id: number) {
-      const timer = timers.get(id);
-      if (timer) window.clearTimeout(timer);
-      timers.delete(id);
-      setToasts((current) => current.filter((toast) => toast.id !== id));
-    }
-    window.addEventListener(eventName, receive);
-    return () => {
-      window.removeEventListener(eventName, receive);
-      for (const timer of timers.values()) window.clearTimeout(timer);
-    };
-  }, []);
-
-  return <div className="toast-viewport" aria-label="Notifications" aria-live="polite">
-    {toasts.map((toast) => <div className={`app-toast toast-${toast.tone}`} role={toast.tone === "error" ? "alert" : "status"} key={toast.id}>
-      <span className="toast-icon" aria-hidden="true">{toast.tone === "success" ? <CircleCheck size={19} /> : toast.tone === "error" ? <CircleAlert size={19} /> : <Info size={19} />}</span>
-      <p>{toast.message}</p>
-      <button type="button" aria-label="Dismiss notification" onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}><X size={16} aria-hidden="true" /></button>
-    </div>)}
-  </div>;
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, () => "light" as const);
+  return (
+    <Toaster
+      theme={theme}
+      position="bottom-right"
+      closeButton
+      visibleToasts={4}
+      gap={10}
+      offset={{ bottom: 112, right: 18 }}
+      mobileOffset={{ bottom: 128, left: 10, right: 10 }}
+      containerAriaLabel="Notifications"
+      icons={{
+        success: <CircleCheck size={17} strokeWidth={2.2} />,
+        error: <CircleAlert size={17} strokeWidth={2.2} />,
+        info: <Info size={17} strokeWidth={2.2} />,
+        warning: <TriangleAlert size={17} strokeWidth={2.2} />,
+        loading: <LoaderCircle size={17} className="ui-spinner" />,
+        close: <X size={15} />,
+      }}
+      toastOptions={{
+        classNames: {
+          toast: "nl-toast",
+          title: "nl-toast-title",
+          description: "nl-toast-description",
+          icon: "nl-toast-icon",
+          closeButton: "nl-toast-close",
+          actionButton: "nl-toast-action",
+          success: "nl-toast-success",
+          error: "nl-toast-error",
+          info: "nl-toast-info",
+          warning: "nl-toast-warning",
+        },
+      }}
+    />
+  );
 }

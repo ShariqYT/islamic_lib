@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ArrowDown, LoaderCircle } from "lucide-react";
-import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
-import { TrackActions } from "@/app/explore/track-actions";
+import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { showToast } from "@/app/ui/toast-viewport";
 import type { PlayerTrack } from "@/lib/player/types";
 
@@ -41,19 +39,13 @@ export function ExploreTrackFeed({ initialPage }: { initialPage: ExploreTrackPag
   }
 
   return <>
-    <ol className="explore-track-grid">
-      {items.map((track, index) => <li className="explore-track-card" key={track.id}>
-        <span className="explore-track-index" aria-label={`Track ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
-        <Link className="explore-track-cover-link" href={`/tracks/${track.slug}`} aria-label={`View ${track.title}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="explore-track-cover" /></Link>
-        <div className="explore-track-description"><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></p><div className="explore-track-tags"><span>{track.language}</span>{track.albumTitle && <span>{track.albumTitle}</span>}</div></div>
-        <span className="explore-track-duration">{Math.floor(track.durationSeconds / 60)}:{String(track.durationSeconds % 60).padStart(2, "0")}</span>
-        <TrackActions track={track} />
-      </li>)}
-    </ol>
+    <TrackList label="Published recordings" layout="grid">
+      {items.map((track, index) => <li key={track.id}><TrackCard track={track} position={index + 1} /></li>)}
+    </TrackList>
     <div className="explore-pagination" aria-live="polite">
       <p>Showing <strong>{items.length}</strong> of <strong>{total}</strong> recordings</p>
       {error && <p className="explore-pagination-error" role="alert">{error}</p>}
-      {page < pages && <button className="button button-glass" type="button" disabled={loading} onClick={() => void loadNextPage()}>{loading ? <><LoaderCircle className="is-spinning" size={17} /> Loading more</> : <>Load more <ArrowDown size={16} aria-hidden="true" /></>}</button>}
+      {page < pages && <button className="ui-btn ui-btn-secondary" type="button" disabled={loading} onClick={() => void loadNextPage()}>{loading ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Loading more</> : <>Load more <ArrowDown size={16} aria-hidden="true" /></>}</button>}
       {page >= pages && <span className="explore-end-note">You’re all caught up.</span>}
     </div>
   </>;

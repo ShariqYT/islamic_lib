@@ -1,15 +1,13 @@
 import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { CircleAlert, LockKeyhole, ShieldCheck } from "lucide-react";
 import { auth } from "@/auth";
 import { LoginForm } from "@/app/login/login-form";
 import { hasAdminAccess } from "@/lib/auth/permissions";
 import { safeCallbackPath } from "@/lib/auth/redirect";
-import { getConfiguredOAuthProviders } from "@/lib/auth/configured-providers";
-import { OAuthSignInButtons } from "@/app/login/oauth-signin-buttons";
 
 export const metadata: Metadata = { title: "Administrator sign in", robots: { index: false, follow: false } };
 
@@ -22,23 +20,25 @@ async function AdminLoginContent({ searchParams }: AdminLoginPageProps) {
   if (session?.user?.id && hasAdminAccess(session.user.role)) redirect(callbackUrl);
 
   return (
-    <main className="auth-page auth-page-single page-width">
-      <section className="auth-card" aria-labelledby="admin-login-title">
-        <p className="section-kicker"><span>RESTRICTED ACCESS</span><span className="kicker-line" /></p>
-        <h1 id="admin-login-title">Administration<br /><em>sign in.</em></h1>
+    <main className="admin-login-page">
+      <section className="admin-login-card" aria-labelledby="admin-login-title">
+        <div className="admin-login-brand">
+          <span className="admin-login-icon" aria-hidden="true"><ShieldCheck size={26} /></span>
+          <span className="ui-badge" data-tone="primary"><LockKeyhole size={12} aria-hidden="true" /> Restricted access</span>
+        </div>
+        <h1 id="admin-login-title">Administration sign in</h1>
         <p className="admin-login-copy">Use an active, verified moderator or administrator account to continue.</p>
-        {query.error ? <p className="form-message form-error" role="alert">Social sign-in could not be completed. Try a verified account or sign in with your email and password.</p> : null}
-        {session?.user?.id ? <p className="form-message form-error" role="status">You’re currently signed in as {session.user.email}. Enter an authorized account to switch sessions.</p> : null}
+        {query.error ? <div className="ui-alert" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Sign-in could not be completed.</strong><p>Use the email and password of an authorized administration account.</p></div></div> : null}
+        {session?.user?.id ? <div className="ui-alert" data-tone="warning" role="status"><CircleAlert size={17} aria-hidden="true" /><div><strong>Signed in without admin access</strong><p>You’re currently signed in as {session.user.email}. Enter an authorized account to switch sessions.</p></div></div> : null}
         <LoginForm callbackUrl={callbackUrl} adminOnly />
-        <OAuthSignInButtons providers={getConfiguredOAuthProviders()} redirectTo={callbackUrl} />
-        <p className="auth-switch"><Link href="/login">Return to listener sign in</Link></p>
+        <p className="admin-login-note"><LockKeyhole size={14} aria-hidden="true" /> Permissions are checked on every administration page, and decisions are recorded in the audit log.</p>
       </section>
     </main>
   );
 }
 
 function AdminLoginLoading() {
-  return <PageLoading variant="workspace" label="Preparing your workspace" />;
+  return <PageLoading variant="auth" label="Preparing secure sign-in" />;
 }
 
 export default function AdminLoginPage(props: AdminLoginPageProps) {

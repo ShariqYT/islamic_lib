@@ -1,6 +1,7 @@
 import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { MailCheck } from "lucide-react";
 import { VerifyEmailForm } from "@/app/verify-email/verify-form";
 import { VerificationCodeForm } from "@/app/verify-email/verification-code-form";
 
@@ -18,6 +19,7 @@ async function VerifyEmailContent({
   return (
     <main className="auth-page auth-page-single page-width">
       <section className="auth-card" aria-labelledby="verify-title">
+        <span className="auth-single-icon" aria-hidden="true"><MailCheck size={24} /></span>
         <p className="section-kicker"><span>ONE LAST STEP</span><span className="kicker-line" /></p>
         <h2 id="verify-title">Verify your email</h2>
         {token ? <VerifyEmailForm token={token} /> : <VerificationCodeForm initialEmail={email} />}

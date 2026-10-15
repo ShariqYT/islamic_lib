@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { listTrendingTracks } from "@/lib/catalog/service";
 import { DatabaseConfigurationError } from "@/lib/config/env";
-import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
-import { TrackActions } from "@/app/explore/track-actions";
+import { Flame } from "lucide-react";
+import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
   title: "Trending",
@@ -37,21 +37,23 @@ async function TrendingContent() {
         <span className="empty-label">{unconfigured ? "CATALOG IN SETUP" : "A MOMENT, PLEASE"}</span>
         <h2>{unconfigured ? "Listening trends are being connected." : "The chart is temporarily unavailable."}</h2>
         <p>{unconfigured ? "The public chart will appear when the catalog database is configured." : "Please try again in a little while."}</p>
-      </section> : tracks.length ? <>
-        <div className="search-result-heading"><h2>Top recordings</h2><span>Last 30 days · published catalog only</span></div>
-        <div className="catalog-track-list" aria-label="Trending recordings">
-          {tracks.map((track, index) => <article className="catalog-track" key={track.id}>
-            <span className="catalog-track-index" aria-label={`Rank ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
-            <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-track-artwork" />
-            <div className="catalog-track-info">
-              <h2><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h2>
-              <p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language} · {track.plays} qualifying {track.plays === 1 ? "listen" : "listens"}</p>
-            </div>
-            <span className="track-meta">{Math.floor(track.durationSeconds / 60)}:{String(track.durationSeconds % 60).padStart(2, "0")}</span>
-            <TrackActions track={track} />
-          </article>)}
-        </div>
-      </> : <section className="catalog-empty">
+      </section> : tracks.length ? <section className="track-section" aria-labelledby="trending-list-title">
+        <header className="track-section-header">
+          <div><h2 id="trending-list-title">Top recordings</h2><p>Last 30 days · published catalog only</p></div>
+          <span className="ui-badge" data-tone="primary"><Flame size={13} aria-hidden="true" /> {tracks.length} trending now</span>
+        </header>
+        <TrackList label="Trending recordings">
+          {tracks.map((track, index) => <li key={track.id}>
+            <TrackCard
+              track={track}
+              position={index + 1}
+              positionLabel={`Rank ${index + 1}`}
+              highlight={index < 3}
+              meta={<><strong>{track.plays.toLocaleString("en")}</strong><small>{track.plays === 1 ? "qualifying listen" : "qualifying listens"}</small></>}
+            />
+          </li>)}
+        </TrackList>
+      </section> : <section className="catalog-empty">
         <span className="empty-label">THE CHART IS JUST BEGINNING</span>
         <h2>No recent trends<br />to share yet.</h2>
         <p>The chart will grow as listeners spend time with published recordings. Only aggregated qualifying listens are counted.</p>

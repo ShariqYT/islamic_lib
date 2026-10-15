@@ -1,0 +1,30 @@
+/* Administration workspace: sign in, dashboard analytics, queues, and data tables. */
+
+/* ---------- Admin sign in ---------- */
+.workspace-shell:has(.admin-login-page), .workspace-admin:has(.workspace-content > .loading-auth) { display: block; width: 100%; margin: 0; }
+.workspace-shell:has(.admin-login-page) .workspace-sidebar, .workspace-admin:has(.workspace-content > .loading-auth) .workspace-sidebar { display: none; }
+.workspace-admin:has(.workspace-content > .loading-auth) .loading-auth { width: min(460px, calc(100% - 32px)); }
+.admin-login-page {
+  display: grid; place-items: center; min-height: calc(100svh - 120px); padding: clamp(32px, 7vw, 80px) 16px 120px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 60%);
+}
+.admin-login-card {
+  position: relative; width: min(460px, 100%); padding: clamp(26px, 4vw, 40px);
+  border: 1px solid var(--glass-border); border-radius: 30px; background: var(--glass-bg);
+  box-shadow: 0 30px 80px rgba(27, 33, 66, .12), inset 0 1px rgba(255, 255, 255, .45);
+}
+html[data-theme="dark"] .admin-login-card { box-shadow: 0 30px 80px rgba(0, 0, 0, .4), inset 0 1px rgba(255, 255, 255, .04); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .admin-login-card { backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
+}
+.admin-login-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+.admin-login-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(140deg, #6b7bd0, #5360a8 60%, #3d4785); color: #fff; box-shadow: 0 14px 30px rgba(83, 96, 168, .35); }
+.admin-login-card h1 { margin: 0; color: var(--ink); font-size: clamp(26px, 3.4vw, 32px); font-weight: 800; letter-spacing: -.045em; line-height: 1.15; }
+html #main-content .admin-login-card .admin-login-copy { margin: 10px 0 22px; color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+.admin-login-card .ui-alert { margin-bottom: 16px; }
+.admin-login-form { margin-top: 0; }
+.admin-login-form label { color: var(--text-label); font-size: 12px; font-weight: 700; }
+html #main-content .admin-login-form input { height: 48px; padding: 0 14px; border-radius: 14px; font-size: 14px; }
+.admin-login-form .auth-submit { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px; margin-top: 22px; border-radius: 14px; font-size: 13.5px; }
+.admin-login-note { display: flex; align-items: flex-start; gap: 8px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--glass-border); color: var(--muted); font-size: 12px; line-height: 1.6; }
+.admin-login-note > svg { flex-shrink: 0; margin-top: 2px; color: var(--ui-primary); }

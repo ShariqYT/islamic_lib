@@ -2,13 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { Bell, ChevronDown, Compass, FileCheck, History, Library, LoaderCircle, LogOut, PanelsTopLeft, Settings2, ShieldCheck, UploadCloud } from "lucide-react";
+import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
+import type { UserRole } from "@/models/user";
+
+const roleLabels: Record<UserRole, string> = {
+  USER: "Listener",
+  CREATOR: "Creator",
+  MODERATOR: "Moderator",
+  ADMIN: "Administrator",
+  SUPER_ADMIN: "Super administrator",
+};
+
+export function initialsFor(name?: string | null, email?: string | null) {
+  const source = (name || email || "?").trim();
+  const words = source.split(/[\s@._-]+/u).filter(Boolean);
+  return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[1][0] : "")).toUpperCase();
+}
 
 export function HeaderAuthActions() {
   const pathname = usePathname();
   const previousPath = useRef(pathname);
   const { data: session, status, update } = useSession();
+  const [unread, setUnread] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
+  const role = session?.user?.role;
+  const canUseLibrary = role ? hasPermission(role, "library:manage-own") : false;
 
   useEffect(() => {
     if (previousPath.current === pathname) return;
@@ -16,17 +38,92 @@ export function HeaderAuthActions() {
     void update();
   }, [pathname, update]);
 
-  if (status === "authenticated") {
-    const role = session.user.role;
-    const canOpenAdmin = role === "MODERATOR" || role === "ADMIN" || role === "SUPER_ADMIN";
+  useEffect(() => {
+    if (status !== "authenticated" || !canUseLibrary) return;
+    const controller = new AbortController();
+    void fetch("/api/notifications?page=1&limit=1", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const result: { unread?: number } = await response.json();
+        setUnread(Math.max(0, result.unread ?? 0));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [status, canUseLibrary, pathname]);
+
+  if (status === "loading") {
+    return <span className="header-auth-placeholder" aria-hidden="true"><span className="ui-skeleton" /></span>;
+  }
+
+  if (status !== "authenticated" || !session?.user || !role) {
     return <>
-      {canOpenAdmin ? <Link className="header-signin header-admin-link" href="/admin">Admin</Link> : null}
-      <Link className="header-signin" href="/library">My library</Link>
+      <Link className="header-signin" href="/login">Sign in</Link>
+      <Link className="header-cta" href="/register">Join the library</Link>
     </>;
   }
 
-  return <>
-    <Link className="header-signin" href="/login">Sign in</Link>
-    <Link className="header-cta" href="/register">Join the library</Link>
-  </>;
+  const name = session.user.name || session.user.email || "Your account";
+  const firstName = name.split(/\s+/u)[0];
+  const canOpenAdmin = hasAdminAccess(role);
+  const canOpenStudio = hasPermission(role, "creator:manage-own");
+  const canSubmit = hasPermission(role, "submission:create");
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    await signOut({ redirectTo: pathname.startsWith("/admin") ? "/admin/login" : "/" });
+  }
+
+  return (
+    <>
+      {canOpenAdmin ? <Link className="header-signin header-admin-link" href="/admin"><ShieldCheck size={15} aria-hidden="true" /> Admin</Link> : null}
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <button className="profile-trigger" type="button" aria-label={`Account menu for ${name}${unread ? `, ${unread} unread notifications` : ""}`}>
+            <span className="ui-avatar profile-trigger-avatar" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
+            <span className="profile-trigger-name">{firstName}</span>
+            <ChevronDown className="profile-trigger-chevron" size={15} aria-hidden="true" />
+            {unread > 0 ? <span className="profile-trigger-dot" aria-hidden="true" /> : null}
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="ui-menu profile-menu" align="end" sideOffset={10} collisionPadding={12}>
+            <div className="profile-menu-header">
+              <span className="ui-avatar ui-avatar-lg" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
+              <div>
+                <strong>{name}</strong>
+                {session.user.email ? <span>{session.user.email}</span> : null}
+                <span className="ui-badge" data-tone={canOpenAdmin ? "primary" : canOpenStudio ? "accent" : undefined}>{roleLabels[role]}</span>
+              </div>
+            </div>
+            <DropdownMenu.Separator className="ui-menu-separator" />
+            {canUseLibrary ? <DropdownMenu.Group>
+              <DropdownMenu.Label className="ui-menu-label">Listening</DropdownMenu.Label>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/library"><Library size={16} aria-hidden="true" /> My library</Link></DropdownMenu.Item>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/recommendations"><Compass size={16} aria-hidden="true" /> For you</Link></DropdownMenu.Item>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/history"><History size={16} aria-hidden="true" /> Listening history</Link></DropdownMenu.Item>
+              <DropdownMenu.Item className="ui-menu-item" asChild>
+                <Link href="/notifications"><Bell size={16} aria-hidden="true" /> Notifications{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
+              </DropdownMenu.Item>
+            </DropdownMenu.Group> : null}
+            {canSubmit || canOpenStudio ? <>
+              <DropdownMenu.Separator className="ui-menu-separator" />
+              <DropdownMenu.Group>
+                <DropdownMenu.Label className="ui-menu-label">Create</DropdownMenu.Label>
+                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/upload"><UploadCloud size={16} aria-hidden="true" /> Submit a nasheed</Link></DropdownMenu.Item> : null}
+                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/my-submissions"><FileCheck size={16} aria-hidden="true" /> My submissions</Link></DropdownMenu.Item> : null}
+                {canOpenStudio ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/creator"><PanelsTopLeft size={16} aria-hidden="true" /> Creator studio</Link></DropdownMenu.Item> : null}
+              </DropdownMenu.Group>
+            </> : null}
+            <DropdownMenu.Separator className="ui-menu-separator" />
+            {canOpenAdmin ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/admin"><ShieldCheck size={16} aria-hidden="true" /> Admin workspace</Link></DropdownMenu.Item> : null}
+            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/settings"><Settings2 size={16} aria-hidden="true" /> Account settings</Link></DropdownMenu.Item>
+            <DropdownMenu.Separator className="ui-menu-separator" />
+            <DropdownMenu.Item className="ui-menu-item ui-menu-item-danger" disabled={signingOut} onSelect={(event) => { event.preventDefault(); void handleSignOut(); }}>
+              {signingOut ? <LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> : <LogOut size={16} aria-hidden="true" />} {signingOut ? "Signing out…" : "Sign out"}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </>
+  );
 }

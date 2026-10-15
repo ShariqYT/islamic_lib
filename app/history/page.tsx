@@ -3,12 +3,21 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ArrowLeft, ArrowRight, Compass, History, Search, X } from "lucide-react";
 import { auth } from "@/auth";
 import { listListeningHistory } from "@/lib/library/service";
-import { PlayHistoryTrack } from "@/app/history/play-history-track";
+import { HistoryList, type HistoryEntry } from "@/app/history/history-list";
 import { historyPageSchema } from "@/lib/validation/library";
 
 export const metadata = { title: "Listening history", robots: { index: false, follow: false } };
+
+type HistoryItem = {
+  _id: unknown;
+  playedAt: string | Date;
+  secondsPlayed: number;
+  completed: boolean;
+  track: HistoryEntry["track"];
+};
 
 async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?: string | string[]; q?: string | string[] }> }) {
   const params = await searchParams;
@@ -19,56 +28,53 @@ async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?:
   const query = parsed.success ? parsed.data.q : undefined;
   await connection();
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) redirect("/login?callbackUrl=%2Fhistory");
   const history = await listListeningHistory(session.user.id, page, 24, query);
+  const entries: HistoryEntry[] = (history.items as HistoryItem[]).map((item) => ({
+    id: String(item._id),
+    playedAt: new Date(item.playedAt).toISOString(),
+    secondsPlayed: item.secondsPlayed,
+    completed: item.completed,
+    track: item.track,
+  }));
+  const pageHref = (target: number) => `/history?page=${target}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
 
   return (
-    <main className="subpage library-page page-width">
+    <main className="subpage library-page page-width history-page">
       <div className="section-kicker"><span>YOUR LISTENING</span><span className="kicker-line" /> PRIVATE TO YOU</div>
       <div className="library-welcome">
         <p className="eyebrow"><span className="eyebrow-dot" /> Recently played</p>
         <h1>Where the words<br /><em>have taken you.</em></h1>
         <p className="subpage-lede">Tracks you have started listening to appear here. Only you can see this history.</p>
-        <div className="library-actions"><Link className="button button-dark" href="/explore">Explore the collection <span aria-hidden="true">→</span></Link></div>
       </div>
-      <section className="library-section" aria-labelledby="history-heading">
-        <div className="library-section-heading"><div><p className="eyebrow">RECENT PLAYS</p><h2 id="history-heading">Listening history</h2></div><span>{history.total} {history.total === 1 ? "play" : "plays"}</span></div>
-        <form className="history-search" action="/history" method="get">
-          <label htmlFor="history-search-query">Search by track or artist</label>
-          <div><input id="history-search-query" name="q" type="search" maxLength={120} defaultValue={query ?? ""} placeholder="Title, transliteration, or artist" /><button className="button button-dark" type="submit">Search</button></div>
-          {query && <Link className="text-link dark-link" href="/history">Clear search</Link>}
+      <section className="track-section" aria-labelledby="history-heading">
+        <header className="track-section-header">
+          <div><h2 id="history-heading">Listening history</h2><p>{query ? <>Plays matching “{query}”</> : "Your most recent plays first"}</p></div>
+          <span className="ui-badge" data-tone="primary"><History size={13} aria-hidden="true" /> {history.total.toLocaleString("en")} {history.total === 1 ? "play" : "plays"}</span>
+        </header>
+        <form className="history-search-bar" action="/history" method="get" role="search">
+          <label className="visually-hidden" htmlFor="history-search-query">Search by track or artist</label>
+          <span className="ui-input-icon">
+            <Search size={17} aria-hidden="true" />
+            <input id="history-search-query" className="ui-input" name="q" type="search" maxLength={120} defaultValue={query ?? ""} placeholder="Search by title, transliteration, or artist" />
+          </span>
+          <button className="ui-btn" type="submit">Search</button>
+          {query ? <Link className="ui-btn ui-btn-ghost" href="/history"><X size={15} aria-hidden="true" /> Clear</Link> : null}
         </form>
-        {history.items.length ? (
-          <ol className="library-track-list history-track-list">
-            {history.items.map((item: {
-              _id: string;
-              playedAt: string | Date;
-              secondsPlayed: number;
-              completed: boolean;
-              track: { id: string; title: string; slug: string; language: string; durationSeconds: number; offlineAllowed?: boolean; primaryArtist: { name: string; slug: string } };
-            }) => (
-              <li key={item._id}>
-                <span className="track-number" aria-hidden="true">♪</span>
-                <div className="history-track-copy"><strong>{item.track.title}</strong><span>{item.track.primaryArtist.name} · {item.track.language}</span></div>
-                <time className="track-meta" dateTime={new Date(item.playedAt).toISOString()}>{new Date(item.playedAt).toLocaleDateString()}</time>
-                <span className="track-meta">{item.completed ? "Completed" : `${Math.floor(item.secondsPlayed / 60)}:${String(item.secondsPlayed % 60).padStart(2, "0")} played`}</span>
-                <PlayHistoryTrack track={{
-                  id: item.track.id,
-                  slug: item.track.slug,
-                  title: item.track.title,
-                  primaryArtist: item.track.primaryArtist,
-                  language: item.track.language,
-                  durationSeconds: item.track.durationSeconds,
-                  offlineAllowed: item.track.offlineAllowed,
-                }} />
-              </li>
-            ))}
-          </ol>
-        ) : <p className="library-empty">{query ? "No listening history matches this search." : "Your listening history will appear here after you start a track from the public catalog."}</p>}
-        {history.pages > 1 && <nav className="history-pagination" aria-label="Listening history pages">
-          {page > 1 ? <Link className="button button-outline" href={`/history?page=${page - 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>← Newer</Link> : <span />}
+        {entries.length
+          ? <HistoryList entries={entries} serverNow={Date.now()} />
+          : <div className="ui-empty">
+            <span className="ui-empty-icon"><History size={24} aria-hidden="true" /></span>
+            <h3>{query ? "No listening history matches this search." : "Nothing played yet."}</h3>
+            <p>{query ? "Try another title or artist name." : "Your listening history will appear here after you start a track from the public catalog."}</p>
+            {!query ? <Link className="ui-btn" href="/explore"><Compass size={16} aria-hidden="true" /> Explore the collection</Link> : null}
+          </div>}
+        {history.pages > 1 && <nav className="ui-pagination" aria-label="Listening history pages">
           <span>Page {page} of {history.pages}</span>
-          {page < history.pages ? <Link className="button button-outline" href={`/history?page=${page + 1}${query ? `&q=${encodeURIComponent(query)}` : ""}`}>Older →</Link> : <span />}
+          <div className="ui-pagination-controls">
+            {page > 1 ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={pageHref(page - 1)}><ArrowLeft size={15} aria-hidden="true" /> Newer</Link> : null}
+            {page < history.pages ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={pageHref(page + 1)}>Older <ArrowRight size={15} aria-hidden="true" /></Link> : null}
+          </div>
         </nav>}
       </section>
     </main>

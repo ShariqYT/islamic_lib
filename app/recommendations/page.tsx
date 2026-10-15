@@ -6,8 +6,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { getRecommendations } from "@/lib/recommendations/service";
-import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
-import { TrackActions } from "@/app/explore/track-actions";
+import { Sparkles } from "lucide-react";
+import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
   title: "For you",
@@ -42,18 +42,16 @@ async function RecommendationsContent() {
         <span className="empty-label">{unconfigured ? "CATALOG IN SETUP" : "A MOMENT, PLEASE"}</span>
         <h2>{unconfigured ? "Your picks are being connected." : "Recommendations are temporarily unavailable."}</h2>
         <p>{unconfigured ? "Your picks will appear when the catalog database is configured." : "Please try again in a little while."}</p>
-      </section> : recommendations.length ? <section className="catalog-track-list" aria-label="Recommended recordings">
-        {recommendations.map(({ track, reason }, index) => <article className="catalog-track" key={track.id}>
-          <span className="catalog-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-          <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-track-artwork" />
-          <div className="catalog-track-info">
-            <h2><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h2>
-            <p><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language}</p>
-            <p className="track-meta">{reason}</p>
-          </div>
-          <span className="track-meta">{Math.floor(track.durationSeconds / 60)}:{String(track.durationSeconds % 60).padStart(2, "0")}</span>
-          <TrackActions track={track} />
-        </article>)}
+      </section> : recommendations.length ? <section className="track-section" aria-labelledby="recommendations-title">
+        <header className="track-section-header">
+          <div><h2 id="recommendations-title">Picked for you</h2><p>Refreshed from the current public catalog</p></div>
+          <span className="ui-badge" data-tone="primary"><Sparkles size={13} aria-hidden="true" /> {recommendations.length} picks</span>
+        </header>
+        <TrackList label="Recommended recordings">
+          {recommendations.map(({ track, reason }, index) => <li key={track.id}>
+            <TrackCard track={track} position={index + 1} note={<><Sparkles size={12} aria-hidden="true" /> {reason}</>} />
+          </li>)}
+        </TrackList>
       </section> : <section className="catalog-empty">
         <span className="empty-label">A NEW LISTENING PATH</span>
         <h2>Your next favorite<br />is waiting.</h2>

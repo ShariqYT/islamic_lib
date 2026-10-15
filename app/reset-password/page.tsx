@@ -1,6 +1,7 @@
 import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LockKeyhole } from "lucide-react";
 import { ResetForm } from "@/app/reset-password/reset-form";
 
 export const metadata: Metadata = { title: "Choose a new password", robots: { index: false, follow: false } };
@@ -21,6 +22,7 @@ export default function ResetPasswordPage(props: {
   return (
     <main className="auth-page auth-page-single page-width">
       <section className="auth-card" aria-labelledby="reset-title">
+        <span className="auth-single-icon" aria-hidden="true"><LockKeyhole size={24} /></span>
         <p className="section-kicker"><span>ACCOUNT ACCESS</span><span className="kicker-line" /></p>
         <h2 id="reset-title">Choose a new password</h2>
         <Suspense fallback={<ResetPasswordLoading />}>

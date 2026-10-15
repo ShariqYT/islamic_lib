@@ -5,9 +5,15 @@ import { SiteHeader } from "@/app/ui/site-header";
 import { DeferredPlayerShell } from "@/app/player/deferred-player-shell";
 import { ServiceWorkerRegistration } from "@/app/ui/service-worker-registration";
 import { ToastViewport } from "@/app/ui/toast-viewport";
+import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
 import "./globals.css";
 import "./redesign.css";
 import "./experience.css";
+import "./styles/ui-kit.css";
+import "./styles/tracks.css";
+import "./styles/account.css";
+import "./styles/discovery.css";
+import "./styles/admin.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
@@ -80,6 +86,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SiteFooter />
         <DeferredPlayerShell />
         <ToastViewport />
+        <ConfirmDialogHost />
         <div id="theme-transition-overlay" aria-hidden="true" />
       </body>
     </html>

@@ -6,7 +6,7 @@ import { AlbumModel } from "@/models/album";
 import { ArtistModel } from "@/models/artist";
 import { LyricModel } from "@/models/lyric";
 import { NotificationModel } from "@/models/notification";
-import { SubmissionModel } from "@/models/submission";
+import { SubmissionModel, type SubmissionStatus } from "@/models/submission";
 import { TrackModel } from "@/models/track";
 import { UserModel } from "@/models/user";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -33,19 +33,41 @@ export class SubmissionResourceError extends Error {
   }
 }
 
-export async function listMySubmissions(userId: string, page = 1, limit = 25) {
+export async function listMySubmissions(userId: string, page = 1, limit = 25, statuses?: readonly SubmissionStatus[]) {
   await connectToDatabase();
-  const filter = { uploader: objectId(userId) };
-  const [items, total] = await Promise.all([
+  const uploader = objectId(userId);
+  const filter = { uploader, ...(statuses?.length ? { status: { $in: [...statuses] } } : {}) };
+  const [items, total, statusGroups] = await Promise.all([
     SubmissionModel.find(filter)
-      .select("title artistName albumTitle language status reviewNote reviewedAt createdAt updatedAt")
+      .select("title artistName albumTitle language status reviewNote reviewedAt createdAt updatedAt publishedTrack")
+      .populate({ path: "publishedTrack", select: "slug status", model: TrackModel })
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
     SubmissionModel.countDocuments(filter),
+    SubmissionModel.aggregate<{ _id: SubmissionStatus; count: number }>([
+      { $match: { uploader } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
   ]);
-  return { items, page, limit, total, pages: Math.ceil(total / limit) };
+  const counts = Object.fromEntries(statusGroups.map(({ _id, count }) => [_id, count])) as Partial<Record<SubmissionStatus, number>>;
+  return {
+    items: items.map((item) => {
+      const published = item.publishedTrack as unknown as { slug?: string; status?: string } | null | undefined;
+      return {
+        ...item,
+        publishedTrack: published && typeof published === "object" && "slug" in published && published.slug
+          ? { slug: published.slug, status: published.status ?? "" }
+          : null,
+      };
+    }),
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+    counts,
+  };
 }
 
 function objectId(value: string) {
