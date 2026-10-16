@@ -70,7 +70,7 @@ html[data-theme="dark"] {
 .quran-continue-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: var(--ui-primary); color: var(--ui-primary-ink); }
 .quran-bookmarks { padding: 16px 18px; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--surface); }
 .quran-bookmarks-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.quran-bookmarks-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.quran-bookmarks-head h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; }
 .quran-bookmarks ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .quran-bookmarks li { display: inline-flex; align-items: center; overflow: hidden; border: 1px solid var(--glass-border); border-radius: 999px; }
 .quran-bookmarks li a { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 4px 6px 12px; color: var(--ink); font-size: 12.5px; }
@@ -82,7 +82,7 @@ html[data-theme="dark"] {
 
 /* ---------- Surah browser ---------- */
 .surah-browser-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; margin-bottom: 20px; }
-.surah-browser-head h2 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); letter-spacing: -.02em; }
+.surah-browser-head h2 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); font-weight: 750; letter-spacing: -.025em; }
 .surah-browser-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .surah-search { display: inline-flex; align-items: center; gap: 8px; min-width: min(100%, 280px); height: 40px; padding: 0 12px; border: 1px solid var(--glass-border); border-radius: 12px; background: var(--surface); color: var(--muted); }
 .surah-search:focus-within { border-color: var(--ui-primary); box-shadow: 0 0 0 3px var(--ui-ring); }
@@ -165,7 +165,7 @@ html[data-theme="dark"] {
 .quran-verse-actions { display: grid; gap: 4px; opacity: .55; transition: opacity .2s ease; }
 .quran-verse:hover .quran-verse-actions, .quran-verse:focus-within .quran-verse-actions, .quran-verse[data-active="true"] .quran-verse-actions { opacity: 1; }
 .quran-verse[data-bookmarked="true"] .quran-verse-actions button[aria-pressed="true"] { color: var(--quran-gold); }
-.quran-verse-body { display: grid; gap: 12px; min-width: 0; }
+.quran-verse-body { display: grid; align-content: start; gap: 12px; min-width: 0; }
 .quran-arabic { margin: 0; color: var(--ink); font-size: var(--quran-arabic-size, 2.15rem); line-height: 2.25; text-align: right; word-spacing: .05em; }
 .quran-ayah-end { display: inline-grid; min-width: 1.75em; height: 1.75em; place-items: center; margin-inline-start: .35em; padding: 0 .2em; border: 1.5px solid color-mix(in srgb, var(--quran-gold) 70%, transparent); border-radius: 50%; color: var(--quran-gold); font-family: var(--font-arabic); font-size: .5em; line-height: 1; vertical-align: .35em; }
 .quran-transliteration { margin: 0; color: var(--muted); font-size: 14.5px; font-style: italic; line-height: 1.65; }
@@ -244,7 +244,7 @@ body:has(.recitation-bar):has(.np-mini) { padding-bottom: calc(var(--np-mini-cle
 .reminders-jump a:hover { border-color: color-mix(in srgb, var(--ui-primary) 45%, transparent); background: var(--ui-hover); }
 .reminders-section { min-width: 0; margin-bottom: clamp(26px, 4vw, 40px); scroll-margin-top: 104px; }
 .reminders-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-bottom: 14px; }
-.reminders-section-head h2 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); letter-spacing: -.02em; }
+.reminders-section-head h2 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); font-weight: 750; letter-spacing: -.025em; }
 .reminders-section-head p { margin: 0; color: var(--muted); font-size: 13px; }
 .reminders-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); align-items: start; gap: clamp(20px, 3vw, 36px); }
 .reminders-main { display: grid; gap: 0; min-width: 0; }
@@ -266,14 +266,14 @@ body:has(.recitation-bar):has(.np-mini) { padding-bottom: calc(var(--np-mini-cle
 .reminder-time strong { font-size: 22px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .reminder-time small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .reminder-copy { display: grid; gap: 3px; min-width: 0; }
-.reminder-copy h3 { margin: 0; font-size: 15px; }
+.reminder-copy h3 { margin: 0; font-size: 15px; font-weight: 700; }
 .reminder-copy p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .reminder-kind { justify-self: start; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ui-primary) 10%, transparent); color: var(--ui-primary); font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .reminder-kind[data-kind="quran"], .reminder-kind[data-kind="dua"] { background: var(--quran-gold-soft); color: var(--quran-gold); }
 .reminder-next { color: var(--muted); font-size: 12px; }
 .reminder-actions { display: flex; align-items: center; gap: 6px; }
 .reminder-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 16px; border: 1px dashed var(--glass-border); border-radius: 20px; text-align: center; }
-.reminder-empty h3 { margin: 4px 0 0; font-size: 16px; }
+.reminder-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
 .reminder-empty p { margin: 0; color: var(--muted); font-size: 13px; }
 .reminder-presets { display: grid; gap: 8px; }
 .reminder-presets > span { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
@@ -284,7 +284,7 @@ body:has(.recitation-bar):has(.np-mini) { padding-bottom: calc(var(--np-mini-cle
 .reminder-preset:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
 .reminder-guest { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 22px; border: 1px solid var(--glass-border); border-radius: 22px; background: linear-gradient(135deg, color-mix(in srgb, var(--ui-primary) 10%, var(--surface)), var(--surface)); }
 .reminder-guest > div { flex: 1 1 260px; }
-.reminder-guest h3 { margin: 0 0 4px; font-size: 16px; }
+.reminder-guest h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
 .reminder-guest p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
 .reminder-guest-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 16px; background: var(--ui-primary); color: var(--ui-primary-ink); }
 
@@ -306,7 +306,7 @@ body:has(.recitation-bar):has(.np-mini) { padding-bottom: calc(var(--np-mini-cle
 .prayer-card { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--glass-border); border-radius: 24px; background:
     radial-gradient(90% 80% at 100% 0%, var(--quran-gold-soft), transparent 60%), var(--surface); }
 .prayer-setup { justify-items: start; }
-.prayer-setup h3 { margin: 0; font-size: 17px; }
+.prayer-setup h3 { margin: 0; font-size: 17px; font-weight: 700; }
 .prayer-setup p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
 .prayer-setup .ui-select-trigger { width: 100%; }
 .prayer-setup-icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 15px; background: var(--quran-gold-soft); color: var(--quran-gold); }

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
-import { ArrowUpRight, Bell, ChartNoAxesCombined, Compass, Disc3, Heart, History, LayoutDashboard, ListMusic, Settings2, UploadCloud, Users, FileCheck, PanelsTopLeft } from "lucide-react";
+import { Suspense, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { ArrowUpRight, Bell, BellRing, ChartNoAxesCombined, Compass, Disc3, Heart, History, LayoutDashboard, ListMusic, Settings2, UploadCloud, Users, FileCheck, PanelsTopLeft } from "lucide-react";
 
 const menus = {
   listener: [
     { title: "YOUR SPACE", links: [{ href: "/library", label: "Overview", icon: LayoutDashboard }, { href: "/library/liked", label: "Liked nasheeds", icon: Heart }, { href: "/library/playlists", label: "Your playlists", icon: ListMusic }, { href: "/library/albums", label: "Saved albums", icon: Disc3 }, { href: "/library/artists", label: "Following", icon: Users }] },
-    { title: "MAKE IT YOURS", links: [{ href: "/recommendations", label: "For you", icon: Compass }, { href: "/history", label: "Listening history", icon: History }, { href: "/notifications", label: "Notifications", icon: Bell }, { href: "/upload", label: "Submit a nasheed", icon: UploadCloud }, { href: "/my-submissions", label: "My submissions", icon: FileCheck }, { href: "/settings", label: "Account settings", icon: Settings2 }] },
+    { title: "MAKE IT YOURS", links: [{ href: "/recommendations", label: "For you", icon: Compass }, { href: "/history", label: "Listening history", icon: History }, { href: "/notifications", label: "Notifications", icon: Bell }, { href: "/reminders", label: "Reminders", icon: BellRing }, { href: "/upload", label: "Submit a nasheed", icon: UploadCloud }, { href: "/my-submissions", label: "My submissions", icon: FileCheck }, { href: "/settings", label: "Account settings", icon: Settings2 }] },
   ],
   creator: [
     { title: "YOUR STUDIO", links: [{ href: "/creator", label: "Overview", icon: PanelsTopLeft }, { href: "/creator/releases", label: "Your releases", icon: Disc3 }, { href: "/creator/analytics", label: "Listening insights", icon: ChartNoAxesCombined }, { href: "/creator/profile", label: "Creator profile", icon: Users }, { href: "/upload", label: "New submission", icon: UploadCloud }, { href: "/my-submissions", label: "Review status", icon: FileCheck }] },
@@ -17,7 +17,7 @@ const menus = {
 
 type WorkspaceKind = keyof typeof menus | "admin";
 
-function WorkspaceSidebarContent({ kind, pathname }: { kind: keyof typeof menus; pathname: string }) {
+function WorkspaceSidebarContent({ kind, pathname, navRef }: { kind: keyof typeof menus; pathname: string; navRef?: RefObject<HTMLElement | null> }) {
   const group = menus[kind];
   return (
     <aside className="workspace-sidebar">
@@ -28,7 +28,7 @@ function WorkspaceSidebarContent({ kind, pathname }: { kind: keyof typeof menus;
           <small>A little space for what matters</small>
         </div>
       </div>
-      <nav aria-label={`${kind} workspace navigation`}>
+      <nav ref={navRef} aria-label={`${kind} workspace navigation`}>
         {group.map((section) => (
           <section key={section.title}>
             <h2>{section.title}</h2>
@@ -53,7 +53,20 @@ function WorkspaceSidebarContent({ kind, pathname }: { kind: keyof typeof menus;
 
 function WorkspaceSidebar({ kind }: { kind: keyof typeof menus }) {
   const pathname = usePathname();
-  return <WorkspaceSidebarContent kind={kind} pathname={pathname} />;
+  const navRef = useRef<HTMLElement>(null);
+
+  // On narrow screens the menu becomes a horizontal strip; keep the current page's link in view.
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>("a[aria-current='page']");
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    const navBox = nav.getBoundingClientRect();
+    const linkBox = active.getBoundingClientRect();
+    const offset = linkBox.left - navBox.left + nav.scrollLeft;
+    nav.scrollLeft = Math.max(0, offset - (nav.clientWidth - linkBox.width) / 2);
+  }, [pathname]);
+
+  return <WorkspaceSidebarContent kind={kind} pathname={pathname} navRef={navRef} />;
 }
 
 /**

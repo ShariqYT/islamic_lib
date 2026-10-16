@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ArrowLeft } from "lucide-react";
 
 export function ResetForm({ token }: { token: string }) {
   const [message, setMessage] = useState("");
@@ -31,7 +32,15 @@ export function ResetForm({ token }: { token: string }) {
     }
   }
 
-  if (!token) return <p className="form-message form-error" role="alert">This reset link is invalid or expired.</p>;
+  if (!token) {
+    return (
+      <div className="auth-form">
+        <p className="form-message form-error" role="alert">This reset link is invalid or expired. Reset links work once and expire after a short time.</p>
+        <Link className="button button-dark auth-submit" href="/forgot-password">Request a new link <span aria-hidden="true">→</span></Link>
+        <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>
+      </div>
+    );
+  }
 
   return (
     <form className="auth-form" action={submit}>
@@ -45,6 +54,7 @@ export function ResetForm({ token }: { token: string }) {
           {pending ? "Updating password…" : "Set new password"}<span aria-hidden="true">→</span>
         </button>
       )}
+      {complete ? null : <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>}
     </form>
   );
 }

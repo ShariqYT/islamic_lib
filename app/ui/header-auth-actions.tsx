@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Bell, ChevronDown, Compass, FileCheck, History, Library, LoaderCircle, LogOut, PanelsTopLeft, Settings2, ShieldCheck, UploadCloud } from "lucide-react";
+import { Bell, BellRing, ChevronDown, Compass, FileCheck, History, Library, LoaderCircle, LogOut, PanelsTopLeft, Settings2, ShieldCheck, UploadCloud } from "lucide-react";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import type { UserRole } from "@/models/user";
 import { initialsFor } from "@/app/ui/initials";
@@ -111,6 +111,7 @@ export function HeaderAuthActions() {
             <DropdownMenu.Item className="ui-menu-item" asChild>
               <Link href="/notifications"><Bell size={16} aria-hidden="true" /> Notifications{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
             </DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/reminders"><BellRing size={16} aria-hidden="true" /> Reminders &amp; prayer times</Link></DropdownMenu.Item>
             {canSubmit || canOpenStudio ? <>
               <DropdownMenu.Separator className="ui-menu-separator" />
               <DropdownMenu.Group>

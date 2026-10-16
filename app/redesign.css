@@ -174,7 +174,7 @@ html[data-theme="dark"] .discovery-intro h1 em { background-image: linear-gradie
 .site-footer { background: transparent; border-color: var(--glass-border); }
 .footer-brand-column p { color: var(--muted); }
 /* Carry the same design language into existing public catalog and account screens. */
-.explore-intro h1, .subpage-heading h1, .auth-aside h1, .about-lead h1 { font-weight: 750; letter-spacing: -.035em; }
+.explore-intro h1, .subpage-heading h1, .auth-aside h1, .about-lead h1, .route-state h1 { font-weight: 750; letter-spacing: -.035em; }
 .explore-intro h1 em, html[data-theme="dark"] .explore-intro h1 em { color: var(--forest); font-style: normal; }
 .explore-track-card, html[data-theme="dark"] .explore-track-card,
 .explore-side-note, html[data-theme="dark"] .explore-side-note,
@@ -329,7 +329,7 @@ html #main-content :is(.library-collection-nav,.creator-nav,.admin-tabs) { gap: 
 html #main-content :is(.library-collection-nav,.creator-nav,.admin-tabs) a { border-radius: 100px; color: var(--muted); border-color: var(--glass-border); background: var(--glass-bg); }
 html #main-content :is(.library-collection-nav,.creator-nav,.admin-tabs) a[aria-current="page"] { background: #5360a8; border-color: transparent; color: #fff; }
 html #main-content :is(.subpage-heading,.auth-aside,.about-lead,.library-welcome) h1 { font-family: var(--font-sans); font-weight: 750; letter-spacing: -.035em; }
-html #main-content :is(.subpage-heading,.auth-aside,.about-lead,.library-welcome,.auth-card) h1 em { color: var(--forest); font-style: normal; font-weight: 750; }
+html #main-content :is(.subpage-heading,.auth-aside,.about-lead,.library-welcome,.auth-card,.explore-intro) h1 em { color: var(--forest); font-style: normal; font-weight: 750; }
 html #main-content :is(.legal-sections,.about-grid) article { border-color: var(--line); }
 html #main-content .legal-sections article { border: 1px solid var(--glass-border); border-radius: 20px; background: var(--glass-bg); padding: 24px; }
 html #main-content :is(.legal-sections p,.about-grid p,.subpage-lede,.admin-login-copy) { color: var(--muted); }
@@ -372,3 +372,10 @@ html[data-theme="dark"] .discovery-intro h1 em { background-image: linear-gradie
 .glass-listening-card .listening-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--glass-border); }
 .glass-listening-card .listening-card-footer > a { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 12px; font-weight: 650; text-decoration: none; }
 .discovery-recent { padding-top: 8px; }
+
+/* Headings that still carried the old serif-era regular weight. */
+.legal-sections h2 { font-weight: 650; letter-spacing: -.02em; }
+.about-grid h2 { font-weight: 700; letter-spacing: -.028em; }
+.explore-side-note strong { font-weight: 700; letter-spacing: -.02em; }
+.explore-results-heading h2 { font-weight: 750; letter-spacing: -.032em; }
+.glass-listening-card h2 { font-weight: 700; }

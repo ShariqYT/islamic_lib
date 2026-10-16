@@ -19,7 +19,7 @@ import {
  * translations from Tanzil and QuranEnc). Files are read from node_modules and cached for the life
  * of the deployment; next.config.ts traces them into the server bundle.
  */
-const dataDirectory = path.join(process.cwd(), "node_modules", "quran-json", "dist");
+const dataDirectory = path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules", "quran-json", "dist");
 
 export type SurahSummary = {
   id: number;
@@ -44,7 +44,8 @@ type RawChapter = {
 };
 
 async function readJson<T>(...segments: string[]): Promise<T> {
-  return JSON.parse(await readFile(path.join(dataDirectory, ...segments), "utf8")) as T;
+  // The needed files are traced explicitly in next.config.ts; skip the bundler's broad pattern analysis.
+  return JSON.parse(await readFile(path.join(/* turbopackIgnore: true */ dataDirectory, ...segments), "utf8")) as T;
 }
 
 function toSummary(chapter: RawChapter): SurahSummary {

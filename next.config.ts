@@ -5,12 +5,13 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.e2b.app"],
   cacheComponents: true,
   partialPrefetching: true,
-  // The Qur'an pages read their text from the quran-json package at runtime.
+  // The Qur'an pages read their text from the quran-json package at runtime. Keys are picomatch globs,
+  // so the brackets of dynamic segments are escaped to match literally.
   outputFileTracingIncludes: {
     "/quran": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
-    "/quran/[surah]": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
+    "/quran/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
     "/reminders": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
-    "/api/quran/chapters/[surah]": ["./node_modules/quran-json/dist/chapters/**/*.json"],
+    "/api/quran/chapters/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/**/*.json"],
   },
   async headers() {
     return [{
