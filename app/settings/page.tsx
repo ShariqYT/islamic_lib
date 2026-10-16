@@ -3,13 +3,14 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BadgeCheck, KeyRound, Mail, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
+import { BadgeCheck, BellRing, KeyRound, Mail, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import { auth } from "@/auth";
 import { PasswordForm } from "@/app/settings/password-form";
 import { ProfileForm } from "@/app/settings/profile-form";
 import { SessionRevocation } from "@/app/settings/session-revocation";
 import { EmailChangeForm } from "@/app/settings/email-change-form";
 import { AccountDeletion } from "@/app/settings/account-deletion";
+import { EmailPreferences } from "@/app/settings/email-preferences";
 import { initialsFor } from "@/app/ui/initials";
 import type { UserRole } from "@/models/user";
 
@@ -27,6 +28,7 @@ const roleLabels: Record<UserRole, string> = {
 const sections = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "email", label: "Email", icon: Mail },
+  { id: "notifications", label: "Email updates", icon: BellRing },
   { id: "security", label: "Password & sessions", icon: KeyRound },
   { id: "danger", label: "Delete account", icon: TriangleAlert },
 ];
@@ -79,6 +81,16 @@ async function SettingsContent() {
               <span className="ui-badge" data-tone="success"><BadgeCheck size={12} aria-hidden="true" /> Verified</span>
             </div>
             <EmailChangeForm />
+          </div>
+        </section>
+
+        <section id="notifications" className="settings-section" aria-labelledby="notification-settings-heading">
+          <div className="settings-section-intro">
+            <h2 id="notification-settings-heading">Email updates</h2>
+            <p>Optional emails. Review, security and account notices are always sent.</p>
+          </div>
+          <div className="settings-section-body">
+            <EmailPreferences />
           </div>
         </section>
 

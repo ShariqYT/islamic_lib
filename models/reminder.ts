@@ -15,6 +15,8 @@ export interface ReminderRecord {
   timeZone: string;
   note?: string;
   enabled: boolean;
+  /** Next UTC instant to send a background notification (null while switched off). */
+  nextFireAt?: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -29,11 +31,13 @@ const reminderSchema = new Schema<ReminderRecord>(
     timeZone: { type: String, required: true, maxlength: 64, default: "UTC" },
     note: { type: String, trim: true, maxlength: 240 },
     enabled: { type: Boolean, default: true },
+    nextFireAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },
 );
 
 reminderSchema.index({ user: 1, time: 1 });
+reminderSchema.index({ enabled: 1, nextFireAt: 1 });
 
 export const ReminderModel: Model<ReminderRecord> = models.Reminder as Model<ReminderRecord> ??
   model<ReminderRecord>("Reminder", reminderSchema);

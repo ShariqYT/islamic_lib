@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Moon, Radio, Search, ShieldCheck, Sparkles, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
+import { InstallAppButton } from "@/app/ui/install-app";
 
 /** Shown in the desktop bar and as the first tiles of the mobile menu. */
 const primaryLinks = [
@@ -114,6 +115,7 @@ export function SiteNavigation() {
           {/* The header's Admin pill is hidden on phones to keep the bar on one line, so staff reach it here. */}
           {canOpenAdmin ? <Link className="ui-btn ui-btn-secondary" href="/admin" onClick={() => setOpenPathname(null)}><ShieldCheck size={16} aria-hidden="true" /> Admin workspace</Link> : null}
         </div> : null}
+        <div className="mobile-nav-install"><InstallAppButton className="ui-btn ui-btn-ghost ui-btn-sm" /></div>
       </nav>
     </div>
   </div>;

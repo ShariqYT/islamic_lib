@@ -13,6 +13,9 @@ import { formatDuration } from "@/app/catalog/catalog-track-list";
 import { CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { TrackShareButton } from "@/app/tracks/track-share-button";
 import { getPublishedTrackBySlug } from "@/lib/catalog/service";
+import { getTrackCreatorSupport } from "@/lib/creator/service";
+import { SadaqahJar } from "@/app/creators/sadaqah-jar";
+import { SupportCreatorButton } from "@/app/creators/support-dialog";
 import { TrackSoundTags } from "@/app/catalog/track-sound-tags";
 
 const getTrack = cache((slug: string) => getPublishedTrackBySlug(slug));
@@ -45,6 +48,7 @@ async function TrackContent({ params }: Props) {
 
   const lyrics = track.lyrics;
   const hasSyncedLyrics = Boolean(lyrics && lyrics.lines.length > 0);
+  const creatorSupport = await getTrackCreatorSupport(track.id).catch(() => null);
 
   return (
     <main className="subpage page-width catalog-detail-page collection-page track-detail-page">
@@ -68,6 +72,7 @@ async function TrackContent({ params }: Props) {
         ]}
         actions={<>
           <TrackActions track={track} showLabel />
+          {creatorSupport ? <SupportCreatorButton name={creatorSupport.displayName}><SadaqahJar name={creatorSupport.displayName} support={creatorSupport.support} headingId="track-support-title" /></SupportCreatorButton> : null}
           <TrackShareButton track={{ slug: track.slug, title: track.title, transliteration: track.transliteration ?? "", artist: track.primaryArtist.name, language: track.language, firstLine: track.lyrics?.lines?.[0] ? { text: track.lyrics.lines[0].text, translation: track.lyrics.lines[0].translation } : null }} />
         </>}
       >

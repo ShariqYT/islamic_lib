@@ -22,7 +22,7 @@ export function SiteFooter() {
         </nav>
         <nav className="footer-link-group" aria-label="Community">
           <h2>Community</h2>
-          <Link href="/creators">Creators</Link><Link href="/about">Our purpose</Link><Link href="/upload">Submit a nasheed</Link><Link href="/reminders">Reminders</Link><Link href="/ramadan">Ramadan &amp; Eid</Link><FooterAccountLink />
+          <Link href="/creators">Creators</Link><Link href="/about">Our purpose</Link><Link href="/upload">Submit a nasheed</Link><Link href="/reminders">Reminders</Link><Link href="/ramadan">Ramadan &amp; Eid</Link><Link href="/app">Get the app</Link><FooterAccountLink />
         </nav>
         <nav className="footer-link-group" aria-label="Information">
           <h2>The important stuff</h2>

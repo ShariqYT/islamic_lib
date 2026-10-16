@@ -1,4 +1,5 @@
 import "server-only";
+import type { CreatorSupport } from "@/lib/creator/support";
 import mongoose, { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { listPublishedTracksByRightsHolder } from "@/lib/catalog/service";
@@ -27,7 +28,7 @@ export async function getOwnCreatorOverview(userId: string) {
   const user = id(userId);
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000);
   const [profile, submissionGroups, tracks, [playTotals]] = await Promise.all([
-    CreatorProfileModel.findOne({ user }).select("displayName biography websiteUrl socialLinks status verifiedAt updatedAt").lean(),
+    CreatorProfileModel.findOne({ user }).select("displayName biography websiteUrl socialLinks support status verifiedAt updatedAt").lean(),
     SubmissionModel.aggregate([
       { $match: { uploader: user } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
@@ -52,6 +53,7 @@ export async function getOwnCreatorOverview(userId: string) {
       biography: profile.biography ?? "",
       websiteUrl: profile.websiteUrl ?? "",
       socialLinks: profile.socialLinks ?? [],
+      support: (profile.support ?? null) as CreatorSupport | null,
       status: profile.status,
       verifiedAt: profile.verifiedAt ?? null,
       updatedAt: profile.updatedAt ?? new Date(0),
@@ -156,7 +158,7 @@ export async function saveOwnCreatorProfile(userId: string, input: CreatorProfil
   const savedProfile = { id: null as string | null };
   try {
     await session.withTransaction(async () => {
-      const existing = await CreatorProfileModel.findOne({ user }).select("status displayName biography websiteUrl socialLinks").session(session).lean();
+      const existing = await CreatorProfileModel.findOne({ user }).select("status displayName biography websiteUrl socialLinks support").session(session).lean();
       if (existing?.status === "SUSPENDED") throw new CreatorResourceError(403, "This creator profile is suspended.");
       const returnToReview = verifiedProfileNeedsReview(existing, input);
       const profile = await CreatorProfileModel.findOneAndUpdate(
@@ -167,12 +169,13 @@ export async function saveOwnCreatorProfile(userId: string, input: CreatorProfil
             biography: input.biography,
             websiteUrl: input.websiteUrl,
             socialLinks: input.socialLinks,
+            support: input.support && (input.support.links.length || input.support.upiId) ? input.support : null,
             ...(returnToReview ? { status: "PENDING", verifiedAt: null } : {}),
           },
           $setOnInsert: { user, status: "PENDING", verifiedAt: null },
         },
         { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true, session },
-      ).select("displayName biography websiteUrl socialLinks status verifiedAt updatedAt").lean();
+      ).select("displayName biography websiteUrl socialLinks support status verifiedAt updatedAt").lean();
       if (!profile) throw new CreatorResourceError(409, "The creator profile could not be saved. Retry the request.");
       savedProfile.id = profile._id.toString();
       await AuditLogModel.create([{
@@ -261,6 +264,7 @@ export async function getPublicCreatorById(profileId: string) {
       biography: 1,
       websiteUrl: 1,
       socialLinks: 1,
+      support: 1,
       verifiedAt: 1,
     } },
     { $limit: 1 },
@@ -274,6 +278,7 @@ export async function getPublicCreatorById(profileId: string) {
     biography: (profile.biography ?? "") as string,
     websiteUrl: (profile.websiteUrl ?? "") as string,
     socialLinks: (profile.socialLinks ?? []) as string[],
+    support: (profile.support ?? null) as CreatorSupport | null,
     verifiedAt: (profile.verifiedAt ?? null) as Date | null,
     releases,
   };
@@ -283,7 +288,7 @@ export async function listCreatorProfilesForReview(status: "PENDING" | "VERIFIED
   await connectToDatabase();
   const filter = { status };
   const [items, total] = await Promise.all([
-    CreatorProfileModel.find(filter).select("user displayName biography websiteUrl socialLinks status verifiedAt createdAt updatedAt")
+    CreatorProfileModel.find(filter).select("user displayName biography websiteUrl socialLinks support status verifiedAt createdAt updatedAt")
       .populate({ path: "user", select: "name email role status" })
       .sort({ createdAt: 1, _id: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     CreatorProfileModel.countDocuments(filter),
@@ -297,6 +302,7 @@ export async function listCreatorProfilesForReview(status: "PENDING" | "VERIFIED
       biography: profile.biography ?? "",
       websiteUrl: profile.websiteUrl ?? "",
       socialLinks: profile.socialLinks ?? [],
+      support: (profile.support ?? null) as CreatorSupport | null,
       status: profile.status,
       createdAt: profile.createdAt ?? new Date(0),
       user: user && typeof user === "object" && "_id" in user
@@ -345,4 +351,22 @@ export async function countCreatorProfilesByStatus() {
   const rows = await CreatorProfileModel.aggregate<{ _id: string; count: number }>([{ $group: { _id: "$status", count: { $sum: 1 } } }]);
   const count = (status: string) => Number(rows.find((row) => row._id === status)?.count ?? 0);
   return { PENDING: count("PENDING"), VERIFIED: count("VERIFIED"), SUSPENDED: count("SUSPENDED") };
+}
+
+/** The sadaqah jar of the verified creator who holds the rights to a published track, if they set one up. */
+export async function getTrackCreatorSupport(trackId: string) {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(trackId)) return null;
+  const track = await TrackModel.findOne({ _id: new Types.ObjectId(trackId), status: "PUBLISHED" }).select("rightsDeclaredBy").lean();
+  if (!track?.rightsDeclaredBy) return null;
+  const [profile] = await CreatorProfileModel.aggregate([
+    { $match: { user: track.rightsDeclaredBy, status: "VERIFIED", support: { $ne: null } } },
+    { $lookup: { from: UserModel.collection.name, localField: "user", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $match: { "account.status": "ACTIVE" } },
+    { $project: { _id: 0, id: { $toString: "$_id" }, displayName: 1, support: 1 } },
+    { $limit: 1 },
+  ]);
+  if (!profile?.support || !(profile.support.links?.length || profile.support.upiId)) return null;
+  return { creatorId: profile.id as string, displayName: profile.displayName as string, support: profile.support as CreatorSupport };
 }

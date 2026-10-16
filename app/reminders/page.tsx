@@ -11,6 +11,7 @@ import { ReminderManager } from "@/app/reminders/reminder-manager";
 import { PrayerTimesCard } from "@/app/reminders/prayer-times-card";
 import { DhikrCounter } from "@/app/reminders/dhikr-counter";
 import { QiblaCompass } from "@/app/reminders/qibla-compass";
+import { BackgroundReminders } from "@/app/reminders/background-reminders";
 
 export const metadata = {
   title: "Reminders, verses and prayer times",
@@ -70,8 +71,9 @@ export default function RemindersPage() {
           <section id="your-reminders" className="reminders-section" aria-labelledby="your-reminders-title">
             <div className="reminders-section-head">
               <h2 id="your-reminders-title">Your reminders</h2>
-              <p>They ring while NasheedLibrary is open, and anywhere once you add them to your calendar.</p>
+              <p>They ring while NasheedLibrary is open, in the background once you turn that on, and anywhere once you add them to your calendar.</p>
             </div>
+            <BackgroundReminders />
             <Suspense fallback={<div className="reminder-skeleton" aria-hidden="true" />}>
               <Reminders />
             </Suspense>

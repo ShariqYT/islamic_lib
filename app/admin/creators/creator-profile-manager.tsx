@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, Ban, CircleAlert, Clock3, ExternalLink, Globe2, Info, LoaderCircle, Mic2, RotateCcw, ShieldOff, UserRound } from "lucide-react";
+import { supportProviderDetails, type CreatorSupport } from "@/lib/creator/support";
+import { BadgeCheck, Ban, CircleAlert, Clock3, ExternalLink, Globe2, Info, LoaderCircle, Mic2, RotateCcw, ShieldOff, UserRound, HandHeart } from "lucide-react";
 import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 
 type ReviewStatus = "PENDING" | "VERIFIED" | "SUSPENDED";
-type CreatorEntry = { id: string; displayName: string; biography: string; websiteUrl: string; socialLinks: string[]; status: ReviewStatus; createdAt: string | Date; user: { id: string; name: string; email: string; role: string; status: string } | null };
+type CreatorEntry = { id: string; displayName: string; biography: string; websiteUrl: string; socialLinks: string[]; support?: CreatorSupport | null; status: ReviewStatus; createdAt: string | Date; user: { id: string; name: string; email: string; role: string; status: string } | null };
 type CreatorPage = { items: CreatorEntry[]; page: number; limit: number; total: number; pages: number };
 
 const tabs: Array<{ status: ReviewStatus; label: string; icon: typeof Clock3 }> = [
@@ -119,6 +120,16 @@ export function CreatorProfileManager({ initialPage, initialStatus, initialCount
                   {profile.user ? <span className="ui-badge" data-tone={profile.user.status === "ACTIVE" ? "success" : "danger"}>{profile.user.status === "ACTIVE" ? "Active account" : "Inactive account"}</span> : null}
                 </div>
                 <p className="admin-creator-bio">{profile.biography || "No biography provided."}</p>
+                {profile.support && (profile.support.links.length || profile.support.upiId) ? (
+                  <div className="admin-support-review">
+                    <strong><HandHeart size={13} aria-hidden="true" /> Sadaqah jar — check these go to the creator</strong>
+                    {profile.support.message ? <p>{profile.support.message}</p> : null}
+                    <div className="creator-links-row">
+                      {profile.support.links.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer nofollow">{supportProviderDetails[link.provider]?.label ?? link.provider}: {hostnameOf(link.url)} <ExternalLink size={11} aria-hidden="true" /></a>)}
+                      {profile.support.upiId ? <span className="ui-badge">UPI · {profile.support.upiId}</span> : null}
+                    </div>
+                  </div>
+                ) : null}
                 {profile.websiteUrl || profile.socialLinks.length ? (
                   <div className="admin-creator-links">
                     {profile.websiteUrl ? <a href={profile.websiteUrl} target="_blank" rel="noopener noreferrer"><Globe2 size={13} aria-hidden="true" /> {hostnameOf(profile.websiteUrl)} <ExternalLink size={11} aria-hidden="true" /></a> : null}

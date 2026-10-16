@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { ReminderModel, type ReminderRecord } from "@/models/reminder";
 import { reminderLimit, type ReminderInput, type ReminderUpdate } from "@/lib/validation/reminders";
+import { nextFireTime } from "@/lib/push/zoned-schedule";
 
 export class ReminderLimitError extends Error {
   constructor() {
@@ -54,7 +55,7 @@ export async function createReminder(userId: string, input: ReminderInput): Prom
   if (!user) throw new ReminderLimitError();
   await connectToDatabase();
   if (await ReminderModel.countDocuments({ user }) >= reminderLimit) throw new ReminderLimitError();
-  const record = await ReminderModel.create({ ...input, user });
+  const record = await ReminderModel.create({ ...input, user, nextFireAt: input.enabled === false ? null : nextFireTime(input, new Date()) });
   return toView(record.toObject() as ReminderRecord & { _id: Types.ObjectId });
 }
 
@@ -71,7 +72,11 @@ export async function updateReminder(userId: string, reminderId: string, update:
     else changes.$unset = { note: "" };
   }
   const record = await ReminderModel.findOneAndUpdate({ _id: id, user }, changes, { returnDocument: "after", runValidators: true }).lean();
-  return record ? toView(record as ReminderRecord & { _id: Types.ObjectId }) : null;
+  if (!record) return null;
+  // Any change to the time, days, zone or switch reschedules background delivery.
+  const nextFireAt = record.enabled === false ? null : nextFireTime(record, new Date());
+  await ReminderModel.updateOne({ _id: id, user }, { $set: { nextFireAt } });
+  return toView(record as ReminderRecord & { _id: Types.ObjectId });
 }
 
 export async function deleteReminder(userId: string, reminderId: string): Promise<boolean> {

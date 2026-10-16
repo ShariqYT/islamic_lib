@@ -11,6 +11,7 @@ import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 import { CreatorActions } from "@/app/creators/[id]/creator-actions";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
+import { SadaqahJar } from "@/app/creators/sadaqah-jar";
 
 type Props = { params: Promise<{ id: string }> };
 type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
@@ -76,6 +77,7 @@ async function CreatorContent({ params, searchParams }: PageProps) {
           <p className="creator-note"><Info size={14} aria-hidden="true" /> Verification applies to this profile. Catalog recordings are reviewed separately.</p>
         </div>
       </section>
+      <SadaqahJar name={creator.displayName} support={creator.support} />
       <section className="track-section" aria-labelledby="creator-recordings">
         <header className="track-section-header">
           <div><h2 id="creator-recordings">Approved recordings</h2><p>Currently public in the catalog</p></div>
