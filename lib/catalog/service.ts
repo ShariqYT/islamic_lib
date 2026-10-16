@@ -11,12 +11,15 @@ import { ListeningHistoryModel } from "@/models/listening-history";
 import type { PlayerTrack } from "@/lib/player/types";
 import { escapeRegex, type CatalogSearch } from "@/lib/validation/catalog";
 import { fuzzySearchMatches } from "@/lib/search/normalization";
+import { moodValues, normalizeMoods, type Instrumentation, type Mood } from "@/lib/catalog/sound";
 
 export async function searchPublishedTracks(query: CatalogSearch) {
   await connectToDatabase();
   const trackFilter = {
     status: "PUBLISHED" as const,
     ...(query.language ? { language: query.language } : {}),
+    ...(query.instrumentation ? { instrumentation: query.instrumentation } : {}),
+    ...(query.mood ? { moods: query.mood } : {}),
     ...(query.releaseFrom || query.releaseTo ? {
       releaseDate: {
         ...(query.releaseFrom ? { $gte: new Date(`${query.releaseFrom}T00:00:00.000Z`) } : {}),
@@ -258,7 +261,7 @@ export async function getPublishedAlbumBySlug(slug: string) {
 export async function getPublishedTrackBySlug(slug: string) {
   await connectToDatabase();
   const track = await TrackModel.findOne({ slug, status: "PUBLISHED" })
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed instrumentation moods +artworkObjectKey")
     .lean();
   if (!track) return null;
   const [artist, album, lyrics] = await Promise.all([
@@ -282,6 +285,8 @@ export async function getPublishedTrackBySlug(slug: string) {
     credits: track.credits,
     durationSeconds: track.durationSeconds,
     offlineAllowed: track.offlineAllowed === true,
+    instrumentation: track.instrumentation ?? null,
+    moods: normalizeMoods(track.moods),
     artworkUrl: track.artworkObjectKey ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork` : null,
     releaseDate: track.releaseDate,
     primaryArtist: { name: artist.name, slug: artist.slug },
@@ -514,4 +519,96 @@ export async function countPublishedTracksByLanguage() {
   return rows
     .filter((row) => typeof row._id === "string" && row._id)
     .map((row) => ({ language: row._id as string, count: Number(row.count) || 0 }));
+}
+
+/** The public visibility pipeline shared by the aggregate counters below. */
+function publicTrackPipeline(match: Record<string, unknown> = {}): PipelineStage[] {
+  return [
+    { $match: { status: "PUBLISHED", ...match } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $set: { albumId: "$album" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "albumId", foreignField: "_id", as: "album" } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+  ];
+}
+
+/** Published recordings per mood or occasion, for stations and the Ramadan collection. */
+export async function countPublishedTracksByMood(): Promise<Record<Mood, number>> {
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    ...publicTrackPipeline({ "moods.0": { $exists: true } }),
+    { $unwind: "$moods" },
+    { $group: { _id: "$moods", count: { $sum: 1 } } },
+  ]);
+  const counts = Object.fromEntries(moodValues.map((mood) => [mood, 0])) as Record<Mood, number>;
+  for (const row of rows) if (typeof row._id === "string" && row._id in counts) counts[row._id as Mood] = Number(row.count) || 0;
+  return counts;
+}
+
+/** Published recordings per performance style, for the "Vocals only" filter. */
+export async function countPublishedTracksByInstrumentation(): Promise<Partial<Record<Instrumentation, number>>> {
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    ...publicTrackPipeline({ instrumentation: { $type: "string" } }),
+    { $group: { _id: "$instrumentation", count: { $sum: 1 } } },
+  ]);
+  return Object.fromEntries(rows.filter((row) => typeof row._id === "string").map((row) => [row._id, Number(row.count) || 0]));
+}
+
+/**
+ * What to play when a queue runs out: recordings that share a mood with the last one, then its artist,
+ * then its language, then whatever listeners are enjoying. Already-heard tracks are skipped.
+ */
+export async function listAutoplayTracks(input: { afterTrackId: string; excludeIds?: string[]; limit?: number }): Promise<PlayerTrack[]> {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(input.afterTrackId)) return [];
+  const seed = await TrackModel.findOne({ _id: new Types.ObjectId(input.afterTrackId), status: "PUBLISHED" })
+    .select("primaryArtist language moods instrumentation")
+    .lean();
+  const limit = Math.max(1, Math.min(10, input.limit ?? 5));
+  const exclude = [input.afterTrackId, ...(input.excludeIds ?? [])]
+    .filter((id) => Types.ObjectId.isValid(id))
+    .slice(0, 500)
+    .map((id) => new Types.ObjectId(id));
+  const moods = normalizeMoods(seed?.moods);
+  const project = {
+    _id: 0,
+    id: { $toString: "$_id" },
+    title: 1,
+    slug: 1,
+    language: 1,
+    durationSeconds: 1,
+    offlineAllowed: { $eq: ["$offlineAllowed", true] },
+    artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
+    primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
+  };
+  const rows = await TrackModel.aggregate([
+    ...publicTrackPipeline({ _id: { $nin: exclude } }),
+    { $set: {
+      autoplayScore: {
+        $add: [
+          { $multiply: [{ $size: { $setIntersection: [{ $ifNull: ["$moods", []] }, moods] } }, 4] },
+          { $cond: [{ $eq: ["$primaryArtist", seed?.primaryArtist ?? null] }, 3, 0] },
+          { $cond: [{ $eq: ["$language", seed?.language ?? null] }, 2, 0] },
+          { $cond: [{ $and: [{ $ne: [seed?.instrumentation ?? null, null] }, { $eq: ["$instrumentation", seed?.instrumentation ?? null] }] }, 2, 0] },
+        ],
+      },
+    } },
+    { $sort: { autoplayScore: -1, releaseDate: -1, _id: -1 } },
+    { $limit: 30 },
+    { $project: { ...project, autoplayScore: 1 } },
+  ]);
+  // Equally good matches are shuffled so the same handful does not repeat every time.
+  const ranked = (rows as Array<PlayerTrack & { autoplayScore: number }>)
+    .map((row) => ({ row, tieBreak: Math.random() }))
+    .sort((left, right) => right.row.autoplayScore - left.row.autoplayScore || left.tieBreak - right.tieBreak)
+    .slice(0, limit);
+  return ranked.map(({ row }) => {
+    const { autoplayScore: _score, ...track } = row;
+    void _score;
+    return track;
+  });
 }

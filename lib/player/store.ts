@@ -15,6 +15,8 @@ interface PlayerState {
   repeat: RepeatMode;
   sleepTimerMode: SleepTimerMode;
   sleepTimerEndsAt: number | null;
+  /** Continue with similar recordings when the queue runs out. */
+  autoplay: boolean;
   playing: boolean;
   seekRequest: { trackId: string; seconds: number; requestId: number } | null;
   updatedAt: number;
@@ -38,6 +40,9 @@ interface PlayerState {
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   setSleepTimerMode: (mode: SleepTimerMode) => void;
+  setAutoplay: (autoplay: boolean) => void;
+  /** Appends autoplay picks after the last recording and starts the first of them. */
+  continueWith: (tracks: PlayerTrack[]) => void;
   hydrateSyncedState: (input: {
     queue: PlayerTrack[];
     currentIndex: number;
@@ -66,6 +71,7 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
   repeat: "off",
   sleepTimerMode: "off",
   sleepTimerEndsAt: null,
+  autoplay: true,
   playing: false,
   seekRequest: null,
   updatedAt: 0,
@@ -150,6 +156,14 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
   toggleShuffle: () => set((state) => ({ shuffle: !state.shuffle, updatedAt: touch(state) })),
   cycleRepeat: () => set((state) => ({ repeat: state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off", updatedAt: touch(state) })),
   setSleepTimerMode: (mode) => set({ sleepTimerMode: mode, sleepTimerEndsAt: getSleepTimerDeadline(mode, Date.now()) }),
+  setAutoplay: (autoplay) => set({ autoplay }),
+  continueWith: (tracks) => set((state) => {
+    const known = new Set(state.queue.map((track) => track.id));
+    const fresh = tracks.filter((track) => !known.has(track.id)).slice(0, Math.max(0, 500 - state.queue.length));
+    if (!fresh.length) return state;
+    const queue = [...state.queue, ...fresh];
+    return { queue, currentIndex: state.queue.length, positionSeconds: 0, playing: true, seekRequest: null, updatedAt: touch(state) };
+  }),
   seekToTrack: (track, seconds) => set((state) => {
     const existingIndex = state.queue.findIndex((item) => item.id === track.id);
     if (existingIndex < 0 && state.queue.length >= 500) return state;
@@ -208,6 +222,7 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
     volume: state.volume,
     shuffle: state.shuffle,
     repeat: state.repeat,
+    autoplay: state.autoplay,
     updatedAt: state.updatedAt,
     serverUpdatedAt: state.serverUpdatedAt,
     syncedUserId: state.syncedUserId,

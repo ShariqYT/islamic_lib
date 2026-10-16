@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { defaultTranslation, isTranslationCode, isValidVerse, type QuranTranslationCode } from "@/lib/quran/meta";
+import { isTafsirSlug } from "@/lib/quran/tafsir";
 
 /**
  * Reading preferences, bookmarks and the last-read position live in this browser only. They are
@@ -21,11 +22,17 @@ export type QuranPreferences = {
   /** Arabic text size step, 0 (compact) to 4 (largest). */
   arabicSize: number;
   autoScroll: boolean;
+  /** Word-by-word meanings under each verse. */
+  wordByWord: boolean;
+  /** Memorisation: blur the Arabic until it is tapped. */
+  hideArabic: boolean;
+  /** Preferred commentary (slug from lib/quran/tafsir); empty picks one for the translation language. */
+  tafsir: string;
 };
 export type QuranBookmark = { surah: number; verse: number; addedAt: number };
 export type QuranLastRead = { surah: number; verse: number; at: number };
 
-export const defaultPreferences: QuranPreferences = { translation: defaultTranslation, showTranslation: true, showTransliteration: true, arabicSize: 2, autoScroll: true };
+export const defaultPreferences: QuranPreferences = { translation: defaultTranslation, showTranslation: true, showTransliteration: true, arabicSize: 2, autoScroll: true, wordByWord: false, hideArabic: false, tafsir: "" };
 
 function read(key: string) {
   try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
@@ -63,6 +70,9 @@ export function parsePreferences(snapshot: string): QuranPreferences {
     showTransliteration: typeof value.showTransliteration === "boolean" ? value.showTransliteration : defaultPreferences.showTransliteration,
     arabicSize: Number.isInteger(value.arabicSize) && Number(value.arabicSize) >= 0 && Number(value.arabicSize) <= 4 ? Number(value.arabicSize) : defaultPreferences.arabicSize,
     autoScroll: typeof value.autoScroll === "boolean" ? value.autoScroll : defaultPreferences.autoScroll,
+    wordByWord: typeof value.wordByWord === "boolean" ? value.wordByWord : defaultPreferences.wordByWord,
+    hideArabic: typeof value.hideArabic === "boolean" ? value.hideArabic : defaultPreferences.hideArabic,
+    tafsir: isTafsirSlug(value.tafsir) ? value.tafsir : defaultPreferences.tafsir,
   };
 }
 

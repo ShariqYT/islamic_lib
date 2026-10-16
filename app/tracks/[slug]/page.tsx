@@ -11,8 +11,9 @@ import { SyncedLyrics } from "@/app/tracks/synced-lyrics";
 import { languageTag } from "@/lib/i18n/language";
 import { formatDuration } from "@/app/catalog/catalog-track-list";
 import { CollectionHero, SectionHeader } from "@/app/ui/collection-card";
-import { CopyLinkButton } from "@/app/ui/collection-actions";
+import { TrackShareButton } from "@/app/tracks/track-share-button";
 import { getPublishedTrackBySlug } from "@/lib/catalog/service";
+import { TrackSoundTags } from "@/app/catalog/track-sound-tags";
 
 const getTrack = cache((slug: string) => getPublishedTrackBySlug(slug));
 
@@ -32,7 +33,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "NasheedLibrary",
       title: `${track.title} | NasheedLibrary`,
       description: track.description?.slice(0, 160) || `A published recording by ${track.primaryArtist.name}.`,
-      images: [{ url: "/brand/nasheedlibrary-opengraph.png", width: 1200, height: 630, alt: "NasheedLibrary — a considered home for nasheeds." }],
     },
   };
 }
@@ -68,9 +68,10 @@ async function TrackContent({ params }: Props) {
         ]}
         actions={<>
           <TrackActions track={track} showLabel />
-          <CopyLinkButton label="Copy link" copiedMessage="Track link copied" />
+          <TrackShareButton track={{ slug: track.slug, title: track.title, transliteration: track.transliteration ?? "", artist: track.primaryArtist.name, language: track.language, firstLine: track.lyrics?.lines?.[0] ? { text: track.lyrics.lines[0].text, translation: track.lyrics.lines[0].translation } : null }} />
         </>}
       >
+        <TrackSoundTags instrumentation={track.instrumentation} moods={track.moods} />
         {track.credits ? <p className="track-hero-credits"><strong>Credits</strong> {track.credits}</p> : null}
         <Link className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> Report a rights concern with this recording</Link>
       </CollectionHero>
@@ -89,7 +90,7 @@ async function TrackContent({ params }: Props) {
                 {lyrics.unsyncedTranslation ? <div className="lyrics-column"><h3>Translation</h3><p className="lyrics-text script-text" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p></div> : null}
               </div>
             ) : null}
-            {hasSyncedLyrics ? <SyncedLyrics track={track} lines={lyrics.lines} language={lyrics.language} translationLanguage={lyrics.translationLanguage} /> : null}
+            {hasSyncedLyrics ? <SyncedLyrics track={track} lines={lyrics.lines} language={lyrics.language} translationLanguage={lyrics.translationLanguage} shareable /> : null}
           </div>
         </section>
       ) : null}

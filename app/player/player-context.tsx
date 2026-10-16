@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import type { PlayerTrack, RepeatMode } from "@/lib/player/types";
 import type { SleepTimerMode } from "@/lib/player/sleep-timer";
+import type { RemotePlaybackState } from "@/app/player/use-remote-playback";
 
 export type PlayerPanel = "lyrics" | "queue" | "about";
 
@@ -39,6 +40,9 @@ export type PlayerUi = {
   moveItem: (from: number, to: number) => void;
   playNext: (index: number) => void;
   clearQueue: () => void;
+  autoplay: boolean;
+  setAutoplay: (autoplay: boolean) => void;
+  cast: RemotePlaybackState;
   sheetOpen: boolean;
   openSheet: (panel?: PlayerPanel | null) => void;
   closeSheet: () => void;

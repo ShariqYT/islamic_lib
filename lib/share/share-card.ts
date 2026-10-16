@@ -1,0 +1,177 @@
+/**
+ * Renders a shareable image (1080×1350, the portrait size social apps prefer) in the browser with canvas,
+ * so Arabic, Urdu and every other script are shaped by the browser's own text engine.
+ */
+
+export type ShareCardInput = {
+  kicker: string;
+  /** Text in its original script (a verse or a lyric line). */
+  primary?: { text: string; script: "quran" | "arabic" | "urdu" | "latin" };
+  /** A translation or transliteration shown under the original. */
+  secondary?: string;
+  /** Script of the secondary text, so Urdu translations get Nastaliq and right-to-left layout. */
+  secondaryScript?: "latin" | "arabic" | "urdu";
+  /** Where it is from, e.g. "Al-Baqarah 2:255" or "Dil Ki Dua · Hamza Qureshi". */
+  reference: string;
+  url: string;
+  tone: "quran" | "nasheed";
+};
+
+const WIDTH = 1080;
+const HEIGHT = 1350;
+const fontStacks = {
+  quran: '"Amiri Quran", "Noto Naskh Arabic Variable", "Noto Naskh Arabic", serif',
+  arabic: '"Noto Naskh Arabic Variable", "Noto Naskh Arabic", "Amiri Quran", serif',
+  urdu: '"Noto Nastaliq Urdu Variable", "Noto Nastaliq Urdu", "Noto Naskh Arabic Variable", serif',
+  latin: '"Inter Variable", "Inter", system-ui, sans-serif',
+};
+
+/** Greedy word wrap that respects the canvas's current font and direction. */
+export function wrapText(measure: (text: string) => number, text: string, maxWidth: number, maxLines: number) {
+  const words = text.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (measure(candidate) <= maxWidth || !line) line = candidate;
+    else {
+      lines.push(line);
+      line = word;
+      if (lines.length === maxLines) break;
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  const consumed = lines.join(" ").length;
+  if (consumed < words.join(" ").length && lines.length) {
+    let last = lines[lines.length - 1];
+    while (last.length > 1 && measure(`${last}…`) > maxWidth) last = last.slice(0, -1);
+    lines[lines.length - 1] = `${last.trimEnd()}…`;
+  }
+  return lines;
+}
+
+function fitLines(context: CanvasRenderingContext2D, text: string, family: string, weight: number, sizes: number[], maxWidth: number, maxHeight: number, lineHeight: number) {
+  for (const size of sizes) {
+    context.font = `${weight} ${size}px ${family}`;
+    const lines = wrapText((value) => context.measureText(value).width, text, maxWidth, Math.max(1, Math.floor(maxHeight / (size * lineHeight))));
+    const fits = lines.length * size * lineHeight <= maxHeight && !lines.at(-1)?.endsWith("…");
+    if (fits || size === sizes.at(-1)) return { size, lines };
+  }
+  return { size: sizes.at(-1) ?? 32, lines: [text] };
+}
+
+async function ensureFonts(input: ShareCardInput) {
+  if (typeof document === "undefined" || !document.fonts) return;
+  const loads = [document.fonts.load(`700 40px ${fontStacks.latin}`, input.reference), document.fonts.load(`400 40px ${fontStacks.latin}`, input.secondary || "a")];
+  if (input.primary) loads.push(document.fonts.load(`400 60px ${fontStacks[input.primary.script]}`, input.primary.text));
+  await Promise.allSettled(loads);
+}
+
+export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
+  await ensureFonts(input);
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Images can't be created in this browser.");
+  const accent = input.tone === "quran" ? "#e2bf74" : "#9fd8cf";
+
+  // Background: deep indigo with soft light, matching the site's night palette.
+  const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  background.addColorStop(0, "#121731");
+  background.addColorStop(1, "#262f63");
+  context.fillStyle = background;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  const glow = context.createRadialGradient(WIDTH * 0.85, HEIGHT * 0.1, 0, WIDTH * 0.85, HEIGHT * 0.1, WIDTH * 0.8);
+  glow.addColorStop(0, `${accent}55`);
+  glow.addColorStop(1, `${accent}00`);
+  context.fillStyle = glow;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  const lowGlow = context.createRadialGradient(WIDTH * 0.1, HEIGHT * 0.95, 0, WIDTH * 0.1, HEIGHT * 0.95, WIDTH * 0.7);
+  lowGlow.addColorStop(0, "rgba(124, 140, 224, 0.35)");
+  lowGlow.addColorStop(1, "rgba(124, 140, 224, 0)");
+  context.fillStyle = lowGlow;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+
+  // Frame and arch, echoing the brand mark.
+  context.strokeStyle = `${accent}66`;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.roundRect(48, 48, WIDTH - 96, HEIGHT - 96, 48);
+  context.stroke();
+  context.strokeStyle = `${accent}22`;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(WIDTH / 2, 470, 360, Math.PI, 0);
+  context.lineTo(WIDTH / 2 + 360, 1100);
+  context.moveTo(WIDTH / 2 - 360, 470);
+  context.lineTo(WIDTH / 2 - 360, 1100);
+  context.stroke();
+
+  context.textAlign = "center";
+  context.textBaseline = "alphabetic";
+  context.direction = "ltr";
+  context.fillStyle = accent;
+  context.font = `800 26px ${fontStacks.latin}`;
+  const spaced = context as CanvasRenderingContext2D & { letterSpacing?: string };
+  spaced.letterSpacing = "6px";
+  context.fillText(input.kicker.toUpperCase(), WIDTH / 2, 170);
+  spaced.letterSpacing = "0px";
+
+  let y = 260;
+  const contentWidth = WIDTH - 220;
+  if (input.primary) {
+    const rtl = input.primary.script !== "latin";
+    context.direction = rtl ? "rtl" : "ltr";
+    const lineHeight = input.primary.script === "urdu" ? 2.05 : input.primary.script === "latin" ? 1.25 : 1.85;
+    const { size, lines } = fitLines(context, input.primary.text, fontStacks[input.primary.script], input.primary.script === "latin" ? 750 : 400, [76, 68, 60, 54, 48, 42, 38], contentWidth, input.secondary ? 470 : 640, lineHeight);
+    context.fillStyle = "#ffffff";
+    for (const line of lines) {
+      y += size * lineHeight;
+      context.fillText(line, WIDTH / 2, y - size * (lineHeight - 1) / 2);
+    }
+    context.direction = "ltr";
+    y += 40;
+  }
+  if (input.secondary) {
+    const script = input.secondaryScript ?? "latin";
+    const rtl = script !== "latin";
+    const lineHeight = script === "urdu" ? 2 : 1.45;
+    context.direction = rtl ? "rtl" : "ltr";
+    const { size, lines } = fitLines(context, rtl ? input.secondary : `“${input.secondary}”`, `${fontStacks[script]}, ${fontStacks.latin}`, 500, input.primary ? [40, 36, 32, 29, 26] : [60, 54, 48, 42, 38, 34], contentWidth, Math.max(160, 1060 - y), lineHeight);
+    context.fillStyle = "rgba(255, 255, 255, 0.86)";
+    for (const line of lines) {
+      y += size * lineHeight;
+      context.fillText(line, WIDTH / 2, y);
+    }
+    context.direction = "ltr";
+  }
+
+  // Reference with a short accent rule.
+  context.fillStyle = accent;
+  context.fillRect(WIDTH / 2 - 40, 1110, 80, 4);
+  context.font = `700 34px ${fontStacks.latin}`;
+  context.fillStyle = "#ffffff";
+  const reference = wrapText((value) => context.measureText(value).width, input.reference, contentWidth, 1)[0] ?? input.reference;
+  context.fillText(reference, WIDTH / 2, 1170);
+
+  // Brand footer.
+  context.font = `800 30px ${fontStacks.latin}`;
+  context.fillStyle = "#ffffff";
+  const brand = "Nasheed";
+  const brandWidth = context.measureText(brand).width;
+  context.font = `400 30px ${fontStacks.latin}`;
+  const libraryWidth = context.measureText("Library").width;
+  const startX = WIDTH / 2 - (brandWidth + libraryWidth) / 2;
+  context.textAlign = "left";
+  context.font = `800 30px ${fontStacks.latin}`;
+  context.fillText(brand, startX, 1250);
+  context.font = `400 30px ${fontStacks.latin}`;
+  context.fillText("Library", startX + brandWidth, 1250);
+  context.textAlign = "center";
+  context.font = `500 20px ${fontStacks.latin}`;
+  context.fillStyle = "rgba(255, 255, 255, 0.55)";
+  context.fillText(input.url.replace(/^https?:\/\//, ""), WIDTH / 2, 1286);
+
+  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The image could not be created.")), "image/png"));
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { BellRing, BookOpenText, Compass, HandHeart, Sparkles } from "lucide-react";
+import { BellRing, BookOpenText, Compass, HandHeart, Moon, Navigation, Sparkles } from "lucide-react";
 import { auth } from "@/auth";
 import { getDailySelections } from "@/lib/quran/data";
 import { listReminders, type ReminderView } from "@/lib/reminders/service";
@@ -10,6 +10,7 @@ import { DailyVerseCard } from "@/app/quran/daily-verse-card";
 import { ReminderManager } from "@/app/reminders/reminder-manager";
 import { PrayerTimesCard } from "@/app/reminders/prayer-times-card";
 import { DhikrCounter } from "@/app/reminders/dhikr-counter";
+import { QiblaCompass } from "@/app/reminders/qibla-compass";
 
 export const metadata = {
   title: "Reminders, verses and prayer times",
@@ -36,6 +37,7 @@ const sections = [
   { href: "#today", label: "Today", icon: Sparkles },
   { href: "#your-reminders", label: "Your reminders", icon: BellRing },
   { href: "#prayer-times", label: "Prayer times", icon: Compass },
+  { href: "#qibla", label: "Qibla", icon: Navigation },
   { href: "#dhikr", label: "Dhikr", icon: HandHeart },
 ] as const;
 
@@ -48,6 +50,7 @@ export default function RemindersPage() {
         <p className="reminders-lede">A verse and a du&apos;a from the Qur&apos;an each day, prayer times for where you are, a quiet dhikr counter and reminders that nudge you back to what matters.</p>
         <nav className="reminders-jump" aria-label="On this page">
           {sections.map(({ href, label, icon: Icon }) => <a key={href} href={href}><Icon size={14} aria-hidden="true" /> {label}</a>)}
+          <Link href="/ramadan"><Moon size={14} aria-hidden="true" /> Ramadan &amp; Eid</Link>
           <Link href="/quran"><BookOpenText size={14} aria-hidden="true" /> Read the Qur&apos;an</Link>
         </nav>
       </header>
@@ -89,6 +92,13 @@ export default function RemindersPage() {
               <p>Calculated on your device.</p>
             </div>
             <PrayerTimesCard />
+          </section>
+          <section id="qibla" className="reminders-section" aria-labelledby="qibla-title">
+            <div className="reminders-section-head">
+              <h2 id="qibla-title">Qibla</h2>
+              <p>Live on phones with a compass.</p>
+            </div>
+            <QiblaCompass />
           </section>
         </aside>
       </div>

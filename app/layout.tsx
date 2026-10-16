@@ -32,6 +32,7 @@ import "./styles/navigation.css";
 import "./styles/player.css";
 import "./styles/quran.css";
 import "./styles/motion.css";
+import "./styles/features.css";
 import "./styles/typography.css";
 
 export const metadata: Metadata = {

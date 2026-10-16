@@ -1,4 +1,8 @@
 import { PageLoading } from "@/app/ui/page-loading";
+import type { CSSProperties } from "react";
+import { SeasonBanner } from "@/app/ui/season-banner";
+import { StationArt } from "@/app/stations/station-art";
+import { moodDetails, stationMoods } from "@/lib/catalog/sound";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
@@ -39,6 +43,7 @@ export async function HomeDiscovery() {
   return (
     <main className="discovery-home page-width">
       <div className="discovery-topline"><span><span className="eyebrow-dot" /> YOUR SPACE. YOUR PACE.</span><span>Discover something that stays with you.</span></div>
+      <SeasonBanner />
       <section className="discovery-hero" aria-labelledby="home-title">
         <div className="discovery-intro">
           <p className="discovery-eyebrow">✦  TUNE OUT THE NOISE. TUNE INTO YOU.</p>
@@ -94,6 +99,12 @@ export async function HomeDiscovery() {
       )}
 
       {feature && <section className="discovery-spotlight" aria-label="Featured recording"><Link href={`/tracks/${feature.slug}`}><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="discovery-spotlight-art" /></Link><div><p className="discovery-eyebrow">IN THE LISTENING SPOTLIGHT</p><h2><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2><p><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {feature.language} · {formatDuration(feature.durationSeconds)}</p></div><PlayTrackButton track={feature} label="Play spotlight" className="home-feature-play" /></section>}
+      <section className="discovery-stations" aria-labelledby="home-stations-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">MOOD STATIONS</p><h2 id="home-stations-title">Press play on a feeling<span>.</span></h2></div><Link href="/stations">All stations <ArrowRight size={16} /></Link></div>
+        <ul className="discovery-station-row">
+          {stationMoods.map((mood) => <li key={mood}><Link className="discovery-station" href={`/stations/${moodDetails[mood].slug}`} style={{ "--mood-a": moodDetails[mood].colors[0], "--mood-b": moodDetails[mood].colors[1] } as CSSProperties}><StationArt mood={mood} /><span><strong>{moodDetails[mood].title}</strong><small>{moodDetails[mood].description}</small></span></Link></li>)}
+        </ul>
+      </section>
       <section className="discovery-companions" aria-label="Beyond nasheeds">
         <Link className="discovery-companion discovery-companion-quran" href="/quran">
           <span className="discovery-companion-art quran-text" lang="ar" dir="rtl" aria-hidden="true">ٱلْقُرْآن</span>

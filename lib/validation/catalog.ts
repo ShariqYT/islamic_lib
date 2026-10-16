@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { instrumentationValues, moodValues } from "@/lib/catalog/sound";
 
 export const catalogLanguages = [
   "Arabic",
@@ -20,6 +21,8 @@ export const catalogSearchSchema = z.object({
   language: z.enum(catalogLanguages).or(z.literal("")).transform((value) => value || undefined).optional(),
   releaseFrom: z.iso.date().or(z.literal("")).transform((value) => value || undefined).optional(),
   releaseTo: z.iso.date().or(z.literal("")).transform((value) => value || undefined).optional(),
+  instrumentation: z.enum(instrumentationValues).or(z.literal("")).transform((value) => value || undefined).optional(),
+  mood: z.enum(moodValues).or(z.literal("")).transform((value) => value || undefined).optional(),
   sort: z.enum(["recent", "title"]).default("recent"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(24),

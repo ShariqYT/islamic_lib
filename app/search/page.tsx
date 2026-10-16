@@ -9,6 +9,7 @@ import { SearchHistoryControls } from "@/app/search/search-history-controls";
 import { SearchLanding } from "@/app/search/search-landing";
 import { Pagination } from "@/app/ui/pagination";
 import { SelectField } from "@/app/ui/select";
+import { instrumentationDetails, instrumentationValues, moodDetails, moodValues } from "@/lib/catalog/sound";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
@@ -18,12 +19,14 @@ export const metadata = {
 };
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-const filterKeys = ["lyrics", "artist", "album", "language", "releaseFrom", "releaseTo"] as const;
+const filterKeys = ["lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo"] as const;
 const filterLabels: Record<(typeof filterKeys)[number], string> = {
   lyrics: "Lyrics",
   artist: "Artist",
   album: "Album",
   language: "Language",
+  instrumentation: "Sound",
+  mood: "Mood",
   releaseFrom: "Released from",
   releaseTo: "Released through",
 };
@@ -66,7 +69,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
         <details className="search-advanced" open={activeFilters.length > 0 || query.sort !== "recent"}>
           <summary>
             <span className="search-advanced-icon" aria-hidden="true"><SlidersHorizontal size={16} /></span>
-            <span className="search-advanced-copy"><strong>Filters and sorting</strong><small>Lyrics, artist, album, language, release dates</small></span>
+            <span className="search-advanced-copy"><strong>Filters and sorting</strong><small>Lyrics, artist, album, language, sound, mood, release dates</small></span>
             {activeFilters.length ? <span className="ui-badge" data-tone="primary">{activeFilters.length} active</span> : null}
           </summary>
           <div className="search-advanced-grid">
@@ -85,6 +88,14 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
             <div className="ui-field">
               <label className="ui-label" htmlFor="search-language">Language</label>
               <SelectField id="search-language" name="language" defaultValue={query.language ?? ""} options={[{ value: "", label: "All languages" }, ...catalogLanguages.map((language) => ({ value: language, label: language }))]} />
+            </div>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="search-instrumentation">Sound</label>
+              <SelectField id="search-instrumentation" name="instrumentation" defaultValue={query.instrumentation ?? ""} options={[{ value: "", label: "Any sound" }, ...instrumentationValues.map((value) => ({ value, label: instrumentationDetails[value].label }))]} />
+            </div>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="search-mood">Mood or occasion</label>
+              <SelectField id="search-mood" name="mood" defaultValue={query.mood ?? ""} options={[{ value: "", label: "Any mood" }, ...moodValues.map((value) => ({ value, label: moodDetails[value].label }))]} />
             </div>
             <div className="ui-field">
               <label className="ui-label" htmlFor="search-release-from">Released from</label>
@@ -119,7 +130,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
           </header>
           {activeFilters.length ? <div className="search-active-filters" aria-label="Active filters">
             {activeFilters.map((key) => <Link key={key} className="search-filter-chip" href={searchPageHref({ ...query, [key]: undefined }, 1)} aria-label={`Remove ${filterLabels[key]} filter`}>
-              <span>{filterLabels[key]}:</span> {query[key]} <X size={13} aria-hidden="true" />
+              <span>{filterLabels[key]}:</span> {filterValueLabel(key, query[key])} <X size={13} aria-hidden="true" />
             </Link>)}
           </div> : null}
           {result.items.length ? <TrackList label="Search results">
@@ -132,17 +143,23 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
+function filterValueLabel(key: (typeof filterKeys)[number], value: string | undefined) {
+  if (key === "instrumentation" && value && value in instrumentationDetails) return instrumentationDetails[value as keyof typeof instrumentationDetails].label;
+  if (key === "mood" && value && value in moodDetails) return moodDetails[value as keyof typeof moodDetails].label;
+  return value;
+}
+
 /** Query parameters that describe the current search (everything except the page). */
 function searchParamsFor(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">) {
   const params: Record<string, string | undefined> = {};
-  for (const key of ["q", "lyrics", "artist", "album", "language", "releaseFrom", "releaseTo", "sort"] as const) params[key] = query[key];
+  for (const key of ["q", "lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) params[key] = query[key];
   if (query.limit !== 24) params.limit = String(query.limit);
   return params;
 }
 
 function searchPageHref(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">, page: number) {
   const params = new URLSearchParams();
-  for (const key of ["q", "lyrics", "artist", "album", "language", "releaseFrom", "releaseTo", "sort"] as const) {
+  for (const key of ["q", "lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) {
     const value = query[key];
     if (value !== undefined) params.set(key, value);
   }

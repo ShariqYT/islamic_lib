@@ -6,12 +6,14 @@ import { FileDropzone } from "@/app/ui/file-dropzone";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import * as Accordion from "@radix-ui/react-accordion";
-import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, LoaderCircle, PartyPopper, RotateCcw, UploadCloud } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
 import { estimateLyricTimeline } from "@/lib/lyrics/auto-timing";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
 import { UploadProgress, formatBytes, type UploadStage } from "@/app/upload/upload-progress";
+import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import { instrumentationDetails, isInstrumentation, moodDetails, type Mood } from "@/lib/catalog/sound";
 
 type UploadLinks = { uploadUrl: string; artworkUploadUrl?: string };
 type UploadStart = UploadLinks & { submissionId: string };
@@ -39,6 +41,8 @@ export function UploadForm() {
   const [lyricsText, setLyricsText] = useState("");
   const [translation, setTranslation] = useState("");
   const [translationLanguage, setTranslationLanguage] = useState("English");
+  const [instrumentation, setInstrumentation] = useState("");
+  const [moods, setMoods] = useState<Mood[]>([]);
   const [openSections, setOpenSections] = useState<string[]>([]);
   const [manualLineTimes, setManualLineTimes] = useState<Array<number | undefined>>([]);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -54,6 +58,7 @@ export function UploadForm() {
   const locked = pending || Boolean(submissionId);
   const releaseDetailsCount = [albumTitle, description, credits].filter((value) => value.trim()).length;
   const lyricsDetailsCount = [lyricsText, translation].filter((value) => value.trim()).length;
+  const soundDetailsCount = (instrumentation ? 1 : 0) + (moods.length ? 1 : 0);
 
   useEffect(() => {
     return () => {
@@ -185,6 +190,8 @@ export function UploadForm() {
           lyrics: serializeLyricsWithLineTimes(lyricsText, manualLineTimes) || undefined,
           translation: translation.trim() || undefined,
           translationLanguage: translationLanguage || undefined,
+          instrumentation: instrumentation || undefined,
+          moods,
           rightsDeclaration: form.get("rightsDeclaration") === "on",
           offlinePermissionDeclaration: form.get("offlinePermissionDeclaration") === "on",
           audio: { filename: file.name, contentType: file.type, sizeBytes: file.size },
@@ -393,6 +400,30 @@ export function UploadForm() {
                 </div>
               </Accordion.Content>
             </Accordion.Item>
+            <Accordion.Item className="ui-accordion-item" value="sound">
+              <Accordion.Header className="ui-accordion-header">
+                <Accordion.Trigger className="ui-accordion-trigger">
+                  <span className="ui-accordion-icon" aria-hidden="true"><Sparkles size={18} /></span>
+                  <span className="ui-accordion-copy"><strong>Sound &amp; mood</strong><small>Vocals only or with instruments, and the stations it belongs in</small></span>
+                  <span className="ui-accordion-meta" data-filled={soundDetailsCount > 0 ? "true" : undefined}>{soundDetailsCount ? `${soundDetailsCount} of 2 added` : "Optional"}</span>
+                  <ChevronDown className="ui-accordion-chevron" size={18} aria-hidden="true" />
+                </Accordion.Trigger>
+              </Accordion.Header>
+              <Accordion.Content className="ui-accordion-content">
+                <div className="ui-accordion-body">
+                  <div className="ui-field upload-field-narrow">
+                    <label className="ui-label" id="upload-instrumentation-label">Performance <small>Optional</small></label>
+                    <InstrumentationSelect labelledBy="upload-instrumentation-label" value={instrumentation} onChange={setInstrumentation} disabled={locked} />
+                    <p className="ui-hint">Many listeners look for voice-only nasheeds — this powers the “Vocals only” filter.</p>
+                  </div>
+                  <div className="ui-field">
+                    <span className="ui-label" id="upload-moods-label">Mood &amp; occasion <small>Up to 4</small></span>
+                    <MoodPicker labelledBy="upload-moods-label" value={moods} onChange={setMoods} disabled={locked} />
+                    <p className="ui-hint">Moods place the recording in stations like Calm or Sleep; Ramadan and Eid add it to those collections. Reviewers can adjust them.</p>
+                  </div>
+                </div>
+              </Accordion.Content>
+            </Accordion.Item>
           </Accordion.Root>
         </div>
       </fieldset>
@@ -438,6 +469,7 @@ export function UploadForm() {
           <div><dt>Artwork</dt><dd>{artworkFile ? `${artworkFile.name} (${formatBytes(artworkFile.size)})` : "No artwork — optional"}</dd></div>
           <div><dt>Lyrics</dt><dd>{lyricsText.trim() ? `${parseLyricEditorLines(lyricsText).length} lines included` : "No lyrics — optional"}</dd></div>
           <div><dt>Translation</dt><dd>{translation.trim() ? `${translationLanguage} translation included` : "No translation — optional"}</dd></div>
+          <div><dt>Sound &amp; mood</dt><dd>{[isInstrumentation(instrumentation) ? instrumentationDetails[instrumentation].label : "", moods.map((mood) => moodDetails[mood].label).join(", ")].filter(Boolean).join(" · ") || "Not specified — optional"}</dd></div>
         </dl>
         <label className="ui-checkbox upload-rights">
           <input name="rightsDeclaration" type="checkbox" required disabled={locked} />

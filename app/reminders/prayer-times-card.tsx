@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Bell, BellOff, Compass, LoaderCircle, LocateFixed, MapPin, RotateCcw } from "lucide-react";
+import { Bell, BellOff, MapPin, RotateCcw } from "lucide-react";
 import {
-  alertablePrayers, computePrayerTimes, nextPrayer, prayerLabels, prayerMethods, prayerNames, prayerPlaces, qiblaDirection,
+  alertablePrayers, computePrayerTimes, nextPrayer, prayerLabels, prayerMethods, prayerNames, qiblaDirection,
   type AsrMadhab, type PrayerMethodId, type PrayerName,
 } from "@/lib/prayer/times";
 import { describeCountdown } from "@/lib/reminders/schedule";
@@ -12,56 +11,16 @@ import { useHydrated } from "@/app/ui/use-hydrated";
 import { useNow } from "@/app/ui/use-now";
 import { showToast } from "@/app/ui/toast-viewport";
 import { alertOffsets, usePrayerSettings, type PrayerSettings } from "@/app/reminders/prayer-settings";
+import { PrayerLocationSetup } from "@/app/reminders/prayer-location";
 import { requestAlertPermission, useAlertPermission } from "@/app/reminders/reminder-alerts";
-
-/** A sensible calculation method for the browser's time zone, used after "Use my location". */
-function methodForTimeZone(timeZone: string): { method: PrayerMethodId; madhab: AsrMadhab } {
-  if (/^Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Kathmandu|Colombo|Kabul)$/.test(timeZone)) return { method: "Karachi", madhab: "hanafi" };
-  if (/^Asia\/(Riyadh|Aden|Bahrain)$/.test(timeZone)) return { method: "UmmAlQura", madhab: "shafi" };
-  if (timeZone === "Asia/Dubai" || timeZone === "Asia/Muscat") return { method: "Dubai", madhab: "shafi" };
-  if (timeZone === "Asia/Qatar") return { method: "Qatar", madhab: "shafi" };
-  if (timeZone === "Asia/Kuwait") return { method: "Kuwait", madhab: "shafi" };
-  if (timeZone === "Europe/Istanbul") return { method: "Turkey", madhab: "hanafi" };
-  if (timeZone === "Africa/Cairo") return { method: "Egyptian", madhab: "shafi" };
-  if (timeZone === "Asia/Tehran") return { method: "Tehran", madhab: "shafi" };
-  if (/^Asia\/(Kuala_Lumpur|Jakarta|Singapore|Makassar|Jayapura|Brunei|Pontianak)$/.test(timeZone)) return { method: "Singapore", madhab: "shafi" };
-  if (timeZone.startsWith("America/")) return { method: "NorthAmerica", madhab: "shafi" };
-  if (timeZone === "Europe/London" || timeZone === "Europe/Dublin") return { method: "MoonsightingCommittee", madhab: "shafi" };
-  return { method: "MuslimWorldLeague", madhab: "shafi" };
-}
 
 const compassPoints = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
 export function PrayerTimesCard() {
   const hydrated = useHydrated();
   const now = useNow(0);
-  const { settings, save, update, clear } = usePrayerSettings();
+  const { settings, update, clear } = usePrayerSettings();
   const permission = useAlertPermission();
-  const [locating, setLocating] = useState(false);
-
-  function useMyLocation() {
-    if (!("geolocation" in navigator)) {
-      showToast("Location isn't available in this browser", "error", { description: "Choose a city instead." });
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition((position) => {
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      // Three decimals (about 100 m) is plenty for prayer times and keeps the stored location coarse.
-      const round = (value: number) => Math.round(value * 1000) / 1000;
-      save({ place: { label: "Your location", latitude: round(position.coords.latitude), longitude: round(position.coords.longitude), timeZone, source: "device" }, ...methodForTimeZone(timeZone), alerts: settings?.alerts ?? {}, alertOffset: settings?.alertOffset ?? 0 });
-      setLocating(false);
-    }, (error) => {
-      setLocating(false);
-      showToast(error.code === error.PERMISSION_DENIED ? "Location permission was declined" : "Couldn't find your location", "error", { description: "Choose the nearest city instead." });
-    }, { enableHighAccuracy: false, timeout: 15_000, maximumAge: 6 * 60 * 60_000 });
-  }
-
-  function choosePlace(id: string) {
-    const place = prayerPlaces.find((item) => item.id === id);
-    if (!place) return;
-    save({ place: { label: place.label, latitude: place.latitude, longitude: place.longitude, timeZone: place.timeZone, source: "preset", id: place.id }, method: place.method, madhab: place.madhab, alerts: settings?.alerts ?? {}, alertOffset: settings?.alertOffset ?? 0 });
-  }
 
   async function toggleAlert(name: (typeof alertablePrayers)[number], current: PrayerSettings) {
     const enabled = !current.alerts[name];
@@ -76,18 +35,7 @@ export function PrayerTimesCard() {
   if (!hydrated) return <div className="prayer-card prayer-card-skeleton" aria-hidden="true" />;
 
   if (!settings) {
-    return (
-      <div className="prayer-card prayer-setup">
-        <span className="prayer-setup-icon" aria-hidden="true"><Compass size={22} /></span>
-        <h3>See today&apos;s prayer times</h3>
-        <p>Times are worked out on this device from your location — it never leaves your browser.</p>
-        <button className="ui-btn" type="button" onClick={useMyLocation} disabled={locating}>
-          {locating ? <LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> : <LocateFixed size={16} aria-hidden="true" />} Use my location
-        </button>
-        <div className="prayer-setup-or"><span>or choose a city</span></div>
-        <SelectField id="prayer-city" aria-label="Choose a city" placeholder="Choose a city" value="" onValueChange={choosePlace} options={[{ value: "", label: "Choose a city", disabled: true }, ...prayerPlaces.map((place) => ({ value: place.id, label: place.label }))]} />
-      </div>
-    );
+    return <PrayerLocationSetup id="prayer-city" title="See today's prayer times" description="Times are worked out on this device from your location — it never leaves your browser." />;
   }
 
   const location = { latitude: settings.place.latitude, longitude: settings.place.longitude, method: settings.method, madhab: settings.madhab };

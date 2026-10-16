@@ -8,6 +8,7 @@ import { DailyVerseCard } from "@/app/quran/daily-verse-card";
 import { QuranShortcuts } from "@/app/quran/quran-shortcuts";
 import { SurahBrowser } from "@/app/quran/surah-browser";
 import { QuranAttribution } from "@/app/quran/quran-attribution";
+import { KhatamPlanner } from "@/app/quran/khatam-planner";
 
 export const metadata = {
   title: "The Noble Qur'an",
@@ -29,7 +30,7 @@ export default async function QuranPage() {
         <div className="quran-hero-copy">
           <p className="quran-kicker"><BookOpenText size={14} aria-hidden="true" /> Read · Listen · Reflect</p>
           <h1 id="quran-title">The Noble <em>Qur&apos;an.</em></h1>
-          <p className="quran-hero-lede">Every surah in the original Arabic, with transliteration, translations in {quranTranslationLanguages.length} languages and verse-by-verse recitation.</p>
+          <p className="quran-hero-lede">Every surah in the original Arabic, with transliteration, translations in {quranTranslationLanguages.length} languages, word-by-word meanings, tafsir, verse-by-verse recitation and a memorisation mode.</p>
           <div className="quran-hero-actions">
             <Link className="ui-btn ui-btn-lg" href="/quran/1">Begin with Al-Fatihah <ArrowRight size={16} aria-hidden="true" /></Link>
             <Link className="ui-btn ui-btn-lg ui-btn-secondary" href="/reminders"><BellRing size={16} aria-hidden="true" /> Daily reminders</Link>
@@ -53,6 +54,7 @@ export default async function QuranPage() {
       </Suspense>
 
       <QuranShortcuts surahs={surahs.map(({ id, transliteration, translation }) => ({ id, transliteration, translation }))} />
+      <KhatamPlanner surahNames={Object.fromEntries(surahs.map(({ id, transliteration }) => [id, transliteration]))} />
       <SurahBrowser surahs={surahs} />
       <QuranAttribution />
     </main>

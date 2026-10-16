@@ -11,6 +11,11 @@ export function QuranAttribution() {
         Recitation by Mishary Rashid Alafasy via the <a href="https://alquran.cloud/cdn" target="_blank" rel="noopener noreferrer">Islamic Network CDN</a>.
       </p>
       <p>Translations: {quranTranslationLanguages.map((language) => `${language.label} — ${language.translator}`).join(" · ")}.</p>
+      <p>
+        Word-by-word meanings: <a href="https://quran.com" target="_blank" rel="noopener noreferrer">Quran.com</a> word data.
+        Tafsir: the open <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noopener noreferrer">Tafsir API</a> (texts from Quran.com, QUL and altafsir.com).
+        Page and juz divisions: <a href="https://github.com/quran-center/quran-meta" target="_blank" rel="noopener noreferrer">quran-meta</a>.
+      </p>
     </aside>
   );
 }

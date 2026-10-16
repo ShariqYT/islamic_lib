@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { PlayerTrack } from "@/lib/player/types";
+import { showToast } from "@/app/ui/toast-viewport";
+import { useRemotePlayback } from "@/app/player/use-remote-playback";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { usePlayerStore } from "@/lib/player/store";
@@ -42,6 +45,10 @@ export function PlayerShell() {
   const removeFromQueue = usePlayerStore((state) => state.removeFromQueue);
   const moveQueueItem = usePlayerStore((state) => state.moveQueueItem);
   const clearQueue = usePlayerStore((state) => state.clearQueue);
+  const autoplay = usePlayerStore((state) => state.autoplay);
+  const setAutoplay = usePlayerStore((state) => state.setAutoplay);
+  const continueWith = usePlayerStore((state) => state.continueWith);
+  const cast = useRemotePlayback(audioRef);
   const seekRequest = usePlayerStore((state) => state.seekRequest);
   const consumeSeekRequest = usePlayerStore((state) => state.consumeSeekRequest);
   const updatedAt = usePlayerStore((state) => state.updatedAt);
@@ -471,7 +478,28 @@ export function PlayerShell() {
     const previousIndex = usePlayerStore.getState().currentIndex;
     nextTrack();
     const nextState = usePlayerStore.getState();
-    if (nextState.currentIndex === previousIndex && !nextState.playing) setError("Queue finished.");
+    if (nextState.currentIndex === previousIndex && !nextState.playing) {
+      if (nextState.autoplay && current) void continueWithSimilar(current.id, nextState.queue.map((track) => track.id));
+      else setError("Queue finished.");
+    }
+  }
+
+  /** Autoplay: when the queue runs out, keep going with recordings like the last one. */
+  async function continueWithSimilar(afterId: string, heardIds: string[]) {
+    try {
+      const params = new URLSearchParams({ after: afterId, limit: "5", exclude: heardIds.slice(-200).join(",") });
+      const response = await fetch(`/api/catalog/autoplay?${params.toString()}`, { cache: "no-store" });
+      const result: { items?: PlayerTrack[] } = await response.json().catch(() => ({}));
+      const items = response.ok ? result.items ?? [] : [];
+      if (!items.length) {
+        setError("Queue finished.");
+        return;
+      }
+      continueWith(items);
+      showToast("Autoplay is on", "info", { description: `Continuing with ${items[0].title} and ${items.length - 1 === 1 ? "1 more" : `${items.length - 1} more`} like it.` });
+    } catch {
+      setError("Queue finished.");
+    }
   }
 
   const seek = useCallback((value: number) => {
@@ -513,6 +541,9 @@ export function PlayerShell() {
     moveItem: moveQueueItem,
     playNext: moveToPlayNext,
     clearQueue,
+    autoplay,
+    setAutoplay,
+    cast,
     sheetOpen,
     openSheet,
     closeSheet,
@@ -525,6 +556,7 @@ export function PlayerShell() {
     <audio
       ref={audioRef}
       preload="metadata"
+      x-webkit-airplay="allow"
       onPlay={() => { if (currentId) recordHistory(currentId); }}
       onLoadedMetadata={(event) => {
         const audio = event.currentTarget;

@@ -2,9 +2,10 @@ import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowRight, AudioLines, Search } from "lucide-react";
+import { ArrowRight, AudioLines, Mic2, Radio, Search } from "lucide-react";
 import { DatabaseConfigurationError } from "@/lib/config/env";
-import { countPublishedTracksByLanguage, searchPublishedTracks } from "@/lib/catalog/service";
+import { countPublishedTracksByInstrumentation, countPublishedTracksByLanguage, searchPublishedTracks } from "@/lib/catalog/service";
+import { instrumentationDetails, instrumentationFromParam, instrumentationValues, type Instrumentation } from "@/lib/catalog/sound";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { Pagination } from "@/app/ui/pagination";
@@ -16,7 +17,7 @@ export const metadata = {
   alternates: { canonical: "/explore" },
 };
 
-type Props = { searchParams: Promise<{ page?: string | string[]; language?: string | string[] }> };
+type Props = { searchParams: Promise<{ page?: string | string[]; language?: string | string[]; sound?: string | string[] }> };
 const perPage = 24;
 type CatalogLanguage = (typeof catalogLanguages)[number];
 const isCatalogLanguage = (value?: string): value is CatalogLanguage => catalogLanguages.some((language) => language === value);
@@ -27,19 +28,28 @@ async function ExploreContent({ searchParams }: Props) {
   const page = parsePageParam(params.page);
   const rawLanguage = Array.isArray(params.language) ? params.language[0] : params.language;
   const language = isCatalogLanguage(rawLanguage) ? rawLanguage : undefined;
+  const instrumentation = instrumentationFromParam(Array.isArray(params.sound) ? params.sound[0] : params.sound);
+  const sound = instrumentation ? instrumentationDetails[instrumentation].param : undefined;
+  let soundCounts: Partial<Record<Instrumentation, number>> = {};
   let pageData: Awaited<ReturnType<typeof searchPublishedTracks>> = { items: [], page, limit: perPage, total: 0, pages: 0 };
   let languageCounts: Awaited<ReturnType<typeof countPublishedTracksByLanguage>> = [];
   let unavailable = false;
   let unconfigured = false;
   try {
-    [pageData, languageCounts] = await Promise.all([
-      searchPublishedTracks({ sort: "recent", page, limit: perPage, language }),
+    [pageData, languageCounts, soundCounts] = await Promise.all([
+      searchPublishedTracks({ sort: "recent", page, limit: perPage, language, instrumentation }),
       countPublishedTracksByLanguage().catch(() => []),
+      countPublishedTracksByInstrumentation().catch(() => ({})),
     ]);
   } catch (error) {
     unavailable = !(error instanceof DatabaseConfigurationError);
     unconfigured = error instanceof DatabaseConfigurationError;
   }
+
+  const soundOptions = instrumentationValues.filter((value) => (soundCounts[value] ?? 0) > 0 || value === instrumentation);
+  const heading = instrumentation
+    ? `${language ? `${language} · ` : ""}${instrumentationDetails[instrumentation].heading}`
+    : language ? `${language} recordings` : "A good place to begin";
 
   return <main className="explore-page page-width">
     <section className="explore-intro" aria-labelledby="explore-title">
@@ -50,25 +60,30 @@ async function ExploreContent({ searchParams }: Props) {
       <aside className="explore-side-note"><span className="explore-note-icon"><AudioLines size={21} aria-hidden="true" /></span><strong>Listen with care.</strong><span>Every public recording has been reviewed before joining the collection.</span><Link href="/about">How our review works <ArrowRight size={14} aria-hidden="true" /></Link></aside>
     </section>
     <nav className="explore-filter-pills" aria-label="Explore collections">
-      <Link className="is-active" href="/explore" aria-current="page">All music</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link><Link href="/playlists">Playlists</Link><Link href="/creators">Creators</Link>
+      <Link className="is-active" href="/explore" aria-current="page">All music</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link><Link href="/stations"><Radio size={13} aria-hidden="true" /> Stations</Link><Link href="/playlists">Playlists</Link><Link href="/creators">Creators</Link>
     </nav>
     <section className="explore-results" aria-labelledby="explore-results-title">
-      <header className="explore-results-heading"><div><p className="section-kicker"><span>THE PUBLIC CATALOG</span><span className="kicker-line" /> READY WHEN YOU ARE</p><h2 id="explore-results-title">{language ? `${language} recordings` : "A good place to begin"}</h2></div><span className="explore-result-total">{pageData.total ? `${pageData.total.toLocaleString("en")} ${pageData.total === 1 ? "recording" : "recordings"}` : "A growing collection"}</span></header>
+      <header className="explore-results-heading"><div><p className="section-kicker"><span>THE PUBLIC CATALOG</span><span className="kicker-line" /> READY WHEN YOU ARE</p><h2 id="explore-results-title">{heading}</h2></div><span className="explore-result-total">{pageData.total ? `${pageData.total.toLocaleString("en")} ${pageData.total === 1 ? "recording" : "recordings"}` : "A growing collection"}</span></header>
       {languageCounts.length > 1 ? <nav className="explore-language-filter" aria-label="Filter by language">
-        <Link className="ui-chip" href="/explore#explore-results-title" aria-current={!language ? "page" : undefined}>All languages</Link>
-        {languageCounts.map((entry) => <Link key={entry.language} className="ui-chip" href={`/explore?language=${encodeURIComponent(entry.language)}#explore-results-title`} aria-current={language === entry.language ? "page" : undefined}>{entry.language}<span className="explore-language-count">{entry.count.toLocaleString("en")}</span></Link>)}
+        <Link className="ui-chip" href={exploreHref({ sound })} aria-current={!language ? "page" : undefined}>All languages</Link>
+        {languageCounts.map((entry) => <Link key={entry.language} className="ui-chip" href={exploreHref({ language: entry.language, sound })} aria-current={language === entry.language ? "page" : undefined}>{entry.language}<span className="explore-language-count">{entry.count.toLocaleString("en")}</span></Link>)}
+      </nav> : null}
+      {soundOptions.length ? <nav className="explore-language-filter explore-sound-filter" aria-label="Filter by sound">
+        <span className="explore-filter-label"><Mic2 size={14} aria-hidden="true" /> Sound</span>
+        <Link className="ui-chip" href={exploreHref({ language })} aria-current={!instrumentation ? "page" : undefined}>Any sound</Link>
+        {soundOptions.map((value) => <Link key={value} className="ui-chip" data-sound={value} href={exploreHref({ language, sound: instrumentationDetails[value].param })} aria-current={instrumentation === value ? "page" : undefined}>{instrumentationDetails[value].label}<span className="explore-language-count">{(soundCounts[value] ?? 0).toLocaleString("en")}</span></Link>)}
       </nav> : null}
       {pageData.items.length ? <>
-        <TrackList label={language ? `${language} recordings` : "Published recordings"} layout="grid">
+        <TrackList label={language || instrumentation ? heading : "Published recordings"} layout="grid">
           {pageData.items.map((track, index) => <li key={track.id}><TrackCard track={track} position={(pageData.page - 1) * pageData.limit + index + 1} /></li>)}
         </TrackList>
-        <Pagination href="/explore" page={pageData.page} pages={pageData.pages} label="Explore" params={{ language }} total={pageData.total} noun={["recording", "recordings"]} anchor="explore-results-title" />
+        <Pagination href="/explore" page={pageData.page} pages={pageData.pages} label="Explore" params={{ language, sound }} total={pageData.total} noun={["recording", "recordings"]} anchor="explore-results-title" />
       </> : pageData.total > 0 ? <section className="catalog-empty explore-empty" aria-labelledby="explore-empty-title">
         <span className="explore-empty-icon"><AudioLines size={25} aria-hidden="true" /></span>
         <span className="empty-label">END OF THE LIST</span>
         <h2 id="explore-empty-title">This page is past the last recording.</h2>
         <p>The collection has {pageData.pages.toLocaleString("en")} {pageData.pages === 1 ? "page" : "pages"} right now.</p>
-        <Link className="button button-outline" href={language ? `/explore?language=${encodeURIComponent(language)}` : "/explore"}>Back to the first page <ArrowRight size={15} /></Link>
+        <Link className="button button-outline" href={exploreHref({ language, sound }).replace("#explore-results-title", "")}>Back to the first page <ArrowRight size={15} /></Link>
       </section> : <section className="catalog-empty explore-empty" aria-labelledby="explore-empty-title">
         <span className="explore-empty-icon"><AudioLines size={25} aria-hidden="true" /></span>
         <span className="empty-label">{unavailable ? "A MOMENT, PLEASE" : unconfigured ? "CATALOG IN SETUP" : "A NOTE FROM THE LIBRARY"}</span>
@@ -78,6 +93,14 @@ async function ExploreContent({ searchParams }: Props) {
       </section>}
     </section>
   </main>;
+}
+
+function exploreHref({ language, sound }: { language?: string; sound?: string }) {
+  const params = new URLSearchParams();
+  if (language) params.set("language", language);
+  if (sound) params.set("sound", sound);
+  const query = params.toString();
+  return `/explore${query ? `?${query}` : ""}#explore-results-title`;
 }
 
 function ExploreLoading() {

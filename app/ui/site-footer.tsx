@@ -18,11 +18,11 @@ export function SiteFooter() {
         </div>
         <nav className="footer-link-group" aria-label="Discover">
           <h2>Discover</h2>
-          <Link href="/explore">All music</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link><Link href="/playlists">Public playlists</Link><Link href="/quran">Qur&apos;an</Link>
+          <Link href="/explore">All music</Link><Link href="/trending">Trending</Link><Link href="/new-releases">New releases</Link><Link href="/stations">Mood stations</Link><Link href="/playlists">Public playlists</Link><Link href="/quran">Qur&apos;an</Link>
         </nav>
         <nav className="footer-link-group" aria-label="Community">
           <h2>Community</h2>
-          <Link href="/creators">Creators</Link><Link href="/about">Our purpose</Link><Link href="/upload">Submit a nasheed</Link><Link href="/reminders">Reminders</Link><FooterAccountLink />
+          <Link href="/creators">Creators</Link><Link href="/about">Our purpose</Link><Link href="/upload">Submit a nasheed</Link><Link href="/reminders">Reminders</Link><Link href="/ramadan">Ramadan &amp; Eid</Link><FooterAccountLink />
         </nav>
         <nav className="footer-link-group" aria-label="Information">
           <h2>The important stuff</h2>

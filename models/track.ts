@@ -1,5 +1,6 @@
 import { model, models, Schema, type Model, type Types } from "mongoose";
 import { catalogLanguages } from "@/lib/validation/catalog";
+import { instrumentationValues, moodValues, type Instrumentation, type Mood } from "@/lib/catalog/sound";
 
 export type TrackStatus = "DRAFT" | "PUBLISHED" | "HIDDEN" | "TAKEN_DOWN";
 
@@ -21,6 +22,8 @@ export interface TrackRecord {
   rightsDeclaredBy: Types.ObjectId;
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
+  instrumentation?: Instrumentation | null;
+  moods: Mood[];
 }
 
 const trackSchema = new Schema<TrackRecord>(
@@ -42,6 +45,8 @@ const trackSchema = new Schema<TrackRecord>(
     rightsDeclaredBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
     rightsDeclaration: { type: Boolean, required: true, validate: (value: boolean) => value === true },
     offlineAllowed: { type: Boolean, default: false, required: true },
+    instrumentation: { type: String, enum: [...instrumentationValues, null], default: null },
+    moods: { type: [{ type: String, enum: moodValues }], default: [] },
   },
   { timestamps: true, versionKey: false },
 );
@@ -50,6 +55,8 @@ trackSchema.index({ slug: 1 }, { unique: true });
 trackSchema.index({ status: 1, releaseDate: -1, _id: -1 });
 trackSchema.index({ primaryArtist: 1, status: 1, releaseDate: -1 });
 trackSchema.index({ album: 1, status: 1 });
+trackSchema.index({ moods: 1, status: 1, releaseDate: -1 });
+trackSchema.index({ instrumentation: 1, status: 1 });
 
 export const TrackModel: Model<TrackRecord> = models.Track as Model<TrackRecord> ??
   model<TrackRecord>("Track", trackSchema);

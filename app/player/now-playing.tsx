@@ -9,7 +9,7 @@ import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { UpNext } from "@/app/player/up-next";
 import { formatTime, hueFor, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
-import { LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
+import { CastButton, LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { languageTag } from "@/lib/i18n/language";
 import { dismissToasts } from "@/app/ui/toast-viewport";
 
@@ -227,6 +227,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
           <div className="np-reveal"><TransportControls size="lg" /></div>
           <div className="np-utilities np-reveal">
             <VolumeSlider className="np-volume-wide" />
+            <CastButton />
             <SleepTimerMenu />
           </div>
           {error ? <div className="np-error np-reveal" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={retry}>Try again</button></div> : null}

@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState, type DragEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { gsap } from "gsap";
 import { Flip } from "gsap/Flip";
 import {
-  ArrowDown, ArrowUp, ChevronDown, Compass, Disc3, GripVertical, History, ListEnd, ListMusic, MoreHorizontal, Play, Shuffle, Trash2, X,
+  ArrowDown, ArrowUp, ChevronDown, Compass, Disc3, GripVertical, History, Infinity as InfinityIcon, ListEnd, ListMusic, MoreHorizontal, Play, Radio, Shuffle, Trash2, X,
 } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { confirmAction } from "@/app/ui/confirm-dialog";
@@ -23,8 +23,9 @@ type Row = { track: PlayerTrack; index: number };
  * Reordering animates with GSAP Flip; every action is also reachable from the row menu and keyboard.
  */
 export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
-  const { queue, currentIndex, playing, shuffle, position, playIndex, removeIndex, moveItem, playNext, clearQueue, toggleShuffle } = usePlayerUi();
+  const { queue, currentIndex, playing, shuffle, position, playIndex, removeIndex, moveItem, playNext, clearQueue, toggleShuffle, autoplay, setAutoplay } = usePlayerUi();
   const listRef = useRef<HTMLDivElement>(null);
+  const autoplayLabelId = useId();
   const flipState = useRef<Flip.FlipState | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; after: boolean } | null>(null);
@@ -141,9 +142,19 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
           <div className="np-queue-empty">
             <span aria-hidden="true"><ListMusic size={22} /></span>
             <p>Add recordings with <strong>Play next</strong> or <strong>Add to queue</strong> from any track menu.</p>
-            <Link className="np-chip" href="/explore" onClick={onNavigate}><Compass size={14} aria-hidden="true" /> Find something to add</Link>
+            <div className="np-queue-empty-links">
+              <Link className="np-chip" href="/explore" onClick={onNavigate}><Compass size={14} aria-hidden="true" /> Find something to add</Link>
+              <Link className="np-chip" href="/stations" onClick={onNavigate}><Radio size={14} aria-hidden="true" /> Start a station</Link>
+            </div>
           </div>
         )}
+        <div className="np-autoplay">
+          <span className="np-autoplay-icon" aria-hidden="true"><InfinityIcon size={16} /></span>
+          <span className="np-autoplay-copy" id={autoplayLabelId}><strong>Autoplay</strong><small>{autoplay ? "When the queue ends, similar nasheeds keep playing." : "Playback stops when the queue ends."}</small></span>
+          <button className="ui-switch" type="button" role="switch" aria-checked={autoplay} aria-labelledby={autoplayLabelId} onClick={() => setAutoplay(!autoplay)}>
+            <span className="ui-switch-thumb" />
+          </button>
+        </div>
       </section>
 
       {played.length ? (

@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
 import { AlbumModel } from "@/models/album";
 import { ArtistModel } from "@/models/artist";
@@ -196,7 +197,7 @@ export async function getAdminTrackDetails(id: string) {
   await connectToDatabase();
   const objectId = new Types.ObjectId(id);
   const track = await TrackModel.findById(objectId)
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed +mediaObjectKey +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed instrumentation moods +mediaObjectKey +artworkObjectKey")
     .populate("primaryArtist", "name slug status")
     .populate("album", "title slug status")
     .lean();
@@ -229,6 +230,8 @@ export async function getAdminTrackDetails(id: string) {
       status: track.status,
       rightsDeclaration: track.rightsDeclaration,
       offlineAllowed: track.offlineAllowed,
+      instrumentation: track.instrumentation ?? "",
+      moods: normalizeMoods(track.moods),
       durationSeconds: track.durationSeconds,
       audioUrl,
       artworkUrl,
@@ -317,6 +320,8 @@ export async function updateAdminCatalogEntity(input: {
         if (changes.language !== undefined) set.language = changes.language;
         if (changes.releaseDate !== undefined) set.releaseDate = changes.releaseDate ? new Date(`${changes.releaseDate}T00:00:00.000Z`) : null;
         if (changes.offlineAllowed !== undefined) set.offlineAllowed = changes.offlineAllowed;
+        if (changes.instrumentation !== undefined) set.instrumentation = changes.instrumentation || null;
+        if (changes.moods !== undefined) set.moods = normalizeMoods(changes.moods);
         const nextArtistId = changes.primaryArtistId ? new Types.ObjectId(changes.primaryArtistId) : track.primaryArtist;
         if (changes.primaryArtistId) {
           const artist = await ArtistModel.findOne({ _id: nextArtistId, status: { $ne: "HIDDEN" } }).select("_id").session(session).lean();

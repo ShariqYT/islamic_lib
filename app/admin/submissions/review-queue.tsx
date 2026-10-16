@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import type { Mood } from "@/lib/catalog/sound";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import * as Accordion from "@radix-ui/react-accordion";
@@ -47,6 +49,8 @@ type Draft = {
   translation: string;
   translationLanguage: string;
   offlinePermissionDeclaration: boolean;
+  instrumentation: string;
+  moods: Mood[];
 };
 
 const PAGE_SIZE = 10;
@@ -236,6 +240,8 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     translation: "",
     translationLanguage: "",
     offlinePermissionDeclaration: item.offlinePermissionDeclaration === true,
+    instrumentation: "",
+    moods: [],
   });
   const [currentStatus, setCurrentStatus] = useState<QueueStatus>(item.status);
   const [isAssignedToMe, setIsAssignedToMe] = useState(item.reviewer?._id === reviewerId);
@@ -439,7 +445,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     });
   }
 
-  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration">>(key: K) => (event: { currentTarget: { value: string } }) => {
+  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration" | "moods">>(key: K) => (event: { currentTarget: { value: string } }) => {
     const value = event.currentTarget.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -522,7 +528,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
             <Accordion.Header className="ui-accordion-header">
               <Accordion.Trigger className="ui-accordion-trigger">
                 <span className="ui-accordion-icon"><PencilLine size={18} aria-hidden="true" /></span>
-                <span className="ui-accordion-copy"><strong>Edit every detail</strong><small>Title, artist, album, language, text, lyrics, translation, offline permission, cover art and audio. Clear a field to remove it.</small></span>
+                <span className="ui-accordion-copy"><strong>Edit every detail</strong><small>Title, artist, album, language, sound and mood, text, lyrics, translation, offline permission, cover art and audio. Clear a field to remove it.</small></span>
                 <ChevronDown className="ui-accordion-chevron" size={18} aria-hidden="true" />
               </Accordion.Trigger>
             </Accordion.Header>
@@ -539,6 +545,8 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
                       <div className="ui-field"><label className="ui-label" id={idFor("language-label")}><span>Language</span></label><SelectField aria-labelledby={idFor("language-label")} value={draft.language} onValueChange={(value) => setDraft((current) => ({ ...current, language: value }))} options={catalogLanguages} /></div>
                       <div className="ui-field"><label className="ui-label" htmlFor={idFor("transliteration")}><span>Transliteration</span> <small>Optional</small></label><input className="ui-input" id={idFor("transliteration")} value={draft.transliteration} maxLength={300} onChange={field("transliteration")} /></div>
                       <div className="ui-field"><label className="ui-label" id={idFor("translation-language-label")}><span>Translation language</span></label><SelectField aria-labelledby={idFor("translation-language-label")} value={draft.translationLanguage} onValueChange={(value) => setDraft((current) => ({ ...current, translationLanguage: value }))} options={translationLanguages} /></div>
+                      <div className="ui-field"><label className="ui-label" id={idFor("instrumentation-label")}><span>Performance</span> <small>Optional</small></label><InstrumentationSelect labelledBy={idFor("instrumentation-label")} value={draft.instrumentation} onChange={(value) => setDraft((current) => ({ ...current, instrumentation: value }))} /></div>
+                      <div className="ui-field"><span className="ui-label" id={idFor("moods-label")}><span>Mood &amp; occasion</span> <small>Up to 4</small></span><MoodPicker labelledBy={idFor("moods-label")} value={draft.moods} onChange={(moods) => setDraft((current) => ({ ...current, moods }))} /></div>
                       <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("description")}><span>Description</span> <small>{draft.description.length.toLocaleString("en")} / 4,000</small></label><textarea className="ui-textarea" id={idFor("description")} dir="auto" rows={3} maxLength={4_000} value={draft.description} onChange={field("description")} /></div>
                       <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("credits")}><span>Credits</span></label><textarea className="ui-textarea" id={idFor("credits")} dir="auto" rows={2} maxLength={2_000} value={draft.credits} onChange={field("credits")} /></div>
                       <div className="ui-field admin-form-wide">

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
-  ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, Copy, Languages, LoaderCircle,
+  ArrowLeft, ArrowRight, BookOpenText, Bookmark, BookmarkCheck, Brain, Check, ChevronLeft, ChevronRight, Copy, Languages, LoaderCircle,
   Minus, Pause, Play, Plus, Repeat1, Share2, SkipBack, SkipForward, Square,
 } from "lucide-react";
 import type { Surah, SurahSummary } from "@/lib/quran/data";
@@ -13,6 +13,11 @@ import { useHydrated } from "@/app/ui/use-hydrated";
 import { showToast } from "@/app/ui/toast-viewport";
 import { saveLastRead, useQuranBookmarks, useQuranPreferences } from "@/app/quran/quran-storage";
 import { useRecitation } from "@/app/quran/use-recitation";
+import { tafsirFor } from "@/lib/quran/tafsir";
+import { TafsirDrawer } from "@/app/quran/[surah]/tafsir-drawer";
+import { HifzPanel } from "@/app/quran/[surah]/hifz-panel";
+import { useWordByWord, WordByWordRow } from "@/app/quran/[surah]/word-by-word";
+import { ShareCardDialog, type ShareRequest } from "@/app/ui/share-card-dialog";
 
 /** The basmalah exactly as it appears in the bundled Uthmani text (1:1). */
 const basmalah = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ";
@@ -47,6 +52,10 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const [failed, setFailed] = useState<Partial<Record<QuranTranslationCode, string>>>({});
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
   const [jumpTo, setJumpTo] = useState("");
+  const [tafsirVerse, setTafsirVerse] = useState<number | null>(null);
+  const [hifzOpen, setHifzOpen] = useState(false);
+  const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
+  const [revealed, setRevealed] = useState<ReadonlySet<number>>(() => new Set());
   const listRef = useRef<HTMLOListElement>(null);
 
   const code: QuranTranslationCode = hydrated ? preferences.translation : "en";
@@ -55,6 +64,11 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const language = translationLanguage(code);
   const bookmarked = new Set(bookmarks.filter((item) => item.surah === surah.id).map((item) => item.verse));
   const activeVerse = recitation.state.surah === surah.id ? recitation.state.verse : null;
+  const wordByWord = hydrated && preferences.wordByWord;
+  const words = useWordByWord(surah.id, wordByWord);
+  const hideArabic = hydrated && preferences.hideArabic;
+  const tafsirEdition = tafsirFor(preferences.tafsir, code);
+  const hifzSession = recitation.state.surah === surah.id ? recitation.state.hifz : null;
 
   // Fetch a non-English translation the first time it is chosen.
   useEffect(() => {
@@ -121,26 +135,38 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
     }
   }
 
-  async function shareVerse(verseId: number) {
+  function shareVerse(verseId: number) {
     const verse = surah.verses[verseId - 1];
     if (!verse) return;
-    const url = `${window.location.origin}/quran/${surah.id}#v-${verse.id}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: `Qur'an ${surah.id}:${verse.id}`, text: `“${translationFor(verse.id, verse.translation)}” — ${surah.transliteration} ${surah.id}:${verse.id}`, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      showToast("Verse link copied", "success", { description: `${surah.transliteration} ${surah.id}:${verse.id}` });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      showToast("Couldn't share right now", "error");
-    }
+    const translation = translationFor(verse.id, verse.translation);
+    setShareRequest({
+      title: `${surah.transliteration} ${surah.id}:${verse.id}`,
+      text: `“${translation}” — Qur'an ${surah.id}:${verse.id}`,
+      path: `/quran/${surah.id}/${verse.id}`,
+      filename: `quran-${surah.id}-${verse.id}.png`,
+      card: {
+        kicker: "The Noble Qur'an",
+        primary: { text: verse.text, script: "quran" },
+        secondary: translation,
+        secondaryScript: code === "ur" ? "urdu" : "latin",
+        reference: `${surah.transliteration} · ${surah.id}:${verse.id}`,
+        tone: "quran",
+      },
+    });
   }
 
   function bookmark(verseId: number) {
     const added = toggleBookmark(surah.id, verseId);
     showToast(added ? "Verse bookmarked" : "Bookmark removed", "success", { description: `${surah.transliteration} ${surah.id}:${verseId}` });
+  }
+
+  function toggleReveal(verseId: number) {
+    setRevealed((current) => {
+      const next = new Set(current);
+      if (next.has(verseId)) next.delete(verseId);
+      else next.add(verseId);
+      return next;
+    });
   }
 
   function recite(verseId: number) {
@@ -207,7 +233,9 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
         <div className="quran-toolbar-group">
           <button className="quran-toggle" type="button" aria-pressed={preferences.showTranslation} onClick={() => setPreferences({ showTranslation: !preferences.showTranslation })}>Translation</button>
           <button className="quran-toggle" type="button" aria-pressed={preferences.showTransliteration} onClick={() => setPreferences({ showTransliteration: !preferences.showTransliteration })}>Transliteration</button>
+          <button className="quran-toggle" type="button" aria-pressed={wordByWord} onClick={() => setPreferences({ wordByWord: !preferences.wordByWord })} title="Meaning and transliteration of every word">Word by word</button>
           <button className="quran-toggle" type="button" aria-pressed={preferences.autoScroll} onClick={() => setPreferences({ autoScroll: !preferences.autoScroll })} title="Scroll to the verse being recited">Follow recitation</button>
+          <button className="quran-toggle quran-toggle-accent" type="button" aria-pressed={hifzOpen || Boolean(hifzSession)} aria-expanded={hifzOpen} aria-controls="hifz-panel" onClick={() => setHifzOpen(!hifzOpen)}><Brain size={14} aria-hidden="true" /> Memorise</button>
         </div>
         <div className="quran-toolbar-group quran-size" aria-label="Arabic text size">
           <button className="ui-icon-btn" type="button" disabled={preferences.arabicSize <= 0} onClick={() => setPreferences({ arabicSize: preferences.arabicSize - 1 })} aria-label="Smaller Arabic text"><Minus size={14} aria-hidden="true" /></button>
@@ -221,11 +249,26 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
         </form>
       </div>
 
+      {hifzOpen || hifzSession ? (
+        <div id="hifz-panel">
+          <HifzPanel
+            totalVerses={surah.totalVerses}
+            initialStart={activeVerse ?? 1}
+            session={hifzSession}
+            hideArabic={hideArabic}
+            onHideArabic={(hide) => { setPreferences({ hideArabic: hide }); setRevealed(new Set()); }}
+            onStart={(plan) => recitation.playRange(surah.id, plan)}
+            onStop={recitation.stop}
+          />
+        </div>
+      ) : null}
+
       {failed[code] ? <p className="quran-translation-note" role="status">{language.label} couldn’t load, so English is shown instead.</p> : null}
+      {wordByWord && words.failed ? <p className="quran-translation-note" role="status">Word-by-word meanings couldn’t load. Check your connection and try again.</p> : null}
 
       {showsBasmalahHeader(surah.id) ? <p className="quran-basmalah quran-text" lang="ar" dir="rtl">{basmalah}</p> : null}
 
-      <ol ref={listRef} className="quran-verses" style={{ "--quran-arabic-size": arabicSizes[preferences.arabicSize] } as CSSProperties} aria-label={`${surah.transliteration} verses`}>
+      <ol ref={listRef} className="quran-verses" data-hide-arabic={hideArabic ? "true" : undefined} style={{ "--quran-arabic-size": arabicSizes[preferences.arabicSize] } as CSSProperties} aria-label={`${surah.transliteration} verses`}>
         {surah.verses.map((verse) => {
           const active = activeVerse === verse.id;
           const saved = bookmarked.has(verse.id);
@@ -240,18 +283,28 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
                   <button className="ui-icon-btn" type="button" onClick={() => bookmark(verse.id)} aria-pressed={saved} aria-label={saved ? `Remove bookmark from verse ${verse.id}` : `Bookmark verse ${verse.id}`} title={saved ? "Remove bookmark" : "Bookmark"}>
                     {saved ? <BookmarkCheck size={15} aria-hidden="true" /> : <Bookmark size={15} aria-hidden="true" />}
                   </button>
+                  <button className="ui-icon-btn" type="button" onClick={() => setTafsirVerse(verse.id)} aria-label={`Tafsir of verse ${verse.id}`} title="Tafsir (commentary)">
+                    <BookOpenText size={15} aria-hidden="true" />
+                  </button>
                   <button className="ui-icon-btn" type="button" onClick={() => void copyVerse(verse.id)} aria-label={`Copy verse ${verse.id}`} title="Copy">
                     {copiedVerse === verse.id ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                   </button>
-                  <button className="ui-icon-btn" type="button" onClick={() => void shareVerse(verse.id)} aria-label={`Share verse ${verse.id}`} title="Share">
+                  <button className="ui-icon-btn" type="button" onClick={() => shareVerse(verse.id)} aria-label={`Share verse ${verse.id}`} title="Share">
                     <Share2 size={15} aria-hidden="true" />
                   </button>
                 </div>
               </div>
               <div className="quran-verse-body">
-                <p className="quran-arabic quran-text" lang="ar" dir="rtl">
-                  {verse.text}<span className="quran-ayah-end" aria-hidden="true">{arabicDigits(verse.id)}</span>
-                </p>
+                {hideArabic ? (
+                  <button className="quran-arabic quran-text quran-arabic-hidden" type="button" lang="ar" dir="rtl" data-revealed={revealed.has(verse.id) ? "true" : undefined} aria-pressed={revealed.has(verse.id)} aria-label={revealed.has(verse.id) ? `Hide verse ${verse.id} again` : `Reveal verse ${verse.id}`} onClick={() => toggleReveal(verse.id)}>
+                    <span aria-hidden={!revealed.has(verse.id)}>{verse.text}</span><span className="quran-ayah-end" aria-hidden="true">{arabicDigits(verse.id)}</span>
+                  </button>
+                ) : (
+                  <p className="quran-arabic quran-text" lang="ar" dir="rtl">
+                    {verse.text}<span className="quran-ayah-end" aria-hidden="true">{arabicDigits(verse.id)}</span>
+                  </p>
+                )}
+                {wordByWord ? (words.verses?.[verse.id - 1] ? <WordByWordRow text={verse.text} words={words.verses[verse.id - 1]} /> : words.loading ? <div className="wbw-row wbw-row-loading" aria-hidden="true" /> : null) : null}
                 {preferences.showTransliteration && verse.transliteration ? <p className="quran-transliteration" lang="ar-Latn">{verse.transliteration}</p> : null}
                 {preferences.showTranslation ? <p className="quran-translation" lang={code} dir={translationDirection(code)} data-loading={translationLoading ? "true" : undefined}>{translationFor(verse.id, verse.translation)}</p> : null}
               </div>
@@ -259,6 +312,18 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
           );
         })}
       </ol>
+
+      <ShareCardDialog request={shareRequest} onClose={() => setShareRequest(null)} />
+
+      <TafsirDrawer
+        open={tafsirVerse !== null}
+        onOpenChange={(open) => { if (!open) setTafsirVerse(null); }}
+        surah={{ id: surah.id, transliteration: surah.transliteration, totalVerses: surah.totalVerses }}
+        verse={tafsirVerse ?? 1}
+        onVerse={setTafsirVerse}
+        edition={tafsirEdition}
+        onEdition={(slug) => setPreferences({ tafsir: slug })}
+      />
 
       <nav className="surah-pager" aria-label="More surahs">
         {previous ? <Link className="surah-pager-link" href={`/quran/${previous.id}`}><small><ArrowLeft size={13} aria-hidden="true" /> Previous surah</small><strong>{previous.id}. {previous.transliteration}</strong><span>{previous.translation}</span></Link> : <span />}
@@ -268,7 +333,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
       {recitation.state.verse !== null && recitation.state.surah === surah.id ? (
         <div className="recitation-bar" role="region" aria-label="Recitation">
           <span className="recitation-bar-copy">
-            <small>Reciting · Mishary Alafasy</small>
+            <small>{hifzSession ? `Memorising ${hifzSession.start === hifzSession.end ? `verse ${hifzSession.start}` : `verses ${hifzSession.start}–${hifzSession.end}`} · ${hifzSession.verseRound}${hifzSession.verseRepeats ? `/${hifzSession.verseRepeats}` : ""}` : "Reciting · Mishary Alafasy"}</small>
             <strong>{surah.transliteration} {surah.id}:{recitation.state.verse}</strong>
           </span>
           <div className="recitation-bar-controls">

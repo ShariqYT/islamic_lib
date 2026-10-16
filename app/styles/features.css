@@ -1,0 +1,443 @@
+/* ==========================================================================
+   Listening features: sound & mood tags, stations, autoplay
+   ========================================================================== */
+
+/* ---------- Mood picker (uploads and admin editors) ---------- */
+.mood-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.mood-picker-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px 0 8px;
+  border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
+  transition: border-color .2s ease, background-color .2s ease, transform .2s var(--ui-ease, ease);
+}
+.mood-picker-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--mood-a) 55%, var(--glass-border)); }
+.mood-picker-chip:active:not(:disabled) { transform: scale(.97); }
+.mood-picker-chip:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.mood-picker-chip:disabled { opacity: .45; cursor: not-allowed; }
+.mood-picker-swatch {
+  display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%;
+  background: linear-gradient(135deg, var(--mood-a), var(--mood-b)); color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.mood-picker-chip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--mood-a) 70%, transparent);
+  background: color-mix(in srgb, var(--mood-a) 14%, var(--surface));
+}
+.mood-picker-chip[data-kind="occasion"] .mood-picker-swatch { border-radius: 7px; }
+
+/* ---------- Track page: sound & mood tags ---------- */
+.track-sound-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; padding: 0; list-style: none; }
+.sound-tag {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px;
+  border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface);
+  color: var(--ink); font-size: 12.5px; font-weight: 700; text-decoration: none;
+  transition: border-color .2s ease, background-color .2s ease;
+}
+.sound-tag:hover { border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--glass-border)); background: var(--ui-hover); }
+.sound-tag[data-sound="VOCALS_ONLY"] { border-color: color-mix(in srgb, #3f9d78 45%, transparent); background: color-mix(in srgb, #3f9d78 10%, var(--surface)); color: color-mix(in srgb, #2f7c5d 80%, var(--ink)); }
+.mood-tag { background: linear-gradient(120deg, color-mix(in srgb, var(--mood-a) 16%, var(--surface)), color-mix(in srgb, var(--mood-b) 14%, var(--surface))); }
+html[data-theme="dark"] .sound-tag[data-sound="VOCALS_ONLY"] { color: #9fe0c3; }
+
+/* ---------- Explore: sound filter row ---------- */
+.explore-sound-filter { margin-top: 10px; }
+.explore-filter-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.explore-filter-pills a svg { margin-right: 4px; vertical-align: -2px; }
+
+/* ---------- Station artwork ---------- */
+.station-art {
+  position: relative; isolation: isolate; display: grid; overflow: hidden; place-items: center; aspect-ratio: 1;
+  border-radius: 24px; background: linear-gradient(140deg, var(--mood-a), var(--mood-b)); color: rgba(255, 255, 255, .95);
+  box-shadow: 0 24px 50px -30px color-mix(in srgb, var(--mood-a) 80%, #000), inset 0 1px rgba(255, 255, 255, .3);
+}
+.station-art-lg { width: clamp(170px, 22vw, 240px); border-radius: 32px; }
+.station-art-glow { position: absolute; inset: -30% -10% auto auto; z-index: -1; width: 80%; height: 80%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .45), transparent 65%); }
+.station-art-rings {
+  position: absolute; inset: 0; z-index: -1;
+  background: repeating-radial-gradient(circle at 30% 120%, transparent 0 18px, rgba(255, 255, 255, .09) 18px 19px);
+}
+.station-art-icon { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .18)); }
+
+/* ---------- Stations index ---------- */
+.station-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 30px 0 10px; }
+.station-grid-occasions { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
+.station-card {
+  position: relative; display: grid; gap: 12px; padding: 12px; border: 1px solid var(--glass-border); border-radius: 28px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--mood-a) 9%, var(--surface)), var(--surface) 60%);
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s ease, border-color .3s ease;
+}
+.station-card:hover { transform: translateY(-4px); border-color: color-mix(in srgb, var(--mood-a) 40%, var(--glass-border)); box-shadow: 0 30px 60px -40px color-mix(in srgb, var(--mood-a) 75%, #000); }
+.station-card-link { display: grid; gap: 14px; color: var(--ink); text-decoration: none; border-radius: 20px; }
+.station-card-link:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 3px; }
+.station-card-copy { display: grid; gap: 5px; padding: 0 6px 4px; }
+.station-card-kicker { display: inline-flex; align-items: center; gap: 5px; color: color-mix(in srgb, var(--mood-a) 75%, var(--ink)); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.station-card-copy strong { font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
+.station-card-copy small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.station-card-count { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ink); font-size: 12.5px; font-weight: 750; }
+.station-card-play { position: absolute; top: 22px; right: 22px; }
+.station-card-play .station-play { box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .55); }
+.station-grid-occasions .station-card { grid-template-columns: 1fr; }
+.station-grid-occasions .station-card-link { grid-template-columns: 132px minmax(0, 1fr); align-items: center; }
+.station-occasions { margin-top: 44px; }
+html[data-theme="dark"] .station-card-kicker { color: color-mix(in srgb, var(--mood-b) 80%, #fff); }
+
+/* ---------- Station detail ---------- */
+.station-breadcrumb { display: flex; flex-wrap: wrap; gap: 14px; margin: 6px 0 22px; }
+.station-breadcrumb a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+.station-breadcrumb a:hover { color: var(--ink); }
+.station-hero {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(22px, 4vw, 44px); align-items: end;
+  padding: clamp(18px, 3vw, 30px); border: 1px solid var(--glass-border); border-radius: 36px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--mood-a) 22%, transparent), transparent 55%), radial-gradient(90% 120% at 100% 100%, color-mix(in srgb, var(--mood-b) 18%, transparent), transparent 60%), var(--surface);
+}
+.station-hero-kicker { margin: 0 0 8px; color: color-mix(in srgb, var(--mood-a) 70%, var(--ink)); font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.station-hero-copy h1 { margin: 0; color: var(--ink); font-size: clamp(44px, 7vw, 84px); font-weight: 800; letter-spacing: -.04em; line-height: .95; }
+.station-hero-description { max-width: 520px; margin: 14px 0 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+.station-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin: 22px 0 8px; }
+.station-hero-note { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 600; }
+/* Darkened mood colours keep white text readable on light gradients such as Calm and Kids. */
+.station-play { background: linear-gradient(120deg, color-mix(in srgb, var(--mood-a, var(--ui-primary)) 78%, #10142e), color-mix(in srgb, var(--mood-b, var(--ui-primary)) 58%, #10142e)); border-color: transparent; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.station-play:hover:not(:disabled) { filter: brightness(1.08); }
+html[data-theme="dark"] .station-hero-kicker { color: color-mix(in srgb, var(--mood-b) 80%, #fff); }
+
+/* ---------- Player: autoplay switch ---------- */
+.np-autoplay {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  margin-top: 14px; padding: 12px 14px; border: 1px solid var(--np-line, var(--glass-border)); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.np-autoplay-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: var(--ui-primary-soft); color: var(--ui-primary); }
+.np-autoplay-copy { display: grid; gap: 2px; min-width: 0; }
+.np-autoplay-copy strong { font-size: 13.5px; font-weight: 750; }
+.np-autoplay-copy small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.np-queue-empty-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+@media (max-width: 1100px) {
+  .station-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .station-grid, .station-grid-occasions { grid-template-columns: minmax(0, 1fr); }
+  .station-grid-occasions .station-card-link { grid-template-columns: 96px minmax(0, 1fr); }
+  .station-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .station-art-lg { width: 150px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .station-card, .mood-picker-chip { transition: none; }
+}
+
+/* ==========================================================================
+   Qibla compass
+   ========================================================================== */
+.qibla-card { justify-items: stretch; }
+.qibla-stage { position: relative; display: grid; place-items: center; padding: 14px 0 6px; }
+.qibla-dial {
+  position: relative; width: 240px; height: 240px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--surface) 0 56%, transparent 57%), conic-gradient(from 0deg, color-mix(in srgb, var(--ui-primary) 14%, var(--surface)), var(--quran-gold-soft), color-mix(in srgb, var(--ui-primary) 14%, var(--surface)));
+  box-shadow: inset 0 0 0 1px var(--glass-border), 0 18px 40px -28px rgba(20, 24, 60, .6);
+  transition: transform .25s linear;
+}
+.qibla-tick { position: absolute; top: 4px; left: calc(50% - .5px); width: 1px; height: 7px; transform-origin: 50% 116px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.qibla-tick[data-major="true"] { left: calc(50% - 1px); width: 2px; height: 11px; transform-origin: 50% 116px; background: var(--muted); }
+.qibla-cardinal { position: absolute; inset: 0; pointer-events: none; }
+.qibla-cardinal b { position: absolute; top: 18px; left: 50%; display: grid; width: 22px; height: 22px; margin-left: -11px; place-items: center; color: var(--muted); font-size: 12px; font-weight: 800; }
+.qibla-cardinal[data-point="N"] b { color: #d9534f; }
+.qibla-kaaba { position: absolute; inset: 0; pointer-events: none; }
+.qibla-kaaba-icon { position: absolute; top: 34px; left: 50%; display: grid; width: 30px; height: 30px; margin-left: -15px; place-items: center; border-radius: 9px; background: var(--quran-gold-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--quran-gold) 45%, transparent); }
+.qibla-needle { position: absolute; inset: 0; pointer-events: none; }
+.qibla-needle span { position: absolute; top: 68px; bottom: 50%; left: calc(50% - 2px); width: 4px; border-radius: 4px; background: linear-gradient(var(--quran-gold), color-mix(in srgb, var(--quran-gold) 30%, transparent)); }
+.qibla-needle span::after { position: absolute; top: -6px; left: -5px; border-right: 7px solid transparent; border-bottom: 10px solid var(--quran-gold); border-left: 7px solid transparent; content: ""; }
+.qibla-dial::after { position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); width: 14px; height: 14px; border: 3px solid var(--surface); border-radius: 50%; background: var(--quran-gold); box-shadow: 0 0 0 1px var(--glass-border); content: ""; }
+.qibla-device { position: absolute; top: -2px; left: 50%; display: grid; width: 30px; height: 30px; margin-left: -15px; place-items: center; color: var(--ui-primary); }
+.qibla-readout { display: grid; justify-items: center; gap: 3px; text-align: center; }
+.qibla-readout strong { color: var(--ink); font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.qibla-readout strong span { color: var(--quran-gold); font-size: 18px; }
+.qibla-readout small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.qibla-readout .qibla-distance { font-size: 12px; font-weight: 700; }
+.qibla-actions { display: flex; justify-content: center; }
+.qibla-note { margin: 0; text-align: center; }
+.qibla-card[data-facing="true"] .qibla-dial { box-shadow: inset 0 0 0 2px var(--quran-gold), 0 0 0 6px var(--quran-gold-soft), 0 18px 40px -28px rgba(20, 24, 60, .6); }
+.qibla-card[data-facing="true"] .qibla-readout small:first-of-type { color: var(--quran-gold); font-weight: 800; }
+
+/* ==========================================================================
+   Ramadan mode
+   ========================================================================== */
+.ramadan-dashboard { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; margin: 30px 0 10px; }
+.ramadan-dashboard-skeleton span { min-height: 300px; border-radius: 28px; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 70%, var(--line)) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: quran-shimmer 1.6s ease-in-out infinite; }
+.ramadan-today {
+  position: relative; display: grid; gap: 8px; align-content: start; overflow: hidden; padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--glass-border); border-radius: 30px; color: var(--ink);
+  background: radial-gradient(90% 90% at 100% 0%, var(--quran-gold-soft), transparent 60%), radial-gradient(80% 120% at 0% 100%, color-mix(in srgb, var(--ui-primary) 14%, transparent), transparent 60%), var(--surface);
+}
+.ramadan-today::after { position: absolute; top: -30px; right: -20px; width: 180px; height: 180px; border-radius: 50%; box-shadow: -26px 18px 0 0 color-mix(in srgb, var(--quran-gold) 22%, transparent); content: ""; opacity: .7; pointer-events: none; }
+.ramadan-today-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 16px; background: var(--quran-gold-soft); color: var(--quran-gold); }
+.ramadan-today-kicker { margin: 8px 0 0; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.ramadan-today h2 { margin: 0; font-size: clamp(28px, 4vw, 42px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+.ramadan-today-arabic { margin: 0; color: var(--quran-gold); font-size: clamp(22px, 3vw, 28px); line-height: 1.6; }
+.ramadan-season { display: grid; gap: 2px; margin-top: 6px; padding: 14px 16px; border-radius: 18px; background: color-mix(in srgb, var(--ui-primary) 9%, transparent); }
+.ramadan-season strong { font-size: 18px; font-weight: 800; }
+.ramadan-season span { color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.ramadan-today[data-tone="eid"] .ramadan-season { background: color-mix(in srgb, #3f8f6b 14%, transparent); }
+.ramadan-today[data-tone="ramadan"] .ramadan-season { background: linear-gradient(120deg, color-mix(in srgb, var(--quran-gold) 18%, transparent), color-mix(in srgb, var(--ui-primary) 12%, transparent)); }
+.ramadan-progress { position: relative; height: 8px; margin-top: 6px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.ramadan-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ui-primary), var(--quran-gold)); }
+.ramadan-progress i { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 2px; background: var(--quran-gold); }
+.ramadan-note { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ramadan-fast { display: grid; gap: 14px; align-content: start; padding: 20px; border: 1px solid var(--glass-border); border-radius: 30px; background: radial-gradient(100% 80% at 100% 0%, color-mix(in srgb, var(--ui-primary) 16%, transparent), transparent 60%), var(--surface); }
+.ramadan-fast header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ramadan-fast h2 { margin: 0; font-size: 19px; font-weight: 750; }
+.ramadan-countdown { display: grid; gap: 4px; padding: 18px; border-radius: 22px; background: linear-gradient(135deg, var(--ui-primary), color-mix(in srgb, var(--ui-primary) 50%, #0c1030)); color: var(--ui-primary-ink); }
+.ramadan-countdown small { font-size: 11px; font-weight: 800; letter-spacing: .14em; opacity: .85; text-transform: uppercase; }
+.ramadan-countdown strong { font-size: clamp(36px, 5vw, 48px); font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; }
+.ramadan-fast-bar { display: block; height: 6px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .22); }
+.ramadan-fast-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f6d48b, #fff3d6); }
+.ramadan-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ramadan-times div { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--glass-border); border-radius: 18px; background: var(--surface); }
+.ramadan-times dt { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.ramadan-times dd { display: grid; margin: 0; color: var(--ink); font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ramadan-times dd small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.ramadan-dashboard > .prayer-setup { border-radius: 30px; }
+.ramadan-events { grid-column: 1 / -1; padding: 20px; border: 1px solid var(--glass-border); border-radius: 30px; background: var(--surface); }
+.ramadan-events header { display: flex; align-items: center; gap: 8px; color: var(--quran-gold); }
+.ramadan-events h2 { margin: 0; color: var(--ink); font-size: 19px; font-weight: 750; }
+.ramadan-events ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.ramadan-events li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--glass-border); border-radius: 18px; }
+.ramadan-events li[data-soon="true"] { border-color: color-mix(in srgb, var(--quran-gold) 45%, transparent); background: var(--quran-gold-soft); }
+.ramadan-event-date { display: grid; justify-items: center; width: 48px; padding: 6px 0; border-radius: 14px; background: color-mix(in srgb, var(--ui-primary) 10%, transparent); color: var(--ui-primary); }
+.ramadan-event-date strong { font-size: 18px; font-weight: 800; line-height: 1.1; }
+.ramadan-event-date small { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.ramadan-event-copy { display: grid; gap: 2px; min-width: 0; }
+.ramadan-event-copy strong { font-size: 14.5px; font-weight: 750; }
+.ramadan-event-copy small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.ramadan-event-when { display: grid; justify-items: end; color: var(--ink); font-size: 12.5px; font-weight: 800; text-align: right; white-space: nowrap; }
+.ramadan-event-when small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.ramadan-shelf { margin-top: 40px; }
+.ramadan-shelf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ramadan-shelf-skeleton { min-height: 240px; margin-top: 40px; border-radius: 28px; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 70%, var(--line)) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: quran-shimmer 1.6s ease-in-out infinite; }
+
+/* ---------- Season banner (home) ---------- */
+.season-banner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin: 4px 0 18px; padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--quran-gold) 40%, var(--glass-border)); border-radius: 20px; color: var(--ink); text-decoration: none;
+  background: linear-gradient(110deg, var(--quran-gold-soft), color-mix(in srgb, var(--ui-primary) 10%, transparent));
+  transition: transform .3s var(--ui-ease, ease), box-shadow .3s ease;
+}
+.season-banner:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -30px rgba(20, 24, 60, .6); }
+.season-banner-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 12px; background: var(--surface); color: var(--quran-gold); }
+.season-banner-copy { display: grid; gap: 1px; }
+.season-banner-copy strong { font-size: 14.5px; font-weight: 800; }
+.season-banner-copy small { color: var(--muted); font-size: 12.5px; }
+.season-banner[data-tone="eid"] { border-color: color-mix(in srgb, #3f8f6b 40%, var(--glass-border)); background: linear-gradient(110deg, color-mix(in srgb, #3f8f6b 14%, transparent), color-mix(in srgb, #e7c76a 16%, transparent)); }
+
+/* ---------- Home: stations row ---------- */
+.discovery-stations { margin: clamp(40px, 6vw, 72px) 0 0; }
+.discovery-station-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.discovery-station { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--surface); color: var(--ink); text-decoration: none; transition: transform .4s cubic-bezier(.2, .8, .2, 1), border-color .3s ease; }
+.discovery-station:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--mood-a) 45%, var(--glass-border)); }
+.discovery-station .station-art { width: 72px; border-radius: 18px; }
+.discovery-station .station-art-icon { width: 30px; height: 30px; }
+.discovery-station span:last-child { display: grid; gap: 2px; min-width: 0; }
+.discovery-station strong { font-size: 16px; font-weight: 750; }
+.discovery-station small { overflow: hidden; color: var(--muted); font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+@media (max-width: 1100px) {
+  .discovery-station-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .ramadan-dashboard { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .discovery-station-row { grid-template-columns: minmax(0, 1fr); }
+  .ramadan-times { grid-template-columns: minmax(0, 1fr); }
+  .ramadan-events li { grid-template-columns: auto minmax(0, 1fr); }
+  .ramadan-event-when { grid-column: 2; justify-items: start; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qibla-dial, .season-banner, .discovery-station { transition: none; }
+  .ramadan-dashboard-skeleton span, .ramadan-shelf-skeleton { animation: none; }
+}
+
+/* ==========================================================================
+   Qur'an: word by word, tafsir, memorisation, khatam planner
+   ========================================================================== */
+.quran-toggle svg { margin-right: 4px; vertical-align: -2px; }
+.quran-toggle-accent[aria-pressed="true"] { border-color: color-mix(in srgb, var(--quran-gold) 55%, transparent); background: var(--quran-gold-soft); color: color-mix(in srgb, var(--quran-gold) 80%, var(--ink)); }
+
+/* Word by word */
+.wbw-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 4px; padding: 0; list-style: none; }
+.wbw-word { display: grid; justify-items: center; gap: 3px; min-width: 64px; padding: 8px 10px; border: 1px solid var(--glass-border); border-radius: 14px; background: color-mix(in srgb, var(--surface) 85%, transparent); text-align: center; }
+.wbw-arabic { color: var(--ink); font-size: calc(var(--quran-arabic-size, 2.15rem) * .62); line-height: 1.7; }
+.wbw-transliteration { color: var(--ui-primary); font-size: 12px; font-style: italic; font-weight: 600; }
+.wbw-meaning { max-width: 140px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.wbw-row-loading { min-height: 76px; border-radius: 14px; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 70%, var(--line)) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: quran-shimmer 1.6s ease-in-out infinite; }
+
+/* Memorisation: hidden text */
+.quran-arabic-hidden { display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.quran-arabic-hidden > span:first-child { filter: blur(9px); opacity: .55; transition: filter .35s ease, opacity .35s ease; user-select: none; }
+.quran-arabic-hidden:hover > span:first-child, .quran-arabic-hidden:focus-visible > span:first-child { filter: blur(5px); }
+.quran-arabic-hidden[data-revealed="true"] > span:first-child { filter: none; opacity: 1; user-select: text; }
+.quran-arabic-hidden:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 4px; border-radius: 12px; }
+
+.hifz-panel { display: grid; gap: 14px; margin: 14px 0 6px; padding: 18px; border: 1px solid color-mix(in srgb, var(--quran-gold) 35%, var(--glass-border)); border-radius: 24px; background: radial-gradient(90% 120% at 100% 0%, var(--quran-gold-soft), transparent 60%), var(--surface); }
+.hifz-panel header { display: flex; gap: 12px; align-items: flex-start; }
+.hifz-icon { display: grid; flex: 0 0 auto; width: 40px; height: 40px; place-items: center; border-radius: 13px; background: var(--quran-gold-soft); color: var(--quran-gold); }
+.hifz-panel h2 { margin: 0; font-size: 17px; font-weight: 750; }
+.hifz-panel header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.hifz-grid { display: grid; grid-template-columns: auto auto auto; gap: 14px 22px; align-items: end; justify-content: start; }
+.hifz-range { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.hifz-range .ui-input { width: 84px; }
+.hifz-segments { display: inline-flex; padding: 3px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); }
+.hifz-segments button { min-width: 42px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.hifz-segments button[aria-checked="true"] { background: var(--ui-primary); color: var(--ui-primary-ink); }
+.hifz-segments button:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 1px; }
+.hifz-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ui-switch-row { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; }
+.ui-switch[data-checked="true"] { border-color: var(--ui-primary); background: var(--ui-primary); }
+.ui-switch[data-checked="true"] .ui-switch-thumb { transform: translateX(18px); }
+.ui-switch-row:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 3px; border-radius: 999px; }
+.hifz-status { margin: 0; color: var(--quran-gold); font-size: 13px; font-weight: 750; }
+
+/* Tafsir drawer */
+.tafsir-overlay { z-index: 140; }
+.tafsir-drawer {
+  position: fixed; inset: 12px 12px 12px auto; z-index: 141; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(560px, calc(100vw - 24px)); border: 1px solid var(--glass-border); border-radius: 28px; background: var(--surface);
+  box-shadow: 0 40px 90px -30px rgba(10, 14, 40, .55); animation: tafsir-in .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+.tafsir-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 18px 18px 10px; }
+.tafsir-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 13px; background: var(--quran-gold-soft); color: var(--quran-gold); }
+.tafsir-head .quran-kicker { margin: 0; }
+.tafsir-title { margin: 0; color: var(--ink); font-size: 20px; font-weight: 750; }
+.tafsir-controls { display: flex; gap: 10px; align-items: center; padding: 0 18px 12px; border-bottom: 1px solid var(--line); }
+.tafsir-controls .ui-select-trigger { flex: 1; min-width: 0; }
+.tafsir-steps { display: flex; gap: 6px; }
+.tafsir-body { overflow-y: auto; padding: 18px 22px; color: var(--ink); font-size: 15.5px; line-height: 1.8; overscroll-behavior: contain; }
+.tafsir-body p { margin: 0 0 14px; }
+.tafsir-body[data-script="rtl"] { font-size: 18px; line-height: 2.1; }
+.tafsir-loading, .tafsir-empty { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.tafsir-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.tafsir-foot a { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-primary); font-weight: 700; }
+@keyframes tafsir-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+/* Khatam planner */
+.khatam-card { display: grid; gap: 16px; margin: 26px 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--glass-border); border-radius: 30px; background: radial-gradient(90% 120% at 100% 0%, var(--quran-gold-soft), transparent 60%), radial-gradient(70% 120% at 0% 100%, color-mix(in srgb, var(--ui-primary) 10%, transparent), transparent 60%), var(--surface); }
+.khatam-card-skeleton { min-height: 220px; animation: quran-shimmer 1.6s ease-in-out infinite; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 70%, var(--line)) 50%, var(--surface) 70%) 0 0 / 300% 100%; }
+.khatam-intro { display: flex; gap: 14px; align-items: flex-start; }
+.khatam-icon { display: grid; flex: 0 0 auto; width: 48px; height: 48px; place-items: center; border-radius: 16px; background: var(--quran-gold-soft); color: var(--quran-gold); }
+.khatam-intro .quran-kicker { margin-bottom: 4px; }
+.khatam-intro h2, .khatam-head h2 { margin: 0; color: var(--ink); font-size: clamp(20px, 2.4vw, 26px); font-weight: 750; letter-spacing: -.02em; }
+.khatam-intro p:not(.quran-kicker), .khatam-head p:not(.quran-kicker) { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.khatam-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.khatam-option { display: grid; gap: 2px; padding: 12px 8px; border: 1px solid var(--glass-border); border-radius: 18px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .2s ease, background-color .2s ease, transform .2s ease; }
+.khatam-option strong { font-size: 22px; font-weight: 800; }
+.khatam-option small { color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.khatam-option:hover { border-color: color-mix(in srgb, var(--ui-primary) 40%, var(--glass-border)); }
+.khatam-option[aria-checked="true"] { border-color: var(--ui-primary); background: color-mix(in srgb, var(--ui-primary) 10%, var(--surface)); box-shadow: inset 0 0 0 1px var(--ui-primary); }
+.khatam-option:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.khatam-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 14px; }
+.khatam-start strong { color: var(--ink); }
+.khatam-head { display: flex; gap: 18px; align-items: center; }
+.khatam-ring { position: relative; display: grid; flex: 0 0 auto; width: 92px; height: 92px; place-items: center; border-radius: 50%; background: conic-gradient(var(--quran-gold) var(--khatam-progress, 0deg), color-mix(in srgb, var(--muted) 18%, transparent) 0); }
+.khatam-ring::before { position: absolute; inset: 8px; border-radius: 50%; background: var(--surface); content: ""; }
+.khatam-ring span { position: relative; display: grid; justify-items: center; line-height: 1.1; }
+.khatam-ring strong { color: var(--ink); font-size: 20px; font-weight: 800; }
+.khatam-ring small { color: var(--muted); font-size: 11px; font-weight: 700; }
+.khatam-pace { font-weight: 800; }
+.khatam-pace[data-pace="on-track"], .khatam-pace[data-pace="done"] { color: #2f8f63; }
+.khatam-pace[data-pace="behind"] { color: #c0702a; }
+.khatam-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 18px; border-radius: 22px; background: linear-gradient(135deg, var(--ui-primary), color-mix(in srgb, var(--ui-primary) 55%, #0c1030)); color: var(--ui-primary-ink); }
+.khatam-today-copy { display: grid; gap: 3px; }
+.khatam-today-copy small { font-size: 11px; font-weight: 800; letter-spacing: .12em; opacity: .85; text-transform: uppercase; }
+.khatam-today-copy strong { font-size: 20px; font-weight: 800; }
+.khatam-today-copy span { font-size: 13px; opacity: .85; }
+.khatam-today-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.khatam-today .ui-btn { background: #fff; color: #1f2552; border-color: transparent; }
+.khatam-today .ui-btn-secondary { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .35); }
+.khatam-done { background: linear-gradient(135deg, #2f8f63, #1f6a4a); }
+.khatam-done div { display: grid; gap: 2px; flex: 1; }
+.khatam-schedule summary { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 750; cursor: pointer; list-style: none; }
+.khatam-schedule summary::-webkit-details-marker { display: none; }
+.khatam-chevron { transition: transform .25s ease; }
+.khatam-schedule[open] .khatam-chevron { transform: rotate(180deg); }
+.khatam-schedule ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin: 12px 0 8px; padding: 0; list-style: none; }
+.khatam-schedule li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--glass-border); border-radius: 14px; font-size: 13px; }
+.khatam-schedule li[data-today="true"] { border-color: color-mix(in srgb, var(--ui-primary) 50%, transparent); }
+.khatam-schedule li[data-done="true"] { background: color-mix(in srgb, #2f8f63 9%, transparent); }
+.khatam-schedule li a { overflow: hidden; color: var(--ink); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.khatam-schedule li small { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.khatam-day { color: var(--muted); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+.khatam-check { display: grid; width: 22px; height: 22px; place-items: center; padding: 0; border: 1.5px solid var(--glass-border); border-radius: 7px; background: var(--surface); color: #fff; cursor: pointer; }
+.khatam-check[aria-checked="true"] { border-color: #2f8f63; background: #2f8f63; }
+.khatam-check:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.khatam-reset { margin-top: 4px; }
+
+@media (max-width: 860px) {
+  .hifz-grid { grid-template-columns: minmax(0, 1fr); }
+  .khatam-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .tafsir-drawer { inset: auto 0 0 0; width: 100%; max-height: 88dvh; border-radius: 26px 26px 0 0; animation-name: tafsir-up; }
+  .khatam-head { align-items: flex-start; }
+  .khatam-ring { width: 76px; height: 76px; }
+  .wbw-word { min-width: 56px; padding: 6px 8px; }
+}
+@keyframes tafsir-up { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tafsir-drawer { animation: none; }
+  .quran-arabic-hidden > span:first-child, .khatam-option, .khatam-chevron { transition: none; }
+  .wbw-row-loading, .khatam-card-skeleton { animation: none; }
+}
+
+/* ==========================================================================
+   Sharing: share cards, verse and lyric pages
+   ========================================================================== */
+.share-card-dialog { width: min(480px, calc(100vw - 24px)); }
+.share-card-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-bottom: 14px; }
+.share-card-head .ui-dialog-title { margin: 0; }
+.share-card-head .ui-dialog-description { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-card-preview { display: grid; overflow: hidden; place-items: center; aspect-ratio: 4 / 5; max-height: 52dvh; margin: 0 auto 14px; border: 1px solid var(--glass-border); border-radius: 20px; background: linear-gradient(135deg, #121731, #262f63); }
+.share-card-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.share-card-preview p { margin: 0; padding: 20px; color: #fff; text-align: center; }
+.share-card-loading { display: inline-flex; align-items: center; gap: 8px; color: rgba(255, 255, 255, .8); font-size: 14px; font-weight: 600; }
+.share-card-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.share-card-actions .ui-btn { justify-content: center; padding-inline: 8px; }
+.share-card-hint { margin: 10px 0 0; text-align: center; }
+
+.synced-lyrics li { position: relative; }
+.synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 52px; }
+.lyric-share { position: absolute; top: 50%; right: 10px; display: grid; width: 34px; height: 34px; place-items: center; padding: 0; border: 1px solid var(--glass-border); border-radius: 50%; background: var(--surface); color: var(--muted); opacity: 0; transform: translateY(-50%); cursor: pointer; transition: opacity .2s ease, color .2s ease; }
+.synced-lyrics li:hover .lyric-share, .synced-lyrics li:focus-within .lyric-share, .synced-lyrics li.lyric-active .lyric-share { opacity: 1; }
+.lyric-share:hover { color: var(--ui-primary); }
+.lyric-share:focus-visible { opacity: 1; outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+@media (hover: none) { .lyric-share { opacity: .8; } }
+
+.verse-page { padding-bottom: 40px; }
+.verse-crumbs { margin: 28px 0 18px; }
+.verse-card {
+  position: relative; display: grid; gap: 18px; padding: clamp(24px, 4vw, 44px); overflow: hidden;
+  border: 1px solid var(--glass-border); border-radius: 36px;
+  background: radial-gradient(80% 90% at 100% 0%, var(--quran-gold-soft), transparent 60%), radial-gradient(70% 100% at 0% 100%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 60%), var(--surface);
+}
+.verse-card-skeleton { min-height: 380px; animation: quran-shimmer 1.6s ease-in-out infinite; background: linear-gradient(100deg, var(--surface) 30%, color-mix(in srgb, var(--surface) 70%, var(--line)) 50%, var(--surface) 70%) 0 0 / 300% 100%; }
+.verse-card .quran-kicker { margin: 0; }
+.verse-card-arabic { margin: 0; color: var(--ink); font-size: clamp(30px, 4.6vw, 48px); line-height: 2; text-align: right; }
+.verse-card-transliteration { margin: 0; color: var(--muted); font-size: 16px; font-style: italic; line-height: 1.6; }
+.verse-card-translation { margin: 0; padding: 0 0 0 18px; border-left: 3px solid var(--quran-gold); }
+.verse-card-translation p { margin: 0; color: var(--ink); font-size: clamp(18px, 2.2vw, 22px); line-height: 1.6; }
+.verse-card-translation cite { display: block; margin-top: 8px; color: var(--muted); font-size: 12.5px; font-style: normal; font-weight: 700; }
+.verse-card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.verse-pager { display: flex; justify-content: space-between; gap: 12px; margin: 18px 0 30px; }
+.lyric-card { background: radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, #9fd8cf 22%, transparent), transparent 60%), radial-gradient(70% 100% at 0% 100%, color-mix(in srgb, var(--ui-primary) 12%, transparent), transparent 60%), var(--surface); }
+.lyric-card .quran-kicker { color: color-mix(in srgb, #3f9d78 80%, var(--ink)); }
+.lyric-card-track { display: flex; gap: 14px; align-items: center; }
+.lyric-card-track > div { display: grid; gap: 2px; }
+.lyric-card-track a { color: var(--ink); text-decoration: none; }
+.lyric-card-track strong { font-size: 18px; font-weight: 750; }
+.lyric-card-track span { color: var(--muted); font-size: 13.5px; }
+.lyric-card-art { width: 64px; height: 64px; border-radius: 16px; overflow: hidden; }
+.lyric-card-line { margin: 0; color: var(--ink); font-size: clamp(30px, 4.4vw, 46px); font-weight: 750; letter-spacing: -.02em; line-height: 1.5; }
+.lyric-card-line:lang(ur) { font-weight: 400; line-height: 2.1; }
+.lyric-card-line:lang(ar) { font-weight: 400; line-height: 1.9; }
+html[data-theme="dark"] .lyric-card .quran-kicker { color: #9fe0c3; }
+@media (max-width: 560px) {
+  .share-card-actions { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .verse-card-skeleton { animation: none; } }

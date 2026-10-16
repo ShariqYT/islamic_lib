@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import type { Mood } from "@/lib/catalog/sound";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Sparkles, Stamp, X } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -27,13 +29,15 @@ type TrackDetails = {
   status: TrackStatus;
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
+  instrumentation: string;
+  moods: Mood[];
   durationSeconds: number;
   audioUrl: string | null;
   artworkUrl: string | null;
   hasArtwork?: boolean;
 };
 
-type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed"> & {
+type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "instrumentation" | "moods"> & {
   lyrics: string;
   translation: string;
   translationLanguage: string;
@@ -84,6 +88,8 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           releaseDate: result.item.releaseDate.slice(0, 10),
           status: result.item.status,
           offlineAllowed: result.item.offlineAllowed,
+          instrumentation: result.item.instrumentation ?? "",
+          moods: result.item.moods ?? [],
           lyrics: result.lyrics ?? "",
           translation: result.translation ?? "",
           translationLanguage: result.translationLanguage ?? "",
@@ -282,6 +288,8 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           </div></div>
           <textarea className="ui-textarea admin-lyrics-editor" ref={translationRef} dir="ltr" id={`edit-track-translation-${trackId}`} rows={9} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} />
         </div>
+        <div className="ui-field"><label className="ui-label" id={`edit-track-instrumentation-label-${trackId}`}>Performance</label><InstrumentationSelect labelledBy={`edit-track-instrumentation-label-${trackId}`} value={fields.instrumentation} onChange={(value) => update("instrumentation", value)} disabled={saving} /></div>
+        <div className="ui-field"><span className="ui-label" id={`edit-track-moods-label-${trackId}`}>Mood &amp; occasion <small>Up to 4</small></span><MoodPicker labelledBy={`edit-track-moods-label-${trackId}`} value={fields.moods} onChange={(moods) => update("moods", moods)} disabled={saving} /></div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-translation-language-label-${trackId}`}>Translation language</label><SelectField aria-labelledby={`edit-track-translation-language-label-${trackId}`} value={fields.translationLanguage} onValueChange={(value) => update("translationLanguage", value)} options={translationLanguages} /></div>
         <label className="ui-checkbox admin-form-wide">
           <input type="checkbox" checked={fields.offlineAllowed} disabled={saving || takenDown} onChange={(event) => update("offlineAllowed", event.currentTarget.checked)} />

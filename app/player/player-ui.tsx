@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  Check, Disc3, Flag, Heart, Link2, ListMusic, LoaderCircle, MoonStar, MoreHorizontal, Pause, Play, Repeat, Repeat1, Shuffle,
+  Airplay, Cast, Check, Disc3, Flag, Heart, Link2, ListMusic, LoaderCircle, MoonStar, MoreHorizontal, Pause, Play, Repeat, Repeat1, Shuffle,
   SkipBack, SkipForward, UserRound, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { formatTime, usePlayerUi } from "@/app/player/player-context";
@@ -88,6 +88,28 @@ function useCountdown(endsAt: number | null) {
     return () => window.clearInterval(timer);
   }, [endsAt]);
   return endsAt === null ? null : Math.max(0, Math.round((endsAt - now) / 1_000));
+}
+
+/** Sends the audio to a Chromecast, AirPlay or other remote speaker; hidden when none is reachable. */
+export function CastButton({ showLabel = false }: { showLabel?: boolean }) {
+  const { cast } = usePlayerUi();
+  if (!cast.available) return null;
+  const connected = cast.state === "connected";
+  const Icon = cast.kind === "airplay" ? Airplay : Cast;
+  const label = cast.kind === "airplay" ? "AirPlay" : connected ? "Casting" : cast.state === "connecting" ? "Connecting…" : "Cast";
+  async function open() {
+    try {
+      await cast.prompt();
+    } catch (error) {
+      if (error instanceof Error && error.name === "NotAllowedError") return;
+      showToast("Casting isn't available right now", "error", { description: error instanceof Error && error.message ? error.message : "Make sure your speaker is on the same network, then try again." });
+    }
+  }
+  return (
+    <button className={`np-icon-button${showLabel ? " np-labelled-button" : ""}`} type="button" aria-label={connected ? "Casting — choose a different speaker" : `${label} to a speaker or TV`} data-active={connected ? "true" : undefined} onClick={() => void open()}>
+      <Icon size={17} aria-hidden="true" />{showLabel ? <span>{label}</span> : null}
+    </button>
+  );
 }
 
 export function SleepTimerMenu({ showLabel = false }: { showLabel?: boolean }) {

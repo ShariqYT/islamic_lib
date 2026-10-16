@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
-import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Search, ShieldCheck, Sparkles, UserPlus, X } from "lucide-react";
+import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Moon, Radio, Search, ShieldCheck, Sparkles, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 
@@ -20,9 +20,11 @@ const primaryLinks = [
 /** Extra destinations only the mobile menu has room for. */
 const secondaryLinks = [
   { href: "/search", label: "Search", icon: Search, hint: "Find anything" },
+  { href: "/stations", label: "Stations", icon: Radio, hint: "Calm, sleep, focus" },
   { href: "/creators", label: "Creators", icon: Mic2, hint: "Verified voices" },
   { href: "/playlists", label: "Playlists", icon: ListMusic, hint: "Community picks" },
-  { href: "/reminders", label: "Reminders", icon: BellRing, hint: "Daily dhikr" },
+  { href: "/reminders", label: "Reminders", icon: BellRing, hint: "Prayer & dhikr" },
+  { href: "/ramadan", label: "Ramadan", icon: Moon, hint: "Hijri dates & iftar" },
 ];
 
 function isActive(pathname: string, href: string) {
