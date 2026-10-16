@@ -1,4 +1,4 @@
-# NasheedLibrary development status
+# IslamicLib development status
 
 Updated: 2026-10-15
 
@@ -38,9 +38,15 @@ The requested application feature set is implemented, including the recent publi
 - [x] Link-based pagination on every growing list, and a `/search` browse landing (shortcuts, trending, languages, creators).
 - [x] Qur'an section (`/quran`, `/quran/[surah]`) with ten translations, recitation, bookmarks and continue reading; `/reminders` with daily verse and du'a, device-side prayer times, dhikr counter, personal reminders and `.ics` export.
 - [x] Scroll choreography with GSAP ScrollTrigger and SplitText across listener pages; skipped for reduced motion and in the admin area.
+- [x] Project renamed to IslamicLib with a new mark, wordmark, 512 px favicon/app icons and Open Graph image.
+- [x] Uploader-controlled audio downloads (off by default) for signed-in listeners, through short-lived private links.
+- [x] Feedback, reports and corrections from verses, tafsir, nasheeds and `/feedback`, reviewed in `/admin/feedback` with audit records and reporter notifications.
+- [x] Battery-saver performance tier for iPhones/iPads and ≤4 GB or ≤4-core devices (no GSAP, blur or looping effects), with a Settings override; GSAP and the full-screen player load on demand everywhere.
+- [x] Hanafi defaults (Asr, Eid takbir), Sunni-only calculation methods, and a cited public-domain starter catalog with `pnpm seed:catalog`.
 
 ## Verification (2026-10-16)
 
+- After the IslamicLib rename, brand assets, downloads, feedback & corrections, performance tiers, Hanafi defaults and starter catalog: `pnpm exec eslint app lib tests scripts proxy.ts` passed with no problems, `pnpm exec tsc --noEmit` passed, `pnpm test` passed (233 tests across 50 files, including the seed-file validation), `pnpm build` completed, and `pnpm test:e2e` passed all 11 browser workflows against the production build. This sandbox had no database or R2, so the admin feedback queue, downloads and `pnpm seed:catalog` against a live database were verified through unit tests, type checks and `pnpm seed:catalog -- --dry-run`; the surah tools, feedback page and dialog, header brand and both performance tiers were checked in a headless browser at 1280, 900 and 390 px.
 - After the Qur'an, reminders, pagination, player, admin media and motion work: `pnpm exec eslint app lib tests` passed, `pnpm exec tsc --noEmit` passed, `pnpm test` passed (184 tests across 40 files), and `pnpm build` completed. Every listener, creator and admin page was reviewed against the production build in light and dark themes and at 390 px; a computed-style audit found no headings left on the legacy regular weight and no horizontal overflow. R2, SMTP and the transcription API were not configured in the sandbox, so playback of uploaded audio, uploads, emails and automatic lyrics still need checking with real credentials.
 
 ## Verification (2026-10-15)
