@@ -62,7 +62,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ account, profile }) {
       if (!account || account.type === "credentials") return true;
-      if (account.type !== "oauth" || (account.provider !== "google" && account.provider !== "github")) return false;
+      if ((account.type !== "oauth" && account.type !== "oidc") || (account.provider !== "google" && account.provider !== "github")) {
+        console.error("Invalid provider or account type:", account);
+        return false;
+      }
 
       try {
         const identity = await getVerifiedOAuthIdentity({
@@ -78,7 +81,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
     },
     async jwt({ token, user, account }) {
-      if (account?.type === "oauth" && (account.provider === "google" || account.provider === "github")) {
+      if (account && (account.provider === "google" || account.provider === "github")) {
         try {
           await connectToDatabase();
           const oauthUser = await UserModel.findOne({
