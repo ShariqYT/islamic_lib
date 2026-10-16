@@ -35,7 +35,7 @@ export async function processCopyrightReportEmailOutbox(maxItems = 10, retryFail
         { emailState: "SENDING", $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lte: reclaimBefore } }] },
       ] },
       { $set: { emailState: "SENDING", emailClaimedAt: now }, $inc: { emailAttemptCount: 1 } },
-      { new: true, sort: { createdAt: 1, _id: 1 } },
+      { returnDocument: "after", sort: { createdAt: 1, _id: 1 } },
     ).select("report event decision emailAttemptCount +recipientEmail +claimantName +resolutionNote +emailNextAttemptAt +emailClaimedAt").lean();
     if (!message) break;
 

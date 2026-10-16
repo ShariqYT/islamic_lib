@@ -23,7 +23,7 @@ import { SplitText } from "gsap/SplitText";
 
 const headlineSelector = [
   ".discovery-intro h1", ".explore-intro h1", ".subpage-heading h1", ".ui-page-title", ".quran-hero h1",
-  ".reminders-hero h1", ".collection-hero h1", ".surah-hero-title", ".search-page .subpage-heading h1",
+  ".reminders-hero h1", ".collection-hero h1", ".surah-hero-title", ".search-page .subpage-heading h1", ".about-lead h1",
 ].join(",");
 
 const sectionHeadingSelector = [
@@ -36,7 +36,8 @@ const batchSelector = [
   ".surah-grid > li", ".search-browse-links > li", ".search-language-tiles > li", ".search-creator-strip > li",
   ".reminder-list > li", ".notification-feed > li", ".submission-items > article", ".library-overview-grid > *",
   ".daily-passage", ".prayer-card", ".dhikr-card", ".quran-continue", ".quran-bookmarks", ".discovery-companion",
-  ".explore-side-note", ".creator-cta", ".discovery-invitation", ".discovery-spotlight", ".surah-pager-link",
+  ".explore-side-note", ".creator-cta", ".discovery-invitation", ".discovery-spotlight", ".surah-pager-link", ".about-grid > article",
+  ".legal-sections > article",
 ].join(",");
 
 const arabicScript = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
@@ -182,6 +183,20 @@ function scan(root: ParentNode) {
   return claimed;
 }
 
+/**
+ * Safety net for long pages: when content above changes height after the triggers were measured
+ * (lazy rendering, images, streamed sections), a trigger can end up past the end of the page.
+ * Once scrolling stops, anything still waiting but already on screen is simply revealed.
+ */
+function revealStragglers() {
+  const viewport = window.innerHeight;
+  const waiting = [...document.querySelectorAll<HTMLElement>("#main-content [data-motion-ready]")].filter((element) => {
+    const box = element.getBoundingClientRect();
+    return box.height > 0 && box.top < viewport && box.bottom > 0 && Number(getComputedStyle(element).opacity) < 0.05;
+  });
+  if (waiting.length) gsap.to(waiting, { opacity: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.05, overwrite: true, clearProps: "transform" });
+}
+
 /** Removes triggers whose elements left the page (client-side navigation) so nothing leaks. */
 function prune() {
   for (const trigger of ScrollTrigger.getAll()) {
@@ -238,6 +253,21 @@ export function MotionEngine() {
     };
 
     run();
+
+    // Page height changes (lazily rendered verses, images, expanding sections) move every trigger below
+    // them, so re-measure once the layout settles.
+    let lastHeight = document.body.scrollHeight;
+    let resizeTimer = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      const height = document.body.scrollHeight;
+      if (Math.abs(height - lastHeight) < 40) return;
+      lastHeight = height;
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => ScrollTrigger.refresh(), 250);
+    });
+    resizeObserver.observe(document.body);
+    ScrollTrigger.addEventListener("scrollEnd", revealStragglers);
+
     const observer = new MutationObserver((records) => {
       if (records.some((record) => record.addedNodes.length)) run();
     });
@@ -249,6 +279,7 @@ export function MotionEngine() {
       if (!media.matches) return;
       document.documentElement.dataset.motion = "reduce";
       observer.disconnect();
+      resizeObserver.disconnect();
       ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
       gsap.globalTimeline.getChildren(true, true, true).forEach((animation) => animation.progress(1));
     };
@@ -258,6 +289,9 @@ export function MotionEngine() {
       cancel();
       window.clearTimeout(refreshTimer);
       window.clearTimeout(retryTimer);
+      window.clearTimeout(resizeTimer);
+      resizeObserver.disconnect();
+      ScrollTrigger.removeEventListener("scrollEnd", revealStragglers);
       observer.disconnect();
       media.removeEventListener("change", onPreference);
     };

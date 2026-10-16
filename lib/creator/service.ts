@@ -171,7 +171,7 @@ export async function saveOwnCreatorProfile(userId: string, input: CreatorProfil
           },
           $setOnInsert: { user, status: "PENDING", verifiedAt: null },
         },
-        { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true, session },
+        { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true, session },
       ).select("displayName biography websiteUrl socialLinks status verifiedAt updatedAt").lean();
       if (!profile) throw new CreatorResourceError(409, "The creator profile could not be saved. Retry the request.");
       savedProfile.id = profile._id.toString();
@@ -322,7 +322,7 @@ export async function reviewCreatorProfile(actorId: string, profileId: string, s
       if (account?.status !== "ACTIVE") throw new CreatorResourceError(409, "The creator account is not active.");
       const profile = await CreatorProfileModel.findByIdAndUpdate(profileId,
         { $set: { status, verifiedAt: status === "VERIFIED" ? new Date() : null } },
-        { new: true, runValidators: true, session },
+        { returnDocument: "after", runValidators: true, session },
       ).select("displayName status").lean();
       if (!profile) throw new CreatorResourceError(404, "Creator profile not found.");
       await AuditLogModel.create([{

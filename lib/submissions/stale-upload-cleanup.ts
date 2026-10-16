@@ -34,7 +34,7 @@ export async function cleanupStaleSubmissionUploads(input: { now?: Date; maxItem
     const claimed = await SubmissionModel.findOneAndUpdate(
       { _id: candidate._id, ...staleSubmissionUploadFilter(cutoff, leaseExpiredBefore) },
       { $set: { cleanupClaimedAt: now, cleanupClaimToken: token } },
-      { new: true },
+      { returnDocument: "after" },
     ).select("uploader +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey +cleanupClaimToken").lean();
     if (!claimed) {
       skipped += 1;
@@ -74,7 +74,7 @@ export async function cleanupStaleSubmissionUploads(input: { now?: Date; maxItem
               cleanupClaimToken: 1,
             },
           },
-          { new: true, session },
+          { returnDocument: "after", session },
         ).select("_id").lean();
         if (!result) return;
         await AuditLogModel.create([{

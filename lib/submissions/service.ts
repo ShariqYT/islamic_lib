@@ -161,7 +161,7 @@ export async function refreshSubmissionUploadUrl(userId: string, submissionId: s
     uploader: objectId(userId),
     status: "UPLOADING",
     cleanupClaimToken: { $exists: false },
-  }, { $set: { uploadActivityAt: new Date() } }, { new: true })
+  }, { $set: { uploadActivityAt: new Date() } }, { returnDocument: "after" })
     .select("+uploadObjectKey +uploadArtworkObjectKey +audioContentType +audioSizeBytes +artworkContentType +artworkSizeBytes")
     .lean();
   if (!submission?.uploadObjectKey || !submission.audioContentType || !submission.audioSizeBytes) {
@@ -292,7 +292,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
           audioObjectKey: copiedAudioObjectKey,
           ...(copiedArtworkObjectKey ? { artworkObjectKey: copiedArtworkObjectKey } : {}),
         } },
-        { new: true, session },
+        { returnDocument: "after", session },
       ).select("uploader title").lean();
       if (!changed) {
         const current = await SubmissionModel.findOne(filter).select("uploader title status").session(session).lean();

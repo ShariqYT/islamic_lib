@@ -16,7 +16,7 @@ export async function PATCH(request: Request) {
     const user = await UserModel.findOneAndUpdate(
       { _id: sessionUser.id, status: "ACTIVE" },
       { $set: { name: body.data.name } },
-      { new: true, projection: { name: 1 } },
+      { returnDocument: "after", projection: { name: 1 } },
     ).lean();
     if (!user) return Response.json({ error: "Your account is no longer active." }, { status: 401 });
     return Response.json({ name: user.name }, { headers: { "Cache-Control": "private, no-store" } });

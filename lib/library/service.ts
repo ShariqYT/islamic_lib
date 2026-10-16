@@ -415,7 +415,7 @@ export async function updatePlaylist(userId: string, playlistId: string, input: 
   const playlist = await PlaylistModel.findOneAndUpdate(
     filter,
     { $set: input, $inc: { revision: 1 } },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).select("title description visibility updatedAt").lean();
   if (!playlist) {
     const owned = await PlaylistModel.findOne({ _id: id(playlistId), owner: id(userId) }).select("+moderationStatus").lean();

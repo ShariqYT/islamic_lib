@@ -4,7 +4,7 @@
 
 /* Headlines wait for the engine (which splits them into rising lines) instead of flashing in
    unstyled. If the script never runs, the fail-safe shows them after a moment. */
-html[data-motion="ok"] :is(.discovery-intro h1, .explore-intro h1, .subpage-heading h1, .ui-page-title, .quran-hero h1, .reminders-hero h1, .collection-hero h1, .surah-hero-title):not([data-motion-ready]):not(.workspace-admin *) {
+html[data-motion="ok"] :is(.discovery-intro h1, .explore-intro h1, .subpage-heading h1, .ui-page-title, .quran-hero h1, .reminders-hero h1, .collection-hero h1, .surah-hero-title, .about-lead h1):not([data-motion-ready]):not(.workspace-admin *) {
   opacity: 0;
   animation: motion-failsafe 0s linear 2.4s forwards;
 }

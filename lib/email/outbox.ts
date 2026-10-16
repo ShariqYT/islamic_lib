@@ -36,7 +36,7 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
         $set: { emailState: "SENDING", emailClaimedAt: now },
         $inc: { emailAttemptCount: 1 },
       },
-      { new: true, sort: { createdAt: 1, _id: 1 } },
+      { returnDocument: "after", sort: { createdAt: 1, _id: 1 } },
     ).select("user title body actionPath emailAttemptCount +emailNextAttemptAt +emailClaimedAt").lean();
 
     if (!notification) break;
