@@ -13,7 +13,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { requestListenAccess } from "@/app/player/listen-gate";
 import { PlayerUiContext, type PlayerPanel, type PlayerUi } from "@/app/player/player-context";
 import { MiniPlayer } from "@/app/player/mini-player";
-import { NowPlayingSheet, PlayerDrawer } from "@/app/player/now-playing";
+import dynamic from "next/dynamic";
+
+// The full-screen player and side drawers (and GSAP with them) load only once a listener actually has a
+// track in the player, keeping them out of every page's startup JavaScript — important on low-end phones.
+const loadNowPlaying = () => import("@/app/player/now-playing");
+const NowPlayingSheet = dynamic(() => loadNowPlaying().then((module) => module.NowPlayingSheet), { ssr: false });
+const PlayerDrawer = dynamic(() => loadNowPlaying().then((module) => module.PlayerDrawer), { ssr: false });
 
 export function PlayerShell() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -63,6 +69,15 @@ export function PlayerShell() {
   const canSyncLibrary = sessionStatus === "authenticated" && Boolean(sessionRole && hasPermission(sessionRole, "library:manage-own"));
   const signedOut = sessionStatus === "unauthenticated";
   const resetPlayer = usePlayerStore((state) => state.resetPlayer);
+
+  // Warm the full-screen player's code during idle time once there is something to open.
+  const hasCurrentTrack = Boolean(current) && !signedOut;
+  useEffect(() => {
+    if (!hasCurrentTrack) return;
+    const idle = typeof window.requestIdleCallback === "function";
+    const handle = idle ? window.requestIdleCallback(() => void loadNowPlaying(), { timeout: 4000 }) : window.setTimeout(() => void loadNowPlaying(), 2000);
+    return () => { if (idle) window.cancelIdleCallback(handle); else window.clearTimeout(handle); };
+  }, [hasCurrentTrack]);
 
   // Listening requires an account: when the session ends, stop audio and forget this device's queue.
   useEffect(() => {
@@ -346,7 +361,7 @@ export function PlayerShell() {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: current.title,
       artist: current.primaryArtist.name,
-      album: "NasheedLibrary",
+      album: "IslamicLib",
       artwork: current.artworkUrl
         ? [{ src: new URL(current.artworkUrl, window.location.origin).toString(), sizes: "512x512" }]
         : [{ src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],

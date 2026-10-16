@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { performanceTierScript } from "@/lib/perf/tier";
 import type { Viewport } from "next";
 import { SiteFooter } from "@/app/ui/site-footer";
 import { SiteHeader } from "@/app/ui/site-header";
@@ -38,47 +39,48 @@ import "../styles/quran.css";
 import "../styles/motion.css";
 import "../styles/features.css";
 import "../styles/typography.css";
+import "../styles/performance.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
-  applicationName: "NasheedLibrary",
+  applicationName: "IslamicLib",
   icons: {
     icon: [
-      { url: "/brand/icon-512.png?v=indigo-mint", type: "image/png", sizes: "512x512" },
-      { url: "/icon.svg?v=indigo-mint", type: "image/svg+xml", sizes: "512x512" },
-      { url: "/brand/icon-192.png?v=indigo-mint", type: "image/png", sizes: "192x192" },
+      { url: "/brand/icon-512.png?v=islamiclib", type: "image/png", sizes: "512x512" },
+      { url: "/icon.svg?v=islamiclib", type: "image/svg+xml", sizes: "512x512" },
+      { url: "/brand/icon-192.png?v=islamiclib", type: "image/png", sizes: "192x192" },
     ],
-    shortcut: [{ url: "/brand/icon-512.png?v=indigo-mint", type: "image/png", sizes: "512x512" }],
+    shortcut: [{ url: "/brand/icon-512.png?v=islamiclib", type: "image/png", sizes: "512x512" }],
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   title: {
-    default: "NasheedLibrary — Discover and listen to nasheeds",
-    template: "%s | NasheedLibrary",
+    default: "IslamicLib — Discover and listen to nasheeds",
+    template: "%s | IslamicLib",
   },
   description:
     "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
   openGraph: {
     type: "website",
     locale: "en_US",
-    siteName: "NasheedLibrary",
-    title: "NasheedLibrary — Discover and listen to nasheeds",
+    siteName: "IslamicLib",
+    title: "IslamicLib — Discover and listen to nasheeds",
     description:
       "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
     images: [{
-      url: "/brand/nasheedlibrary-opengraph.png?v=indigo-mint",
+      url: "/brand/islamiclib-opengraph.png?v=islamiclib",
       width: 1200,
       height: 630,
-      alt: "NasheedLibrary — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
+      alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
     }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "NasheedLibrary — Discover and listen to nasheeds",
+    title: "IslamicLib — Discover and listen to nasheeds",
     description:
       "Discover reviewed nasheeds, lyrics, artists, releases, and playlists.",
     images: [{
-      url: "/brand/nasheedlibrary-opengraph.png?v=indigo-mint",
-      alt: "NasheedLibrary — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
+      url: "/brand/islamiclib-opengraph.png?v=islamiclib",
+      alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
     }],
   },
 };
@@ -104,9 +106,10 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <script
           id="theme-preference"
           dangerouslySetInnerHTML={{
-            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});document.documentElement.dataset.motion=matchMedia("(prefers-reduced-motion: reduce)").matches||location.pathname.startsWith("/admin")?"reduce":"ok";`,
+            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
           }}
         />
+        <script id="performance-tier" dangerouslySetInnerHTML={{ __html: performanceTierScript }} />
       </head>
       <body>
         <a className="skip-link" href="#main-content">Skip to content</a>

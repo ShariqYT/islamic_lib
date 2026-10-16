@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/app/ui/i18n";
+import { isLitePerformance } from "@/lib/perf/tier";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -83,7 +84,8 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
       Math.max(y, window.innerHeight - y),
     );
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // A full-page clip-path reveal is expensive; lite devices (lib/perf/tier.ts) switch instantly.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLitePerformance()) {
       commitTheme(nextTheme);
       return;
     }

@@ -1,0 +1,56 @@
+/* ==========================================================================
+   Performance tiers — pairs with lib/perf/tier.ts (the <head> script sets html[data-perf]).
+
+   "lite" = 2–4 GB RAM phones, ≤4-core CPUs, Data Saver / 2G, and every iPhone & iPad (battery).
+   Everything here removes continuous GPU work: backdrop blur (re-composited on every scroll frame),
+   large blur filters, blend modes, looping decorative animations and fixed backgrounds. The design
+   keeps its colours and layout; surfaces that relied on blur for legibility become solid instead.
+   ========================================================================== */
+
+/* No backdrop blur anywhere. */
+html[data-perf="lite"] *,
+html[data-perf="lite"] *::before,
+html[data-perf="lite"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Surfaces that float over scrolling content become solid. */
+html[data-perf="lite"] :is(.header-inner, .glass-listening-card, .floating-tag, .discovery-browse, .discovery-empty, .discovery-invitation, .discovery-search, .discovery-track, .discovery-spotlight),
+html[data-perf="lite"][data-theme="dark"] .header-inner,
+html[data-perf="lite"] #main-content :is(.auth-card, .settings-card, .search-filters, .history-search, .review-card, .admin-user-card, .creator-directory-card, .legal-sections article) {
+  background: var(--surface);
+}
+html[data-perf="lite"] :is(.quran-toolbar, .settings-nav) { background: var(--surface); }
+html[data-perf="lite"] .site-header .header-inner { box-shadow: 0 1px 0 var(--line); }
+html[data-perf="lite"] :is(.np-mini, .recitation-bar) { background: rgb(16, 19, 35); }
+html[data-perf="lite"] .ui-dialog-overlay { background: rgba(14, 17, 34, .62); }
+
+/* A fixed page background forces a full repaint on every scroll frame on Android. */
+html[data-perf="lite"] body { background-attachment: scroll; }
+
+/* Looping decorative animations stop; status indicators stay visible but still. */
+html[data-perf="lite"] :is(.sound-visualizer i, .quran-hero-ring, .listen-gate-ring, .np-backdrop-glow, .np-eq i, .np-live-dot, .tc-eq i, .np-mini, .recitation-bar) {
+  animation: none !important;
+}
+html[data-perf="lite"] :is(.np-eq i, .tc-eq i):nth-child(1) { transform: scaleY(.55); }
+html[data-perf="lite"] :is(.np-eq i, .tc-eq i):nth-child(2) { transform: scaleY(1); }
+html[data-perf="lite"] :is(.np-eq i, .tc-eq i):nth-child(3) { transform: scaleY(.75); }
+html[data-perf="lite"] :is(.np-eq i, .tc-eq i):nth-child(4) { transform: scaleY(.4); }
+html[data-perf="lite"] .listen-gate-ring { opacity: .4; }
+
+/* Heavy blur filters and blend modes: the now-playing backdrop keeps its colour gradient only. */
+html[data-perf="lite"] :is(.np-backdrop-art, .np-backdrop-glow) { display: none; }
+html[data-perf="lite"] .discovery-art::before { filter: none; opacity: .55; }
+html[data-perf="lite"] .np-stage-art { will-change: auto; }
+
+/* Long surahs: let the browser skip layout and paint for verses that are off screen. */
+html[data-perf="lite"] .quran-verse { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+
+/* Hover lifts on big cards repaint large shadows; keep colour feedback, drop the motion. */
+html[data-perf="lite"] :is(.discovery-companion, .discovery-track, .discovery-browse > a, .tc):hover { transform: none; }
+html[data-perf="lite"] :is(.discovery-companion, .discovery-companion-art) { transition: none; }
+
+/* The now-playing sheet simply appears (see reducedMotion() in app/player/now-playing.tsx) — give it a cheap fade. */
+html[data-perf="lite"] .np-sheet { animation: perf-fade-in .16s ease-out; }
+@keyframes perf-fade-in { from { opacity: 0; } to { opacity: 1; } }

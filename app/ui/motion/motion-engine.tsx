@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SplitText } from "gsap/SplitText";
+import type { gsap as GsapInstance } from "gsap";
+import type { ScrollTrigger as ScrollTriggerPlugin } from "gsap/ScrollTrigger";
+import type { SplitText as SplitTextPlugin } from "gsap/SplitText";
 
 /**
  * Site-wide scroll choreography (GSAP + ScrollTrigger + SplitText).
@@ -18,7 +18,8 @@ import { SplitText } from "gsap/SplitText";
  *   - "parallax"     drifts against the scroll (`data-speed`, default 0.15)
  *   - "count"        whole numbers count up when they come into view
  *   - "off"          (on a container) no motion inside
- * Everything is skipped for people who prefer reduced motion, and the admin area stays still.
+ * Everything is skipped for people who prefer reduced motion, the admin area stays still, and on "lite"
+ * devices (see lib/perf/tier.ts — low-memory phones, iPhones, Data Saver) GSAP is never even downloaded.
  */
 
 const headlineSelector = [
@@ -43,12 +44,26 @@ const batchSelector = [
 const arabicScript = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const done = "motionReady";
 
-let registered = false;
-function register() {
-  if (registered) return;
-  gsap.registerPlugin(ScrollTrigger, SplitText);
-  gsap.defaults({ ease: "power3.out" });
-  registered = true;
+let gsap: typeof GsapInstance;
+let ScrollTrigger: typeof ScrollTriggerPlugin;
+let SplitText: typeof SplitTextPlugin;
+let loading: Promise<void> | null = null;
+
+/** GSAP and its plugins load as a separate chunk, and only on devices that will actually animate. */
+function loadEngine() {
+  loading ??= Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("gsap/SplitText")]).then(([core, scroll, split]) => {
+    gsap = core.gsap;
+    ScrollTrigger = scroll.ScrollTrigger;
+    SplitText = split.SplitText;
+    gsap.registerPlugin(ScrollTrigger, SplitText);
+    gsap.defaults({ ease: "power3.out" });
+  });
+  return loading;
+}
+
+// Start fetching as soon as this module runs (in parallel with hydration) when the page will animate.
+if (typeof document !== "undefined" && document.documentElement.dataset.motion === "ok" && document.documentElement.dataset.perf !== "lite") {
+  void loadEngine().catch(() => undefined);
 }
 
 function eligible(element: Element) {
@@ -208,94 +223,110 @@ function prune() {
 export function MotionEngine() {
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    document.documentElement.dataset.motion = media.matches ? "reduce" : "ok";
+    const root = document.documentElement;
     if (media.matches || window.location.pathname.startsWith("/admin")) {
-      document.documentElement.dataset.motion = "reduce";
+      root.dataset.motion = "reduce";
       return;
     }
-    register();
-
-    let pending: number | null = null;
-    let refreshTimer = 0;
-    let retryTimer = 0;
-    let retries = 0;
-    // Work waits for an idle moment: React hydrates in small slices and keeps the main thread busy
-    // until it is done, so an idle callback never splits text React is still hydrating.
-    const idle = typeof window.requestIdleCallback === "function";
-    const cancel = () => {
-      if (pending === null) return;
-      if (idle) window.cancelIdleCallback(pending); else window.clearTimeout(pending);
-      pending = null;
-    };
-    const run = () => {
-      // A scan is already queued and will see everything; re-queuing on every mutation could starve it.
-      if (pending !== null) return;
-      const work = () => {
-        pending = null;
-        if (window.location.pathname.startsWith("/admin")) return;
-        prune();
-        const main = document.getElementById("main-content");
-        if (!main) return;
-        waitingForHydration = false;
-        const claimed = scan(main);
-        // Streaming Suspense boundaries hydrate after this component; try again shortly.
-        window.clearTimeout(retryTimer);
-        if (waitingForHydration && retries < 60) {
-          retries += 1;
-          retryTimer = window.setTimeout(run, 120);
-        } else if (!waitingForHydration) retries = 0;
-        if (!claimed) return;
-        window.clearTimeout(refreshTimer);
-        // Late content (streamed sections, images) shifts positions; recalculate once it settles.
-        refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 350);
-      };
-      pending = idle ? window.requestIdleCallback(work, { timeout: 1200 }) : window.setTimeout(work, 180);
-    };
-
-    run();
-
-    // Page height changes (lazily rendered verses, images, expanding sections) move every trigger below
-    // them, so re-measure once the layout settles.
-    let lastHeight = document.body.scrollHeight;
-    let resizeTimer = 0;
-    const resizeObserver = new ResizeObserver(() => {
-      const height = document.body.scrollHeight;
-      if (Math.abs(height - lastHeight) < 40) return;
-      lastHeight = height;
-      window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => ScrollTrigger.refresh(), 250);
-    });
-    resizeObserver.observe(document.body);
-    ScrollTrigger.addEventListener("scrollEnd", revealStragglers);
-
-    const observer = new MutationObserver((records) => {
-      if (records.some((record) => record.addedNodes.length)) run();
-    });
-    const main = document.getElementById("main-content");
-    if (main) observer.observe(main, { childList: true, subtree: true });
-
-    // Turning on "reduce motion" mid-visit settles everything immediately.
-    const onPreference = () => {
-      if (!media.matches) return;
-      document.documentElement.dataset.motion = "reduce";
-      observer.disconnect();
-      resizeObserver.disconnect();
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
-      gsap.globalTimeline.getChildren(true, true, true).forEach((animation) => animation.progress(1));
-    };
-    media.addEventListener("change", onPreference);
-
+    if (root.dataset.perf === "lite") {
+      root.dataset.motion = "lite";
+      return;
+    }
+    root.dataset.motion = "ok";
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    loadEngine()
+      .then(() => { if (!cancelled) stop = start(media); })
+      .catch(() => { root.dataset.motion = "reduce"; });
     return () => {
-      cancel();
-      window.clearTimeout(refreshTimer);
-      window.clearTimeout(retryTimer);
-      window.clearTimeout(resizeTimer);
-      resizeObserver.disconnect();
-      ScrollTrigger.removeEventListener("scrollEnd", revealStragglers);
-      observer.disconnect();
-      media.removeEventListener("change", onPreference);
+      cancelled = true;
+      stop?.();
     };
   }, []);
 
   return null;
+}
+
+/** Wires up scanning, re-measuring and preference changes; returns the teardown. */
+function start(media: MediaQueryList) {
+  let pending: number | null = null;
+  let refreshTimer = 0;
+  let retryTimer = 0;
+  let retries = 0;
+  // Work waits for an idle moment: React hydrates in small slices and keeps the main thread busy
+  // until it is done, so an idle callback never splits text React is still hydrating.
+  const idle = typeof window.requestIdleCallback === "function";
+  const cancel = () => {
+    if (pending === null) return;
+    if (idle) window.cancelIdleCallback(pending); else window.clearTimeout(pending);
+    pending = null;
+  };
+  const run = () => {
+    // A scan is already queued and will see everything; re-queuing on every mutation could starve it.
+    if (pending !== null) return;
+    const work = () => {
+      pending = null;
+      if (window.location.pathname.startsWith("/admin")) return;
+      prune();
+      const main = document.getElementById("main-content");
+      if (!main) return;
+      waitingForHydration = false;
+      const claimed = scan(main);
+      // Streaming Suspense boundaries hydrate after this component; try again shortly.
+      window.clearTimeout(retryTimer);
+      if (waitingForHydration && retries < 60) {
+        retries += 1;
+        retryTimer = window.setTimeout(run, 120);
+      } else if (!waitingForHydration) retries = 0;
+      if (!claimed) return;
+      window.clearTimeout(refreshTimer);
+      // Late content (streamed sections, images) shifts positions; recalculate once it settles.
+      refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 350);
+    };
+    pending = idle ? window.requestIdleCallback(work, { timeout: 1200 }) : window.setTimeout(work, 180);
+  };
+
+  run();
+
+  // Page height changes (lazily rendered verses, images, expanding sections) move every trigger below
+  // them, so re-measure once the layout settles.
+  let lastHeight = document.body.scrollHeight;
+  let resizeTimer = 0;
+  const resizeObserver = new ResizeObserver(() => {
+    const height = document.body.scrollHeight;
+    if (Math.abs(height - lastHeight) < 40) return;
+    lastHeight = height;
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => ScrollTrigger.refresh(), 250);
+  });
+  resizeObserver.observe(document.body);
+  ScrollTrigger.addEventListener("scrollEnd", revealStragglers);
+
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.addedNodes.length)) run();
+  });
+  const main = document.getElementById("main-content");
+  if (main) observer.observe(main, { childList: true, subtree: true });
+
+  // Turning on "reduce motion" mid-visit settles everything immediately.
+  const onPreference = () => {
+    if (!media.matches) return;
+    document.documentElement.dataset.motion = "reduce";
+    observer.disconnect();
+    resizeObserver.disconnect();
+    ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+    gsap.globalTimeline.getChildren(true, true, true).forEach((animation) => animation.progress(1));
+  };
+  media.addEventListener("change", onPreference);
+
+  return () => {
+    cancel();
+    window.clearTimeout(refreshTimer);
+    window.clearTimeout(retryTimer);
+    window.clearTimeout(resizeTimer);
+    resizeObserver.disconnect();
+    ScrollTrigger.removeEventListener("scrollEnd", revealStragglers);
+    observer.disconnect();
+    media.removeEventListener("change", onPreference);
+  };
 }

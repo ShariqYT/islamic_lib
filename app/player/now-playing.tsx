@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isLitePerformance } from "@/lib/perf/tier";
 import { useI18n } from "@/app/ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { gsap } from "gsap";
@@ -20,8 +21,9 @@ const panels: Array<{ id: PlayerPanel; label: "lyrics" | "upNext" | "about"; ico
   { id: "about", label: "about", icon: Info },
 ];
 
+/** Reduced motion, or a "lite" device (lib/perf/tier.ts) where the sheet simply appears to save frames and battery. */
 function reducedMotion() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return typeof window !== "undefined" && (window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLitePerformance());
 }
 
 /** Tabbed side panel shared by the now-playing sheet and the desktop drawer. */

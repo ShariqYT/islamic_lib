@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isLitePerformance } from "@/lib/perf/tier";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
 import { useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
@@ -44,7 +45,7 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
   useLayoutEffect(() => {
     const state = flipState.current;
     flipState.current = null;
-    if (!state || !listRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!state || !listRef.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLitePerformance()) return;
     Flip.from(state, { duration: 0.42, ease: "power3.out", absolute: false, nested: true, prune: true, onEnter: (elements) => gsap.fromTo(elements, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 }) });
   }, [order, currentIndex]);
 

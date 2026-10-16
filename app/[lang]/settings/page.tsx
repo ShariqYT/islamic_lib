@@ -1,9 +1,10 @@
 import { PageLoading } from "@/app/ui/page-loading";
+import { PerformanceMode } from "@/app/[lang]/settings/performance-mode";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BadgeCheck, BellRing, KeyRound, Mail, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
+import { BadgeCheck, BellRing, Gauge, KeyRound, Mail, ShieldCheck, TriangleAlert, UserRound } from "lucide-react";
 import { auth } from "@/auth";
 import { PasswordForm } from "@/app/[lang]/settings/password-form";
 import { ProfileForm } from "@/app/[lang]/settings/profile-form";
@@ -29,6 +30,7 @@ const sections = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "email", label: "Email", icon: Mail },
   { id: "notifications", label: "Email updates", icon: BellRing },
+  { id: "performance", label: "Performance", icon: Gauge },
   { id: "security", label: "Password & sessions", icon: KeyRound },
   { id: "danger", label: "Delete account", icon: TriangleAlert },
 ];
@@ -62,7 +64,7 @@ async function SettingsContent() {
         <section id="profile" className="settings-section" aria-labelledby="profile-settings-heading">
           <div className="settings-section-intro">
             <h2 id="profile-settings-heading">Profile</h2>
-            <p>How your name appears across NasheedLibrary.</p>
+            <p>How your name appears across IslamicLib.</p>
           </div>
           <div className="settings-section-body">
             <ProfileForm initialName={session.user.name ?? ""} />
@@ -91,6 +93,16 @@ async function SettingsContent() {
           </div>
           <div className="settings-section-body">
             <EmailPreferences />
+          </div>
+        </section>
+
+        <section id="performance" className="settings-section" aria-labelledby="performance-settings-heading">
+          <div className="settings-section-intro">
+            <h2 id="performance-settings-heading">Performance &amp; battery</h2>
+            <p>Keeps IslamicLib smooth on older phones and gentle on your battery. Saved on this device.</p>
+          </div>
+          <div className="settings-section-body">
+            <PerformanceMode />
           </div>
         </section>
 
