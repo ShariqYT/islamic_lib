@@ -41,6 +41,8 @@ import "../styles/motion.css";
 import "../styles/features.css";
 import "../styles/typography.css";
 import "../styles/performance.css";
+// Load once, after theme/component layers, for consistent direct and client navigation.
+import "../styles/worship.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),

@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/app/ui/checkbox";
+
 
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -113,7 +115,7 @@ export function CopyrightReportForm() {
         onClear={() => setSelectedEvidence(null)}
       />
       <label className="rights-check" htmlFor="claim-authority">
-        <input id="claim-authority" name="claimOfAuthority" type="checkbox" required disabled={pending || Boolean(reference)} />
+        <Checkbox id="claim-authority" name="claimOfAuthority"  required disabled={pending || Boolean(reference)} />
         <span>I confirm that I am the rights holder or am authorized to act on the rights holder’s behalf, and that the information in this report is accurate to the best of my knowledge.</span>
       </label>
       {reference && <p className="form-message form-success" role="status">Report received. Reference: {reference}. {evidenceAttached ? "Evidence attached. " : evidenceRetry ? "Evidence upload is pending retry. " : ""}The moderation team will review it.</p>}

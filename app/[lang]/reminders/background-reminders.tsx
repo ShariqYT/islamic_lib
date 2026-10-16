@@ -1,4 +1,6 @@
 "use client";
+import { Switch } from "@/app/ui/toggle";
+
 
 import { useContext, useEffect, useState } from "react";
 import { useI18n } from "@/app/ui/i18n";
@@ -145,9 +147,9 @@ export function BackgroundReminders() {
       <div className="background-reminders-actions">
         {status === "on" ? <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={busy !== ""} onClick={() => void sendTest()}>{busy === "test" ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Send size={14} aria-hidden="true" />} Send a test</button> : null}
         {canToggle ? (
-          <button className="ui-switch" type="button" role="switch" aria-checked={status === "on"} aria-labelledby="background-reminders-label" disabled={busy !== ""} onClick={() => void (status === "on" ? turnOff() : turnOn())}>
+          <Switch className="ui-switch" type="button"  checked={status === "on"} aria-labelledby="background-reminders-label" disabled={busy !== ""} onClick={() => void (status === "on" ? turnOff() : turnOn())}>
             <span className="ui-switch-thumb" />
-          </button>
+          </Switch>
         ) : null}
       </div>
     </div>

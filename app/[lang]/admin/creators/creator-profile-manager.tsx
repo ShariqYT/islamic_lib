@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { useState } from "react";
 import { supportProviderDetails, type CreatorSupport } from "@/lib/creator/support";
@@ -92,7 +94,7 @@ export function CreatorProfileManager({ initialPage, initialStatus, initialCount
       <div className="admin-queue-toolbar">
         <div className="ui-tabs-list" role="group" aria-label="Filter creator profiles">
           {tabs.map(({ status: tabStatus, label, icon: Icon }) => (
-            <button key={tabStatus} className="ui-tab" type="button" aria-pressed={status === tabStatus} onClick={() => void changeView(tabStatus)}><Icon size={15} aria-hidden="true" /> {label} <span className="ui-tab-count">{counts[tabStatus]}</span></button>
+            <Toggle key={tabStatus} className="ui-tab" type="button" pressed={status === tabStatus} onClick={() => void changeView(tabStatus)}><Icon size={15} aria-hidden="true" /> {label} <span className="ui-tab-count">{counts[tabStatus]}</span></Toggle>
           ))}
         </div>
         {loading ? <span className="admin-table-loading" aria-live="polite"><LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> Loading…</span> : null}

@@ -300,3 +300,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
   .settings-hero { gap: 16px; }
   .settings-hero .ui-avatar-xl { width: 64px; height: 64px; font-size: 22px; }
 }
+
+/* The entire account menu must remain reachable above mobile browser chrome/keyboards. */
+.profile-menu { max-height:min(var(--radix-dropdown-menu-content-available-height, 80dvh), calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
+@media(max-width:760px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }

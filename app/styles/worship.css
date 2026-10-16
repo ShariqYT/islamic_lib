@@ -1,0 +1,228 @@
+/* Worship pages use the shared IslamicLib tokens; no independent colour theme. */
+.worship-shell { display:grid; grid-template-columns:190px minmax(0,1fr); gap:32px; width:min(1320px,calc(100% - 64px)); margin:32px auto 80px; align-items:start; }
+.worship-shell-content { min-width:0; }
+.worship-shell .worship-page { width:100%; max-width:none; margin:0; padding:12px 0 24px; min-width:0; }
+.worship-sidebar { position:sticky; top:110px; padding:22px 14px; border:1px solid var(--line); border-radius:var(--ui-radius-lg); background:var(--surface); }
+.worship-sidebar h2 { font-size:23px; font-weight:600; line-height:1.3; letter-spacing:-.04em; margin:16px 0 24px; }
+.worship-sidebar nav { display:grid; gap:6px; }
+.worship-sidebar nav a { display:flex; gap:10px; align-items:center; font-size:12px; padding:12px 9px; border-radius:var(--ui-radius-sm); line-height:1.5; }
+.worship-sidebar nav a svg { flex-shrink:0; }
+.worship-sidebar nav a:hover { background:var(--ui-hover); }
+.worship-sidebar nav a[aria-current=page] { background:var(--ui-primary); color:var(--ui-primary-ink); }
+.worship-sidebar>p { font-size:11px; color:var(--muted); line-height:1.8; margin:24px 7px 0; }
+.worship-sidebar>.worship-eyebrow { font-size:9px; letter-spacing:.1em; }
+.worship-eyebrow { display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:.13em; font-size:10px; font-weight:700; line-height:1.8; color:var(--muted); }
+.worship-eyebrow svg { flex-shrink:0; }
+.worship-hero { padding:20px 0 36px; }
+.worship-hero h1 { font-size:clamp(34px,4.2vw,58px); font-weight:600; letter-spacing:-.055em; line-height:1.12; margin:20px 0; overflow-wrap:break-word; }
+.worship-hero h1 em { color:var(--ui-primary); font-weight:500; }
+.worship-hero>p,.worship-hero>div>p { max-width:600px; font-size:15px; line-height:1.9; color:var(--muted); }
+.worship-links { display:flex; gap:10px 18px; align-items:center; flex-wrap:wrap; margin-top:24px; font-size:13px; font-weight:600; }
+.worship-text-link,.worship-back { display:inline-flex; align-items:center; gap:7px; color:var(--ui-primary); font-size:12px; font-weight:600; line-height:1.6; }
+.worship-back { margin-block:4px 10px; }
+.worship-card { min-width:0; border:1px solid var(--line); border-radius:var(--ui-radius-lg); padding:26px; background:var(--surface); box-shadow:0 4px 24px rgba(20,27,55,.025); }
+.worship-card h2,.worship-section-title h2,.worship-faq h2,.rakah-other-guides h2 { font-size:clamp(24px,2.7vw,31px); font-weight:600; line-height:1.25; letter-spacing:-.04em; margin:9px 0 12px; }
+.worship-card>p { line-height:1.85; }
+.worship-card>.ui-disclosure-trigger { cursor:pointer; font-weight:600; line-height:1.7; }
+.worship-card>ul { font-size:13px; line-height:2; }
+.worship-muted { color:var(--muted); font-size:13px; line-height:1.85; }
+.worship-section-title { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:32px 0 20px; }
+.worship-section-title>* { min-width:0; }
+.worship-arabic { font-family:"Noto Naskh Arabic Variable",serif; font-size:clamp(25px,2.8vw,32px); font-weight:400; line-height:2.15; text-align:right; white-space:pre-line; overflow-wrap:anywhere; }
+.worship-transliteration { color:var(--muted); font-style:italic; font-size:13px; line-height:1.9; overflow-wrap:anywhere; }
+.worship-note { border:1px solid var(--line); border-inline-start:3px solid var(--ui-primary); border-radius:var(--ui-radius); padding:17px 20px; margin:24px 0; background:var(--ui-primary-soft); color:var(--muted); font-size:12px; line-height:1.9; overflow-wrap:anywhere; }
+.worship-filters { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }
+.worship-filters button,.worship-control { display:inline-flex; justify-content:center; align-items:center; gap:8px; min-height:39px; border:1px solid var(--line); border-radius:var(--ui-radius-sm); padding:9px 15px; background:var(--surface); color:var(--ink); font-size:12px; font-weight:600; cursor:pointer; transition:background .2s var(--ui-ease),color .2s var(--ui-ease); }
+.worship-filters button:hover,.worship-control:hover { background:var(--ui-hover); }
+.worship-filters button[aria-pressed=true] { background:var(--ui-primary); color:var(--ui-primary-ink); border-color:var(--ui-primary); }
+.worship-control:disabled { opacity:.45; cursor:not-allowed; }
+.worship-search { display:flex; gap:9px; align-items:center; width:min(100%,330px); padding:12px; border:1px solid var(--line); border-radius:var(--ui-radius-sm); background:var(--surface); }
+.worship-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--ink); font-size:12px; }
+.worship-search:focus-within { outline:3px solid var(--ui-ring); outline-offset:2px; }
+/* Prayer discovery */
+.prayer-hero { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:32px; align-items:center; }
+.prayer-hero-art { position:relative; border-radius:100px 100px 18px 18px; overflow:hidden; background:var(--forest-deep); }
+.prayer-hero-art img { display:block; width:100%; height:290px; object-fit:cover; object-position:50% 65%; }
+.prayer-hero-art>span { display:block; color:#e8edf9; font-size:9px; line-height:1.6; padding:12px; text-align:center; }
+.prayer-picker { scroll-margin-top:110px; }
+.prayer-choices { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
+.prayer-choices button { min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding:17px 12px; border:1px solid var(--line); border-radius:var(--ui-radius); background:var(--surface); color:var(--ink); cursor:pointer; transition:background .2s var(--ui-ease),border-color .2s var(--ui-ease); }
+.prayer-choices button>svg { color:var(--ui-primary); }
+.prayer-choices button strong { font-size:14px; font-weight:600; }
+.prayer-choices button>span { color:var(--muted); font-size:10px; }
+.prayer-choices button[aria-pressed=true] { background:var(--ui-primary); border-color:var(--ui-primary); color:var(--ui-primary-ink); }
+.prayer-choices button[aria-pressed=true]>svg,.prayer-choices button[aria-pressed=true]>span { color:inherit; }
+.prayer-voluntary-choices { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:18px 0; }
+.prayer-voluntary-choices>span { display:flex; gap:6px; align-items:center; color:var(--muted); font-size:11px; margin-inline-end:6px; }
+.prayer-voluntary-choices button { padding:7px 10px; font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:99px; background:transparent; cursor:pointer; }
+.prayer-voluntary-choices button[aria-pressed=true] { color:var(--ui-primary); background:var(--ui-primary-soft); border-color:var(--ui-ring); }
+.prayer-selection { padding:24px; border:1px solid var(--line); border-radius:var(--ui-radius-lg); background:var(--surface); }
+.prayer-selection-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.prayer-selection h3 { font-size:28px; margin:8px 0; letter-spacing:-.04em; }
+.prayer-blocks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:22px 0; }
+.prayer-block-card { display:flex; align-items:center; gap:16px; padding:19px 16px; border:1px solid var(--line); border-radius:var(--ui-radius); background:var(--page-bg); transition:border-color .2s var(--ui-ease),background .2s var(--ui-ease); }
+.prayer-block-card:hover { border-color:var(--ui-primary); background:var(--ui-primary-soft); }
+.prayer-block-card>div { min-width:0; flex:1; }
+.prayer-block-card>svg { flex-shrink:0; color:var(--ui-primary); }
+.prayer-block-count { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:43px; font-size:32px; font-weight:600; color:var(--ui-primary); }
+.prayer-block-count small { color:var(--muted); font-size:9px; font-weight:500; }
+.prayer-block-card h4 { font-size:14px; line-height:1.5; margin:4px 0; }
+.prayer-block-card p { color:var(--muted); font-size:10px; line-height:1.7; margin:0; }
+.prayer-preparation { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:30px; align-items:center; margin:36px 0; }
+.prayer-checklist { display:grid; gap:8px; }
+.worship-faq .ui-disclosure { border-bottom:1px solid var(--line); padding:19px 2px; font-size:13px; line-height:1.9; }
+.worship-faq .ui-disclosure-trigger { cursor:pointer; font-size:14px; font-weight:600; }
+.worship-faq .ui-disclosure p,.worship-faq ul { color:var(--muted); }
+.worship-faq a { color:var(--ui-primary); }
+/* Distinct per-rak‘ah guides */
+.rakah-hero { padding:10px 0 4px; }
+.rakah-guide-badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+.rakah-mode { display:inline-flex; flex-wrap:wrap; padding:4px; gap:4px; border:1px solid var(--line); border-radius:var(--ui-radius); background:var(--surface); }
+.rakah-mode button { padding:10px 15px; border:0; border-radius:var(--ui-radius-sm); background:transparent; color:var(--muted); font-size:12px; cursor:pointer; }
+.rakah-mode button[aria-pressed=true] { background:var(--ui-primary); color:var(--ui-primary-ink); }
+.rakah-sections { display:grid; gap:14px; margin-top:25px; }
+.rakah-section { min-width:0; border:1px solid var(--line); border-radius:var(--ui-radius-lg); background:var(--surface); scroll-margin-top:110px; }
+.rakah-section[data-state=open] { border-color:var(--ui-ring); }
+.rakah-section-header { margin:0; }
+.rakah-section-trigger { display:flex; align-items:center; gap:16px; width:100%; text-align:start; padding:22px; border:0; border-radius:var(--ui-radius-lg); background:transparent; color:var(--ink); cursor:pointer; }
+.rakah-number { display:grid; place-items:center; flex:0 0 46px; height:46px; border-radius:var(--ui-radius); background:var(--ui-primary-soft); color:var(--ui-primary); font-size:19px; font-weight:600; }
+.rakah-heading-copy { flex:1; min-width:0; display:grid; gap:5px; }
+.rakah-heading-copy strong { font-size:18px; font-weight:600; letter-spacing:-.03em; }
+.rakah-heading-copy>span { font-size:12px; font-weight:400; color:var(--muted); line-height:1.65; }
+.rakah-ending { border-radius:99px; background:var(--surface-muted); padding:6px 10px; color:var(--muted); font-size:10px; font-weight:500; white-space:nowrap; }
+.rakah-chevron { flex-shrink:0; color:var(--muted); transition:transform .22s var(--ui-ease); }
+.rakah-section-trigger[data-state=open] .rakah-chevron { transform:rotate(180deg); }
+.rakah-section-inner { padding:0 22px 22px; }
+.rakah-movement { display:grid; grid-template-columns:130px minmax(0,1fr); gap:24px; padding:25px 0; border-top:1px solid var(--line); }
+.rakah-movement-image { align-self:start; border-radius:var(--ui-radius); overflow:hidden; background:var(--forest-deep); }
+.rakah-movement-image img { display:block; width:100%; height:auto; }
+.rakah-movement-body { min-width:0; }
+.rakah-movement-body h3 { font-size:20px; margin:8px 0 10px; font-weight:600; letter-spacing:-.03em; }
+.rakah-movement-body>p { font-size:13px; line-height:1.9; margin:10px 0; }
+.rakah-movement-body>.rakah-step-note { color:var(--muted); font-size:11px; line-height:1.85; }
+.rakah-recitation { margin:16px 0; border:1px solid var(--line); border-radius:var(--ui-radius-sm); background:var(--page-bg); }
+.rakah-recitation .ui-disclosure-trigger { display:flex; align-items:center; gap:8px; list-style:none; cursor:pointer; padding:12px; color:var(--ui-primary); font-size:12px; font-weight:600; }
+.rakah-recitation .ui-disclosure-trigger>svg:last-child { margin-inline-start:auto; }
+.rakah-recitation[data-state="open"] .ui-disclosure-trigger>svg:last-child { transform:rotate(180deg); }
+.rakah-recitation>div { padding:0 18px 12px; }
+.rakah-recitation h4 { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.12em; margin:20px 0 8px; }
+.rakah-recitation p:not(.worship-arabic) { font-size:13px; line-height:1.9; }
+.rakah-complete { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:18px; border-radius:var(--ui-radius); background:var(--ui-primary-soft); color:var(--ui-primary); font-size:12px; line-height:1.7; }
+.rakah-complete>span { flex:1; min-width:140px; }
+.rakah-other-guides { margin-top:32px; }
+/* Dua cards and external collection */
+.dua-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.dua-card { display:flex; flex-direction:column; gap:7px; overflow-wrap:anywhere; }
+.dua-card h2 { font-size:24px; }
+.dua-card p { margin-block:10px; }
+.dua-meaning { font-size:14px; line-height:1.9; }
+.dua-featured { padding:32px; color:#f5f7fc; background:linear-gradient(135deg,#202849,#353e6c); border-color:transparent; }
+.dua-featured .worship-eyebrow,.dua-featured .worship-muted,.dua-featured .worship-transliteration { color:#cdd5eb; }
+.dua-featured .worship-arabic { color:#d7efdf; }
+.dua-featured .dua-card-footer { border-color:#ffffff30; }
+.dua-card-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding-top:17px; margin-top:auto; font-size:11px; }
+.dua-card-footer a,.dua-card-footer>div { display:flex; align-items:center; gap:8px; }
+.dua-card-footer button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--line); border-radius:var(--ui-radius-sm); background:transparent; color:inherit; cursor:pointer; }
+.dua-card-footer button[aria-pressed=true] { background:var(--ui-primary); color:var(--ui-primary-ink); }
+.dua-featured .dua-card-footer button { border-color:#ffffff40; }
+.dua-library,.hisn-library { margin-bottom:36px; }
+.dua-library>.worship-control { margin-top:20px; }
+.hisn-chapters>.ui-disclosure { border:1px solid var(--line); border-radius:var(--ui-radius); margin:9px 0; background:var(--surface); }
+.hisn-chapters>.ui-disclosure>.ui-disclosure-trigger { display:flex; align-items:center; gap:12px; padding:17px; cursor:pointer; font-size:13px; line-height:1.7; list-style:none; }
+.hisn-chapters>.ui-disclosure>.ui-disclosure-trigger:after { content:'+'; margin-inline-start:auto; font-size:20px; }
+.hisn-chapters>.ui-disclosure[data-state="open"]>.ui-disclosure-trigger:after { content:'−'; }
+.hisn-chapters>.ui-disclosure>.ui-disclosure-trigger>span { min-width:25px; color:var(--ui-primary); font-size:11px; }
+.hisn-entries { padding:0 18px 18px; }
+.hisn-entries .worship-card { margin-block:14px; }
+.learning-audio { display:grid; gap:12px; margin:20px 0; padding:16px; min-width:0; border:1px solid var(--line); border-radius:var(--ui-radius-sm); background:var(--surface-muted); }
+.learning-audio label { display:grid; gap:8px; min-width:0; font-size:11px; font-weight:600; }
+.learning-audio audio { display:block; width:100%; min-width:0; height:42px; }
+.learning-audio small { font-size:10px; color:var(--muted); line-height:1.8; }
+.learning-audio a { text-decoration:underline; }
+.learning-audio .ui-select-trigger { min-width:0; max-width:100%; }
+@media(min-width:1600px) { .worship-shell { width:1320px; } }
+@media(max-width:1100px) {
+  .worship-shell { grid-template-columns:165px minmax(0,1fr); gap:24px; width:calc(100% - 40px); }
+  .prayer-hero { grid-template-columns:minmax(0,1fr) 160px; gap:20px; }
+  .prayer-hero-art img { height:240px; }
+  .prayer-choices { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .prayer-blocks { grid-template-columns:1fr; }
+  .prayer-preparation { grid-template-columns:1fr; gap:20px; }
+  .rakah-movement { grid-template-columns:110px minmax(0,1fr); gap:18px; }
+}
+@media(max-width:900px) {
+  .worship-shell { display:block; }
+  .worship-sidebar { position:static; margin-bottom:22px; padding:9px; }
+  .worship-sidebar>h2,.worship-sidebar>p,.worship-sidebar>.worship-eyebrow { display:none; }
+  .worship-sidebar nav { display:flex; overflow-x:auto; scrollbar-width:thin; }
+  .worship-sidebar nav a { flex-shrink:0; white-space:nowrap; }
+  .prayer-blocks { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:600px) {
+  .worship-shell { width:calc(100% - 28px); margin-top:18px; }
+  .worship-shell .worship-page { padding-top:0; }
+  .worship-hero { padding:14px 0 24px; }
+  .worship-hero h1 { font-size:36px; }
+  .worship-hero>p,.worship-hero>div>p { font-size:13px; }
+  .prayer-hero { grid-template-columns:minmax(0,1fr); }
+  .prayer-hero-art { display:none; }
+  .worship-section-title { align-items:flex-start; flex-wrap:wrap; margin-top:25px; }
+  .worship-section-title h2 { font-size:25px; }
+  .prayer-selection,.worship-card { padding:20px; }
+  .prayer-blocks,.dua-grid { grid-template-columns:1fr; }
+  .prayer-block-card { padding:16px 12px; gap:12px; }
+  .prayer-selection-heading .ui-badge { white-space:normal; line-height:1.6; }
+  .prayer-choices button { padding:14px 11px; }
+  .worship-note { padding:15px; }
+  .rakah-section-trigger { padding:16px 13px; gap:10px; }
+  .rakah-number { flex-basis:36px; height:36px; font-size:16px; }
+  .rakah-heading-copy strong { font-size:16px; }
+  .rakah-heading-copy>span { font-size:10px; }
+  .rakah-ending { display:none; }
+  .rakah-section-inner { padding:0 14px 14px; }
+  .rakah-movement { grid-template-columns:82px minmax(0,1fr); gap:13px; padding:20px 0; }
+  .rakah-movement-body h3 { font-size:17px; }
+  .rakah-movement-body>p { font-size:12px; }
+  .rakah-movement-body .worship-eyebrow { font-size:9px; letter-spacing:.06em; }
+  .rakah-recitation { grid-column:1/-1; }
+  .rakah-recitation .ui-disclosure-trigger { font-size:11px; padding:10px; flex-wrap:wrap; }
+  .rakah-recitation>div { padding:0 11px 11px; }
+  .rakah-recitation .worship-arabic { font-size:25px; }
+  .learning-audio { padding:10px; }
+  .learning-audio .worship-control { white-space:normal; }
+  .rakah-complete { padding:13px; }
+  .rakah-other-guides .ui-btn { white-space:normal; line-height:1.7; }
+  .hisn-entries { padding:0 10px 10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .worship-page *, .worship-sidebar * { scroll-behavior:auto; transition:none !important; }
+}
+@media(max-width:600px) {
+  .rakah-movement-body { display:contents; }
+  .rakah-movement-image { grid-column:1; grid-row:1 / 3; }
+  .rakah-movement-body>.worship-eyebrow,.rakah-movement-body>h3 { grid-column:2; align-self:center; }
+  .rakah-movement-body>p,.rakah-movement-body>.ui-disclosure { grid-column:1 / -1; }
+  .rakah-movement-body>h3 { margin:0; align-self:start; }
+  .rakah-movement-body>.worship-eyebrow { align-self:end; }
+}
+
+/* One shared theme layer for direct loads AND client-side navigation. */
+.prayer-tour { border:1px solid var(--line); border-radius:var(--ui-radius-lg); background:var(--surface); padding:clamp(1rem,2.5vw,1.75rem); margin:1.5rem 0; min-width:0; }
+.prayer-tour-intro { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; }
+.prayer-tour-intro > div { flex:1; min-width:0; }
+.prayer-tour h2 { font-size:clamp(1.35rem,2.2vw,1.8rem); margin:.4rem 0 .65rem; line-height:1.25; }
+.prayer-tour p { line-height:1.65; }
+.prayer-tour-intro > button { flex-shrink:0; }
+.prayer-tour-now { border-top:1px solid var(--line); margin-top:1.25rem; padding-top:1.25rem; }
+.prayer-tour-now h3 { margin:.5rem 0; font-size:1.15rem; }
+.prayer-tour-controls { display:flex; gap:.5rem; flex-wrap:wrap; margin:1rem 0; }
+.prayer-tour audio { display:block; width:100%; max-width:38rem; margin-top:1rem; }
+.prayer-tour audio:not([controls]) { display:none; }
+.prayer-tour-source { color:var(--muted); font-size:.75rem; margin:1rem 0 0; }
+.prayer-tour-source a { text-decoration:underline; text-underline-offset:3px; }
+.rakah-movement { transition:box-shadow .25s ease, background-color .25s ease; scroll-margin-top:6rem; }
+.rakah-movement[data-current] { box-shadow:inset 3px 0 var(--ui-primary); background:var(--ui-primary-soft); }
+.rakah-step-audio { margin:.8rem 0; }
+@media(max-width:800px) { .prayer-tour-intro { align-items:stretch; flex-direction:column; gap:.75rem; } .prayer-tour-intro > button { align-self:flex-start; } }
+@media(max-width:600px) { .rakah-step-audio { grid-column:1 / -1; } .prayer-tour-controls .ui-btn { flex:1 1 auto; } }
+@media(prefers-reduced-motion:reduce) { .rakah-movement { transition:none; } }

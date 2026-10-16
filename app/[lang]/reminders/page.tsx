@@ -53,6 +53,8 @@ export default async function RemindersPage() {
         <h1>{r.titleLine1}<br /><em>{r.titleLine2}</em></h1>
         <p className="reminders-lede">{r.lede}</p>
         <nav className="reminders-jump" aria-label={r.kicker}>
+          <Link href="/prayer-guide"><BookOpenText size={14} /> Prayer / Namaz guide</Link>
+          <Link href="/dua"><HandHeart size={14} /> Dua collection</Link>
           {sections.map(({ href, key, icon: Icon }) => <a key={href} href={href}><Icon size={14} aria-hidden="true" /> {r[key]}</a>)}
           <Link href="/ramadan"><Moon size={14} aria-hidden="true" /> {r.ramadan}</Link>
           <Link href="/quran"><BookOpenText size={14} aria-hidden="true" /> {r.readQuran}</Link>

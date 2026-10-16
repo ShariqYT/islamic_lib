@@ -1,3 +1,5 @@
+import { defaultQuranReciter, quranReciter, type QuranReciterId } from "./reciters";
+
 /**
  * Qur'an reference data that is safe to use on the server and in the browser: verse counts,
  * translation languages, recitation URLs and the curated daily selections.
@@ -61,9 +63,10 @@ export function globalVerseNumber(surah: number, verse: number) {
   return offset + verse;
 }
 
-/** Mishary Rashid Alafasy, 128 kbps, one file per verse. */
-export function recitationUrl(surah: number, verse: number) {
-  return `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalVerseNumber(surah, verse)}.mp3`;
+/** Published human recitations, one file per verse; Alafasy remains the default. */
+export function recitationUrl(surah: number, verse: number, reciterId: QuranReciterId = defaultQuranReciter) {
+  const reciter = quranReciter(reciterId);
+  return `https://cdn.islamic.network/quran/audio/${reciter.bitrate}/${reciter.id}/${globalVerseNumber(surah, verse)}.mp3`;
 }
 
 /** Al-Fatihah counts the basmalah as its first verse and At-Tawbah opens without one. */

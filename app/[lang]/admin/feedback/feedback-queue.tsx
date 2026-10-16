@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -79,9 +81,9 @@ export function FeedbackQueue({ initial, canEditCatalog }: { initial: FeedbackPa
       <div className="admin-queue-toolbar">
         <div className="ui-tabs-list" role="group" aria-label="Filter by status">
           {tabs.map(({ status: value, label, icon: Icon }) => (
-            <button key={value} className="ui-tab" type="button" aria-pressed={status === value} onClick={() => changeStatus(value)}>
+            <Toggle key={value} className="ui-tab" type="button" pressed={status === value} onClick={() => changeStatus(value)}>
               <Icon size={15} aria-hidden="true" /> {label} <span className="ui-tab-count">{data.counts[value]}</span>
-            </button>
+            </Toggle>
           ))}
         </div>
         <div className="admin-queue-toolbar-actions">

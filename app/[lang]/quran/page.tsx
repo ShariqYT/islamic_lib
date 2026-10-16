@@ -43,7 +43,7 @@ export default async function QuranPage() {
             <div><dt>{q.surahs}</dt><dd>114</dd></div>
             <div><dt>{q.verses}</dt><dd>{totalVerseCount.toLocaleString("en")}</dd></div>
             <div><dt><Languages size={13} aria-hidden="true" /> {q.translations}</dt><dd>{quranTranslationLanguages.length}</dd></div>
-            <div><dt><Headphones size={13} aria-hidden="true" /> {q.recitation}</dt><dd>Alafasy</dd></div>
+            <div><dt><Headphones size={13} aria-hidden="true" /> {q.recitation}</dt><dd>Alafasy + 4</dd></div>
           </dl>
         </div>
         <div className="quran-hero-art" aria-hidden="true">

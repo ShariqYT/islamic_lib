@@ -1,6 +1,10 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { AiTranslationControl } from "./ai-translation-control";
+import { interfaceText, translationLanguage } from "@/lib/translation/shared";
 import { Check, Languages } from "lucide-react";
 import { useI18n } from "@/app/ui/i18n";
 import { localeCookie, localeDetails, locales, type Locale } from "@/lib/i18n/locales";
@@ -13,29 +17,32 @@ export function setInterfaceLanguage(locale: Locale) {
 }
 
 export function LanguageSwitcher({ variant = "icon" }: { variant?: "icon" | "inline" }) {
-  const { locale, t } = useI18n();
+  const { locale, t, aiLanguage, setAiInterface } = useI18n();
   if (variant === "inline") {
     return (
-      <div className="language-inline" role="group" aria-label={t.language.choose}>
+      <div className="language-inline-container"><div className="language-inline" role="group" aria-label={t.language.choose}>
         {locales.map((item) => (
-          <button key={item} type="button" lang={item} aria-pressed={item === locale} onClick={() => { if (item !== locale) setInterfaceLanguage(item); }}>
+          <Toggle key={item} type="button" lang={item} pressed={item === locale} onClick={() => { setAiInterface?.(null); if (item !== locale) setInterfaceLanguage(item); }}>
             {localeDetails[item].name}
-          </button>
+          </Toggle>
         ))}
+      </div>
+      {aiLanguage && <p className="ai-preview-notice" lang="en">AI interface preview · {translationLanguage(aiLanguage)?.name} · unreviewed</p>}
+      <AiTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setAiInterface?.(lines, target)} onReset={() => setAiInterface?.(null)} />
       </div>
     );
   }
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button className="language-toggle" type="button" aria-label={`${t.language.label}: ${localeDetails[locale].name}`} title={t.language.choose}>
+        <button className="language-toggle" type="button" aria-label={`${t.language.label}: ${aiLanguage ? translationLanguage(aiLanguage)?.name + " (AI preview)" : localeDetails[locale].name}`} title={t.language.choose}>
           <Languages size={17} aria-hidden="true" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="ui-menu language-menu" align="end" sideOffset={10} collisionPadding={12}>
           <DropdownMenu.Label className="ui-menu-label">{t.language.choose}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => { if (value !== locale) setInterfaceLanguage(value as Locale); }}>
+          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => { setAiInterface?.(null); if (value !== locale) setInterfaceLanguage(value as Locale); }}>
             {locales.map((item) => (
               <DropdownMenu.RadioItem key={item} className="ui-menu-item" value={item} lang={item}>
                 <span className="np-menu-check">{item === locale ? <Check size={14} aria-hidden="true" /> : null}</span>
@@ -44,6 +51,9 @@ export function LanguageSwitcher({ variant = "icon" }: { variant?: "icon" | "inl
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator className="ui-menu-separator" />
+          {aiLanguage && <p className="ai-preview-notice" lang="en">AI interface preview · {translationLanguage(aiLanguage)?.name} · unreviewed</p>}
+          <AiTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setAiInterface?.(lines, target)} onReset={() => setAiInterface?.(null)} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

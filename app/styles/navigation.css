@@ -87,3 +87,14 @@ html .site-header .main-nav a:hover { color: var(--ink); }
   .mobile-nav-panel, .mobile-nav-grid li { animation: none; }
   .nav-toggle-icon { transition: none; }
 }
+
+/* Keep the two learning destinations visible without crowding the desktop bar. */
+@media (min-width:761px) and (max-width:1200px) {
+  html .site-header .main-nav a[href="/trending"], html .site-header .main-nav a[href="/new-releases"] { display:none; }
+  html .site-header .main-nav { gap:12px; }
+}
+.mobile-worship-link { display:block; padding:12px; margin-bottom:8px; border:1px solid var(--line); border-radius:12px; background:var(--surface-muted); font-size:13px; }
+@media(max-width:760px) {
+  /* Keep the last navigation/language controls above a currently docked player. */
+  .mobile-nav-panel { max-height:calc(100dvh - 104px - var(--np-mini-clearance, 0px)); }
+}

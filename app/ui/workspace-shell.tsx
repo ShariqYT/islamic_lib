@@ -47,6 +47,7 @@ function WorkspaceSidebarContent({ kind, pathname, navRef }: { kind: keyof typeo
             })}
           </section>
         ))}
+        {kind === "listener" && <section><h2>Learn & reflect</h2><Link href="/prayer-guide">Prayer / Namaz guide</Link><Link href="/dua">Dua & daily reflection</Link></section>}
       </nav>
       <Link className="workspace-return" href="/explore" prefetch={false}>
         <Compass size={17} />{w.backToDiscovery}<ArrowUpRight size={14} />

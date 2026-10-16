@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { signOut } from "next-auth/react";
 import { useState, type FormEvent } from "react";
@@ -84,9 +86,9 @@ export function PasswordForm() {
       </ul>
       {error && <p className="form-message form-error" role="alert">{error}</p>}
       <div className="settings-form-actions">
-        <button className="ui-btn ui-btn-ghost" type="button" onClick={() => setVisible((current) => !current)} aria-pressed={visible}>
+        <Toggle className="ui-btn ui-btn-ghost" type="button" onClick={() => setVisible((current) => !current)} pressed={visible}>
           {visible ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />} {visible ? "Hide passwords" : "Show passwords"}
-        </button>
+        </Toggle>
         <button className="ui-btn" type="submit" disabled={pending || !currentPassword || !longEnough || !matches}>
           {pending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <KeyRound size={15} aria-hidden="true" />} {pending ? "Updating…" : "Change password"}
         </button>

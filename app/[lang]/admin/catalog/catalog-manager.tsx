@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -156,7 +158,7 @@ export function CatalogManager({ initialEntity = "tracks", initialQuery = "" }: 
         <div className="ui-tabs-list" role="group" aria-label="Choose catalog type">
           {(Object.keys(entityLabels) as Entity[]).map((item) => {
             const Icon = entityLabels[item].icon;
-            return <button key={item} className="ui-tab" type="button" aria-pressed={entity === item} onClick={() => changeEntity(item)}><Icon size={15} aria-hidden="true" /> {entityLabels[item].plural}</button>;
+            return <Toggle key={item} className="ui-tab" type="button" pressed={entity === item} onClick={() => changeEntity(item)}><Icon size={15} aria-hidden="true" /> {entityLabels[item].plural}</Toggle>;
           })}
         </div>
         <div className="admin-queue-toolbar-actions">

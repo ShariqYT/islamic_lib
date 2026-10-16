@@ -1,4 +1,6 @@
 "use client";
+import { Switch } from "@/app/ui/toggle";
+
 
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
@@ -42,9 +44,9 @@ export function EmailPreferences() {
         <strong>Weekly digest</strong>
         <span>Every Monday, an email with new releases from the artists you follow. Nothing is sent in quiet weeks.</span>
       </div>
-      <button className="ui-switch" type="button" role="switch" aria-checked={weeklyDigest === true} aria-labelledby="weekly-digest-label" disabled={weeklyDigest === null || saving} onClick={() => void toggle()}>
+      <Switch className="ui-switch" type="button"  checked={weeklyDigest === true} aria-labelledby="weekly-digest-label" disabled={weeklyDigest === null || saving} onClick={() => void toggle()}>
         <span className="ui-switch-thumb" />
-      </button>
+      </Switch>
     </div>
   );
 }

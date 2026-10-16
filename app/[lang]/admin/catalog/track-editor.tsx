@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/app/ui/checkbox";
+
 
 import Image from "next/image";
 import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
@@ -40,7 +42,7 @@ type TrackDetails = {
   hasArtwork?: boolean;
 };
 
-type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "downloadAllowed" | "instrumentation" | "moods"> & {
+type EditFields = Pick<TrackDetails, "slug" | "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "downloadAllowed" | "instrumentation" | "moods"> & {
   lyrics: string;
   translation: string;
   translationLanguage: string;
@@ -82,6 +84,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         setSelectedArtistLabel(result.item.primaryArtistName);
         setFields({
           title: result.item.title,
+          slug: result.item.slug,
           primaryArtistId: result.item.primaryArtistId,
           albumId: result.item.albumId,
           language: result.item.language,
@@ -266,6 +269,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
       {takenDown ? null : <MediaManager subject="tracks" id={trackId} title={fields.title} artworkUrl={details.artworkUrl} hasArtwork={details.hasArtwork ?? Boolean(details.artworkUrl)} onChanged={onMediaChanged} disabled={saving} />}
 
       <form className="admin-form-grid" onSubmit={(event) => void save(event)}>
+        <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={`edit-track-slug-${trackId}`}>Public URL slug</label><input className="ui-input" id={`edit-track-slug-${trackId}`} required maxLength={200} value={fields.slug} dir="ltr" onChange={(event) => update("slug", event.currentTarget.value)} aria-describedby={`slug-help-${trackId}`} /><small id={`slug-help-${trackId}`} className="ui-hint">Letters (including Arabic/Urdu), numbers and hyphens. Changing this breaks old shared URLs; editing the title alone keeps the URL unchanged.</small><small className="ui-hint" dir="ltr">/tracks/{encodeURIComponent(fields.slug)}</small></div>
         <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-title-${trackId}`}>Nasheed title</label><input className="ui-input" id={`edit-track-title-${trackId}`} required maxLength={180} value={fields.title} onChange={(event) => update("title", event.currentTarget.value)} /></div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-status-label-${trackId}`}>Visibility</label><SelectField aria-labelledby={`edit-track-status-label-${trackId}`} value={fields.status} disabled={saving || takenDown} onValueChange={(value) => update("status", value as TrackStatus)} options={[...(["DRAFT", "PUBLISHED", "HIDDEN"] as const).map((status) => ({ value: status, label: statusLabels[status] })), ...(takenDown ? [{ value: "TAKEN_DOWN", label: "Taken down" }] : [])]} /></div>
         <div className="ui-field">
@@ -298,11 +302,11 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <div className="ui-field"><span className="ui-label" id={`edit-track-moods-label-${trackId}`}>Mood &amp; occasion <small>Up to 4</small></span><MoodPicker labelledBy={`edit-track-moods-label-${trackId}`} value={fields.moods} onChange={(moods) => update("moods", moods)} disabled={saving} /></div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-translation-language-label-${trackId}`}>Translation language</label><SelectField aria-labelledby={`edit-track-translation-language-label-${trackId}`} value={fields.translationLanguage} onValueChange={(value) => update("translationLanguage", value)} options={translationLanguages} /></div>
         <label className="ui-checkbox admin-form-wide">
-          <input type="checkbox" checked={fields.offlineAllowed} disabled={saving || takenDown} onChange={(event) => update("offlineAllowed", event.currentTarget.checked)} />
+          <Checkbox  checked={fields.offlineAllowed} disabled={saving || takenDown} onCheckedChange={(checked) => update("offlineAllowed", checked)} />
           <span><strong>Allow offline listening</strong><br />Signed-in listeners can save this recording on their device. Only enable it when the rights holder permits offline copies.</span>
         </label>
         <label className="ui-checkbox admin-form-wide">
-          <input type="checkbox" checked={fields.downloadAllowed} disabled={saving || takenDown} onChange={(event) => update("downloadAllowed", event.currentTarget.checked)} />
+          <Checkbox  checked={fields.downloadAllowed} disabled={saving || takenDown} onCheckedChange={(checked) => update("downloadAllowed", checked)} />
           <span><strong>Allow file downloads</strong><br />Signed-in listeners can download the audio file to their device. Only enable it when the rights holder permits copies.</span>
         </label>
         <p className="ui-hint admin-lyrics-hint">Keep existing <code>[mm:ss.mmm]</code> line and <code>&lt;mm:ss.mmm&gt;</code> word stamps, or select a line and stamp the preview’s current position.</p>

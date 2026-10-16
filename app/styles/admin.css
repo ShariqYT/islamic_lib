@@ -293,8 +293,8 @@ html #main-content .admin-table-toolbar p { margin: 0; color: var(--muted); font
 .admin-role-option { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 14px; cursor: pointer; transition: border-color .18s ease, background .18s ease; }
 .admin-role-option:hover { border-color: color-mix(in srgb, var(--ui-primary) 40%, var(--glass-border)); }
 .admin-role-option[data-checked="true"] { border-color: var(--ui-primary); background: var(--ui-primary-soft); }
-.admin-role-option input { flex: 0 0 auto; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--ui-primary); }
-.admin-role-option:has(input:focus-visible) { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.admin-role-option .ui-radio-control { flex: 0 0 auto; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--ui-primary); }
+.admin-role-option:has(.ui-radio-control:focus-visible) { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
 .admin-role-copy { display: grid; gap: 3px; }
 .admin-role-copy strong { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13.5px; }
 .admin-role-copy strong small { padding: 2px 7px; border-radius: 999px; background: var(--surface-muted); color: var(--muted); font-size: 10.5px; font-weight: 700; }

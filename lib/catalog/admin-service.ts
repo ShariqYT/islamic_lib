@@ -1,4 +1,5 @@
 import "server-only";
+import { slugCandidates } from "@/lib/catalog/slug";
 import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
 import { AlbumModel } from "@/models/album";
@@ -316,6 +317,12 @@ export async function updateAdminCatalogEntity(input: {
         if (!track) throw new CatalogAdminError(404, "Track not found.");
         currentStatus = track.status;
         const changes = input.changes as TrackUpdate;
+        if (changes.slug !== undefined && changes.slug !== track.slug) {
+          if (await TrackModel.exists({ slug: { $in: slugCandidates(changes.slug) }, _id: { $ne: id } }).session(session)) {
+            throw new CatalogAdminError(409, "This URL slug is already used by another track.");
+          }
+          set.slug = changes.slug;
+        }
         if (changes.title !== undefined) set.title = changes.title;
         if (changes.transliteration !== undefined) set.transliteration = changes.transliteration;
         if (changes.description !== undefined) set.description = changes.description;

@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "X-Frame-Options", value: "DENY" },
+        ...(process.env.NODE_ENV !== "development" ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         // Geolocation stays limited to this site so the reminders page can work out local prayer times.
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), browsing-topics=()" },

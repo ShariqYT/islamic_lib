@@ -1,4 +1,6 @@
 "use client";
+import { Toggle, Switch } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { isLitePerformance } from "@/lib/perf/tier";
@@ -113,7 +115,7 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
             <p className="np-queue-meta">{upcoming.length ? fill(pl.queueMeta, { count: upcoming.length, time: formatTotalDuration(remainingSeconds) }) : pl.nothingQueued}</p>
           </div>
           <div className="np-queue-actions">
-            <button className="np-chip" type="button" aria-pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={14} aria-hidden="true" /> {pl.shuffle}</button>
+            <Toggle className="np-chip" type="button" pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={14} aria-hidden="true" /> {pl.shuffle}</Toggle>
             {queue.length > 1 ? <button className="np-chip" type="button" onClick={() => void clearAll()}><Trash2 size={14} aria-hidden="true" /> {pl.clear}</button> : null}
           </div>
         </div>
@@ -156,9 +158,9 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
         <div className="np-autoplay">
           <span className="np-autoplay-icon" aria-hidden="true"><InfinityIcon size={16} /></span>
           <span className="np-autoplay-copy" id={autoplayLabelId}><strong>{pl.autoplay}</strong><small>{autoplay ? pl.autoplayOn : pl.autoplayOff}</small></span>
-          <button className="ui-switch" type="button" role="switch" aria-checked={autoplay} aria-labelledby={autoplayLabelId} onClick={() => setAutoplay(!autoplay)}>
+          <Switch className="ui-switch" type="button"  checked={autoplay} aria-labelledby={autoplayLabelId} onClick={() => setAutoplay(!autoplay)}>
             <span className="ui-switch-thumb" />
-          </button>
+          </Switch>
         </div>
       </section>
 

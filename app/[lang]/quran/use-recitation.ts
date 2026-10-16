@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { defaultQuranReciter, type QuranReciterId } from "@/lib/quran/reciters";
 import { recitationUrl, surahVerseCounts } from "@/lib/quran/meta";
 import { usePlayerStore } from "@/lib/player/store";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -37,10 +38,10 @@ export function nextHifzStep(session: HifzSession, verse: number):
 }
 
 /**
- * Verse-by-verse recitation (Mishary Alafasy). Playback continues through the surah, pauses the
+ * Verse-by-verse recitation in the selected published human reciter’s voice. Playback continues through the surah, pauses the
  * nasheed player while it runs, and stops if a nasheed starts playing.
  */
-export function useRecitation() {
+export function useRecitation(reciterId: QuranReciterId = defaultQuranReciter) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const stateRef = useRef<RecitationState>(idle);
   // The "ended" listener advances through the surah via this ref, which always holds the latest loader.
@@ -86,16 +87,16 @@ export function useRecitation() {
       });
     }
     update({ surah, verse, loading: true, ...(options.single !== undefined ? { single: options.single } : {}), ...(options.keepHifz ? {} : { hifz: null }) });
-    audio.src = recitationUrl(surah, verse);
+    audio.src = recitationUrl(surah, verse, reciterId);
     // Only one thing plays at a time: hold the nasheed player while the recitation runs.
     if (usePlayerStore.getState().playing) usePlayerStore.getState().setPlaying(false);
     void audio.play().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === "AbortError") return;
       update({ playing: false, loading: false });
     });
-  }, [update]);
+  }, [update, reciterId]);
 
-  useEffect(() => { loadRef.current = load; }, [load]);
+  useLayoutEffect(() => { loadRef.current = load; }, [load]);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
@@ -143,7 +144,8 @@ export function useRecitation() {
     if (player.playing && !previous.playing && audioRef.current && !audioRef.current.paused) audioRef.current.pause();
   }), []);
 
-  useEffect(() => () => { audioRef.current?.pause(); }, []);
+  // Also runs when Activity hides the reader. A new reciter must never resume an old voice.
+  useLayoutEffect(() => () => { stop(); }, [reciterId, stop]);
 
   const play = useCallback((surah: number, verse: number, options: { single?: boolean } = {}) => load(surah, verse, options), [load]);
 

@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { FeedbackDialog } from "@/app/ui/feedback-dialog";
@@ -11,6 +13,8 @@ import {
 } from "lucide-react";
 import type { Surah, SurahSummary } from "@/lib/quran/data";
 import { quranTranslationLanguages, showsBasmalahHeader, translationDirection, translationLanguage, type QuranTranslationCode } from "@/lib/quran/meta";
+import { QuranReciterSelect, useQuranReciter } from "@/app/ui/quran-reciter-select";
+import { quranReciter } from "@/lib/quran/reciters";
 import { SelectField } from "@/app/ui/select";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -52,7 +56,8 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const q = t.quran;
   const [preferences, setPreferences] = useQuranPreferences();
   const { bookmarks, toggle: toggleBookmark } = useQuranBookmarks();
-  const recitation = useRecitation();
+  const [reciter, setReciter] = useQuranReciter();
+  const recitation = useRecitation(reciter);
   const [translations, setTranslations] = useState<Partial<Record<QuranTranslationCode, TranslationLines>>>({});
   const [failed, setFailed] = useState<Partial<Record<QuranTranslationCode, string>>>({});
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
@@ -223,6 +228,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
         </div>
       </header>
 
+      <QuranReciterSelect value={reciter} onChange={(value) => { recitation.stop(); setReciter(value); }} />
       <div className="quran-toolbar" role="toolbar" aria-label="Reading settings">
         <div className="quran-toolbar-group">
           <span className="quran-toolbar-label"><Languages size={14} aria-hidden="true" /> {q.translation}</span>
@@ -237,11 +243,11 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
           {translationLoading ? <LoaderCircle className="ui-spinner" size={15} aria-label="Loading translation" /> : null}
         </div>
         <div className="quran-toolbar-group">
-          <button className="quran-toggle" type="button" aria-pressed={preferences.showTranslation} onClick={() => setPreferences({ showTranslation: !preferences.showTranslation })}>{q.translation}</button>
-          <button className="quran-toggle" type="button" aria-pressed={preferences.showTransliteration} onClick={() => setPreferences({ showTransliteration: !preferences.showTransliteration })}>{q.transliteration}</button>
-          <button className="quran-toggle" type="button" aria-pressed={wordByWord} onClick={() => setPreferences({ wordByWord: !preferences.wordByWord })} >{q.wordByWord}</button>
-          <button className="quran-toggle" type="button" aria-pressed={preferences.autoScroll} onClick={() => setPreferences({ autoScroll: !preferences.autoScroll })} >{q.followRecitation}</button>
-          <button className="quran-toggle quran-toggle-accent" type="button" aria-pressed={hifzOpen || Boolean(hifzSession)} aria-expanded={hifzOpen} aria-controls="hifz-panel" onClick={() => setHifzOpen(!hifzOpen)}><Brain size={14} aria-hidden="true" /> {q.memorise}</button>
+          <Toggle className="quran-toggle" type="button" pressed={preferences.showTranslation} onClick={() => setPreferences({ showTranslation: !preferences.showTranslation })}>{q.translation}</Toggle>
+          <Toggle className="quran-toggle" type="button" pressed={preferences.showTransliteration} onClick={() => setPreferences({ showTransliteration: !preferences.showTransliteration })}>{q.transliteration}</Toggle>
+          <Toggle className="quran-toggle" type="button" pressed={wordByWord} onClick={() => setPreferences({ wordByWord: !preferences.wordByWord })} >{q.wordByWord}</Toggle>
+          <Toggle className="quran-toggle" type="button" pressed={preferences.autoScroll} onClick={() => setPreferences({ autoScroll: !preferences.autoScroll })} >{q.followRecitation}</Toggle>
+          <Toggle className="quran-toggle quran-toggle-accent" type="button" pressed={hifzOpen || Boolean(hifzSession)} aria-expanded={hifzOpen} aria-controls="hifz-panel" onClick={() => setHifzOpen(!hifzOpen)}><Brain size={14} aria-hidden="true" /> {q.memorise}</Toggle>
         </div>
         <div className="quran-toolbar-group quran-size" aria-label="Arabic text size">
           <button className="ui-icon-btn" type="button" disabled={preferences.arabicSize <= 0} onClick={() => setPreferences({ arabicSize: preferences.arabicSize - 1 })} aria-label="Smaller Arabic text"><Minus size={14} aria-hidden="true" /></button>
@@ -286,9 +292,9 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
                   <button className="ui-icon-btn" type="button" onClick={() => recite(verse.id)} aria-label={active && recitation.state.playing ? `Pause verse ${verse.id}` : `Recite from verse ${verse.id}`} title={active && recitation.state.playing ? "Pause" : "Recite from here"}>
                     {active && recitation.state.loading ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : active && recitation.state.playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
                   </button>
-                  <button className="ui-icon-btn" type="button" onClick={() => bookmark(verse.id)} aria-pressed={saved} aria-label={saved ? `Remove bookmark from verse ${verse.id}` : `Bookmark verse ${verse.id}`} title={saved ? "Remove bookmark" : "Bookmark"}>
+                  <Toggle className="ui-icon-btn" type="button" onClick={() => bookmark(verse.id)} pressed={saved} aria-label={saved ? `Remove bookmark from verse ${verse.id}` : `Bookmark verse ${verse.id}`} title={saved ? "Remove bookmark" : "Bookmark"}>
                     {saved ? <BookmarkCheck size={15} aria-hidden="true" /> : <Bookmark size={15} aria-hidden="true" />}
-                  </button>
+                  </Toggle>
                   <button className="ui-icon-btn" type="button" onClick={() => setTafsirVerse(verse.id)} aria-label={`${q.tafsir} ${surah.id}:${verse.id}`} title={q.tafsir}>
                     <BookOpenText size={15} aria-hidden="true" />
                   </button>
@@ -305,9 +311,9 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
               </div>
               <div className="quran-verse-body">
                 {hideArabic ? (
-                  <button className="quran-arabic quran-text quran-arabic-hidden" type="button" lang="ar" dir="rtl" data-revealed={revealed.has(verse.id) ? "true" : undefined} aria-pressed={revealed.has(verse.id)} aria-label={revealed.has(verse.id) ? `Hide verse ${verse.id} again` : `Reveal verse ${verse.id}`} onClick={() => toggleReveal(verse.id)}>
+                  <Toggle className="quran-arabic quran-text quran-arabic-hidden" type="button" lang="ar" dir="rtl" data-revealed={revealed.has(verse.id) ? "true" : undefined} pressed={revealed.has(verse.id)} aria-label={revealed.has(verse.id) ? `Hide verse ${verse.id} again` : `Reveal verse ${verse.id}`} onClick={() => toggleReveal(verse.id)}>
                     <span aria-hidden={!revealed.has(verse.id)}>{verse.text}</span><span className="quran-ayah-end" aria-hidden="true">{arabicDigits(verse.id)}</span>
-                  </button>
+                  </Toggle>
                 ) : (
                   <p className="quran-arabic quran-text" lang="ar" dir="rtl">
                     {verse.text}<span className="quran-ayah-end" aria-hidden="true">{arabicDigits(verse.id)}</span>
@@ -348,7 +354,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
       {recitation.state.verse !== null && recitation.state.surah === surah.id ? (
         <div className="recitation-bar" role="region" aria-label="Recitation">
           <span className="recitation-bar-copy">
-            <small>{hifzSession ? `${t.hifz.title} ${hifzSession.start}–${hifzSession.end} · ${hifzSession.verseRound}${hifzSession.verseRepeats ? `/${hifzSession.verseRepeats}` : ""}` : q.reciting}</small>
+            <small>{hifzSession ? `${t.hifz.title} ${hifzSession.start}–${hifzSession.end} · ${hifzSession.verseRound}${hifzSession.verseRepeats ? `/${hifzSession.verseRepeats}` : ""}` : `${q.recitation} · ${quranReciter(reciter).name}`}</small>
             <strong>{surah.transliteration} {surah.id}:{recitation.state.verse}</strong>
           </span>
           <div className="recitation-bar-controls">
@@ -357,7 +363,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
               {recitation.state.loading ? <LoaderCircle className="ui-spinner" size={18} aria-hidden="true" /> : recitation.state.playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             </button>
             <button className="ui-icon-btn" type="button" onClick={() => recitation.step(1)} disabled={recitation.state.verse >= surah.totalVerses} aria-label="Next verse"><SkipForward size={15} aria-hidden="true" /></button>
-            <button className="ui-icon-btn" type="button" aria-pressed={recitation.state.repeat} onClick={() => recitation.setRepeat(!recitation.state.repeat)} aria-label="Repeat this verse" title="Repeat this verse"><Repeat1 size={15} aria-hidden="true" /></button>
+            <Toggle className="ui-icon-btn" type="button" pressed={recitation.state.repeat} onClick={() => recitation.setRepeat(!recitation.state.repeat)} aria-label="Repeat this verse" title="Repeat this verse"><Repeat1 size={15} aria-hidden="true" /></Toggle>
             <button className="ui-icon-btn" type="button" onClick={recitation.stop} aria-label="Stop recitation" title="Stop"><Square size={13} aria-hidden="true" /></button>
           </div>
         </div>

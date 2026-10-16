@@ -36,6 +36,7 @@ export const adminAlbumUpdateSchema = z.object({
 }).strict().refine(hasFields, { message: "Provide at least one album field to update." });
 
 export const adminTrackUpdateSchema = z.object({
+  slug: z.string().trim().min(1).max(200).regex(/^[\p{L}\p{N}\p{M}]+(?:-[\p{L}\p{N}\p{M}]+)*$/u, "Use letters, numbers and single hyphens.").transform((value) => value.normalize("NFC").toLowerCase()).optional(),
   title: z.string().trim().min(1).max(180).optional(),
   transliteration: z.string().trim().max(300).optional(),
   description: z.string().trim().max(4_000).optional(),

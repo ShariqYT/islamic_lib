@@ -15,6 +15,7 @@ export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { cal
   const { t } = useI18n();
   // The administration area stays in English whatever the interface language.
   const a = adminOnly ? en.auth : t.auth;
+  useEffect(() => { if (state.redirectTo) window.location.replace(state.redirectTo); }, [state.redirectTo]);
   useEffect(() => { if (state.error) showToast(state.error, "error"); }, [state]);
 
   return (
@@ -26,7 +27,7 @@ export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { cal
       <label htmlFor="password">{a.password}</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
       {state.error ? <p className="form-message form-error" role="alert">{state.error}</p> : null}
-      <button className="button button-dark auth-submit" type="submit" disabled={pending}>
+      <button className="button button-dark auth-submit" type="submit" disabled={pending || Boolean(state.redirectTo)}>
         {pending
           ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Signing in…</>
           : adminOnly

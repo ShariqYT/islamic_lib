@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
@@ -45,9 +47,9 @@ export function SurahBrowser({ surahs }: { surahs: SurahSummary[] }) {
           </label>
           <div className="ui-tabs-list" role="group" aria-label="Revelation">
             {(["all", "meccan", "medinan"] as const).map((key) => (
-              <button key={key} type="button" className="ui-tab" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              <Toggle key={key} type="button" className="ui-tab" pressed={filter === key} onClick={() => setFilter(key)}>
                 {key === "all" ? "All" : key === "meccan" ? "Meccan" : "Medinan"}<span className="ui-tab-count">{counts[key]}</span>
-              </button>
+              </Toggle>
             ))}
           </div>
         </div>

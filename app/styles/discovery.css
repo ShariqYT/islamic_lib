@@ -20,14 +20,14 @@ html #main-content .search-bar-field input:focus, .search-bar-field input:focus 
 .search-bar .search-submit { min-height: 56px; padding: 0 24px; border-radius: 18px; }
 .search-panel .search-hint { margin: 0 4px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .search-advanced { border: 1px solid var(--glass-border); border-radius: 20px; background: color-mix(in srgb, var(--surface) 65%, transparent); }
-.search-advanced > summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: 20px; cursor: pointer; list-style: none; }
-.search-advanced > summary::-webkit-details-marker { display: none; }
-.search-advanced > summary::after { content: ""; width: 9px; height: 9px; margin-left: auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s var(--ui-ease); }
-.search-advanced[open] > summary::after { transform: rotate(-135deg) translateY(-1px); border-color: var(--ui-primary); }
-.search-advanced > summary:hover { background: var(--ui-hover); }
-.search-advanced > summary:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
-.search-advanced > summary .ui-badge { margin-left: auto; }
-.search-advanced > summary .ui-badge + ::after { margin-left: 0; }
+.search-advanced > .ui-disclosure-trigger { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: 20px; cursor: pointer; list-style: none; }
+.search-advanced > .ui-disclosure-trigger::-webkit-details-marker { display: none; }
+.search-advanced > .ui-disclosure-trigger::after { content: ""; width: 9px; height: 9px; margin-left: auto; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s var(--ui-ease); }
+.search-advanced[data-state="open"] > .ui-disclosure-trigger::after { transform: rotate(-135deg) translateY(-1px); border-color: var(--ui-primary); }
+.search-advanced > .ui-disclosure-trigger:hover { background: var(--ui-hover); }
+.search-advanced > .ui-disclosure-trigger:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.search-advanced > .ui-disclosure-trigger .ui-badge { margin-left: auto; }
+.search-advanced > .ui-disclosure-trigger .ui-badge + ::after { margin-left: 0; }
 .search-advanced-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--ui-primary-soft); color: var(--ui-primary); }
 .search-advanced-copy { display: grid; gap: 2px; }
 .search-advanced-copy strong { color: var(--ink); font-size: 13.5px; font-weight: 750; }

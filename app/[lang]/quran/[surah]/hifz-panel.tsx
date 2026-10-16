@@ -1,4 +1,7 @@
 "use client";
+import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
+import { Switch } from "@/app/ui/toggle";
+
 
 import { useState } from "react";
 import { useI18n } from "@/app/ui/i18n";
@@ -47,22 +50,22 @@ export function HifzPanel({ totalVerses, initialStart, session, hideArabic, onHi
         </div>
         <div className="ui-field">
           <span className="ui-label" id="hifz-verse-repeats">{h.repeatVerse}</span>
-          <div className="hifz-segments" role="radiogroup" aria-labelledby="hifz-verse-repeats">
-            {verseRepeatOptions.map((count) => <button key={count} type="button" role="radio" aria-checked={verseRepeats === count} onClick={() => setVerseRepeats(count)} aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</button>)}
-          </div>
+          <RadioGroup className="hifz-segments" value={String(verseRepeats)} onValueChange={(next) => setVerseRepeats(Number(next))} aria-labelledby="hifz-verse-repeats">
+            {verseRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</RadioItem>)}
+          </RadioGroup>
         </div>
         <div className="ui-field">
           <span className="ui-label" id="hifz-range-repeats">{h.repeatPassage}</span>
-          <div className="hifz-segments" role="radiogroup" aria-labelledby="hifz-range-repeats">
-            {rangeRepeatOptions.map((count) => <button key={count} type="button" role="radio" aria-checked={rangeRepeats === count} onClick={() => setRangeRepeats(count)} aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</button>)}
-          </div>
+          <RadioGroup className="hifz-segments" value={String(rangeRepeats)} onValueChange={(next) => setRangeRepeats(Number(next))} aria-labelledby="hifz-range-repeats">
+            {rangeRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</RadioItem>)}
+          </RadioGroup>
         </div>
       </div>
       <div className="hifz-actions">
-        <button className="ui-switch-row" type="button" role="switch" aria-checked={hideArabic} onClick={() => onHideArabic(!hideArabic)}>
+        <Switch className="ui-switch-row" type="button"  checked={hideArabic} onClick={() => onHideArabic(!hideArabic)}>
           <span className="ui-switch" aria-hidden="true" data-checked={hideArabic ? "true" : undefined}><span className="ui-switch-thumb" /></span>
           <EyeOff size={15} aria-hidden="true" /> {h.hide}
-        </button>
+        </Switch>
         {session
           ? <button className="ui-btn ui-btn-secondary" type="button" onClick={onStop}><Square size={14} aria-hidden="true" /> {h.stop}</button>
           : <button className="ui-btn" type="button" onClick={() => onStart({ start: from, end: to, verseRepeats, rangeRepeats })}><Play size={15} aria-hidden="true" /> {h.start} {from === to ? from : `${from}–${to}`}</button>}

@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 
 import { useState, useSyncExternalStore } from "react";
 import { BatteryCharging, Gauge, Sparkles } from "lucide-react";
@@ -30,14 +31,14 @@ export function PerformanceMode() {
 
   return (
     <div className="performance-mode">
-      <div className="performance-options" role="radiogroup" aria-label="Performance mode">
+      <RadioGroup className="performance-options" value={value} onValueChange={(next) => choose(next as PerformancePreference)} aria-label="Performance mode">
         {options.map(({ value: option, label, description, icon: Icon }) => (
-          <button key={option} type="button" role="radio" aria-checked={value === option} className="performance-option" onClick={() => choose(option)}>
+          <RadioItem key={option} type="button" value={option}  className="performance-option" >
             <span className="performance-option-icon" aria-hidden="true"><Icon size={18} /></span>
             <span className="performance-option-copy"><strong>{label}</strong><small>{description}</small></span>
-          </button>
+          </RadioItem>
         ))}
-      </div>
+      </RadioGroup>
       <p className="ui-hint">This device is detected as <strong>{detected === "lite" ? "battery saver" : "full effects"}</strong>{value === "auto" ? " and uses that automatically." : "."}</p>
     </div>
   );

@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -122,9 +124,9 @@ export function CopyrightReportQueue({ reviewerId, initialCounts }: { reviewerId
     <section className="admin-section" aria-label="Copyright report review queue">
       <div className="admin-queue-toolbar">
         <div className="ui-tabs-list" role="group" aria-label="Filter copyright reports">
-          <button className="ui-tab" type="button" aria-pressed={status === "OPEN"} onClick={() => changeStatus("OPEN")}><Inbox size={15} aria-hidden="true" /> New <span className="ui-tab-count">{counts.OPEN}</span></button>
-          <button className="ui-tab" type="button" aria-pressed={status === "IN_REVIEW"} onClick={() => changeStatus("IN_REVIEW")}><Clock3 size={15} aria-hidden="true" /> In review <span className="ui-tab-count">{counts.IN_REVIEW}</span></button>
-          <button className="ui-tab" type="button" aria-pressed={status === "ALL"} onClick={() => changeStatus("ALL")}><Layers size={15} aria-hidden="true" /> All reports <span className="ui-tab-count">{counts.ALL}</span></button>
+          <Toggle className="ui-tab" type="button" pressed={status === "OPEN"} onClick={() => changeStatus("OPEN")}><Inbox size={15} aria-hidden="true" /> New <span className="ui-tab-count">{counts.OPEN}</span></Toggle>
+          <Toggle className="ui-tab" type="button" pressed={status === "IN_REVIEW"} onClick={() => changeStatus("IN_REVIEW")}><Clock3 size={15} aria-hidden="true" /> In review <span className="ui-tab-count">{counts.IN_REVIEW}</span></Toggle>
+          <Toggle className="ui-tab" type="button" pressed={status === "ALL"} onClick={() => changeStatus("ALL")}><Layers size={15} aria-hidden="true" /> All reports <span className="ui-tab-count">{counts.ALL}</span></Toggle>
         </div>
         <div className="admin-queue-toolbar-actions">
           <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" onClick={() => void processClaimantEmails(false)} disabled={emailPending !== ""}>

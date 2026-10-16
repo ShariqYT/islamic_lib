@@ -22,7 +22,7 @@ export async function SiteFooter() {
         </div>
         <nav className="footer-link-group" aria-label={f.discover}>
           <h2>{f.discover}</h2>
-          <Link href="/explore">{f.allMusic}</Link><Link href="/trending">{f.trending}</Link><Link href="/new-releases">{f.newReleases}</Link><Link href="/stations">{f.stations}</Link><Link href="/playlists">{f.playlists}</Link><Link href="/quran">{f.quran}</Link>
+          <Link href="/explore">{f.allMusic}</Link><Link href="/trending">{f.trending}</Link><Link href="/new-releases">{f.newReleases}</Link><Link href="/stations">{f.stations}</Link><Link href="/playlists">{f.playlists}</Link><Link href="/quran">{f.quran}</Link><Link href="/prayer-guide">Prayer / Namaz guide</Link><Link href="/dua">Dua & daily reflection</Link>
         </nav>
         <nav className="footer-link-group" aria-label={f.community}>
           <h2>{f.community}</h2>
