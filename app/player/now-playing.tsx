@@ -150,27 +150,29 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
     const sheet = sheetRef.current;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
-    const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer, body > .np-mini"));
+    const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer"));
     const inertBefore = background.map((node) => node.inert);
     background.forEach((node) => { node.inert = true; });
     document.body.style.overflow = "hidden";
     dismissToasts();
     sheet.querySelector<HTMLButtonElement>(".np-close")?.focus({ preventScroll: true });
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-        return;
-      }
       if (event.key !== "Tab") return;
       const controls = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]')).filter((node) => node.getClientRects().length);
       const first = controls[0], last = controls[controls.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onClose();
+    }
     sheet.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onEscape, true);
     return () => {
       sheet.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onEscape, true);
       document.body.style.overflow = previousOverflow;
       background.forEach((node, index) => { node.inert = inertBefore[index]; });
       previouslyFocused?.focus?.({ preventScroll: true });

@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { processNotificationEmailOutbox } from "@/lib/email/outbox";
@@ -17,7 +18,13 @@ export async function POST(request: Request, context: RouteContext) {
     const result = await completeSubmissionUpload(user.id, id.data);
     after(async () => { await processNotificationEmailOutbox().catch(() => undefined); });
     // When the uploader left the lyrics empty, draft synced lyrics from the audio for the reviewer to check.
-    after(async () => { await autoGenerateSubmissionLyrics(id.data).catch(() => undefined); });
+    after(async () => {
+      try {
+        await autoGenerateSubmissionLyrics(id.data);
+      } catch (error) {
+        Sentry.captureException(error, { tags: { feature: "automatic-lyrics" } });
+      }
+    });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not verify the uploaded audio.");

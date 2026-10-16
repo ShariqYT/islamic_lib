@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, MessageSquareWarning, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import type { UserRole } from "@/models/user";
 import { initialsFor } from "@/app/ui/initials";
@@ -12,6 +12,21 @@ export type AdminNavPermissions = { submissions: boolean; rights: boolean; catal
 type NavLink = { href: string; label: string; icon: LucideIcon; count?: number; visible: boolean };
 
 const roleLabels: Record<UserRole, string> = { USER: "Listener", CREATOR: "Creator", MODERATOR: "Moderator", ADMIN: "Administrator", SUPER_ADMIN: "Super administrator" };
+
+export function AdminNavigationRefresh() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const previousPathname = useRef(pathname);
+
+  useEffect(() => {
+    const wasAdminLogin = /\/admin\/login\/?$/.test(previousPathname.current);
+    const isAdminPage = /\/admin(?:\/|$)/.test(pathname) && !/\/admin\/login\/?$/.test(pathname);
+    previousPathname.current = pathname;
+    if (wasAdminLogin && isAdminPage) router.refresh();
+  }, [pathname, router]);
+
+  return null;
+}
 
 export function AdminSidebarNav({ role, name, email, counts, permissions }: {
   role: UserRole;
