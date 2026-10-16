@@ -24,6 +24,7 @@ export const submissionRefineSchema = z.object({
   translation: z.string().trim().max(20_000).optional(),
   translationLanguage: z.union([z.enum(lyricsTranslationLanguages), z.literal("")]).optional(),
   offlinePermissionDeclaration: z.boolean().optional(),
+  downloadPermissionDeclaration: z.boolean().optional(),
   instrumentation: z.union([z.enum(instrumentationValues), z.literal("")]).optional(),
   moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).optional(),
 }).strict().refine((value) => Object.values(value).some((field) => field !== undefined), {

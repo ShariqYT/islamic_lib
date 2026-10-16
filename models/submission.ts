@@ -45,6 +45,7 @@ export interface SubmissionRecord {
   cleanupClaimToken?: string;
   rightsDeclaration: boolean;
   offlinePermissionDeclaration?: boolean;
+  downloadPermissionDeclaration?: boolean;
   status: SubmissionStatus;
   reviewer?: Types.ObjectId | null;
   reviewNote?: string;
@@ -85,6 +86,7 @@ const submissionSchema = new Schema<SubmissionRecord>(
     cleanupClaimToken: { type: String, select: false },
     rightsDeclaration: { type: Boolean, required: true, validate: (value: boolean) => value === true },
     offlinePermissionDeclaration: { type: Boolean, default: false, required: true },
+    downloadPermissionDeclaration: { type: Boolean, default: false },
     status: { type: String, enum: submissionStatuses, default: "DRAFT", required: true },
     reviewer: { type: Schema.Types.ObjectId, ref: "User", default: null },
     reviewNote: { type: String, trim: true, maxlength: 4_000 },

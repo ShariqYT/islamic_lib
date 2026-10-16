@@ -28,6 +28,7 @@ type ReviewItem = {
   credits?: string;
   status: QueueStatus;
   offlinePermissionDeclaration?: boolean;
+  downloadPermissionDeclaration?: boolean;
   durationSeconds?: number;
   hasArtwork?: boolean;
   reviewNote?: string;
@@ -49,6 +50,7 @@ type Draft = {
   translation: string;
   translationLanguage: string;
   offlinePermissionDeclaration: boolean;
+  downloadPermissionDeclaration: boolean;
   instrumentation: string;
   moods: Mood[];
 };
@@ -240,6 +242,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     translation: "",
     translationLanguage: "",
     offlinePermissionDeclaration: item.offlinePermissionDeclaration === true,
+    downloadPermissionDeclaration: item.downloadPermissionDeclaration === true,
     instrumentation: "",
     moods: [],
   });
@@ -445,7 +448,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     });
   }
 
-  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration" | "moods">>(key: K) => (event: { currentTarget: { value: string } }) => {
+  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration" | "downloadPermissionDeclaration" | "moods">>(key: K) => (event: { currentTarget: { value: string } }) => {
     const value = event.currentTarget.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -469,6 +472,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
         {item.createdAt ? <div><dt>Submitted</dt><dd><time dateTime={item.createdAt}>{dateFormatter.format(new Date(item.createdAt))}</time></dd></div> : null}
         <div><dt>Duration</dt><dd>{formatDuration(durationSeconds)}<small>Server-checked</small></dd></div>
         <div><dt>Offline listening</dt><dd><span className="ui-badge" data-tone={draft.offlinePermissionDeclaration ? "success" : undefined}>{draft.offlinePermissionDeclaration ? "Permitted" : "Not permitted"}</span></dd></div>
+        <div><dt>File downloads</dt><dd><span className="ui-badge" data-tone={draft.downloadPermissionDeclaration ? "success" : undefined}>{draft.downloadPermissionDeclaration ? "Permitted" : "Not permitted"}</span></dd></div>
         {currentStatus === "IN_REVIEW" ? <div><dt>Reviewer</dt><dd>{isAssignedToMe ? "You" : item.reviewer?.name ?? "Another reviewer"}</dd></div> : null}
         {item.reviewedAt && ["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(currentStatus) ? <div><dt>Decided</dt><dd><time dateTime={item.reviewedAt}>{dateFormatter.format(new Date(item.reviewedAt))}</time>{item.reviewer?.name ? <small>by {item.reviewer.name}</small> : null}</dd></div> : null}
       </dl>
@@ -576,6 +580,10 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
                       <label className="ui-checkbox admin-form-wide">
                         <input type="checkbox" checked={draft.offlinePermissionDeclaration} onChange={(event) => { const checked = event.currentTarget.checked; setDraft((current) => ({ ...current, offlinePermissionDeclaration: checked })); }} />
                         <span><strong>Allow offline listening</strong><br />Only enable when the rights holder has granted offline permission. The submitter originally {item.offlinePermissionDeclaration ? "granted" : "did not grant"} it.</span>
+                      </label>
+                      <label className="ui-checkbox admin-form-wide">
+                        <input type="checkbox" checked={draft.downloadPermissionDeclaration} onChange={(event) => { const checked = event.currentTarget.checked; setDraft((current) => ({ ...current, downloadPermissionDeclaration: checked })); }} />
+                        <span><strong>Allow file downloads</strong><br />Signed-in listeners can save the audio file to their device. The submitter originally {item.downloadPermissionDeclaration ? "allowed" : "did not allow"} it.</span>
                       </label>
                       {error ? <div className="ui-alert admin-form-wide" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not save</strong><p>{error}</p></div></div> : null}
                       <div className="admin-form-footer admin-form-wide">

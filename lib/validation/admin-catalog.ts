@@ -49,6 +49,7 @@ export const adminTrackUpdateSchema = z.object({
   translationLanguage: z.union([z.enum(lyricsTranslationLanguages), z.literal("")]).optional(),
   status: statusSchema.optional(),
   offlineAllowed: z.boolean().optional(),
+  downloadAllowed: z.boolean().optional(),
   instrumentation: z.union([z.enum(instrumentationValues), z.literal(""), z.null()]).optional(),
   moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).optional(),
 }).strict().refine(hasFields, { message: "Provide at least one track field to update." });

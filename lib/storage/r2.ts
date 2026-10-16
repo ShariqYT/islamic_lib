@@ -59,6 +59,21 @@ export async function createPrivateAudioReadUrl(key: string, expiresIn = 60) {
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn });
 }
 
+/** The stored content type of an object (for example "audio/mpeg"), or null when it cannot be read. */
+export async function readPrivateObjectContentType(key: string) {
+  const { client, bucket } = getClient();
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key })).catch(() => null);
+  return head?.ContentType ?? null;
+}
+
+/** A short-lived link that makes the browser save the audio as a file named `filename`. */
+export async function createAudioDownloadUrl(key: string, filename: string, expiresIn = 300) {
+  const { client, bucket } = getClient();
+  const ascii = filename.replace(/[^\x20-\x7E]/g, "").replace(/["\\]/g, "").trim() || "audio";
+  const disposition = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }), { expiresIn });
+}
+
 export async function createPrivateEvidenceReadUrl(key: string, expiresIn = 60) {
   const { client, bucket } = getClient();
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: "attachment" }), { expiresIn });

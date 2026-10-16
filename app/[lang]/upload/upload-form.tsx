@@ -194,6 +194,7 @@ export function UploadForm() {
           moods,
           rightsDeclaration: form.get("rightsDeclaration") === "on",
           offlinePermissionDeclaration: form.get("offlinePermissionDeclaration") === "on",
+          downloadPermissionDeclaration: form.get("downloadPermissionDeclaration") === "on",
           audio: { filename: file.name, contentType: file.type, sizeBytes: file.size },
           artwork: artworkFile ? { filename: artworkFile.name, contentType: artworkFile.type, sizeBytes: artworkFile.size } : undefined,
         }),
@@ -477,7 +478,11 @@ export function UploadForm() {
         </label>
         <label className="ui-checkbox upload-rights">
           <input name="offlinePermissionDeclaration" type="checkbox" disabled={locked} />
-          <span>I also have permission for NasheedLibrary to let listeners save this recording for offline listening. This is optional.</span>
+          <span>I also have permission for IslamicLib to let listeners save this recording for offline listening. This is optional.</span>
+        </label>
+        <label className="ui-checkbox upload-rights">
+          <input name="downloadPermissionDeclaration" type="checkbox" disabled={locked} />
+          <span>Allow signed-in listeners to download this recording as an audio file to their device. Only tick this if you hold the rights to share copies. This is optional.</span>
         </label>
       </fieldset>
 

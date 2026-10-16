@@ -1,4 +1,6 @@
 import { PageLoading } from "@/app/ui/page-loading";
+import { FeedbackButton } from "@/app/ui/feedback-dialog";
+import { DownloadTrackButton } from "@/app/[lang]/tracks/download-button";
 import { getDictionary } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/fill";
 import Link from "next/link";
@@ -6,7 +8,7 @@ import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
-import { Flag, Languages, Music2 } from "lucide-react";
+import { Flag, Languages, Music2, PencilLine } from "lucide-react";
 import { TrackActions } from "@/app/[lang]/explore/track-actions";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { SyncedLyrics } from "@/app/[lang]/tracks/synced-lyrics";
@@ -35,8 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} nasheed.`,
     openGraph: {
       type: "website",
-      siteName: "NasheedLibrary",
-      title: `${track.title} | NasheedLibrary`,
+      siteName: "IslamicLib",
+      title: `${track.title} | IslamicLib`,
       description: track.description?.slice(0, 160) || `A published recording by ${track.primaryArtist.name}.`,
     },
   };
@@ -77,12 +79,16 @@ async function TrackContent({ params }: Props) {
         actions={<>
           <TrackActions track={track} showLabel />
           {creatorSupport ? <SupportCreatorButton name={creatorSupport.displayName}><SadaqahJar name={creatorSupport.displayName} support={creatorSupport.support} headingId="track-support-title" /></SupportCreatorButton> : null}
+          {track.downloadAllowed ? <DownloadTrackButton slug={track.slug} title={track.title} /> : null}
           <TrackShareButton track={{ slug: track.slug, title: track.title, transliteration: track.transliteration ?? "", artist: track.primaryArtist.name, language: track.language, firstLine: track.lyrics?.lines?.[0] ? { text: track.lyrics.lines[0].text, translation: track.lyrics.lines[0].translation } : null }} />
         </>}
       >
         <TrackSoundTags instrumentation={track.instrumentation} moods={track.moods} />
         {track.credits ? <p className="track-hero-credits"><strong>{x.credits}</strong> {track.credits}</p> : null}
-        <Link className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> {x.report}</Link>
+        <div className="track-hero-reports">
+          <FeedbackButton variant="link" className="track-hero-report" target={{ type: "track", ref: track.slug, label: `${track.title} — ${track.primaryArtist.name}` }} label={t.feedback.suggest}><PencilLine size={13} aria-hidden="true" /> <span>{t.feedback.suggest}</span></FeedbackButton>
+          <Link className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> {x.report}</Link>
+        </div>
       </CollectionHero>
       {lyrics ? (
         <section className="track-section lyrics-section" aria-labelledby="lyrics-title">

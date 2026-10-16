@@ -261,7 +261,7 @@ export async function getPublishedAlbumBySlug(slug: string) {
 export async function getPublishedTrackBySlug(slug: string) {
   await connectToDatabase();
   const track = await TrackModel.findOne({ slug, status: "PUBLISHED" })
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed instrumentation moods +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed instrumentation moods +artworkObjectKey")
     .lean();
   if (!track) return null;
   const [artist, album, lyrics] = await Promise.all([
@@ -285,6 +285,7 @@ export async function getPublishedTrackBySlug(slug: string) {
     credits: track.credits,
     durationSeconds: track.durationSeconds,
     offlineAllowed: track.offlineAllowed === true,
+    downloadAllowed: track.downloadAllowed === true,
     instrumentation: track.instrumentation ?? null,
     moods: normalizeMoods(track.moods),
     artworkUrl: track.artworkObjectKey ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork` : null,
@@ -611,4 +612,19 @@ export async function listAutoplayTracks(input: { afterTrackId: string; excludeI
     void _score;
     return track;
   });
+}
+
+/** Audio a listener may save as a file: published, publicly visible, and the uploader allowed downloads. */
+export async function getDownloadableTrackBySlug(slug: string) {
+  await connectToDatabase();
+  const track = await TrackModel.findOne({ slug, status: "PUBLISHED", downloadAllowed: true })
+    .select("title status primaryArtist album +mediaObjectKey")
+    .lean();
+  if (!track?.mediaObjectKey) return null;
+  const [artist, album] = await Promise.all([
+    ArtistModel.findById(track.primaryArtist).select("status name").lean(),
+    track.album ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean() : Promise.resolve(null),
+  ]);
+  if (!canStreamPublishedTrack({ trackStatus: track.status, artistStatus: artist?.status ?? null, albumRequired: Boolean(track.album), albumStatus: album?.status ?? null })) return null;
+  return { mediaObjectKey: track.mediaObjectKey, title: track.title, artist: artist?.name ?? "" };
 }

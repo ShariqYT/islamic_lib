@@ -29,15 +29,18 @@ type TrackDetails = {
   status: TrackStatus;
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
+  downloadAllowed: boolean;
   instrumentation: string;
   moods: Mood[];
   durationSeconds: number;
   audioUrl: string | null;
+  /** Starter-catalog track seeded without a recording (scripts/seed-catalog.mjs). */
+  awaitingAudio?: boolean;
   artworkUrl: string | null;
   hasArtwork?: boolean;
 };
 
-type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "instrumentation" | "moods"> & {
+type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "downloadAllowed" | "instrumentation" | "moods"> & {
   lyrics: string;
   translation: string;
   translationLanguage: string;
@@ -88,6 +91,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           releaseDate: result.item.releaseDate.slice(0, 10),
           status: result.item.status,
           offlineAllowed: result.item.offlineAllowed,
+          downloadAllowed: result.item.downloadAllowed === true,
           instrumentation: result.item.instrumentation ?? "",
           moods: result.item.moods ?? [],
           lyrics: result.lyrics ?? "",
@@ -202,7 +206,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
     setDetails((current) => {
       if (!current) return current;
       if (change.kind === "artwork") return { ...current, artworkUrl: change.previewUrl, hasArtwork: !change.removed };
-      return { ...current, audioUrl: change.previewUrl ?? current.audioUrl, durationSeconds: change.durationSeconds ?? current.durationSeconds };
+      return { ...current, awaitingAudio: false, audioUrl: change.previewUrl ?? current.audioUrl, durationSeconds: change.durationSeconds ?? current.durationSeconds };
     });
     void onUpdated();
   }
@@ -247,7 +251,9 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <span className="admin-review-art" aria-hidden="true">{details.artworkUrl ? <Image src={details.artworkUrl} alt="" width={64} height={64} unoptimized /> : <Headphones size={22} />}</span>
         <div className="admin-track-preview-copy">
           <span>Current recording · {formatDuration(details.durationSeconds)}</span>
-          {details.audioUrl
+          {details.awaitingAudio && !details.audioUrl
+            ? <p className="ui-hint">No recording yet — this track came from the starter catalog. Upload the audio with “Replace audio”, set the reciter as the artist, then publish.</p>
+            : details.audioUrl
             ? <audio ref={audioRef} controls preload="metadata" crossOrigin="anonymous" src={details.audioUrl}>Your browser does not support audio playback.</audio>
             : <p className="ui-hint">The private audio preview is unavailable right now (storage could not be reached). You can still edit every detail.</p>}
         </div>
@@ -294,6 +300,10 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <label className="ui-checkbox admin-form-wide">
           <input type="checkbox" checked={fields.offlineAllowed} disabled={saving || takenDown} onChange={(event) => update("offlineAllowed", event.currentTarget.checked)} />
           <span><strong>Allow offline listening</strong><br />Signed-in listeners can save this recording on their device. Only enable it when the rights holder permits offline copies.</span>
+        </label>
+        <label className="ui-checkbox admin-form-wide">
+          <input type="checkbox" checked={fields.downloadAllowed} disabled={saving || takenDown} onChange={(event) => update("downloadAllowed", event.currentTarget.checked)} />
+          <span><strong>Allow file downloads</strong><br />Signed-in listeners can download the audio file to their device. Only enable it when the rights holder permits copies.</span>
         </label>
         <p className="ui-hint admin-lyrics-hint">Keep existing <code>[mm:ss.mmm]</code> line and <code>&lt;mm:ss.mmm&gt;</code> word stamps, or select a line and stamp the preview’s current position.</p>
         {takenDown ? <div className="ui-alert admin-form-wide" data-tone="warning"><Info size={17} aria-hidden="true" /><div><strong>Taken down after a rights report</strong><p>Visibility can only change through the copyright review queue.</p></div></div> : null}

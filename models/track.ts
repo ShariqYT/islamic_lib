@@ -22,6 +22,8 @@ export interface TrackRecord {
   rightsDeclaredBy: Types.ObjectId;
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
+  /** The uploader allows listeners to download the audio file to their device. */
+  downloadAllowed: boolean;
   instrumentation?: Instrumentation | null;
   moods: Mood[];
 }
@@ -45,6 +47,7 @@ const trackSchema = new Schema<TrackRecord>(
     rightsDeclaredBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
     rightsDeclaration: { type: Boolean, required: true, validate: (value: boolean) => value === true },
     offlineAllowed: { type: Boolean, default: false, required: true },
+    downloadAllowed: { type: Boolean, default: false },
     instrumentation: { type: String, enum: [...instrumentationValues, null], default: null },
     moods: { type: [{ type: String, enum: moodValues }], default: [] },
   },

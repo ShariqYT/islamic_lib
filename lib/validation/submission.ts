@@ -48,6 +48,7 @@ export const submissionUploadSchema = z.object({
   moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).default([]),
   rightsDeclaration: z.literal(true),
   offlinePermissionDeclaration: z.boolean().default(false),
+  downloadPermissionDeclaration: z.boolean().default(false),
   audio: z.object({
     filename: z.string().trim().min(1).max(255),
     contentType: z.enum(audioContentTypes),
