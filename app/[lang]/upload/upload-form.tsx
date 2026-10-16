@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/app/ui/checkbox";
+
 
 import Image from "next/image";
 import { languageTag } from "@/lib/i18n/language";
@@ -473,15 +475,15 @@ export function UploadForm() {
           <div><dt>Sound &amp; mood</dt><dd>{[isInstrumentation(instrumentation) ? instrumentationDetails[instrumentation].label : "", moods.map((mood) => moodDetails[mood].label).join(", ")].filter(Boolean).join(" · ") || "Not specified — optional"}</dd></div>
         </dl>
         <label className="ui-checkbox upload-rights">
-          <input name="rightsDeclaration" type="checkbox" required disabled={locked} />
+          <Checkbox name="rightsDeclaration"  required disabled={locked} />
           <span>I own or am authorized to submit this recording and any artwork I provide, and I agree to the review process.</span>
         </label>
         <label className="ui-checkbox upload-rights">
-          <input name="offlinePermissionDeclaration" type="checkbox" disabled={locked} />
+          <Checkbox name="offlinePermissionDeclaration"  disabled={locked} />
           <span>I also have permission for IslamicLib to let listeners save this recording for offline listening. This is optional.</span>
         </label>
         <label className="ui-checkbox upload-rights">
-          <input name="downloadPermissionDeclaration" type="checkbox" disabled={locked} />
+          <Checkbox name="downloadPermissionDeclaration"  disabled={locked} />
           <span>Allow signed-in listeners to download this recording as an audio file to their device. Only tick this if you hold the rights to share copies. This is optional.</span>
         </label>
       </fieldset>

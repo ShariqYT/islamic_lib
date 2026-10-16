@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -92,17 +94,17 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
 
   return (
     <div className={`track-actions track-actions-${size}`}>
-      <button
+      <Toggle
         className={showLabel ? "track-play-pill" : "track-play-button"}
         type="button"
         aria-label={showLabel ? undefined : label}
-        aria-pressed={isPlaying}
+        pressed={isPlaying}
         data-active={active ? "true" : undefined}
         onClick={togglePlayback}
       >
         {isPlaying ? <Pause size={showLabel ? 16 : 17} fill="currentColor" aria-hidden="true" /> : <Play className="track-play-icon" size={showLabel ? 16 : 17} fill="currentColor" aria-hidden="true" />}
         {showLabel ? <span>{isPlaying ? "Pause" : active ? "Resume" : "Play"}</span> : null}
-      </button>
+      </Toggle>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button className="ui-icon-btn track-more-button" type="button" aria-label={`More options for ${track.title}`}>

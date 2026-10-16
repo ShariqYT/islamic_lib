@@ -353,10 +353,10 @@ html[data-theme="dark"] .station-hero-kicker { color: color-mix(in srgb, var(--m
 .khatam-today .ui-btn-secondary { background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .35); }
 .khatam-done { background: linear-gradient(135deg, #2f8f63, #1f6a4a); }
 .khatam-done div { display: grid; gap: 2px; flex: 1; }
-.khatam-schedule summary { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 750; cursor: pointer; list-style: none; }
-.khatam-schedule summary::-webkit-details-marker { display: none; }
+.khatam-schedule .ui-disclosure-trigger { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 750; cursor: pointer; list-style: none; }
+.khatam-schedule .ui-disclosure-trigger::-webkit-details-marker { display: none; }
 .khatam-chevron { transition: transform .25s ease; }
-.khatam-schedule[open] .khatam-chevron { transform: rotate(180deg); }
+.khatam-schedule[data-state="open"] .khatam-chevron { transform: rotate(180deg); }
 .khatam-schedule ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin: 12px 0 8px; padding: 0; list-style: none; }
 .khatam-schedule li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--glass-border); border-radius: 14px; font-size: 13px; }
 .khatam-schedule li[data-today="true"] { border-color: color-mix(in srgb, var(--ui-primary) 50%, transparent); }

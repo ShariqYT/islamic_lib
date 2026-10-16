@@ -1,0 +1,530 @@
+[
+  {
+    "id": 1,
+    "title": "supplications for when you wake up"
+  },
+  {
+    "id": 2,
+    "title": "Invocation when getting dressed"
+  },
+  {
+    "id": 3,
+    "title": "Invocation when putting on new clothes"
+  },
+  {
+    "id": 4,
+    "title": "Invocations for someone who has put on new clothes"
+  },
+  {
+    "id": 5,
+    "title": "What to say when undressing"
+  },
+  {
+    "id": 6,
+    "title": "Invocation for entering the restroom"
+  },
+  {
+    "id": 7,
+    "title": "Invocation for leaving the restroom"
+  },
+  {
+    "id": 8,
+    "title": "What to say before performing ablution"
+  },
+  {
+    "id": 9,
+    "title": "What to say upon completing ablution"
+  },
+  {
+    "id": 10,
+    "title": "What to say when leaving the home"
+  },
+  {
+    "id": 11,
+    "title": "What to say when entering the home"
+  },
+  {
+    "id": 12,
+    "title": "Invocation for going to the mosque"
+  },
+  {
+    "id": 13,
+    "title": "Invocation for entering the mosque"
+  },
+  {
+    "id": 14,
+    "title": "Invocation for leaving the mosque"
+  },
+  {
+    "id": 15,
+    "title": "What to say upon hearing the Athan (call to prayer)"
+  },
+  {
+    "id": 16,
+    "title": "Invocations for the beginning of the prayer"
+  },
+  {
+    "id": 17,
+    "title": "Invocations during Ruki' (bowing in prayer)"
+  },
+  {
+    "id": 18,
+    "title": "Invocations for rising from the Ruki'"
+  },
+  {
+    "id": 19,
+    "title": "Invocations during Sujood"
+  },
+  {
+    "id": 20,
+    "title": "Invocations for sitting between two prostrations"
+  },
+  {
+    "id": 21,
+    "title": "Supplications for prostrating due to recitation of the Qur'an"
+  },
+  {
+    "id": 22,
+    "title": "Invocation for At-Tashahhud (sitting in prayer)"
+  },
+  {
+    "id": 23,
+    "title": "How to recite blessings on the Prophet after the Tashahhud"
+  },
+  {
+    "id": 24,
+    "title": "Invocations after the final Tash-ahhud and before ending the prayer"
+  },
+  {
+    "id": 25,
+    "title": "What to say after completing the prayer"
+  },
+  {
+    "id": 26,
+    "title": "Istikharah (seeking Allah's Counsel)"
+  },
+  {
+    "id": 27,
+    "title": "Words of remembrance for morning and evening"
+  },
+  {
+    "id": 28,
+    "title": "What to say before sleeping"
+  },
+  {
+    "id": 29,
+    "title": "Invocation to say if you stir in the night"
+  },
+  {
+    "id": 30,
+    "title": "What to say if you are afraid to go to sleep or feel lonely and depressed"
+  },
+  {
+    "id": 31,
+    "title": "What to do if you have a bad dream or nightmare"
+  },
+  {
+    "id": 32,
+    "title": "Invocations for Qunut in the Witr prayer"
+  },
+  {
+    "id": 33,
+    "title": "What to say immediately following the Witr prayer"
+  },
+  {
+    "id": 34,
+    "title": "Invocations in times of worry and grief"
+  },
+  {
+    "id": 35,
+    "title": "Invocations for anguish"
+  },
+  {
+    "id": 36,
+    "title": "Invocations for when you meet an adversary or a powerful ruler."
+  },
+  {
+    "id": 37,
+    "title": "Invocations against the oppression of rulers"
+  },
+  {
+    "id": 38,
+    "title": "Invocation against an enemy"
+  },
+  {
+    "id": 39,
+    "title": "What to say if you fear people may harm you"
+  },
+  {
+    "id": 40,
+    "title": "Invocations for if you are stricken by in your faith"
+  },
+  {
+    "id": 41,
+    "title": "Invocations for the setting of a debt"
+  },
+  {
+    "id": 42,
+    "title": "Invocation against the distractions of Satan during the prayer and recitation of the Quran"
+  },
+  {
+    "id": 43,
+    "title": "Invocation for when you find something becoming difficult for you"
+  },
+  {
+    "id": 44,
+    "title": "What to say and do if you commit a sin"
+  },
+  {
+    "id": 45,
+    "title": "Invocations against the Devil and his promptings"
+  },
+  {
+    "id": 46,
+    "title": "Invocation for when something you dislike happens, or for when you fail to achieve what you attempt to do"
+  },
+  {
+    "id": 47,
+    "title": "Congratulations for new parents and how they should respond"
+  },
+  {
+    "id": 48,
+    "title": "How to seek Allah's protection for children"
+  },
+  {
+    "id": 49,
+    "title": "Invocations for visiting the sick"
+  },
+  {
+    "id": 50,
+    "title": "The reward for visiting the sick"
+  },
+  {
+    "id": 51,
+    "title": "Invocations of the terminal ill"
+  },
+  {
+    "id": 52,
+    "title": "What to encourage the dying person to say"
+  },
+  {
+    "id": 53,
+    "title": "Invocation for when tragedy strikes"
+  },
+  {
+    "id": 54,
+    "title": "Invocation for closing the eyes of the dead"
+  },
+  {
+    "id": 55,
+    "title": "Invocations for the dead in the Funeral prayer"
+  },
+  {
+    "id": 56,
+    "title": "Invocations for a child in the Funeral prayer"
+  },
+  {
+    "id": 57,
+    "title": "Invocation for the bereaved"
+  },
+  {
+    "id": 58,
+    "title": "Invocation to be recited when placing the dead in his grave"
+  },
+  {
+    "id": 59,
+    "title": "Invocation to be recited after burying the dead"
+  },
+  {
+    "id": 60,
+    "title": "Invocation for visiting the graves"
+  },
+  {
+    "id": 61,
+    "title": "Invocations for when the wind blows"
+  },
+  {
+    "id": 62,
+    "title": "Invocation for when it thunder"
+  },
+  {
+    "id": 63,
+    "title": "Some invocations for rain"
+  },
+  {
+    "id": 64,
+    "title": "Invocation for when it rains"
+  },
+  {
+    "id": 65,
+    "title": "Supplication after it rains"
+  },
+  {
+    "id": 66,
+    "title": "Invocation for the withholding of the rain"
+  },
+  {
+    "id": 67,
+    "title": "Invocation for sighting the new moon"
+  },
+  {
+    "id": 68,
+    "title": "Invocations for breaking the fast"
+  },
+  {
+    "id": 69,
+    "title": "Invocations before eating"
+  },
+  {
+    "id": 70,
+    "title": "Invocations after eating"
+  },
+  {
+    "id": 71,
+    "title": "A dinner guest's invocation for his host"
+  },
+  {
+    "id": 72,
+    "title": "Invocation for someone who gives you drink or offers it to you"
+  },
+  {
+    "id": 73,
+    "title": "Invocation for a family who invites you to break your fast with them"
+  },
+  {
+    "id": 74,
+    "title": "Invocation for someone who offers you food when you are fasting, which you decline"
+  },
+  {
+    "id": 75,
+    "title": "What to say when you are fasting and someone is rude to you"
+  },
+  {
+    "id": 76,
+    "title": "Invocation for when you see the first dates of the season"
+  },
+  {
+    "id": 77,
+    "title": "Invocation for sneezing"
+  },
+  {
+    "id": 78,
+    "title": "What to say to the disbeliever if he sneezes and praises Allah"
+  },
+  {
+    "id": 79,
+    "title": "Invocation for the groom"
+  },
+  {
+    "id": 80,
+    "title": "The groom’s supplication on the wedding night or when buying an animal"
+  },
+  {
+    "id": 81,
+    "title": "Invocation to be recited before intercourse"
+  },
+  {
+    "id": 82,
+    "title": "Invocation for anger"
+  },
+  {
+    "id": 83,
+    "title": "What to say if you see someone afflicted by misfortune"
+  },
+  {
+    "id": 84,
+    "title": "What to say while sitting in an assembly"
+  },
+  {
+    "id": 85,
+    "title": "The Expiation of Assembly - Kaffaratul-Majlis"
+  },
+  {
+    "id": 86,
+    "title": "vocation for someone who says: May Allah forgive you"
+  },
+  {
+    "id": 87,
+    "title": "Invocation for someone who does good to you"
+  },
+  {
+    "id": 88,
+    "title": "Invocation for Allah's protection from the False Messiah"
+  },
+  {
+    "id": 89,
+    "title": "Invocation for someone who tells you I love you for the sake of Allah"
+  },
+  {
+    "id": 90,
+    "title": "Invocation for someone who offers you a share of his wealth"
+  },
+  {
+    "id": 91,
+    "title": "Invocation (upon receipt of the loan) for someone who lends you money"
+  },
+  {
+    "id": 92,
+    "title": "Invocation for fear of Shirk"
+  },
+  {
+    "id": 93,
+    "title": "Invocation for someone who tells you: May Allah bless you"
+  },
+  {
+    "id": 94,
+    "title": "Invocation against evil portent"
+  },
+  {
+    "id": 95,
+    "title": "Invocation for riding in a vehicle or on an animal"
+  },
+  {
+    "id": 96,
+    "title": "Invocation for traveling"
+  },
+  {
+    "id": 97,
+    "title": "Invocation for entering a town or city"
+  },
+  {
+    "id": 98,
+    "title": "Invocation for entering a market"
+  },
+  {
+    "id": 99,
+    "title": "Invocation for when your vehicle or mount begins to fail"
+  },
+  {
+    "id": 100,
+    "title": " The traveler's invocation for the one he leaves behind"
+  },
+  {
+    "id": 101,
+    "title": "The resident's invocations for the traveler"
+  },
+  {
+    "id": 102,
+    "title": "Glorifying and magnifying Allah on the journey"
+  },
+  {
+    "id": 103,
+    "title": "The traveler's invocation at dawn"
+  },
+  {
+    "id": 104,
+    "title": "Invocation for a layover (stopping along the way) on the journey"
+  },
+  {
+    "id": 105,
+    "title": "What to say upon returning from a Journey"
+  },
+  {
+    "id": 106,
+    "title": "What to say if something happens to please you or to displease you"
+  },
+  {
+    "id": 107,
+    "title": "The excellence of asking for Allah's blessings upon the Prophet pbuh"
+  },
+  {
+    "id": 108,
+    "title": "spreading the greetings of Salam (Peace)"
+  },
+  {
+    "id": 109,
+    "title": "How to reply to a disbeliever if he says Salam to you"
+  },
+  {
+    "id": 110,
+    "title": "Invocation upon hearing the cock's crow or the bray of a donkey"
+  },
+  {
+    "id": 111,
+    "title": "Invocation upon hearing a dog barking in the night"
+  },
+  {
+    "id": 112,
+    "title": "Invocation for someone you have spoken ill to"
+  },
+  {
+    "id": 113,
+    "title": "How a Muslim should praise another Muslim"
+  },
+  {
+    "id": 114,
+    "title": "What a Muslim should say when he is praised"
+  },
+  {
+    "id": 115,
+    "title": "The pilgrim's announcement of his arrival for Hajj or Umrah"
+  },
+  {
+    "id": 116,
+    "title": "Saying Allahu Akbar when passing the Black Stone"
+  },
+  {
+    "id": 117,
+    "title": "Invocation to be recited between the Yemenite Corner and the Black Stone"
+  },
+  {
+    "id": 118,
+    "title": "Invocation to be recited while standing at Safa and Marwah"
+  },
+  {
+    "id": 119,
+    "title": "Invocation to be recited on the Day of Arafat"
+  },
+  {
+    "id": 120,
+    "title": "Supplication to be recited at the sacred area of Muzdalifah"
+  },
+  {
+    "id": 121,
+    "title": "Saying Allahu Akbar while stoning the three pillars at Mina"
+  },
+  {
+    "id": 122,
+    "title": "What to say when surprised or startled"
+  },
+  {
+    "id": 123,
+    "title": "What to say when something that pleases you happens"
+  },
+  {
+    "id": 124,
+    "title": "What to say when you feel a pain in your body"
+  },
+  {
+    "id": 125,
+    "title": "What to say when you fear you may afflict something with the evil eye"
+  },
+  {
+    "id": 126,
+    "title": "What to say when you feel frightened"
+  },
+  {
+    "id": 127,
+    "title": "What to say when slaughtering or sacrificing an animal"
+  },
+  {
+    "id": 128,
+    "title": "What to say to foil the devil's plots"
+  },
+  {
+    "id": 129,
+    "title": "Repentance and seeking forgiveness"
+  },
+  {
+    "id": 130,
+    "title": "The excellence of remembering Allah"
+  },
+  {
+    "id": 131,
+    "title": "How the Prophet glorified Allah"
+  },
+  {
+    "id": 132,
+    "title": "Types of goodness and good etiquette for community life"
+  }
+]

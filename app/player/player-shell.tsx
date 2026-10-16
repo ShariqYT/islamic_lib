@@ -97,6 +97,8 @@ export function PlayerShell() {
   const [buffering, setBuffering] = useState(false);
   const lastVolume = useRef(0.8);
   const [error, setError] = useState("");
+  const sheetTrigger = useRef<HTMLElement | null>(null);
+  const restoreSheetFocus = useCallback(() => { if (sheetTrigger.current?.isConnected) sheetTrigger.current.focus({ preventScroll: true }); }, []);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMounted, setSheetMounted] = useState(false);
   const [sheetPanel, setSheetPanel] = useState<PlayerPanel | null>(null);
@@ -433,6 +435,8 @@ export function PlayerShell() {
   const maxDuration = Math.max(1, duration || current?.durationSeconds || 1);
 
   const openSheet = useCallback((panel: PlayerPanel | null = null) => {
+    // Capture before the mini player becomes inert and the browser clears focus.
+    sheetTrigger.current = document.activeElement as HTMLElement | null;
     setSheetPanel(panel);
     setDrawer(null);
     setSheetMounted(true);
@@ -603,7 +607,7 @@ export function PlayerShell() {
   return (
     <PlayerUiContext.Provider value={ui as PlayerUi}>
       {audioElement}
-      {sheetMounted ? <NowPlayingSheet open={sheetOpen} panel={sheetPanel} onPanel={setSheetPanel} onClose={closeSheet} onClosed={onSheetClosed} /> : null}
+      {sheetMounted ? <NowPlayingSheet open={sheetOpen} panel={sheetPanel} onPanel={setSheetPanel} onClose={closeSheet} onClosed={onSheetClosed} onRestoreFocus={restoreSheetFocus} /> : null}
       {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} onPanel={setDrawer} onClose={() => setDrawer(null)} /> : null}
       <MiniPlayer hidden={sheetOpen} />
     </PlayerUiContext.Provider>

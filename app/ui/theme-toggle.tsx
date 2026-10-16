@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { useI18n } from "@/app/ui/i18n";
 import { isLitePerformance } from "@/lib/perf/tier";
@@ -138,12 +140,12 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
     }
   }, [commitTheme, duration, theme]);
 
-  return <button
+  return <Toggle
     ref={buttonRef}
     className="theme-toggle"
     type="button"
     aria-label={theme === "dark" ? t.header.switchToLight : t.header.switchToDark}
-    aria-pressed={theme === "dark"}
+    pressed={theme === "dark"}
     title={theme === "dark" ? t.header.switchToLight : t.header.switchToDark}
     onClick={() => void toggleTheme()}
     disabled={isAnimating}
@@ -152,5 +154,5 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
     <span className="theme-toggle-icon theme-toggle-icon-dark" aria-hidden="true"><Sun size={17} /></span>
     <span className="theme-toggle-label theme-toggle-label-light">Dark</span>
     <span className="theme-toggle-label theme-toggle-label-dark">Light</span>
-  </button>;
+  </Toggle>;
 }

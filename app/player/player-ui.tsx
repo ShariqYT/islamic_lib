@@ -1,6 +1,9 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
+import { Slider } from "@/app/ui/slider";
 import { useI18n } from "@/app/ui/i18n";
 import { useEffect, useState, type CSSProperties } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -31,18 +34,18 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
   const icon = size === "lg" ? 24 : 19;
   return (
     <div className={`np-transport np-transport-${size}`}>
-      <button className="np-icon-button" type="button" aria-label={`Shuffle ${shuffle ? "on" : "off"}`} aria-pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={size === "lg" ? 20 : 17} aria-hidden="true" /></button>
+      <Toggle className="np-icon-button" type="button" aria-label={`Shuffle ${shuffle ? "on" : "off"}`} pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={size === "lg" ? 20 : 17} aria-hidden="true" /></Toggle>
       <button className="np-icon-button np-skip" type="button" aria-label="Previous track" onClick={previous}><SkipBack size={icon} fill="currentColor" aria-hidden="true" /></button>
       <PlayToggle size={size === "lg" ? "lg" : "md"} />
       <button className="np-icon-button np-skip" type="button" aria-label="Next track" onClick={next}><SkipForward size={icon} fill="currentColor" aria-hidden="true" /></button>
-      <button className="np-icon-button" type="button" aria-label={`Repeat ${repeat}`} aria-pressed={repeat !== "off"} data-active={repeat !== "off" ? "true" : undefined} onClick={cycleRepeat}>
+      <Toggle className="np-icon-button" type="button" aria-label={`Repeat ${repeat}`} pressed={repeat !== "off"} data-active={repeat !== "off" ? "true" : undefined} onClick={cycleRepeat}>
         {repeat === "one" ? <Repeat1 size={size === "lg" ? 20 : 17} aria-hidden="true" /> : <Repeat size={size === "lg" ? 20 : 17} aria-hidden="true" />}
-      </button>
+      </Toggle>
     </div>
   );
 }
 
-/** Seek bar with a filled track, buffered hint and tabular time labels. Native range input for accessibility. */
+/** Seek bar with a filled track, buffered hint and tabular time labels. Radix slider with keyboard and touch support. */
 export function ProgressBar({ variant = "full" }: { variant?: "full" | "compact" | "line" }) {
   const { position, duration, seek } = usePlayerUi();
   const max = Math.max(1, duration);
@@ -55,7 +58,7 @@ export function ProgressBar({ variant = "full" }: { variant?: "full" | "compact"
   return (
     <div className={`np-progress np-progress-${variant}`} style={style}>
       <span className="np-time" aria-hidden={variant === "compact" ? undefined : "true"}>{formatTime(value)}</span>
-      <input className="np-range" aria-label="Seek" aria-valuetext={`${formatTime(value)} of ${formatTime(max)}`} type="range" min={0} max={max} step={1} value={value} onChange={(event) => seek(Number(event.currentTarget.value))} />
+      <Slider label="Seek" valueText={`${formatTime(value)} of ${formatTime(max)}`} min={0} max={max} step={1} value={value} onValueChange={seek} />
       <span className="np-time" aria-hidden={variant === "compact" ? undefined : "true"}>{variant === "full" ? `-${formatTime(Math.max(0, max - value))}` : formatTime(max)}</span>
     </div>
   );
@@ -67,7 +70,7 @@ export function VolumeSlider({ className = "" }: { className?: string }) {
   return (
     <div className={`np-volume ${className}`} style={{ "--np-progress": `${Math.round(volume * 100)}%` } as CSSProperties}>
       <button className="np-icon-button" type="button" aria-label={volume === 0 ? "Unmute" : "Mute"} onClick={toggleMute}><Icon size={17} aria-hidden="true" /></button>
-      <input className="np-range" aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.currentTarget.value))} />
+      <Slider label="Volume" min={0} max={1} step={0.01} value={volume} onValueChange={setVolume} />
     </div>
   );
 }
@@ -185,9 +188,9 @@ export function LikeButton({ track, size = 20 }: { track: PlayerTrack; size?: nu
   }
 
   return (
-    <button className="np-icon-button np-like" type="button" aria-label={liked ? `Remove ${track.title} from your library` : `Save ${track.title} to your library`} aria-pressed={liked} data-active={liked ? "true" : undefined} disabled={pending} onClick={() => void toggle()}>
+    <Toggle className="np-icon-button np-like" type="button" aria-label={liked ? `Remove ${track.title} from your library` : `Save ${track.title} to your library`} pressed={liked} data-active={liked ? "true" : undefined} disabled={pending} onClick={() => void toggle()}>
       <Heart size={size} fill={liked ? "currentColor" : "none"} aria-hidden="true" />
-    </button>
+    </Toggle>
   );
 }
 

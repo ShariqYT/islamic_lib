@@ -1,4 +1,8 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
+import { Checkbox } from "@/app/ui/checkbox";
+
 
 import Image from "next/image";
 import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
@@ -176,9 +180,9 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
       <div className="admin-queue-toolbar">
         <div className="ui-tabs-list admin-review-tabs" role="group" aria-label="Filter submissions">
           {tabs.map(({ status: tabStatus, label, icon: Icon }) => (
-            <button key={tabStatus} className="ui-tab" type="button" aria-pressed={status === tabStatus} onClick={() => changeStatus(tabStatus)}>
+            <Toggle key={tabStatus} className="ui-tab" type="button" pressed={status === tabStatus} onClick={() => changeStatus(tabStatus)}>
               <Icon size={15} aria-hidden="true" /> {label} <span className="ui-tab-count">{counts[tabStatus].toLocaleString("en")}</span>
-            </button>
+            </Toggle>
           ))}
         </div>
         <div className="admin-queue-toolbar-actions">
@@ -578,11 +582,11 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
                         <p className="ui-hint">Unstamped lines receive automatic timing when published; existing timestamps stay editable.</p>
                       </div>
                       <label className="ui-checkbox admin-form-wide">
-                        <input type="checkbox" checked={draft.offlinePermissionDeclaration} onChange={(event) => { const checked = event.currentTarget.checked; setDraft((current) => ({ ...current, offlinePermissionDeclaration: checked })); }} />
+                        <Checkbox  checked={draft.offlinePermissionDeclaration} onCheckedChange={(checked) => { setDraft((current) => ({ ...current, offlinePermissionDeclaration: checked })); }} />
                         <span><strong>Allow offline listening</strong><br />Only enable when the rights holder has granted offline permission. The submitter originally {item.offlinePermissionDeclaration ? "granted" : "did not grant"} it.</span>
                       </label>
                       <label className="ui-checkbox admin-form-wide">
-                        <input type="checkbox" checked={draft.downloadPermissionDeclaration} onChange={(event) => { const checked = event.currentTarget.checked; setDraft((current) => ({ ...current, downloadPermissionDeclaration: checked })); }} />
+                        <Checkbox  checked={draft.downloadPermissionDeclaration} onCheckedChange={(checked) => { setDraft((current) => ({ ...current, downloadPermissionDeclaration: checked })); }} />
                         <span><strong>Allow file downloads</strong><br />Signed-in listeners can save the audio file to their device. The submitter originally {item.downloadPermissionDeclaration ? "allowed" : "did not allow"} it.</span>
                       </label>
                       {error ? <div className="ui-alert admin-form-wide" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not save</strong><p>{error}</p></div></div> : null}

@@ -421,3 +421,46 @@ body:has(.np-mini-error) [data-sonner-toaster][data-y-position="bottom"] { --off
 .ui-switch:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
 .ui-switch:disabled { opacity: .55; cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .ui-switch, .ui-switch-thumb { transition: none; } }
+
+/* Radix Checkbox: shared keyboard/focus contract, theme-aware in both modes. */
+.ui-checkbox-field { display:flex; align-items:flex-start; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:var(--ui-radius-sm); background:var(--surface); transition:background .18s var(--ui-ease),border-color .18s var(--ui-ease); }
+.ui-checkbox-field[data-checked="true"] { background:var(--ui-primary-soft); border-color:var(--ui-ring); }
+.ui-checkbox-field label { cursor:pointer; flex:1; font-size:13px; line-height:1.6; }
+.ui-check-control { flex:0 0 21px; width:21px; height:21px; margin-top:1px; padding:0; display:grid; place-items:center; border:1.5px solid var(--sage); border-radius:6px; background:var(--surface); color:var(--ui-primary-ink); cursor:pointer; }
+.ui-check-control[data-state="checked"] { background:var(--ui-primary); border-color:var(--ui-primary); }
+.ui-check-control:focus-visible { outline:3px solid var(--ui-ring); outline-offset:3px; }
+.ui-checkbox-indicator { display:grid; place-items:center; }
+
+/* Shared reciter setting in Qur'an reading and prayer learning. */
+.quran-reciter-field { display:grid; gap:8px; min-width:0; width:min(100%,360px); margin:18px 0; }
+.quran-reciter-field > label { color:var(--muted); font-size:12px; font-weight:600; }
+.quran-reciter-field .ui-select-trigger { width:100%; min-width:0; }
+
+.ai-translation-control { margin:10px 0; padding:10px; border:1px solid var(--line); border-radius:12px; min-width:0; font-size:12px; }
+.ai-translation-control .ui-disclosure-trigger { cursor:pointer; font-weight:650; line-height:1.5; }
+.ai-translation-control p { margin:8px 0; line-height:1.6; overflow-wrap:anywhere; }
+.ai-translation-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.ai-translation-control .ui-select-trigger { width:100%; min-width:0; }
+.ai-preview-notice { padding:8px; font-size:11px; line-height:1.5; }
+.language-menu { max-height:min(var(--radix-dropdown-menu-content-available-height,80dvh),calc(100dvh - 24px)); overflow:auto; overscroll-behavior:contain; }
+.player-lyrics .ai-translation-control { flex-shrink:0; margin:6px 12px; color:var(--np-muted); border-color:var(--np-line); max-height:200px; overflow:auto; }
+.player-lyrics .ai-translation-control .ui-select-trigger { color:var(--ink); background:var(--surface); }
+.language-inline-container { min-width:0; width:100%; }
+
+/* Site-wide Radix primitives inherit the existing light/dark design tokens. */
+.ui-disclosure-trigger { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; border:0; background:transparent; color:inherit; padding:4px 0; font:inherit; text-align:start; cursor:pointer; border-radius:var(--ui-radius-sm); }
+.ui-disclosure-trigger:focus-visible { outline:3px solid var(--ui-ring); outline-offset:3px; }
+.ui-disclosure-content[data-state="closed"] { display:none; }
+.ui-check-control:disabled,.ui-radio-control:disabled { cursor:not-allowed; opacity:.5; }
+.ui-check-control { transition:background .18s var(--ui-ease),border-color .18s var(--ui-ease),box-shadow .18s var(--ui-ease); }
+.ui-radio-control { display:grid; place-items:center; width:18px; height:18px; flex:0 0 18px; border:1.5px solid var(--muted); border-radius:50%; background:var(--surface); padding:0; color:var(--ui-primary); cursor:pointer; }
+.ui-radio-control[data-state="checked"] { border-color:var(--ui-primary); }
+.ui-radio-control[data-state="checked"]::after { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+.ui-radio-control:focus-visible { outline:3px solid var(--ui-ring); outline-offset:3px; }
+.ui-slider { display:flex; align-items:center; position:relative; width:100%; min-width:0; height:28px; touch-action:none; user-select:none; cursor:pointer; }
+.ui-slider-track { position:relative; flex:1; height:4px; border-radius:99px; background:var(--line); }
+.ui-slider-fill { position:absolute; height:100%; border-radius:inherit; background:var(--ui-primary); }
+.ui-slider-thumb { display:block; width:14px; height:14px; border-radius:50%; background:var(--ui-primary); box-shadow:0 2px 8px #0003; }
+.ui-slider-thumb:focus-visible { outline:3px solid var(--ui-ring); outline-offset:4px; }
+.ui-slider[data-disabled] { opacity:.5; cursor:not-allowed; }
+@media (prefers-reduced-motion:reduce) { .ui-check-control { transition:none; } }

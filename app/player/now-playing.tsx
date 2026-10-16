@@ -1,6 +1,10 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
+import * as Tabs from "@radix-ui/react-tabs";
+import * as Dialog from "@radix-ui/react-dialog";
 import { isLitePerformance } from "@/lib/perf/tier";
 import { useI18n } from "@/app/ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -31,27 +35,20 @@ function PlayerPanels({ panel, onPanel, onNavigate, onLyricsEmpty, idPrefix }: {
   const { current, lyricsPosition, seek } = usePlayerUi();
   const { t } = useI18n();
   return (
-    <div className="np-panels">
-      <div className="np-tabs" role="tablist" aria-label={t.player.panels}>
+    <Tabs.Root className="np-panels" id={idPrefix} value={panel} onValueChange={(value) => onPanel(value as PlayerPanel)}>
+      <Tabs.List className="np-tabs" aria-label={t.player.panels}>
         {panels.map(({ id, label, icon: Icon }) => (
-          <button key={id} id={`${idPrefix}-tab-${id}`} className="np-tab" type="button" role="tab" aria-selected={panel === id} aria-controls={`${idPrefix}-panel`} tabIndex={panel === id ? 0 : -1} onClick={() => onPanel(id)}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-              const index = panels.findIndex((item) => item.id === panel);
-              const next = panels[(index + (event.key === "ArrowRight" ? 1 : panels.length - 1)) % panels.length];
-              onPanel(next.id);
-              document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
-            }}>
+          <Tabs.Trigger key={id} value={id} className="np-tab">
             <Icon size={15} aria-hidden="true" /> {t.player[label]}
-          </button>
+          </Tabs.Trigger>
         ))}
-      </div>
-      <div id={`${idPrefix}-panel`} className="np-panel-body" role="tabpanel" aria-labelledby={`${idPrefix}-tab-${panel}`} data-panel={panel}>
+      </Tabs.List>
+      <Tabs.Content value={panel} className="np-panel-body" data-panel={panel}>
         {panel === "lyrics" ? <PlayerLyricsPanel key={current.slug} slug={current.slug} variant="embedded" positionSeconds={lyricsPosition} onSeek={seek} onEmpty={onLyricsEmpty} /> : null}
         {panel === "queue" ? <UpNext onNavigate={onNavigate} /> : null}
         {panel === "about" ? <AboutPanel onNavigate={onNavigate} /> : null}
-      </div>
-    </div>
+      </Tabs.Content>
+    </Tabs.Root>
   );
 }
 
@@ -82,12 +79,13 @@ function AboutPanel({ onNavigate }: { onNavigate?: () => void }) {
  * transport controls and a Lyrics / Up next / About panel. On phones the panel replaces the artwork,
  * and the sheet can be swiped down to close.
  */
-export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
+export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRestoreFocus }: {
   open: boolean;
   panel: PlayerPanel | null;
   onPanel: (panel: PlayerPanel | null) => void;
   onClose: () => void;
   onClosed: () => void;
+  onRestoreFocus: () => void;
 }) {
   const { current, playing, loading, buffering, error, retry } = usePlayerUi();
   const { t } = useI18n();
@@ -144,40 +142,12 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
     gsap.to(art, { scale: playing ? 1 : 0.9, duration: 0.7, ease: playing ? "back.out(1.6)" : "power3.out" });
   }, [playing]);
 
-  // Focus trap, scroll lock, inert background, Escape to close.
+  // Radix owns focus trapping, scroll locking and nested Escape handling.
   useEffect(() => {
-    if (!open || !sheetRef.current) return;
-    const sheet = sheetRef.current;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer"));
-    const inertBefore = background.map((node) => node.inert);
-    background.forEach((node) => { node.inert = true; });
-    document.body.style.overflow = "hidden";
+    document.body.setAttribute("data-player-sheet-open", "");
     dismissToasts();
-    sheet.querySelector<HTMLButtonElement>(".np-close")?.focus({ preventScroll: true });
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Tab") return;
-      const controls = Array.from(sheet.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex="0"]')).filter((node) => node.getClientRects().length);
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    }
-    function onEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      onClose();
-    }
-    sheet.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keydown", onEscape, true);
-    return () => {
-      sheet.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keydown", onEscape, true);
-      document.body.style.overflow = previousOverflow;
-      background.forEach((node, index) => { node.inert = inertBefore[index]; });
-      previouslyFocused?.focus?.({ preventScroll: true });
-    };
-  }, [open, onClose]);
+    return () => { document.body.removeAttribute("data-player-sheet-open"); };
+  }, []);
 
   // Swipe down on the grabber to dismiss (phones).
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -201,11 +171,13 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
   const mobileView = panel ?? "art";
 
   return (
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog.Content forceMount asChild aria-describedby={undefined}
+      onOpenAutoFocus={(event) => { event.preventDefault(); sheetRef.current?.querySelector<HTMLButtonElement>(".np-close")?.focus({ preventScroll: true }); }}
+      onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}>
     <section
       ref={sheetRef}
       className="np-sheet"
-      role="dialog"
-      aria-modal="true"
       aria-label={`Now playing: ${current.title}`}
       data-view={mobileView}
       style={{ "--np-hue": hue } as CSSProperties}
@@ -216,7 +188,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
         <span className="np-backdrop-glow np-backdrop-glow-b" />
       </div>
 
-      <div className="np-grabber" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} aria-hidden="true"><span /></div>
+      <div className="np-grabber" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; if (sheetRef.current) gsap.set(sheetRef.current, { y: 0, opacity: 1 }); }} aria-hidden="true"><span /></div>
 
       <header className="np-topbar">
         <button className="np-icon-button np-close" type="button" aria-label={t.player.closeNowPlaying} onClick={onClose}><ChevronDown size={24} aria-hidden="true" /></button>
@@ -238,7 +210,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
           </div>
           <div className="np-meta np-reveal">
             <div className="np-title-block">
-              <h2 dir="auto" lang={languageTag(current.language)}>{current.title}</h2>
+              <Dialog.Title asChild><h2 dir="auto" lang={languageTag(current.language)}>{current.title}</h2></Dialog.Title>
               <p>{current.primaryArtist.slug ? <Link href={`/artists/${current.primaryArtist.slug}`} onClick={onClose}>{current.primaryArtist.name}</Link> : current.primaryArtist.name}<span aria-hidden="true"> · </span>{current.language}</p>
             </div>
             <LikeButton track={current} size={22} />
@@ -253,7 +225,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
           {error ? <div className="np-error np-reveal" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={retry}>{t.common.tryAgain}</button></div> : null}
           <nav className="np-mobile-tabs np-reveal" aria-label={t.player.views}>
             {panels.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={panel === id} onClick={() => onPanel(panel === id ? null : id)}><Icon size={18} aria-hidden="true" /><span>{t.player[label]}</span></button>
+              <Toggle key={id} type="button" pressed={panel === id} onClick={() => onPanel(panel === id ? null : id)}><Icon size={18} aria-hidden="true" /><span>{t.player[label]}</span></Toggle>
             ))}
           </nav>
         </div>
@@ -271,6 +243,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
         </aside>
       </div>
     </section>
+    </Dialog.Content></Dialog.Root>
   );
 }
 

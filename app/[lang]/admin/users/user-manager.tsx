@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -260,14 +261,14 @@ function RoleForm({ user, actorRole, pending, onCancel, onSubmit }: { user: User
   const options = roles.filter((item) => actorRole === "SUPER_ADMIN" || canManageUserRole(actorRole, item));
   return (
     <form className="admin-role-form" onSubmit={(event) => { event.preventDefault(); void onSubmit(user, selected); }}>
-      <div className="admin-role-options" role="radiogroup" aria-label="Account role">
+      <RadioGroup className="admin-role-options" aria-label="Account role" name="role" value={selected} onValueChange={(value) => setSelected(value as UserRole)} disabled={pending}>
         {options.map((item) => (
           <label key={item} className="admin-role-option" data-checked={selected === item ? "true" : undefined}>
-            <input type="radio" name="role" value={item} checked={selected === item} onChange={() => setSelected(item)} />
+            <RadioItem className="ui-radio-control" value={item} aria-label={roleLabels[item]} />
             <span className="admin-role-copy"><strong>{roleLabels[item]}{item === user.role ? <small>Current</small> : null}</strong><span>{roleDescriptions[item]}</span></span>
           </label>
         ))}
-      </div>
+      </RadioGroup>
       <div className="ui-dialog-actions">
         <button className="ui-btn ui-btn-secondary" type="button" onClick={onCancel}>Cancel</button>
         <button className="ui-btn" type="submit" disabled={pending || selected === user.role}>{pending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} Save role</button>

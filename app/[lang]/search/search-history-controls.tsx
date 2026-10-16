@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/app/ui/checkbox";
+
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -103,7 +105,7 @@ export function SearchHistoryControls() {
   return (
     <div className="search-history-controls" ref={controlsRef}>
       <label className="search-history-toggle">
-        <input type="checkbox" checked={enabled} onChange={(event) => setRemembering(event.currentTarget.checked)} />
+        <Checkbox  checked={enabled} onCheckedChange={(checked) => setRemembering(checked)} />
         <span>Remember search terms on this device</span>
       </label>
       <p className="search-history-privacy">Off by default. Saved terms stay in this browser, are not sent to your account, and can be cleared here.</p>

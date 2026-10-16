@@ -1,3 +1,4 @@
+import { slugCandidates } from "@/lib/catalog/slug";
 import "server-only";
 import { Types, type PipelineStage } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -212,7 +213,7 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
 
 export async function getPublishedArtistBySlug(slug: string) {
   await connectToDatabase();
-  const artist = await ArtistModel.findOne({ slug, status: "PUBLISHED" })
+  const artist = await ArtistModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
     .select("name slug aliases biography")
     .lean();
   if (!artist) return null;
@@ -239,7 +240,7 @@ export async function getPublishedArtistBySlug(slug: string) {
 
 export async function getPublishedAlbumBySlug(slug: string) {
   await connectToDatabase();
-  const album = await AlbumModel.findOne({ slug, status: "PUBLISHED" })
+  const album = await AlbumModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
     .select("title slug primaryArtist releaseDate")
     .lean();
   if (!album) return null;
@@ -260,7 +261,7 @@ export async function getPublishedAlbumBySlug(slug: string) {
 
 export async function getPublishedTrackBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug, status: "PUBLISHED" })
+  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
     .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed instrumentation moods +artworkObjectKey")
     .lean();
   if (!track) return null;
@@ -304,7 +305,7 @@ export async function getPublishedTrackBySlug(slug: string) {
 
 export async function getPublishedTrackMediaBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug })
+  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) } })
     .select("status durationSeconds primaryArtist album +mediaObjectKey")
     .lean();
   if (!track?.mediaObjectKey) return null;
@@ -325,7 +326,7 @@ export async function getPublishedTrackMediaBySlug(slug: string) {
 
 export async function getOfflineEligibleTrackMediaBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug, status: "PUBLISHED", offlineAllowed: true })
+  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED", offlineAllowed: true })
     .select("status durationSeconds primaryArtist album +mediaObjectKey")
     .lean();
   if (!track?.mediaObjectKey) return null;
@@ -346,7 +347,7 @@ export async function getOfflineEligibleTrackMediaBySlug(slug: string) {
 
 export async function getPublishedTrackArtworkBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug })
+  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) } })
     .select("status primaryArtist album +artworkObjectKey")
     .lean();
   if (!track?.artworkObjectKey) return null;
@@ -617,7 +618,7 @@ export async function listAutoplayTracks(input: { afterTrackId: string; excludeI
 /** Audio a listener may save as a file: published, publicly visible, and the uploader allowed downloads. */
 export async function getDownloadableTrackBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug, status: "PUBLISHED", downloadAllowed: true })
+  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED", downloadAllowed: true })
     .select("title status primaryArtist album +mediaObjectKey")
     .lean();
   if (!track?.mediaObjectKey) return null;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import * as Collapsible from "@radix-ui/react-collapsible";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
@@ -63,7 +64,7 @@ export function SiteNavigation() {
     }
     function onPointerDown(event: PointerEvent) {
       const target = event.target as Node;
-      if (panel?.contains(target) || toggleRef.current?.contains(target)) return;
+      if (panel?.contains(target) || toggleRef.current?.contains(target) || (target instanceof Element && target.closest("[data-radix-popper-content-wrapper]"))) return;
       setOpenPathname(null);
     }
     const closeOnDesktop = window.matchMedia("(min-width: 761px)");
@@ -78,26 +79,29 @@ export function SiteNavigation() {
     };
   }, [open]);
 
-  return <div className={`site-navigation${open ? " is-open" : ""}`}>
+  return <Collapsible.Root open={open} onOpenChange={(next) => setOpenPathname(next ? pathname : null)} className={`site-navigation${open ? " is-open" : ""}`}>
     <nav className="main-nav" aria-label={t.nav.main}>
       {primaryLinks.map(({ href, key }) => <Link href={href} key={href} aria-current={isActive(pathname, href) ? "page" : undefined}>{t.nav[key]}</Link>)}
+      <Link href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>Prayer</Link>
+      <Link href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>Dua</Link>
     </nav>
-    <button
+    <Collapsible.Trigger asChild><button
       ref={toggleRef}
       className="nav-toggle"
       type="button"
       aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
       aria-expanded={open}
       aria-controls={panelId}
-      onClick={() => setOpenPathname(open ? null : pathname)}
     >
       <span className="nav-toggle-icon" data-open={open ? "true" : undefined} aria-hidden="true">
         {open ? <X size={19} /> : <Menu size={19} />}
       </span>
-    </button>
-    <div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
+    </button></Collapsible.Trigger>
+    <Collapsible.Content forceMount asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
       <nav aria-label={t.nav.mobile}>
         <p className="mobile-nav-heading">{t.nav.listen}</p>
+        <Link className="mobile-worship-link" href="/prayer-guide">Prayer / Namaz guide ↗</Link>
+        <Link className="mobile-worship-link" href="/dua">Dua & daily reflection ↗</Link>
         <ul className="mobile-nav-grid">
           {[...primaryLinks, ...secondaryLinks].map(({ href, key, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index } as CSSProperties}>
             <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
@@ -121,6 +125,6 @@ export function SiteNavigation() {
         <div className="mobile-nav-language"><LanguageSwitcher variant="inline" /></div>
         <div className="mobile-nav-install"><InstallAppButton className="ui-btn ui-btn-ghost ui-btn-sm" label={t.nav.installApp} /></div>
       </nav>
-    </div>
-  </div>;
+    </div></Collapsible.Content>
+  </Collapsible.Root>;
 }

@@ -1,4 +1,8 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
+import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/disclosure";
+
 
 import { Bell, BellOff, MapPin, RotateCcw } from "lucide-react";
 import { useI18n } from "@/app/ui/i18n";
@@ -70,16 +74,16 @@ export function PrayerTimesCard() {
               <span className="prayer-name">{prayerLabels[name].label}<small className="quran-text" lang="ar">{prayerLabels[name].arabic}</small></span>
               <time dateTime={schedule[name].toISOString()}>{formatter.format(schedule[name])}</time>
               {alertable ? (
-                <button className="ui-icon-btn" type="button" aria-pressed={on} onClick={() => void toggleAlert(name as (typeof alertablePrayers)[number], settings)} aria-label={`${on ? "Turn off" : "Turn on"} the ${prayerLabels[name].label} alert`} title={on ? "Alert on" : "Alert off"}>
+                <Toggle className="ui-icon-btn" type="button" pressed={on} onClick={() => void toggleAlert(name as (typeof alertablePrayers)[number], settings)} aria-label={`${on ? "Turn off" : "Turn on"} the ${prayerLabels[name].label} alert`} title={on ? "Alert on" : "Alert off"}>
                   {on ? <Bell size={15} aria-hidden="true" /> : <BellOff size={15} aria-hidden="true" />}
-                </button>
+                </Toggle>
               ) : <span className="prayer-list-spacer" aria-hidden="true" />}
             </li>
           );
         })}
       </ul>
-      <details className="prayer-settings">
-        <summary>{t.reminders.calculation}</summary>
+      <Disclosure className="prayer-settings">
+        <DisclosureTrigger>{t.reminders.calculation}</DisclosureTrigger><DisclosureContent forceMount>
         <div className="prayer-settings-grid">
           <div className="ui-field">
             <label className="ui-label" htmlFor="prayer-method"><span>Calculation method</span></label>
@@ -94,7 +98,7 @@ export function PrayerTimesCard() {
             <SelectField id="prayer-offset" size="sm" value={String(settings.alertOffset)} onValueChange={(value) => update({ alertOffset: Number(value) })} options={alertOffsets.map((minutes) => ({ value: String(minutes), label: minutes ? `${minutes} minutes before` : "At the prayer time" }))} />
           </div>
         </div>
-      </details>
+      </DisclosureContent></Disclosure>
       <p className="prayer-qibla">
         <span className="prayer-qibla-dial" aria-hidden="true"><span style={{ transform: `rotate(${qibla}deg)` }} /></span>
         Qibla: {Math.round(qibla)}° {compassPoints[Math.round(qibla / 45) % 8]} from true north

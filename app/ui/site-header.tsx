@@ -15,7 +15,7 @@ export async function SiteHeader() {
     <header className="site-header">
       <div className="header-inner">
         <Link className="brand" href="/" aria-label={t.header.home}><BrandLogo /></Link>
-        <Suspense fallback={<div className="site-navigation"><nav className="main-nav" aria-label={t.nav.main}><Link href="/">{t.nav.discover}</Link><Link href="/explore">{t.nav.explore}</Link><Link href="/trending">{t.nav.trending}</Link><Link href="/new-releases">{t.nav.newReleases}</Link><Link href="/quran">{t.nav.quran}</Link></nav><span className="nav-toggle" aria-hidden="true" /></div>}>
+        <Suspense fallback={<div className="site-navigation"><nav className="main-nav" aria-label={t.nav.main}><Link href="/">{t.nav.discover}</Link><Link href="/explore">{t.nav.explore}</Link><Link href="/trending">{t.nav.trending}</Link><Link href="/new-releases">{t.nav.newReleases}</Link><Link href="/quran">{t.nav.quran}</Link><Link href="/prayer-guide">Prayer</Link><Link href="/dua">Dua</Link></nav><span className="nav-toggle" aria-hidden="true" /></div>}>
           <SiteNavigation />
         </Suspense>
         <div className="header-actions">

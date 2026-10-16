@@ -50,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   return [
     { url: siteUrl("/"), lastModified: now, changeFrequency: "daily", priority: 1 },
-    ...["/explore", "/search", "/new-releases", "/trending", "/playlists", "/creators", "/about", "/privacy", "/terms", "/copyright"].map((path) => ({ url: siteUrl(path), lastModified: now, changeFrequency: "weekly" as const, priority: 0.6 })),
+    ...["/prayer-guide", "/dua", "/explore", "/search", "/new-releases", "/trending", "/playlists", "/creators", "/about", "/privacy", "/terms", "/copyright"].map((path) => ({ url: siteUrl(path), lastModified: now, changeFrequency: "weekly" as const, priority: 0.6 })),
     ...creators.map((creator: { id: string; updatedAt?: Date }) => ({ url: siteUrl(`/creators/${encodeURIComponent(creator.id)}`), lastModified: creator.updatedAt ?? now, changeFrequency: "weekly" as const, priority: 0.6 })),
     ...artists.map((artist) => ({ url: siteUrl(`/artists/${encodeURIComponent(artist.slug)}`), lastModified: artist.updatedAt ?? now, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...albums.map((album: { slug: string; updatedAt?: Date }) => ({ url: siteUrl(`/albums/${encodeURIComponent(album.slug)}`), lastModified: album.updatedAt ?? now, changeFrequency: "weekly" as const, priority: 0.7 })),

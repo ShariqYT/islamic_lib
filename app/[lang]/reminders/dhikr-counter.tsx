@@ -1,4 +1,7 @@
 "use client";
+import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import { useCallback, useSyncExternalStore } from "react";
 import { RotateCcw } from "lucide-react";
@@ -102,13 +105,13 @@ export function DhikrCounter() {
 
   return (
     <div className="dhikr-card">
-      <div className="dhikr-phrases" role="radiogroup" aria-label="Choose a dhikr">
+      <RadioGroup className="dhikr-phrases" value={phrase.id} onValueChange={(next) => change({ phrase: next as PhraseId })} aria-label="Choose a dhikr">
         {phrases.map((item) => (
-          <button key={item.id} type="button" role="radio" aria-checked={item.id === phrase.id} className="dhikr-phrase" onClick={() => change({ phrase: item.id })}>
+          <RadioItem key={item.id} type="button" value={item.id}  className="dhikr-phrase" >
             {item.latin}
-          </button>
+          </RadioItem>
         ))}
-      </div>
+      </RadioGroup>
       <button className="dhikr-bead" type="button" onClick={increment} aria-label={`Count ${phrase.latin}. ${count} today.`} disabled={!hydrated}>
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle className="dhikr-track" cx="100" cy="100" r={radius} />
@@ -123,7 +126,7 @@ export function DhikrCounter() {
       <p className="dhikr-meaning">“{phrase.meaning}”</p>
       <div className="dhikr-foot">
         <div className="ui-tabs-list" role="group" aria-label="Count target">
-          {targets.map((target) => <button key={target} type="button" className="ui-tab" aria-pressed={state.target === target} onClick={() => change({ target })}>{target}</button>)}
+          {targets.map((target) => <Toggle key={target} type="button" className="ui-tab" pressed={state.target === target} onClick={() => change({ target })}>{target}</Toggle>)}
         </div>
         <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" onClick={reset} disabled={!count}><RotateCcw size={13} aria-hidden="true" /> Reset</button>
       </div>

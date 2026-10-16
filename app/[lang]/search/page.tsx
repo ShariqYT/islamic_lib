@@ -1,3 +1,5 @@
+
+import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/disclosure";
 import { PageLoading } from "@/app/ui/page-loading";
 import { getDictionary } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/fill";
@@ -65,12 +67,12 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
           <button className="ui-btn ui-btn-lg search-submit" type="submit">{x.button} <ArrowRight size={16} aria-hidden="true" /></button>
         </div>
         <p className="search-hint">{x.hint}</p>
-        <details className="search-advanced" open={activeFilters.length > 0 || query.sort !== "recent"}>
-          <summary>
+        <Disclosure className="search-advanced" defaultOpen={activeFilters.length > 0 || query.sort !== "recent"} key={JSON.stringify(query)}>
+          <DisclosureTrigger>
             <span className="search-advanced-icon" aria-hidden="true"><SlidersHorizontal size={16} /></span>
             <span className="search-advanced-copy"><strong>{x.filters}</strong><small>{x.filtersHint}</small></span>
             {activeFilters.length ? <span className="ui-badge" data-tone="primary">{fill(x.active, { count: activeFilters.length })}</span> : null}
-          </summary>
+          </DisclosureTrigger><DisclosureContent forceMount>
           <div className="search-advanced-grid">
             <div className="ui-field search-field-wide">
               <label className="ui-label" htmlFor="search-lyrics">{x.lyricsLabel}</label>
@@ -113,7 +115,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
             <Link className="ui-btn ui-btn-ghost ui-btn-sm" href={query.q ? `/search?q=${encodeURIComponent(query.q)}` : "/search"}>{x.reset}</Link>
             <button className="ui-btn ui-btn-sm" type="submit">{x.apply}</button>
           </div>
-        </details>
+        </DisclosureContent></Disclosure>
         <input type="hidden" name="limit" value={query.limit} />
         <SearchHistoryControls />
       </form>

@@ -1,4 +1,6 @@
 "use client";
+import { Switch, Toggle } from "@/app/ui/toggle";
+
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
@@ -181,9 +183,9 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
                   <small className="reminder-next">{reminder.enabled ? next ? `Next ${describeCountdown(next, current)}` : "\u00a0" : "Paused"}</small>
                 </div>
                 <div className="reminder-actions">
-                  <button className="ui-switch" type="button" role="switch" aria-checked={reminder.enabled} aria-label={`${reminder.enabled ? "Pause" : "Resume"} ${reminder.title}`} disabled={pendingId === reminder.id} onClick={() => void toggle(reminder)}>
+                  <Switch className="ui-switch" type="button"  checked={reminder.enabled} aria-label={`${reminder.enabled ? "Pause" : "Resume"} ${reminder.title}`} disabled={pendingId === reminder.id} onClick={() => void toggle(reminder)}>
                     <span className="ui-switch-thumb" />
-                  </button>
+                  </Switch>
                   <DropdownMenu.Root>
                     <DropdownMenu.Trigger asChild>
                       <button className="ui-icon-btn" type="button" aria-label={`More actions for ${reminder.title}`}><MoreHorizontal size={16} aria-hidden="true" /></button>
@@ -255,12 +257,12 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
                   {weekdayShort.map((label, day) => {
                     const selected = draft.days.length === 0 || draft.days.includes(day);
                     return (
-                      <button key={label} type="button" className="reminder-day" aria-pressed={selected} onClick={() => {
+                      <Toggle key={label} type="button" className="reminder-day" pressed={selected} onClick={() => {
                         const base = draft.days.length === 0 ? [0, 1, 2, 3, 4, 5, 6] : draft.days;
                         const nextDays = base.includes(day) ? base.filter((value) => value !== day) : [...base, day].sort();
                         if (!nextDays.length) return;
                         setDraft({ ...draft, days: nextDays.length === 7 ? [] : nextDays });
-                      }}>{label.slice(0, 2)}</button>
+                      }}>{label.slice(0, 2)}</Toggle>
                     );
                   })}
                 </div>

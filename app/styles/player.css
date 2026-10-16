@@ -357,3 +357,40 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
   .np-backdrop-glow, .np-eq i, .np-live-dot, .np-mini { animation: none !important; }
   .player-lyrics-embedded .player-lyrics-lines button { transition: none; }
 }
+
+/* Stable nested scrolling: lyric updates must not re-anchor the whole sheet/page. */
+.player-lyrics-content { overflow-anchor:none; overscroll-behavior:contain; touch-action:pan-y; }
+.player-lyrics-heading, .player-lyrics-tools { min-width:0; }
+.player-lyric-copy { min-width:0; overflow-wrap:anywhere; }
+.np-topbar { flex-shrink:0; }
+@media(max-width:760px) {
+  .np-mini { touch-action:pan-x; bottom:max(8px,env(safe-area-inset-bottom)); }
+  .np-mini-track, .np-mini-copy { min-width:0; }
+  .np-mini-phone-actions .np-icon-button { width:32px; min-width:32px; }
+  .np-sheet { height:100dvh; max-height:100dvh; }
+  .np-topbar { margin-top:calc(24px + env(safe-area-inset-top)); }
+  .np-layout { width:100%; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; overflow-anchor:none; padding:12px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
+  .np-stage { flex:0 0 auto; justify-content:flex-start; }
+  .np-stage > * { flex-shrink:0; min-width:0; }
+  .np-stage-art { width:min(100%,40dvh,360px); padding:0; margin:0 auto 8px; }
+  .np-title-block h2 { white-space:normal; overflow-wrap:anywhere; }
+  .np-title-block p, .np-compact-header small { overflow-wrap:anywhere; }
+  .np-sheet:not([data-view="art"]) .np-side { flex:0 0 clamp(260px,45dvh,520px); min-height:260px; }
+  .np-reveal { width:100%; min-width:0; }
+  .player-lyrics-embedded .player-lyrics-heading { flex-wrap:wrap; padding:12px; }
+  .player-lyrics-tools { max-width:100%; flex-wrap:wrap; }
+  .player-lyrics-tools .ui-select-trigger { max-width:100%; min-width:0; }
+  .player-lyrics-embedded .lyric-active button { transform:none; }
+}
+@media(max-width:760px) {
+  .np-sheet:not([data-view="art"]) .np-side:has(.ai-translation-control[data-state="open"]) { flex-basis:520px; min-height:520px; }
+}
+/* Radix sliders retain the player's contrast and responsive grid placement. */
+.np-progress-full .ui-slider { grid-area:bar; }
+.np-progress-full .ui-slider-track { height:6px; }
+.np-volume .ui-slider { width:96px; }
+.np-volume-wide .ui-slider { width:100%; }
+.np-progress .ui-slider-track,.np-volume .ui-slider-track { background:rgba(255,255,255,.18); }
+.np-progress .ui-slider-fill,.np-volume .ui-slider-fill { background:var(--np-ink); }
+.np-progress .ui-slider-thumb,.np-volume .ui-slider-thumb { background:#fff; }
+:is(.np-progress,.np-volume):hover .ui-slider-fill { background:var(--np-accent); }

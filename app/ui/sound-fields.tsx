@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/app/ui/toggle";
+
 
 import type { CSSProperties } from "react";
 import { Check } from "lucide-react";
@@ -42,19 +44,19 @@ export function MoodPicker({ labelledBy, value, onChange, disabled }: {
         const on = selected.has(mood);
         const details = moodDetails[mood];
         return (
-          <button
+          <Toggle
             key={mood}
             type="button"
             className="mood-picker-chip"
             data-kind={details.kind}
-            aria-pressed={on}
+            pressed={on}
             disabled={disabled || (!on && full)}
             onClick={() => toggle(mood)}
             style={{ "--mood-a": details.colors[0], "--mood-b": details.colors[1] } as CSSProperties}
           >
             <span className="mood-picker-swatch" aria-hidden="true">{on ? <Check size={12} strokeWidth={3} /> : null}</span>
             {details.label}
-          </button>
+          </Toggle>
         );
       })}
     </div>

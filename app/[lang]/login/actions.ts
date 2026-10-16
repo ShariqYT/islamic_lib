@@ -7,6 +7,7 @@ import { loginCredentialsSchema } from "@/lib/validation/auth";
 
 export interface LoginActionState {
   error?: string;
+  redirectTo?: string;
 }
 
 export async function loginAction(_previous: LoginActionState, formData: FormData): Promise<LoginActionState> {
@@ -20,7 +21,7 @@ export async function loginAction(_previous: LoginActionState, formData: FormDat
     await signIn("credentials", {
       ...parsed.data,
       adminOnly: formData.get("adminOnly") === "true" ? "true" : "false",
-      redirectTo: safeCallbackPath(formData.get("callbackUrl"), formData.get("adminOnly") === "true" ? "/admin" : "/library"),
+      redirect: false,
     });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -29,5 +30,6 @@ export async function loginAction(_previous: LoginActionState, formData: FormDat
     throw error;
   }
 
-  return { error: "We couldn’t sign you in. Please try again." };
+  // A new document discards the signed-out shared layout and session caches.
+  return { redirectTo: safeCallbackPath(formData.get("callbackUrl"), formData.get("adminOnly") === "true" ? "/admin" : "/library") };
 }

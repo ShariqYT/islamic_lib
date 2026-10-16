@@ -1,4 +1,8 @@
 "use client";
+import { Checkbox } from "@/app/ui/checkbox";
+import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
+import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/disclosure";
+
 
 import Link from "next/link";
 import { useI18n } from "@/app/ui/i18n";
@@ -78,13 +82,13 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
             <p>{k.body}</p>
           </div>
         </div>
-        <div className="khatam-options" role="radiogroup" aria-label={k.planner}>
+        <RadioGroup className="khatam-options" value={String(days)} onValueChange={(next) => setDays(Number(next) as typeof days)} aria-label={k.planner}>
           {khatamDayOptions.map((option) => (
-            <button key={option} type="button" role="radio" aria-checked={days === option} className="khatam-option" onClick={() => setDays(option)}>
+            <RadioItem key={option} type="button" value={String(option)}  className="khatam-option" >
               <strong>{option}</strong><small>{option === 30 ? k.juzADay : k.days}</small>
-            </button>
+            </RadioItem>
           ))}
-        </div>
+        </RadioGroup>
         <div className="khatam-start">
           <span>{fill(k.pagesADay, { pages: Math.round((604 / days) * 10) / 10 })}</span>
           <button className="ui-btn" type="button" onClick={() => startPlan(days, todayKey)}>
@@ -147,14 +151,12 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
           </div>
         </div>
       ) : null}
-      <details className="khatam-schedule">
-        <summary><BookOpenCheck size={15} aria-hidden="true" /> {k.allPortions} <ChevronDown className="khatam-chevron" size={15} aria-hidden="true" /></summary>
+      <Disclosure className="khatam-schedule">
+        <DisclosureTrigger><BookOpenCheck size={15} aria-hidden="true" /> {k.allPortions} <ChevronDown className="khatam-chevron" size={15} aria-hidden="true" /></DisclosureTrigger><DisclosureContent forceMount>
         <ol>
           {status.portions.map((portion) => (
             <li key={portion.day} data-done={done.has(portion.day) ? "true" : undefined} data-today={portion.day === status.scheduledDay ? "true" : undefined}>
-              <button type="button" className="khatam-check" role="checkbox" aria-checked={done.has(portion.day)} aria-label={`Day ${portion.day}: ${portionLabel(portion, surahNames)} — ${done.has(portion.day) ? "read" : "not read yet"}`} onClick={() => markRead(portion)}>
-                {done.has(portion.day) ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : null}
-              </button>
+              <Checkbox className="khatam-check" checked={done.has(portion.day)} aria-label={`Day ${portion.day}: ${portionLabel(portion, surahNames)} — ${done.has(portion.day) ? "read" : "not read yet"}`} onCheckedChange={() => markRead(portion)} />
               <span className="khatam-day">Day {portion.day}</span>
               <Link href={`/quran/${portion.start.surah}#v-${portion.start.verse}`}>{portionLabel(portion, surahNames)}</Link>
               <small>p. {portion.fromPage}–{portion.toPage}</small>
@@ -162,7 +164,7 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
           ))}
         </ol>
         <button className="ui-btn ui-btn-ghost ui-btn-sm khatam-reset" type="button" onClick={() => void reset()}><RotateCcw size={13} aria-hidden="true" /> {k.reset}</button>
-      </details>
+      </DisclosureContent></Disclosure>
     </section>
   );
 }

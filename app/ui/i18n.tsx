@@ -1,15 +1,17 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { en } from "@/lib/i18n/dictionaries/en";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { replaceInterfaceStrings, type TranslationLanguage } from "@/lib/translation/shared";
 import { localeDetails, type Locale } from "@/lib/i18n/locales";
 
-type I18nValue = { locale: Locale; t: Dictionary; dir: "ltr" | "rtl" };
+type I18nValue = { locale: Locale; t: Dictionary; dir: "ltr" | "rtl"; aiLanguage?: TranslationLanguage; setAiInterface?: (strings: string[] | null, target?: TranslationLanguage) => void };
 const I18nContext = createContext<I18nValue | null>(null);
 
 export function I18nProvider({ locale, dictionary, children }: { locale: Locale; dictionary: Dictionary; children: ReactNode }) {
-  return <I18nContext.Provider value={{ locale, t: dictionary, dir: localeDetails[locale].dir }}>{children}</I18nContext.Provider>;
+  const [preview, setPreview] = useState<{ t: Dictionary; target: TranslationLanguage } | null>(null);
+  return <I18nContext.Provider value={{ locale, t: preview?.t ?? dictionary, dir: localeDetails[locale].dir, aiLanguage: preview?.target, setAiInterface: (strings, target) => setPreview(strings && target ? { t: replaceInterfaceStrings(strings), target } : null) }}>{children}</I18nContext.Provider>;
 }
 
 /** Interface strings for Client Components. Falls back to English outside the provider (tests, previews). */
