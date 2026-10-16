@@ -28,7 +28,7 @@ export function LanguageSwitcher({ variant = "icon" }: { variant?: "icon" | "inl
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button className="theme-toggle language-toggle" type="button" aria-label={`${t.language.label}: ${localeDetails[locale].name}`} title={t.language.choose}>
+        <button className="language-toggle" type="button" aria-label={`${t.language.label}: ${localeDetails[locale].name}`} title={t.language.choose}>
           <Languages size={17} aria-hidden="true" />
         </button>
       </DropdownMenu.Trigger>

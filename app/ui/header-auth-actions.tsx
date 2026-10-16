@@ -59,7 +59,7 @@ export function HeaderAuthActions() {
 
   if (status !== "authenticated" || !session?.user || !role) {
     return <>
-      <Link className="header-signin" href="/login">{t.common.signIn}</Link>
+      <Link className="header-signin" href="/login"><span className="label-full">{t.common.signIn}</span><span className="label-short" aria-hidden="true">{t.common.signInShort}</span></Link>
       <Link className="header-cta" href="/register">{t.common.joinLibrary}</Link>
     </>;
   }

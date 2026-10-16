@@ -7,6 +7,7 @@ export const ar: Dictionary = {
     description: "اكتشف أناشيد مراجَعة بكلماتها وفنانيها وإصداراتها وقوائم تشغيلها. استمع بعمق وتعرّف إلى الأشخاص والمعاني وراء كل تسجيل.",
   },
   common: {
+    signInShort: "دخول",
     play: "تشغيل",
     pause: "إيقاف مؤقت",
     playTitle: "تشغيل {title}",

@@ -74,8 +74,8 @@ export function RamadanDashboard() {
     <div className="ramadan-dashboard">
       <section className="ramadan-today" data-tone={copy.tone} aria-labelledby="ramadan-today-title">
         <span className="ramadan-today-icon" aria-hidden="true"><Icon size={26} /></span>
-        <p className="ramadan-today-kicker">Today · {today.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</p>
-        <h2 id="ramadan-today-title">{formatHijri(hijri)}</h2>
+        <p className="ramadan-today-kicker" dir="auto">{t.ramadan.today} · {today.toLocaleDateString("en", { weekday: "long", month: "long", day: "numeric" })}</p>
+        <h2 id="ramadan-today-title" dir="ltr" lang="en">{formatHijri(hijri)}</h2>
         <p className="ramadan-today-arabic quran-text" lang="ar" dir="rtl">{formatHijri(hijri, "arabic")}</p>
         <div className="ramadan-season">
           <strong>{copy.title}</strong>

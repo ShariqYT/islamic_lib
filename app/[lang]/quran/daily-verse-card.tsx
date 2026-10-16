@@ -70,7 +70,7 @@ export function PassageBlock({ passage, kind, theme, compact = false }: { passag
         {theme ? <span className="daily-passage-theme">{theme}</span> : null}
       </header>
       <p className="daily-passage-arabic quran-text" lang="ar" dir="rtl">{arabic}</p>
-      <p className="daily-passage-translation">“{translation}”</p>
+      <p className="daily-passage-translation" lang="en" dir="ltr">“{translation}”</p>
       <footer className="daily-passage-foot">
         <Link className="daily-passage-ref" href={`/quran/${passage.surah.id}#v-${passage.from}`}>
           <BookOpenText size={14} aria-hidden="true" /> {passage.surah.transliteration} · {passage.label}

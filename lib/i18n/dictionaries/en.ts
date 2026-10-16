@@ -8,6 +8,7 @@ export const en = {
     description: "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
   },
   common: {
+    signInShort: "Sign in",
     play: "Play",
     pause: "Pause",
     playTitle: "Play {title}",
