@@ -21,6 +21,10 @@ interface PlayerState {
   serverUpdatedAt: number;
   syncedUserId: string | null;
   playTrack: (track: PlayerTrack) => void;
+  /** Plays the queue entry at `index` from the start (or resumes it when it is already current). */
+  playIndex: (index: number) => void;
+  /** Moves the queue entry at `index` so it plays right after the current recording. */
+  moveToPlayNext: (index: number) => void;
   addToQueue: (track: PlayerTrack) => void;
   addNext: (track: PlayerTrack) => void;
   removeFromQueue: (index: number) => void;
@@ -47,6 +51,8 @@ interface PlayerState {
   markServerSynced: (updatedAt: number) => void;
   /** Forgets the local queue and sync bookkeeping, for example after signing out. */
   resetPlayer: () => void;
+  /** Claims a device queue for the signed-in account without replacing it (first sync after signing in). */
+  adoptSyncedUser: (userId: string, serverUpdatedAt: number) => void;
   seekToTrack: (track: PlayerTrack, seconds: number) => void;
   consumeSeekRequest: (requestId: number) => void;
 }
@@ -78,6 +84,24 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
       seekRequest: null,
       updatedAt: touch(state),
     };
+  }),
+  playIndex: (index) => set((state) => {
+    if (index < 0 || index >= state.queue.length) return state;
+    return {
+      currentIndex: index,
+      positionSeconds: index === state.currentIndex ? state.positionSeconds : 0,
+      playing: true,
+      seekRequest: null,
+      updatedAt: touch(state),
+    };
+  }),
+  moveToPlayNext: (index) => set((state) => {
+    if (index < 0 || index >= state.queue.length || index === state.currentIndex) return state;
+    const target = index < state.currentIndex ? state.currentIndex : state.currentIndex + 1;
+    if (target === index) return state;
+    const queue = reorderItems(state.queue, index, target);
+    const currentIndex = index < state.currentIndex ? state.currentIndex - 1 : state.currentIndex;
+    return { queue, currentIndex, updatedAt: touch(state) };
   }),
   addToQueue: (track) => set((state) => state.queue.length >= 500 ? state : ({ queue: [...state.queue, track], updatedAt: touch(state) })),
   addNext: (track) => set((state) => {
@@ -158,6 +182,10 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
     syncedUserId: input.syncedUserId,
   }),
   markServerSynced: (updatedAt) => set((state) => ({ serverUpdatedAt: Math.max(state.serverUpdatedAt, updatedAt) })),
+  adoptSyncedUser: (userId, serverUpdatedAt) => set((state) => ({
+    syncedUserId: userId,
+    serverUpdatedAt: Math.min(serverUpdatedAt, state.updatedAt - 1),
+  })),
   resetPlayer: () => set({
     queue: [],
     currentIndex: 0,

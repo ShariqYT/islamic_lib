@@ -182,7 +182,6 @@ html[data-theme="dark"] .discovery-intro h1 em { background-image: linear-gradie
 .explore-empty, html[data-theme="dark"] .explore-empty { background: var(--glass-bg); border-color: var(--glass-border); border-radius: 24px; box-shadow: 0 12px 40px #171c3608; }
 .explore-filter-pills a, html[data-theme="dark"] .explore-filter-pills a { background: var(--glass-bg); border-color: var(--glass-border); }
 .explore-filter-pills a.is-active, html[data-theme="dark"] .explore-filter-pills a.is-active { background: #beebd7; color: #1c2035; }
-.mini-player { background: rgba(23, 26, 44,.94); border-color: #a4b3ff30; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .header-inner, html[data-theme="dark"] .header-inner, .glass-listening-card, .floating-tag, .discovery-browse, .discovery-empty, .discovery-invitation, .discovery-search, .discovery-track, .discovery-spotlight { -webkit-backdrop-filter: blur(22px) saturate(130%); backdrop-filter: blur(22px) saturate(130%); }
 }
@@ -268,9 +267,6 @@ html[data-theme="dark"] .auth-aside h1 em,html[data-theme="dark"] .auth-card h1 
 .oauth-button:hover:not(:disabled),html[data-theme="dark"] .oauth-button:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--forest); }
 .track-play-action,html[data-theme="dark"] .track-play-action { background: #5360a8; color: #fff; border-radius: 50%; }
 .home-feature-play,.home-track-play { background: #beebd7; color: #1e2132; }
-.player-expanded,html[data-theme="dark"] .player-expanded { background: radial-gradient(ellipse at 50% 5%,#535f9b66,transparent 54%),linear-gradient(145deg,#20253e,#101320); }
-.player-queue,html[data-theme="dark"] .player-queue { background: var(--surface); color: var(--ink); border-color: var(--glass-border); }
-.expanded-sleep-timer select { background: #22263b; border-radius: 12px; }
 :focus-visible { outline-color: #8493dc; }
 @media (max-width: 1100px) { .header-inner,html[data-theme="dark"] .header-inner { width: calc(100% - 32px); padding-inline: 14px; } .main-nav a { padding-inline: 10px; font-size: 10px; } .header-actions { gap: 5px; } .header-signin { padding-inline: 11px; } .brand-name { font-size: 16px; } .footer-main { gap: 25px; } }
 @media (max-width: 920px) { .header-actions .header-signin { display: none; } }
@@ -340,10 +336,7 @@ html #main-content :is(.legal-sections p,.about-grid p,.subpage-lede,.admin-logi
 html #main-content :is(.track-more-action,.track-action-menu,.track-playlist-picker,.upload-audio-preview,.upload-artwork-preview,.upload-progress-panel,.upload-lyrics-sync-hint) { background: var(--surface); color: var(--ink); border-color: var(--glass-border); border-radius: 16px; }
 html #main-content .track-action-menu button { border-radius: 10px; }
 html #main-content .track-playlist-picker button { background: #5360a8; color: #fff; border-radius: 12px; }
-html .mini-player { background: #181c2feb; border-color: #a4b3ff30; }
-html :is(.player-queue,.player-lyrics,.app-toast) { background: var(--surface); color: var(--ink); border-color: var(--glass-border); }
 html .player-lyrics-lines li.lyric-active { background: linear-gradient(112deg,#1a2040,#2b3359); }
-html .player-expanded-lyrics-toggle { border-radius: 12px; }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   html #main-content :is(.settings-card,.creator-directory-card,.admin-metric-grid > a,.admin-tool-grid > a,.review-card,.admin-user-card,.legal-sections article) { backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 }

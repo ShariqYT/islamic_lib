@@ -16,6 +16,11 @@ export type ToastOptions = {
  * Shows an application toast. The signature stays compatible with the original helper,
  * while the presentation is handled by Sonner for smooth stacking and swipe-to-dismiss.
  */
+/** Clears visible toasts, for example when a full-screen surface opens over them. */
+export function dismissToasts() {
+  if (typeof window !== "undefined") toast.dismiss();
+}
+
 export function showToast(message: string, tone: ToastTone = "success", options: ToastOptions = {}) {
   if (typeof window === "undefined") return;
   const show = tone === "error" ? toast.error : tone === "info" ? toast.info : tone === "warning" ? toast.warning : toast.success;
@@ -23,6 +28,8 @@ export function showToast(message: string, tone: ToastTone = "success", options:
     description: options.description,
     duration: options.duration ?? (tone === "error" ? 6500 : 4200),
     action: options.action ? { label: options.action.label, onClick: options.action.onClick } : undefined,
+    // The full-screen now-playing sheet keeps its controls at the bottom, so its toasts drop in from the top.
+    position: document.querySelector(".np-sheet") ? "top-center" : undefined,
   });
 }
 

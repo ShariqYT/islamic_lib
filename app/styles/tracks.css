@@ -173,9 +173,6 @@ html[data-theme="dark"] .tc { box-shadow: 0 12px 34px rgba(0, 0, 0, .2), inset 0
   border: 1px solid var(--glass-line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600;
 }
 html[data-theme="dark"] .player-lyrics .player-lyrics-tools button.ui-select-trigger.player-lyrics-language { background: rgba(255, 255, 255, .07); }
-.expanded-sleep-timer { display: flex; align-items: center; gap: 12px; }
-.expanded-sleep-timer > span { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; color: #bdc0cc; font-size: 12px; font-weight: 600; }
-.expanded-sleep-timer .ui-select-trigger.expanded-sleep-select { flex: 1; min-width: 0; border-radius: 12px; }
 
 /* ---------- Album and artist headers: save / follow control ---------- */
 .catalog-detail-heading .library-save-control { margin-top: 22px; }

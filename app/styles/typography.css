@@ -57,8 +57,12 @@ h1, h2, h3 { text-wrap: balance; }
 p, li, dd { text-wrap: pretty; }
 
 /* Durations, counters and timestamps keep a steady width while they tick. */
-time, .tabular-nums, .mini-progress span, .expanded-progress span, .lyric-time, .tc-duration,
-.queue-duration, .admin-kpi-value, .ui-stat-value { font-variant-numeric: tabular-nums; }
+time,
+.tabular-nums,
+.lyric-time,
+.tc-duration,
+.admin-kpi-value,
+.ui-stat-value { font-variant-numeric: tabular-nums; }
 
 /* Right-to-left and script-aware text blocks. */
 [dir="rtl"], .rtl-text { text-align: right; }

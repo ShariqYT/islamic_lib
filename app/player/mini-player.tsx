@@ -1,0 +1,57 @@
+"use client";
+
+import { Captions, ListMusic, Maximize2, SkipForward, X } from "lucide-react";
+import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
+import { Equalizer, LikeButton, PlayToggle, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
+import { usePlayerUi } from "@/app/player/player-context";
+import { languageTag } from "@/lib/i18n/language";
+
+/** The persistent player bar. On phones it collapses to artwork, title, play and next. */
+export function MiniPlayer({ hidden }: { hidden: boolean }) {
+  const { current, playing, loading, buffering, error, retry, next, drawer, openDrawer, closeDrawer, openSheet, clearQueue, queue, currentIndex } = usePlayerUi();
+  const upcoming = Math.max(0, queue.length - currentIndex - 1);
+  const status = loading ? "Connecting…" : buffering ? "Buffering…" : playing ? "Playing" : "Paused";
+  const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+
+  function togglePanel(panel: "queue" | "lyrics") {
+    if (isPhone()) openSheet(panel);
+    else if (drawer === panel) closeDrawer();
+    else openDrawer(panel);
+  }
+
+  return (
+    <div className="np-mini" role="region" aria-label="Audio player" inert={hidden} data-playing={playing ? "true" : undefined}>
+      <ProgressBar variant="line" />
+      <div className="np-mini-track">
+        <button className="np-mini-art" type="button" aria-label="Open now playing" onClick={() => openSheet(null)}>
+          <CatalogArtwork src={current.artworkUrl} title={current.title} className="np-mini-artwork" />
+          <Equalizer playing={playing} />
+        </button>
+        <button className="np-mini-copy" type="button" onClick={() => openSheet(null)} aria-label={`Open now playing: ${current.title} by ${current.primaryArtist.name}`}>
+          <strong dir="auto" lang={languageTag(current.language)}>{current.title}</strong>
+          <span>{current.primaryArtist.name}<small className="np-mini-status"> · {status}</small></span>
+        </button>
+        <LikeButton track={current} size={18} />
+      </div>
+      <div className="np-mini-center">
+        <TransportControls size="md" />
+        <ProgressBar variant="compact" />
+      </div>
+      <div className="np-mini-tools">
+        <button className="np-icon-button" type="button" aria-label="Lyrics" aria-pressed={drawer === "lyrics"} data-active={drawer === "lyrics" ? "true" : undefined} onClick={() => togglePanel("lyrics")}><Captions size={18} aria-hidden="true" /></button>
+        <button className="np-icon-button np-queue-button" type="button" aria-label={`Up next${upcoming ? `, ${upcoming} queued` : ""}`} aria-pressed={drawer === "queue"} data-active={drawer === "queue" ? "true" : undefined} onClick={() => togglePanel("queue")}>
+          <ListMusic size={18} aria-hidden="true" />{upcoming ? <span className="np-badge" aria-hidden="true">{upcoming > 99 ? "99+" : upcoming}</span> : null}
+        </button>
+        <SleepTimerMenu />
+        <VolumeSlider className="np-mini-volume" />
+        <button className="np-icon-button" type="button" aria-label="Open now playing" onClick={() => openSheet(null)}><Maximize2 size={16} aria-hidden="true" /></button>
+        <button className="np-icon-button np-mini-dismiss" type="button" aria-label="Close player and clear queue" title="Close player" onClick={clearQueue}><X size={16} aria-hidden="true" /></button>
+      </div>
+      <div className="np-mini-phone-actions">
+        <PlayToggle size="sm" />
+        <button className="np-icon-button" type="button" aria-label="Next track" onClick={next}><SkipForward size={19} fill="currentColor" aria-hidden="true" /></button>
+      </div>
+      {error ? <div className="np-mini-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={retry}>Try again</button></div> : null}
+    </div>
+  );
+}

@@ -190,6 +190,11 @@ export async function isArtistFollowed(userId: string, artistId: string) {
   return Boolean(await FollowModel.exists({ user: id(userId), artist }));
 }
 
+export async function isTrackFavorite(userId: string, trackId: string) {
+  await connectToDatabase();
+  return Boolean(await FavoriteModel.exists({ user: id(userId), track: id(trackId) }));
+}
+
 export async function setTrackFavorite(userId: string, trackId: string, favorite: boolean) {
   await connectToDatabase();
   const user = id(userId);
