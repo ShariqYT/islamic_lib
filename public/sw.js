@@ -41,3 +41,19 @@ self.addEventListener("fetch", (event) => {
     });
   }));
 });
+
+// Reminder notifications open (or focus) the page they point to.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.href) || "/", self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+    const existing = clients.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.focus();
+      if ("navigate" in existing) await existing.navigate(target.href);
+      return;
+    }
+    await self.clients.openWindow(target.href);
+  }));
+});

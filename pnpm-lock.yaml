@@ -214,6 +214,9 @@ importers:
       '@sentry/nextjs':
         specifier: 11.7.0
         version: 11.7.0(@babel/core@7.29.7(supports-color@7.2.0))(next@16.4.0(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.0)(@types/node@20.19.43)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+      adhan:
+        specifier: 4.4.3
+        version: 4.4.3
       gsap:
         specifier: ^3.15.0
         version: 3.15.0
@@ -235,6 +238,9 @@ importers:
       nodemailer:
         specifier: ^10.1.0
         version: 10.1.0
+      quran-json:
+        specifier: 3.1.2
+        version: 3.1.2
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2116,6 +2122,9 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
+  adhan@4.4.3:
+    resolution: {integrity: sha512-568KkQd8OMLUj7o7+d2FDcm6vZHWQrE7vsm/Evssh8sfUDpPyaboj3PVsScZAr7L7sNRgPrtLMmDZZfM7VeAYw==}
+
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
 
@@ -3416,6 +3425,11 @@ packages:
 
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
+
+  quran-json@3.1.2:
+    resolution: {integrity: sha512-K0RURQSueVUMpDkZCnfXhck6YCX2lEJCar0SsI2naNDgei/crtrVfRHavZk14tw0TJlGQd/zl3tABSOGQrJLYQ==}
+    engines: {node: '>=14.0.0'}
+    deprecated: Ships translations without redistribution rights and is unmaintained. Use the current dataset at https://quran-json.risan.workers.dev/ instead.
 
   react-dom@19.3.0:
     resolution: {integrity: sha512-JDk8dgif51OjFoDE70+OT9ICyYr+69HlmihNwp1+Nsfbna3t5sIiCa9ZJktDmQ4/1b/rn26hIAR2uYXDMr5r0Q==}
@@ -5680,6 +5694,8 @@ snapshots:
 
   acorn@8.19.0: {}
 
+  adhan@4.4.3: {}
+
   ajv@6.15.0:
     dependencies:
       fast-deep-equal: 3.1.3
@@ -7086,6 +7102,8 @@ snapshots:
   punycode@2.3.1: {}
 
   queue-microtask@1.2.3: {}
+
+  quran-json@3.1.2: {}
 
   react-dom@19.3.0(react@19.3.0):
     dependencies:

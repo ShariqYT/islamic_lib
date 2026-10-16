@@ -8,6 +8,7 @@ import { ServiceWorkerRegistration } from "@/app/ui/service-worker-registration"
 import { ToastViewport } from "@/app/ui/toast-viewport";
 import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
 import { ListenGateHost } from "@/app/player/listen-gate";
+import { ReminderScheduler } from "@/app/reminders/reminder-scheduler";
 // Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
 // Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
 import "@fontsource-variable/inter/opsz.css";
@@ -28,6 +29,7 @@ import "./styles/collections.css";
 import "./styles/admin.css";
 import "./styles/navigation.css";
 import "./styles/player.css";
+import "./styles/quran.css";
 import "./styles/typography.css";
 
 export const metadata: Metadata = {
@@ -102,6 +104,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteFooter />
           <DeferredPlayerShell />
           <ListenGateHost />
+          <ReminderScheduler />
         </AuthSessionProvider>
         <ToastViewport />
         <ConfirmDialogHost />

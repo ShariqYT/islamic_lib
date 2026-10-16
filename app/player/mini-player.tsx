@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Captions, ListMusic, Maximize2, SkipForward, X } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { Equalizer, LikeButton, PlayToggle, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
@@ -12,6 +13,28 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
   const upcoming = Math.max(0, queue.length - currentIndex - 1);
   const status = loading ? "Connecting…" : buffering ? "Buffering…" : playing ? "Playing" : "Paused";
   const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Publish how much of the viewport bottom the bar covers so other floating UI (the Qur'an
+  // recitation bar, for one) can sit above it, including when an error row makes it taller.
+  useEffect(() => {
+    const element = rootRef.current;
+    if (!element) return;
+    const root = document.documentElement;
+    const update = () => {
+      const bottom = Number.parseFloat(window.getComputedStyle(element).bottom) || 0;
+      root.style.setProperty("--np-mini-clearance", `${Math.ceil(element.offsetHeight + bottom)}px`);
+    };
+    update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--np-mini-clearance");
+    };
+  }, []);
 
   function togglePanel(panel: "queue" | "lyrics") {
     if (isPhone()) openSheet(panel);
@@ -20,7 +43,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
   }
 
   return (
-    <div className="np-mini" role="region" aria-label="Audio player" inert={hidden} data-playing={playing ? "true" : undefined}>
+    <div ref={rootRef} className="np-mini" role="region" aria-label="Audio player" inert={hidden} data-playing={playing ? "true" : undefined}>
       <ProgressBar variant="line" />
       <div className="np-mini-track">
         <button className="np-mini-art" type="button" aria-label="Open now playing" onClick={() => openSheet(null)}>
