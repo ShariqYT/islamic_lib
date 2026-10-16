@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
-import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Search, Sparkles, UserPlus, X } from "lucide-react";
+import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Search, ShieldCheck, Sparkles, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 
 /** Shown in the desktop bar and as the first tiles of the mobile menu. */
 const primaryLinks = [
@@ -38,6 +38,7 @@ export function SiteNavigation() {
   const authStatus = hydrated ? status : "loading";
   const role = session?.user?.role;
   const canUseLibrary = role ? hasPermission(role, "library:manage-own") : false;
+  const canOpenAdmin = role ? hasAdminAccess(role) : false;
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const open = openPathname === pathname;
   const panelId = useId();
@@ -106,8 +107,10 @@ export function SiteNavigation() {
             <Link className="ui-btn" href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`} onClick={() => setOpenPathname(null)}><LogIn size={16} aria-hidden="true" /> Sign in</Link>
           </div>
         </div> : null}
-        {authStatus === "authenticated" && canUseLibrary ? <div className="mobile-nav-account mobile-nav-account-compact">
-          <Link className="ui-btn ui-btn-secondary" href="/library" onClick={() => setOpenPathname(null)}><Library size={16} aria-hidden="true" /> My library</Link>
+        {authStatus === "authenticated" && (canUseLibrary || canOpenAdmin) ? <div className="mobile-nav-account mobile-nav-account-compact">
+          {canUseLibrary ? <Link className="ui-btn ui-btn-secondary" href="/library" onClick={() => setOpenPathname(null)}><Library size={16} aria-hidden="true" /> My library</Link> : null}
+          {/* The header's Admin pill is hidden on phones to keep the bar on one line, so staff reach it here. */}
+          {canOpenAdmin ? <Link className="ui-btn ui-btn-secondary" href="/admin" onClick={() => setOpenPathname(null)}><ShieldCheck size={16} aria-hidden="true" /> Admin workspace</Link> : null}
         </div> : null}
       </nav>
     </div>

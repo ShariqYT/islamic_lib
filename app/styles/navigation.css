@@ -34,6 +34,8 @@ html .site-header .main-nav a:hover { color: var(--ink); }
     display: inline-flex; min-height: 34px; padding: 0 12px; border: 1px solid var(--glass-border); border-radius: 999px;
     background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700;
   }
+  /* Staff open the admin area from the account or navigation menu; the extra pill would push the brand off the bar. */
+  html .site-header .header-actions .header-admin-link { display: none; }
 
   .mobile-nav-panel {
     position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 60;
@@ -65,7 +67,7 @@ html .site-header .main-nav a:hover { color: var(--ink); }
   .mobile-nav-account p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
   .mobile-nav-account > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mobile-nav-account .ui-btn { width: 100%; }
-  .mobile-nav-account-compact { padding: 0; background: none; }
+  .mobile-nav-account-compact { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); padding: 0; background: none; }
 }
 
 @media (max-width: 380px) {

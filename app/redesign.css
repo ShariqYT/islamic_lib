@@ -351,6 +351,9 @@ html .player-lyrics-lines li.lyric-active { background: linear-gradient(112deg,#
   /* Decorative rotated orbits must not widen the mobile document. */
   .discovery-art { overflow: clip; overflow-clip-margin: 8px; }
 }
+/* Decorative art may run off the edge of the window (e.g. the home orbits on tablets) without adding a sideways scroll.
+   "clip" keeps sticky elements working, unlike "hidden". */
+#main-content { overflow-x: clip; }
 
 /* Selected direction: Indigo + Mint. Semantic status colors remain unchanged. */
 html :is(.header-cta,.discovery-actions .button,.button-primary,.footer-callout .button,.floating-note,.glass-listening-card > a > span,.home-feature-play,.home-track-play),
