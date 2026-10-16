@@ -2,7 +2,7 @@ import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowRight, AudioLines, Headphones, Search, Sparkles } from "lucide-react";
+import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search, Sparkles } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
@@ -47,7 +47,7 @@ export async function HomeDiscovery() {
           <div className="discovery-actions"><Link className="button button-dark" href="/explore"><Headphones size={17} /> Find your sound <ArrowRight size={17} /></Link><Link className="discovery-text-link" href="/about">Why we’re here <ArrowRight size={15} /></Link></div>
           <div className="discovery-promise"><span className="discovery-wave"><AudioLines size={21} /></span><span>Real voices. Meaningful words.<br /><strong>A whole different kind of listening.</strong></span></div>
         </div>
-        <div className="discovery-art" aria-label="A space for intentional listening">
+        <div className="discovery-art" aria-label="A space for intentional listening" data-motion="parallax" data-speed="0.06">
           <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
           <span className="floating-tag"><Sparkles size={14} /> Less noise. More soul.</span>
           <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>NASHEED<br />LIBRARY</span><i /></div></div>
@@ -67,6 +67,10 @@ export async function HomeDiscovery() {
           )}
           <span className="floating-note"><span>✦</span> Good for your soul.</span>
         </div>
+      </section>
+
+      <section className="discovery-statement" aria-label="What NasheedLibrary is for">
+        <p data-motion="words-scrub">Real voices and meaningful words. Every recording reviewed with care, every lyric in its own script, and a quiet corner for the Qur&apos;an and your daily reminders. A whole different kind of listening.</p>
       </section>
 
       <nav className="discovery-browse" aria-label="Browse the library">
@@ -90,6 +94,23 @@ export async function HomeDiscovery() {
       )}
 
       {feature && <section className="discovery-spotlight" aria-label="Featured recording"><Link href={`/tracks/${feature.slug}`}><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="discovery-spotlight-art" /></Link><div><p className="discovery-eyebrow">IN THE LISTENING SPOTLIGHT</p><h2><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2><p><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {feature.language} · {formatDuration(feature.durationSeconds)}</p></div><PlayTrackButton track={feature} label="Play spotlight" className="home-feature-play" /></section>}
+      <section className="discovery-companions" aria-label="Beyond nasheeds">
+        <Link className="discovery-companion discovery-companion-quran" href="/quran">
+          <span className="discovery-companion-art quran-text" lang="ar" dir="rtl" aria-hidden="true">ٱلْقُرْآن</span>
+          <span className="discovery-eyebrow"><BookOpenText size={13} aria-hidden="true" /> THE NOBLE QUR&apos;AN</span>
+          <strong>Read, listen and reflect.</strong>
+          <span>All 114 surahs with translations in ten languages and verse-by-verse recitation.</span>
+          <span className="discovery-companion-link">Open the Qur&apos;an <ArrowRight size={15} aria-hidden="true" /></span>
+        </Link>
+        <Link className="discovery-companion discovery-companion-reminders" href="/reminders">
+          <span className="discovery-companion-art" aria-hidden="true"><BellRing size={64} strokeWidth={1.1} /></span>
+          <span className="discovery-eyebrow"><Sparkles size={13} aria-hidden="true" /> REMINDERS &amp; VERSES</span>
+          <strong>A daily verse, prayer times and gentle nudges.</strong>
+          <span>Set reminders for adhkar, reading or a mindful nasheed break — they follow you everywhere.</span>
+          <span className="discovery-companion-link">Set a reminder <ArrowRight size={15} aria-hidden="true" /></span>
+        </Link>
+      </section>
+
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">MORE CONNECTION. LESS SCROLLING.</p><h2>More than a playlist.<br /><em>A moment for yourself.</em></h2><p>Discover the voices, the stories, and the words behind every recording.</p></div><Link className="button" href="/creators">Meet the voices <ArrowRight size={16} /></Link></section>
       <Link className="discovery-search" href="/search"><Search size={19} /><span>Looking for something? Search nasheeds, artists, and lyrics</span><ArrowRight size={18} /></Link>
     </main>

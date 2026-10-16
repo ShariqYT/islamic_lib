@@ -70,7 +70,7 @@ export async function updateReminder(userId: string, reminderId: string, update:
     if (note) (changes.$set as Record<string, unknown>).note = note;
     else changes.$unset = { note: "" };
   }
-  const record = await ReminderModel.findOneAndUpdate({ _id: id, user }, changes, { new: true, runValidators: true }).lean();
+  const record = await ReminderModel.findOneAndUpdate({ _id: id, user }, changes, { returnDocument: "after", runValidators: true }).lean();
   return record ? toView(record as ReminderRecord & { _id: Types.ObjectId }) : null;
 }
 

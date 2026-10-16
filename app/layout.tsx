@@ -9,6 +9,7 @@ import { ToastViewport } from "@/app/ui/toast-viewport";
 import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
 import { ListenGateHost } from "@/app/player/listen-gate";
 import { ReminderScheduler } from "@/app/reminders/reminder-scheduler";
+import { MotionEngine } from "@/app/ui/motion/motion-engine";
 // Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
 // Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
 import "@fontsource-variable/inter/opsz.css";
@@ -30,6 +31,7 @@ import "./styles/admin.css";
 import "./styles/navigation.css";
 import "./styles/player.css";
 import "./styles/quran.css";
+import "./styles/motion.css";
 import "./styles/typography.css";
 
 export const metadata: Metadata = {
@@ -91,7 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           id="theme-preference"
           dangerouslySetInnerHTML={{
-            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
+            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});document.documentElement.dataset.motion=matchMedia("(prefers-reduced-motion: reduce)").matches||location.pathname.startsWith("/admin")?"reduce":"ok";`,
           }}
         />
       </head>
@@ -105,6 +107,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <DeferredPlayerShell />
           <ListenGateHost />
           <ReminderScheduler />
+          <MotionEngine />
         </AuthSessionProvider>
         <ToastViewport />
         <ConfirmDialogHost />
