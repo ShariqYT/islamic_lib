@@ -7,20 +7,22 @@ function userObjectId(userId: string) {
   return new Types.ObjectId(userId);
 }
 
-export async function listNotifications(userId: string, page = 1, limit = 25) {
+export async function listNotifications(userId: string, page = 1, limit = 25, options: { unreadOnly?: boolean } = {}) {
   await connectToDatabase();
   const user = userObjectId(userId);
-  const filter = { user };
-  const [items, total, unread] = await Promise.all([
+  const filter = options.unreadOnly ? { user, readAt: null } : { user };
+  const [items, all, unread] = await Promise.all([
     NotificationModel.find(filter)
       .select("kind title body actionPath readAt createdAt")
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    NotificationModel.countDocuments(filter),
-    NotificationModel.countDocuments({ ...filter, readAt: null }),
+    NotificationModel.countDocuments({ user }),
+    NotificationModel.countDocuments({ user, readAt: null }),
   ]);
+  // `total` and `pages` describe the current view; `all` and `unread` feed the tab counts.
+  const total = options.unreadOnly ? unread : all;
   return {
     items: items.map((item) => ({
       _id: item._id.toString(),
@@ -36,6 +38,7 @@ export async function listNotifications(userId: string, page = 1, limit = 25) {
     page,
     limit,
     total,
+    all,
     unread,
     pages: Math.ceil(total / limit),
   };

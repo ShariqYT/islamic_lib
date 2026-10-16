@@ -6,6 +6,7 @@ export const adminUserListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(25),
   q: z.string().trim().max(100).transform((value) => value || undefined).optional(),
   status: z.enum(["ALL", "ACTIVE", "SUSPENDED"]).default("ALL"),
+  role: z.enum(userRoles).optional(),
 }).strict();
 
 export const adminUserUpdateSchema = z.object({

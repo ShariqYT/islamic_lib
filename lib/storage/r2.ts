@@ -59,6 +59,21 @@ export async function createPrivateAudioReadUrl(key: string, expiresIn = 60) {
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn });
 }
 
+/** The stored content type of an object (for example "audio/mpeg"), or null when it cannot be read. */
+export async function readPrivateObjectContentType(key: string) {
+  const { client, bucket } = getClient();
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key })).catch(() => null);
+  return head?.ContentType ?? null;
+}
+
+/** A short-lived link that makes the browser save the audio as a file named `filename`. */
+export async function createAudioDownloadUrl(key: string, filename: string, expiresIn = 300) {
+  const { client, bucket } = getClient();
+  const ascii = filename.replace(/[^\x20-\x7E]/g, "").replace(/["\\]/g, "").trim() || "audio";
+  const disposition = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: disposition }), { expiresIn });
+}
+
 export async function createPrivateEvidenceReadUrl(key: string, expiresIn = 60) {
   const { client, bucket } = getClient();
   return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key, ResponseContentDisposition: "attachment" }), { expiresIn });
@@ -77,6 +92,17 @@ export async function copyPrivateAudioObject(sourceKey: string, destinationKey: 
 export async function deletePrivateAudioObject(key: string) {
   const { client, bucket } = getClient();
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+}
+
+/** Reads a private object into memory, refusing objects larger than `maxBytes`. */
+export async function readPrivateObjectBytes(key: string, maxBytes: number) {
+  const { client, bucket } = getClient();
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  const size = head.ContentLength ?? 0;
+  if (size > maxBytes) return { tooLarge: true as const, size, contentType: head.ContentType ?? "application/octet-stream" };
+  const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!response.Body) throw new Error("Stored object could not be read.");
+  return { tooLarge: false as const, size, contentType: head.ContentType ?? "application/octet-stream", bytes: await response.Body.transformToByteArray() };
 }
 
 export async function copyPrivateEvidenceObject(sourceKey: string, destinationKey: string) {

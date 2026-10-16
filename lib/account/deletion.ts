@@ -12,6 +12,8 @@ import { FollowModel } from "@/models/follow";
 import { ListeningHistoryModel } from "@/models/listening-history";
 import { NotificationModel } from "@/models/notification";
 import { PlaylistModel } from "@/models/playlist";
+import { ReminderModel } from "@/models/reminder";
+import { PushSubscriptionModel } from "@/models/push-subscription";
 import { SubmissionModel, type SubmissionStatus } from "@/models/submission";
 import { UserModel } from "@/models/user";
 import { UserPlayerStateModel } from "@/models/user-player-state";
@@ -84,6 +86,8 @@ export async function deleteOwnAccount(input: { userId: string; currentPassword:
       await ListeningHistoryModel.deleteMany({ user: userId }, { session });
       await UserPlayerStateModel.deleteOne({ user: userId }, { session });
       await NotificationModel.deleteMany({ user: userId }, { session });
+      await ReminderModel.deleteMany({ user: userId }, { session });
+      await PushSubscriptionModel.deleteMany({ user: userId }, { session });
       await CreatorProfileModel.deleteOne({ user: userId }, { session });
       await SubmissionModel.updateMany({ reviewer: userId, status: "IN_REVIEW" }, {
         $set: { status: "PENDING", reviewer: null },

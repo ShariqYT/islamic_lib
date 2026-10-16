@@ -7,6 +7,11 @@ import type { PlayerTrack } from "@/lib/player/types";
 const listPublishedTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 const listTrendingTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 
+vi.mock("@/lib/i18n/server", async () => {
+  const { en } = await import("@/lib/i18n/dictionaries/en");
+  return { getDictionary: async () => en, getLocale: async () => "en" };
+});
+
 vi.mock("next/cache", () => ({
   io: () => Promise.resolve(),
 }));
@@ -42,7 +47,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockResolvedValue(trending);
     listPublishedTracksMock.mockResolvedValue(published);
 
-    const { HomeDiscovery } = await import("@/app/page");
+    const { HomeDiscovery } = await import("@/app/[lang]/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("SPOTLIGHT NASHEED · ARABIC");
@@ -61,7 +66,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new DatabaseConfigurationError());
     listPublishedTracksMock.mockRejectedValue(new DatabaseConfigurationError());
 
-    const { HomeDiscovery } = await import("@/app/page");
+    const { HomeDiscovery } = await import("@/app/[lang]/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("YOUR DAILY RESET");
@@ -73,7 +78,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new Error("connection timeout"));
     listPublishedTracksMock.mockRejectedValue(new Error("connection timeout"));
 
-    const { HomeDiscovery } = await import("@/app/page");
+    const { HomeDiscovery } = await import("@/app/[lang]/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("A brief pause in the music.");

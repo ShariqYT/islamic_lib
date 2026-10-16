@@ -1,0 +1,44 @@
+/* ==========================================================================
+   Motion — states that pair with app/ui/motion/motion-engine.tsx
+   ========================================================================== */
+
+/* Headlines wait for the engine (which splits them into rising lines) instead of flashing in
+   unstyled. If the script never runs, the fail-safe shows them after a moment. */
+html[data-motion="ok"] :is(.discovery-intro h1, .explore-intro h1, .subpage-heading h1, .ui-page-title, .quran-hero h1, .reminders-hero h1, .collection-hero h1, .surah-hero-title, .about-lead h1):not([data-motion-ready]):not(.workspace-admin *) {
+  opacity: 0;
+  animation: motion-failsafe 0s linear 2.4s forwards;
+}
+@keyframes motion-failsafe { to { opacity: 1; } }
+
+/* SplitText line masks: keep descenders and Arabic marks from being clipped. */
+.motion-line { padding-block: .04em .1em; margin-block: -.04em -.1em; }
+
+/* ---------- Home: scroll-lit statement ---------- */
+.discovery-statement { max-width: 1060px; margin: clamp(56px, 9vw, 120px) auto clamp(40px, 6vw, 80px); padding: 0 4px; }
+.discovery-statement p { margin: 0; color: var(--ink); font-size: clamp(28px, 4.4vw, 56px); font-weight: 800; letter-spacing: -.03em; line-height: 1.12; text-wrap: balance; }
+html[data-motion="reduce"] .discovery-statement p, html:not([data-motion]) .discovery-statement p { opacity: 1; }
+
+/* ---------- Home: Qur'an and reminders ---------- */
+.discovery-companions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: clamp(40px, 6vw, 72px) 0; }
+.discovery-companion { position: relative; isolation: isolate; display: grid; align-content: end; gap: 10px; min-height: 320px; overflow: hidden; padding: clamp(22px, 3vw, 34px); border: 1px solid var(--glass-border); border-radius: 30px; color: var(--ink); transition: transform .6s cubic-bezier(.2, .8, .2, 1), box-shadow .6s ease; }
+.discovery-companion:hover { transform: translateY(-4px); box-shadow: 0 30px 60px -36px rgba(26, 31, 63, .55); }
+.discovery-companion:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 3px; }
+.discovery-companion-quran { background: radial-gradient(80% 90% at 85% 10%, var(--quran-gold-soft), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--quran-gold) 10%, var(--surface)), var(--surface)); }
+.discovery-companion-reminders { background: radial-gradient(80% 90% at 85% 10%, color-mix(in srgb, var(--ui-primary) 18%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--ui-primary) 10%, var(--surface)), var(--surface)); }
+.discovery-companion-art { position: absolute; top: clamp(18px, 3vw, 30px); right: clamp(20px, 3vw, 34px); z-index: -1; color: var(--quran-gold); font-size: clamp(64px, 8vw, 104px); line-height: 1.4; opacity: .9; transition: transform .8s cubic-bezier(.2, .8, .2, 1); }
+.discovery-companion-reminders .discovery-companion-art { color: var(--ui-primary); }
+.discovery-companion:hover .discovery-companion-art { transform: translateY(-6px) rotate(-3deg) scale(1.04); }
+.discovery-companion .discovery-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.discovery-companion strong { max-width: 420px; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -.02em; line-height: 1.15; }
+.discovery-companion > span:not(.discovery-eyebrow):not(.discovery-companion-art):not(.discovery-companion-link) { max-width: 440px; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+.discovery-companion-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ui-primary); font-size: 14px; font-weight: 800; }
+.discovery-companion:hover .discovery-companion-link svg { transform: translateX(3px); }
+.discovery-companion-link svg { transition: transform .3s ease; }
+
+@media (max-width: 760px) {
+  .discovery-companions { grid-template-columns: minmax(0, 1fr); }
+  .discovery-companion { min-height: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-companion, .discovery-companion-art, .discovery-companion-link svg { transition: none; }
+}

@@ -3,10 +3,10 @@ import { createRequire } from "node:module";
 import { readFile, writeFile } from "node:fs/promises";
 const require = createRequire(import.meta.url);
 const sharp = createRequire(require.resolve("next/package.json"))("sharp");
-const svg = await readFile("public/brand/nasheedlibrary-mark.svg");
+const svg = await readFile("public/brand/islamiclib-mark.svg");
 await Promise.all([192, 512].map((size) => sharp(svg).resize(size, size).png().toFile(`public/brand/icon-${size}.png`)));
 // Maskable / Apple icons use an opaque square with the symbol inside the safe zone.
-const mask = Buffer.from(svg.toString().replace(/rx="\d+"/, 'rx="0"'));
+const mask = Buffer.from(svg.toString().replace(/rx="\d+"/g, 'rx="0"').replace(/<rect x="9"[^>]*\/>/, ""));
 await sharp(mask).resize(512, 512).png().toFile("public/brand/icon-maskable-512.png");
 await sharp(mask).resize(180, 180).png().toFile("app/apple-icon.png");
 const sizes = [16, 32, 48, 256];

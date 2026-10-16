@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="96" viewBox="0 0 420 96">
+  <svg x="8" y="8" width="80" height="80" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="il-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#232D73"/>
+      <stop offset="1" stop-color="#0B1030"/>
+    </linearGradient>
+    <radialGradient id="il-glow" cx="0.5" cy="0.26" r="0.62">
+      <stop offset="0" stop-color="#4656B8" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#4656B8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="il-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBEDBF"/>
+      <stop offset="0.48" stop-color="#E2BC63"/>
+      <stop offset="1" stop-color="#B5842E"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#il-bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#il-glow)"/>
+  <rect x="9" y="9" width="494" height="494" rx="107" fill="none" stroke="#E2BC63" stroke-opacity="0.38" stroke-width="3"/>
+  <path d="M118 408V252C118 182 176 134 256 80C336 134 394 182 394 252V408" fill="none" stroke="url(#il-gold)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(256 178)" fill="url(#il-gold)">
+    <rect x="-21" y="-21" width="42" height="42"/>
+    <rect x="-21" y="-21" width="42" height="42" transform="rotate(45)"/>
+  </g>
+  <path d="M196 314v50M256 266v98M316 314v50" fill="none" stroke="#F6F1E4" stroke-width="30" stroke-linecap="round"/>
+  </svg>
+  <text x="104" y="62" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="42" letter-spacing="-1"><tspan font-weight="800" fill="#1A2048">Islamic</tspan><tspan font-weight="400" fill="#A47A2C">Lib</tspan></text>
+</svg>

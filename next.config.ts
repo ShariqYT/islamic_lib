@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.e2b.app"],
   cacheComponents: true,
   partialPrefetching: true,
+  // The Qur'an pages read their text from the quran-json package at runtime. Keys are picomatch globs,
+  // so the brackets of dynamic segments are escaped to match literally.
+  outputFileTracingIncludes: {
+    "/quran": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
+    "/quran/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
+    "/reminders": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
+    "/api/quran/chapters/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/**/*.json"],
+  },
   async headers() {
     return [{
       source: "/:path*",
@@ -12,7 +20,8 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), browsing-topics=()" },
+        // Geolocation stays limited to this site so the reminders page can work out local prayer times.
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), browsing-topics=()" },
         ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ],
     }, {

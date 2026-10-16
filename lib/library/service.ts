@@ -61,6 +61,8 @@ export async function listFavoriteTracks(userId: string, page: number, limit: nu
                 durationSeconds: "$track.durationSeconds",
                 offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
                 releaseDate: "$track.releaseDate",
+                artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+                album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
               },
             },
           },
@@ -186,6 +188,11 @@ export async function isArtistFollowed(userId: string, artistId: string) {
   const artist = id(artistId);
   if (!await ArtistModel.exists({ _id: artist, status: "PUBLISHED" })) return false;
   return Boolean(await FollowModel.exists({ user: id(userId), artist }));
+}
+
+export async function isTrackFavorite(userId: string, trackId: string) {
+  await connectToDatabase();
+  return Boolean(await FavoriteModel.exists({ user: id(userId), track: id(trackId) }));
 }
 
 export async function setTrackFavorite(userId: string, trackId: string, favorite: boolean) {
@@ -408,7 +415,7 @@ export async function updatePlaylist(userId: string, playlistId: string, input: 
   const playlist = await PlaylistModel.findOneAndUpdate(
     filter,
     { $set: input, $inc: { revision: 1 } },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).select("title description visibility updatedAt").lean();
   if (!playlist) {
     const owned = await PlaylistModel.findOne({ _id: id(playlistId), owner: id(userId) }).select("+moderationStatus").lean();
@@ -577,6 +584,12 @@ export async function listListeningHistory(userId: string, page: number, limit: 
                 language: "$track.language",
                 durationSeconds: "$track.durationSeconds",
                 offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
+                artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+                album: { $cond: [
+                  { $gt: [{ $size: "$historyAlbum" }, 0] },
+                  { title: { $arrayElemAt: ["$historyAlbum.title", 0] }, slug: { $arrayElemAt: ["$historyAlbum.slug", 0] } },
+                  null,
+                ] },
                 primaryArtist: {
                   name: "$artist.name",
                   slug: "$artist.slug",

@@ -15,6 +15,7 @@ const catalogQuerySchema = z.object({
   purpose: z.enum(["records", "artist-options", "album-options"]).default("records"),
   artistId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
   artistQuery: z.string().trim().max(120).transform((value) => value || undefined).optional(),
+  q: z.string().trim().max(120).transform((value) => value || undefined).optional(),
   status: z.enum(["DRAFT", "PUBLISHED", "HIDDEN", "TAKEN_DOWN", "ALL"]).default("ALL"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(25),
@@ -48,9 +49,19 @@ export async function GET(request: Request) {
       ]);
       return Response.json({ items, total }, { headers: { "Cache-Control": "private, no-store" } });
     }
-    const artistFilter = query.data.status === "ALL" ? {} : { status: query.data.status as ArtistRecord["status"] };
-    const albumFilter = query.data.status === "ALL" ? {} : { status: query.data.status as AlbumRecord["status"] };
-    const trackFilter = query.data.status === "ALL" ? {} : { status: query.data.status as TrackRecord["status"] };
+    const text = query.data.q ? new RegExp(escapeRegex(query.data.q), "i") : null;
+    const artistFilter = {
+      ...(query.data.status === "ALL" ? {} : { status: query.data.status as ArtistRecord["status"] }),
+      ...(text ? { $or: [{ name: text }, { slug: text }, { aliases: text }] } : {}),
+    };
+    const albumFilter = {
+      ...(query.data.status === "ALL" ? {} : { status: query.data.status as AlbumRecord["status"] }),
+      ...(text ? { $or: [{ title: text }, { slug: text }] } : {}),
+    };
+    const trackFilter = {
+      ...(query.data.status === "ALL" ? {} : { status: query.data.status as TrackRecord["status"] }),
+      ...(text ? { $or: [{ title: text }, { slug: text }, { transliteration: text }] } : {}),
+    };
     const options = {
       skip: (query.data.page - 1) * query.data.limit,
       limit: query.data.limit,

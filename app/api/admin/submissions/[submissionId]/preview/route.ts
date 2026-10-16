@@ -14,10 +14,10 @@ export async function GET(request: Request, context: RouteContext) {
     const id = objectIdSchema.safeParse(rawId);
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
     await connectToDatabase();
-    const submission = await SubmissionModel.findOne({ _id: id.data, status: { $in: ["PENDING", "IN_REVIEW"] } })
+    const submission = await SubmissionModel.findOne({ _id: id.data, status: { $in: ["PENDING", "IN_REVIEW", "CHANGES_REQUESTED", "APPROVED"] } })
       .select("+durationSeconds +audioObjectKey +artworkObjectKey")
       .lean();
-    if (!submission?.audioObjectKey) return Response.json({ error: "Pending audio not found." }, { status: 404 });
+    if (!submission?.audioObjectKey) return Response.json({ error: "This submission has no private audio to preview." }, { status: 404 });
     const expiresInSeconds = Math.min(7_200, (submission.durationSeconds ?? 600) + 300);
     const audioUrl = await createPrivateAudioReadUrl(submission.audioObjectKey, expiresInSeconds);
     const artworkUrl = submission.artworkObjectKey

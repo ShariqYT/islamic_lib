@@ -1,11 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
+import { Bookmark, BookmarkCheck, LoaderCircle, LogIn, UserCheck, UserPlus } from "lucide-react";
+import { hasPermission } from "@/lib/auth/permissions";
+import { showToast } from "@/app/ui/toast-viewport";
 
 type LibraryEntity = "album" | "artist";
 
-export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id: string }) {
+export function SaveToLibraryButton({ entity, id, name, size = "md" }: { entity: LibraryEntity; id: string; name?: string; size?: "md" | "lg" }) {
+  const pathname = usePathname();
+  const { data: authSession, status: sessionStatus } = useSession();
+  const sessionRole = authSession?.user?.role;
+  const canUseLibrary = sessionStatus === "authenticated" && Boolean(sessionRole && hasPermission(sessionRole, "library:manage-own"));
   const [saved, setSaved] = useState<boolean | null>(null);
   const [signInRequired, setSignInRequired] = useState(false);
   const [pending, setPending] = useState(false);
@@ -15,6 +24,8 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
   const resultKey = entity === "album" ? "saved" : "followed";
 
   useEffect(() => {
+    // Signed-out visitors and staff accounts have no personal library to check.
+    if (!canUseLibrary) return;
     let active = true;
     void fetch(`/api/library/${collection}?${queryKey}=${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (response) => {
@@ -31,7 +42,7 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
         if (active) setError(loadError instanceof Error ? loadError.message : "Could not check your library.");
       });
     return () => { active = false; };
-  }, [collection, id, queryKey, resultKey]);
+  }, [canUseLibrary, collection, id, queryKey, resultKey]);
 
   async function toggle() {
     if (saved === null) return;
@@ -49,22 +60,38 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
         return;
       }
       if (!response.ok) throw new Error(result.error ?? "Could not update your library.");
-      setSaved(result[resultKey] ?? !saved);
+      const next = result[resultKey] ?? !saved;
+      setSaved(next);
+      showToast(
+        entity === "album" ? (next ? "Album saved to your library" : "Album removed from your library") : (next ? "Artist followed" : "Artist unfollowed"),
+        "success",
+        name ? { description: name } : {},
+      );
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : "Could not update your library.");
+      showToast(toggleError instanceof Error ? toggleError.message : "Could not update your library.", "error");
     } finally {
       setPending(false);
     }
   }
 
-  if (signInRequired) {
-    return <Link className="button button-outline" href="/login">Sign in to {entity === "album" ? "save this album" : "follow this artist"}</Link>;
+  if (sessionStatus === "unauthenticated" || signInRequired) {
+    return (
+      <Link className={`ui-btn ui-btn-secondary${size === "lg" ? " ui-btn-lg" : ""} library-save-control library-save-link`} href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`}>
+        <LogIn size={15} aria-hidden="true" /> Sign in to {entity === "album" ? "save this album" : "follow this artist"}
+      </Link>
+    );
   }
 
+  if (sessionStatus === "authenticated" && !canUseLibrary) return null;
+
+  const SavedIcon = entity === "album" ? BookmarkCheck : UserCheck;
+  const SaveIcon = entity === "album" ? Bookmark : UserPlus;
+  const label = pending ? "Updating…" : saved === null ? "Checking library…" : saved ? (entity === "album" ? "Remove from saved albums" : "Unfollow artist") : (entity === "album" ? "Save album" : "Follow artist");
   return (
     <div className="library-save-control">
-      <button className="button button-outline" type="button" disabled={pending || saved === null} onClick={() => void toggle()}>
-        {pending ? "Updating…" : saved === null ? "Checking library…" : saved ? (entity === "album" ? "Remove from saved albums" : "Unfollow artist") : (entity === "album" ? "Save album" : "Follow artist")}
+      <button className={`ui-btn ui-btn-secondary${size === "lg" ? " ui-btn-lg" : ""}`} type="button" data-saved={saved ? "true" : undefined} disabled={pending || saved === null} onClick={() => void toggle()}>
+        {pending || saved === null ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : saved ? <SavedIcon size={15} aria-hidden="true" /> : <SaveIcon size={15} aria-hidden="true" />}
+        {label}
       </button>
       {error && <span className="track-action-message track-action-error" role="status">{error}</span>}
     </div>

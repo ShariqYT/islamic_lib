@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/app/ui/i18n";
+import { isLitePerformance } from "@/lib/perf/tier";
+
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Moon, Sun } from "lucide-react";
@@ -50,6 +53,7 @@ function subscribeTheme(listener: () => void) {
 }
 
 export function ThemeToggle({ duration = 400 }: { duration?: number }) {
+  const { t } = useI18n();
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light");
   const [isAnimating, setIsAnimating] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +84,8 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
       Math.max(y, window.innerHeight - y),
     );
 
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // A full-page clip-path reveal is expensive; lite devices (lib/perf/tier.ts) switch instantly.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLitePerformance()) {
       commitTheme(nextTheme);
       return;
     }
@@ -137,9 +142,9 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
     ref={buttonRef}
     className="theme-toggle"
     type="button"
-    aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+    aria-label={theme === "dark" ? t.header.switchToLight : t.header.switchToDark}
     aria-pressed={theme === "dark"}
-    title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+    title={theme === "dark" ? t.header.switchToLight : t.header.switchToDark}
     onClick={() => void toggleTheme()}
     disabled={isAnimating}
   >

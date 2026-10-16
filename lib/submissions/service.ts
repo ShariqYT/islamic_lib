@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
 import { randomUUID } from "node:crypto";
 import { AuditLogModel } from "@/models/audit-log";
@@ -6,7 +7,7 @@ import { AlbumModel } from "@/models/album";
 import { ArtistModel } from "@/models/artist";
 import { LyricModel } from "@/models/lyric";
 import { NotificationModel } from "@/models/notification";
-import { SubmissionModel } from "@/models/submission";
+import { SubmissionModel, type SubmissionStatus } from "@/models/submission";
 import { TrackModel } from "@/models/track";
 import { UserModel } from "@/models/user";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -15,11 +16,14 @@ import { getR2Environment } from "@/lib/config/r2";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import {
   copyPrivateAudioObject,
+  createPrivateAudioReadUrl,
   createPrivateAudioUploadUrl,
   deletePrivateAudioObject,
   verifyPrivateArtworkUpload,
   verifyPrivateAudioUpload,
 } from "@/lib/storage/r2";
+import { deleteUnreferencedObjects, editableSubmissionStatuses } from "@/lib/admin/media";
+import { hasPermission } from "@/lib/auth/permissions";
 import { hasSupportedArtworkSignature, hasSupportedAudioSignature, type SubmissionUpload } from "@/lib/validation/submission";
 import { escapeRegex } from "@/lib/validation/catalog";
 import { canUploaderCancelSubmission, transitionSubmission } from "@/lib/submissions/transitions";
@@ -33,19 +37,41 @@ export class SubmissionResourceError extends Error {
   }
 }
 
-export async function listMySubmissions(userId: string, page = 1, limit = 25) {
+export async function listMySubmissions(userId: string, page = 1, limit = 25, statuses?: readonly SubmissionStatus[]) {
   await connectToDatabase();
-  const filter = { uploader: objectId(userId) };
-  const [items, total] = await Promise.all([
+  const uploader = objectId(userId);
+  const filter = { uploader, ...(statuses?.length ? { status: { $in: [...statuses] } } : {}) };
+  const [items, total, statusGroups] = await Promise.all([
     SubmissionModel.find(filter)
-      .select("title artistName albumTitle language status reviewNote reviewedAt createdAt updatedAt")
+      .select("title artistName albumTitle language status reviewNote reviewedAt createdAt updatedAt publishedTrack")
+      .populate({ path: "publishedTrack", select: "slug status", model: TrackModel })
       .sort({ createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
     SubmissionModel.countDocuments(filter),
+    SubmissionModel.aggregate<{ _id: SubmissionStatus; count: number }>([
+      { $match: { uploader } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
   ]);
-  return { items, page, limit, total, pages: Math.ceil(total / limit) };
+  const counts = Object.fromEntries(statusGroups.map(({ _id, count }) => [_id, count])) as Partial<Record<SubmissionStatus, number>>;
+  return {
+    items: items.map((item) => {
+      const published = item.publishedTrack as unknown as { slug?: string; status?: string } | null | undefined;
+      return {
+        ...item,
+        publishedTrack: published && typeof published === "object" && "slug" in published && published.slug
+          ? { slug: published.slug, status: published.status ?? "" }
+          : null,
+      };
+    }),
+    page,
+    limit,
+    total,
+    pages: Math.ceil(total / limit),
+    counts,
+  };
 }
 
 function objectId(value: string) {
@@ -103,10 +129,13 @@ export async function startSubmission(input: {
         lyrics: input.data.lyrics,
         translation: input.data.translation,
         translationLanguage: input.data.translationLanguage,
+        instrumentation: input.data.instrumentation ?? null,
+        moods: normalizeMoods(input.data.moods),
         uploadObjectKey,
         uploadArtworkObjectKey,
         uploadActivityAt: new Date(),
         offlinePermissionDeclaration: input.data.offlinePermissionDeclaration,
+        downloadPermissionDeclaration: input.data.downloadPermissionDeclaration,
         audioContentType: input.data.audio.contentType,
         audioSizeBytes: input.data.audio.sizeBytes,
         artworkContentType: input.data.artwork?.contentType,
@@ -136,7 +165,7 @@ export async function refreshSubmissionUploadUrl(userId: string, submissionId: s
     uploader: objectId(userId),
     status: "UPLOADING",
     cleanupClaimToken: { $exists: false },
-  }, { $set: { uploadActivityAt: new Date() } }, { new: true })
+  }, { $set: { uploadActivityAt: new Date() } }, { returnDocument: "after" })
     .select("+uploadObjectKey +uploadArtworkObjectKey +audioContentType +audioSizeBytes +artworkContentType +artworkSizeBytes")
     .lean();
   if (!submission?.uploadObjectKey || !submission.audioContentType || !submission.audioSizeBytes) {
@@ -267,7 +296,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
           audioObjectKey: copiedAudioObjectKey,
           ...(copiedArtworkObjectKey ? { artworkObjectKey: copiedArtworkObjectKey } : {}),
         } },
-        { new: true, session },
+        { returnDocument: "after", session },
       ).select("uploader title").lean();
       if (!changed) {
         const current = await SubmissionModel.findOne(filter).select("uploader title status").session(session).lean();
@@ -465,12 +494,14 @@ export async function reviewSubmission(input: {
   const submissionObjectId = objectId(input.submissionId);
   const reviewer = objectId(input.reviewerId);
   const session = await mongoose.startSession();
-  let outcome: { status: string; trackId?: string; trackSlug?: string } = { status: "IN_REVIEW" };
+  let outcome: { status: string; trackId?: string; trackSlug?: string; storageCleanupFailures?: number } = { status: "IN_REVIEW" };
+  let rejectedStorageKeys: Array<string | undefined> = [];
 
   try {
     await session.withTransaction(async () => {
+      rejectedStorageKeys = [];
       const submission = await SubmissionModel.findById(submissionObjectId)
-        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage rightsDeclaration offlinePermissionDeclaration status reviewer +audioObjectKey +artworkObjectKey +durationSeconds")
+        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage rightsDeclaration offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods status reviewer +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey +durationSeconds")
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
@@ -554,6 +585,9 @@ export async function reviewSubmission(input: {
           rightsDeclaredBy: submission.uploader,
           rightsDeclaration: true,
           offlineAllowed: submission.offlinePermissionDeclaration === true,
+          downloadAllowed: submission.downloadPermissionDeclaration === true,
+          instrumentation: submission.instrumentation ?? null,
+          moods: normalizeMoods(submission.moods),
         }], { session });
         if (submission.lyrics?.trim() || submission.translation?.trim()) {
           const parsedLyrics = parseSubmissionLyrics(submission.lyrics, submission.translation, submission.durationSeconds);
@@ -579,9 +613,16 @@ export async function reviewSubmission(input: {
       };
       if (artistId) update.artist = artistId;
       if (publishedTrack) update.publishedTrack = publishedTrack._id;
+      // A rejected recording never reaches the catalog: forget its private files so they can be purged from storage.
+      const unset = nextStatus === "REJECTED"
+        ? { audioObjectKey: "", artworkObjectKey: "", uploadObjectKey: "", uploadArtworkObjectKey: "" }
+        : undefined;
+      if (nextStatus === "REJECTED") {
+        rejectedStorageKeys = [submission.audioObjectKey, submission.artworkObjectKey, submission.uploadObjectKey, submission.uploadArtworkObjectKey];
+      }
       const changed = await SubmissionModel.updateOne(
         { _id: submissionObjectId, status: "IN_REVIEW", reviewer },
-        { $set: update },
+        { $set: update, ...(unset ? { $unset: unset } : {}) },
         { session },
       );
       if (!changed.modifiedCount) throw new SubmissionResourceError(409, "Submission changed while the decision was being saved.");
@@ -624,18 +665,34 @@ export async function reviewSubmission(input: {
   } finally {
     await session.endSession();
   }
+  if (outcome.status === "REJECTED" && rejectedStorageKeys.some(Boolean)) {
+    // Delete the audio and cover art from R2 once the decision is committed.
+    outcome = { ...outcome, storageCleanupFailures: await deleteUnreferencedObjects(rejectedStorageKeys) };
+  }
   return outcome;
 }
 
-export async function getSubmissionRefinement(input: { submissionId: string; reviewerId: string }) {
+/**
+ * Reviewers can correct every detail of a submission until it is decided: while it waits, while they
+ * (or, for administrators, anyone) review it, and while the uploader is asked for changes.
+ */
+function assertRefinable(submission: { status: SubmissionStatus; reviewer?: Types.ObjectId | null }, reviewerId: string, reviewerRole: UserRole) {
+  if (!editableSubmissionStatuses.includes(submission.status)) {
+    throw new SubmissionResourceError(409, "Only submissions that are waiting, in review, or awaiting changes can be edited. Edit approved recordings in the catalog.");
+  }
+  if (submission.status === "IN_REVIEW" && submission.reviewer && submission.reviewer.toString() !== reviewerId && !hasPermission(reviewerRole, "catalog:manage")) {
+    throw new SubmissionResourceError(409, "Another reviewer is working on this submission.");
+  }
+}
+
+export async function getSubmissionRefinement(input: { submissionId: string; reviewerId: string; reviewerRole: UserRole }) {
   await connectToDatabase();
   const submission = await SubmissionModel.findById(objectId(input.submissionId))
-    .select("title artistName albumTitle language transliteration description credits status reviewer +lyrics +translation +translationLanguage")
+    .select("title artistName albumTitle language transliteration description credits status reviewer offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods lyricsAutoGeneratedAt +lyrics +translation +translationLanguage +artworkObjectKey +durationSeconds")
     .lean();
   if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
-  if (submission.status !== "IN_REVIEW" || submission.reviewer?.toString() !== input.reviewerId) {
-    throw new SubmissionResourceError(409, "Start this review before refining its details.");
-  }
+  assertRefinable(submission, input.reviewerId, input.reviewerRole);
+  const artworkUrl = submission.artworkObjectKey ? await createPrivateAudioReadUrl(submission.artworkObjectKey, 300).catch(() => null) : null;
   return {
     title: submission.title,
     artistName: submission.artistName,
@@ -647,12 +704,23 @@ export async function getSubmissionRefinement(input: { submissionId: string; rev
     lyrics: submission.lyrics ?? "",
     translation: submission.translation ?? "",
     translationLanguage: submission.translationLanguage ?? "",
+    offlinePermissionDeclaration: submission.offlinePermissionDeclaration === true,
+    downloadPermissionDeclaration: submission.downloadPermissionDeclaration === true,
+    instrumentation: submission.instrumentation ?? "",
+    moods: normalizeMoods(submission.moods),
+    artworkUrl,
+    hasArtwork: Boolean(submission.artworkObjectKey),
+    durationSeconds: submission.durationSeconds ?? null,
+    lyricsAutoGeneratedAt: submission.lyricsAutoGeneratedAt?.toISOString() ?? null,
   };
 }
+
+const clearableRefineFields = new Set(["albumTitle", "transliteration", "description", "credits", "lyrics", "translation", "translationLanguage", "instrumentation"]);
 
 export async function refineSubmission(input: {
   submissionId: string;
   reviewerId: string;
+  reviewerRole: UserRole;
   changes: SubmissionRefineInput;
 }) {
   await connectToDatabase();
@@ -668,25 +736,35 @@ export async function refineSubmission(input: {
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
-      if (submission.status !== "IN_REVIEW" || submission.reviewer?.toString() !== reviewer.toString()) {
-        throw new SubmissionResourceError(409, "Start this review before refining its details.");
-      }
+      assertRefinable(submission, input.reviewerId, input.reviewerRole);
 
-      const set = Object.fromEntries(Object.entries(input.changes).filter(([, value]) => value !== undefined));
+      // Empty optional fields are removed rather than stored as blank strings, so clearing text really clears it.
+      const set: Record<string, unknown> = {};
+      const unset: Record<string, ""> = {};
+      for (const [key, value] of Object.entries(input.changes)) {
+        if (value === undefined) continue;
+        if (value === "" && clearableRefineFields.has(key)) unset[key] = "";
+        else set[key] = key === "moods" ? normalizeMoods(value) : value;
+      }
+      const update: Record<string, unknown> = {};
+      if (Object.keys(set).length) update.$set = set;
+      if (Object.keys(unset).length) update.$unset = unset;
+      if (!Object.keys(update).length) return;
       const result = await SubmissionModel.updateOne(
-        { _id: submissionId, status: "IN_REVIEW", reviewer },
-        { $set: set },
+        { _id: submissionId, status: submission.status },
+        update,
         { session },
       );
       if (!result.matchedCount) throw new SubmissionResourceError(409, "This submission changed during the update. Reload and retry.");
       changed = result.modifiedCount > 0;
       if (changed) {
+        const fields = [...Object.keys(set), ...Object.keys(unset).map((key) => `${key} (cleared)`)];
         await AuditLogModel.create([{
           actor: reviewer,
-          action: "SUBMISSION_REVIEWED",
+          action: "SUBMISSION_UPDATED",
           subjectType: "NasheedSubmission",
           subjectId: submissionId,
-          summary: "A reviewer refined submission metadata and lyrics before a decision.",
+          summary: `A reviewer edited the submission: ${fields.join(", ")}.`.slice(0, 4_000),
         }], { session });
       }
     });
@@ -694,6 +772,98 @@ export async function refineSubmission(input: {
   } finally {
     await session.endSession();
   }
+}
+
+/**
+ * Permanently deletes a submission that never became a catalog recording, including its audio and cover
+ * art in R2. Approved submissions stay as provenance for their published track.
+ */
+export async function deleteSubmissionAsAdmin(input: { submissionId: string; actorId: string }) {
+  await connectToDatabase();
+  const submissionId = objectId(input.submissionId);
+  const actor = objectId(input.actorId);
+  const session = await mongoose.startSession();
+  let storageKeys: Array<string | undefined> = [];
+  let title = "";
+
+  try {
+    await session.withTransaction(async () => {
+      const submission = await SubmissionModel.findById(submissionId)
+        .select("title status publishedTrack +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey")
+        .session(session)
+        .lean();
+      if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
+      if (submission.publishedTrack) {
+        throw new SubmissionResourceError(409, "This submission is linked to a catalog recording. Delete or edit the recording from the catalog instead.");
+      }
+      if (submission.status === "UPLOADING") throw new SubmissionResourceError(409, "This upload is still in progress. Try again once it finishes or expires.");
+      title = submission.title;
+      storageKeys = [submission.audioObjectKey, submission.artworkObjectKey, submission.uploadObjectKey, submission.uploadArtworkObjectKey];
+      const removed = await SubmissionModel.deleteOne({ _id: submissionId, status: submission.status }, { session });
+      if (removed.deletedCount !== 1) throw new SubmissionResourceError(409, "The submission changed during deletion. Reload and retry.");
+      await NotificationModel.deleteMany({ dedupeKey: { $regex: `^submission:${submissionId.toString()}:` } }, { session });
+      await AuditLogModel.create([{
+        actor,
+        action: "SUBMISSION_DELETED",
+        subjectType: "NasheedSubmission",
+        subjectId: submissionId,
+        summary: `An administrator permanently deleted the submission “${submission.title}” (${submission.status}) and its files.`,
+      }], { session });
+    });
+  } finally {
+    await session.endSession();
+  }
+  const cleanupFailures = await deleteUnreferencedObjects(storageKeys);
+  return { deleted: true, title, cleanupFailures };
+}
+
+export const reviewListStatuses = ["PENDING", "IN_REVIEW", "CHANGES_REQUESTED", "REJECTED", "APPROVED"] as const;
+
+/** Paginated review queue and decision history with optional title/artist/uploader search. */
+export async function listSubmissionsForReview(input: { status: (typeof reviewListStatuses)[number]; page: number; limit: number; q?: string }) {
+  await connectToDatabase();
+  const filter: Record<string, unknown> = { status: input.status };
+  if (input.q?.trim()) {
+    const pattern = new RegExp(escapeRegex(input.q.trim()), "i");
+    filter.$or = [{ title: pattern }, { artistName: pattern }, { albumTitle: pattern }];
+  }
+  const decided = input.status === "APPROVED" || input.status === "REJECTED" || input.status === "CHANGES_REQUESTED";
+  const [items, total, statusGroups] = await Promise.all([
+    SubmissionModel.find(filter)
+      .select("title artistName albumTitle language transliteration description credits status offlinePermissionDeclaration downloadPermissionDeclaration uploader reviewer reviewNote reviewedAt publishedTrack +durationSeconds +artworkObjectKey createdAt updatedAt")
+      .populate("uploader", "name email")
+      .populate("reviewer", "name")
+      .populate({ path: "publishedTrack", select: "slug status title", model: TrackModel })
+      .sort(decided ? { reviewedAt: -1, _id: -1 } : { createdAt: 1, _id: 1 })
+      .skip((input.page - 1) * input.limit)
+      .limit(input.limit)
+      .lean(),
+    SubmissionModel.countDocuments(filter),
+    SubmissionModel.aggregate<{ _id: SubmissionStatus; count: number }>([
+      { $match: { status: { $in: [...reviewListStatuses] } } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+  ]);
+  const counts = Object.fromEntries(reviewListStatuses.map((status) => [status, 0])) as Record<(typeof reviewListStatuses)[number], number>;
+  for (const group of statusGroups) if (group._id in counts) counts[group._id as keyof typeof counts] = group.count;
+  return {
+    items: items.map((item) => {
+      const { artworkObjectKey, publishedTrack, ...rest } = item as typeof item & { artworkObjectKey?: string };
+      const published = publishedTrack as unknown as { _id?: Types.ObjectId; slug?: string; status?: string; title?: string } | null | undefined;
+      return {
+        ...rest,
+        hasArtwork: Boolean(artworkObjectKey),
+        publishedTrack: published && typeof published === "object" && "slug" in published && published.slug
+          ? { id: published._id?.toString() ?? "", slug: published.slug, status: published.status ?? "", title: published.title ?? "" }
+          : null,
+      };
+    }),
+    page: input.page,
+    limit: input.limit,
+    total,
+    pages: Math.max(1, Math.ceil(total / input.limit)),
+    counts,
+  };
 }
 
 function transitionError(reason: "FORBIDDEN" | "INVALID_TRANSITION" | "REVIEW_NOTE_REQUIRED") {

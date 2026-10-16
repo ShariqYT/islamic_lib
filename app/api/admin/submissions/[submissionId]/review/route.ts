@@ -3,7 +3,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { isSameOriginRequest } from "@/lib/auth/same-origin";
 import { processNotificationEmailOutbox } from "@/lib/email/outbox";
 import { requirePermission } from "@/lib/auth/require-permission";
-import { getSubmissionRefinement, refineSubmission, reviewSubmission } from "@/lib/submissions/service";
+import { deleteSubmissionAsAdmin, getSubmissionRefinement, refineSubmission, reviewSubmission } from "@/lib/submissions/service";
 import { objectIdSchema } from "@/lib/validation/library";
 import { submissionRefineSchema, submissionReviewSchema } from "@/lib/validation/submission-review";
 
@@ -15,7 +15,7 @@ export async function GET(request: Request, context: RouteContext) {
     const { submissionId: rawId } = await context.params;
     const id = objectIdSchema.safeParse(rawId);
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400, headers: { "Cache-Control": "no-store" } });
-    const result = await getSubmissionRefinement({ submissionId: id.data, reviewerId: reviewer.id });
+    const result = await getSubmissionRefinement({ submissionId: id.data, reviewerId: reviewer.id, reviewerRole: reviewer.role });
     return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not load the editable submission details.");
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
     const body = submissionRefineSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "Check the refined submission details and try again.", fields: body.error.flatten().fieldErrors }, { status: 400 });
-    const result = await refineSubmission({ submissionId: id.data, reviewerId: reviewer.id, changes: body.data });
+    const result = await refineSubmission({ submissionId: id.data, reviewerId: reviewer.id, reviewerRole: reviewer.role, changes: body.data });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not refine this submission.");
@@ -60,5 +60,19 @@ export async function POST(request: Request, context: RouteContext) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not record this review decision.");
+  }
+}
+
+/** Administrators can permanently remove a submission that never became a catalog recording (files included). */
+export async function DELETE(request: Request, context: RouteContext) {
+  try {
+    const admin = await requirePermission("catalog:manage", request);
+    const { submissionId: rawId } = await context.params;
+    const id = objectIdSchema.safeParse(rawId);
+    if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
+    const result = await deleteSubmissionAsAdmin({ submissionId: id.data, actorId: admin.id });
+    return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return apiErrorResponse(error, "Could not delete this submission.");
   }
 }

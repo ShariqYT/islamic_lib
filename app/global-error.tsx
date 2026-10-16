@@ -125,7 +125,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <main className="ge-card" role="alert">
           <div className="ge-brand">
             <BrandMark size={38} />
-            <span>NasheedLibrary</span>
+            <span>IslamicLib</span>
           </div>
           <p className="ge-eyebrow">APPLICATION ERROR</p>
           <h1 className="ge-title">A brief pause in the library.</h1>

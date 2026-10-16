@@ -88,7 +88,7 @@ export async function saveOwnPlayerState(userId: string, input: PlayerStateInput
         shuffle: input.shuffle,
         repeat: input.repeat,
       }, $setOnInsert: { user: id(userId) } },
-      { new: true, upsert: true, runValidators: true },
+      { returnDocument: "after", upsert: true, runValidators: true },
     ).select("updatedAt").lean();
     return { updatedAt: state?.updatedAt?.getTime() ?? Date.now() };
   } catch (error) {

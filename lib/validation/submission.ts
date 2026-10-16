@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { catalogLanguages } from "@/lib/validation/catalog";
+import { instrumentationValues, maxMoodsPerTrack, moodValues } from "@/lib/catalog/sound";
 
 export const maxSubmissionAudioBytes = 100 * 1024 * 1024;
 export const maxSubmissionArtworkBytes = 5 * 1024 * 1024;
@@ -43,8 +44,11 @@ export const submissionUploadSchema = z.object({
   lyrics: z.string().trim().max(20_000).optional(),
   translation: z.string().trim().max(20_000).optional(),
   translationLanguage: z.enum(lyricsTranslationLanguages).optional(),
+  instrumentation: z.enum(instrumentationValues).optional(),
+  moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).default([]),
   rightsDeclaration: z.literal(true),
   offlinePermissionDeclaration: z.boolean().default(false),
+  downloadPermissionDeclaration: z.boolean().default(false),
   audio: z.object({
     filename: z.string().trim().min(1).max(255),
     contentType: z.enum(audioContentTypes),

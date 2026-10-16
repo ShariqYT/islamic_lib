@@ -3,6 +3,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
+import { SelectField } from "@/app/ui/select";
+import { hasArabicScript, isRightToLeft, languageTag } from "@/lib/i18n/language";
 
 type LyricLine = {
   startMs: number;
@@ -25,11 +27,17 @@ export function PlayerLyricsPanel({
   positionSeconds,
   onSeek,
   onClose,
+  variant = "floating",
+  onEmpty,
 }: {
   slug: string;
   positionSeconds: number;
   onSeek: (seconds: number) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  /** "embedded" renders inside the now-playing panels: larger live lines and no own close button. */
+  variant?: "floating" | "embedded";
+  /** Called once when the recording turns out to have no lyrics. */
+  onEmpty?: () => void;
 }) {
   const [lyrics, setLyrics] = useState<Lyrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +45,8 @@ export function PlayerLyricsPanel({
   const [retryKey, setRetryKey] = useState(0);
   const [selectedLanguage, setSelectedLanguage] = useState("original");
   const lineRefs = useRef(new Map<number, HTMLButtonElement>());
+  const onEmptyRef = useRef(onEmpty);
+  useEffect(() => { onEmptyRef.current = onEmpty; }, [onEmpty]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -45,6 +55,8 @@ export function PlayerLyricsPanel({
         const result = await response.json() as { lyrics?: Lyrics | null; error?: string };
         if (!response.ok) throw new Error(result.error ?? "Could not load lyrics.");
         setLyrics(result.lyrics ?? null);
+        const loaded = result.lyrics;
+        if (!loaded || (!loaded.lines.length && !loaded.unsyncedText && !loaded.unsyncedTranslation)) onEmptyRef.current?.();
       })
       .catch((loadError: unknown) => {
         if (controller.signal.aborted) return;
@@ -85,24 +97,47 @@ export function PlayerLyricsPanel({
   }) : [];
   const activeWordIndex = getCurrentWordIndex(activeWordStartMs, positionSeconds * 1_000);
 
+  const contentRef = useRef<HTMLDivElement>(null);
+  const userScrolledAt = useRef(0);
+
+  // Follow the active line inside the lyrics scroller only (never the page), and pause following for a
+  // few seconds after the listener scrolls by hand.
   useEffect(() => {
     if (activeIndex < 0) return;
-    lineRefs.current.get(activeIndex)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+    const element = lineRefs.current.get(activeIndex);
+    const container = contentRef.current;
+    if (!element || !container || Date.now() - userScrolledAt.current < 4_000) return;
+    const top = element.offsetTop - container.clientHeight / 2 + element.offsetHeight / 2;
+    container.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [activeIndex]);
 
-  return <section className="player-lyrics" aria-label="Lyrics" aria-busy={loading}>
+  const lyricLang = showingTranslation ? languageTag(lyrics?.translationLanguage) : languageTag(lyrics?.language);
+  // Right-to-left lyrics keep their transliteration on the same edge so each pair reads as one line.
+  const displayedLanguage = showingTranslation ? lyrics?.translationLanguage : lyrics?.language;
+  const lyricsRtl = isRightToLeft(displayedLanguage) || (!displayedLanguage && hasArabicScript(lyrics?.lines[0]?.text));
+
+  return <section className={`player-lyrics${variant === "embedded" ? " player-lyrics-embedded" : ""}`} aria-label="Lyrics" aria-busy={loading}>
     <header className="player-lyrics-heading">
-      <h2><Captions size={18} aria-hidden="true" /> Lyrics</h2>
+      {variant === "floating" ? <h2><Captions size={18} aria-hidden="true" /> Lyrics</h2> : <span className="player-lyrics-label">{lyrics?.lines.length ? "Live lyrics" : "Lyrics"}{lyrics?.language ? ` · ${lyrics.language}` : ""}</span>}
       <div className="player-lyrics-tools">
-        {hasTranslation && <label className="visually-hidden" htmlFor="player-lyrics-language">Lyrics language</label>}
-        {hasTranslation && <select id="player-lyrics-language" value={selectedLanguage} onChange={(event) => setSelectedLanguage(event.currentTarget.value)}>
-          <option value="original">Original · {lyrics?.language ?? ""}</option>
-          <option value="translation">{translationLabel}</option>
-        </select>}
-        <button type="button" onClick={onClose} aria-label="Close lyrics"><X size={17} aria-hidden="true" /></button>
+        {hasTranslation ? (
+          <SelectField
+            id="player-lyrics-language"
+            aria-label="Lyrics language"
+            size="sm"
+            className="player-lyrics-language"
+            value={selectedLanguage}
+            onValueChange={setSelectedLanguage}
+            options={[
+              { value: "original", label: `Original${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
+              { value: "translation", label: translationLabel },
+            ]}
+          />
+        ) : null}
+        {onClose ? <button type="button" onClick={onClose} aria-label="Close lyrics"><X size={17} aria-hidden="true" /></button> : null}
       </div>
     </header>
-    <div className="player-lyrics-content" aria-live="polite">
+    <div className="player-lyrics-content" ref={contentRef} aria-live="polite" onWheel={() => { userScrolledAt.current = Date.now(); }} onTouchMove={() => { userScrolledAt.current = Date.now(); }}>
       {loading ? <div className="player-lyrics-loading"><LoaderCircle className="is-spinning" size={18} aria-hidden="true" /> Loading lyrics</div>
         : error ? <div className="player-lyrics-empty" role="status"><p>{error}</p><button className="button button-outline" type="button" onClick={() => { setLoading(true); setError(""); setRetryKey((key) => key + 1); }}>Retry lyrics</button></div>
           : !lyrics || (!lyrics.lines.length && !lyrics.unsyncedText && !lyrics.unsyncedTranslation)
@@ -111,24 +146,24 @@ export function PlayerLyricsPanel({
               {lyrics.lines.length > 0 && <ol className="player-lyrics-lines" aria-label="Synchronized lyrics">
                 {lyrics.lines.map((line, index) => {
                   const lineText = showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
-                  return <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
-                  <button ref={(element) => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index); }} type="button" onClick={() => onSeek(line.startMs / 1_000)} aria-label={`Seek to ${formatLyricTime(line.startMs)}: ${lineText}`}>
+                  return <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : index === activeIndex + 1 ? "lyric-next" : index < activeIndex ? "lyric-past" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
+                  <button ref={(element) => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index); }} type="button" data-rtl={lyricsRtl || undefined} onClick={() => onSeek(line.startMs / 1_000)} aria-label={`Seek to ${formatLyricTime(line.startMs)}: ${lineText}`}>
                     <span className="player-lyric-time">{formatLyricTime(line.startMs)}</span>
                     <span className="player-lyric-copy">
-                      <span className="player-lyric-words" dir="auto">{renderWordTokens(lineText, (wordIndex) => index < activeIndex
+                      <span className="player-lyric-words" dir="auto" lang={lyricLang}>{renderWordTokens(lineText, (wordIndex) => index < activeIndex
                         ? "completed"
                         : index > activeIndex
                           ? "upcoming"
                           : wordIndex < activeWordIndex
                             ? "spoken"
                             : wordIndex === activeWordIndex ? "active" : "upcoming")}</span>
-                      {!showingTranslation && line.transliteration && <small>{line.transliteration}</small>}
+                      {!showingTranslation && line.transliteration && <small dir="ltr" lang={lyricLang ? `${lyricLang}-Latn` : undefined}>{line.transliteration}</small>}
                     </span>
                   </button>
                 </li>})}
               </ol>}
-              {!showingTranslation && lyrics.unsyncedText && <p className="player-lyrics-unsynced">{lyrics.unsyncedText}</p>}
-              {showingTranslation && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced">{lyrics.unsyncedTranslation}</p>}
+              {!showingTranslation && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.language)}>{lyrics.unsyncedText}</p>}
+              {showingTranslation && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p>}
             </>}
     </div>
     {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Automatic word pacing is an estimate; manually captured line starts are closer. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}

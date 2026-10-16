@@ -71,7 +71,7 @@ export async function POST(request: Request) {
           emailState: "QUEUED",
         },
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
 
     try {

@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
 import { AlbumModel } from "@/models/album";
 import { ArtistModel } from "@/models/artist";
@@ -196,15 +197,17 @@ export async function getAdminTrackDetails(id: string) {
   await connectToDatabase();
   const objectId = new Types.ObjectId(id);
   const track = await TrackModel.findById(objectId)
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed +mediaObjectKey +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed downloadAllowed instrumentation moods +mediaObjectKey +artworkObjectKey")
     .populate("primaryArtist", "name slug status")
     .populate("album", "title slug status")
     .lean();
   if (!track) return null;
   const lyric = await LyricModel.findOne({ track: objectId }).lean();
+  // Metadata stays editable even when private storage is unreachable; the previews are simply omitted.
+  const awaitingAudio = track.mediaObjectKey.startsWith("pending-audio/");
   const [audioUrl, artworkUrl] = await Promise.all([
-    createPrivateAudioReadUrl(track.mediaObjectKey, 180),
-    track.artworkObjectKey ? createPrivateAudioReadUrl(track.artworkObjectKey, 180) : Promise.resolve(null),
+    awaitingAudio ? Promise.resolve(null) : createPrivateAudioReadUrl(track.mediaObjectKey, 180).catch(() => null),
+    track.artworkObjectKey ? createPrivateAudioReadUrl(track.artworkObjectKey, 180).catch(() => null) : Promise.resolve(null),
   ]);
   const primaryArtist = track.primaryArtist as unknown as { _id: Types.ObjectId; name: string; slug: string; status: string };
   const album = track.album as unknown as { _id: Types.ObjectId; title: string; slug: string; status: string } | null;
@@ -228,9 +231,14 @@ export async function getAdminTrackDetails(id: string) {
       status: track.status,
       rightsDeclaration: track.rightsDeclaration,
       offlineAllowed: track.offlineAllowed,
+      downloadAllowed: track.downloadAllowed === true,
+      instrumentation: track.instrumentation ?? "",
+      moods: normalizeMoods(track.moods),
       durationSeconds: track.durationSeconds,
       audioUrl,
+      awaitingAudio,
       artworkUrl,
+      hasArtwork: Boolean(track.artworkObjectKey),
     },
     lyrics: editableLyricsText(lyric),
     translation: editableTranslationText(lyric),
@@ -314,6 +322,10 @@ export async function updateAdminCatalogEntity(input: {
         if (changes.credits !== undefined) set.credits = changes.credits;
         if (changes.language !== undefined) set.language = changes.language;
         if (changes.releaseDate !== undefined) set.releaseDate = changes.releaseDate ? new Date(`${changes.releaseDate}T00:00:00.000Z`) : null;
+        if (changes.offlineAllowed !== undefined) set.offlineAllowed = changes.offlineAllowed;
+        if (changes.downloadAllowed !== undefined) set.downloadAllowed = changes.downloadAllowed;
+        if (changes.instrumentation !== undefined) set.instrumentation = changes.instrumentation || null;
+        if (changes.moods !== undefined) set.moods = normalizeMoods(changes.moods);
         const nextArtistId = changes.primaryArtistId ? new Types.ObjectId(changes.primaryArtistId) : track.primaryArtist;
         if (changes.primaryArtistId) {
           const artist = await ArtistModel.findOne({ _id: nextArtistId, status: { $ne: "HIDDEN" } }).select("_id").session(session).lean();
@@ -335,6 +347,8 @@ export async function updateAdminCatalogEntity(input: {
           if (!canChangeCatalogStatus("tracks", currentStatus, changes.status)) throw new CatalogAdminError(409, "Copyright takedowns cannot be reversed in catalog management.");
           if (changes.status === "PUBLISHED" && currentStatus !== "PUBLISHED") {
             if (!track.rightsDeclaration || !track.mediaObjectKey) throw new CatalogAdminError(409, "Verified audio and a rights declaration are required before publication.");
+            // Starter-catalog tracks (scripts/seed-catalog.mjs) carry a placeholder until a recording is uploaded.
+            if (track.mediaObjectKey.startsWith("pending-audio/")) throw new CatalogAdminError(409, "This track has no recording yet. Upload the audio with “Replace audio”, then publish.");
             const artist = await ArtistModel.findOne({ _id: nextArtistId, status: "PUBLISHED" }).select("_id").session(session).lean();
             if (!artist) throw new CatalogAdminError(409, "Publish the track's artist before publishing this track.");
             const nextAlbumId = changes.albumId !== undefined ? (changes.albumId ? new Types.ObjectId(changes.albumId) : null) : (set.album ?? track.album);
@@ -478,8 +492,19 @@ export async function deleteAdminCatalogEntity(input: { entity: AdminCatalogEnti
         await FavoriteModel.deleteMany({ track: id }, { session });
         await ListeningHistoryModel.deleteMany({ track: id }, { session });
         await LyricModel.deleteMany({ track: id }, { session });
-        await SubmissionModel.updateMany({ publishedTrack: id }, { $set: { publishedTrack: null } }, { session });
-        storageKeys = [track.mediaObjectKey, track.artworkObjectKey].filter((key): key is string => Boolean(key));
+        // The originating submission may still point at earlier files (for example cover art replaced later);
+        // purge those too so deleting a recording leaves nothing behind in R2.
+        const sourceSubmissions = await SubmissionModel.find({ publishedTrack: id }).select("+audioObjectKey +artworkObjectKey").session(session).lean();
+        await SubmissionModel.updateMany(
+          { publishedTrack: id },
+          { $set: { publishedTrack: null }, $unset: { audioObjectKey: "", artworkObjectKey: "" } },
+          { session },
+        );
+        storageKeys = [
+          track.mediaObjectKey,
+          track.artworkObjectKey,
+          ...sourceSubmissions.flatMap((submission) => [submission.audioObjectKey, submission.artworkObjectKey]),
+        ].filter((key): key is string => Boolean(key));
         subjectType = "Track";
         action = "TRACK_DELETED";
         summary = `Unreferenced-rights draft or hidden track deleted; ${affectedPlaylists} playlist${affectedPlaylists === 1 ? "" : "s"} updated.`;

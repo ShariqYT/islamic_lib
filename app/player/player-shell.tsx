@@ -1,20 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PlayerTrack } from "@/lib/player/types";
+import { showToast } from "@/app/ui/toast-viewport";
+import { useRemotePlayback } from "@/app/player/use-remote-playback";
 import { usePathname } from "next/navigation";
-import { gsap } from "gsap";
-import { ArrowDown, ArrowUp, Captions, ListMusic, LoaderCircle, Maximize2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, VolumeX, X } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { usePlayerStore } from "@/lib/player/store";
-import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { isSleepTimerExpired } from "@/lib/player/sleep-timer";
 import { getOfflineTrack } from "@/lib/player/offline-library";
-import { OfflineSaveControl } from "@/app/player/offline-save-control";
-import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
+import { hasPermission } from "@/lib/auth/permissions";
+import { requestListenAccess } from "@/app/player/listen-gate";
+import { PlayerUiContext, type PlayerPanel, type PlayerUi } from "@/app/player/player-context";
+import { MiniPlayer } from "@/app/player/mini-player";
+import dynamic from "next/dynamic";
+
+// The full-screen player and side drawers (and GSAP with them) load only once a listener actually has a
+// track in the player, keeping them out of every page's startup JavaScript — important on low-end phones.
+const loadNowPlaying = () => import("@/app/player/now-playing");
+const NowPlayingSheet = dynamic(() => loadNowPlaying().then((module) => module.NowPlayingSheet), { ssr: false });
+const PlayerDrawer = dynamic(() => loadNowPlaying().then((module) => module.PlayerDrawer), { ssr: false });
 
 export function PlayerShell() {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const expandedPanelRef = useRef<HTMLElement>(null);
   const lastPersistedSecond = useRef(-1);
   const historySessionRef = useRef<{ trackId: string; sessionId: string } | null>(null);
   const offlineObjectUrlRef = useRef<string | null>(null);
@@ -38,10 +46,15 @@ export function PlayerShell() {
   const setSleepTimerMode = usePlayerStore((state) => state.setSleepTimerMode);
   const nextTrack = usePlayerStore((state) => state.nextTrack);
   const previousTrack = usePlayerStore((state) => state.previousTrack);
-  const playTrack = usePlayerStore((state) => state.playTrack);
+  const playIndex = usePlayerStore((state) => state.playIndex);
+  const moveToPlayNext = usePlayerStore((state) => state.moveToPlayNext);
   const removeFromQueue = usePlayerStore((state) => state.removeFromQueue);
   const moveQueueItem = usePlayerStore((state) => state.moveQueueItem);
   const clearQueue = usePlayerStore((state) => state.clearQueue);
+  const autoplay = usePlayerStore((state) => state.autoplay);
+  const setAutoplay = usePlayerStore((state) => state.setAutoplay);
+  const continueWith = usePlayerStore((state) => state.continueWith);
+  const cast = useRemotePlayback(audioRef);
   const seekRequest = usePlayerStore((state) => state.seekRequest);
   const consumeSeekRequest = usePlayerStore((state) => state.consumeSeekRequest);
   const updatedAt = usePlayerStore((state) => state.updatedAt);
@@ -49,6 +62,33 @@ export function PlayerShell() {
   const syncedUserId = usePlayerStore((state) => state.syncedUserId);
   const hydrateSyncedState = usePlayerStore((state) => state.hydrateSyncedState);
   const pathname = usePathname();
+  const { data: authSession, status: sessionStatus } = useSession();
+  // Only accounts with a personal library sync playback and record listening history;
+  // skipping the requests for everyone else avoids guaranteed 401/403 responses.
+  const sessionRole = authSession?.user?.role;
+  const canSyncLibrary = sessionStatus === "authenticated" && Boolean(sessionRole && hasPermission(sessionRole, "library:manage-own"));
+  const signedOut = sessionStatus === "unauthenticated";
+  const resetPlayer = usePlayerStore((state) => state.resetPlayer);
+
+  // Warm the full-screen player's code during idle time once there is something to open.
+  const hasCurrentTrack = Boolean(current) && !signedOut;
+  useEffect(() => {
+    if (!hasCurrentTrack) return;
+    const idle = typeof window.requestIdleCallback === "function";
+    const handle = idle ? window.requestIdleCallback(() => void loadNowPlaying(), { timeout: 4000 }) : window.setTimeout(() => void loadNowPlaying(), 2000);
+    return () => { if (idle) window.cancelIdleCallback(handle); else window.clearTimeout(handle); };
+  }, [hasCurrentTrack]);
+
+  // Listening requires an account: when the session ends, stop audio and forget this device's queue.
+  useEffect(() => {
+    if (!signedOut) return;
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+    }
+    if (usePlayerStore.getState().queue.length || usePlayerStore.getState().syncedUserId) resetPlayer();
+  }, [signedOut, resetPlayer]);
 
   const [mediaSource, setMediaSource] = useState<{ trackId: string; url: string } | null>(null);
   const [historySessionId, setHistorySessionId] = useState<string | null>(null);
@@ -57,11 +97,12 @@ export function PlayerShell() {
   const [buffering, setBuffering] = useState(false);
   const lastVolume = useRef(0.8);
   const [error, setError] = useState("");
-  const [expanded, setExpanded] = useState(false);
-  const [expandedVisible, setExpandedVisible] = useState(false);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetMounted, setSheetMounted] = useState(false);
+  const [sheetPanel, setSheetPanel] = useState<PlayerPanel | null>(null);
+  const [drawer, setDrawer] = useState<PlayerPanel | null>(null);
   const [lyricsClock, setLyricsClock] = useState<{ trackId: string | undefined; position: number }>({ trackId: undefined, position: 0 });
-  const [queueOpen, setQueueOpen] = useState(false);
+  const lyricsVisible = drawer === "lyrics" || (sheetOpen && (sheetPanel === "lyrics" || sheetPanel === null));
   const playerSyncReady = useRef(false);
   const playerSyncTimer = useRef<number | null>(null);
   const sourceIsCurrent = Boolean(currentId && mediaSource?.trackId === currentId);
@@ -80,6 +121,13 @@ export function PlayerShell() {
       const local = usePlayerStore.getState();
       const remoteUpdatedAt = result.state?.updatedAt ?? 0;
       const localHasUnsyncedChanges = local.updatedAt > local.serverUpdatedAt;
+      // Listening needs an account, so a queue on an unclaimed device was started after signing in —
+      // keep it (and push it) instead of replacing it with an older server copy.
+      if (local.syncedUserId === null && local.queue.length > 0 && local.updatedAt > remoteUpdatedAt) {
+        usePlayerStore.getState().adoptSyncedUser(result.userId, remoteUpdatedAt);
+        playerSyncReady.current = true;
+        return;
+      }
       if (local.syncedUserId !== result.userId || (remoteUpdatedAt > local.serverUpdatedAt && (!localHasUnsyncedChanges || remoteUpdatedAt > local.updatedAt))) {
         hydrateSyncedState({
           queue: result.state?.queue ?? [],
@@ -99,9 +147,16 @@ export function PlayerShell() {
     } catch { /* Keep local playback available during a network interruption. */ }
   }, [hydrateSyncedState]);
 
-  useEffect(() => { void refreshSyncedPlayer(); }, [pathname, refreshSyncedPlayer]);
+  useEffect(() => {
+    if (!canSyncLibrary) {
+      playerSyncReady.current = false;
+      return;
+    }
+    void refreshSyncedPlayer();
+  }, [pathname, refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
+    if (!canSyncLibrary) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshSyncedPlayer();
     };
@@ -113,7 +168,7 @@ export function PlayerShell() {
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [refreshSyncedPlayer]);
+  }, [refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
     if (!playerSyncReady.current || !syncedUserId || updatedAt <= serverUpdatedAt || playerSyncTimer.current !== null) return;
@@ -159,6 +214,7 @@ export function PlayerShell() {
   }, []);
 
   const recordHistory = useCallback((trackId: string) => {
+    if (!canSyncLibrary) return;
     let session = historySessionRef.current;
     if (!session || session.trackId !== trackId) {
       session = { trackId, sessionId: crypto.randomUUID() };
@@ -174,7 +230,7 @@ export function PlayerShell() {
     }).then((response) => {
       if (response.ok && historySessionRef.current?.sessionId === sessionId) setHistorySessionId(sessionId);
     }).catch(() => undefined);
-  }, [historySessionId]);
+  }, [historySessionId, canSyncLibrary]);
 
   useEffect(() => {
     const session = historySessionRef.current;
@@ -209,6 +265,7 @@ export function PlayerShell() {
     }
     const response = await fetch(`/api/catalog/tracks/${encodeURIComponent(slug)}/media`, { cache: "no-store" });
     const result: { audioUrl?: string; error?: string } = await response.json();
+    if (response.status === 401) requestListenAccess();
     if (!response.ok || !result.audioUrl) throw new Error(result.error ?? "Audio is temporarily unavailable.");
     setMediaSource({ trackId, url: result.audioUrl });
     return result.audioUrl;
@@ -241,6 +298,7 @@ export function PlayerShell() {
         }
         const response = await fetch(`/api/catalog/tracks/${encodeURIComponent(currentSlug)}/media`, { cache: "no-store" });
         const result: { audioUrl?: string; error?: string } = await response.json();
+        if (response.status === 401 && !cancelled && usePlayerStore.getState().playing) requestListenAccess();
         if (!response.ok || !result.audioUrl) throw new Error(result.error ?? "Audio is temporarily unavailable.");
         if (cancelled) return;
         setMediaSource({ trackId: currentId, url: result.audioUrl });
@@ -303,7 +361,10 @@ export function PlayerShell() {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: current.title,
       artist: current.primaryArtist.name,
-      album: "NasheedLibrary",
+      album: "IslamicLib",
+      artwork: current.artworkUrl
+        ? [{ src: new URL(current.artworkUrl, window.location.origin).toString(), sizes: "512x512" }]
+        : [{ src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" }],
     });
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
       ["play", () => setPlaying(true)],
@@ -369,90 +430,17 @@ export function PlayerShell() {
     return () => window.removeEventListener("keydown", handleKeyboard);
   }, [duration, nextTrack, previousTrack, setPlaying, setPosition, toggleMute]);
 
-  const formattedPosition = useMemo(() => formatTime(position), [position]);
   const maxDuration = Math.max(1, duration || current?.durationSeconds || 1);
 
-  const openExpanded = useCallback(() => {
-    setExpandedVisible(true);
-    setExpanded(true);
+  const openSheet = useCallback((panel: PlayerPanel | null = null) => {
+    setSheetPanel(panel);
+    setDrawer(null);
+    setSheetMounted(true);
+    setSheetOpen(true);
   }, []);
 
-  const closeExpanded = useCallback(() => {
-    setExpanded(false);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setExpandedVisible(false);
-      return;
-    }
-    window.setTimeout(() => setExpandedVisible(false), 300);
-  }, []);
-
-  useEffect(() => {
-    const element = expandedPanelRef.current;
-    if (!element || !expandedVisible) return;
-    gsap.killTweensOf(element);
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(element, { clearProps: "opacity,visibility,transform" });
-      return;
-    }
-
-    if (expanded) {
-      gsap.fromTo(element,
-        { autoAlpha: 0, y: 16, scale: 0.965 },
-        { autoAlpha: 1, y: 0, scale: 1, duration: 0.36, ease: "power3.out", overwrite: true },
-      );
-    } else {
-      gsap.to(element, {
-        autoAlpha: 0,
-        y: 12,
-        scale: 0.97,
-        duration: 0.26,
-        ease: "power2.in",
-        overwrite: true,
-        onComplete: () => setExpandedVisible(false),
-      });
-    }
-
-    return () => { gsap.killTweensOf(element); };
-  }, [expanded, expandedVisible]);
-
-  useEffect(() => {
-    if (!expanded && !lyricsOpen && !queueOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (lyricsOpen) setLyricsOpen(false);
-      else if (queueOpen) setQueueOpen(false);
-      else closeExpanded();
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [closeExpanded, expanded, lyricsOpen, queueOpen]);
-
-  useEffect(() => {
-    if (!expanded || !expandedPanelRef.current) return;
-    const panel = expandedPanelRef.current;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer"));
-    const inertBefore = background.map((node) => node.inert);
-    background.forEach((node) => { node.inert = true; });
-    document.body.style.overflow = "hidden";
-    panel.querySelector<HTMLButtonElement>(".player-close")?.focus();
-    function trapFocus(event: KeyboardEvent) {
-      if (event.key !== "Tab") return;
-      const controls = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), [tabindex="0"]')).filter((node) => node.getClientRects().length);
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-    }
-    panel.addEventListener("keydown", trapFocus);
-    return () => {
-      panel.removeEventListener("keydown", trapFocus);
-      document.body.style.overflow = previousOverflow;
-      background.forEach((node, i) => { node.inert = inertBefore[i]; });
-      previouslyFocused?.focus();
-    };
-  }, [expanded]);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+  const onSheetClosed = useCallback(() => setSheetMounted(false), []);
 
   async function startPlayback() {
     if (!current || !currentId || !currentSlug) return;
@@ -505,185 +493,121 @@ export function PlayerShell() {
     const previousIndex = usePlayerStore.getState().currentIndex;
     nextTrack();
     const nextState = usePlayerStore.getState();
-    if (nextState.currentIndex === previousIndex && !nextState.playing) setError("Queue finished.");
+    if (nextState.currentIndex === previousIndex && !nextState.playing) {
+      if (nextState.autoplay && current) void continueWithSimilar(current.id, nextState.queue.map((track) => track.id));
+      else setError("Queue finished.");
+    }
   }
 
-  if (!current) return null;
+  /** Autoplay: when the queue runs out, keep going with recordings like the last one. */
+  async function continueWithSimilar(afterId: string, heardIds: string[]) {
+    try {
+      const params = new URLSearchParams({ after: afterId, limit: "5", exclude: heardIds.slice(-200).join(",") });
+      const response = await fetch(`/api/catalog/autoplay?${params.toString()}`, { cache: "no-store" });
+      const result: { items?: PlayerTrack[] } = await response.json().catch(() => ({}));
+      const items = response.ok ? result.items ?? [] : [];
+      if (!items.length) {
+        setError("Queue finished.");
+        return;
+      }
+      continueWith(items);
+      showToast("Autoplay is on", "info", { description: `Continuing with ${items[0].title} and ${items.length - 1 === 1 ? "1 more" : `${items.length - 1} more`} like it.` });
+    } catch {
+      setError("Queue finished.");
+    }
+  }
 
-  const lyricsPanel = lyricsOpen && currentSlug && <PlayerLyricsPanel key={currentSlug} slug={currentSlug} positionSeconds={lyricsPosition} onSeek={(seconds) => {
-        setLyricsClock({ trackId: currentId, position: seconds });
-        setPosition(seconds);
-        if (audioRef.current) audioRef.current.currentTime = seconds;
-      }} onClose={() => setLyricsOpen(false)} />;
-  const queuePanel = queueOpen && <section className="player-queue" role="region" aria-label="Playback queue">
-          <div className="player-panel-heading"><h2><ListMusic size={18} aria-hidden="true" /> Up next</h2><button type="button" onClick={clearQueue}>Clear queue</button><button type="button" aria-label="Close queue" onClick={() => setQueueOpen(false)}><X size={18} aria-hidden="true" /></button></div>
-        <ol>
-          {queue.map((track, index) => <li className={index === currentIndex ? "queue-current" : ""} key={`${track.id}-${index}`}>
-            <span className="queue-rank">{index === currentIndex ? <span className="queue-playing-dot" /> : String(index + 1).padStart(2, "0")}</span><CatalogArtwork src={track.artworkUrl} title={track.title} className="queue-artwork" /><button className="queue-track" type="button" aria-current={index === currentIndex ? "true" : undefined} onClick={() => playTrack(track)}><span>{track.title}</span><small>{track.primaryArtist.name}</small></button>
-            <div className="queue-item-actions">
-              <button type="button" aria-label={`Move ${track.title} up`} disabled={index === 0} onClick={() => moveQueueItem(index, index - 1)}><ArrowUp size={14} aria-hidden="true" /></button>
-              <button type="button" aria-label={`Move ${track.title} down`} disabled={index === queue.length - 1} onClick={() => moveQueueItem(index, index + 1)}><ArrowDown size={14} aria-hidden="true" /></button>
-              <button type="button" aria-label={`Remove ${track.title} from queue`} onClick={() => removeFromQueue(index)}><X size={14} aria-hidden="true" /></button>
-            </div>
-          </li>)}
-        </ol>
-      </section>;
-  const playbackLabel = loading ? "Connecting to your recording…" : buffering ? "Buffering audio…" : playing ? "Now playing" : "Ready when you are";
+  const seek = useCallback((value: number) => {
+    setPosition(value);
+    setLyricsClock({ trackId: currentId, position: value });
+    if (audioRef.current) audioRef.current.currentTime = value;
+  }, [currentId, setPosition]);
+
+  // Rebuilt every render: the position ticks each second anyway, so memoising would not save work.
+  const ui: PlayerUi | null = current ? {
+    current,
+    queue,
+    currentIndex,
+    playing,
+    loading,
+    buffering,
+    error,
+    position,
+    duration: maxDuration,
+    volume,
+    shuffle,
+    repeat,
+    sleepTimerMode,
+    sleepTimerEndsAt,
+    lyricsPosition,
+    canUseLibrary: canSyncLibrary,
+    toggle: togglePlayback,
+    previous: previousTrack,
+    next: nextTrack,
+    seek,
+    setVolume,
+    toggleMute,
+    toggleShuffle,
+    cycleRepeat,
+    setSleepTimer: setSleepTimerMode,
+    retry: () => void startPlayback(),
+    playIndex,
+    removeIndex: removeFromQueue,
+    moveItem: moveQueueItem,
+    playNext: moveToPlayNext,
+    clearQueue,
+    autoplay,
+    setAutoplay,
+    cast,
+    sheetOpen,
+    openSheet,
+    closeSheet,
+    drawer,
+    openDrawer: (panel: PlayerPanel) => setDrawer(panel),
+    closeDrawer: () => setDrawer(null),
+  } : null;
+
+  const audioElement = (
+    <audio
+      ref={audioRef}
+      preload="metadata"
+      x-webkit-airplay="allow"
+      onPlay={() => { if (currentId) recordHistory(currentId); }}
+      onLoadedMetadata={(event) => {
+        const audio = event.currentTarget;
+        if (Number.isFinite(audio.duration)) {
+          setDuration(audio.duration);
+          audio.currentTime = Math.min(usePlayerStore.getState().positionSeconds, audio.duration);
+          setLyricsClock({ trackId: currentId, position: audio.currentTime });
+        }
+      }}
+      onTimeUpdate={(event) => {
+        const currentTime = event.currentTarget.currentTime;
+        const second = Math.floor(currentTime);
+        if (lyricsVisible && Math.abs(currentTime - lyricsPosition) >= 0.2) setLyricsClock({ trackId: currentId, position: currentTime });
+        if (second !== lastPersistedSecond.current) {
+          lastPersistedSecond.current = second;
+          setPosition(currentTime);
+        }
+      }}
+      onWaiting={() => setBuffering(true)}
+      onPlaying={() => setBuffering(false)}
+      onCanPlay={() => setBuffering(false)}
+      onEnded={handleEnded}
+      onError={() => { if (playing) setError("Audio link expired or unavailable. Press Play to refresh it."); }}
+    />
+  );
+
+  if (!current || signedOut) return audioElement;
 
   return (
-    <>
-      <audio
-        ref={audioRef}
-        preload="metadata"
-        onPlay={() => { if (currentId) recordHistory(currentId); }}
-        onLoadedMetadata={(event) => {
-          const audio = event.currentTarget;
-          if (Number.isFinite(audio.duration)) {
-            setDuration(audio.duration);
-            audio.currentTime = Math.min(usePlayerStore.getState().positionSeconds, audio.duration);
-            setLyricsClock({ trackId: currentId, position: audio.currentTime });
-          }
-        }}
-        onTimeUpdate={(event) => {
-          const currentTime = event.currentTarget.currentTime;
-          const second = Math.floor(currentTime);
-          if (lyricsOpen && Math.abs(currentTime - lyricsPosition) >= 0.2) setLyricsClock({ trackId: currentId, position: currentTime });
-          if (second !== lastPersistedSecond.current) {
-            lastPersistedSecond.current = second;
-            setPosition(currentTime);
-          }
-        }}
-        onWaiting={() => setBuffering(true)}
-        onPlaying={() => setBuffering(false)}
-        onCanPlay={() => setBuffering(false)}
-        onEnded={handleEnded}
-        onError={() => { if (playing) setError("Audio link expired or unavailable. Press Play to refresh it."); }}
-      />
-
-      {expandedVisible && <section ref={expandedPanelRef} className="player-expanded" role="dialog" aria-modal="true" aria-label="Expanded audio player" aria-hidden={!expanded} inert={!expanded}>
-        <button className="player-close" type="button" aria-label="Collapse expanded player" onClick={closeExpanded}><X size={19} aria-hidden="true" /></button>
-        <button className={`player-expanded-lyrics-toggle${lyricsOpen ? " is-active" : ""}`} type="button" aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)}><Captions size={17} aria-hidden="true" /> Lyrics</button>
-        <header className="expanded-topline"><span className="eyebrow"><span className="eyebrow-dot" /> YOUR LISTENING SPACE</span><button type="button" className="expanded-queue-toggle" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><ListMusic size={17} /> Up next · {queue.length}</button></header>
-        <div className="expanded-listening-layout"><div className="expanded-visual">
-        <CatalogArtwork src={current.artworkUrl} title={current.title} className="expanded-art" />
-        <span className="expanded-art-caption">LESS NOISE. MORE SOUL.</span></div><div className="expanded-details">
-        <span className="expanded-playback-state" role="status">{(loading || buffering) && <LoaderCircle size={13} className="is-spinning" />}{playbackLabel}</span>
-        <h2>{current.title}</h2>
-        <p>{current.primaryArtist.name} · {current.language}</p>
-        <PlayerControls
-          playing={playing}
-          loading={loading}
-          shuffle={shuffle}
-          repeat={repeat}
-          position={position}
-          duration={maxDuration}
-          volume={volume}
-          onToggle={togglePlayback}
-          onPrevious={previousTrack}
-          onNext={nextTrack}
-          onShuffle={toggleShuffle}
-          onRepeat={cycleRepeat}
-          onSeek={(value) => { setPosition(value); if (audioRef.current) audioRef.current.currentTime = value; }}
-          onVolume={setVolume}
-          onToggleMute={toggleMute}
-          formattedPosition={formattedPosition}
-          sleepTimerMode={sleepTimerMode}
-          onSleepTimer={setSleepTimerMode}
-        />
-        <div className="expanded-save-tools"><OfflineSaveControl track={current} />
-        <Link className="offline-library-link" href={`/tracks/${current.slug}`} onClick={closeExpanded}>Open recording page <span aria-hidden="true">↗</span></Link>
-        <Link className="offline-library-link" href="/offline" onClick={closeExpanded}>Manage offline recordings <span aria-hidden="true">↗</span></Link>
-        </div>{error && <div className="player-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={() => void startPlayback()}>Try again</button></div>}
-        <p className="player-keyboard-hint">Space to pause · M to mute · Arrow keys to seek · Escape to close</p></div></div>
-        {lyricsPanel}{queuePanel}
-      </section>}
-
-      {!expandedVisible && lyricsPanel}
-      {!expandedVisible && queuePanel}
-
-      <div className="mini-player" aria-label="Audio player" inert={expanded}>
-        <div className="mini-track">
-          <button className="mini-art" type="button" aria-label="Expand player" onClick={openExpanded}>
-            <CatalogArtwork src={current.artworkUrl} title={current.title} className="mini-art-image" />
-          </button>
-          <div className="mini-track-copy"><strong>{current.title}</strong><span>{current.primaryArtist.name}<small className="mini-playback-state">{playbackLabel}</small></span></div>
-        </div>
-        <div className="mini-playback">
-          <div className="mini-controls">
-            <button className={shuffle ? "control-active" : ""} type="button" aria-label={`Shuffle ${shuffle ? "on" : "off"}`} aria-pressed={shuffle} onClick={toggleShuffle}><Shuffle size={16} aria-hidden="true" /></button>
-            <button type="button" aria-label="Previous track" onClick={previousTrack}><SkipBack size={18} fill="currentColor" aria-hidden="true" /></button>
-            <button className="play-toggle" type="button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlayback} disabled={loading}>{loading ? <LoaderCircle className="is-spinning" size={19} /> : playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}</button>
-            <button type="button" aria-label="Next track" onClick={nextTrack}><SkipForward size={18} fill="currentColor" aria-hidden="true" /></button>
-            <button className={repeat !== "off" ? "control-active" : ""} type="button" aria-label={`Repeat ${repeat}`} aria-pressed={repeat !== "off"} onClick={cycleRepeat}>{repeat === "one" ? <Repeat1 size={16} aria-hidden="true" /> : <Repeat size={16} aria-hidden="true" />}</button>
-          </div>
-          <div className="mini-progress">
-            <span>{formattedPosition}</span>
-            <input aria-label="Seek audio" type="range" min={0} max={maxDuration} step={1} value={Math.min(position, maxDuration)} onChange={(event) => {
-              const value = Number(event.currentTarget.value);
-              setPosition(value);
-              if (audioRef.current) audioRef.current.currentTime = value;
-            }} />
-            <span>{formatTime(maxDuration)}</span>
-          </div>
-        </div>
-        <div className="mini-tools">
-          <label className="volume-control"><button type="button" onClick={toggleMute} aria-label={volume === 0 ? "Unmute audio" : "Mute audio"}>{volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}</button><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={(event) => setVolume(Number(event.currentTarget.value))} /></label>
-          <button type="button" aria-label="Toggle queue" aria-expanded={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><ListMusic size={19} aria-hidden="true" /></button>
-          <button type="button" aria-label="Toggle lyrics" aria-pressed={lyricsOpen} onClick={() => setLyricsOpen(!lyricsOpen)}><Captions size={18} aria-hidden="true" /></button>
-          <button type="button" aria-label="Expand player" onClick={openExpanded}><Maximize2 size={17} aria-hidden="true" /></button>
-          <button className="mini-player-dismiss" type="button" aria-label="Close player and clear queue" title="Close player" onClick={clearQueue}><X size={16} aria-hidden="true" /></button>
-        </div>
-        {error && <div className="mini-player-error" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={() => void startPlayback()}>Try again</button></div>}
-      </div>
-    </>
+    <PlayerUiContext.Provider value={ui as PlayerUi}>
+      {audioElement}
+      {sheetMounted ? <NowPlayingSheet open={sheetOpen} panel={sheetPanel} onPanel={setSheetPanel} onClose={closeSheet} onClosed={onSheetClosed} /> : null}
+      {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} onPanel={setDrawer} onClose={() => setDrawer(null)} /> : null}
+      <MiniPlayer hidden={sheetOpen} />
+    </PlayerUiContext.Provider>
   );
-}
-
-function PlayerControls(props: {
-  playing: boolean;
-  loading: boolean;
-  shuffle: boolean;
-  repeat: "off" | "all" | "one";
-  position: number;
-  duration: number;
-  volume: number;
-  formattedPosition: string;
-  sleepTimerMode: ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"];
-  onToggle: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
-  onShuffle: () => void;
-  onRepeat: () => void;
-  onSeek: (value: number) => void;
-  onVolume: (value: number) => void;
-  onToggleMute: () => void;
-  onSleepTimer: (mode: ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"]) => void;
-}) {
-  return <>
-    <div className="expanded-controls">
-      <button className={props.shuffle ? "control-active" : ""} type="button" aria-pressed={props.shuffle} aria-label="Toggle shuffle" onClick={props.onShuffle}><Shuffle size={17} aria-hidden="true" /></button>
-      <button type="button" aria-label="Previous track" onClick={props.onPrevious}><SkipBack size={19} fill="currentColor" aria-hidden="true" /></button>
-      <button className="play-toggle" type="button" aria-label={props.playing ? "Pause" : "Play"} disabled={props.loading} onClick={props.onToggle}>{props.loading ? <LoaderCircle className="is-spinning" size={21} /> : props.playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button>
-      <button type="button" aria-label="Next track" onClick={props.onNext}><SkipForward size={19} fill="currentColor" aria-hidden="true" /></button>
-      <button className={props.repeat !== "off" ? "control-active" : ""} type="button" aria-pressed={props.repeat !== "off"} aria-label={`Repeat ${props.repeat}`} onClick={props.onRepeat}>{props.repeat === "one" ? <Repeat1 size={17} aria-hidden="true" /> : <Repeat size={17} aria-hidden="true" />}</button>
-    </div>
-    <div className="expanded-progress"><span>{props.formattedPosition}</span><input aria-label="Seek audio" type="range" min={0} max={props.duration} value={Math.min(props.position, props.duration)} onChange={(event) => props.onSeek(Number(event.currentTarget.value))} /><span>{formatTime(props.duration)}</span></div>
-    <div className="expanded-volume">
-      <button type="button" className="expanded-mute-button" onClick={props.onToggleMute} aria-label={props.volume === 0 ? "Unmute audio" : "Mute audio"}>
-        {props.volume === 0 ? <VolumeX size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-        <span>Volume</span>
-      </button>
-      <input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={props.volume} onChange={(event) => props.onVolume(Number(event.currentTarget.value))} />
-    </div>
-    <label className="expanded-sleep-timer">Sleep timer<select aria-label="Sleep timer" value={props.sleepTimerMode} onChange={(event) => props.onSleepTimer(event.currentTarget.value as ReturnType<typeof usePlayerStore.getState>["sleepTimerMode"])}>
-      <option value="off">Off</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option><option value="end">End of current track</option>
-    </select></label>
-  </>;
-}
-
-function formatTime(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
 function waitForAudioMetadata(audio: HTMLAudioElement) {

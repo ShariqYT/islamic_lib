@@ -3,6 +3,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { processNotificationEmailOutbox } from "@/lib/email/outbox";
 import { completeSubmissionUpload } from "@/lib/submissions/service";
+import { autoGenerateSubmissionLyrics } from "@/lib/lyrics/transcription";
 import { objectIdSchema } from "@/lib/validation/library";
 
 type RouteContext = { params: Promise<{ submissionId: string }> };
@@ -15,6 +16,8 @@ export async function POST(request: Request, context: RouteContext) {
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
     const result = await completeSubmissionUpload(user.id, id.data);
     after(async () => { await processNotificationEmailOutbox().catch(() => undefined); });
+    // When the uploader left the lyrics empty, draft synced lyrics from the audio for the reviewer to check.
+    after(async () => { await autoGenerateSubmissionLyrics(id.data).catch(() => undefined); });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not verify the uploaded audio.");
