@@ -1,5 +1,5 @@
 {
-  "name": "nasheed_library",
+  "name": "islamiclib",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "bootstrap:super-admin": "node scripts/bootstrap-super-admin.mjs",
     "push:keys": "node scripts/generate-vapid-keys.mjs",
-    "quran:words": "node scripts/build-quran-words.mjs"
+    "quran:words": "node scripts/build-quran-words.mjs",
+    "seed:catalog": "node scripts/seed-catalog.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1150.0",

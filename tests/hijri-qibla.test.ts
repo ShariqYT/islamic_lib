@@ -19,7 +19,8 @@ describe("Hijri calendar", () => {
 
   it("orders the year's events by date", () => {
     const events = upcomingIslamicEvents(new Date(2026, 9, 16, 12), "Asia/Riyadh");
-    expect(events).toHaveLength(7);
+    expect(events).toHaveLength(10);
+    expect(events.map((event) => event.id)).toEqual(expect.arrayContaining(["mawlid", "isra-miraj", "mid-shaban", "eid-al-adha"]));
     expect(events.map((event) => event.date.getTime())).toEqual([...events.map((event) => event.date.getTime())].sort((a, b) => a - b));
   });
 

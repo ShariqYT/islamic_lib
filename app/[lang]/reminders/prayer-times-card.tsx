@@ -29,9 +29,9 @@ export function PrayerTimesCard() {
     update({ alerts: { ...current.alerts, [name]: enabled } });
     if (enabled && permission === "default") {
       const result = await requestAlertPermission();
-      if (result === "denied") showToast("Notifications are blocked", "warning", { description: "Alerts will still appear here while NasheedLibrary is open." });
+      if (result === "denied") showToast("Notifications are blocked", "warning", { description: "Alerts will still appear here while IslamicLib is open." });
     }
-    showToast(enabled ? `${prayerLabels[name].label} alert on` : `${prayerLabels[name].label} alert off`, "success", { description: enabled ? "It rings while NasheedLibrary is open in a tab." : undefined });
+    showToast(enabled ? `${prayerLabels[name].label} alert on` : `${prayerLabels[name].label} alert off`, "success", { description: enabled ? "It rings while IslamicLib is open in a tab." : undefined });
   }
 
   if (!hydrated) return <div className="prayer-card prayer-card-skeleton" aria-hidden="true" />;
@@ -87,7 +87,7 @@ export function PrayerTimesCard() {
           </div>
           <div className="ui-field">
             <label className="ui-label" htmlFor="prayer-madhab"><span>Asr time</span></label>
-            <SelectField id="prayer-madhab" size="sm" value={settings.madhab} onValueChange={(value) => update({ madhab: value as AsrMadhab })} options={[{ value: "shafi", label: "Standard (Shafi'i, Maliki, Hanbali)" }, { value: "hanafi", label: "Hanafi" }]} />
+            <SelectField id="prayer-madhab" size="sm" value={settings.madhab} onValueChange={(value) => update({ madhab: value as AsrMadhab })} options={[{ value: "hanafi", label: "Hanafi (default)" }, { value: "shafi", label: "Shafi'i, Maliki & Hanbali (earlier)" }]} />
           </div>
           <div className="ui-field">
             <label className="ui-label" htmlFor="prayer-offset"><span>Alert</span></label>

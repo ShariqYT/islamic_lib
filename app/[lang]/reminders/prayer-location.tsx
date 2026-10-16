@@ -11,17 +11,16 @@ import { usePrayerSettings } from "@/app/[lang]/reminders/prayer-settings";
 /** A sensible calculation method for the browser's time zone, used after "Use my location". */
 export function methodForTimeZone(timeZone: string): { method: PrayerMethodId; madhab: AsrMadhab } {
   if (/^Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Kathmandu|Colombo|Kabul)$/.test(timeZone)) return { method: "Karachi", madhab: "hanafi" };
-  if (/^Asia\/(Riyadh|Aden|Bahrain)$/.test(timeZone)) return { method: "UmmAlQura", madhab: "shafi" };
-  if (timeZone === "Asia/Dubai" || timeZone === "Asia/Muscat") return { method: "Dubai", madhab: "shafi" };
-  if (timeZone === "Asia/Qatar") return { method: "Qatar", madhab: "shafi" };
-  if (timeZone === "Asia/Kuwait") return { method: "Kuwait", madhab: "shafi" };
+  if (/^Asia\/(Riyadh|Aden|Bahrain)$/.test(timeZone)) return { method: "UmmAlQura", madhab: "hanafi" };
+  if (timeZone === "Asia/Dubai" || timeZone === "Asia/Muscat") return { method: "Dubai", madhab: "hanafi" };
+  if (timeZone === "Asia/Qatar") return { method: "Qatar", madhab: "hanafi" };
+  if (timeZone === "Asia/Kuwait") return { method: "Kuwait", madhab: "hanafi" };
   if (timeZone === "Europe/Istanbul") return { method: "Turkey", madhab: "hanafi" };
-  if (timeZone === "Africa/Cairo") return { method: "Egyptian", madhab: "shafi" };
-  if (timeZone === "Asia/Tehran") return { method: "Tehran", madhab: "shafi" };
-  if (/^Asia\/(Kuala_Lumpur|Jakarta|Singapore|Makassar|Jayapura|Brunei|Pontianak)$/.test(timeZone)) return { method: "Singapore", madhab: "shafi" };
-  if (timeZone.startsWith("America/")) return { method: "NorthAmerica", madhab: "shafi" };
-  if (timeZone === "Europe/London" || timeZone === "Europe/Dublin") return { method: "MoonsightingCommittee", madhab: "shafi" };
-  return { method: "MuslimWorldLeague", madhab: "shafi" };
+  if (timeZone === "Africa/Cairo") return { method: "Egyptian", madhab: "hanafi" };
+  if (/^Asia\/(Kuala_Lumpur|Jakarta|Singapore|Makassar|Jayapura|Brunei|Pontianak)$/.test(timeZone)) return { method: "Singapore", madhab: "hanafi" };
+  if (timeZone.startsWith("America/")) return { method: "NorthAmerica", madhab: "hanafi" };
+  if (timeZone === "Europe/London" || timeZone === "Europe/Dublin") return { method: "MoonsightingCommittee", madhab: "hanafi" };
+  return { method: "MuslimWorldLeague", madhab: "hanafi" };
 }
 
 /** "Use my location" and "choose a city" — shared by prayer times, the Qibla compass and Ramadan mode. */

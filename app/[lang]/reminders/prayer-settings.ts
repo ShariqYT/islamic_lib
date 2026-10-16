@@ -39,7 +39,7 @@ export function parsePrayerSettings(snapshot: string): PrayerSettings | null {
         id: typeof value.place.id === "string" ? value.place.id : undefined,
       },
       method: isPrayerMethod(value.method) ? value.method : "MuslimWorldLeague",
-      madhab: value.madhab === "hanafi" ? "hanafi" : "shafi",
+      madhab: value.madhab === "shafi" ? "shafi" : "hanafi",
       alerts,
       alertOffset: alertOffsets.includes(value.alertOffset as (typeof alertOffsets)[number]) ? Number(value.alertOffset) : 0,
     };

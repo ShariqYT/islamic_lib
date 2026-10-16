@@ -1,6 +1,10 @@
 import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes, Qibla } from "adhan";
 
-/** Prayer-time calculation, done entirely in the browser from coordinates — no location leaves the device. */
+/**
+ * Prayer-time calculation, done entirely in the browser from coordinates — no location leaves the device.
+ * Only Sunni calculation authorities are offered, and Asr defaults to the Hanafi time (shadow twice an
+ * object's length) everywhere; listeners who follow another school can switch Asr in the prayer settings.
+ */
 
 export const prayerMethods = [
   { id: "MuslimWorldLeague", label: "Muslim World League" },
@@ -14,7 +18,6 @@ export const prayerMethods = [
   { id: "Kuwait", label: "Kuwait" },
   { id: "Singapore", label: "Singapore, Malaysia and Indonesia" },
   { id: "Turkey", label: "Diyanet İşleri (Turkey)" },
-  { id: "Tehran", label: "Institute of Geophysics, Tehran" },
 ] as const;
 
 export type PrayerMethodId = (typeof prayerMethods)[number]["id"];
@@ -46,15 +49,15 @@ export const prayerPlaces: PrayerPlace[] = [
   { id: "karachi", label: "Karachi, Pakistan", latitude: 24.8607, longitude: 67.0011, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
   { id: "lahore", label: "Lahore, Pakistan", latitude: 31.5204, longitude: 74.3587, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
   { id: "dhaka", label: "Dhaka, Bangladesh", latitude: 23.8103, longitude: 90.4125, timeZone: "Asia/Dhaka", method: "Karachi", madhab: "hanafi" },
-  { id: "makkah", label: "Makkah, Saudi Arabia", latitude: 21.3891, longitude: 39.8579, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "shafi" },
-  { id: "madinah", label: "Madinah, Saudi Arabia", latitude: 24.5247, longitude: 39.5692, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "shafi" },
-  { id: "dubai", label: "Dubai, UAE", latitude: 25.2048, longitude: 55.2708, timeZone: "Asia/Dubai", method: "Dubai", madhab: "shafi" },
+  { id: "makkah", label: "Makkah, Saudi Arabia", latitude: 21.3891, longitude: 39.8579, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "hanafi" },
+  { id: "madinah", label: "Madinah, Saudi Arabia", latitude: 24.5247, longitude: 39.5692, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "hanafi" },
+  { id: "dubai", label: "Dubai, UAE", latitude: 25.2048, longitude: 55.2708, timeZone: "Asia/Dubai", method: "Dubai", madhab: "hanafi" },
   { id: "istanbul", label: "Istanbul, Türkiye", latitude: 41.0082, longitude: 28.9784, timeZone: "Europe/Istanbul", method: "Turkey", madhab: "hanafi" },
-  { id: "cairo", label: "Cairo, Egypt", latitude: 30.0444, longitude: 31.2357, timeZone: "Africa/Cairo", method: "Egyptian", madhab: "shafi" },
-  { id: "kuala-lumpur", label: "Kuala Lumpur, Malaysia", latitude: 3.139, longitude: 101.6869, timeZone: "Asia/Kuala_Lumpur", method: "Singapore", madhab: "shafi" },
-  { id: "jakarta", label: "Jakarta, Indonesia", latitude: -6.2088, longitude: 106.8456, timeZone: "Asia/Jakarta", method: "Singapore", madhab: "shafi" },
-  { id: "london", label: "London, United Kingdom", latitude: 51.5074, longitude: -0.1278, timeZone: "Europe/London", method: "MoonsightingCommittee", madhab: "shafi" },
-  { id: "new-york", label: "New York, United States", latitude: 40.7128, longitude: -74.006, timeZone: "America/New_York", method: "NorthAmerica", madhab: "shafi" },
+  { id: "cairo", label: "Cairo, Egypt", latitude: 30.0444, longitude: 31.2357, timeZone: "Africa/Cairo", method: "Egyptian", madhab: "hanafi" },
+  { id: "kuala-lumpur", label: "Kuala Lumpur, Malaysia", latitude: 3.139, longitude: 101.6869, timeZone: "Asia/Kuala_Lumpur", method: "Singapore", madhab: "hanafi" },
+  { id: "jakarta", label: "Jakarta, Indonesia", latitude: -6.2088, longitude: 106.8456, timeZone: "Asia/Jakarta", method: "Singapore", madhab: "hanafi" },
+  { id: "london", label: "London, United Kingdom", latitude: 51.5074, longitude: -0.1278, timeZone: "Europe/London", method: "MoonsightingCommittee", madhab: "hanafi" },
+  { id: "new-york", label: "New York, United States", latitude: 40.7128, longitude: -74.006, timeZone: "America/New_York", method: "NorthAmerica", madhab: "hanafi" },
   { id: "toronto", label: "Toronto, Canada", latitude: 43.6532, longitude: -79.3832, timeZone: "America/Toronto", method: "NorthAmerica", madhab: "hanafi" },
 ];
 

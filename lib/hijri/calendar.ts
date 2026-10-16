@@ -67,10 +67,13 @@ export type IslamicEvent = { id: string; title: string; detail: string; month: n
 export const islamicEvents: IslamicEvent[] = [
   { id: "new-year", title: "Islamic New Year", detail: "1 Muharram — the Hijri year begins.", month: 1, day: 1 },
   { id: "ashura", title: "Day of Ashura", detail: "10 Muharram — a recommended day of fasting.", month: 1, day: 10 },
+  { id: "mawlid", title: "Mawlid an-Nabi ﷺ", detail: "12 Rabi' al-Awwal — the blessed birth of the Prophet Muhammad ﷺ, remembered with salawat and nasheeds.", month: 3, day: 12 },
+  { id: "isra-miraj", title: "Al-Isra' wal-Mi'raj", detail: "27 Rajab — the Night Journey and Ascension, as commonly commemorated.", month: 7, day: 27 },
+  { id: "mid-shaban", title: "Laylat al-Bara'ah (Shab-e-Barat)", detail: "15 Sha'ban — the night of the middle of Sha'ban, spent in worship and seeking forgiveness.", month: 8, day: 15 },
   { id: "ramadan", title: "Ramadan begins", detail: "1 Ramadan — the month of fasting starts.", month: 9, day: 1 },
   { id: "last-ten", title: "The last ten nights", detail: "From the night before 21 Ramadan — seek Laylat al-Qadr.", month: 9, day: 21 },
   { id: "eid-al-fitr", title: "Eid al-Fitr", detail: "1 Shawwal — the celebration that ends Ramadan.", month: 10, day: 1 },
-  { id: "arafah", title: "Day of Arafah", detail: "9 Dhu al-Hijjah — the heart of Hajj, a day of fasting for those not on pilgrimage.", month: 12, day: 9 },
+  { id: "arafah", title: "Day of Arafah", detail: "9 Dhu al-Hijjah — the heart of Hajj, a day of fasting for those not on pilgrimage. The Takbir of Tashriq begins after Fajr.", month: 12, day: 9 },
   { id: "eid-al-adha", title: "Eid al-Adha", detail: "10 Dhu al-Hijjah — the festival of sacrifice.", month: 12, day: 10 },
 ];
 
