@@ -104,9 +104,16 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
   useLayoutEffect(() => {
     const sheet = sheetRef.current;
     if (!sheet) return;
+    // Guard so the unmount callback only fires once even if the animation is interrupted.
+    const closedRef = { done: false };
+    const finishClose = () => {
+      if (closedRef.done) return;
+      closedRef.done = true;
+      onClosed();
+    };
     if (reducedMotion()) {
       gsap.set(sheet, { clearProps: "all" });
-      if (!open) onClosed();
+      if (!open) finishClose();
       return;
     }
     const context = gsap.context(() => {
@@ -117,10 +124,16 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
           .fromTo(".np-reveal", { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.05 }, 0.18)
           .fromTo(".np-panels", { x: 30, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.8 }, 0.22);
       } else {
-        gsap.to(sheet, { yPercent: 8, autoAlpha: 0, duration: 0.38, ease: "power3.in", onComplete: onClosed });
+        gsap.to(sheet, { yPercent: 8, autoAlpha: 0, duration: 0.38, ease: "power3.in", onComplete: finishClose });
+        // Fallback in case the tween is killed/throttled and never completes.
+        window.setTimeout(finishClose, 450);
       }
     }, sheet);
-    return () => context.revert();
+    return () => {
+      context.revert();
+      // If the sheet is closing and the animation was interrupted, still unmount.
+      if (!open) finishClose();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only replay when the sheet opens or closes
   }, [open]);
 

@@ -36,14 +36,16 @@ export function detectPerformanceTier(hints: NavigatorHints): PerformanceTier {
 
 export function resolvePerformanceTier(preference: string | null | undefined, hints: NavigatorHints): PerformanceTier {
   if (preference === "lite" || preference === "full") return preference;
-  return detectPerformanceTier(hints);
+  if (preference === "auto") return detectPerformanceTier(hints);
+  // New visitors (no stored choice) get full effects by default.
+  return "full";
 }
 
 /**
  * Runs in <head> before the first paint so no heavy effect ever starts on a lite device.
  * Sets `data-perf` ("lite" | "full") and `data-motion` ("reduce" | "lite" | "ok") on <html>.
  */
-export const performanceTierScript = `(()=>{const d=document.documentElement;let p=null;try{p=localStorage.getItem(${JSON.stringify(PERFORMANCE_STORAGE_KEY)})}catch{}const n=navigator;const tier=(${detectPerformanceTier.toString()});const t=p==="lite"||p==="full"?p:tier({userAgent:n.userAgent,platform:n.platform,maxTouchPoints:n.maxTouchPoints,deviceMemory:n.deviceMemory,hardwareConcurrency:n.hardwareConcurrency,connection:n.connection});d.dataset.perf=t;d.dataset.motion=matchMedia("(prefers-reduced-motion: reduce)").matches||location.pathname.startsWith("/admin")?"reduce":t==="lite"?"lite":"ok";})();`;
+export const performanceTierScript = `(()=>{const d=document.documentElement;let p=null;try{p=localStorage.getItem(${JSON.stringify(PERFORMANCE_STORAGE_KEY)})}catch{}const n=navigator;const tier=(${detectPerformanceTier.toString()});const t=p==="lite"||p==="full"?p:p==="auto"?tier({userAgent:n.userAgent,platform:n.platform,maxTouchPoints:n.maxTouchPoints,deviceMemory:n.deviceMemory,hardwareConcurrency:n.hardwareConcurrency,connection:n.connection}):"full";d.dataset.perf=t;d.dataset.motion=matchMedia("(prefers-reduced-motion: reduce)").matches||location.pathname.startsWith("/admin")?"reduce":t==="lite"?"lite":"ok";})();`;
 
 /** Client-only helpers. */
 export function isLitePerformance() {
