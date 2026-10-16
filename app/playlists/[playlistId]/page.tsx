@@ -4,8 +4,11 @@ import { Suspense, cache } from "react";
 import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { TrackActions } from "@/app/explore/track-actions";
-import { formatDuration } from "@/app/catalog/catalog-track-list";
+import { Globe2, Link2, ListMusic, Music2 } from "lucide-react";
+import { collectionLanguages, formatListeningTime, languageSummary } from "@/app/catalog/catalog-track-list";
+import { CollectionCover, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
+import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
+import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { getPublicPlaylist } from "@/lib/library/service";
 import { objectIdSchema } from "@/lib/validation/library";
 
@@ -42,24 +45,36 @@ async function PublicPlaylistContent({ params }: Props) {
   const playlist = await getVisiblePlaylist(id.data);
   if (!playlist) notFound();
 
+  const tracks = playlist.tracks.map(({ track }) => track);
+  const totalSeconds = tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
+  const languages = collectionLanguages(tracks);
+  const unlisted = playlist.visibility === "UNLISTED";
+
   return (
-    <main className="subpage page-width playlist-detail-page public-playlist-page">
-      <div className="section-kicker"><span>COMMUNITY PLAYLIST</span><span className="kicker-line" /> {playlist.visibility === "UNLISTED" ? "UNLISTED LINK" : "PUBLIC"}</div>
-      <div className="playlist-detail-heading">
-        <p className="eyebrow"><span className="eyebrow-dot" /> {playlist.tracks.length} {playlist.tracks.length === 1 ? "recording" : "recordings"}</p>
-        <h1>{playlist.title}</h1>
-        {playlist.description && <p className="subpage-lede">{playlist.description}</p>}
-      </div>
-      <section className="playlist-editor-tracks" aria-labelledby="public-playlist-tracks">
-        <div className="search-result-heading"><h2 id="public-playlist-tracks">Track list</h2><Link className="text-link dark-link" href="/explore">Explore the library <span aria-hidden="true">→</span></Link></div>
-        {playlist.tracks.length ? <ol className="playlist-editor-list public-playlist-list">
-          {playlist.tracks.map(({ track }, index) => <li key={track.id}>
-            <span className="catalog-track-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-            <div className="playlist-editor-track-copy"><Link href={`/tracks/${track.slug}`}>{track.title}</Link><span><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> · {track.language}</span></div>
-            <span className="track-meta">{formatDuration(track.durationSeconds)}</span>
-            <TrackActions track={track} />
-          </li>)}
-        </ol> : <p className="library-empty">This playlist does not have any currently published tracks.</p>}
+    <main className="subpage page-width playlist-detail-page public-playlist-page collection-page">
+      <div className="section-kicker"><span>COMMUNITY PLAYLIST</span><span className="kicker-line" /> {unlisted ? "UNLISTED LINK" : "PUBLIC"}</div>
+      <CollectionHero
+        id="public-playlist-title"
+        cover={<CollectionCover kind="playlist" title={playlist.title} size="lg" />}
+        badge={<span className="ui-badge">{unlisted ? <Link2 size={13} aria-hidden="true" /> : <Globe2 size={13} aria-hidden="true" />} {unlisted ? "Unlisted playlist" : "Public playlist"}</span>}
+        title={playlist.title}
+        description={playlist.description || undefined}
+        stats={[
+          { label: tracks.length === 1 ? "Recording" : "Recordings", value: tracks.length },
+          { label: "Total length", value: totalSeconds ? formatListeningTime(totalSeconds) : "—" },
+          ...(languages.length ? [{ label: languageSummary(languages), value: languages.length }] : []),
+          { label: "Last updated", value: new Date(playlist.updatedAt).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) },
+        ]}
+        actions={<>
+          <PlayAllButton tracks={tracks} context={playlist.title} />
+          <CopyLinkButton label="Copy link" copiedMessage="Playlist link copied" />
+        </>}
+      />
+      <section className="track-section" aria-labelledby="public-playlist-tracks">
+        <SectionHeader id="public-playlist-tracks" title="Track list" description="Only recordings that are currently published are shown." aside={<Link className="ui-btn ui-btn-ghost ui-btn-sm" href="/playlists"><ListMusic size={14} aria-hidden="true" /> More playlists</Link>} />
+        {tracks.length ? <TrackList label={`${playlist.title} track list`}>
+          {tracks.map((track, index) => <li key={track.id}><TrackCard track={track} position={index + 1} /></li>)}
+        </TrackList> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Music2 size={24} aria-hidden="true" /></span><h3>Nothing to play right now.</h3><p>This playlist doesn’t have any currently published recordings.</p><Link className="ui-btn" href="/explore">Explore the library</Link></div>}
       </section>
     </main>
   );

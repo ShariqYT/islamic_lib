@@ -331,8 +331,10 @@ html[data-theme="dark"] .ui-card { box-shadow: 0 16px 45px rgba(0, 0, 0, .22), i
 .ui-skeleton { border-radius: 12px; background: linear-gradient(100deg, var(--surface-muted) 20%, var(--surface) 40%, var(--surface-muted) 60%); background-size: 200% 100%; animation: loading-shimmer 1.6s ease-in-out infinite; }
 
 /* ---------- Toasts (Sonner) ---------- */
-[data-sonner-toaster] { --width: 380px; font-family: var(--font-sans); }
+[data-sonner-toaster] { --width: 380px; font-family: var(--font-sans); transition: bottom .3s var(--ui-ease); }
 body:not(:has(.mini-player)) [data-sonner-toaster][data-y-position="bottom"] { --offset-bottom: 24px !important; --mobile-offset-bottom: 16px !important; }
+/* Keep toasts clear of the player's inline playback error, which sits just above the mini player. */
+body:has(.mini-player-error) [data-sonner-toaster][data-y-position="bottom"] { --offset-bottom: 196px !important; --mobile-offset-bottom: 236px !important; }
 [data-sonner-toaster] [data-sonner-toast].nl-toast {
   gap: 12px; align-items: flex-start; padding: 14px 16px 14px 14px; border: 1px solid var(--ui-pop-border); border-radius: 18px;
   background: color-mix(in srgb, var(--ui-pop-bg) 94%, transparent); color: var(--ink);

@@ -2,12 +2,16 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ArrowRight, BookmarkMinus, Disc3, LoaderCircle, UserMinus, Users } from "lucide-react";
+import { CollectionCard, CollectionGrid, SectionHeader } from "@/app/ui/collection-card";
+import { showToast } from "@/app/ui/toast-viewport";
 
 export interface SavedCatalogCollectionItem {
   id: string;
   title: string;
   href: string;
   meta: string;
+  detail?: string;
 }
 
 export function SavedCatalogCollection({
@@ -24,7 +28,6 @@ export function SavedCatalogCollection({
   const [items, setItems] = useState(initialItems);
   const [count, setCount] = useState(initialCount);
   const [pendingId, setPendingId] = useState("");
-  const [error, setError] = useState("");
   const isAlbums = entity === "albums";
   const heading = isAlbums ? "Saved albums" : "Artists you follow";
   const endpoint = isAlbums ? "/api/library/albums" : "/api/library/follows";
@@ -32,7 +35,6 @@ export function SavedCatalogCollection({
 
   async function removeItem(item: SavedCatalogCollectionItem) {
     setPendingId(item.id);
-    setError("");
     try {
       const response = await fetch(endpoint, {
         method: "DELETE",
@@ -43,30 +45,51 @@ export function SavedCatalogCollection({
       if (!response.ok) throw new Error(result.error ?? `Could not update ${heading.toLowerCase()}.`);
       setItems((current) => current.filter(({ id }) => id !== item.id));
       setCount((current) => Math.max(0, current - 1));
+      showToast(isAlbums ? "Album removed from your library" : "Artist unfollowed", "success", { description: item.title });
     } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : `Could not update ${heading.toLowerCase()}.`);
+      showToast(removeError instanceof Error ? removeError.message : `Could not update ${heading.toLowerCase()}.`, "error");
     } finally {
       setPendingId("");
     }
   }
 
   return (
-    <section className="library-section" aria-labelledby={`${entity}-heading`}>
-      <div className="library-section-heading"><div><p className="eyebrow">{isAlbums ? "YOUR COLLECTION" : "YOUR PICKS"}</p><h2 id={`${entity}-heading`}>{heading}</h2></div><span>{count} {isAlbums ? "saved" : "following"}</span></div>
-      {items.length ? <ul className="playlist-list saved-catalog-list">
-        {items.map((item) => (
-          <li key={item.id}>
-            <span className="playlist-symbol" aria-hidden="true">{isAlbums ? "♫" : "✳"}</span>
-            <Link className="track-title" href={item.href}>{item.title}</Link>
-            <span className="track-meta">{item.meta}</span>
-            <button className="track-save saved-catalog-remove" type="button" disabled={pendingId === item.id} onClick={() => void removeItem(item)}>
-              {pendingId === item.id ? "Removing…" : "Remove"}
-            </button>
-          </li>
-        ))}
-      </ul> : <p className="library-empty">{isAlbums ? "Albums you save from their release pages will appear here." : "Artists you follow from their pages will appear here."}</p>}
-      {viewAllHref && initialCount > initialItems.length && <Link className="library-collection-more" href={viewAllHref}>View all {isAlbums ? "saved albums" : "followed artists"} <span aria-hidden="true">→</span></Link>}
-      {error && <p className="track-action-message track-action-error" role="status">{error}</p>}
+    <section className="track-section" aria-labelledby={`${entity}-heading`}>
+      <SectionHeader
+        id={`${entity}-heading`}
+        title={heading}
+        description={isAlbums ? "Releases you saved to come back to." : "Artists whose recordings you want to keep up with."}
+        aside={<span className="ui-badge library-section-count">{count} {isAlbums ? "saved" : "following"}</span>}
+      />
+      {items.length ? (
+        <CollectionGrid label={heading}>
+          {items.map((item) => (
+            <li key={item.id}>
+              <CollectionCard
+                kind={isAlbums ? "album" : "artist"}
+                href={item.href}
+                title={item.title}
+                subtitle={item.meta}
+                meta={item.detail}
+                action={(
+                  <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={pendingId === item.id} onClick={() => void removeItem(item)} aria-label={`${isAlbums ? "Remove" : "Unfollow"} ${item.title}`}>
+                    {pendingId === item.id ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : isAlbums ? <BookmarkMinus size={14} aria-hidden="true" /> : <UserMinus size={14} aria-hidden="true" />}
+                    {isAlbums ? "Remove" : "Unfollow"}
+                  </button>
+                )}
+              />
+            </li>
+          ))}
+        </CollectionGrid>
+      ) : (
+        <div className="ui-empty library-empty-card">
+          <span className="ui-empty-icon">{isAlbums ? <Disc3 size={24} aria-hidden="true" /> : <Users size={24} aria-hidden="true" />}</span>
+          <h3>{isAlbums ? "No saved albums yet." : "You’re not following anyone yet."}</h3>
+          <p>{isAlbums ? "Use “Save album” on a release page and it will appear here." : "Use “Follow artist” on an artist page to keep their work close."}</p>
+          <Link className="ui-btn" href={isAlbums ? "/new-releases" : "/explore"}>{isAlbums ? "Browse new releases" : "Explore the collection"}</Link>
+        </div>
+      )}
+      {viewAllHref && initialCount > initialItems.length ? <Link className="library-view-all" href={viewAllHref}>View all {isAlbums ? "saved albums" : "followed artists"} <ArrowRight size={15} aria-hidden="true" /></Link> : null}
     </section>
   );
 }

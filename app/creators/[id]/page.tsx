@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import { ArrowLeft, BadgeCheck, ExternalLink, Globe2, Info } from "lucide-react";
-import { CatalogTrackList } from "@/app/catalog/catalog-track-list";
+import { CatalogTrackList, formatListeningTime, languageSummary } from "@/app/catalog/catalog-track-list";
 import { getPublicCreatorById } from "@/lib/creator/service";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 import { CreatorActions } from "@/app/creators/[id]/creator-actions";
@@ -36,12 +36,6 @@ function hostnameOf(url: string) {
   try { return new URL(url).hostname.replace(/^www\./u, ""); } catch { return url; }
 }
 
-function formatListeningTime(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
-}
-
 async function CreatorContent({ params }: Props) {
   const { id } = await params;
   await io();
@@ -62,7 +56,7 @@ async function CreatorContent({ params }: Props) {
           <div className="creator-hero-stats">
             <div className="creator-stat"><strong>{creator.releases.length}</strong><span>{creator.releases.length === 1 ? "Approved recording" : "Approved recordings"}</span></div>
             <div className="creator-stat"><strong>{totalSeconds ? formatListeningTime(totalSeconds) : "—"}</strong><span>Total listening time</span></div>
-            <div className="creator-stat"><strong>{languages.length || "—"}</strong><span>{languages.length ? languages.slice(0, 3).join(" · ") : "Languages"}</span></div>
+            <div className="creator-stat"><strong>{languages.length || "—"}</strong><span>{languages.length ? languageSummary(languages) : "Languages"}</span></div>
             {creator.verifiedAt ? <div className="creator-stat"><strong><time dateTime={new Date(creator.verifiedAt).toISOString()}>{new Date(creator.verifiedAt).toLocaleDateString("en", { month: "short", year: "numeric", timeZone: "UTC" })}</time></strong><span>Profile verified</span></div> : null}
           </div>
           <CreatorActions name={creator.displayName} tracks={creator.releases} />

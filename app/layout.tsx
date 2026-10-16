@@ -14,6 +14,7 @@ import "./styles/ui-kit.css";
 import "./styles/tracks.css";
 import "./styles/account.css";
 import "./styles/discovery.css";
+import "./styles/collections.css";
 import "./styles/admin.css";
 
 export const metadata: Metadata = {
@@ -70,7 +71,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script
           id="theme-preference"

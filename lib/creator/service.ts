@@ -70,6 +70,85 @@ export async function getOwnCreatorOverview(userId: string) {
   };
 }
 
+const DAY_MS = 86_400_000;
+const qualifyingListen = { $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] };
+
+function startOfUtcDay(timestamp: number) {
+  const date = new Date(timestamp);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+/** Consecutive UTC day keys ending on `endDay`, oldest first. */
+function dayKeys(endDay: number, count: number) {
+  return Array.from({ length: count }, (_, index) => new Date(endDay - (count - 1 - index) * DAY_MS).toISOString().slice(0, 10));
+}
+
+export type CreatorDailyPoint = { date: string; plays: number; listeners: number; minutes: number };
+export type CreatorPeriodTotal = { current: number; previous: number };
+
+/**
+ * Aggregate listening insights for recordings attributed to a creator: daily plays, listeners, and minutes for the
+ * current period, totals compared with the previous period, and per-recording play counts. Listener identities are
+ * never returned.
+ */
+export async function getOwnCreatorInsights(userId: string, now: number, days = 30) {
+  await connectToDatabase();
+  const today = startOfUtcDay(now);
+  const currentKeys = dayKeys(today, days);
+  const previousKeys = dayKeys(today - days * DAY_MS, days);
+  const currentStart = new Date(today - (days - 1) * DAY_MS);
+  const previousStart = new Date(today - (2 * days - 1) * DAY_MS);
+  const owned = await TrackModel.find({ rightsDeclaredBy: id(userId) }).select("_id").lean();
+  const trackIds = owned.map((track) => track._id);
+  const empty = {
+    days,
+    activity: currentKeys.map((date): CreatorDailyPoint => ({ date, plays: 0, listeners: 0, minutes: 0 })),
+    plays: { current: 0, previous: 0 } as CreatorPeriodTotal,
+    listeners: { current: 0, previous: 0 } as CreatorPeriodTotal,
+    hours: { current: 0, previous: 0 } as CreatorPeriodTotal,
+    allTimePlays: 0,
+    byTrack: {} as Record<string, { current: number; allTime: number }>,
+  };
+  if (!trackIds.length) return empty;
+
+  const [daily, listenerTotals, perTrack] = await Promise.all([
+    ListeningHistoryModel.aggregate<{ _id: string; plays: number; listeners: number; seconds: number }>([
+      { $match: { track: { $in: trackIds }, playedAt: { $gte: previousStart }, ...qualifyingListen } },
+      { $project: { user: 1, secondsPlayed: 1, day: { $dateToString: { format: "%Y-%m-%d", date: "$playedAt" } } } },
+      { $group: { _id: { day: "$day", user: "$user" }, plays: { $sum: 1 }, seconds: { $sum: "$secondsPlayed" } } },
+      { $group: { _id: "$_id.day", plays: { $sum: "$plays" }, listeners: { $sum: 1 }, seconds: { $sum: "$seconds" } } },
+    ]),
+    ListeningHistoryModel.aggregate<{ _id: boolean; listeners: number }>([
+      { $match: { track: { $in: trackIds }, playedAt: { $gte: previousStart }, ...qualifyingListen } },
+      { $project: { user: 1, current: { $gte: ["$playedAt", currentStart] } } },
+      { $group: { _id: { user: "$user", current: "$current" } } },
+      { $group: { _id: "$_id.current", listeners: { $sum: 1 } } },
+    ]),
+    ListeningHistoryModel.aggregate<{ _id: Types.ObjectId; allTime: number; current: number }>([
+      { $match: { track: { $in: trackIds }, ...qualifyingListen } },
+      { $group: { _id: "$track", allTime: { $sum: 1 }, current: { $sum: { $cond: [{ $gte: ["$playedAt", currentStart] }, 1, 0] } } } },
+    ]),
+  ]);
+
+  const byDay = new Map(daily.map((row) => [row._id, row]));
+  const sum = (keys: string[], field: "plays" | "seconds") => keys.reduce((total, key) => total + Number(byDay.get(key)?.[field] ?? 0), 0);
+  return {
+    days,
+    activity: currentKeys.map((date): CreatorDailyPoint => {
+      const row = byDay.get(date);
+      return { date, plays: Number(row?.plays ?? 0), listeners: Number(row?.listeners ?? 0), minutes: Math.round(Number(row?.seconds ?? 0) / 60) };
+    }),
+    plays: { current: sum(currentKeys, "plays"), previous: sum(previousKeys, "plays") },
+    listeners: {
+      current: Number(listenerTotals.find((row) => row._id === true)?.listeners ?? 0),
+      previous: Number(listenerTotals.find((row) => row._id === false)?.listeners ?? 0),
+    },
+    hours: { current: sum(currentKeys, "seconds") / 3_600, previous: sum(previousKeys, "seconds") / 3_600 },
+    allTimePlays: perTrack.reduce((total, row) => total + Number(row.allTime ?? 0), 0),
+    byTrack: Object.fromEntries(perTrack.map((row) => [String(row._id), { current: Number(row.current ?? 0), allTime: Number(row.allTime ?? 0) }])),
+  };
+}
+
 export async function saveOwnCreatorProfile(userId: string, input: CreatorProfileInput) {
   await connectToDatabase();
   const user = id(userId);

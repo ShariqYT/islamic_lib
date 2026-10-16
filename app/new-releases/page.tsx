@@ -4,7 +4,10 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { listNewReleases } from "@/lib/catalog/service";
 import { DatabaseConfigurationError } from "@/lib/config/env";
+import { Disc3 } from "lucide-react";
 import { formatReleaseDate } from "@/app/catalog/catalog-track-list";
+import { CollectionPagination } from "@/app/library/collection-pagination";
+import { CollectionCard, CollectionGrid, SectionHeader } from "@/app/ui/collection-card";
 import { z } from "zod";
 
 export const metadata = {
@@ -32,38 +35,39 @@ async function NewReleasesContent({ searchParams }: Props) {
   }
 
   return (
-    <main className="subpage page-width discovery-page">
-      <div className="section-kicker"><span>DISCOVER</span><span className="kicker-line" /> RECENTLY RELEASED
-      </div>
+    <main className="subpage page-width discovery-page collection-page">
+      <div className="section-kicker"><span>DISCOVER</span><span className="kicker-line" /> RECENTLY RELEASED</div>
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> Fresh from the catalog</p>
         <h1>New releases<br /><em>to sit with.</em></h1>
         <p className="subpage-lede">Published albums, listed by their release date. Every recording has passed review.</p>
       </div>
-      {unavailable || unconfigured ? <section className="catalog-empty">
-        <span className="empty-label">{unconfigured ? "CATALOG IN SETUP" : "A MOMENT, PLEASE"}</span>
-        <h2>{unconfigured ? "The release shelf is being connected." : "The release shelf is temporarily unavailable."}</h2>
-        <p>{unconfigured ? "Published albums will appear here when the catalog is configured." : "Please try again in a little while."}</p>
-      </section> : result?.items.length ? <>
-        <div className="search-result-heading"><h2>{result.total} {result.total === 1 ? "release" : "releases"}</h2><span>Published albums</span></div>
-        <div className="catalog-release-grid">
-          {result.items.map((album) => <Link className="catalog-release-card" key={album.id} href={`/albums/${album.slug}`}>
-            <span className="catalog-release-art" aria-hidden="true">♫</span>
-            <span className="catalog-release-copy"><strong>{album.title}</strong><span>{album.artist.name} · {formatReleaseDate(album.releaseDate)}</span><span>{album.trackCount} published recordings</span></span>
-            <span aria-hidden="true">↗</span>
-          </Link>)}
+      {unavailable || unconfigured ? (
+        <div className="ui-empty library-empty-card">
+          <span className="ui-empty-icon"><Disc3 size={24} aria-hidden="true" /></span>
+          <h2>{unconfigured ? "The release shelf is being connected." : "The release shelf is temporarily unavailable."}</h2>
+          <p>{unconfigured ? "Published albums will appear here when the catalog is configured." : "Please try again in a little while."}</p>
         </div>
-        {result.pages > 1 && <nav className="history-pagination" aria-label="New release pages">
-          {result.page > 1 ? <Link className="button button-outline" href={`/new-releases?page=${result.page - 1}`}>← Newer</Link> : <span />}
-          <span>Page {result.page} of {result.pages}</span>
-          {result.page < result.pages ? <Link className="button button-outline" href={`/new-releases?page=${result.page + 1}`}>Older →</Link> : <span />}
-        </nav>}
-      </> : <section className="catalog-empty">
-        <span className="empty-label">A NOTE FROM THE LIBRARY</span>
-        <h2>The next releases<br />are being prepared.</h2>
-        <p>There are no dated published albums yet. New releases will appear here after review.</p>
-        <Link className="text-link dark-link" href="/explore">Explore published recordings <span aria-hidden="true">→</span></Link>
-      </section>}
+      ) : result?.items.length ? (
+        <section className="track-section" aria-labelledby="new-releases-heading">
+          <SectionHeader id="new-releases-heading" title="Latest albums" description="Newest release date first." aside={<span className="ui-badge library-section-count">{result.total} {result.total === 1 ? "release" : "releases"}</span>} />
+          <CollectionGrid label="New releases">
+            {result.items.map((album) => (
+              <li key={album.id}>
+                <CollectionCard kind="album" href={`/albums/${album.slug}`} title={album.title} subtitle={<>{album.artist.name} · {formatReleaseDate(album.releaseDate)}</>} meta={`${album.trackCount} published ${album.trackCount === 1 ? "recording" : "recordings"}`} />
+              </li>
+            ))}
+          </CollectionGrid>
+          <CollectionPagination href="/new-releases" page={result.page} pages={result.pages} label="New release" previousLabel="Newer" nextLabel="Older" />
+        </section>
+      ) : (
+        <div className="ui-empty library-empty-card">
+          <span className="ui-empty-icon"><Disc3 size={24} aria-hidden="true" /></span>
+          <h2>The next releases are being prepared.</h2>
+          <p>There are no dated published albums yet. New releases will appear here after review.</p>
+          <Link className="ui-btn" href="/explore">Explore published recordings</Link>
+        </div>
+      )}
     </main>
   );
 }

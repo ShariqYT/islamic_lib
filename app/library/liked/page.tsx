@@ -3,12 +3,15 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Compass, Heart } from "lucide-react";
 import { auth } from "@/auth";
 import { CollectionPagination } from "@/app/library/collection-pagination";
-import { LibraryCollectionNavigation } from "@/app/library/collection-navigation";
 import { SavedTrackList } from "@/app/library/saved-track-list";
+import { PlayAllButton } from "@/app/ui/collection-actions";
+import { SectionHeader } from "@/app/ui/collection-card";
 import { listFavoriteTracks } from "@/lib/library/service";
 import { libraryPageSchema } from "@/lib/validation/library";
+import type { PlayerTrack } from "@/lib/player/types";
 
 export const metadata = { title: "Liked tracks", robots: { index: false, follow: false } };
 
@@ -27,15 +30,24 @@ async function LikedTracksContent({ searchParams }: { searchParams: Promise<{ pa
     <main className="subpage library-page page-width">
       <div className="section-kicker"><span>YOUR SPACE</span><span className="kicker-line" /> PRIVATE TO YOU</div>
       <div className="library-welcome">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Signed in as {session.user.email}</p>
+        <p className="eyebrow"><span className="eyebrow-dot" /> Your library</p>
         <h1>Tracks that<br /><em>stay with you.</em></h1>
         <p className="subpage-lede">Your liked tracks are private to your account. Play one now or add it to the queue for later.</p>
-        <div className="library-actions"><Link className="button button-dark" href="/explore">Explore the collection <span aria-hidden="true">→</span></Link></div>
+        <div className="library-actions">
+          <PlayAllButton tracks={tracks.items.map((item: { track: PlayerTrack }) => item.track)} context="Your liked tracks" />
+          <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/explore"><Compass size={16} aria-hidden="true" /> Explore the collection</Link>
+        </div>
       </div>
-      <LibraryCollectionNavigation current="liked" />
-      <section className="library-section" aria-labelledby="liked-tracks-heading">
-        <div className="library-section-heading"><div><p className="eyebrow">YOUR COLLECTION</p><h2 id="liked-tracks-heading">Liked tracks</h2></div><span>{tracks.total} saved</span></div>
-        {tracks.items.length ? <SavedTrackList initialTracks={tracks.items} /> : <p className="library-empty">Like published tracks from Explore or their detail pages and they will appear here.</p>}
+      <section className="track-section" aria-labelledby="liked-tracks-heading">
+        <SectionHeader id="liked-tracks-heading" title="Liked tracks" description="Newest first. Unlike a track to remove it from this list." aside={<span className="ui-badge library-section-count">{tracks.total} liked</span>} />
+        {tracks.items.length ? <SavedTrackList key={page} initialTracks={tracks.items} offset={(page - 1) * 24} /> : (
+          <div className="ui-empty library-empty-card">
+            <span className="ui-empty-icon"><Heart size={24} aria-hidden="true" /></span>
+            <h3>Nothing liked yet.</h3>
+            <p>Choose “Save to library” from any track’s menu and it will be kept here.</p>
+            <Link className="ui-btn" href="/explore">Find something to love</Link>
+          </div>
+        )}
         <CollectionPagination href="/library/liked" page={page} pages={tracks.pages} label="Liked tracks" />
       </section>
     </main>

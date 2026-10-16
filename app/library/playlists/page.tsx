@@ -1,12 +1,12 @@
 import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
-import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CollectionPagination } from "@/app/library/collection-pagination";
 import { CreatePlaylistForm } from "@/app/library/create-playlist-form";
-import { LibraryCollectionNavigation } from "@/app/library/collection-navigation";
+import { OwnPlaylistGrid } from "@/app/library/playlist-collection";
+import { SectionHeader } from "@/app/ui/collection-card";
 import { listPlaylists } from "@/lib/library/service";
 import { libraryPageSchema } from "@/lib/validation/library";
 
@@ -27,21 +27,14 @@ async function LibraryPlaylistsContent({ searchParams }: { searchParams: Promise
     <main className="subpage library-page page-width">
       <div className="section-kicker"><span>YOUR SPACE</span><span className="kicker-line" /> PRIVATE TO YOU</div>
       <div className="library-welcome">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Signed in as {session.user.email}</p>
+        <p className="eyebrow"><span className="eyebrow-dot" /> Your library</p>
         <h1>Your playlists<br /><em>your own order.</em></h1>
         <p className="subpage-lede">Create private playlists or share a public or unlisted mix. You can change visibility and reorder tracks from each playlist page.</p>
       </div>
-      <LibraryCollectionNavigation current="playlists" />
-      <section className="library-section" aria-labelledby="playlists-heading">
-        <div className="library-section-heading"><div><p className="eyebrow">MADE BY YOU</p><h2 id="playlists-heading">Your playlists</h2></div><span>{playlists.total} {playlists.total === 1 ? "playlist" : "playlists"}</span></div>
+      <section className="track-section" aria-labelledby="playlists-heading">
+        <SectionHeader id="playlists-heading" title="Made by you" description="Open a playlist to rename it, reorder it, or change who can see it." aside={<span className="ui-badge library-section-count">{playlists.total} {playlists.total === 1 ? "playlist" : "playlists"}</span>} />
         <CreatePlaylistForm />
-        {playlists.items.length ? (
-          <ul className="playlist-list">
-            {playlists.items.map((playlist) => (
-              <li key={playlist.id}><span className="playlist-symbol" aria-hidden="true">▤</span><Link className="track-title" href={`/library/playlists/${playlist.id}`}>{playlist.title}</Link><span className="track-meta">{playlist.trackCount} tracks · {playlist.visibility.toLowerCase()}</span></li>
-            ))}
-          </ul>
-        ) : <p className="library-empty">Your playlists are private by default. Create one above to get started.</p>}
+        <OwnPlaylistGrid playlists={playlists.items} />
         <CollectionPagination href="/library/playlists" page={page} pages={playlists.pages} label="Playlists" />
       </section>
     </main>

@@ -4,8 +4,11 @@ import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
-import { CatalogTrackList, formatReleaseDate } from "@/app/catalog/catalog-track-list";
+import { Disc3 } from "lucide-react";
+import { CatalogTrackList, collectionLanguages, formatListeningTime, languageSummary } from "@/app/catalog/catalog-track-list";
 import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
+import { CollectionCover, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
+import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedAlbumBySlug } from "@/lib/catalog/service";
 
 const getAlbum = cache((slug: string) => getPublishedAlbumBySlug(slug));
@@ -37,19 +40,33 @@ async function AlbumContent({ params }: Props) {
   const album = await getAlbum(slug);
   if (!album) notFound();
 
+  const totalSeconds = album.tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
+  const languages = collectionLanguages(album.tracks);
+  const coverArtwork = album.tracks.find((track) => track.artworkUrl)?.artworkUrl ?? null;
+
   return (
-    <main className="subpage page-width catalog-detail-page">
+    <main className="subpage page-width catalog-detail-page collection-page">
       <div className="section-kicker"><span>RELEASE</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
-      <div className="catalog-detail-heading catalog-album-heading">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Album</p>
-        <span className="catalog-release-art catalog-album-art" aria-hidden="true">♫</span>
-        <h1>{album.title}</h1>
-        <p className="catalog-byline"><Link href={`/artists/${album.artist.slug}`}>{album.artist.name}</Link></p>
-        <p className="catalog-detail-meta">{formatReleaseDate(album.releaseDate)} · {album.tracks.length} recordings</p>
-        <SaveToLibraryButton entity="album" id={album.id} />
-      </div>
-      <section className="catalog-detail-section" aria-labelledby="album-tracks">
-        <div className="search-result-heading"><h2 id="album-tracks">Track list</h2><span>Reviewed and approved</span></div>
+      <CollectionHero
+        id="album-title"
+        cover={<CollectionCover kind="album" title={album.title} size="lg" artworkUrl={coverArtwork} />}
+        badge={<span className="ui-badge"><Disc3 size={13} aria-hidden="true" /> Album</span>}
+        title={album.title}
+        byline={<>by <Link href={`/artists/${album.artist.slug}`}>{album.artist.name}</Link></>}
+        stats={[
+          { label: album.tracks.length === 1 ? "Recording" : "Recordings", value: album.tracks.length },
+          { label: "Total length", value: totalSeconds ? formatListeningTime(totalSeconds) : "—" },
+          { label: "Released", value: album.releaseDate ? new Date(album.releaseDate).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—" },
+          ...(languages.length ? [{ label: languageSummary(languages), value: languages.length }] : []),
+        ]}
+        actions={<>
+          <PlayAllButton tracks={album.tracks} context={`${album.title} · ${album.artist.name}`} />
+          <SaveToLibraryButton entity="album" id={album.id} name={album.title} size="lg" />
+          <CopyLinkButton label="Copy link" copiedMessage="Album link copied" />
+        </>}
+      />
+      <section className="track-section" aria-labelledby="album-tracks">
+        <SectionHeader id="album-tracks" title="Track list" description="Every recording on this release has been reviewed and approved." aside={<span className="ui-badge library-section-count">{album.tracks.length} {album.tracks.length === 1 ? "recording" : "recordings"}</span>} />
         <CatalogTrackList tracks={album.tracks} label={`${album.title} track list`} />
       </section>
     </main>

@@ -6,10 +6,11 @@ import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Bookmark, BookmarkCheck, LoaderCircle, LogIn, UserCheck, UserPlus } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
+import { showToast } from "@/app/ui/toast-viewport";
 
 type LibraryEntity = "album" | "artist";
 
-export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id: string }) {
+export function SaveToLibraryButton({ entity, id, name, size = "md" }: { entity: LibraryEntity; id: string; name?: string; size?: "md" | "lg" }) {
   const pathname = usePathname();
   const { data: authSession, status: sessionStatus } = useSession();
   const sessionRole = authSession?.user?.role;
@@ -59,9 +60,15 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
         return;
       }
       if (!response.ok) throw new Error(result.error ?? "Could not update your library.");
-      setSaved(result[resultKey] ?? !saved);
+      const next = result[resultKey] ?? !saved;
+      setSaved(next);
+      showToast(
+        entity === "album" ? (next ? "Album saved to your library" : "Album removed from your library") : (next ? "Artist followed" : "Artist unfollowed"),
+        "success",
+        name ? { description: name } : {},
+      );
     } catch (toggleError) {
-      setError(toggleError instanceof Error ? toggleError.message : "Could not update your library.");
+      showToast(toggleError instanceof Error ? toggleError.message : "Could not update your library.", "error");
     } finally {
       setPending(false);
     }
@@ -69,7 +76,7 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
 
   if (sessionStatus === "unauthenticated" || signInRequired) {
     return (
-      <Link className="ui-btn ui-btn-secondary library-save-control library-save-link" href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`}>
+      <Link className={`ui-btn ui-btn-secondary${size === "lg" ? " ui-btn-lg" : ""} library-save-control library-save-link`} href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`}>
         <LogIn size={15} aria-hidden="true" /> Sign in to {entity === "album" ? "save this album" : "follow this artist"}
       </Link>
     );
@@ -82,7 +89,7 @@ export function SaveToLibraryButton({ entity, id }: { entity: LibraryEntity; id:
   const label = pending ? "Updating…" : saved === null ? "Checking library…" : saved ? (entity === "album" ? "Remove from saved albums" : "Unfollow artist") : (entity === "album" ? "Save album" : "Follow artist");
   return (
     <div className="library-save-control">
-      <button className={`ui-btn ${saved ? "ui-btn-secondary" : ""}`} type="button" data-saved={saved ? "true" : undefined} disabled={pending || saved === null} onClick={() => void toggle()}>
+      <button className={`ui-btn ui-btn-secondary${size === "lg" ? " ui-btn-lg" : ""}`} type="button" data-saved={saved ? "true" : undefined} disabled={pending || saved === null} onClick={() => void toggle()}>
         {pending || saved === null ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : saved ? <SavedIcon size={15} aria-hidden="true" /> : <SaveIcon size={15} aria-hidden="true" />}
         {label}
       </button>

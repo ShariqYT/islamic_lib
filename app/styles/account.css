@@ -279,7 +279,8 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .settings-row-copy { display: grid; flex: 1 1 220px; gap: 3px; }
 .settings-row-copy strong { color: var(--ink); font-size: 14px; font-weight: 750; }
 .settings-row-copy span { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
-.password-meter { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.password-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.password-meter > span { flex: 1 1 220px; }
 .password-meter-bars { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; }
 .password-meter-bars span { height: 5px; border-radius: 999px; background: var(--surface-inset); transition: background .25s ease; }
 .password-meter-bars[data-level="1"] span:nth-child(-n+1) { background: var(--ui-danger); }

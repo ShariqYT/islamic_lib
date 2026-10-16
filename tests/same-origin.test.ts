@@ -27,6 +27,30 @@ describe("same-origin mutation protection", () => {
     }))).toBe(true);
   });
 
+  it("accepts the public host forwarded by a proxy when no application URL is configured", () => {
+    vi.stubEnv("AUTH_URL", "");
+    expect(isSameOriginRequest(new Request("http://0.0.0.0:3000/api/library/favorites", {
+      method: "POST",
+      headers: { origin: "https://preview.library.example", host: "preview.library.example" },
+    }))).toBe(true);
+    expect(isSameOriginRequest(new Request("http://0.0.0.0:3000/api/library/favorites", {
+      method: "POST",
+      headers: { origin: "https://preview.library.example", host: "0.0.0.0:3000", "x-forwarded-host": "preview.library.example" },
+    }))).toBe(true);
+  });
+
+  it("still rejects a foreign origin when falling back to the forwarded host", () => {
+    vi.stubEnv("AUTH_URL", "");
+    expect(isSameOriginRequest(new Request("http://0.0.0.0:3000/api/library/favorites", {
+      method: "POST",
+      headers: { origin: "https://attacker.example", host: "preview.library.example" },
+    }))).toBe(false);
+    expect(isSameOriginRequest(new Request("http://0.0.0.0:3000/api/library/favorites", {
+      method: "POST",
+      headers: { origin: "https://preview.library.example:8443", host: "preview.library.example" },
+    }))).toBe(false);
+  });
+
   it("returns a non-cacheable rejection for cross-origin public form requests", () => {
     vi.stubEnv("AUTH_URL", "https://library.example");
     const response = sameOriginFailureResponse(new Request("https://library.example/api/auth/register", {

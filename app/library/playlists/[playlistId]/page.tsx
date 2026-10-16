@@ -2,6 +2,7 @@ import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { PlaylistEditor } from "@/app/library/playlists/[playlistId]/playlist-editor";
@@ -15,7 +16,7 @@ type Props = { params: Promise<{ playlistId: string }> };
 async function PlaylistContent({ params }: Props) {
   await connection();
   const session = await auth();
-  if (!session?.user?.id) redirect("/login?callbackUrl=%2Flibrary");
+  if (!session?.user?.id) redirect("/login?callbackUrl=%2Flibrary%2Fplaylists");
   const { playlistId } = await params;
   const id = objectIdSchema.safeParse(playlistId);
   if (!id.success) notFound();
@@ -29,9 +30,9 @@ async function PlaylistContent({ params }: Props) {
   }
 
   return (
-    <main className="subpage page-width playlist-detail-page">
-      <div className="section-kicker"><span>YOUR PLAYLIST</span><span className="kicker-line" /> PRIVATE TO YOUR LIBRARY</div>
-      <p className="eyebrow playlist-back"><span className="eyebrow-dot" /> <Link href="/library">Back to your library</Link></p>
+    <main className="subpage page-width playlist-detail-page collection-page">
+      <div className="section-kicker"><span>YOUR PLAYLIST</span><span className="kicker-line" /> YOUR LIBRARY</div>
+      <Link className="ui-btn ui-btn-ghost ui-btn-sm collection-back" href="/library/playlists"><ArrowLeft size={15} aria-hidden="true" /> All playlists</Link>
       <PlaylistEditor initialPlaylist={playlist} />
     </main>
   );

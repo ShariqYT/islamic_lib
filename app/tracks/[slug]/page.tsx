@@ -4,10 +4,13 @@ import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
+import { Flag, Languages, Music2 } from "lucide-react";
 import { TrackActions } from "@/app/explore/track-actions";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { SyncedLyrics } from "@/app/tracks/synced-lyrics";
-import { formatDuration, formatReleaseDate } from "@/app/catalog/catalog-track-list";
+import { formatDuration } from "@/app/catalog/catalog-track-list";
+import { CollectionHero, SectionHeader } from "@/app/ui/collection-card";
+import { CopyLinkButton } from "@/app/ui/collection-actions";
 import { getPublishedTrackBySlug } from "@/lib/catalog/service";
 
 const getTrack = cache((slug: string) => getPublishedTrackBySlug(slug));
@@ -39,29 +42,55 @@ async function TrackContent({ params }: Props) {
   const track = await getTrack(slug);
   if (!track) notFound();
 
+  const lyrics = track.lyrics;
+  const hasSyncedLyrics = Boolean(lyrics && lyrics.lines.length > 0);
+
   return (
-    <main className="subpage page-width catalog-detail-page">
+    <main className="subpage page-width catalog-detail-page collection-page track-detail-page">
       <div className="section-kicker"><span>RECORDING</span><span className="kicker-line" /> APPROVED FOR LISTENING</div>
-      <div className="catalog-detail-heading catalog-track-heading">
-        <CatalogArtwork src={track.artworkUrl} title={track.title} className="catalog-release-art catalog-track-art" />
-        <p className="eyebrow"><span className="eyebrow-dot" /> {track.language} nasheed</p>
-        <h1>{track.title}</h1>
-        {track.transliteration && <p className="catalog-transliteration">{track.transliteration}</p>}
-        <p className="catalog-byline"><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link>
-          {track.album && <> · <Link href={`/albums/${track.album.slug}`}>{track.album.title}</Link></>}
-        </p>
-        <p className="catalog-detail-meta">{formatDuration(track.durationSeconds)} · {formatReleaseDate(track.releaseDate)}</p>
-        {track.description && <p className="catalog-track-description">{track.description}</p>}
-        {track.credits && <p className="catalog-track-credits">Credits: {track.credits}</p>}
-        <TrackActions track={track} />
-        <Link className="copyright-report-link" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}>Report a rights concern with this recording</Link>
-      </div>
-      {track.lyrics && <section className="catalog-detail-section lyrics-section" aria-labelledby="lyrics-title">
-        <div className="search-result-heading"><h2 id="lyrics-title">Words</h2><span>{track.lyrics.language}</span></div>
-        {track.lyrics.unsyncedText && <div className="lyrics-column"><h3>Lyrics</h3><p className="lyrics-text">{track.lyrics.unsyncedText}</p></div>}
-        {track.lyrics.unsyncedTranslation && <div className="lyrics-column"><h3>Translation</h3><p className="lyrics-text">{track.lyrics.unsyncedTranslation}</p></div>}
-        {track.lyrics.lines.length > 0 && <SyncedLyrics track={track} lines={track.lyrics.lines} />}
-      </section>}
+      <CollectionHero
+        id="track-title"
+        cover={<CatalogArtwork src={track.artworkUrl} title={track.title} className="collection-cover collection-cover-lg track-hero-art" />}
+        badge={<span className="ui-badge"><Music2 size={13} aria-hidden="true" /> {track.language} nasheed</span>}
+        title={track.title}
+        byline={<>
+          {track.transliteration ? <span className="track-hero-transliteration" dir="auto">{track.transliteration}</span> : null}
+          <span>by <Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link>{track.album ? <> · from <Link href={`/albums/${track.album.slug}`}>{track.album.title}</Link></> : null}</span>
+        </>}
+        description={track.description || undefined}
+        stats={[
+          { label: "Length", value: formatDuration(track.durationSeconds) },
+          { label: "Released", value: track.releaseDate ? new Date(track.releaseDate).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—" },
+          { label: "Language", value: track.language },
+          ...(lyrics ? [{ label: "Lyrics", value: hasSyncedLyrics ? "Synced" : "Included" }] : []),
+        ]}
+        actions={<>
+          <TrackActions track={track} showLabel />
+          <CopyLinkButton label="Copy link" copiedMessage="Track link copied" />
+        </>}
+      >
+        {track.credits ? <p className="track-hero-credits"><strong>Credits</strong> {track.credits}</p> : null}
+        <Link className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> Report a rights concern with this recording</Link>
+      </CollectionHero>
+      {lyrics ? (
+        <section className="track-section lyrics-section" aria-labelledby="lyrics-title">
+          <SectionHeader
+            id="lyrics-title"
+            title="Words"
+            description={hasSyncedLyrics ? "Lines follow the recording as it plays. Select a line to jump to it." : "The words of this nasheed, with a translation where one is available."}
+            aside={<span className="ui-badge library-section-count"><Languages size={12} aria-hidden="true" /> {lyrics.language}{lyrics.translationLanguage ? ` · ${lyrics.translationLanguage}` : ""}</span>}
+          />
+          <div className="ui-card lyrics-card">
+            {!hasSyncedLyrics && (lyrics.unsyncedText || lyrics.unsyncedTranslation) ? (
+              <div className="lyrics-columns">
+                {lyrics.unsyncedText ? <div className="lyrics-column"><h3>Lyrics</h3><p className="lyrics-text" dir="auto">{lyrics.unsyncedText}</p></div> : null}
+                {lyrics.unsyncedTranslation ? <div className="lyrics-column"><h3>Translation</h3><p className="lyrics-text" dir="auto">{lyrics.unsyncedTranslation}</p></div> : null}
+              </div>
+            ) : null}
+            {hasSyncedLyrics ? <SyncedLyrics track={track} lines={lyrics.lines} /> : null}
+          </div>
+        </section>
+      ) : null}
     </main>
   );
 }

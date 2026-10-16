@@ -49,7 +49,7 @@ async function RecommendationsContent() {
         </header>
         <TrackList label="Recommended recordings">
           {recommendations.map(({ track, reason }, index) => <li key={track.id}>
-            <TrackCard track={track} position={index + 1} note={<><Sparkles size={12} aria-hidden="true" /> {reason}</>} />
+            <TrackCard track={track} position={index + 1} note={<><Sparkles size={12} aria-hidden="true" /><span>{reason}</span></>} />
           </li>)}
         </TrackList>
       </section> : <section className="catalog-empty">

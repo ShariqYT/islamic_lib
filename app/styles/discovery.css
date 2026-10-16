@@ -110,4 +110,7 @@ html #main-content .search-bar-field input:focus, .search-bar-field input:focus 
   .search-advanced-grid { grid-template-columns: 1fr; }
   .search-advanced-copy small { display: none; }
   .creator-hero { grid-template-columns: 1fr; }
+  .creator-hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .creator-stat { min-width: 0; }
+  .creator-toolbar .ui-field-narrow, .creator-toolbar > .ui-btn { flex: 1 1 100%; }
 }

@@ -4,8 +4,11 @@ import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
-import { CatalogTrackList, formatReleaseDate } from "@/app/catalog/catalog-track-list";
+import { Disc3, Mic2, Search } from "lucide-react";
+import { CatalogTrackList, collectionLanguages, formatListeningTime, formatReleaseDate, languageSummary } from "@/app/catalog/catalog-track-list";
 import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
+import { CollectionCard, CollectionCover, CollectionGrid, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
+import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedArtistBySlug } from "@/lib/catalog/service";
 
 const getArtist = cache((slug: string) => getPublishedArtistBySlug(slug));
@@ -37,29 +40,41 @@ async function ArtistContent({ params }: Props) {
   const artist = await getArtist(slug);
   if (!artist) notFound();
 
+  const totalSeconds = artist.tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
+  const languages = collectionLanguages(artist.tracks);
+
   return (
-    <main className="subpage page-width catalog-detail-page">
+    <main className="subpage page-width catalog-detail-page collection-page">
       <div className="section-kicker"><span>ARTIST</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
-      <div className="catalog-detail-heading">
-        <p className="eyebrow"><span className="eyebrow-dot" /> NasheedLibrary artist</p>
-        <h1>{artist.name}</h1>
-        {artist.aliases.length > 0 && <p className="catalog-aliases">Also known as {artist.aliases.join(" · ")}</p>}
-        {artist.biography && <p className="subpage-lede catalog-biography">{artist.biography}</p>}
-        <p className="catalog-detail-meta">{artist.albums.length} {artist.albums.length === 1 ? "published release" : "published releases"} · {artist.tracks.length} recordings shown</p>
-        <SaveToLibraryButton entity="artist" id={artist.id} />
-      </div>
-      <section className="catalog-detail-section" aria-labelledby="artist-releases">
-        <div className="search-result-heading"><h2 id="artist-releases">Releases</h2><Link className="text-link dark-link" href={`/search?artist=${encodeURIComponent(artist.name)}`}>Search this artist <span aria-hidden="true">→</span></Link></div>
-        {artist.albums.length ? <div className="catalog-release-grid">
-          {artist.albums.map((album) => <Link className="catalog-release-card" key={album.slug} href={`/albums/${album.slug}`}>
-            <span className="catalog-release-art" aria-hidden="true">♫</span>
-            <span className="catalog-release-copy"><strong>{album.title}</strong><span>{formatReleaseDate(album.releaseDate)}</span></span>
-            <span aria-hidden="true">↗</span>
-          </Link>)}
-        </div> : <p className="library-empty">No published albums are listed for this artist yet.</p>}
+      <CollectionHero
+        id="artist-name"
+        cover={<CollectionCover kind="artist" title={artist.name} size="lg" />}
+        badge={<span className="ui-badge"><Mic2 size={13} aria-hidden="true" /> Artist</span>}
+        title={artist.name}
+        byline={artist.aliases.length > 0 ? <>Also known as {artist.aliases.join(" · ")}</> : undefined}
+        description={artist.biography || undefined}
+        stats={[
+          { label: artist.albums.length === 1 ? "Published release" : "Published releases", value: artist.albums.length },
+          { label: artist.tracks.length === 1 ? "Recording" : "Recordings", value: artist.tracks.length },
+          { label: "Total length", value: totalSeconds ? formatListeningTime(totalSeconds) : "—" },
+          ...(languages.length ? [{ label: languageSummary(languages), value: languages.length }] : []),
+        ]}
+        actions={<>
+          <PlayAllButton tracks={artist.tracks} context={artist.name} />
+          <SaveToLibraryButton entity="artist" id={artist.id} name={artist.name} size="lg" />
+          <CopyLinkButton label="Copy link" copiedMessage="Artist link copied" />
+        </>}
+      />
+      <section className="track-section" aria-labelledby="artist-releases">
+        <SectionHeader id="artist-releases" title="Releases" description={`Albums published by ${artist.name}`} aside={<Link className="ui-btn ui-btn-ghost ui-btn-sm" href={`/search?artist=${encodeURIComponent(artist.name)}`}><Search size={14} aria-hidden="true" /> Search this artist</Link>} />
+        {artist.albums.length ? <CollectionGrid label={`${artist.name} releases`}>
+          {artist.albums.map((album) => <li key={album.slug}>
+            <CollectionCard kind="album" href={`/albums/${album.slug}`} title={album.title} subtitle={formatReleaseDate(album.releaseDate)} />
+          </li>)}
+        </CollectionGrid> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Disc3 size={24} aria-hidden="true" /></span><h3>No published albums yet.</h3><p>Singles by {artist.name} are listed under recordings below.</p></div>}
       </section>
-      <section className="catalog-detail-section" aria-labelledby="artist-tracks">
-        <div className="search-result-heading"><h2 id="artist-tracks">Recordings</h2><span>Approved and available to listen</span></div>
+      <section className="track-section" aria-labelledby="artist-tracks">
+        <SectionHeader id="artist-tracks" title="Recordings" description="Approved and available to listen" aside={<span className="ui-badge library-section-count">{artist.tracks.length} {artist.tracks.length === 1 ? "recording" : "recordings"}</span>} />
         <CatalogTrackList tracks={artist.tracks} label={`${artist.name} recordings`} />
       </section>
     </main>
