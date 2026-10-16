@@ -202,9 +202,10 @@ export async function getAdminTrackDetails(id: string) {
     .lean();
   if (!track) return null;
   const lyric = await LyricModel.findOne({ track: objectId }).lean();
+  // Metadata stays editable even when private storage is unreachable; the previews are simply omitted.
   const [audioUrl, artworkUrl] = await Promise.all([
-    createPrivateAudioReadUrl(track.mediaObjectKey, 180),
-    track.artworkObjectKey ? createPrivateAudioReadUrl(track.artworkObjectKey, 180) : Promise.resolve(null),
+    createPrivateAudioReadUrl(track.mediaObjectKey, 180).catch(() => null),
+    track.artworkObjectKey ? createPrivateAudioReadUrl(track.artworkObjectKey, 180).catch(() => null) : Promise.resolve(null),
   ]);
   const primaryArtist = track.primaryArtist as unknown as { _id: Types.ObjectId; name: string; slug: string; status: string };
   const album = track.album as unknown as { _id: Types.ObjectId; title: string; slug: string; status: string } | null;
@@ -231,6 +232,7 @@ export async function getAdminTrackDetails(id: string) {
       durationSeconds: track.durationSeconds,
       audioUrl,
       artworkUrl,
+      hasArtwork: Boolean(track.artworkObjectKey),
     },
     lyrics: editableLyricsText(lyric),
     translation: editableTranslationText(lyric),
@@ -314,6 +316,7 @@ export async function updateAdminCatalogEntity(input: {
         if (changes.credits !== undefined) set.credits = changes.credits;
         if (changes.language !== undefined) set.language = changes.language;
         if (changes.releaseDate !== undefined) set.releaseDate = changes.releaseDate ? new Date(`${changes.releaseDate}T00:00:00.000Z`) : null;
+        if (changes.offlineAllowed !== undefined) set.offlineAllowed = changes.offlineAllowed;
         const nextArtistId = changes.primaryArtistId ? new Types.ObjectId(changes.primaryArtistId) : track.primaryArtist;
         if (changes.primaryArtistId) {
           const artist = await ArtistModel.findOne({ _id: nextArtistId, status: { $ne: "HIDDEN" } }).select("_id").session(session).lean();
@@ -478,8 +481,19 @@ export async function deleteAdminCatalogEntity(input: { entity: AdminCatalogEnti
         await FavoriteModel.deleteMany({ track: id }, { session });
         await ListeningHistoryModel.deleteMany({ track: id }, { session });
         await LyricModel.deleteMany({ track: id }, { session });
-        await SubmissionModel.updateMany({ publishedTrack: id }, { $set: { publishedTrack: null } }, { session });
-        storageKeys = [track.mediaObjectKey, track.artworkObjectKey].filter((key): key is string => Boolean(key));
+        // The originating submission may still point at earlier files (for example cover art replaced later);
+        // purge those too so deleting a recording leaves nothing behind in R2.
+        const sourceSubmissions = await SubmissionModel.find({ publishedTrack: id }).select("+audioObjectKey +artworkObjectKey").session(session).lean();
+        await SubmissionModel.updateMany(
+          { publishedTrack: id },
+          { $set: { publishedTrack: null }, $unset: { audioObjectKey: "", artworkObjectKey: "" } },
+          { session },
+        );
+        storageKeys = [
+          track.mediaObjectKey,
+          track.artworkObjectKey,
+          ...sourceSubmissions.flatMap((submission) => [submission.audioObjectKey, submission.artworkObjectKey]),
+        ].filter((key): key is string => Boolean(key));
         subjectType = "Track";
         action = "TRACK_DELETED";
         summary = `Unreferenced-rights draft or hidden track deleted; ${affectedPlaylists} playlist${affectedPlaylists === 1 ? "" : "s"} updated.`;

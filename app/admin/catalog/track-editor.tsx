@@ -2,9 +2,11 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Stamp } from "lucide-react";
+import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Sparkles, Stamp, X } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
+import { confirmAction } from "@/app/ui/confirm-dialog";
+import { MediaManager, type MediaChange } from "@/app/admin/media-manager";
 
 type TrackStatus = "DRAFT" | "PUBLISHED" | "HIDDEN" | "TAKEN_DOWN";
 type TrackDetails = {
@@ -26,11 +28,12 @@ type TrackDetails = {
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
   durationSeconds: number;
-  audioUrl: string;
+  audioUrl: string | null;
   artworkUrl: string | null;
+  hasArtwork?: boolean;
 };
 
-type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status"> & {
+type EditFields = Pick<TrackDetails, "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed"> & {
   lyrics: string;
   translation: string;
   translationLanguage: string;
@@ -55,6 +58,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
   const [artistSearch, setArtistSearch] = useState("");
   const [selectedArtistLabel, setSelectedArtistLabel] = useState("");
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lyricsRef = useRef<HTMLTextAreaElement | null>(null);
@@ -79,6 +83,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           credits: result.item.credits,
           releaseDate: result.item.releaseDate.slice(0, 10),
           status: result.item.status,
+          offlineAllowed: result.item.offlineAllowed,
           lyrics: result.lyrics ?? "",
           translation: result.translation ?? "",
           translationLanguage: result.translationLanguage ?? "",
@@ -150,6 +155,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         setDetails((current) => current ? { ...current, status: nextStatus } : current);
         onStatusChange?.(nextStatus);
       }
+      setDetails((current) => current ? { ...current, offlineAllowed: fields.offlineAllowed } : current);
       showToast(result.changed ? "Track saved" : "No changes to save", result.changed ? "success" : "info", result.changed ? { description: fields.title } : undefined);
       await onUpdated();
     } catch (saveError) {
@@ -159,6 +165,40 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function generateLyrics() {
+    if (!fields) return;
+    if (!await confirmAction({
+      title: "Generate synced lyrics from the recording?",
+      description: "The audio is transcribed with word timings and replaces the lyrics field so you can correct it. Nothing is published until you save.",
+      confirmLabel: "Generate lyrics",
+    })) return;
+    setGenerating(true);
+    try {
+      const response = await fetch("/api/admin/lyrics/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject: "tracks", id: trackId, language: fields.language }),
+      });
+      const result: { lyrics?: string; lineCount?: number; error?: string } = await response.json();
+      if (!response.ok || !result.lyrics) throw new Error(result.error ?? "Lyrics could not be generated.");
+      update("lyrics", result.lyrics);
+      showToast("Synced lyrics generated", "success", { description: `${result.lineCount ?? 0} timed lines · review the words, then save the track.` });
+    } catch (generateError) {
+      showToast(generateError instanceof Error ? generateError.message : "Lyrics could not be generated.", "error");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  function onMediaChanged(change: MediaChange) {
+    setDetails((current) => {
+      if (!current) return current;
+      if (change.kind === "artwork") return { ...current, artworkUrl: change.previewUrl, hasArtwork: !change.removed };
+      return { ...current, audioUrl: change.previewUrl ?? current.audioUrl, durationSeconds: change.durationSeconds ?? current.durationSeconds };
+    });
+    void onUpdated();
   }
 
   function insertTimestamp(field: "lyrics" | "translation") {
@@ -201,13 +241,17 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <span className="admin-review-art" aria-hidden="true">{details.artworkUrl ? <Image src={details.artworkUrl} alt="" width={64} height={64} unoptimized /> : <Headphones size={22} />}</span>
         <div className="admin-track-preview-copy">
           <span>Current recording · {formatDuration(details.durationSeconds)}</span>
-          <audio ref={audioRef} controls preload="metadata" crossOrigin="anonymous" src={details.audioUrl}>Your browser does not support audio playback.</audio>
+          {details.audioUrl
+            ? <audio ref={audioRef} controls preload="metadata" crossOrigin="anonymous" src={details.audioUrl}>Your browser does not support audio playback.</audio>
+            : <p className="ui-hint">The private audio preview is unavailable right now (storage could not be reached). You can still edit every detail.</p>}
         </div>
         <div className="admin-track-flags">
           <span className="ui-badge" data-tone={details.offlineAllowed ? "success" : undefined}>{details.offlineAllowed ? "Offline listening allowed" : "Streaming only"}</span>
           <span className="ui-badge" data-tone={details.rightsDeclaration ? "success" : "danger"}><ShieldCheck size={12} aria-hidden="true" />{details.rightsDeclaration ? "Rights declared" : "No rights declaration"}</span>
         </div>
       </div>
+
+      {takenDown ? null : <MediaManager subject="tracks" id={trackId} title={fields.title} artworkUrl={details.artworkUrl} hasArtwork={details.hasArtwork ?? Boolean(details.artworkUrl)} onChanged={onMediaChanged} disabled={saving} />}
 
       <form className="admin-form-grid" onSubmit={(event) => void save(event)}>
         <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-title-${trackId}`}>Nasheed title</label><input className="ui-input" id={`edit-track-title-${trackId}`} required maxLength={180} value={fields.title} onChange={(event) => update("title", event.currentTarget.value)} /></div>
@@ -224,19 +268,30 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-description-${trackId}`}>Description</label><textarea className="ui-textarea" id={`edit-track-description-${trackId}`} rows={3} maxLength={4_000} value={fields.description} onChange={(event) => update("description", event.currentTarget.value)} /></div>
         <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-credits-${trackId}`}>Credits</label><textarea className="ui-textarea" id={`edit-track-credits-${trackId}`} rows={3} maxLength={2_000} value={fields.credits} onChange={(event) => update("credits", event.currentTarget.value)} /></div>
         <div className="ui-field">
-          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-lyrics-${trackId}`}>Lyrics</label><button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("lyrics")}><Stamp size={14} aria-hidden="true" /> Stamp current time</button></div>
-          <textarea className="ui-textarea admin-mono" ref={lyricsRef} id={`edit-track-lyrics-${trackId}`} rows={9} maxLength={20_000} value={fields.lyrics} onChange={(event) => update("lyrics", event.currentTarget.value)} />
+          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-lyrics-${trackId}`}><span>Lyrics</span></label><div className="admin-field-tools">
+            <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving || generating} onClick={() => void generateLyrics()}>{generating ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />} Auto-generate</button>
+            <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("lyrics")}><Stamp size={14} aria-hidden="true" /> Stamp time</button>
+            {fields.lyrics ? <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" onClick={() => update("lyrics", "")}><X size={14} aria-hidden="true" /> Clear</button> : null}
+          </div></div>
+          <textarea className="ui-textarea admin-lyrics-editor" ref={lyricsRef} dir="ltr" id={`edit-track-lyrics-${trackId}`} rows={9} maxLength={20_000} value={fields.lyrics} onChange={(event) => update("lyrics", event.currentTarget.value)} />
         </div>
         <div className="ui-field">
-          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-translation-${trackId}`}>Translation</label><button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("translation")}><Stamp size={14} aria-hidden="true" /> Stamp current time</button></div>
-          <textarea className="ui-textarea admin-mono" ref={translationRef} id={`edit-track-translation-${trackId}`} rows={9} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} />
+          <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-translation-${trackId}`}><span>Translation</span></label><div className="admin-field-tools">
+            <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("translation")}><Stamp size={14} aria-hidden="true" /> Stamp time</button>
+            {fields.translation ? <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" onClick={() => update("translation", "")}><X size={14} aria-hidden="true" /> Clear</button> : null}
+          </div></div>
+          <textarea className="ui-textarea admin-lyrics-editor" ref={translationRef} dir="ltr" id={`edit-track-translation-${trackId}`} rows={9} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} />
         </div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-translation-language-label-${trackId}`}>Translation language</label><SelectField aria-labelledby={`edit-track-translation-language-label-${trackId}`} value={fields.translationLanguage} onValueChange={(value) => update("translationLanguage", value)} options={translationLanguages} /></div>
+        <label className="ui-checkbox admin-form-wide">
+          <input type="checkbox" checked={fields.offlineAllowed} disabled={saving || takenDown} onChange={(event) => update("offlineAllowed", event.currentTarget.checked)} />
+          <span><strong>Allow offline listening</strong><br />Signed-in listeners can save this recording on their device. Only enable it when the rights holder permits offline copies.</span>
+        </label>
         <p className="ui-hint admin-lyrics-hint">Keep existing <code>[mm:ss.mmm]</code> line and <code>&lt;mm:ss.mmm&gt;</code> word stamps, or select a line and stamp the preview’s current position.</p>
         {takenDown ? <div className="ui-alert admin-form-wide" data-tone="warning"><Info size={17} aria-hidden="true" /><div><strong>Taken down after a rights report</strong><p>Visibility can only change through the copyright review queue.</p></div></div> : null}
         {error ? <div className="ui-alert admin-form-wide" data-tone="danger" role="alert"><CircleAlert size={17} aria-hidden="true" /><div><strong>Could not save</strong><p>{error}</p></div></div> : null}
         <div className="admin-form-footer admin-form-wide">
-          <p className="ui-hint">The rights declaration, offline permission, and audio file stay tied to the original upload.</p>
+          <p className="ui-hint">Clear any field to remove it. Every change is recorded in the audit log.</p>
           <button className="ui-btn" type="submit" disabled={saving}>{saving ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <Save size={15} aria-hidden="true" />} Save track</button>
         </div>
       </form>

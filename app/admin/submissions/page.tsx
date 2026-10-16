@@ -29,7 +29,7 @@ async function AdminSubmissionsContent() {
         eyebrow="Content review"
         icon={<FileCheck size={14} aria-hidden="true" />}
         title="Submission review"
-        description="Listen to each private recording, refine its metadata and lyrics, then decide whether it joins the public catalog. Submitters are notified of every decision."
+        description="Listen to each private recording, edit every detail — text, lyrics, cover art and audio — then decide whether it joins the public catalog. Rejected files are deleted from storage, and submitters are notified of every decision."
         actions={<>
           {hasPermission(role, "copyright:review") ? <Link className="ui-btn ui-btn-secondary" href="/admin/copyright"><Flag size={15} aria-hidden="true" /> Rights reports</Link> : null}
           {hasPermission(role, "catalog:manage") ? <Link className="ui-btn ui-btn-secondary" href="/admin/catalog"><Disc3 size={15} aria-hidden="true" /> Catalog</Link> : null}
@@ -40,7 +40,7 @@ async function AdminSubmissionsContent() {
         <div><dt>In review</dt><dd>{counts.IN_REVIEW}</dd></div>
         <div><dt>Oldest waiting</dt><dd>{oldest ? formatAge(oldest, requestTimestamp()) : "—"}</dd></div>
       </dl>
-      <ReviewQueue reviewerId={session.user.id} initialCounts={counts} />
+      <ReviewQueue reviewerId={session.user.id} canManageCatalog={hasPermission(role, "catalog:manage")} initialCounts={counts} />
     </main>
   );
 }

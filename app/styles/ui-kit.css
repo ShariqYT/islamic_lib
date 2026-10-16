@@ -384,3 +384,28 @@ body:has(.mini-player-error) [data-sonner-toaster][data-y-position="bottom"] { -
   .ui-select-content, .ui-menu, .ui-dialog, .ui-dialog-overlay, .ui-accordion-content, .ui-progress-indicator::after { animation: none !important; }
   .ui-progress[data-state="indeterminate"] .ui-progress-indicator { animation: none; width: 100%; opacity: .5; }
 }
+
+/* ---------- Numbered pagination ---------- */
+.ui-pager { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ui-pager-summary { color: var(--muted); font-size: 12.5px; }
+.ui-pager-summary strong { color: var(--ink); }
+.ui-pager-controls { display: flex; align-items: center; gap: 6px; }
+.ui-pager-pages { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.ui-pager-step, .ui-pager-page {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 38px; height: 38px; padding: 0 10px;
+  border: 1px solid var(--glass-border, var(--line)); border-radius: 12px; background: var(--surface); color: var(--ink);
+  font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s var(--ui-ease);
+}
+.ui-pager-step:hover:not([aria-disabled="true"]):not(:disabled), .ui-pager-page:hover:not([aria-current="page"]):not(:disabled) { border-color: color-mix(in srgb, var(--ui-primary) 40%, transparent); background: var(--ui-hover); }
+.ui-pager-step:active:not([aria-disabled="true"]):not(:disabled), .ui-pager-page:active { transform: translateY(1px); }
+.ui-pager-page[aria-current="page"] { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-primary-ink); cursor: default; }
+.ui-pager-step[aria-disabled="true"], .ui-pager-step:disabled, .ui-pager-page:disabled { opacity: .45; cursor: not-allowed; }
+.ui-pager-gap { display: inline-grid; min-width: 22px; place-items: center; color: var(--muted); font-weight: 700; }
+.ui-pager-step:focus-visible, .ui-pager-page:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .ui-pager { justify-content: center; }
+  .ui-pager-summary { width: 100%; text-align: center; }
+  .ui-pager-step span { display: none; }
+  .ui-pager-step, .ui-pager-page { min-width: 36px; height: 36px; padding: 0 8px; }
+}

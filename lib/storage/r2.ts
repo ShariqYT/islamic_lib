@@ -79,6 +79,17 @@ export async function deletePrivateAudioObject(key: string) {
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
+/** Reads a private object into memory, refusing objects larger than `maxBytes`. */
+export async function readPrivateObjectBytes(key: string, maxBytes: number) {
+  const { client, bucket } = getClient();
+  const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  const size = head.ContentLength ?? 0;
+  if (size > maxBytes) return { tooLarge: true as const, size, contentType: head.ContentType ?? "application/octet-stream" };
+  const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!response.Body) throw new Error("Stored object could not be read.");
+  return { tooLarge: false as const, size, contentType: head.ContentType ?? "application/octet-stream", bytes: await response.Body.transformToByteArray() };
+}
+
 export async function copyPrivateEvidenceObject(sourceKey: string, destinationKey: string) {
   return copyPrivateAudioObject(sourceKey, destinationKey);
 }

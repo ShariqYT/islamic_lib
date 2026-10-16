@@ -76,7 +76,7 @@ async function PublicPlaylistDirectory({ searchParams }: Props) {
               </li>
             ))}
           </CollectionGrid>
-          <CollectionPagination href="/playlists" page={result.page} pages={result.pages} label="Public playlist" params={{ q: query }} previousLabel="Newer" nextLabel="Older" />
+          <CollectionPagination href="/playlists" page={result.page} pages={result.pages} label="Public playlist" params={{ q: query }} />
         </section>
       ) : (
         <div className="ui-empty library-empty-card">

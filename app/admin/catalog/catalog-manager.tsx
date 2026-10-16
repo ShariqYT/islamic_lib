@@ -48,11 +48,11 @@ function recordsUrl(entity: Entity, status: "ALL" | Status, page: number, query:
   return `/api/admin/catalog?${params.toString()}`;
 }
 
-export function CatalogManager({ initialEntity = "tracks" }: { initialEntity?: Entity }) {
+export function CatalogManager({ initialEntity = "tracks", initialQuery = "" }: { initialEntity?: Entity; initialQuery?: string }) {
   const [entity, setEntity] = useState<Entity>(initialEntity);
   const [status, setStatus] = useState<"ALL" | Status>("ALL");
-  const [queryDraft, setQueryDraft] = useState("");
-  const [query, setQuery] = useState("");
+  const [queryDraft, setQueryDraft] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -255,21 +255,33 @@ function CatalogRecord({ entity, item, open, onUpdated, onDeleted }: { entity: E
 function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entity: Entity; item: CatalogItem; status: Status; title: string; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const deletable = status === "DRAFT" || status === "HIDDEN";
+  // Published tracks can be removed in one step: they are hidden first (the server only deletes hidden or draft records).
+  const unpublishAndDelete = entity === "tracks" && status === "PUBLISHED";
 
   async function remove() {
     const detail = entity === "tracks"
-      ? "Its favorites, listening history, lyrics, and playlist entries are removed too. Tracks linked to a copyright report can’t be deleted."
+      ? "Its audio and cover art are deleted from storage, and its favorites, listening history, lyrics, and playlist entries are removed. Tracks linked to a copyright report can’t be deleted."
       : entity === "albums"
-        ? "Saved-album entries are removed too. Albums that still have tracks can’t be deleted."
+        ? "Saved-album entries are removed too, and its cover art is deleted from storage. Albums that still have tracks can’t be deleted."
         : "Artist follows are removed too. Artists with albums, tracks, or submissions can’t be deleted.";
-    if (!await confirmAction({ title: `Permanently delete “${title}”?`, description: `${detail} This can’t be undone.`, confirmLabel: `Delete ${entityLabels[entity].singular}`, tone: "danger" })) return;
+    if (!await confirmAction({
+      title: unpublishAndDelete ? `Unpublish and permanently delete “${title}”?` : `Permanently delete “${title}”?`,
+      description: `${unpublishAndDelete ? "The recording is taken off the public catalog first. " : ""}${detail} This can’t be undone.`,
+      confirmLabel: unpublishAndDelete ? "Unpublish and delete" : `Delete ${entityLabels[entity].singular}`,
+      tone: "danger",
+    })) return;
     setDeleting(true);
     try {
+      if (unpublishAndDelete) {
+        const hide = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "HIDDEN" }) });
+        const hidden: { error?: string } = await hide.json().catch(() => ({}));
+        if (!hide.ok) throw new Error(hidden.error ?? "Could not unpublish this track before deleting it.");
+      }
       const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "DELETE" });
       const result: { deleted?: boolean; affectedPlaylists?: number; cleanupFailures?: number; error?: string } = await response.json();
       if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this record.");
-      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some private media files could not be removed. Check the R2 bucket for orphaned objects.", duration: 8000 });
-      else showToast(`“${title}” was deleted`, "success", result.affectedPlaylists ? { description: `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` } : undefined);
+      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some files could not be removed from storage yet. Check the R2 bucket for orphaned objects.", duration: 8000 });
+      else showToast(`“${title}” was deleted`, "success", { description: [entity === "tracks" ? "Audio and cover art removed from storage." : null, result.affectedPlaylists ? `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` : null].filter(Boolean).join(" ") || undefined });
       onDeleted();
     } catch (deleteError) {
       showToast(deleteError instanceof Error ? deleteError.message : "Could not delete this record.", "error");
@@ -280,9 +292,9 @@ function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entit
   return (
     <div className="admin-record-footer">
       {status === "PUBLISHED" ? <Link className="ui-btn ui-btn-ghost ui-btn-sm" href={`/${entity}/${item.slug}`} target="_blank"><ExternalLink size={14} aria-hidden="true" /> View public page</Link> : <span className="ui-hint">/{entity}/{item.slug}</span>}
-      {deletable
-        ? <button className="ui-btn ui-btn-danger-soft ui-btn-sm" type="button" disabled={deleting} onClick={() => void remove()}>{deleting ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />} Delete {entityLabels[entity].singular}</button>
-        : <span className="ui-hint">Hide or unpublish this {entityLabels[entity].singular} to enable deletion.</span>}
+      {deletable || unpublishAndDelete
+        ? <button className="ui-btn ui-btn-danger-soft ui-btn-sm" type="button" disabled={deleting} onClick={() => void remove()}>{deleting ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Trash2 size={14} aria-hidden="true" />} {unpublishAndDelete ? "Unpublish and delete" : `Delete ${entityLabels[entity].singular}`}</button>
+        : <span className="ui-hint">{status === "TAKEN_DOWN" ? "Recordings taken down after a rights report are kept for the rights history." : `Hide or unpublish this ${entityLabels[entity].singular} to enable deletion.`}</span>}
     </div>
   );
 }

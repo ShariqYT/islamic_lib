@@ -15,7 +15,7 @@ import { AdminPageHeader, formatCount } from "@/app/admin/admin-ui";
 
 export const metadata = { title: "Catalog management", robots: { index: false, follow: false } };
 
-type PageProps = { searchParams: Promise<{ entity?: string | string[] }> };
+type PageProps = { searchParams: Promise<{ entity?: string | string[]; q?: string | string[] }> };
 
 async function CatalogManagerContent({ searchParams }: PageProps) {
   await connection();
@@ -25,6 +25,7 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
   const query = await searchParams;
   const entity = Array.isArray(query.entity) ? "tracks" : query.entity;
   const initialEntity = entity === "artists" || entity === "albums" || entity === "tracks" ? entity : "tracks";
+  const initialQuery = typeof query.q === "string" ? query.q.trim().slice(0, 120) : "";
   await connectToDatabase();
   const [tracks, publishedTracks, drafts, artists, albums] = await Promise.all([
     TrackModel.countDocuments({}),
@@ -40,7 +41,7 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
         eyebrow="Library"
         icon={<Disc3 size={14} aria-hidden="true" />}
         title="Catalog management"
-        description="Refine titles, credits, artist links, lyrics, translations, and visibility across reviewed recordings. Rights declarations and takedowns stay in their review workflows."
+        description="Edit every detail of reviewed recordings — titles, credits, artist links, lyrics, translations, cover art, audio, offline access, and visibility. Deleting a recording also deletes its files from storage."
         actions={<>
           {hasPermission(session.user.role, "submission:review") ? <Link className="ui-btn ui-btn-secondary" href="/admin/submissions"><FileCheck size={15} aria-hidden="true" /> Submissions</Link> : null}
           <Link className="ui-btn ui-btn-secondary" href="/admin/playlists"><ListMusic size={15} aria-hidden="true" /> Playlists</Link>
@@ -53,7 +54,7 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
         <div><dt>Published albums</dt><dd>{formatCount(albums)}</dd></div>
         <div><dt>Drafts</dt><dd data-tone={drafts ? "warning" : undefined}>{formatCount(drafts)}</dd></div>
       </dl>
-      <CatalogManager initialEntity={initialEntity} />
+      <CatalogManager initialEntity={initialEntity} initialQuery={initialQuery} />
     </main>
   );
 }

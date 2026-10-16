@@ -47,4 +47,5 @@ export const adminTrackUpdateSchema = z.object({
   translation: z.string().trim().max(20_000).optional(),
   translationLanguage: z.union([z.enum(lyricsTranslationLanguages), z.literal("")]).optional(),
   status: statusSchema.optional(),
+  offlineAllowed: z.boolean().optional(),
 }).strict().refine(hasFields, { message: "Provide at least one track field to update." });

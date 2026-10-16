@@ -554,3 +554,44 @@ html #main-content .admin-config-copy p { margin: 0; color: var(--muted); font-s
 }
 .admin-filter-field .ui-input { font-weight: 400; }
 .admin-form-grid > .ui-field { align-content: start; }
+
+/* ---------- Review queue: full editing, media, history ---------- */
+.admin-review-tabs { max-width: 100%; }
+.admin-review-summary { margin: 2px 2px -4px; color: var(--muted); font-size: 12.5px; scroll-margin-top: 110px; }
+.admin-review-summary strong { color: var(--ink); }
+.admin-review-published {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ui-success) 30%, transparent); border-radius: 16px; background: var(--ui-success-soft);
+}
+.admin-review-published > span { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; }
+.admin-review-published > span svg { color: var(--ui-success); }
+.admin-review-published > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-review-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px dashed var(--glass-border); }
+.admin-field-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-auto-lyrics { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--ui-warning); font-weight: 600; }
+
+.admin-media-manager {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; padding: 14px;
+  border: 1px solid var(--glass-border); border-radius: 18px; background: color-mix(in srgb, var(--surface-muted) 55%, transparent);
+}
+.admin-media-art { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.admin-media-thumb {
+  display: grid; flex: 0 0 84px; width: 84px; height: 84px; place-items: center; overflow: hidden; border-radius: 18px;
+  background: linear-gradient(140deg, #8d9be0, #5360a8); color: #fff; box-shadow: 0 12px 26px rgba(83, 96, 168, .22);
+}
+.admin-media-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.admin-media-thumb-audio { background: linear-gradient(140deg, #8fd3b0, #3d8f68); box-shadow: 0 12px 26px rgba(61, 143, 104, .22); }
+.admin-media-copy { display: grid; gap: 4px; min-width: 0; }
+.admin-media-copy strong { color: var(--ink); font-size: 13.5px; }
+.admin-media-copy small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.admin-media-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.admin-media-progress { display: grid; grid-column: 1 / -1; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+@media (max-width: 760px) {
+  .admin-review-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .admin-review-tabs::-webkit-scrollbar { display: none; }
+  .admin-review-tabs .ui-tab { flex: 0 0 auto; }
+  .admin-media-thumb { flex-basis: 68px; width: 68px; height: 68px; }
+}
+/* Lyric editors: timestamps stay at the start of each line (LTR paragraphs) while Arabic, Urdu and
+   Bengali words keep their own script fonts — monospace fonts lack those glyphs and break joining. */
+.admin-lyrics-editor { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.85; font-variant-numeric: tabular-nums; tab-size: 2; }

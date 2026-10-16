@@ -10,6 +10,8 @@ import { AccountDeletionError } from "@/lib/account/deletion";
 import { AdminUserError } from "@/lib/admin/users/service";
 import { CreatorResourceError } from "@/lib/creator/service";
 import { PlayerStateError } from "@/lib/player/sync-service";
+import { AdminMediaError } from "@/lib/admin/media";
+import { LyricsGenerationError } from "@/lib/lyrics/transcription";
 import * as Sentry from "@sentry/nextjs";
 
 export function apiErrorResponse(error: unknown, message: string): Response {
@@ -51,6 +53,14 @@ export function apiErrorResponse(error: unknown, message: string): Response {
   }
 
   if (error instanceof CreatorResourceError) {
+    return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (error instanceof LyricsGenerationError) {
+    return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
+  }
+
+  if (error instanceof AdminMediaError) {
     return Response.json({ error: error.message }, { status: error.status, headers: { "Cache-Control": "no-store" } });
   }
 

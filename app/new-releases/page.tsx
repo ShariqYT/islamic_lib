@@ -58,7 +58,7 @@ async function NewReleasesContent({ searchParams }: Props) {
               </li>
             ))}
           </CollectionGrid>
-          <CollectionPagination href="/new-releases" page={result.page} pages={result.pages} label="New release" previousLabel="Newer" nextLabel="Older" />
+          <CollectionPagination href="/new-releases" page={result.page} pages={result.pages} label="New release" />
         </section>
       ) : (
         <div className="ui-empty library-empty-card">
