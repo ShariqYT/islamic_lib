@@ -108,7 +108,7 @@ async function AdminDashboardContent() {
         eyebrow="Library operations"
         icon={<LayoutDashboard size={14} aria-hidden="true" />}
         title={<>Welcome back, {firstName}</>}
-        description={<>Here’s how NasheedLibrary is doing · <span className="admin-range">{formatShortDay(dashboard.range.start)} – {formatShortDay(dashboard.range.end)}</span></>}
+        description={<>Here’s how IslamicLib is doing · <span className="admin-range">{formatShortDay(dashboard.range.start)} – {formatShortDay(dashboard.range.end)}</span></>}
         actions={<>
           <Link className="ui-btn ui-btn-secondary" href="/explore"><ExternalLink size={15} aria-hidden="true" /> View site</Link>
           {queue.submissions ? <Link className="ui-btn" href="/admin/submissions"><ShieldCheck size={15} aria-hidden="true" /> Review queue{queue.submissions.pending ? <span className="admin-btn-count">{queue.submissions.pending}</span> : null}</Link> : null}

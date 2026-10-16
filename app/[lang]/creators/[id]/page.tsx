@@ -26,13 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: creator.displayName,
     alternates: { canonical: `/creators/${encodeURIComponent(creator.id)}` },
-    description: creator.biography.slice(0, 160) || `Meet verified NasheedLibrary creator ${creator.displayName} and explore approved recordings.`,
+    description: creator.biography.slice(0, 160) || `Meet verified IslamicLib creator ${creator.displayName} and explore approved recordings.`,
     openGraph: {
       type: "website",
-      siteName: "NasheedLibrary",
-      title: `${creator.displayName} | NasheedLibrary`,
+      siteName: "IslamicLib",
+      title: `${creator.displayName} | IslamicLib`,
       description: `Verified creator profile and approved recordings by ${creator.displayName}.`,
-      images: [{ url: "/brand/nasheedlibrary-opengraph.png", width: 1200, height: 630, alt: "NasheedLibrary — a considered home for nasheeds." }],
+      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
     },
   };
 }

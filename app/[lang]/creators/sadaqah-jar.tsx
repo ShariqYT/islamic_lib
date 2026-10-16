@@ -43,7 +43,7 @@ export async function SadaqahJar({ name, support, headingId = "sadaqah-jar-title
           </div>
         </div>
       ) : null}
-      <p className="sadaqah-jar-note"><ShieldCheck size={14} aria-hidden="true" /> Payments go directly to {name}. NasheedLibrary doesn&apos;t process payments or take a share; links are reviewed with the creator&apos;s profile.</p>
+      <p className="sadaqah-jar-note"><ShieldCheck size={14} aria-hidden="true" /> Payments go directly to {name}. IslamicLib doesn&apos;t process payments or take a share; links are reviewed with the creator&apos;s profile.</p>
     </section>
   );
 }

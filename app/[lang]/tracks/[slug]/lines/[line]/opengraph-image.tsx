@@ -1,7 +1,7 @@
 import { getPublishedTrackBySlug } from "@/lib/catalog/service";
 import { ogCard, ogSize, previewText } from "@/lib/og/card";
 
-export const alt = "A line from a nasheed on NasheedLibrary";
+export const alt = "A line from a nasheed on IslamicLib";
 export const size = ogSize;
 export const contentType = "image/png";
 
@@ -9,7 +9,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const { slug, line: rawLine } = await params;
   const track = await getPublishedTrackBySlug(slug).catch(() => null);
   const line = track && /^\d{1,4}$/.test(rawLine) ? track.lyrics?.lines?.[Number(rawLine) - 1] : undefined;
-  if (!track) return ogCard({ kicker: "NasheedLibrary", title: "Discover and listen to nasheeds" });
+  if (!track) return ogCard({ kicker: "IslamicLib", title: "Discover and listen to nasheeds" });
   const title = previewText(track.title) ?? previewText(track.transliteration) ?? `A ${track.language} nasheed`;
   const quote = previewText(line?.text) ?? previewText(line?.translation);
   return ogCard({

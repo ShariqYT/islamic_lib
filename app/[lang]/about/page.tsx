@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const metadata = {
   title: "Our purpose",
-  description: "Learn why NasheedLibrary is being built and how its catalog will be cared for.",
+  description: "Learn why IslamicLib is being built and how its catalog will be cared for.",
   alternates: { canonical: "/about" },
 };
 
@@ -13,7 +13,7 @@ export default function AboutPage() {
       <div className="about-lead">
         <p className="eyebrow"><span className="eyebrow-dot" /> Built with care</p>
         <h1>Some songs<br />become <em>part of us.</em></h1>
-        <p className="subpage-lede">NasheedLibrary is being built as a dedicated home for nasheed listeners and creators: a place where discovery feels considered and the people behind each recording are recognized.</p>
+        <p className="subpage-lede">IslamicLib is being built as a dedicated home for nasheed listeners and creators: a place where discovery feels considered and the people behind each recording are recognized.</p>
       </div>
       <div className="about-grid">
         <article>

@@ -19,7 +19,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
     notify();
-    showToast("NasheedLibrary is installed", "success", { description: "Open it from your home screen or app list." });
+    showToast("IslamicLib is installed", "success", { description: "Open it from your home screen or app list." });
   });
 }
 
@@ -38,7 +38,7 @@ function readState(): InstallState {
   return ios ? "ios" : "manual";
 }
 
-/** Whether (and how) this browser can install NasheedLibrary as an app. Null until hydrated. */
+/** Whether (and how) this browser can install IslamicLib as an app. Null until hydrated. */
 export function useInstallState() {
   return useSyncExternalStore(subscribe, readState, () => null);
 }

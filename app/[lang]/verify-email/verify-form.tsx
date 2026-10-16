@@ -35,7 +35,7 @@ export function VerifyEmailForm({ token }: { token: string }) {
 
   return (
     <div className="auth-form">
-      <p>Confirm this email address to activate your NasheedLibrary account.</p>
+      <p>Confirm this email address to activate your IslamicLib account.</p>
       {message ? <p className={`form-message form-${verified ? "success" : "error"}`} role={verified ? "status" : "alert"}>{message}</p> : null}
       {verified ? (
         <Link className="button button-dark auth-submit" href="/login">Go to sign in <span aria-hidden="true">→</span></Link>

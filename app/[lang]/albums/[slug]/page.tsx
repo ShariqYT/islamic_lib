@@ -23,13 +23,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: album.title,
     alternates: { canonical: `/albums/${encodeURIComponent(album.slug)}` },
-    description: `${album.title} by ${album.artist.name}. Listen to reviewed recordings on NasheedLibrary.`,
+    description: `${album.title} by ${album.artist.name}. Listen to reviewed recordings on IslamicLib.`,
     openGraph: {
       type: "website",
-      siteName: "NasheedLibrary",
-      title: `${album.title} | NasheedLibrary`,
+      siteName: "IslamicLib",
+      title: `${album.title} | IslamicLib`,
       description: `A published release by ${album.artist.name}.`,
-      images: [{ url: "/brand/nasheedlibrary-opengraph.png", width: 1200, height: 630, alt: "NasheedLibrary — a considered home for nasheeds." }],
+      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
     },
   };
 }

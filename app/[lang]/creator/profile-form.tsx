@@ -98,7 +98,7 @@ export function CreatorProfileForm({ initialProfile, fallbackName }: { initialPr
         </div>
         <fieldset className="studio-support" disabled={disabled}>
           <legend><HandHeart size={16} aria-hidden="true" /> Sadaqah jar <small>Optional</small></legend>
-          <p className="ui-hint">Let listeners support you directly. Payments go to you through the provider — NasheedLibrary never handles the money. Links are reviewed with your profile.</p>
+          <p className="ui-hint">Let listeners support you directly. Payments go to you through the provider — IslamicLib never handles the money. Links are reviewed with your profile.</p>
           <div className="ui-field">
             <label className="ui-label" htmlFor="creator-support-message"><span>Message</span><small>{supportMessage.length} / 280</small></label>
             <textarea id="creator-support-message" className="ui-textarea" rows={2} maxLength={280} value={supportMessage} onChange={(event) => setSupportMessage(event.currentTarget.value)} placeholder="Your support helps me record more nasheeds." />

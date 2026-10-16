@@ -5,7 +5,7 @@ import { CopyrightReportForm } from "@/app/[lang]/copyright/report/report-form";
 
 export const metadata = {
   title: "Report a rights concern",
-  description: "Submit a copyright or rights concern about content in the NasheedLibrary catalog.",
+  description: "Submit a copyright or rights concern about content in the IslamicLib catalog.",
   robots: { index: false, follow: false },
 };
 

@@ -158,16 +158,17 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   // Brand footer.
   context.font = `800 30px ${fontStacks.latin}`;
   context.fillStyle = "#ffffff";
-  const brand = "Nasheed";
+  const brand = "Islamic";
   const brandWidth = context.measureText(brand).width;
   context.font = `400 30px ${fontStacks.latin}`;
-  const libraryWidth = context.measureText("Library").width;
+  const libraryWidth = context.measureText("Lib").width;
   const startX = WIDTH / 2 - (brandWidth + libraryWidth) / 2;
   context.textAlign = "left";
   context.font = `800 30px ${fontStacks.latin}`;
   context.fillText(brand, startX, 1250);
   context.font = `400 30px ${fontStacks.latin}`;
-  context.fillText("Library", startX + brandWidth, 1250);
+  context.fillStyle = "#e2bc63";
+  context.fillText("Lib", startX + brandWidth, 1250);
   context.textAlign = "center";
   context.font = `500 20px ${fontStacks.latin}`;
   context.fillStyle = "rgba(255, 255, 255, 0.55)";

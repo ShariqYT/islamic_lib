@@ -12,7 +12,7 @@ import { z } from "zod";
 
 export const metadata = {
   title: "New releases",
-  description: "Browse the latest published nasheed albums on NasheedLibrary.",
+  description: "Browse the latest published nasheed albums on IslamicLib.",
   alternates: { canonical: "/new-releases" },
 };
 

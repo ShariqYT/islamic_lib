@@ -28,15 +28,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!playlist) return { title: "Playlist not found" };
   return {
     title: playlist.title,
-    description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this NasheedLibrary playlist.`,
+    description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this IslamicLib playlist.`,
     alternates: playlist.visibility === "PUBLIC" ? { canonical: `/playlists/${id.data}` } : undefined,
     robots: playlist.visibility === "UNLISTED" ? { index: false, follow: false } : undefined,
     openGraph: {
       type: "website",
-      siteName: "NasheedLibrary",
-      title: `${playlist.title} | NasheedLibrary`,
-      description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this NasheedLibrary playlist.`,
-      images: [{ url: "/brand/nasheedlibrary-opengraph.png", width: 1200, height: 630, alt: "NasheedLibrary — a considered home for nasheeds." }],
+      siteName: "IslamicLib",
+      title: `${playlist.title} | IslamicLib`,
+      description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this IslamicLib playlist.`,
+      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
     },
   };
 }

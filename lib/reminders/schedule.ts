@@ -82,11 +82,11 @@ export type CalendarReminder = ReminderSchedule & { id: string; title: string; n
 
 /**
  * An iCalendar file with one repeating event (and an alert) per reminder, so reminders also ring
- * from the phone's or computer's calendar when NasheedLibrary isn't open. Times are "floating"
+ * from the phone's or computer's calendar when IslamicLib isn't open. Times are "floating"
  * (no zone), which calendars read as local time.
  */
 export function buildCalendar(reminders: CalendarReminder[], now: Date) {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NasheedLibrary//Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:NasheedLibrary reminders"];
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//IslamicLib//Reminders//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:IslamicLib reminders"];
   for (const reminder of reminders) {
     if (reminder.enabled === false) continue;
     const first = nextOccurrence({ ...reminder, enabled: true }, new Date(now.getTime() - 60_000)) ?? now;

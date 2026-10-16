@@ -12,7 +12,7 @@ export function SessionRevocation() {
   async function revoke() {
     const confirmed = await confirmAction({
       title: "Sign out everywhere?",
-      description: "This revokes every active NasheedLibrary session, including this device. You’ll need to sign in again.",
+      description: "This revokes every active IslamicLib session, including this device. You’ll need to sign in again.",
       confirmLabel: "Sign out everywhere",
       tone: "warning",
     });

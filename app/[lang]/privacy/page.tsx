@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "How NasheedLibrary handles account, listening, submission, and rights-report information.",
+  description: "How IslamicLib handles account, listening, submission, and rights-report information.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   return (
     <main className="subpage page-width legal-page">
       <div className="section-kicker"><span>YOUR INFORMATION</span><span className="kicker-line" /> PRIVACY</div>
-      <div className="subpage-heading"><p className="eyebrow"><span className="eyebrow-dot" /> Last updated October 15, 2026</p><h1>Privacy, handled<br /><em>with care.</em></h1><p className="subpage-lede">This page explains the information NasheedLibrary uses to run accounts, play approved recordings, review submissions, and respond to rights reports.</p></div>
+      <div className="subpage-heading"><p className="eyebrow"><span className="eyebrow-dot" /> Last updated October 15, 2026</p><h1>Privacy, handled<br /><em>with care.</em></h1><p className="subpage-lede">This page explains the information IslamicLib uses to run accounts, play approved recordings, review submissions, and respond to rights reports.</p></div>
       <section className="legal-sections">
         <article><h2>Information you provide</h2><p>When you create an account, we store your name, email address, and a password hash. Account settings and security actions may store a replacement email address temporarily, password-reset or verification token hashes, and the time an address was verified. We do not store your plaintext password.</p></article>
         <article><h2>Your library and listening</h2><p>Saved tracks, albums, follows, playlists, and listening history are associated with your account so those features work across signed-in sessions. Listening records include the track, playback session, progress, and time. Private playlists are visible only to their owner; public and unlisted playlists follow the visibility you select.</p></article>

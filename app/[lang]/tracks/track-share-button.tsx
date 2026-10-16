@@ -8,7 +8,7 @@ export function TrackShareButton({ track }: { track: { slug: string; title: stri
   return (
     <ShareButton request={{
       title: `${track.title} — ${track.artist}`,
-      text: `Listen to ${track.title} by ${track.artist} on NasheedLibrary`,
+      text: `Listen to ${track.title} by ${track.artist} on IslamicLib`,
       path: `/tracks/${track.slug}`,
       filename: `${track.slug}.png`,
       card: titleScript === "latin"

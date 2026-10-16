@@ -3,7 +3,7 @@ import { createPrivateAudioReadUrl } from "@/lib/storage/r2";
 import { instrumentationDetails, isInstrumentation } from "@/lib/catalog/sound";
 import { ogCard, ogSize, previewText } from "@/lib/og/card";
 
-export const alt = "A nasheed on NasheedLibrary";
+export const alt = "A nasheed on IslamicLib";
 export const size = ogSize;
 export const contentType = "image/png";
 
@@ -25,7 +25,7 @@ async function artworkDataUrl(slug: string) {
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const track = await getPublishedTrackBySlug(slug).catch(() => null);
-  if (!track) return ogCard({ kicker: "NasheedLibrary", title: "Discover and listen to nasheeds", subtitle: "Reviewed recordings, lyrics and translations." });
+  if (!track) return ogCard({ kicker: "IslamicLib", title: "Discover and listen to nasheeds", subtitle: "Reviewed recordings, lyrics and translations." });
   const title = previewText(track.title) ?? previewText(track.transliteration) ?? `A ${track.language} nasheed`;
   const artist = previewText(track.primaryArtist.name);
   const sound = isInstrumentation(track.instrumentation) ? instrumentationDetails[track.instrumentation].label : null;

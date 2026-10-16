@@ -12,7 +12,7 @@ describe("sadaqah jar", () => {
   });
 
   it("builds UPI payment links", () => {
-    expect(upiPaymentUri("hamza@okaxis", "Hamza Qureshi")).toBe("upi://pay?pa=hamza%40okaxis&pn=Hamza%20Qureshi&cu=INR&tn=Sadaqah%20via%20NasheedLibrary");
+    expect(upiPaymentUri("hamza@okaxis", "Hamza Qureshi")).toBe("upi://pay?pa=hamza%40okaxis&pn=Hamza%20Qureshi&cu=INR&tn=Sadaqah%20via%20IslamicLib");
   });
 
   it("validates the profile's support section", () => {

@@ -16,7 +16,7 @@ const tickMs = 20_000;
 const graceMs = 10 * 60_000;
 
 /**
- * Rings reminders while any NasheedLibrary tab is open: account reminders for signed-in listeners
+ * Rings reminders while any IslamicLib tab is open: account reminders for signed-in listeners
  * and prayer-time alerts saved on this device. Each occurrence rings once across tabs.
  */
 export function ReminderScheduler() {

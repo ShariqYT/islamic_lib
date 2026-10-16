@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { track, line, index } = found;
   return {
     title: `“${line.translation || line.text}” — ${track.title}`.slice(0, 90),
-    description: `A line from ${track.title} by ${track.primaryArtist.name}. Listen from this moment on NasheedLibrary.`,
+    description: `A line from ${track.title} by ${track.primaryArtist.name}. Listen from this moment on IslamicLib.`,
     alternates: { canonical: `/tracks/${track.slug}/lines/${index}` },
   };
 }

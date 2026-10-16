@@ -1,6 +1,6 @@
 /**
  * The sadaqah jar: creators list their own donation links. Payments go straight to the creator through
- * the provider; NasheedLibrary never handles money. Links are reviewed with the profile before they go public.
+ * the provider; IslamicLib never handles money. Links are reviewed with the profile before they go public.
  */
 export const supportProviders = ["paypal", "kofi", "buymeacoffee", "patreon", "launchgood", "stripe", "other"] as const;
 export type SupportProvider = (typeof supportProviders)[number];
@@ -34,7 +34,7 @@ export function isValidSupportLink(link: SupportLink) {
 }
 
 /** UPI deep link that opens any UPI app (GPay, PhonePe, Paytm, BHIM…) with the payee filled in. */
-export function upiPaymentUri(upiId: string, payeeName: string, note = "Sadaqah via NasheedLibrary") {
+export function upiPaymentUri(upiId: string, payeeName: string, note = "Sadaqah via IslamicLib") {
   const params = new URLSearchParams({ pa: upiId, pn: payeeName.slice(0, 50), cu: "INR", tn: note.slice(0, 50) });
   return `upi://pay?${params.toString().replace(/\+/g, "%20")}`;
 }

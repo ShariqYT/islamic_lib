@@ -30,10 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: artist.biography?.slice(0, 160) || `Explore published nasheeds by ${artist.name}.`,
     openGraph: {
       type: "website",
-      siteName: "NasheedLibrary",
-      title: `${artist.name} | NasheedLibrary`,
+      siteName: "IslamicLib",
+      title: `${artist.name} | IslamicLib`,
       description: `Published recordings and releases by ${artist.name}.`,
-      images: [{ url: "/brand/nasheedlibrary-opengraph.png", width: 1200, height: 630, alt: "NasheedLibrary — a considered home for nasheeds." }],
+      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
     },
   };
 }

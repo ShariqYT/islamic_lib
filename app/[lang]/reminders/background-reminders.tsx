@@ -27,7 +27,7 @@ async function currentRegistration() {
 }
 
 /**
- * Web Push: reminders arrive as system notifications even when no NasheedLibrary tab is open.
+ * Web Push: reminders arrive as system notifications even when no IslamicLib tab is open.
  * The browser subscription is stored against the account; turning it off removes it again.
  */
 export function BackgroundReminders() {
@@ -101,7 +101,7 @@ export function BackgroundReminders() {
         await subscription.unsubscribe();
       }
       setStatus("off");
-      showToast("Background reminders off", "info", { description: "Reminders still ring while NasheedLibrary is open." });
+      showToast("Background reminders off", "info", { description: "Reminders still ring while IslamicLib is open." });
     } catch {
       showToast("Couldn't turn background reminders off", "error");
     } finally {
@@ -126,12 +126,12 @@ export function BackgroundReminders() {
   if (!hydrated || sessionStatus !== "authenticated" || status === "checking") return null;
 
   const copy: Record<Exclude<Status, "checking">, string> = {
-    on: "On for this device — reminders arrive even when NasheedLibrary is closed.",
-    off: "Get your reminders as notifications even when NasheedLibrary is closed.",
+    on: "On for this device — reminders arrive even when IslamicLib is closed.",
+    off: "Get your reminders as notifications even when IslamicLib is closed.",
     denied: "Notifications are blocked for this site. Allow them in your browser settings, then come back.",
-    unconfigured: "Background delivery isn't set up on this site yet. Reminders ring while NasheedLibrary is open, or add them to your calendar.",
+    unconfigured: "Background delivery isn't set up on this site yet. Reminders ring while IslamicLib is open, or add them to your calendar.",
     unsupported: "This browser can't receive background notifications. Reminders still ring while the site is open.",
-    "ios-install": "On iPhone and iPad, add NasheedLibrary to your Home Screen first (Share → Add to Home Screen), then turn this on from the app.",
+    "ios-install": "On iPhone and iPad, add IslamicLib to your Home Screen first (Share → Add to Home Screen), then turn this on from the app.",
   };
   const canToggle = status === "on" || status === "off";
 

@@ -11,7 +11,7 @@ import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
   title: "Trending",
-  description: "Listen to published nasheeds gaining attention on NasheedLibrary.",
+  description: "Listen to published nasheeds gaining attention on IslamicLib.",
   alternates: { canonical: "/trending" },
 };
 

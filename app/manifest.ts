@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NasheedLibrary",
-    short_name: "NasheedLibrary",
+    name: "IslamicLib",
+    short_name: "IslamicLib",
     description: "Discover and listen to nasheeds, including recordings saved on this device.",
     start_url: "/offline",
     scope: "/",
     display: "standalone",
     background_color: "#f5f7fc",
-    theme_color: "#5360a8",
+    theme_color: "#141b4d",
     id: "/",
     categories: ["music", "lifestyle", "education"],
     display_override: ["standalone", "minimal-ui"],

@@ -73,10 +73,10 @@ export async function ogCard(input: {
         </div>
         <div style={{ position: "absolute", left: 80, right: 80, bottom: 58, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 13, background: "#5360a8", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <div style={{ width: 22, height: 26, borderRadius: "11px 11px 3px 3px", border: "3px solid #ffffff", display: "flex" }} />
+            <div style={{ width: 44, height: 44, borderRadius: 13, background: "linear-gradient(135deg, #232D73, #0B1030)", border: "1px solid rgba(226,188,99,0.5)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ width: 22, height: 26, borderRadius: "11px 11px 2px 2px", border: "3px solid #E2BC63", borderBottom: "0", display: "flex" }} />
             </div>
-            <div style={{ display: "flex", fontSize: 28 }}><span style={{ fontWeight: 800 }}>Nasheed</span><span style={{ fontWeight: 400 }}>Library</span></div>
+            <div style={{ display: "flex", fontSize: 28 }}><span style={{ fontWeight: 800 }}>Islamic</span><span style={{ fontWeight: 400, color: "#E2BC63" }}>Lib</span></div>
           </div>
           {input.footer ? <div style={{ display: "flex", fontSize: 22, color: "rgba(255,255,255,0.65)", fontWeight: 700 }}>{input.footer}</div> : null}
         </div>

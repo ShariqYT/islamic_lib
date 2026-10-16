@@ -14,7 +14,7 @@ import { Pagination } from "@/app/ui/pagination";
 
 export const metadata = {
   title: "Verified creators",
-  description: "Meet NasheedLibrary creators whose profiles have been reviewed and verified.",
+  description: "Meet IslamicLib creators whose profiles have been reviewed and verified.",
   alternates: { canonical: "/creators" },
 };
 
@@ -58,7 +58,7 @@ async function CreatorsContent({ searchParams }: Props) {
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> Reviewed creator profiles</p>
         <h1>Meet the voices<br /><em>behind the work.</em></h1>
-        <p className="subpage-lede">These profiles were reviewed by NasheedLibrary. Verification confirms the creator profile, not ownership or rights to any particular recording.</p>
+        <p className="subpage-lede">These profiles were reviewed by IslamicLib. Verification confirms the creator profile, not ownership or rights to any particular recording.</p>
       </div>
 
       {unavailable || unconfigured ? (
@@ -92,7 +92,7 @@ async function CreatorsContent({ searchParams }: Props) {
           <header className="track-section-header">
             <div>
               <h2 id="creator-results-title">{result.total.toLocaleString("en")} {result.total === 1 ? "verified creator" : "verified creators"}</h2>
-              <p>{query ? <>Matching “{query}”</> : "Public profiles reviewed by the NasheedLibrary team"}</p>
+              <p>{query ? <>Matching “{query}”</> : "Public profiles reviewed by the IslamicLib team"}</p>
             </div>
             <span className="ui-badge" data-tone="success"><BadgeCheck size={13} aria-hidden="true" /> Verified profiles</span>
           </header>

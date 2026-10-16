@@ -75,7 +75,7 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
   async function maybeAskPermission() {
     if (permission !== "default") return;
     const result = await requestAlertPermission();
-    if (result === "denied") showToast("Notifications are blocked", "warning", { description: "Reminders will still appear inside NasheedLibrary while it's open." });
+    if (result === "denied") showToast("Notifications are blocked", "warning", { description: "Reminders will still appear inside IslamicLib while it's open." });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -155,9 +155,9 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
         <div className="reminder-permission" data-state={permission}>
           <BellRing size={17} aria-hidden="true" />
           <p>
-            {permission === "denied" ? "Notifications are blocked for this site, so reminders appear inside NasheedLibrary while it's open. Allow notifications in your browser settings to get system alerts."
-              : permission === "unsupported" ? "This browser can't show system notifications. Reminders appear inside NasheedLibrary while it's open — add them to your calendar for alerts anywhere."
-                : "Turn on notifications to get reminders even when NasheedLibrary is in another tab."}
+            {permission === "denied" ? "Notifications are blocked for this site, so reminders appear inside IslamicLib while it's open. Allow notifications in your browser settings to get system alerts."
+              : permission === "unsupported" ? "This browser can't show system notifications. Reminders appear inside IslamicLib while it's open — add them to your calendar for alerts anywhere."
+                : "Turn on notifications to get reminders even when IslamicLib is in another tab."}
           </p>
           {permission === "default" ? <button className="ui-btn ui-btn-sm" type="button" onClick={() => void requestAlertPermission()}>Turn on</button> : null}
         </div>

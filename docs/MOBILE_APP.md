@@ -1,6 +1,6 @@
-# NasheedLibrary on phones
+# IslamicLib on phones
 
-NasheedLibrary is a Progressive Web App (PWA): it can be installed from the browser today, and the same
+IslamicLib is a Progressive Web App (PWA): it can be installed from the browser today, and the same
 site can be wrapped as a store app without a second codebase.
 
 ## 1. Install from the browser (no store)

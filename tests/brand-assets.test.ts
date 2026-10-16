@@ -3,23 +3,22 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url));
 
-describe("Indigo + Mint brand assets", () => {
+describe("IslamicLib brand assets", () => {
   it("keeps browser and public SVG icons identical to the canonical 512x512 mark", () => {
-    const mark = read("public/brand/nasheedlibrary-mark.svg").toString();
+    const mark = read("public/brand/islamiclib-mark.svg").toString();
     const layout = read("app/[lang]/layout.tsx").toString();
     expect(read("public/icon.svg").toString()).toBe(mark);
     expect(mark).toContain('width="512" height="512" viewBox="0 0 512 512"');
-    expect(layout).toContain("/brand/icon-512.png?v=indigo-mint");
+    expect(layout).toContain("/brand/icon-512.png?v=islamiclib");
     expect(layout).toContain('sizes: "512x512"');
-    expect(layout).toContain("/icon.svg?v=indigo-mint");
-    expect(mark).toContain("#5360A8");
-    expect(mark).toContain("#BEEBD7");
-    expect(mark).not.toContain("#163c31");
+    expect(layout).toContain("/icon.svg?v=islamiclib");
+    expect(mark).toContain("#E2BC63");
+    expect(mark).toContain("#0B1030");
   });
 
   it("ships correctly sized social, touch, and installable PNGs", () => {
     for (const [path, width, height] of [
-      ["public/brand/nasheedlibrary-opengraph.png", 1200, 630],
+      ["public/brand/islamiclib-opengraph.png", 1200, 630],
       ["app/apple-icon.png", 180, 180],
       ["public/brand/icon-192.png", 192, 192],
       ["public/brand/icon-512.png", 512, 512],
@@ -46,7 +45,7 @@ describe("Indigo + Mint brand assets", () => {
   });
 
   it("supports both light and dark wordmarks", () => {
-    expect(read("public/brand/nasheedlibrary-wordmark.svg").toString()).toContain("#23283D");
-    expect(read("public/brand/nasheedlibrary-wordmark-dark.svg").toString()).toContain("#F5F7FC");
+    expect(read("public/brand/islamiclib-wordmark.svg").toString()).toContain("#1A2048");
+    expect(read("public/brand/islamiclib-wordmark-dark.svg").toString()).toContain("#F5F7FC");
   });
 });
