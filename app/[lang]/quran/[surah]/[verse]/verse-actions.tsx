@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FeedbackButton } from "@/app/ui/feedback-dialog";
 import { BookOpen, LoaderCircle, Pause, Play } from "lucide-react";
 import { useRecitation } from "@/app/[lang]/quran/use-recitation";
 import { ShareButton } from "@/app/ui/share-button";
@@ -22,6 +23,7 @@ export function VerseActions({ surah, verse, transliteration, text, translation 
         filename: `quran-${surah}-${verse}.png`,
         card: { kicker: "The Noble Qur'an", primary: { text, script: "quran" }, secondary: translation, reference: `${transliteration} · ${surah}:${verse}`, tone: "quran" },
       }} />
+      <FeedbackButton className="ui-btn-lg" target={{ type: "verse", ref: `${surah}:${verse}`, label: `${transliteration} ${surah}:${verse}` }} />
     </div>
   );
 }

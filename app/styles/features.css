@@ -578,3 +578,85 @@ html[dir="rtl"] :lang(en) { unicode-bidi: isolate; }
   html .site-header .header-signin .label-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   html .site-header .header-signin .label-short { display: inline; }
 }
+
+/* ---------- Qur'an: surah search and filter on one aligned row ---------- */
+/* One row, one height (44px), one border each: the search field shrinks before the filter can overflow. */
+.surah-browser-tools { flex: 1 1 520px; flex-wrap: nowrap; align-items: stretch; justify-content: flex-end; gap: 10px; min-width: 0; max-width: 700px; }
+.surah-search { flex: 1 1 260px; height: 44px; min-width: 180px; max-width: 360px; }
+html #main-content .surah-search input,
+html[data-theme="dark"] #main-content .surah-search input { height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; }
+html #main-content .surah-search input:focus { outline: none; }
+.surah-browser-tools .ui-tabs-list { height: 44px; align-items: center; flex: 0 0 auto; }
+.surah-browser-tools .ui-tab { height: 36px; }
+@media (max-width: 720px) {
+  .surah-browser-tools { flex: 1 1 100%; flex-direction: column; align-items: stretch; width: 100%; max-width: none; }
+  .surah-search { flex: 0 0 44px; width: 100%; min-width: 0; max-width: none; }
+  .surah-browser-tools .ui-tabs-list { width: 100%; justify-content: space-between; }
+  .surah-browser-tools .ui-tab { flex: 1 1 0; justify-content: center; }
+}
+
+/* ---------- IslamicLib wordmark: gold "Lib" ---------- */
+.brand-name span { color: #a47a2c; }
+html[data-theme="dark"] .brand-name span { color: #e2bc63; }
+.brand-mark svg { border-radius: 22%; box-shadow: 0 6px 16px -8px rgba(11, 16, 48, .6); }
+
+/* ── Feedback, reports & corrections ───────────────────────────────────────── */
+.feedback-form { display: grid; gap: 15px; }
+.feedback-target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--ui-primary-soft) 55%, transparent); font-size: 13px; }
+.feedback-target > span { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.feedback-target > strong { min-width: 0; color: var(--ink); font-weight: 750; overflow-wrap: anywhere; }
+.feedback-form .ui-label small { font-variant-numeric: tabular-nums; }
+.feedback-hint { display: flex; align-items: center; gap: 7px; margin: 0; }
+.feedback-error { margin: 0; align-items: center; }
+.feedback-actions { margin-top: 4px; }
+.feedback-dialog { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.feedback-link { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ui-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.feedback-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.feedback-link:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; border-radius: 4px; }
+.track-hero-reports { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 14px; }
+.track-hero-reports .track-hero-report { margin-top: 0; }
+.track-hero-reports .feedback-link.track-hero-report { color: var(--muted); font-size: 12px; font-weight: 600; }
+.track-hero-reports .feedback-link.track-hero-report:hover { color: var(--ui-primary); }
+.quran-report-btn:hover, .quran-report-btn:focus-visible { color: var(--ui-warning); }
+.feedback-sent { display: grid; justify-items: center; gap: 10px; padding: 28px 12px; text-align: center; }
+.feedback-sent-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--ui-success-soft); color: var(--ui-success); }
+html #main-content .feedback-sent h2 { margin: 6px 0 0; color: var(--ink); font-size: 20px; font-weight: 750; }
+html #main-content .feedback-sent p { max-width: 42ch; margin: 0 0 8px; color: var(--muted); }
+
+.feedback-page { padding-bottom: 72px; }
+.feedback-page-head { max-width: 760px; margin-bottom: 30px; }
+html #main-content .feedback-page-head h1 { margin: 10px 0 12px; font-size: clamp(34px, 5vw, 56px); font-weight: 800; letter-spacing: -.035em; line-height: 1.04; }
+.feedback-page-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); align-items: start; gap: 24px; }
+.feedback-page-card { padding: clamp(20px, 3vw, 30px); }
+.feedback-page-card-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+.feedback-page-card-head .ui-dialog-icon { flex-shrink: 0; margin: 0; }
+html #main-content .feedback-page-card-head h2 { margin: 2px 0 4px; color: var(--ink); font-size: 19px; font-weight: 750; }
+html #main-content .feedback-page-card-head p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.feedback-page-aside { position: sticky; top: 96px; padding: 24px; border: 1px solid var(--line); border-radius: var(--ui-radius-xl, 24px); background: color-mix(in srgb, var(--surface) 72%, transparent); }
+html #main-content .feedback-page-aside h2 { margin: 0 0 14px; color: var(--ink); font-size: 16px; font-weight: 750; }
+.feedback-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.feedback-steps li { display: flex; align-items: flex-start; gap: 12px; }
+.feedback-steps li > span { display: grid; flex-shrink: 0; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: var(--ui-primary-soft); color: var(--ui-primary); }
+html #main-content .feedback-steps p { margin: 4px 0 0; color: var(--ink); font-size: 13.5px; line-height: 1.6; }
+html #main-content .feedback-tip { display: flex; gap: 8px; margin: 18px 0 0; padding-top: 16px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+.feedback-tip > svg { flex-shrink: 0; margin-top: 3px; color: var(--ui-warning); }
+@media (max-width: 900px) {
+  .feedback-page-grid { grid-template-columns: 1fr; }
+  .feedback-page-aside { position: static; }
+}
+.feedback-card .admin-review-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.feedback-quote { border-left-color: var(--ui-warning); }
+.feedback-suggestion { border-left-color: var(--ui-success); background: color-mix(in srgb, var(--ui-success-soft) 45%, transparent); }
+.feedback-suggestion > span { color: var(--ui-success); }
+
+/* ── Settings: performance & battery ──────────────────────────────────────── */
+.performance-mode { display: grid; gap: 12px; }
+.performance-options { display: grid; gap: 10px; }
+.performance-option { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: start; cursor: pointer; transition: border-color .2s ease, box-shadow .2s ease; }
+.performance-option:hover { border-color: color-mix(in srgb, var(--ui-primary) 40%, var(--line)); }
+.performance-option:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--ui-ring); }
+.performance-option[aria-checked="true"] { border-color: var(--ui-primary); box-shadow: inset 0 0 0 1px var(--ui-primary); background: color-mix(in srgb, var(--ui-primary-soft) 55%, var(--surface)); }
+.performance-option-icon { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--ui-primary-soft); color: var(--ui-primary); }
+.performance-option-copy { display: grid; gap: 3px; }
+.performance-option-copy strong { font-size: 14px; font-weight: 750; }
+.performance-option-copy small { color: var(--muted); font-size: 12.5px; line-height: 1.5; }

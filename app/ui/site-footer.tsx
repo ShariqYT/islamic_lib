@@ -16,7 +16,7 @@ export async function SiteFooter() {
       </div>
       <div className="footer-main page-width">
         <div className="footer-brand-column">
-          <Link className="brand footer-brand" href="/" aria-label={t.header.home}><BrandLogo /></Link>
+          <Link className="brand footer-brand" href="/" aria-label={t.header.home}><BrandLogo id="il-footer" /></Link>
           <p>{f.tagline}</p>
           <Link className="footer-listen-link" href="/explore">{f.findNextListen} <ArrowUpRight size={15} aria-hidden="true" /></Link>
         </div>
@@ -30,10 +30,10 @@ export async function SiteFooter() {
         </nav>
         <nav className="footer-link-group" aria-label={f.information}>
           <h2>{f.information}</h2>
-          <Link href="/copyright">{f.copyright}</Link><Link href="/copyright/report">{f.report}</Link><Link href="/privacy">{f.privacy}</Link><Link href="/terms">{f.terms}</Link>
+          <Link href="/copyright">{f.copyright}</Link><Link href="/feedback">{f.feedback}</Link><Link href="/copyright/report">{f.report}</Link><Link href="/privacy">{f.privacy}</Link><Link href="/terms">{f.terms}</Link>
         </nav>
       </div>
-      <div className="footer-bottom page-width"><span>© NasheedLibrary</span><LanguageSwitcher variant="inline" /><span className="footer-bottom-note"><span aria-hidden="true">✦</span> {f.madeFor}</span></div>
+      <div className="footer-bottom page-width"><span>© IslamicLib</span><LanguageSwitcher variant="inline" /><span className="footer-bottom-note"><span aria-hidden="true">✦</span> {f.madeFor}</span></div>
     </footer>
   );
 }

@@ -34,6 +34,7 @@ export const auditActions = [
   "SUBMISSION_MEDIA_UPDATED",
   "TRACK_MEDIA_UPDATED",
   "LYRICS_GENERATED",
+  "FEEDBACK_REVIEWED",
 ] as const;
 
 export interface AuditLogRecord {

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { FeedbackDialog } from "@/app/ui/feedback-dialog";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, BookOpenText, Bookmark, BookmarkCheck, Brain, Check, ChevronLeft, ChevronRight, Copy, Languages, LoaderCircle,
-  Minus, Pause, Play, Plus, Repeat1, Share2, SkipBack, SkipForward, Square,
+  Flag, Minus, Pause, Play, Plus, Repeat1, Share2, SkipBack, SkipForward, Square,
 } from "lucide-react";
 import type { Surah, SurahSummary } from "@/lib/quran/data";
 import { quranTranslationLanguages, showsBasmalahHeader, translationDirection, translationLanguage, type QuranTranslationCode } from "@/lib/quran/meta";
@@ -57,6 +58,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
   const [jumpTo, setJumpTo] = useState("");
   const [tafsirVerse, setTafsirVerse] = useState<number | null>(null);
+  const [reportVerse, setReportVerse] = useState<number | null>(null);
   const [hifzOpen, setHifzOpen] = useState(false);
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(() => new Set());
@@ -296,6 +298,9 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
                   <button className="ui-icon-btn" type="button" onClick={() => shareVerse(verse.id)} aria-label={`Share verse ${verse.id}`} title="Share">
                     <Share2 size={15} aria-hidden="true" />
                   </button>
+                  <button className="ui-icon-btn quran-report-btn" type="button" onClick={() => setReportVerse(verse.id)} aria-haspopup="dialog" aria-label={fill(t.feedback.openVerse, { ref: `${surah.id}:${verse.id}` })} title={t.feedback.open}>
+                    <Flag size={15} aria-hidden="true" />
+                  </button>
                 </div>
               </div>
               <div className="quran-verse-body">
@@ -318,6 +323,12 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
       </ol>
 
       <ShareCardDialog request={shareRequest} onClose={() => setShareRequest(null)} />
+
+      <FeedbackDialog
+        open={reportVerse !== null}
+        onOpenChange={(open) => { if (!open) setReportVerse(null); }}
+        target={reportVerse === null ? null : { type: "verse", ref: `${surah.id}:${reportVerse}`, label: `${surah.transliteration} ${surah.id}:${reportVerse}` }}
+      />
 
       <TafsirDrawer
         open={tafsirVerse !== null}

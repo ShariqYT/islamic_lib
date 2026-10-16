@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FeedbackButton } from "@/app/ui/feedback-dialog";
 import { useI18n } from "@/app/ui/i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpenText, ChevronLeft, ChevronRight, ExternalLink, LoaderCircle, X } from "lucide-react";
@@ -93,6 +94,7 @@ export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, editio
           </div>
           <footer className="tafsir-foot">
             <span>{edition.name} · {edition.author}</span>
+            <FeedbackButton variant="link" defaultKind="TAFSIR" target={{ type: "tafsir", ref: `${edition.slug}:${surah.id}:${verse}`, label: `${edition.name} — ${surah.transliteration} ${surah.id}:${verse}` }} />
             <a href="https://github.com/spa5k/tafsir_api" target="_blank" rel="noreferrer">Tafsir API <ExternalLink size={12} aria-hidden="true" /></a>
           </footer>
         </Dialog.Content>

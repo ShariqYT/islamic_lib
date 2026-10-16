@@ -1,4 +1,5 @@
 import "server-only";
+import { FeedbackModel } from "@/models/feedback";
 import type { AdminDashboardScope } from "@/lib/admin/dashboard-scope";
 import { connectToDatabase } from "@/lib/db/connect";
 import { listAuditLogs } from "@/lib/admin/audit";
@@ -299,12 +300,13 @@ export async function getAttentionQueue(scope: Pick<AdminDashboardScope, "submis
 export type AttentionQueue = Awaited<ReturnType<typeof getAttentionQueue>>;
 
 /** Small badge counts for the administration navigation. */
-export async function getAdminNavCounts(scope: Pick<AdminDashboardScope, "submissions" | "rights" | "creators">) {
+export async function getAdminNavCounts(scope: Pick<AdminDashboardScope, "submissions" | "rights" | "creators" | "catalog">) {
   await connectToDatabase();
-  const [submissions, reports, creators] = await Promise.all([
+  const [submissions, reports, creators, feedback] = await Promise.all([
     scope.submissions ? SubmissionModel.countDocuments({ status: "PENDING" }) : 0,
     scope.rights ? CopyrightReportModel.countDocuments({ status: "OPEN" }) : 0,
     scope.creators ? CreatorProfileModel.countDocuments({ status: "PENDING" }) : 0,
+    scope.submissions || scope.catalog ? FeedbackModel.countDocuments({ status: "OPEN" }) : 0,
   ]);
-  return { submissions, reports, creators };
+  return { submissions, reports, creators, feedback };
 }

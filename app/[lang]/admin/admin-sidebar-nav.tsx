@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useState } from "react";
-import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, MessageSquareWarning, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import type { UserRole } from "@/models/user";
 import { initialsFor } from "@/app/ui/initials";
 
@@ -17,7 +17,7 @@ export function AdminSidebarNav({ role, name, email, counts, permissions }: {
   role: UserRole;
   name: string;
   email: string;
-  counts: { submissions: number; reports: number; creators: number };
+  counts: { submissions: number; reports: number; creators: number; feedback: number };
   permissions: AdminNavPermissions;
 }) {
   const pathname = usePathname();
@@ -28,6 +28,7 @@ export function AdminSidebarNav({ role, name, email, counts, permissions }: {
       { href: "/admin/moderation", label: "Moderation hub", icon: ShieldCheck, visible: permissions.submissions || permissions.rights || permissions.catalog || permissions.users },
       { href: "/admin/submissions", label: "Submissions", icon: FileCheck, count: counts.submissions, visible: permissions.submissions },
       { href: "/admin/copyright", label: "Rights reports", icon: Flag, count: counts.reports, visible: permissions.rights },
+      { href: "/admin/feedback", label: "Feedback & corrections", icon: MessageSquareWarning, count: counts.feedback, visible: permissions.submissions || permissions.catalog },
     ] },
     { title: "Library", links: [
       { href: "/admin/catalog", label: "Catalog", icon: Disc3, visible: permissions.catalog },
