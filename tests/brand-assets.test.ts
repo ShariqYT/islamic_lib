@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 describe("Indigo + Mint brand assets", () => {
   it("keeps browser and public SVG icons identical to the canonical 512x512 mark", () => {
     const mark = read("public/brand/nasheedlibrary-mark.svg").toString();
-    const layout = read("app/layout.tsx").toString();
+    const layout = read("app/[lang]/layout.tsx").toString();
     expect(read("public/icon.svg").toString()).toBe(mark);
     expect(mark).toContain('width="512" height="512" viewBox="0 0 512 512"');
     expect(layout).toContain("/brand/icon-512.png?v=indigo-mint");

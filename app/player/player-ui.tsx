@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useI18n } from "@/app/ui/i18n";
 import { useEffect, useState, type CSSProperties } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -9,7 +10,7 @@ import {
 } from "lucide-react";
 import { formatTime, usePlayerUi } from "@/app/player/player-context";
 import { showToast } from "@/app/ui/toast-viewport";
-import { AddToPlaylistDialog } from "@/app/explore/add-to-playlist-dialog";
+import { AddToPlaylistDialog } from "@/app/[lang]/explore/add-to-playlist-dialog";
 import type { PlayerTrack } from "@/lib/player/types";
 import type { SleepTimerMode } from "@/lib/player/sleep-timer";
 
@@ -93,10 +94,11 @@ function useCountdown(endsAt: number | null) {
 /** Sends the audio to a Chromecast, AirPlay or other remote speaker; hidden when none is reachable. */
 export function CastButton({ showLabel = false }: { showLabel?: boolean }) {
   const { cast } = usePlayerUi();
+  const { t } = useI18n();
   if (!cast.available) return null;
   const connected = cast.state === "connected";
   const Icon = cast.kind === "airplay" ? Airplay : Cast;
-  const label = cast.kind === "airplay" ? "AirPlay" : connected ? "Casting" : cast.state === "connecting" ? "Connecting…" : "Cast";
+  const label = cast.kind === "airplay" ? "AirPlay" : connected ? t.player.casting : cast.state === "connecting" ? t.player.connecting : t.player.cast;
   async function open() {
     try {
       await cast.prompt();

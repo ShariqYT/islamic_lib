@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useI18n } from "@/app/ui/i18n";
+import { fill } from "@/lib/i18n/fill";
 import { useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { gsap } from "gsap";
@@ -26,6 +28,8 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
   const { queue, currentIndex, playing, shuffle, position, playIndex, removeIndex, moveItem, playNext, clearQueue, toggleShuffle, autoplay, setAutoplay } = usePlayerUi();
   const listRef = useRef<HTMLDivElement>(null);
   const autoplayLabelId = useId();
+  const { t } = useI18n();
+  const pl = t.player;
   const flipState = useRef<Flip.FlipState | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropTarget, setDropTarget] = useState<{ index: number; after: boolean } | null>(null);
@@ -87,7 +91,7 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="np-queue" ref={listRef}>
       <section className="np-queue-section" aria-labelledby="np-queue-now">
-        <h3 id="np-queue-now" className="np-queue-heading">Now playing</h3>
+        <h3 id="np-queue-now" className="np-queue-heading">{pl.nowPlaying}</h3>
         <div className="np-queue-current" data-flip-id={`track-${current.id}-${currentIndex}`}>
           <span className="np-queue-art">
             <CatalogArtwork src={current.artworkUrl} title={current.title} className="np-queue-artwork" />
@@ -104,17 +108,17 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
       <section className="np-queue-section" aria-labelledby="np-queue-next">
         <div className="np-queue-toolbar">
           <div>
-            <h3 id="np-queue-next" className="np-queue-heading">Next up</h3>
-            <p className="np-queue-meta">{upcoming.length ? `${upcoming.length} ${upcoming.length === 1 ? "recording" : "recordings"} · ${formatTotalDuration(remainingSeconds)} left` : "Nothing queued after this recording"}</p>
+            <h3 id="np-queue-next" className="np-queue-heading">{pl.nextUp}</h3>
+            <p className="np-queue-meta">{upcoming.length ? fill(pl.queueMeta, { count: upcoming.length, time: formatTotalDuration(remainingSeconds) }) : pl.nothingQueued}</p>
           </div>
           <div className="np-queue-actions">
-            <button className="np-chip" type="button" aria-pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={14} aria-hidden="true" /> Shuffle</button>
-            {queue.length > 1 ? <button className="np-chip" type="button" onClick={() => void clearAll()}><Trash2 size={14} aria-hidden="true" /> Clear</button> : null}
+            <button className="np-chip" type="button" aria-pressed={shuffle} data-active={shuffle ? "true" : undefined} onClick={toggleShuffle}><Shuffle size={14} aria-hidden="true" /> {pl.shuffle}</button>
+            {queue.length > 1 ? <button className="np-chip" type="button" onClick={() => void clearAll()}><Trash2 size={14} aria-hidden="true" /> {pl.clear}</button> : null}
           </div>
         </div>
-        {shuffle && upcoming.length > 1 ? <p className="np-queue-note"><Shuffle size={13} aria-hidden="true" /> Shuffle is on — the next recording is picked at random from this list.</p> : null}
+        {shuffle && upcoming.length > 1 ? <p className="np-queue-note"><Shuffle size={13} aria-hidden="true" /> {pl.shuffleNote}</p> : null}
         {upcoming.length ? (
-          <ol className="np-queue-list" aria-label="Next up" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropTarget(null); }}>
+          <ol className="np-queue-list" aria-label={pl.nextUp} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropTarget(null); }}>
             {upcoming.map(({ track, index }, position) => (
               <QueueRow
                 key={`${track.id}-${index}`}
@@ -141,16 +145,16 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <div className="np-queue-empty">
             <span aria-hidden="true"><ListMusic size={22} /></span>
-            <p>Add recordings with <strong>Play next</strong> or <strong>Add to queue</strong> from any track menu.</p>
+            <p>{pl.emptyQueue}</p>
             <div className="np-queue-empty-links">
-              <Link className="np-chip" href="/explore" onClick={onNavigate}><Compass size={14} aria-hidden="true" /> Find something to add</Link>
-              <Link className="np-chip" href="/stations" onClick={onNavigate}><Radio size={14} aria-hidden="true" /> Start a station</Link>
+              <Link className="np-chip" href="/explore" onClick={onNavigate}><Compass size={14} aria-hidden="true" /> {pl.findSomething}</Link>
+              <Link className="np-chip" href="/stations" onClick={onNavigate}><Radio size={14} aria-hidden="true" /> {pl.startStation}</Link>
             </div>
           </div>
         )}
         <div className="np-autoplay">
           <span className="np-autoplay-icon" aria-hidden="true"><InfinityIcon size={16} /></span>
-          <span className="np-autoplay-copy" id={autoplayLabelId}><strong>Autoplay</strong><small>{autoplay ? "When the queue ends, similar nasheeds keep playing." : "Playback stops when the queue ends."}</small></span>
+          <span className="np-autoplay-copy" id={autoplayLabelId}><strong>{pl.autoplay}</strong><small>{autoplay ? pl.autoplayOn : pl.autoplayOff}</small></span>
           <button className="ui-switch" type="button" role="switch" aria-checked={autoplay} aria-labelledby={autoplayLabelId} onClick={() => setAutoplay(!autoplay)}>
             <span className="ui-switch-thumb" />
           </button>
@@ -161,11 +165,11 @@ export function UpNext({ onNavigate }: { onNavigate?: () => void }) {
         <section className="np-queue-section np-queue-history" aria-labelledby="np-queue-played">
           <button className="np-queue-history-toggle" type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}>
             <History size={15} aria-hidden="true" />
-            <span id="np-queue-played">Played earlier · {played.length}</span>
+            <span id="np-queue-played">{pl.playedEarlier} · {played.length}</span>
             <ChevronDown size={16} aria-hidden="true" />
           </button>
           {historyOpen ? (
-            <ol className="np-queue-list np-queue-list-played" aria-label="Played earlier">
+            <ol className="np-queue-list np-queue-list-played" aria-label={pl.playedEarlier}>
               {played.map(({ track, index }) => (
                 <li key={`${track.id}-${index}`} className="np-queue-row" data-flip-id={`track-${track.id}-${index}`}>
                   <button className="np-queue-main" type="button" onClick={() => play(index)} aria-label={`Play ${track.title} again`}>

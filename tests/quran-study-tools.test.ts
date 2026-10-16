@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { juzOfVerse, khatamPortions, pageOfVerse, pageStarts, verseFromGlobal } from "@/lib/quran/divisions";
 import { daysBetweenKeys, khatamStatus, parseKhatamPlan, toggleKhatamDay } from "@/lib/quran/khatam";
-import { nextHifzStep } from "@/app/quran/use-recitation";
-import { arabicWords } from "@/app/quran/[surah]/word-by-word";
+import { nextHifzStep } from "@/app/[lang]/quran/use-recitation";
+import { arabicWords } from "@/app/[lang]/quran/[surah]/word-by-word";
 import { tafsirFor, tafsirParagraphs, tafsirUrls } from "@/lib/quran/tafsir";
 import { wrapText } from "@/lib/share/share-card";
 

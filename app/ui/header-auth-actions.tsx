@@ -10,17 +10,13 @@ import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import type { UserRole } from "@/models/user";
 import { initialsFor } from "@/app/ui/initials";
 import { useHydrated } from "@/app/ui/use-hydrated";
-
-const roleLabels: Record<UserRole, string> = {
-  USER: "Listener",
-  CREATOR: "Creator",
-  MODERATOR: "Moderator",
-  ADMIN: "Administrator",
-  SUPER_ADMIN: "Super administrator",
-};
+import { useI18n } from "@/app/ui/i18n";
+import { fill } from "@/lib/i18n/fill";
 
 export function HeaderAuthActions() {
   const pathname = usePathname();
+  const { t } = useI18n();
+  const h = t.header;
   const previousPath = useRef(pathname);
   const { data: session, status: sessionStatus, update } = useSession();
   // The session request can finish before this streamed boundary hydrates; treat it as loading until hydration completes.
@@ -63,8 +59,8 @@ export function HeaderAuthActions() {
 
   if (status !== "authenticated" || !session?.user || !role) {
     return <>
-      <Link className="header-signin" href="/login">Sign in</Link>
-      <Link className="header-cta" href="/register">Join the library</Link>
+      <Link className="header-signin" href="/login">{t.common.signIn}</Link>
+      <Link className="header-cta" href="/register">{t.common.joinLibrary}</Link>
     </>;
   }
 
@@ -81,10 +77,10 @@ export function HeaderAuthActions() {
 
   return (
     <>
-      {canOpenAdmin ? <Link className="header-signin header-admin-link" href="/admin"><ShieldCheck size={15} aria-hidden="true" /> Admin</Link> : null}
+      {canOpenAdmin ? <Link className="header-signin header-admin-link" href="/admin"><ShieldCheck size={15} aria-hidden="true" /> {h.admin}</Link> : null}
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
-          <button className="profile-trigger" type="button" aria-label={`Account menu for ${name}${unread ? `, ${unread} unread notifications` : ""}`}>
+          <button className="profile-trigger" type="button" aria-label={`${fill(h.accountMenu, { name })}${unread ? `, ${fill(h.unread, { count: unread })}` : ""}`}>
             <span className="ui-avatar profile-trigger-avatar" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
             <span className="profile-trigger-name">{firstName}</span>
             <ChevronDown className="profile-trigger-chevron" size={15} aria-hidden="true" />
@@ -98,35 +94,35 @@ export function HeaderAuthActions() {
               <div>
                 <strong>{name}</strong>
                 {session.user.email ? <span>{session.user.email}</span> : null}
-                <span className="ui-badge" data-tone={canOpenAdmin ? "primary" : canOpenStudio ? "accent" : undefined}>{roleLabels[role]}</span>
+                <span className="ui-badge" data-tone={canOpenAdmin ? "primary" : canOpenStudio ? "accent" : undefined}>{h.roles[role as UserRole]}</span>
               </div>
             </div>
             <DropdownMenu.Separator className="ui-menu-separator" />
             {canUseLibrary ? <DropdownMenu.Group>
-              <DropdownMenu.Label className="ui-menu-label">Listening</DropdownMenu.Label>
-              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/library"><Library size={16} aria-hidden="true" /> My library</Link></DropdownMenu.Item>
-              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/recommendations"><Compass size={16} aria-hidden="true" /> For you</Link></DropdownMenu.Item>
-              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/history"><History size={16} aria-hidden="true" /> Listening history</Link></DropdownMenu.Item>
+              <DropdownMenu.Label className="ui-menu-label">{h.listening}</DropdownMenu.Label>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/library"><Library size={16} aria-hidden="true" /> {t.nav.myLibrary}</Link></DropdownMenu.Item>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/recommendations"><Compass size={16} aria-hidden="true" /> {h.forYou}</Link></DropdownMenu.Item>
+              <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/history"><History size={16} aria-hidden="true" /> {h.history}</Link></DropdownMenu.Item>
             </DropdownMenu.Group> : null}
             <DropdownMenu.Item className="ui-menu-item" asChild>
-              <Link href="/notifications"><Bell size={16} aria-hidden="true" /> Notifications{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
+              <Link href="/notifications"><Bell size={16} aria-hidden="true" /> {h.notifications}{unread > 0 ? <span className="ui-menu-badge" aria-label={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span> : null}</Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/reminders"><BellRing size={16} aria-hidden="true" /> Reminders &amp; prayer times</Link></DropdownMenu.Item>
+            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/reminders"><BellRing size={16} aria-hidden="true" /> {h.reminders}</Link></DropdownMenu.Item>
             {canSubmit || canOpenStudio ? <>
               <DropdownMenu.Separator className="ui-menu-separator" />
               <DropdownMenu.Group>
-                <DropdownMenu.Label className="ui-menu-label">Create</DropdownMenu.Label>
-                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/upload"><UploadCloud size={16} aria-hidden="true" /> Submit a nasheed</Link></DropdownMenu.Item> : null}
-                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/my-submissions"><FileCheck size={16} aria-hidden="true" /> My submissions</Link></DropdownMenu.Item> : null}
-                {canOpenStudio ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/creator"><PanelsTopLeft size={16} aria-hidden="true" /> Creator studio</Link></DropdownMenu.Item> : null}
+                <DropdownMenu.Label className="ui-menu-label">{h.create}</DropdownMenu.Label>
+                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/upload"><UploadCloud size={16} aria-hidden="true" /> {h.submit}</Link></DropdownMenu.Item> : null}
+                {canSubmit ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/my-submissions"><FileCheck size={16} aria-hidden="true" /> {h.mySubmissions}</Link></DropdownMenu.Item> : null}
+                {canOpenStudio ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/creator"><PanelsTopLeft size={16} aria-hidden="true" /> {h.studio}</Link></DropdownMenu.Item> : null}
               </DropdownMenu.Group>
             </> : null}
             <DropdownMenu.Separator className="ui-menu-separator" />
-            {canOpenAdmin ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/admin"><ShieldCheck size={16} aria-hidden="true" /> Admin workspace</Link></DropdownMenu.Item> : null}
-            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/settings"><Settings2 size={16} aria-hidden="true" /> Account settings</Link></DropdownMenu.Item>
+            {canOpenAdmin ? <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/admin"><ShieldCheck size={16} aria-hidden="true" /> {t.nav.adminWorkspace}</Link></DropdownMenu.Item> : null}
+            <DropdownMenu.Item className="ui-menu-item" asChild><Link href="/settings"><Settings2 size={16} aria-hidden="true" /> {h.settings}</Link></DropdownMenu.Item>
             <DropdownMenu.Separator className="ui-menu-separator" />
             <DropdownMenu.Item className="ui-menu-item ui-menu-item-danger" disabled={signingOut} onSelect={(event) => { event.preventDefault(); void handleSignOut(); }}>
-              {signingOut ? <LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> : <LogOut size={16} aria-hidden="true" />} {signingOut ? "Signing out…" : "Sign out"}
+              {signingOut ? <LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> : <LogOut size={16} aria-hidden="true" />} {signingOut ? h.signingOut : h.signOut}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>

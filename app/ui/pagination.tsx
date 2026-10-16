@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { useI18n } from "@/app/ui/i18n";
+import { fill } from "@/lib/i18n/fill";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { pageWindow } from "@/lib/ui/page-window";
 
@@ -27,7 +31,11 @@ export function Pagination({
   /** Element id to land on after navigating, so long pages open at the list instead of the hero. */
   anchor?: string;
 }) {
+  const { locale, t } = useI18n();
   if (pages <= 1) return null;
+  const [before, after] = t.pagination.page.split("{page}");
+  const [, pagesAfter] = (after ?? "").split("{pages}");
+  const between = (after ?? "").split("{pages}")[0];
 
   function pageHref(target: number) {
     const search = new URLSearchParams();
@@ -40,23 +48,23 @@ export function Pagination({
   return (
     <nav className="ui-pagination ui-pager" aria-label={`${label} pages`}>
       <span className="ui-pager-summary">
-        Page <strong>{page}</strong> of {pages}
-        {total !== undefined && noun ? <> · {total.toLocaleString("en")} {total === 1 ? noun[0] : noun[1]}</> : null}
+        {before}<strong>{page}</strong>{between}{pages}{pagesAfter}
+        {total !== undefined && noun ? <> · {total.toLocaleString("en")}{locale === "en" ? ` ${total === 1 ? noun[0] : noun[1]}` : ""}</> : null}
       </span>
       <div className="ui-pager-controls">
         {page > 1
-          ? <Link className="ui-pager-step" href={pageHref(page - 1)} rel="prev" aria-label="Previous page"><ChevronLeft size={16} aria-hidden="true" /><span>Previous</span></Link>
-          : <span className="ui-pager-step" aria-disabled="true"><ChevronLeft size={16} aria-hidden="true" /><span>Previous</span></span>}
+          ? <Link className="ui-pager-step" href={pageHref(page - 1)} rel="prev" aria-label={t.pagination.previousPage}><ChevronLeft size={16} aria-hidden="true" /><span>{t.pagination.previous}</span></Link>
+          : <span className="ui-pager-step" aria-disabled="true"><ChevronLeft size={16} aria-hidden="true" /><span>{t.pagination.previous}</span></span>}
         <ol className="ui-pager-pages">
           {pageWindow(page, pages).map((item, index) => item === "gap"
             ? <li key={`gap-${index}`} className="ui-pager-gap" aria-hidden="true">…</li>
             : <li key={item}>{item === page
               ? <span className="ui-pager-page" aria-current="page">{item}</span>
-              : <Link className="ui-pager-page" href={pageHref(item)} aria-label={`Page ${item}`}>{item}</Link>}</li>)}
+              : <Link className="ui-pager-page" href={pageHref(item)} aria-label={fill(t.pagination.pageN, { page: item })}>{item}</Link>}</li>)}
         </ol>
         {page < pages
-          ? <Link className="ui-pager-step" href={pageHref(page + 1)} rel="next" aria-label="Next page"><span>Next</span><ChevronRight size={16} aria-hidden="true" /></Link>
-          : <span className="ui-pager-step" aria-disabled="true"><span>Next</span><ChevronRight size={16} aria-hidden="true" /></span>}
+          ? <Link className="ui-pager-step" href={pageHref(page + 1)} rel="next" aria-label={t.pagination.nextPage}><span>{t.pagination.next}</span><ChevronRight size={16} aria-hidden="true" /></Link>
+          : <span className="ui-pager-step" aria-disabled="true"><span>{t.pagination.next}</span><ChevronRight size={16} aria-hidden="true" /></span>}
       </div>
     </nav>
   );

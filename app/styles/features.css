@@ -521,3 +521,42 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
 .mobile-nav-install { display: flex; justify-content: center; margin-top: 10px; }
 .mobile-nav-install:empty { display: none; }
 @media (max-width: 860px) { .app-page-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ==========================================================================
+   Interface language: switcher and right-to-left layout (Urdu, Arabic)
+   ========================================================================== */
+.language-toggle { display: inline-grid; place-items: center; }
+.language-menu-name { font-weight: 700; }
+.language-menu-english { margin-inline-start: auto; color: var(--muted); font-size: 11.5px; }
+.language-inline { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); }
+.language-inline button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.language-inline button[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-primary-ink); }
+.language-inline button:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 1px; }
+.mobile-nav-language { display: flex; justify-content: center; margin-top: 12px; }
+.footer-bottom { flex-wrap: wrap; gap: 12px; }
+
+/* Right-to-left: logical spacing for the pieces that use physical sides, mirrored directional icons. */
+html[dir="rtl"] body { text-align: start; }
+html[dir="rtl"] :is(.lucide-arrow-right, .lucide-arrow-left, .lucide-chevron-right, .lucide-chevron-left, .lucide-arrow-up-right) { transform: scaleX(-1); }
+html[dir="rtl"] .np-progress, html[dir="rtl"] .np-volume, html[dir="rtl"] input[type="range"] { direction: ltr; }
+html[dir="rtl"] .eyebrow, html[dir="rtl"] .section-kicker, html[dir="rtl"] .discovery-eyebrow, html[dir="rtl"] .quran-kicker, html[dir="rtl"] .state-kicker,
+html[dir="rtl"] .footer-callout-label, html[dir="rtl"] .station-card-kicker, html[dir="rtl"] .mobile-nav-heading { letter-spacing: 0; }
+html[dir="rtl"] .discovery-intro h1, html[dir="rtl"] .subpage-heading h1, html[dir="rtl"] .explore-intro h1, html[dir="rtl"] .quran-hero h1,
+html[dir="rtl"] .reminders-hero h1, html[dir="rtl"] .station-hero-copy h1, html[dir="rtl"] .route-state h1, html[dir="rtl"] .auth-aside h1 { letter-spacing: 0; line-height: 1.25; }
+html[dir="rtl"] .discovery-statement p { letter-spacing: 0; line-height: 1.5; }
+html[dir="rtl"] .verse-card-translation { padding: 0 18px 0 0; border-right: 3px solid var(--quran-gold); border-left: 0; }
+html[dir="rtl"] .station-card-play { right: auto; left: 22px; }
+html[dir="rtl"] .lyric-share { right: auto; left: 10px; }
+html[dir="rtl"] .synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 16px; padding-left: 52px; }
+html[dir="rtl"] .support-dialog-close { right: auto; left: 16px; }
+html[dir="rtl"] .tafsir-drawer { inset: 12px auto 12px 12px; }
+@keyframes tafsir-in-rtl { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+html[dir="rtl"] .tafsir-drawer { animation-name: tafsir-in-rtl; }
+@media (max-width: 560px) { html[dir="rtl"] .tafsir-drawer { inset: auto 0 0 0; } }
+
+/* Urdu is set in Nastaliq, which needs more line height than Latin type. */
+html[lang="ur"] :is(.mobile-nav-copy strong, .mobile-nav-copy small, .ui-btn, .ui-chip, .np-chip, .main-nav a, .header-signin, .header-cta) { line-height: 1.9; }
+html[lang="ur"] .main-nav a { padding-block: 4px; }
+html[lang="ur"] :is(p, li, small, label, .ui-hint) { line-height: 1.95; }
+html[lang="ur"] :is(h1, h2, h3) { line-height: 1.6; }
+html[lang="ar"] :is(p, li, small, label, .ui-hint) { line-height: 1.8; }

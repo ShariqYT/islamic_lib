@@ -9,7 +9,7 @@ import { FileDropzone } from "@/app/ui/file-dropzone";
 import GlobalError from "@/app/global-error";
 import { readdirSync, statSync } from "node:fs";
 import { adminDashboardScope } from "@/lib/admin/dashboard-scope";
-import { DeltaBadge, Sparkline, formatAge } from "@/app/admin/admin-ui";
+import { DeltaBadge, Sparkline, formatAge } from "@/app/[lang]/admin/admin-ui";
 import { hasPermission } from "@/lib/auth/permissions";
 
 const read = (relPath: string) => readFileSync(path.join(process.cwd(), relPath), "utf8");
@@ -52,22 +52,22 @@ describe("Complete screen-by-screen UX redesign", () => {
 
   it("keeps route-level PageLoading Suspense boundaries on all protected admin, creator, and settings pages", () => {
     const protectedPages = [
-      "app/admin/page.tsx",
-      "app/admin/audit-logs/page.tsx",
-      "app/admin/catalog/page.tsx",
-      "app/admin/copyright/page.tsx",
-      "app/admin/creators/page.tsx",
-      "app/admin/moderation/page.tsx",
-      "app/admin/notifications/page.tsx",
-      "app/admin/playlists/page.tsx",
-      "app/admin/settings/page.tsx",
-      "app/admin/submissions/page.tsx",
-      "app/admin/users/page.tsx",
-      "app/creator/page.tsx",
-      "app/creator/analytics/page.tsx",
-      "app/creator/profile/page.tsx",
-      "app/creator/releases/page.tsx",
-      "app/settings/page.tsx",
+      "app/[lang]/admin/page.tsx",
+      "app/[lang]/admin/audit-logs/page.tsx",
+      "app/[lang]/admin/catalog/page.tsx",
+      "app/[lang]/admin/copyright/page.tsx",
+      "app/[lang]/admin/creators/page.tsx",
+      "app/[lang]/admin/moderation/page.tsx",
+      "app/[lang]/admin/notifications/page.tsx",
+      "app/[lang]/admin/playlists/page.tsx",
+      "app/[lang]/admin/settings/page.tsx",
+      "app/[lang]/admin/submissions/page.tsx",
+      "app/[lang]/admin/users/page.tsx",
+      "app/[lang]/creator/page.tsx",
+      "app/[lang]/creator/analytics/page.tsx",
+      "app/[lang]/creator/profile/page.tsx",
+      "app/[lang]/creator/releases/page.tsx",
+      "app/[lang]/settings/page.tsx",
     ];
     for (const pagePath of protectedPages) {
       const source = read(pagePath);
@@ -80,11 +80,11 @@ describe("Complete screen-by-screen UX redesign", () => {
     expect(read("app/ui/track-card.tsx")).toContain("CatalogArtwork");
     expect(read("app/catalog/catalog-track-list.tsx")).toContain("TrackList");
     for (const filePath of [
-      "app/search/page.tsx",
-      "app/trending/page.tsx",
-      "app/recommendations/page.tsx",
-      "app/history/history-list.tsx",
-      "app/library/saved-track-list.tsx",
+      "app/[lang]/search/page.tsx",
+      "app/[lang]/trending/page.tsx",
+      "app/[lang]/recommendations/page.tsx",
+      "app/[lang]/history/history-list.tsx",
+      "app/[lang]/library/saved-track-list.tsx",
     ]) {
       const source = read(filePath);
       expect(source, `${filePath} must render tracks with the shared TrackCard`).toMatch(/TrackCard|CatalogTrackList/u);
@@ -135,12 +135,12 @@ describe("Complete screen-by-screen UX redesign", () => {
     expect(hasPermission("CREATOR", "library:manage-own")).toBe(true);
     expect(hasPermission("MODERATOR", "library:manage-own")).toBe(false);
     expect(hasPermission("ADMIN", "library:manage-own")).toBe(false);
-    for (const filePath of ["app/player/player-shell.tsx", "app/catalog/save-to-library-button.tsx", "app/explore/track-actions.tsx"]) {
+    for (const filePath of ["app/player/player-shell.tsx", "app/catalog/save-to-library-button.tsx", "app/[lang]/explore/track-actions.tsx"]) {
       const source = read(filePath);
       expect(source, `${filePath} should read the shared client session`).toContain("useSession()");
       expect(source, `${filePath} should check the personal library permission`).toContain('"library:manage-own"');
     }
-    expect(read("app/layout.tsx"), "the session provider must wrap the header, pages, and player").toMatch(/<AuthSessionProvider>[\s\S]*<SiteHeader \/>[\s\S]*<DeferredPlayerShell \/>[\s\S]*<\/AuthSessionProvider>/u);
+    expect(read("app/[lang]/layout.tsx"), "the session provider must wrap the header, pages, and player").toMatch(/<AuthSessionProvider>[\s\S]*<SiteHeader \/>[\s\S]*<DeferredPlayerShell \/>[\s\S]*<\/AuthSessionProvider>/u);
   });
 
   it("renders FileDropzone for audio, artwork, and evidence with optional remove control", () => {

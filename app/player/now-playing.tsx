@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useI18n } from "@/app/ui/i18n";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { gsap } from "gsap";
 import { Captions, ChevronDown, Info, ListMusic, LoaderCircle, X } from "lucide-react";
@@ -13,10 +14,10 @@ import { CastButton, LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, Tr
 import { languageTag } from "@/lib/i18n/language";
 import { dismissToasts } from "@/app/ui/toast-viewport";
 
-const panels: Array<{ id: PlayerPanel; label: string; icon: typeof Captions }> = [
-  { id: "lyrics", label: "Lyrics", icon: Captions },
-  { id: "queue", label: "Up next", icon: ListMusic },
-  { id: "about", label: "About", icon: Info },
+const panels: Array<{ id: PlayerPanel; label: "lyrics" | "upNext" | "about"; icon: typeof Captions }> = [
+  { id: "lyrics", label: "lyrics", icon: Captions },
+  { id: "queue", label: "upNext", icon: ListMusic },
+  { id: "about", label: "about", icon: Info },
 ];
 
 function reducedMotion() {
@@ -26,9 +27,10 @@ function reducedMotion() {
 /** Tabbed side panel shared by the now-playing sheet and the desktop drawer. */
 function PlayerPanels({ panel, onPanel, onNavigate, onLyricsEmpty, idPrefix }: { panel: PlayerPanel; onPanel: (panel: PlayerPanel) => void; onNavigate?: () => void; onLyricsEmpty?: () => void; idPrefix: string }) {
   const { current, lyricsPosition, seek } = usePlayerUi();
+  const { t } = useI18n();
   return (
     <div className="np-panels">
-      <div className="np-tabs" role="tablist" aria-label="Player panels">
+      <div className="np-tabs" role="tablist" aria-label={t.player.panels}>
         {panels.map(({ id, label, icon: Icon }) => (
           <button key={id} id={`${idPrefix}-tab-${id}`} className="np-tab" type="button" role="tab" aria-selected={panel === id} aria-controls={`${idPrefix}-panel`} tabIndex={panel === id ? 0 : -1} onClick={() => onPanel(id)}
             onKeyDown={(event) => {
@@ -38,7 +40,7 @@ function PlayerPanels({ panel, onPanel, onNavigate, onLyricsEmpty, idPrefix }: {
               onPanel(next.id);
               document.getElementById(`${idPrefix}-tab-${next.id}`)?.focus();
             }}>
-            <Icon size={15} aria-hidden="true" /> {label}
+            <Icon size={15} aria-hidden="true" /> {t.player[label]}
           </button>
         ))}
       </div>
@@ -86,6 +88,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
   onClosed: () => void;
 }) {
   const { current, playing, loading, buffering, error, retry } = usePlayerUi();
+  const { t } = useI18n();
   const sheetRef = useRef<HTMLElement>(null);
   const artRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ startY: number; dy: number } | null>(null);
@@ -93,7 +96,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
   const panelChosen = useRef(panel !== null);
   const activeDesktopPanel = panel ?? desktopPanel;
   const hue = hueFor(current.title);
-  const statusLabel = loading ? "Connecting…" : buffering ? "Buffering…" : playing ? "Now playing" : "Paused";
+  const statusLabel = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.nowPlaying : t.player.paused;
 
   // Entrance / exit choreography.
   useLayoutEffect(() => {
@@ -199,7 +202,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
       <div className="np-grabber" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} aria-hidden="true"><span /></div>
 
       <header className="np-topbar">
-        <button className="np-icon-button np-close" type="button" aria-label="Close now playing" onClick={onClose}><ChevronDown size={24} aria-hidden="true" /></button>
+        <button className="np-icon-button np-close" type="button" aria-label={t.player.closeNowPlaying} onClick={onClose}><ChevronDown size={24} aria-hidden="true" /></button>
         <div className="np-topbar-copy">
           <span className="np-eyebrow">{(loading || buffering) ? <LoaderCircle className="is-spinning" size={12} aria-hidden="true" /> : <span className="np-live-dot" data-playing={playing ? "true" : undefined} />} {statusLabel}</span>
           <strong dir="auto">{current.primaryArtist.name}</strong>
@@ -230,14 +233,14 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
             <CastButton />
             <SleepTimerMenu />
           </div>
-          {error ? <div className="np-error np-reveal" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={retry}>Try again</button></div> : null}
-          <nav className="np-mobile-tabs np-reveal" aria-label="Now playing views">
+          {error ? <div className="np-error np-reveal" role="status"><span>{error}</span><button type="button" disabled={loading} onClick={retry}>{t.common.tryAgain}</button></div> : null}
+          <nav className="np-mobile-tabs np-reveal" aria-label={t.player.views}>
             {panels.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={panel === id} onClick={() => onPanel(panel === id ? null : id)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>
+              <button key={id} type="button" aria-pressed={panel === id} onClick={() => onPanel(panel === id ? null : id)}><Icon size={18} aria-hidden="true" /><span>{t.player[label]}</span></button>
             ))}
           </nav>
         </div>
-        <aside className="np-side" aria-label="Lyrics, queue and details">
+        <aside className="np-side" aria-label={t.player.side}>
           <PlayerPanels
             idPrefix="np-sheet"
             panel={activeDesktopPanel}
@@ -257,6 +260,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
 /** Desktop side drawer for lyrics and the queue while browsing (the mini player stays usable). */
 export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
   const drawerRef = useRef<HTMLElement>(null);
+  const { t } = useI18n();
 
   useLayoutEffect(() => {
     if (!drawerRef.current || reducedMotion()) return;
@@ -273,8 +277,8 @@ export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; 
   }, [onClose]);
 
   return (
-    <aside ref={drawerRef} className="np-drawer" aria-label="Player panel">
-      <button className="np-icon-button np-drawer-close" type="button" aria-label="Close panel" onClick={onClose}><X size={18} aria-hidden="true" /></button>
+    <aside ref={drawerRef} className="np-drawer" aria-label={t.player.panel}>
+      <button className="np-icon-button np-drawer-close" type="button" aria-label={t.player.closePanel} onClick={onClose}><X size={18} aria-hidden="true" /></button>
       <PlayerPanels idPrefix="np-drawer" panel={panel} onPanel={onPanel} />
     </aside>
   );
