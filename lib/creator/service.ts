@@ -32,7 +32,7 @@ export async function getOwnCreatorOverview(userId: string) {
       { $match: { uploader: user } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
-    TrackModel.find({ rightsDeclaredBy: user }).select("title slug language status releaseDate durationSeconds").sort({ releaseDate: -1, _id: -1 }).limit(100).lean(),
+    TrackModel.find({ rightsDeclaredBy: user }).select("title slug language status releaseDate durationSeconds").sort({ releaseDate: -1, _id: -1 }).limit(500).lean(),
     ListeningHistoryModel.aggregate([
       { $match: { $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] } },
       { $lookup: { from: TrackModel.collection.name, localField: "track", foreignField: "_id", as: "ownedTrack" } },
@@ -266,7 +266,8 @@ export async function getPublicCreatorById(profileId: string) {
     { $limit: 1 },
   ]);
   if (!profile) return null;
-  const releases = await listPublishedTracksByRightsHolder(profile.userId, 50);
+  // The profile paginates the list on screen; the full set feeds the totals and "Play all".
+  const releases = await listPublishedTracksByRightsHolder(profile.userId, 300);
   return {
     id: profile.id as string,
     displayName: profile.displayName as string,

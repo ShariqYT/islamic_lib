@@ -11,9 +11,13 @@ import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { getPublicPlaylist } from "@/lib/library/service";
 import { objectIdSchema } from "@/lib/validation/library";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 
 const getVisiblePlaylist = cache((playlistId: string) => getPublicPlaylist(playlistId));
 type Props = { params: Promise<{ playlistId: string }> };
+type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
+const tracksPerPage = 50;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { playlistId: rawId } = await params;
@@ -37,8 +41,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function PublicPlaylistContent({ params }: Props) {
-  const { playlistId: rawId } = await params;
+async function PublicPlaylistContent({ params, searchParams }: PageProps) {
+  const [{ playlistId: rawId }, query] = await Promise.all([params, searchParams]);
   const id = objectIdSchema.safeParse(rawId);
   if (!id.success) notFound();
   await io();
@@ -49,6 +53,9 @@ async function PublicPlaylistContent({ params }: Props) {
   const totalSeconds = tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
   const languages = collectionLanguages(tracks);
   const unlisted = playlist.visibility === "UNLISTED";
+  const pages = Math.max(1, Math.ceil(tracks.length / tracksPerPage));
+  const page = Math.min(parsePageParam(query.page), pages);
+  const offset = (page - 1) * tracksPerPage;
 
   return (
     <main className="subpage page-width playlist-detail-page public-playlist-page collection-page">
@@ -73,8 +80,9 @@ async function PublicPlaylistContent({ params }: Props) {
       <section className="track-section" aria-labelledby="public-playlist-tracks">
         <SectionHeader id="public-playlist-tracks" title="Track list" description="Only recordings that are currently published are shown." aside={<Link className="ui-btn ui-btn-ghost ui-btn-sm" href="/playlists"><ListMusic size={14} aria-hidden="true" /> More playlists</Link>} />
         {tracks.length ? <TrackList label={`${playlist.title} track list`}>
-          {tracks.map((track, index) => <li key={track.id}><TrackCard track={track} position={index + 1} /></li>)}
+          {tracks.slice(offset, offset + tracksPerPage).map((track, index) => <li key={track.id}><TrackCard track={track} position={offset + index + 1} /></li>)}
         </TrackList> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Music2 size={24} aria-hidden="true" /></span><h3>Nothing to play right now.</h3><p>This playlist doesn’t have any currently published recordings.</p><Link className="ui-btn" href="/explore">Explore the library</Link></div>}
+        <Pagination href={`/playlists/${id.data}`} page={page} pages={pages} label={`${playlist.title} track list`} total={tracks.length} noun={["recording", "recordings"]} anchor="public-playlist-tracks" />
       </section>
     </main>
   );
@@ -84,6 +92,6 @@ function PublicPlaylistLoading() {
   return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
-export default function PublicPlaylistPage({ params }: Props) {
-  return <Suspense fallback={<PublicPlaylistLoading />}><PublicPlaylistContent params={params} /></Suspense>;
+export default function PublicPlaylistPage({ params, searchParams }: PageProps) {
+  return <Suspense fallback={<PublicPlaylistLoading />}><PublicPlaylistContent params={params} searchParams={searchParams} /></Suspense>;
 }

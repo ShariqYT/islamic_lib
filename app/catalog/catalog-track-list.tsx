@@ -2,13 +2,13 @@ import { Music2 } from "lucide-react";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import type { CatalogTrackSummary } from "@/lib/catalog/service";
 
-export function CatalogTrackList({ tracks, label = "Published recordings" }: { tracks: CatalogTrackSummary[]; label?: string }) {
+export function CatalogTrackList({ tracks, label = "Published recordings", startIndex = 0 }: { tracks: CatalogTrackSummary[]; label?: string; /** Number of items on earlier pages, so positions continue across pages. */ startIndex?: number }) {
   if (!tracks.length) {
     return <div className="ui-empty"><span className="ui-empty-icon"><Music2 size={24} aria-hidden="true" /></span><h3>No published recordings yet.</h3><p>Reviewed recordings will appear here once they are approved.</p></div>;
   }
   return (
     <TrackList label={label}>
-      {tracks.map((track, index) => <li key={track.id}><TrackCard track={track} position={index + 1} /></li>)}
+      {tracks.map((track, index) => <li key={track.id}><TrackCard track={track} position={startIndex + index + 1} /></li>)}
     </TrackList>
   );
 }

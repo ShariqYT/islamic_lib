@@ -8,6 +8,8 @@ import { auth } from "@/auth";
 import { listMySubmissions } from "@/lib/submissions/service";
 import type { SubmissionStatus } from "@/models/submission";
 import { CancelSubmissionButton } from "@/app/my-submissions/cancel-submission-button";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 
 export const metadata = { title: "My submissions", robots: { index: false, follow: false } };
 
@@ -50,13 +52,18 @@ const formatDate = (value?: Date | string | null) => value
   ? new Date(value).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })
   : "";
 
-async function MySubmissionsContent({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
+type Props = { searchParams: Promise<{ status?: string | string[]; page?: string | string[] }> };
+const perPage = 20;
+
+async function MySubmissionsContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fmy-submissions");
-  const requested = (await searchParams).status;
+  const params = await searchParams;
+  const requested = params.status;
   const activeFilter = filters.find((filter) => filter.key === (Array.isArray(requested) ? requested[0] : requested)) ?? filters[0];
-  const result = await listMySubmissions(session.user.id, 1, 50, activeFilter.statuses);
+  const page = parsePageParam(params.page);
+  const result = await listMySubmissions(session.user.id, page, perPage, activeFilter.statuses);
   const counts = result.counts;
   const countFor = (statuses?: SubmissionStatus[]) => statuses ? statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0) : Object.values(counts).reduce((sum, value) => sum + (value ?? 0), 0);
   const stats = [
@@ -132,6 +139,7 @@ async function MySubmissionsContent({ searchParams }: { searchParams: Promise<{ 
               </article>
             );
           })}
+          <Pagination href="/my-submissions" page={result.page} pages={result.pages} label="Your submissions" params={{ status: activeFilter.key === "all" ? undefined : activeFilter.key }} total={result.total} noun={["submission", "submissions"]} />
         </div>
       ) : countFor() === 0 ? (
         <div className="ui-empty">
@@ -144,7 +152,7 @@ async function MySubmissionsContent({ searchParams }: { searchParams: Promise<{ 
         <div className="ui-empty">
           <span className="ui-empty-icon"><Search size={24} aria-hidden="true" /></span>
           <h2>Nothing in this view.</h2>
-          <p>No submissions match the “{activeFilter.label}” filter right now.</p>
+          <p>{page > 1 && result.total > 0 ? "This page is past the end of the list." : <>No submissions match the “{activeFilter.label}” filter right now.</>}</p>
           <Link className="ui-btn ui-btn-secondary" href="/my-submissions">Show all submissions</Link>
         </div>
       )}
@@ -158,6 +166,6 @@ function SubmissionsLoading() {
 
 export const instant = false;
 
-export default function MySubmissionsPage({ searchParams }: { searchParams: Promise<{ status?: string | string[] }> }) {
+export default function MySubmissionsPage({ searchParams }: Props) {
   return <Suspense fallback={<SubmissionsLoading />}><MySubmissionsContent searchParams={searchParams} /></Suspense>;
 }

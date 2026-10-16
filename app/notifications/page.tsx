@@ -8,16 +8,22 @@ import { auth } from "@/auth";
 import { NotificationList, type NotificationItem } from "@/app/notifications/notification-list";
 import { listNotifications } from "@/lib/notifications/service";
 import { requestTimestamp } from "@/lib/request-time";
+import { parsePageParam } from "@/lib/ui/page-window";
 
 export const metadata = { title: "Notifications", robots: { index: false, follow: false } };
 
 const pageSize = 25;
 
-async function NotificationsContent() {
+type Props = { searchParams: Promise<{ page?: string | string[]; filter?: string | string[] }> };
+
+async function NotificationsContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fnotifications");
-  const result = await listNotifications(session.user.id, 1, pageSize);
+  const params = await searchParams;
+  const filter = (Array.isArray(params.filter) ? params.filter[0] : params.filter) === "unread" ? "unread" : "all";
+  const page = parsePageParam(params.page);
+  const result = await listNotifications(session.user.id, page, pageSize, { unreadOnly: filter === "unread" });
   const items: NotificationItem[] = result.items.map((item) => ({
     _id: item._id,
     kind: item.kind,
@@ -43,7 +49,7 @@ async function NotificationsContent() {
           <Link className="ui-btn ui-btn-ghost" href="/settings"><Settings2 size={16} aria-hidden="true" /> Account settings</Link>
         </div>
       </header>
-      <NotificationList initialItems={items} initialUnread={result.unread} total={result.total} pageSize={pageSize} serverNow={requestTimestamp()} />
+      <NotificationList key={`${filter}-${result.page}`} initialItems={items} initialUnread={result.unread} allCount={result.all} filter={filter} page={result.page} pages={result.pages} total={result.total} serverNow={requestTimestamp()} />
     </main>
   );
 }
@@ -54,6 +60,6 @@ function NotificationsLoading() {
 
 export const instant = false;
 
-export default function NotificationsPage() {
-  return <Suspense fallback={<NotificationsLoading />}><NotificationsContent /></Suspense>;
+export default function NotificationsPage(props: Props) {
+  return <Suspense fallback={<NotificationsLoading />}><NotificationsContent {...props} /></Suspense>;
 }

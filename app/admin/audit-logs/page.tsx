@@ -11,6 +11,7 @@ import { auditActions } from "@/models/audit-log";
 import { libraryPageSchema } from "@/lib/validation/library";
 import { SelectField, type SelectOptionGroup } from "@/app/ui/select";
 import { AdminPageHeader } from "@/app/admin/admin-ui";
+import { Pagination } from "@/app/ui/pagination";
 
 export const metadata = { title: "Audit logs", robots: { index: false, follow: false } };
 export const instant = false;
@@ -128,25 +129,10 @@ async function AuditLogsContent({ searchParams }: Props) {
             {filtered ? <Link className="ui-btn ui-btn-secondary" href="/admin/audit-logs">Clear filters</Link> : null}
           </div>
         )}
-        {result.pages > 1 ? (
-          <nav className="ui-pagination admin-table-footer" aria-label="Audit pages">
-            <span>Page {page} of {result.pages}</span>
-            <div className="ui-pagination-controls">
-              {page > 1 ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={auditPageHref(page - 1, action, subjectType)}>Newer</Link> : <span className="ui-btn ui-btn-secondary ui-btn-sm" aria-disabled="true">Newer</span>}
-              {page < result.pages ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={auditPageHref(page + 1, action, subjectType)}>Older</Link> : <span className="ui-btn ui-btn-secondary ui-btn-sm" aria-disabled="true">Older</span>}
-            </div>
-          </nav>
-        ) : null}
+        <div className="admin-table-pager"><Pagination href="/admin/audit-logs" page={page} pages={result.pages} label="Audit log" params={{ action: action || undefined, subjectType: subjectType || undefined }} total={result.total} noun={["event", "events"]} /></div>
       </section>
     </main>
   );
-}
-
-function auditPageHref(page: number, action: string, subjectType: string) {
-  const params = new URLSearchParams({ page: String(page) });
-  if (action) params.set("action", action);
-  if (subjectType) params.set("subjectType", subjectType);
-  return `/admin/audit-logs?${params.toString()}`;
 }
 
 export default function AuditLogsPage(props: Props) {

@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
 import { z } from "zod";
-import { ArrowLeft, ArrowRight, BadgeCheck, Disc3, Globe2, Languages, Mic2, Search, UploadCloud, UsersRound } from "lucide-react";
+import { ArrowRight, BadgeCheck, Disc3, Globe2, Languages, Mic2, Search, UploadCloud, UsersRound } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublicCreatorProfiles, type PublicCreatorSort } from "@/lib/creator/service";
 import { SelectField } from "@/app/ui/select";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
+import { Pagination } from "@/app/ui/pagination";
 
 export const metadata = {
   title: "Verified creators",
@@ -124,15 +125,7 @@ async function CreatorsContent({ searchParams }: Props) {
               {query ? <Link className="ui-btn ui-btn-secondary" href="/creators">Show all creators</Link> : <Link className="ui-btn ui-btn-secondary" href="/explore">Explore the public catalog</Link>}
             </div>
           )}
-          {result.pages > 1 ? (
-            <nav className="ui-pagination" aria-label="Creator directory pages">
-              <span>Page {result.page} of {result.pages}</span>
-              <div className="ui-pagination-controls">
-                {result.page > 1 ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={directoryHref({ q: query, sort, page: result.page - 1 })}><ArrowLeft size={15} aria-hidden="true" /> Previous</Link> : null}
-                {result.page < result.pages ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={directoryHref({ q: query, sort, page: result.page + 1 })}>Next <ArrowRight size={15} aria-hidden="true" /></Link> : null}
-              </div>
-            </nav>
-          ) : null}
+          <Pagination href="/creators" page={result.page} pages={result.pages} label="Creator directory" params={{ q: query || undefined, sort: sort !== "name" ? sort : undefined }} total={result.total} noun={["creator", "creators"]} anchor="creator-results-title" />
         </section>
 
         <section className="creator-cta" aria-labelledby="creator-cta-title">

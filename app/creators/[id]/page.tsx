@@ -9,8 +9,12 @@ import { CatalogTrackList, formatListeningTime, languageSummary } from "@/app/ca
 import { getPublicCreatorById } from "@/lib/creator/service";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 import { CreatorActions } from "@/app/creators/[id]/creator-actions";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 
 type Props = { params: Promise<{ id: string }> };
+type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
+const tracksPerPage = 24;
 const getCreator = cache((id: string) => getPublicCreatorById(id));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -36,11 +40,14 @@ function hostnameOf(url: string) {
   try { return new URL(url).hostname.replace(/^www\./u, ""); } catch { return url; }
 }
 
-async function CreatorContent({ params }: Props) {
-  const { id } = await params;
+async function CreatorContent({ params, searchParams }: PageProps) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   await io();
   const creator = await getCreator(id);
   if (!creator) notFound();
+  const pages = Math.max(1, Math.ceil(creator.releases.length / tracksPerPage));
+  const page = Math.min(parsePageParam(query.page), pages);
+  const pageTracks = creator.releases.slice((page - 1) * tracksPerPage, page * tracksPerPage);
   const totalSeconds = creator.releases.reduce((sum, track) => sum + track.durationSeconds, 0);
   const languages = [...new Set(creator.releases.map((track) => track.language))];
 
@@ -73,7 +80,8 @@ async function CreatorContent({ params }: Props) {
         <header className="track-section-header">
           <div><h2 id="creator-recordings">Approved recordings</h2><p>Currently public in the catalog</p></div>
         </header>
-        <CatalogTrackList tracks={creator.releases} label={`${creator.displayName} recordings`} />
+        <CatalogTrackList tracks={pageTracks} startIndex={(page - 1) * tracksPerPage} label={`${creator.displayName} recordings`} />
+        <Pagination href={`/creators/${encodeURIComponent(creator.id)}`} page={page} pages={pages} label={`${creator.displayName} recordings`} total={creator.releases.length} noun={["recording", "recordings"]} anchor="creator-recordings" />
       </section>
       <Link className="ui-btn ui-btn-ghost creator-back" href="/creators"><ArrowLeft size={16} aria-hidden="true" /> Back to verified creators</Link>
     </main>
@@ -84,6 +92,6 @@ function Loading() {
   return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
-export default function CreatorPage({ params }: Props) {
-  return <Suspense fallback={<Loading />}><CreatorContent params={params} /></Suspense>;
+export default function CreatorPage({ params, searchParams }: PageProps) {
+  return <Suspense fallback={<Loading />}><CreatorContent params={params} searchParams={searchParams} /></Suspense>;
 }

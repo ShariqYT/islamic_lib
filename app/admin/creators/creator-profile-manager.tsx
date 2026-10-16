@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { BadgeCheck, Ban, CircleAlert, Clock3, ExternalLink, Globe2, Info, LoaderCircle, Mic2, RotateCcw, ShieldOff, UserRound } from "lucide-react";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
@@ -148,13 +149,7 @@ export function CreatorProfileManager({ initialPage, initialStatus, initialCount
         </div>
       )}
       {result.pages > 1 ? (
-        <nav className="ui-pagination" aria-label="Creator profile pages">
-          <span>Page {page} of {result.pages}</span>
-          <div className="ui-pagination-controls">
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page <= 1} onClick={() => void changeView(status, page - 1)}>Previous</button>
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page >= result.pages} onClick={() => void changeView(status, page + 1)}>Next</button>
-          </div>
-        </nav>
+        <PaginationButtons page={page} pages={result.pages} label="Creator profiles" disabled={loading} total={result.total} noun={["profile", "profiles"]} onPageChange={(next) => void changeView(status, next)} />
       ) : null}
     </section>
   );

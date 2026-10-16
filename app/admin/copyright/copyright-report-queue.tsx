@@ -6,6 +6,7 @@ import {
   Ban, CheckCircle2, CircleAlert, Clock3, Download, FileWarning, Inbox, Info, Layers, LoaderCircle, Mail, MailCheck, PlayCircle, RefreshCw,
   RotateCcw, ShieldX, XCircle,
 } from "lucide-react";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
@@ -152,13 +153,7 @@ export function CopyrightReportQueue({ reviewerId, initialCounts }: { reviewerId
         </div>
       )}
       {total > PAGE_SIZE ? (
-        <nav className="ui-pagination" aria-label="Copyright report pages">
-          <span>Page {page} of {pages} · {total} reports</span>
-          <div className="ui-pagination-controls">
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page === 1} onClick={() => changePage(page - 1)}>Previous</button>
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page >= pages} onClick={() => changePage(page + 1)}>Next</button>
-          </div>
-        </nav>
+        <PaginationButtons page={page} pages={pages} label="Copyright reports" disabled={loading} total={total} noun={["report", "reports"]} onPageChange={changePage} />
       ) : null}
     </section>
   );

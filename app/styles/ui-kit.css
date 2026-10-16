@@ -409,3 +409,6 @@ body:has(.np-mini-error) [data-sonner-toaster][data-y-position="bottom"] { --off
   .ui-pager-step span { display: none; }
   .ui-pager-step, .ui-pager-page { min-width: 36px; height: 36px; padding: 0 8px; }
 }
+
+/* Anchored headings (pagination links land on lists) clear the sticky header. */
+:where(h1, h2, h3, section, nav)[id] { scroll-margin-top: 104px; }

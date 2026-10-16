@@ -10,6 +10,8 @@ import { getOwnCreatorInsights, getOwnCreatorOverview } from "@/lib/creator/serv
 import { requestTimestamp } from "@/lib/request-time";
 import { formatCount } from "@/app/admin/admin-ui";
 import { formatDuration } from "@/app/catalog/catalog-track-list";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 import { StatusBadge, releaseStatusMeta } from "@/app/creator/studio-ui";
 
 export const metadata = { title: "My releases", alternates: { canonical: "/creator/releases" }, robots: { index: false, follow: false } };
@@ -18,7 +20,10 @@ export const instant = false;
 
 const releaseDateFormatter = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-async function CreatorReleasesContent() {
+type Props = { searchParams: Promise<{ page?: string | string[] }> };
+const perPage = 25;
+
+async function CreatorReleasesContent({ searchParams }: Props) {
   await connection();
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=%2Fcreator%2Freleases");
@@ -27,6 +32,9 @@ async function CreatorReleasesContent() {
     getOwnCreatorOverview(session.user.id),
     getOwnCreatorInsights(session.user.id, requestTimestamp()),
   ]);
+  const pages = Math.max(1, Math.ceil(overview.releases.length / perPage));
+  const page = Math.min(parsePageParam((await searchParams).page), pages);
+  const pageReleases = overview.releases.slice((page - 1) * perPage, page * perPage);
   const counts = overview.releases.reduce<Record<string, number>>((all, release) => ({ ...all, [release.status]: (all[release.status] ?? 0) + 1 }), {});
 
   return (
@@ -51,7 +59,7 @@ async function CreatorReleasesContent() {
             <table className="admin-table studio-table">
               <thead><tr><th scope="col">Recording</th><th scope="col">Status</th><th scope="col">Released</th><th scope="col" className="studio-num">Plays · {insights.days} days</th><th scope="col" className="studio-num">All time</th><th scope="col"><span className="visually-hidden">Open</span></th></tr></thead>
               <tbody>
-                {overview.releases.map((release) => (
+                {pageReleases.map((release) => (
                   <tr key={release.id}>
                     <td data-label="Recording">
                       <span className="studio-table-title">{release.title}</span>
@@ -75,11 +83,12 @@ async function CreatorReleasesContent() {
             <Link className="ui-btn" href="/upload"><CloudUpload size={15} aria-hidden="true" /> Submit a recording</Link>
           </div>
         )}
+        <div className="studio-releases-pager"><Pagination href="/creator/releases" page={page} pages={pages} label="Your releases" total={overview.releases.length} noun={["recording", "recordings"]} /></div>
       </section>
     </main>
   );
 }
 
-export default function CreatorReleasesPage() {
-  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing your releases" />}><CreatorReleasesContent /></Suspense>;
+export default function CreatorReleasesPage(props: Props) {
+  return <Suspense fallback={<PageLoading variant="workspace" label="Preparing your releases" />}><CreatorReleasesContent {...props} /></Suspense>;
 }

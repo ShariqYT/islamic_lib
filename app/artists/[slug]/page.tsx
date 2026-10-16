@@ -10,10 +10,14 @@ import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
 import { CollectionCard, CollectionCover, CollectionGrid, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedArtistBySlug } from "@/lib/catalog/service";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 
 const getArtist = cache((slug: string) => getPublishedArtistBySlug(slug));
 
 type Props = { params: Promise<{ slug: string }> };
+type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
+const tracksPerPage = 24;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -34,11 +38,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function ArtistContent({ params }: Props) {
-  const { slug } = await params;
+async function ArtistContent({ params, searchParams }: PageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   await io();
   const artist = await getArtist(slug);
   if (!artist) notFound();
+  const pages = Math.max(1, Math.ceil(artist.tracks.length / tracksPerPage));
+  const page = Math.min(parsePageParam(query.page), pages);
+  const pageTracks = artist.tracks.slice((page - 1) * tracksPerPage, page * tracksPerPage);
 
   const totalSeconds = artist.tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
   const languages = collectionLanguages(artist.tracks);
@@ -75,7 +82,8 @@ async function ArtistContent({ params }: Props) {
       </section>
       <section className="track-section" aria-labelledby="artist-tracks">
         <SectionHeader id="artist-tracks" title="Recordings" description="Approved and available to listen" aside={<span className="ui-badge library-section-count">{artist.tracks.length} {artist.tracks.length === 1 ? "recording" : "recordings"}</span>} />
-        <CatalogTrackList tracks={artist.tracks} label={`${artist.name} recordings`} />
+        <CatalogTrackList tracks={pageTracks} startIndex={(page - 1) * tracksPerPage} label={`${artist.name} recordings`} />
+        <Pagination href={`/artists/${encodeURIComponent(artist.slug)}`} page={page} pages={pages} label={`${artist.name} recordings`} total={artist.tracks.length} noun={["recording", "recordings"]} anchor="artist-tracks" />
       </section>
     </main>
   );
@@ -85,6 +93,6 @@ function ArtistLoading() {
   return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
-export default function ArtistPage({ params }: Props) {
-  return <Suspense fallback={<ArtistLoading />}><ArtistContent params={params} /></Suspense>;
+export default function ArtistPage({ params, searchParams }: PageProps) {
+  return <Suspense fallback={<ArtistLoading />}><ArtistContent params={params} searchParams={searchParams} /></Suspense>;
 }

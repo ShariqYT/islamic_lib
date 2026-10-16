@@ -595,3 +595,12 @@ html #main-content .admin-config-copy p { margin: 0; color: var(--muted); font-s
 /* Lyric editors: timestamps stay at the start of each line (LTR paragraphs) while Arabic, Urdu and
    Bengali words keep their own script fonts — monospace fonts lack those glyphs and break joining. */
 .admin-lyrics-editor { font-family: var(--font-sans); font-size: 13.5px; line-height: 1.85; font-variant-numeric: tabular-nums; tab-size: 2; }
+
+/* Numbered pagers inside table cards */
+.admin-table-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 18px; border-top: 1px solid var(--glass-border); }
+.admin-table-pager:empty { display: none; }
+.admin-table-pager .ui-pager { flex: 1 1 auto; margin: 0; padding: 0; border: 0; }
+.admin-table-range { color: var(--muted); font-size: 12.5px; }
+.studio-releases-pager:has(.ui-pager) { padding: 4px 18px 16px; }
+.studio-releases-pager .ui-pager { margin-top: 12px; }
+.admin-table-pager:has(.admin-table-range) .ui-pager-summary { display: none; }

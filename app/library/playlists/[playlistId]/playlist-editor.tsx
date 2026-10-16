@@ -9,6 +9,7 @@ import { CollectionCover, CollectionHero, PlaylistVisibilityBadge, SectionHeader
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { SelectField } from "@/app/ui/select";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import type { PlayerTrack } from "@/lib/player/types";
@@ -30,6 +31,8 @@ const visibilityOptions = [
 ];
 
 
+
+const tracksPerPage = 50;
 export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialPlaylist.title);
@@ -37,6 +40,7 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
   const [visibility, setVisibility] = useState(initialPlaylist.visibility);
   const [saved, setSaved] = useState({ title: initialPlaylist.title, description: initialPlaylist.description ?? "", visibility: initialPlaylist.visibility });
   const [tracks, setTracks] = useState(initialPlaylist.tracks);
+  const [trackPage, setTrackPage] = useState(1);
   const [pending, setPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const dirty = title !== saved.title || description !== saved.description || visibility !== saved.visibility;
@@ -124,6 +128,10 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
   }
 
   const playerTracks = tracks.map(({ track }) => track);
+  const trackPages = Math.max(1, Math.ceil(tracks.length / tracksPerPage));
+  // Removing the last recordings on the final page falls back to the new last page.
+  const currentTrackPage = Math.min(trackPage, trackPages);
+  const pageOffset = (currentTrackPage - 1) * tracksPerPage;
   const totalSeconds = playerTracks.reduce((sum, track) => sum + track.durationSeconds, 0);
   const languages = collectionLanguages(playerTracks);
   const shareable = saved.visibility !== "PRIVATE";
@@ -179,14 +187,15 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
       <section className="track-section" aria-labelledby="playlist-tracks-heading">
         <SectionHeader id="playlist-tracks-heading" title="Tracks in this playlist" description="Reorder with the arrows or remove a recording. Changes are saved straight away." aside={<Link className="ui-btn ui-btn-ghost ui-btn-sm" href="/search"><Search size={14} aria-hidden="true" /> Find recordings</Link>} />
         {tracks.length ? <TrackList label={`${saved.title} tracks`}>
-          {tracks.map(({ track }, index) => <li key={track.id}>
+          {tracks.slice(pageOffset, pageOffset + tracksPerPage).map(({ track }, pageIndex) => { const index = pageOffset + pageIndex; return <li key={track.id}>
             <TrackCard track={track} position={index + 1} meta={<div className="playlist-track-controls">
               <button className="ui-icon-btn" type="button" aria-label={`Move ${track.title} up`} title="Move up" disabled={pending || index === 0} onClick={() => void reorder(index, index - 1)}><ArrowUp size={15} aria-hidden="true" /></button>
               <button className="ui-icon-btn" type="button" aria-label={`Move ${track.title} down`} title="Move down" disabled={pending || index === tracks.length - 1} onClick={() => void reorder(index, index + 1)}><ArrowDown size={15} aria-hidden="true" /></button>
               <button className="ui-icon-btn" type="button" aria-label={`Remove ${track.title} from this playlist`} title="Remove from playlist" disabled={pending} onClick={() => void removeTrack(track)}><X size={15} aria-hidden="true" /></button>
             </div>} />
-          </li>)}
+          </li>; })}
         </TrackList> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Music2 size={24} aria-hidden="true" /></span><h3>This playlist is empty.</h3><p>Browse published recordings, then choose “Add to playlist…” from a track’s menu.</p><Link className="ui-btn" href="/search"><Search size={15} aria-hidden="true" /> Find recordings</Link></div>}
+        <PaginationButtons page={currentTrackPage} pages={trackPages} label={`${saved.title} tracks`} total={tracks.length} noun={["recording", "recordings"]} onPageChange={(next) => { setTrackPage(next); document.getElementById("playlist-tracks-heading")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
       </section>
     </>
   );

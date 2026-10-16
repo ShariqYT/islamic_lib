@@ -8,6 +8,7 @@ import type { UserRole } from "@/models/user";
 import { canManageUserRole } from "@/lib/admin/users/rules";
 import { SelectField } from "@/app/ui/select";
 import { confirmAction } from "@/app/ui/confirm-dialog";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 
@@ -220,13 +221,9 @@ export function UserManager({
             {filtered ? <button className="ui-btn ui-btn-secondary" type="button" onClick={clearFilters}>Clear filters</button> : null}
           </div>
         ) : <div className="admin-table-placeholder" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <span className="ui-skeleton" key={index} />)}</div>}
-        <div className="ui-pagination admin-table-footer">
-          <span>Showing {first}–{last} of {result.total.toLocaleString("en")}</span>
-          <div className="ui-pagination-controls">
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>Previous</button>
-            <span className="admin-page-indicator">Page {page} of {result.pages}</span>
-            <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page >= result.pages} onClick={() => setPage((current) => Math.min(result.pages, current + 1))}>Next</button>
-          </div>
+        <div className="admin-table-pager">
+          <span className="admin-table-range">Showing {first}–{last} of {result.total.toLocaleString("en")}</span>
+          <PaginationButtons page={page} pages={result.pages} label="Accounts" disabled={loading} onPageChange={setPage} />
         </div>
       </div>
 

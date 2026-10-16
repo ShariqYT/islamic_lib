@@ -1,5 +1,5 @@
 import "server-only";
-import { Types } from "mongoose";
+import { Types, type PipelineStage } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
 import { TrackModel } from "@/models/track";
 import { ArtistModel } from "@/models/artist";
@@ -188,7 +188,7 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
     { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
     { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
     { $sort: { releaseDate: -1, _id: -1 } },
-    { $limit: Math.max(1, Math.min(100, limit)) },
+    { $limit: Math.max(1, Math.min(500, limit)) },
     { $project: {
       _id: 0,
       id: { $toString: "$_id" },
@@ -218,9 +218,10 @@ export async function getPublishedArtistBySlug(slug: string) {
     AlbumModel.find({ primaryArtist: artist._id, status: "PUBLISHED" })
       .select("title slug releaseDate")
       .sort({ releaseDate: -1, _id: -1 })
-      .limit(50)
+      .limit(100)
       .lean(),
-    listRelatedPublishedTracks({ primaryArtist: artist._id }, 50),
+    // Detail pages paginate the list on screen; the full set feeds the totals and "Play all".
+    listRelatedPublishedTracks({ primaryArtist: artist._id }, 300),
   ]);
   return {
     id: artist._id.toString(),
@@ -424,10 +425,12 @@ export interface NewReleaseSummary {
   artist: { name: string; slug: string };
 }
 
-export async function listTrendingTracks(limit = 24, days = 30) {
-  await connectToDatabase();
+export type TrendingTrack = PlayerTrack & { plays: number; album?: { title: string; slug: string } | null };
+
+/** Ranking stages shared by the trending shelf and the paginated chart. */
+function trendingStages(days: number): PipelineStage[] {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const items = await ListeningHistoryModel.aggregate([
+  return [
     { $match: { playedAt: { $gte: since }, $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] } },
     { $group: { _id: "$track", plays: { $sum: 1 }, lastListenedAt: { $max: "$playedAt" } } },
     { $lookup: { from: TrackModel.collection.name, localField: "_id", foreignField: "_id", as: "track" } },
@@ -449,21 +452,66 @@ export async function listTrendingTracks(limit = 24, days = 30) {
     { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
     { $match: { $or: [{ "track.album": null }, { album: { $ne: null } }] } },
     { $sort: { plays: -1, lastListenedAt: -1, _id: 1 } },
+  ];
+}
+
+const trendingProjection: PipelineStage.Project = { $project: {
+  _id: 0,
+  id: { $toString: "$track._id" },
+  title: "$track.title",
+  slug: "$track.slug",
+  language: "$track.language",
+  transliteration: "$track.transliteration",
+  durationSeconds: "$track.durationSeconds",
+  offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
+  artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
+  plays: 1,
+  primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
+  album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
+} };
+
+export async function listTrendingTracks(limit = 24, days = 30) {
+  await connectToDatabase();
+  const items = await ListeningHistoryModel.aggregate([
+    ...trendingStages(days),
     { $limit: Math.max(1, Math.min(50, limit)) },
-    { $project: {
-      _id: 0,
-      id: { $toString: "$track._id" },
-      title: "$track.title",
-      slug: "$track.slug",
-      language: "$track.language",
-      transliteration: "$track.transliteration",
-      durationSeconds: "$track.durationSeconds",
-      offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
-      artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
-      plays: 1,
-      primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
-      album: { $cond: [{ $ifNull: ["$album._id", false] }, { title: "$album.title", slug: "$album.slug" }, null] },
+    trendingProjection,
+  ]);
+  return items as TrendingTrack[];
+}
+
+/** One page of the trending chart, which ranks at most `maxRank` recordings. */
+export async function listTrendingTracksPage(page = 1, limit = 20, days = 30, maxRank = 100) {
+  await connectToDatabase();
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  const [result] = await ListeningHistoryModel.aggregate([
+    ...trendingStages(days),
+    { $limit: maxRank },
+    { $facet: {
+      items: [{ $skip: (Math.max(1, page) - 1) * safeLimit }, { $limit: safeLimit }, trendingProjection],
+      total: [{ $count: "value" }],
     } },
   ]);
-  return items as (PlayerTrack & { plays: number; album?: { title: string; slug: string } | null })[];
+  const total = Number(result?.total?.[0]?.value ?? 0);
+  return { items: (result?.items ?? []) as TrendingTrack[], page, limit: safeLimit, total, pages: Math.ceil(total / safeLimit) };
+}
+
+/** Published recordings per language for browse categories, using the same visibility rules as search. */
+export async function countPublishedTracksByLanguage() {
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    { $match: { status: "PUBLISHED" } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $set: { albumId: "$album" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "albumId", foreignField: "_id", as: "album" } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+    { $group: { _id: "$language", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+  ]);
+  return rows
+    .filter((row) => typeof row._id === "string" && row._id)
+    .map((row) => ({ language: row._id as string, count: Number(row.count) || 0 }));
 }

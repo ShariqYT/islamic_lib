@@ -1,9 +1,10 @@
 import { PageLoading } from "@/app/ui/page-loading";
+import { Pagination } from "@/app/ui/pagination";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, Compass, History, Search, X } from "lucide-react";
+import { Compass, History, Search, X } from "lucide-react";
 import { auth } from "@/auth";
 import { listListeningHistory } from "@/lib/library/service";
 import { HistoryList, type HistoryEntry } from "@/app/history/history-list";
@@ -38,7 +39,6 @@ async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?:
     completed: item.completed,
     track: item.track,
   }));
-  const pageHref = (target: number) => `/history?page=${target}${query ? `&q=${encodeURIComponent(query)}` : ""}`;
 
   return (
     <main className="subpage library-page page-width history-page">
@@ -70,13 +70,7 @@ async function HistoryContent({ searchParams }: { searchParams: Promise<{ page?:
             <p>{query ? "Try another title or artist name." : "Your listening history will appear here after you start a track from the public catalog."}</p>
             {!query ? <Link className="ui-btn" href="/explore"><Compass size={16} aria-hidden="true" /> Explore the collection</Link> : null}
           </div>}
-        {history.pages > 1 && <nav className="ui-pagination" aria-label="Listening history pages">
-          <span>Page {page} of {history.pages}</span>
-          <div className="ui-pagination-controls">
-            {page > 1 ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={pageHref(page - 1)}><ArrowLeft size={15} aria-hidden="true" /> Newer</Link> : null}
-            {page < history.pages ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={pageHref(page + 1)}>Older <ArrowRight size={15} aria-hidden="true" /></Link> : null}
-          </div>
-        </nav>}
+        <Pagination href="/history" page={page} pages={history.pages} label="Listening history" params={{ q: query || undefined }} total={history.total} noun={["play", "plays"]} />
       </section>
     </main>
   );

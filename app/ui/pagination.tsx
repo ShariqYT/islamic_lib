@@ -14,6 +14,7 @@ export function Pagination({
   params,
   total,
   noun,
+  anchor,
 }: {
   href: string;
   page: number;
@@ -23,6 +24,8 @@ export function Pagination({
   /** Optional total item count, shown as "120 nasheeds". */
   total?: number;
   noun?: [singular: string, plural: string];
+  /** Element id to land on after navigating, so long pages open at the list instead of the hero. */
+  anchor?: string;
 }) {
   if (pages <= 1) return null;
 
@@ -31,7 +34,7 @@ export function Pagination({
     for (const [key, value] of Object.entries(params ?? {})) if (value) search.set(key, value);
     if (target > 1) search.set("page", String(target));
     const query = search.toString();
-    return query ? `${href}?${query}` : href;
+    return `${query ? `${href}?${query}` : href}${anchor ? `#${anchor}` : ""}`;
   }
 
   return (

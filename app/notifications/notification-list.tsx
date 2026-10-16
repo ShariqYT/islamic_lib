@@ -7,6 +7,7 @@ import { ArrowRight, Bell, BellOff, Check, CheckCheck, CircleCheck, CircleX, Fil
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { useNow } from "@/app/ui/use-now";
 import { showToast } from "@/app/ui/toast-viewport";
+import { Pagination } from "@/app/ui/pagination";
 
 export type NotificationItem = {
   _id: string;
@@ -49,11 +50,16 @@ function groupLabel(iso: string, now: number, timeZone?: string) {
   return "Older";
 }
 
-export function NotificationList({ initialItems, initialUnread, total, pageSize, serverNow }: {
+export function NotificationList({ initialItems, initialUnread, allCount, filter, page, pages, total, serverNow }: {
   initialItems: NotificationItem[];
   initialUnread: number;
+  /** Every notification for the account, for the "All" tab count. */
+  allCount: number;
+  filter: "all" | "unread";
+  page: number;
+  pages: number;
+  /** Items in the current view (all, or unread only) across every page. */
   total: number;
-  pageSize: number;
   serverNow: number;
 }) {
   const router = useRouter();
@@ -62,13 +68,10 @@ export function NotificationList({ initialItems, initialUnread, total, pageSize,
   const timeZone = hydrated ? undefined : "UTC";
   const [items, setItems] = useState(initialItems);
   const [unread, setUnread] = useState(initialUnread);
-  const [filter, setFilter] = useState<"all" | "unread">("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
-  const [page, setPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const visible = filter === "unread" ? items.filter((item) => !item.readAt) : items;
-  const groups = visible.reduce<Array<{ label: string; items: NotificationItem[] }>>((result, item) => {
+  // In the unread view, items marked as read stay until the next page load so the list doesn't jump.
+  const groups = items.reduce<Array<{ label: string; items: NotificationItem[] }>>((result, item) => {
     const label = groupLabel(item.createdAt, now, timeZone);
     const group = result.find((entry) => entry.label === label);
     if (group) group.items.push(item);
@@ -100,28 +103,13 @@ export function NotificationList({ initialItems, initialUnread, total, pageSize,
     }
   }
 
-  async function loadMore() {
-    setLoadingMore(true);
-    try {
-      const response = await fetch(`/api/notifications?page=${page + 1}&limit=${pageSize}`, { cache: "no-store" });
-      const result: { items?: NotificationItem[]; error?: string } = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not load more notifications.");
-      setItems((current) => [...current, ...(result.items ?? []).filter((item) => !current.some((existing) => existing._id === item._id))]);
-      setPage((current) => current + 1);
-    } catch (loadError) {
-      showToast(loadError instanceof Error ? loadError.message : "Could not load more notifications.", "error");
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
   return (
     <section className="notification-center" aria-label="Your notifications">
       <div className="notification-toolbar">
-        <div className="ui-tabs-list" role="group" aria-label="Filter notifications">
-          <button type="button" className="ui-tab" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All<span className="ui-tab-count">{total}</span></button>
-          <button type="button" className="ui-tab" aria-pressed={filter === "unread"} onClick={() => setFilter("unread")}>Unread<span className="ui-tab-count">{unread}</span></button>
-        </div>
+        <nav className="ui-tabs-list" aria-label="Filter notifications">
+          <Link className="ui-tab" href="/notifications" aria-current={filter === "all" ? "page" : undefined}>All<span className="ui-tab-count">{allCount}</span></Link>
+          <Link className="ui-tab" href="/notifications?filter=unread" aria-current={filter === "unread" ? "page" : undefined}>Unread<span className="ui-tab-count">{unread}</span></Link>
+        </nav>
         <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={unread === 0 || markingAll} onClick={() => void markRead()}>
           {markingAll ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />} Mark all as read
         </button>
@@ -168,17 +156,12 @@ export function NotificationList({ initialItems, initialUnread, total, pageSize,
           <span className="ui-empty-icon">{filter === "unread" ? <CheckCheck size={24} aria-hidden="true" /> : <BellOff size={24} aria-hidden="true" />}</span>
           <h2>{filter === "unread" ? "You’re all caught up." : "No notifications yet."}</h2>
           <p>{filter === "unread" ? "There are no unread updates right now." : "Important submission and account updates will appear here."}</p>
-          {filter === "unread" && items.length ? <button className="ui-btn ui-btn-secondary" type="button" onClick={() => setFilter("all")}>Show all notifications</button> : null}
+          {filter === "unread" && allCount > 0 ? <Link className="ui-btn ui-btn-secondary" href="/notifications">Show all notifications</Link> : null}
+          {page > 1 && pages > 0 ? <Link className="ui-btn ui-btn-secondary" href={filter === "unread" ? "/notifications?filter=unread" : "/notifications"}>Back to the first page</Link> : null}
         </div>
       )}
 
-      {items.length < total ? (
-        <div className="notification-more">
-          <button className="ui-btn ui-btn-secondary" type="button" disabled={loadingMore} onClick={() => void loadMore()}>
-            {loadingMore ? <><LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> Loading…</> : "Load older notifications"}
-          </button>
-        </div>
-      ) : null}
+      <Pagination href="/notifications" page={page} pages={pages} label="Notifications" params={{ filter: filter === "unread" ? "unread" : undefined }} total={total} noun={filter === "unread" ? ["unread notification", "unread notifications"] : ["notification", "notifications"]} />
     </section>
   );
 }

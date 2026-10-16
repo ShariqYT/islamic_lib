@@ -2,10 +2,12 @@ import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowLeft, ArrowRight, ListMusic, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, ListMusic, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { catalogLanguages, catalogSearchSchema, type CatalogSearch } from "@/lib/validation/catalog";
 import { SearchHistoryControls } from "@/app/search/search-history-controls";
+import { SearchLanding } from "@/app/search/search-landing";
+import { Pagination } from "@/app/ui/pagination";
 import { SelectField } from "@/app/ui/select";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 
@@ -33,17 +35,21 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
     return <div className="ui-alert" data-tone="danger" role="alert"><SearchX size={18} aria-hidden="true" /><div><strong>Some search filters are invalid.</strong><p>Update them and try again.</p></div></div>;
   }
 
-  let result: Awaited<ReturnType<typeof searchPublishedTracks>> | null = null;
-  let unavailable = false;
-  try {
-    await io();
-    result = await searchPublishedTracks(parsed.data);
-  } catch {
-    unavailable = true;
-  }
-
   const query = parsed.data;
   const activeFilters = filterKeys.filter((key) => query[key] !== undefined);
+  // With nothing typed or filtered, /search is a starting point rather than a full catalog dump.
+  const hasCriteria = Boolean(query.q) || activeFilters.length > 0 || query.sort !== "recent" || query.page > 1;
+
+  let result: Awaited<ReturnType<typeof searchPublishedTracks>> | null = null;
+  let unavailable = false;
+  await io();
+  if (hasCriteria) {
+    try {
+      result = await searchPublishedTracks(parsed.data);
+    } catch {
+      unavailable = true;
+    }
+  }
 
   return (
     <>
@@ -119,17 +125,19 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
           {result.items.length ? <TrackList label="Search results">
             {result.items.map((track, index) => <li key={track.id}><TrackCard track={track} position={(result!.page - 1) * result!.limit + index + 1} /></li>)}
           </TrackList> : <div className="ui-empty search-empty"><span className="ui-empty-icon"><SearchX size={24} aria-hidden="true" /></span><h3>No published recordings match those filters.</h3><p>Try a shorter phrase, check the spelling, or remove a filter.</p></div>}
-          {result.pages > 1 && <nav className="ui-pagination" aria-label="Search result pages">
-            <span>Page {result.page} of {result.pages}</span>
-            <div className="ui-pagination-controls">
-              {result.page > 1 ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={searchPageHref(query, result.page - 1)}><ArrowLeft size={15} aria-hidden="true" /> Previous</Link> : null}
-              {result.page < result.pages ? <Link className="ui-btn ui-btn-secondary ui-btn-sm" href={searchPageHref(query, result.page + 1)}>Next <ArrowRight size={15} aria-hidden="true" /></Link> : null}
-            </div>
-          </nav>}
+          <Pagination href="/search" page={result.page} pages={result.pages} label="Search results" params={searchParamsFor(query)} total={result.total} noun={["recording", "recordings"]} anchor="search-results-title" />
         </section>
-      ) : null}
+      ) : <SearchLanding />}
     </>
   );
+}
+
+/** Query parameters that describe the current search (everything except the page). */
+function searchParamsFor(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">) {
+  const params: Record<string, string | undefined> = {};
+  for (const key of ["q", "lyrics", "artist", "album", "language", "releaseFrom", "releaseTo", "sort"] as const) params[key] = query[key];
+  if (query.limit !== 24) params.limit = String(query.limit);
+  return params;
 }
 
 function searchPageHref(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">, page: number) {

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { CircleAlert, EyeOff, Globe2, Link2, ListMusic, LoaderCircle, Lock, RotateCcw, Search, X } from "lucide-react";
 import { SelectField } from "@/app/ui/select";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
@@ -164,12 +165,8 @@ export function AdminPlaylistManager({ initialPage, initialVisibility, initialQu
           </div>
         )}
         {result.pages > 1 ? (
-          <div className="ui-pagination admin-table-footer">
-            <span>Page {result.page} of {result.pages}</span>
-            <div className="ui-pagination-controls">
-              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || result.page <= 1} onClick={() => void load(result.page - 1)}>Previous</button>
-              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || result.page >= result.pages} onClick={() => void load(result.page + 1)}>Next</button>
-            </div>
+          <div className="admin-table-pager">
+            <PaginationButtons page={result.page} pages={result.pages} label="Playlists" disabled={loading} total={result.total} noun={["playlist", "playlists"]} onPageChange={(next) => void load(next)} />
           </div>
         ) : null}
       </div>

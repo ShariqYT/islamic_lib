@@ -7,6 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import {
   ChevronDown, CircleAlert, Disc3, ExternalLink, Info, LoaderCircle, Mic2, Music2, Plus, RefreshCw, Save, Search, Trash2, X,
 } from "lucide-react";
+import { PaginationButtons } from "@/app/ui/pagination-buttons";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { SelectField } from "@/app/ui/select";
@@ -199,12 +200,8 @@ export function CatalogManager({ initialEntity = "tracks", initialQuery = "" }: 
           </div>
         )}
         {total > PAGE_SIZE ? (
-          <div className="ui-pagination admin-table-footer">
-            <span>Page {page} of {pages}</span>
-            <div className="ui-pagination-controls">
-              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page === 1} onClick={() => { resetView(); setPage(page - 1); }}>Previous</button>
-              <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={loading || page >= pages} onClick={() => { resetView(); setPage(page + 1); }}>Next</button>
-            </div>
+          <div className="admin-table-pager">
+            <PaginationButtons page={page} pages={pages} label="Catalog records" disabled={loading} onPageChange={(next) => { resetView(); setPage(next); }} />
           </div>
         ) : null}
       </div>
