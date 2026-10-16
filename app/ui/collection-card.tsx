@@ -75,11 +75,13 @@ export function SectionHeader({ id, title, description, aside }: { id: string; t
 export type CollectionStat = { label: string; value: ReactNode };
 
 /** Hero card at the top of album, artist, and playlist pages. */
-export function CollectionHero({ id, cover, badge, title, byline, description, stats = [], actions, children }: {
+export function CollectionHero({ id, cover, badge, title, titleLang, byline, description, stats = [], actions, children }: {
   id: string;
   cover: ReactNode;
   badge?: ReactNode;
   title: string;
+  /** BCP 47 tag of the title's language so script-specific fonts (for example Nastaliq for Urdu) apply. */
+  titleLang?: string;
   byline?: ReactNode;
   description?: ReactNode;
   stats?: CollectionStat[];
@@ -91,7 +93,7 @@ export function CollectionHero({ id, cover, badge, title, byline, description, s
       {cover}
       <div className="collection-hero-copy">
         {badge}
-        <h1 id={id}>{title}</h1>
+        <h1 id={id} lang={titleLang} dir="auto">{title}</h1>
         {byline ? <p className="collection-hero-byline">{byline}</p> : null}
         {description ? <p className="collection-hero-description">{description}</p> : null}
         {stats.length ? (

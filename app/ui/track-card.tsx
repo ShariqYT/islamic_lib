@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { TrackActions } from "@/app/explore/track-actions";
 import { usePlayerStore } from "@/lib/player/store";
+import { languageTag } from "@/lib/i18n/language";
 import type { PlayerTrack } from "@/lib/player/types";
 import { useHydrated } from "@/app/ui/use-hydrated";
 
@@ -65,7 +66,7 @@ export function TrackCard({ track, position, positionLabel, tags = [], note, met
         <CatalogArtwork src={track.artworkUrl} title={track.title} className="tc-art" />
       </Link>
       <div className="tc-main">
-        <Heading className="tc-title"><Link href={`/tracks/${track.slug}`}>{track.title}</Link></Heading>
+        <Heading className="tc-title" lang={languageTag(track.language)}><Link href={`/tracks/${track.slug}`} dir="auto">{track.title}</Link></Heading>
         <p className="tc-sub">
           {track.primaryArtist.slug ? <Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> : <span>{track.primaryArtist.name}</span>}
           {albumTitle ? <>{" "}<span aria-hidden="true">·</span>{" "}{albumSlug ? <Link href={`/albums/${albumSlug}`}>{albumTitle}</Link> : <span>{albumTitle}</span>}</> : null}

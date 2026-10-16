@@ -4,11 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { listOfflineTracks, removeOfflineTrack, type OfflineTrackMetadata } from "@/lib/player/offline-library";
 import { usePlayerStore } from "@/lib/player/store";
+import { useListenGate } from "@/app/player/listen-gate";
 
 export function OfflineLibrary() {
   const [tracks, setTracks] = useState<OfflineTrackMetadata[]>([]);
   const [message, setMessage] = useState("Checking this device…");
   const playTrack = usePlayerStore((state) => state.playTrack);
+  const guardListening = useListenGate();
 
   const refresh = useCallback(async () => {
     try {
@@ -60,7 +62,7 @@ export function OfflineLibrary() {
           <li key={track.id}>
             <div className="offline-track-copy"><strong>{track.title}</strong><span>{track.primaryArtist.name} · {formatBytes(sizeBytes)} · saved {new Date(savedAt).toLocaleDateString()}</span></div>
             <div className="offline-track-actions">
-              <button className="button button-dark" type="button" onClick={() => playTrack(track)}>Play offline <span aria-hidden="true">▶</span></button>
+              <button className="button button-dark" type="button" onClick={() => guardListening(() => playTrack(track), { title: track.title, allowOffline: true })}>Play offline <span aria-hidden="true">▶</span></button>
               <button className="text-link dark-link" type="button" onClick={() => void remove(track.id, track.title)}>Remove</button>
             </div>
           </li>

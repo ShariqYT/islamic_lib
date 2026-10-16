@@ -4,19 +4,23 @@ import { Link2, Play } from "lucide-react";
 import { usePlayerStore } from "@/lib/player/store";
 import type { PlayerTrack } from "@/lib/player/types";
 import { showToast } from "@/app/ui/toast-viewport";
+import { useListenGate } from "@/app/player/listen-gate";
 
 /** Starts the first recording and queues the rest, skipping anything already in the queue. */
 export function PlayAllButton({ tracks, context, size = "lg" }: { tracks: PlayerTrack[]; context: string; size?: "md" | "lg" }) {
   const playTrack = usePlayerStore((state) => state.playTrack);
   const addToQueue = usePlayerStore((state) => state.addToQueue);
+  const guardListening = useListenGate();
 
   function playAll() {
     const [first, ...rest] = tracks;
     if (!first) return;
-    const queued = new Set(usePlayerStore.getState().queue.map((track) => track.id));
-    playTrack(first);
-    for (const track of rest) if (!queued.has(track.id)) addToQueue(track);
-    showToast(`Playing ${tracks.length} ${tracks.length === 1 ? "recording" : "recordings"}`, "success", { description: context });
+    guardListening(() => {
+      const queued = new Set(usePlayerStore.getState().queue.map((track) => track.id));
+      playTrack(first);
+      for (const track of rest) if (!queued.has(track.id)) addToQueue(track);
+      showToast(`Playing ${tracks.length} ${tracks.length === 1 ? "recording" : "recordings"}`, "success", { description: context });
+    }, { title: context });
   }
 
   return (

@@ -1,0 +1,87 @@
+/*
+ * Site header and navigation — the final word on the header bar at every breakpoint.
+ * Order on phones: brand · (space) · search · theme · account · menu toggle (always far right).
+ */
+html .site-header .header-inner { display: flex; align-items: center; }
+html .site-header .brand { order: 0; }
+html .site-header .site-navigation { order: 1; }
+html .site-header .header-actions { order: 2; }
+html .site-header .main-nav a { transition: color .18s ease, background .18s ease; }
+html .site-header .main-nav a:hover { color: var(--ink); }
+
+/* The mobile panel exists only on small screens. */
+.mobile-nav-panel { display: none; }
+.mobile-nav-panel[hidden] { display: none !important; }
+
+@media (max-width: 760px) {
+  html .site-header .header-inner { gap: 6px; }
+  html .site-header .brand { margin-right: auto; min-width: 0; flex: 0 1 auto; }
+  html .site-header .header-actions { order: 2; margin: 0; gap: 4px; flex: 0 0 auto; }
+  html .site-header .site-navigation { order: 3; margin: 0 0 0 2px; flex: 0 0 auto; }
+  html .site-header .site-navigation .main-nav { display: none; }
+  html .site-header .nav-toggle {
+    display: inline-flex; width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0;
+    border: 1px solid var(--glass-border); border-radius: 12px; background: var(--ui-primary); color: var(--ui-primary-ink);
+    box-shadow: 0 6px 16px rgba(35, 45, 94, .18); transition: transform .2s var(--ui-ease), background .2s ease;
+  }
+  html .site-header .nav-toggle:active { transform: scale(.94); }
+  html .site-header .nav-toggle[aria-expanded="true"] { background: var(--ink); color: var(--surface); }
+  .nav-toggle-icon { display: grid; place-items: center; transition: transform .3s var(--ui-ease); }
+  .nav-toggle-icon[data-open] { transform: rotate(90deg); }
+
+  /* Guests get a compact sign-in pill next to the controls — listening needs an account. */
+  html .site-header .header-actions .header-signin {
+    display: inline-flex; min-height: 34px; padding: 0 12px; border: 1px solid var(--glass-border); border-radius: 999px;
+    background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700;
+  }
+
+  .mobile-nav-panel {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 60;
+    display: block; max-height: calc(100dvh - 104px); overflow-y: auto; overscroll-behavior: contain;
+    padding: 14px; border: 1px solid var(--glass-border); border-radius: 22px;
+    background: var(--surface);
+    box-shadow: 0 30px 70px rgba(16, 20, 48, .24), 0 2px 10px rgba(16, 20, 48, .08);
+    transform-origin: 92% 0; animation: mobile-nav-in .34s var(--ui-ease) both;
+  }
+  .mobile-nav-heading { margin: 2px 4px 10px; color: var(--muted); font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+  .mobile-nav-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .mobile-nav-grid li { animation: mobile-nav-tile-in .42s var(--ui-ease) both; animation-delay: calc(var(--nav-index, 0) * 24ms + 40ms); }
+  .mobile-nav-grid a {
+    display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 9px 10px; border: 1px solid transparent; border-radius: 16px;
+    color: var(--ink); text-decoration: none; transition: background .18s ease, border-color .18s ease, transform .18s var(--ui-ease);
+  }
+  .mobile-nav-grid a:hover, .mobile-nav-grid a:focus-visible { background: var(--ui-hover); border-color: var(--glass-border); }
+  .mobile-nav-grid a:active { transform: scale(.98); }
+  .mobile-nav-grid a[aria-current="page"] { background: var(--ui-primary-soft); border-color: color-mix(in srgb, var(--ui-primary) 30%, transparent); }
+  .mobile-nav-icon {
+    display: grid; flex: 0 0 36px; width: 36px; height: 36px; place-items: center; border-radius: 12px;
+    background: var(--surface-muted); color: var(--ui-primary);
+  }
+  .mobile-nav-grid a[aria-current="page"] .mobile-nav-icon { background: var(--ui-primary); color: var(--ui-primary-ink); }
+  .mobile-nav-copy { display: grid; min-width: 0; gap: 2px; }
+  .mobile-nav-copy strong { overflow: hidden; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-nav-copy small { overflow: hidden; color: var(--muted); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-nav-account { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--surface-muted); }
+  .mobile-nav-account p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .mobile-nav-account > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mobile-nav-account .ui-btn { width: 100%; }
+  .mobile-nav-account-compact { padding: 0; background: none; }
+}
+
+@media (max-width: 380px) {
+  /* Search stays one tap away inside the menu; give the brand room on the narrowest phones. */
+  html .site-header .header-actions .header-search { display: none; }
+}
+
+@keyframes mobile-nav-in {
+  from { opacity: 0; transform: translateY(-8px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mobile-nav-tile-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav-panel, .mobile-nav-grid li { animation: none; }
+  .nav-toggle-icon { transition: none; }
+}

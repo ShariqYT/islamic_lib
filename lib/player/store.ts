@@ -45,6 +45,8 @@ interface PlayerState {
     syncedUserId: string;
   }) => void;
   markServerSynced: (updatedAt: number) => void;
+  /** Forgets the local queue and sync bookkeeping, for example after signing out. */
+  resetPlayer: () => void;
   seekToTrack: (track: PlayerTrack, seconds: number) => void;
   consumeSeekRequest: (requestId: number) => void;
 }
@@ -156,6 +158,18 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
     syncedUserId: input.syncedUserId,
   }),
   markServerSynced: (updatedAt) => set((state) => ({ serverUpdatedAt: Math.max(state.serverUpdatedAt, updatedAt) })),
+  resetPlayer: () => set({
+    queue: [],
+    currentIndex: 0,
+    positionSeconds: 0,
+    playing: false,
+    seekRequest: null,
+    sleepTimerMode: "off",
+    sleepTimerEndsAt: null,
+    updatedAt: 0,
+    serverUpdatedAt: 0,
+    syncedUserId: null,
+  }),
 }), {
   name: "nasheed-library-player",
   storage: createJSONStorage(() => localStorage),

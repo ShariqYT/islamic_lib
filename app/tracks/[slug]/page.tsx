@@ -8,6 +8,7 @@ import { Flag, Languages, Music2 } from "lucide-react";
 import { TrackActions } from "@/app/explore/track-actions";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { SyncedLyrics } from "@/app/tracks/synced-lyrics";
+import { languageTag } from "@/lib/i18n/language";
 import { formatDuration } from "@/app/catalog/catalog-track-list";
 import { CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { CopyLinkButton } from "@/app/ui/collection-actions";
@@ -53,6 +54,7 @@ async function TrackContent({ params }: Props) {
         cover={<CatalogArtwork src={track.artworkUrl} title={track.title} className="collection-cover collection-cover-lg track-hero-art" />}
         badge={<span className="ui-badge"><Music2 size={13} aria-hidden="true" /> {track.language} nasheed</span>}
         title={track.title}
+        titleLang={languageTag(track.language)}
         byline={<>
           {track.transliteration ? <span className="track-hero-transliteration" dir="auto">{track.transliteration}</span> : null}
           <span>by <Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link>{track.album ? <> · from <Link href={`/albums/${track.album.slug}`}>{track.album.title}</Link></> : null}</span>
@@ -83,11 +85,11 @@ async function TrackContent({ params }: Props) {
           <div className="ui-card lyrics-card">
             {!hasSyncedLyrics && (lyrics.unsyncedText || lyrics.unsyncedTranslation) ? (
               <div className="lyrics-columns">
-                {lyrics.unsyncedText ? <div className="lyrics-column"><h3>Lyrics</h3><p className="lyrics-text" dir="auto">{lyrics.unsyncedText}</p></div> : null}
-                {lyrics.unsyncedTranslation ? <div className="lyrics-column"><h3>Translation</h3><p className="lyrics-text" dir="auto">{lyrics.unsyncedTranslation}</p></div> : null}
+                {lyrics.unsyncedText ? <div className="lyrics-column"><h3>Lyrics</h3><p className="lyrics-text script-text" dir="auto" lang={languageTag(lyrics.language)}>{lyrics.unsyncedText}</p></div> : null}
+                {lyrics.unsyncedTranslation ? <div className="lyrics-column"><h3>Translation</h3><p className="lyrics-text script-text" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p></div> : null}
               </div>
             ) : null}
-            {hasSyncedLyrics ? <SyncedLyrics track={track} lines={lyrics.lines} /> : null}
+            {hasSyncedLyrics ? <SyncedLyrics track={track} lines={lyrics.lines} language={lyrics.language} translationLanguage={lyrics.translationLanguage} /> : null}
           </div>
         </section>
       ) : null}

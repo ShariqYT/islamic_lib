@@ -20,7 +20,7 @@
 .route-state { display: grid; min-height: 65svh; place-items: center; padding-block: 70px; }
 .route-state-card { width: min(680px,100%); border: 1px solid var(--line); border-radius: 30px; padding: clamp(24px,5vw,60px); background: var(--surface); text-align: center; }
 .route-state-icon { margin: 0 auto 24px; width: 68px; height: 68px; border-radius: 22px; }
-.route-state h1 { font-size: clamp(30px,5vw,48px); line-height: 1.15; letter-spacing: -.05em; margin: 20px 0; }
+.route-state h1 { font-size: clamp(30px,5vw,48px); line-height: 1.15; letter-spacing: -.028em; margin: 20px 0; }
 .route-state h1 em { font-style: normal; color: var(--forest); }
 .route-state-card > p:not(.state-kicker) { color: var(--muted); line-height: 1.8; font-size: 14px; }
 .route-state-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
@@ -53,7 +53,7 @@
 .workspace-content :is(.account-settings-grid,.admin-delivery-grid) { grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); }
 .upload-page .upload-layout { width: 100%; max-width: 850px; margin-inline: 0; }
 .upload-page .auth-card { padding: clamp(20px,3vw,40px); }
-.upload-page h1 { font-size: clamp(38px,5vw,60px); letter-spacing: -.05em; line-height: 1.05; margin: 22px 0; }
+.upload-page h1 { font-size: clamp(38px,5vw,60px); letter-spacing: -.028em; line-height: 1.05; margin: 22px 0; }
 .upload-page h1 em { color: var(--forest); font-style: normal; }
 .upload-trust-note { color: var(--muted); font-size: 11px; line-height: 1.8; margin: 18px 0 30px; }
 .upload-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 25px; }
@@ -62,7 +62,7 @@
 .upload-steps button strong { font-size: 11px; }.upload-steps button[aria-current] { border-color: var(--forest); color: var(--forest); background: #5360a80c; }
 .upload-step { display: grid; min-width: 0; gap: 10px; padding: 0; border: 0; margin: 0; }
 .upload-step[hidden] { display: none; }
-.upload-step legend { font-size: 23px; font-weight: 650; letter-spacing: -.04em; margin-bottom: 10px; }
+.upload-step legend { font-size: 23px; font-weight: 650; letter-spacing: -.022em; margin-bottom: 10px; }
 .upload-step-intro { margin: 0 0 20px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .upload-step > label:not(.rights-check) { font-size: 12px; font-weight: 600; margin-top: 9px; }
 .upload-step :is(input:not([type=checkbox]),textarea,select) { width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }

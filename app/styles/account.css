@@ -52,7 +52,7 @@
 /* ---------- Submit a nasheed ---------- */
 .upload-page { padding-bottom: 120px; }
 .upload-hero { max-width: 760px; margin-top: 48px; }
-.upload-hero h1 { margin: 16px 0 12px; color: var(--ink); font-size: clamp(38px, 5.2vw, 62px); font-weight: 780; letter-spacing: -.06em; line-height: 1.02; }
+.upload-hero h1 { margin: 16px 0 12px; color: var(--ink); font-size: clamp(38px, 5.2vw, 62px); font-weight: 780; letter-spacing: -.032em; line-height: 1.02; }
 .upload-hero h1 em { color: var(--ui-primary); font-style: normal; }
 .upload-trust { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 20px 0 0; list-style: none; }
 .upload-trust li { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--glass-bg); color: var(--ink); font-size: 12px; font-weight: 650; }
@@ -74,7 +74,7 @@ html[data-theme="dark"] .upload-stepper button[data-state="current"] { backgroun
 .upload-stepper-copy strong { font-size: 12.5px; font-weight: 750; line-height: 1.25; text-wrap: balance; }
 .upload-page .upload-step { display: grid; gap: 16px; min-width: 0; padding: 0; margin: 0; border: 0; }
 .upload-page .upload-step[hidden] { display: none; }
-.upload-page .upload-step legend { margin: 0 0 4px; padding: 0; color: var(--ink); font-size: 24px; font-weight: 780; letter-spacing: -.04em; }
+.upload-page .upload-step legend { margin: 0 0 4px; padding: 0; color: var(--ink); font-size: 24px; font-weight: 780; letter-spacing: -.022em; }
 .upload-page .upload-step legend:focus { outline: none; }
 .upload-page .upload-step-intro { margin: -8px 0 4px; color: var(--muted); font-size: 13px; line-height: 1.65; }
 .upload-required-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px; border: 1px solid var(--glass-border); border-radius: 22px; background: color-mix(in srgb, var(--surface) 60%, transparent); }
@@ -124,7 +124,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .upload-progress-copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .upload-progress-copy strong { color: var(--ink); font-size: 14px; font-weight: 750; }
 .upload-progress-copy span { overflow: hidden; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.upload-progress-percent { color: var(--ui-primary); font-size: 22px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.upload-progress-percent { color: var(--ui-primary); font-size: 22px; font-weight: 800; letter-spacing: -.018em; font-variant-numeric: tabular-nums; }
 .upload-progress[data-stage="complete"] .upload-progress-percent { color: var(--ui-success); }
 .upload-progress-bar { height: 12px; }
 .upload-progress-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
@@ -136,7 +136,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .upload-progress-steps li[data-state="done"] .upload-progress-step-dot { background: var(--ui-success); color: #fff; }
 .upload-success { display: grid; justify-items: center; gap: 12px; padding: clamp(10px, 3vw, 24px) 0; text-align: center; animation: ui-pop-in .3s var(--ui-ease); }
 .upload-success-icon { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 24px; background: var(--ui-success-soft); color: var(--ui-success); }
-.upload-success h2 { margin: 6px 0 0; color: var(--ink); font-size: 26px; font-weight: 800; letter-spacing: -.045em; }
+.upload-success h2 { margin: 6px 0 0; color: var(--ink); font-size: 26px; font-weight: 800; letter-spacing: -.025em; }
 .upload-success > p { max-width: 480px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
 .upload-success .upload-progress { width: min(520px, 100%); margin-top: 8px; text-align: left; }
 .upload-success-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
@@ -165,7 +165,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .submission-stat[data-tone="warning"] .submission-stat-icon { background: var(--ui-warning-soft); color: var(--ui-warning); }
 .submission-stat[data-tone="success"] .submission-stat-icon { background: var(--ui-success-soft); color: var(--ui-success); }
 .submission-stat > div { display: grid; gap: 1px; }
-.submission-stat strong { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+.submission-stat strong { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -.022em; line-height: 1.1; }
 .submission-stat span { color: var(--muted); font-size: 12px; font-weight: 600; }
 .submission-filters { margin: 24px 0 16px; }
 .submission-items { display: grid; gap: 12px; }
@@ -178,7 +178,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .submission-item-head { display: flex; align-items: center; gap: 14px; }
 .submission-item-icon { display: grid; flex: 0 0 auto; place-items: center; width: 46px; height: 46px; border-radius: 15px; background: linear-gradient(145deg, #a5afe0, #5360a8); color: #fff; }
 .submission-item-title { display: grid; flex: 1; gap: 3px; min-width: 0; }
-.submission-item-title h2 { overflow: hidden; margin: 0; color: var(--ink); font-size: 17px; font-weight: 780; letter-spacing: -.025em; text-overflow: ellipsis; white-space: nowrap; }
+.submission-item-title h2 { overflow: hidden; margin: 0; color: var(--ink); font-size: 17px; font-weight: 780; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
 .submission-item-title p { overflow: hidden; margin: 0; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .submission-timeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; margin: 0; list-style: none; }
 .submission-timeline li { position: relative; display: flex; align-items: center; gap: 8px; padding-right: 10px; color: var(--muted); font-size: 12px; font-weight: 650; }
@@ -235,7 +235,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .notification-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .notification-entry-kind { color: var(--ink); font-weight: 750; }
 .notification-unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-primary); box-shadow: 0 0 0 3px var(--ui-primary-soft); }
-.notification-entry h3 { margin: 2px 0 0; color: var(--ink); font-size: 14.5px; font-weight: 750; letter-spacing: -.015em; line-height: 1.4; }
+.notification-entry h3 { margin: 2px 0 0; color: var(--ink); font-size: 14.5px; font-weight: 750; letter-spacing: -.01em; line-height: 1.4; }
 .notification-entry[data-unread="true"] h3 { font-weight: 800; }
 .notification-entry p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .notification-entry-action { margin-top: 6px; font-size: 12.5px; }
@@ -258,7 +258,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .settings-nav a.is-danger:hover { background: var(--ui-danger-soft); color: var(--ui-danger); }
 .settings-sections { display: grid; gap: 16px; margin-top: 18px; }
 .settings-section { display: grid; grid-template-columns: minmax(180px, 260px) minmax(0, 1fr); gap: 28px; padding: clamp(18px, 2.6vw, 28px); border: 1px solid var(--glass-border); border-radius: 26px; background: var(--glass-bg); box-shadow: 0 14px 40px rgba(27, 33, 66, .05); scroll-margin-top: 180px; }
-.settings-section-intro h2 { margin: 0 0 6px; color: var(--ink); font-size: 17px; font-weight: 780; letter-spacing: -.025em; }
+.settings-section-intro h2 { margin: 0 0 6px; color: var(--ink); font-size: 17px; font-weight: 780; letter-spacing: -.015em; }
 .settings-section-intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
 .settings-section-body { display: grid; gap: 18px; min-width: 0; }
 .settings-section-danger { border-color: color-mix(in srgb, var(--ui-danger) 30%, var(--glass-border)); background: linear-gradient(120deg, color-mix(in srgb, var(--ui-danger) 5%, var(--surface)), var(--glass-bg) 60%); }

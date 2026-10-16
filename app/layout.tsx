@@ -7,6 +7,16 @@ import { AuthSessionProvider } from "@/app/ui/auth-session-provider";
 import { ServiceWorkerRegistration } from "@/app/ui/service-worker-registration";
 import { ToastViewport } from "@/app/ui/toast-viewport";
 import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
+import { ListenGateHost } from "@/app/player/listen-gate";
+// Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
+// Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
+import "@fontsource-variable/inter/opsz.css";
+import "@fontsource-variable/inter/opsz-italic.css";
+import "@fontsource-variable/noto-naskh-arabic/index.css";
+import "@fontsource-variable/noto-nastaliq-urdu/index.css";
+import "@fontsource-variable/noto-sans-bengali/index.css";
+import "@fontsource-variable/noto-sans-devanagari/index.css";
+import "@fontsource/amiri-quran/arabic-400.css";
 import "./globals.css";
 import "./redesign.css";
 import "./experience.css";
@@ -16,6 +26,9 @@ import "./styles/account.css";
 import "./styles/discovery.css";
 import "./styles/collections.css";
 import "./styles/admin.css";
+import "./styles/navigation.css";
+import "./styles/player.css";
+import "./styles/typography.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
@@ -88,6 +101,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div id="main-content">{children}</div>
           <SiteFooter />
           <DeferredPlayerShell />
+          <ListenGateHost />
         </AuthSessionProvider>
         <ToastViewport />
         <ConfirmDialogHost />

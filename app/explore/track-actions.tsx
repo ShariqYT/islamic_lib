@@ -12,6 +12,7 @@ import { showToast } from "@/app/ui/toast-viewport";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { AddToPlaylistDialog } from "@/app/explore/add-to-playlist-dialog";
 import { hasPermission } from "@/lib/auth/permissions";
+import { useListenGate } from "@/app/player/listen-gate";
 
 type TrackActionsProps = {
   track: PlayerTrack;
@@ -35,6 +36,7 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
   const setPlaying = usePlayerStore((state) => state.setPlaying);
   const addToQueue = usePlayerStore((state) => state.addToQueue);
   const addNext = usePlayerStore((state) => state.addNext);
+  const guardListening = useListenGate();
   const [playlistOpen, setPlaylistOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const active = hydrated && isCurrent;
@@ -43,7 +45,7 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
 
   function togglePlayback() {
     if (active) setPlaying(!playing);
-    else playTrack(track);
+    else guardListening(() => playTrack(track), { title: track.title });
   }
 
   function promptSignIn(message: string) {
@@ -117,10 +119,10 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
               {isPlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
               {isPlaying ? "Pause" : active ? "Resume" : "Play now"}
             </DropdownMenu.Item>
-            <DropdownMenu.Item className="ui-menu-item" onSelect={() => { addNext(track); showToast("Plays next", "success", { description: track.title }); }}>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => guardListening(() => { addNext(track); showToast("Plays next", "success", { description: track.title }); }, { title: track.title })}>
               <ListEnd size={16} aria-hidden="true" /> Play next
             </DropdownMenu.Item>
-            <DropdownMenu.Item className="ui-menu-item" onSelect={() => { addToQueue(track); showToast("Added to your queue", "success", { description: track.title }); }}>
+            <DropdownMenu.Item className="ui-menu-item" onSelect={() => guardListening(() => { addToQueue(track); showToast("Added to your queue", "success", { description: track.title }); }, { title: track.title })}>
               <ListPlus size={16} aria-hidden="true" /> Add to queue
             </DropdownMenu.Item>
             {libraryUnavailable ? null : (

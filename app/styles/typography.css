@@ -1,0 +1,78 @@
+/*
+ * Typography system — loaded last so these tokens win over the legacy stacks.
+ *
+ * Every family is self-hosted through Fontsource (see app/layout.tsx), so text renders the same on
+ * every device. Script fallback is per character: Latin, Cyrillic and Greek come from Inter; Arabic
+ * script falls through to Noto Naskh Arabic; Bengali and Devanagari to their Noto Sans families.
+ * The script fonts sit before the system fonts on purpose — system UI fonts such as Segoe UI also
+ * contain Arabic glyphs and would otherwise win.
+ */
+:root {
+  --font-latin: "Inter Variable", "Inter";
+  --font-arabic: "Noto Naskh Arabic Variable", "Noto Naskh Arabic";
+  --font-urdu: "Noto Nastaliq Urdu Variable", "Noto Nastaliq Urdu";
+  --font-bengali: "Noto Sans Bengali Variable", "Noto Sans Bengali";
+  --font-devanagari: "Noto Sans Devanagari Variable", "Noto Sans Devanagari";
+  --font-system: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --font-sans: var(--font-latin), var(--font-arabic), var(--font-bengali), var(--font-devanagari), var(--font-system), var(--font-emoji), sans-serif;
+  --font-serif: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-quran: "Amiri Quran", var(--font-arabic), serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Urdu is written in Nastaliq. Re-point the stacks for any subtree marked lang="ur"; Latin text inside
+   still renders in Inter because Inter comes first and has no Arabic-script glyphs. */
+:where(:lang(ur)) {
+  --font-sans: var(--font-latin), var(--font-urdu), var(--font-arabic), var(--font-system), var(--font-emoji), sans-serif;
+  --font-serif: var(--font-sans);
+  --font-display: var(--font-sans);
+  font-family: var(--font-sans);
+}
+:where(:lang(ar)) {
+  --font-sans: var(--font-latin), var(--font-arabic), var(--font-system), var(--font-emoji), sans-serif;
+  --font-serif: var(--font-sans);
+  --font-display: var(--font-sans);
+  font-family: var(--font-sans);
+}
+:where(:lang(bn)) { font-family: var(--font-latin), var(--font-bengali), var(--font-system), sans-serif; }
+:where(:lang(hi)) { font-family: var(--font-latin), var(--font-devanagari), var(--font-system), sans-serif; }
+
+html {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body, button, input, select, textarea { font-family: var(--font-sans); }
+code, kbd, samp, pre, .admin-mono { font-family: var(--font-mono); }
+
+/* Headings: optical sizing gives Inter its display cut at large sizes; balance short headlines. */
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+
+/* Durations, counters and timestamps keep a steady width while they tick. */
+time, .tabular-nums, .mini-progress span, .expanded-progress span, .lyric-time, .tc-duration,
+.queue-duration, .admin-kpi-value, .ui-stat-value { font-variant-numeric: tabular-nums; }
+
+/* Right-to-left and script-aware text blocks. */
+[dir="rtl"], .rtl-text { text-align: right; }
+.script-text:lang(ar), .lyric-text:lang(ar) { font-size: 1.12em; line-height: 1.9; }
+.script-text:lang(ur), .lyric-text:lang(ur) { font-size: 1.08em; line-height: 2.25; }
+.lyric-text:lang(ar), .lyric-text:lang(ur) { letter-spacing: 0; word-spacing: .04em; }
+
+/* Qur'anic text: Amiri Quran is drawn for the Uthmani script and its pause marks. */
+.quran-text {
+  font-family: var(--font-quran);
+  font-feature-settings: "calt", "liga", "kern";
+  letter-spacing: 0;
+  word-spacing: .06em;
+  line-height: 2.3;
+  direction: rtl;
+  text-align: right;
+}

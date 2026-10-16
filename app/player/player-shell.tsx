@@ -14,6 +14,7 @@ import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { SelectField } from "@/app/ui/select";
 import { hasPermission } from "@/lib/auth/permissions";
+import { requestListenAccess } from "@/app/player/listen-gate";
 
 export function PlayerShell() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -57,6 +58,19 @@ export function PlayerShell() {
   // skipping the requests for everyone else avoids guaranteed 401/403 responses.
   const sessionRole = authSession?.user?.role;
   const canSyncLibrary = sessionStatus === "authenticated" && Boolean(sessionRole && hasPermission(sessionRole, "library:manage-own"));
+  const signedOut = sessionStatus === "unauthenticated";
+  const resetPlayer = usePlayerStore((state) => state.resetPlayer);
+
+  // Listening requires an account: when the session ends, stop audio and forget this device's queue.
+  useEffect(() => {
+    if (!signedOut) return;
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+    }
+    if (usePlayerStore.getState().queue.length || usePlayerStore.getState().syncedUserId) resetPlayer();
+  }, [signedOut, resetPlayer]);
 
   const [mediaSource, setMediaSource] = useState<{ trackId: string; url: string } | null>(null);
   const [historySessionId, setHistorySessionId] = useState<string | null>(null);
@@ -225,6 +239,7 @@ export function PlayerShell() {
     }
     const response = await fetch(`/api/catalog/tracks/${encodeURIComponent(slug)}/media`, { cache: "no-store" });
     const result: { audioUrl?: string; error?: string } = await response.json();
+    if (response.status === 401) requestListenAccess();
     if (!response.ok || !result.audioUrl) throw new Error(result.error ?? "Audio is temporarily unavailable.");
     setMediaSource({ trackId, url: result.audioUrl });
     return result.audioUrl;
@@ -257,6 +272,7 @@ export function PlayerShell() {
         }
         const response = await fetch(`/api/catalog/tracks/${encodeURIComponent(currentSlug)}/media`, { cache: "no-store" });
         const result: { audioUrl?: string; error?: string } = await response.json();
+        if (response.status === 401 && !cancelled && usePlayerStore.getState().playing) requestListenAccess();
         if (!response.ok || !result.audioUrl) throw new Error(result.error ?? "Audio is temporarily unavailable.");
         if (cancelled) return;
         setMediaSource({ trackId: currentId, url: result.audioUrl });
@@ -524,7 +540,7 @@ export function PlayerShell() {
     if (nextState.currentIndex === previousIndex && !nextState.playing) setError("Queue finished.");
   }
 
-  if (!current) return null;
+  if (!current || signedOut) return null;
 
   const lyricsPanel = lyricsOpen && currentSlug && <PlayerLyricsPanel key={currentSlug} slug={currentSlug} positionSeconds={lyricsPosition} onSeek={(seconds) => {
         setLyricsClock({ trackId: currentId, position: seconds });
