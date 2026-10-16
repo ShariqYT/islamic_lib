@@ -23,7 +23,7 @@ describe("performance tiers", () => {
   it("honours an explicit choice from Settings", () => {
     expect(resolvePerformanceTier("full", { userAgent: iphone })).toBe("full");
     expect(resolvePerformanceTier("lite", { userAgent: "Android", deviceMemory: 8, hardwareConcurrency: 8 })).toBe("lite");
-    expect(resolvePerformanceTier(null, { userAgent: iphone })).toBe("lite");
+    expect(resolvePerformanceTier(null, { userAgent: iphone })).toBe("full");
   });
 
   it("ships a self-contained head script that sets the tier before first paint", () => {
@@ -36,6 +36,6 @@ describe("performance tiers", () => {
       () => ({ matches: false }),
       { pathname: "/quran" },
     );
-    expect(attributes).toEqual({ perf: "lite", motion: "lite" });
+    expect(attributes).toEqual({ perf: "full", motion: "ok" });
   });
 });

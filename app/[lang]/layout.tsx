@@ -11,6 +11,7 @@ import { ConfirmDialogHost } from "@/app/ui/confirm-dialog";
 import { ListenGateHost } from "@/app/player/listen-gate";
 import { ReminderScheduler } from "@/app/[lang]/reminders/reminder-scheduler";
 import { MotionEngine } from "@/app/ui/motion/motion-engine";
+import { PerformanceChooser } from "@/app/ui/performance-chooser";
 import { notFound } from "next/navigation";
 import { I18nProvider } from "@/app/ui/i18n";
 import { isLocale, localeDetails, locales } from "@/lib/i18n/locales";
@@ -123,6 +124,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           <ListenGateHost />
           <ReminderScheduler />
           <MotionEngine />
+          <PerformanceChooser />
         </AuthSessionProvider>
         <ToastViewport />
         <ConfirmDialogHost />

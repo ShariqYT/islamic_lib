@@ -54,3 +54,18 @@ html[data-perf="lite"] :is(.discovery-companion, .discovery-companion-art) { tra
 /* The now-playing sheet simply appears (see reducedMotion() in app/player/now-playing.tsx) — give it a cheap fade. */
 html[data-perf="lite"] .np-sheet { animation: perf-fade-in .16s ease-out; }
 @keyframes perf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Performance chooser (new visitors) */
+.performance-chooser-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(10, 12, 24, .55); backdrop-filter: blur(6px); }
+.performance-chooser-card { position: relative; width: min(460px, 100%); padding: 24px; border: 1px solid var(--glass-border, rgba(255,255,255,.18)); border-radius: 24px; background: var(--surface, #fff); color: var(--ink, #111); box-shadow: 0 30px 80px -40px rgba(0,0,0,.5); }
+.performance-chooser-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted, #666); cursor: pointer; }
+.performance-chooser-card h2 { margin: 0 0 8px; font-size: 20px; }
+.performance-chooser-card p { margin: 0 0 16px; color: var(--muted, #666); font-size: 14px; line-height: 1.5; }
+.performance-chooser-options { display: grid; gap: 10px; }
+.performance-chooser-option { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 16px; background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.performance-chooser-option:hover { border-color: var(--ui-primary, #4f567b); background: rgba(79,86,123,.06); }
+.performance-chooser-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(79,86,123,.1); }
+.performance-chooser-copy { display: grid; gap: 2px; }
+.performance-chooser-copy strong { font-size: 14px; }
+.performance-chooser-copy small { color: var(--muted, #666); font-size: 12px; }
+.performance-chooser-hint { margin-top: 12px; font-size: 12px; }
