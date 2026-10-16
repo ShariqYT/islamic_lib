@@ -11,6 +11,7 @@ import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { UpNext } from "@/app/player/up-next";
 import { formatTime, hueFor, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
+import { lockBackground } from "@/lib/ui/inert-background";
 import { CastButton, LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { languageTag } from "@/lib/i18n/language";
 import { dismissToasts } from "@/app/ui/toast-viewport";
@@ -151,8 +152,10 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     const background = Array.from(document.querySelectorAll<HTMLElement>("body > .site-header, #main-content, body > .site-footer, body > .np-mini"));
-    const inertBefore = background.map((node) => node.inert);
-    background.forEach((node) => { node.inert = true; });
+    // Claim only what is interactive right now: the mini bar's `inert` belongs to React (its `hidden`
+    // prop), which applies it in this same commit. Writing a value read back from it would leave the
+    // bar inert for good after collapsing — see lib/ui/inert-background.ts.
+    const releaseBackground = lockBackground(background);
     document.body.style.overflow = "hidden";
     dismissToasts();
     sheet.querySelector<HTMLButtonElement>(".np-close")?.focus({ preventScroll: true });
@@ -172,7 +175,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed }: {
     return () => {
       sheet.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
-      background.forEach((node, index) => { node.inert = inertBefore[index]; });
+      releaseBackground();
       previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
