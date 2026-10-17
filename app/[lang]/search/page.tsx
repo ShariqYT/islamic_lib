@@ -16,23 +16,24 @@ import { SearchLanding } from "@/app/[lang]/search/search-landing";
 import { Pagination } from "@/app/ui/pagination";
 import { SelectField } from "@/app/ui/select";
 import { instrumentationDetails, instrumentationValues, moodDetails, moodValues } from "@/lib/catalog/sound";
+import { recordingTypeDetails, recordingTypeValues } from "@/lib/catalog/recording-type";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
   title: "Search",
-  description: "Search published nasheeds by title, artist, album, lyrics, language, and release date, with Arabic spelling normalization and close-match fallback.",
+  description: "Search published devotional recordings, including naats, by title, artist, album, lyrics, language, and release date.",
   alternates: { canonical: "/search" },
 };
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-const filterKeys = ["lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo"] as const;
+const filterKeys = ["lyrics", "artist", "album", "recordingType", "language", "instrumentation", "mood", "releaseFrom", "releaseTo"] as const;
 
 async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
   const rawParams = await searchParams;
   const t = await getDictionary();
   const x = t.search;
   const filterLabels: Record<(typeof filterKeys)[number], string> = {
-    lyrics: x.lyrics, artist: x.artist, album: x.album, language: x.language, instrumentation: x.sound, mood: x.mood, releaseFrom: x.releasedFrom, releaseTo: x.releasedThrough,
+    lyrics: x.lyrics, artist: x.artist, album: x.album, recordingType: x.recordingType, language: x.language, instrumentation: x.sound, mood: x.mood, releaseFrom: x.releasedFrom, releaseTo: x.releasedThrough,
   };
   const parsed = catalogSearchSchema.safeParse(rawParams);
   if (!parsed.success) {
@@ -85,6 +86,10 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
             <div className="ui-field">
               <label className="ui-label" htmlFor="search-album">{x.album}</label>
               <input id="search-album" className="ui-input" type="search" name="album" maxLength={120} defaultValue={query.album ?? ""} placeholder={x.anyAlbum} />
+            </div>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="search-recording-type">{x.recordingType}</label>
+              <SelectField id="search-recording-type" name="recordingType" defaultValue={query.recordingType ?? ""} options={[{ value: "", label: x.allTypes }, ...recordingTypeValues.map((type) => ({ value: type, label: type === "NAAT" ? x.naat : x.nasheed }))]} />
             </div>
             <div className="ui-field">
               <label className="ui-label" htmlFor="search-language">{x.language}</label>
@@ -145,6 +150,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
 }
 
 function filterValueLabel(t: Dictionary, key: (typeof filterKeys)[number], value: string | undefined) {
+  if (key === "recordingType" && value && value in recordingTypeDetails) return value === "NAAT" ? t.search.naat : t.search.nasheed;
   if (key === "instrumentation" && value && value in instrumentationDetails) return instrumentationLabel(t, value as keyof typeof instrumentationDetails);
   if (key === "mood" && value && value in moodDetails) return t.stations.moods[value as keyof typeof moodDetails].title;
   return value;
@@ -153,14 +159,14 @@ function filterValueLabel(t: Dictionary, key: (typeof filterKeys)[number], value
 /** Query parameters that describe the current search (everything except the page). */
 function searchParamsFor(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">) {
   const params: Record<string, string | undefined> = {};
-  for (const key of ["q", "lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) params[key] = query[key];
+  for (const key of ["q", "lyrics", "artist", "album", "recordingType", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) params[key] = query[key];
   if (query.limit !== 24) params.limit = String(query.limit);
   return params;
 }
 
 function searchPageHref(query: Partial<CatalogSearch> & Pick<CatalogSearch, "limit">, page: number) {
   const params = new URLSearchParams();
-  for (const key of ["q", "lyrics", "artist", "album", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) {
+  for (const key of ["q", "lyrics", "artist", "album", "recordingType", "language", "instrumentation", "mood", "releaseFrom", "releaseTo", "sort"] as const) {
     const value = query[key];
     if (value !== undefined) params.set(key, value);
   }

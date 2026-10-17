@@ -23,6 +23,12 @@ describe("submission upload validation", () => {
     expect(submissionUploadSchema.safeParse(validSubmission).success).toBe(true);
   });
 
+  it("defaults the recording type to nasheed and accepts naats without restricting sound metadata", () => {
+    expect(submissionUploadSchema.parse(validSubmission).recordingType).toBe("NASHEED");
+    const naat = submissionUploadSchema.parse({ ...validSubmission, recordingType: "NAAT", instrumentation: "INSTRUMENTS" });
+    expect(naat).toMatchObject({ recordingType: "NAAT", instrumentation: "INSTRUMENTS" });
+  });
+
   it("keeps offline-download permission opt-in", () => {
     expect(submissionUploadSchema.parse(validSubmission).offlinePermissionDeclaration).toBe(false);
     expect(submissionUploadSchema.parse({ ...validSubmission, offlinePermissionDeclaration: true }).offlinePermissionDeclaration).toBe(true);

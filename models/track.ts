@@ -1,6 +1,7 @@
 import { model, models, Schema, type Model, type Types } from "mongoose";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { instrumentationValues, moodValues, type Instrumentation, type Mood } from "@/lib/catalog/sound";
+import { recordingTypeValues, type RecordingType } from "@/lib/catalog/recording-type";
 
 export type TrackStatus = "DRAFT" | "PUBLISHED" | "HIDDEN" | "TAKEN_DOWN";
 
@@ -24,6 +25,8 @@ export interface TrackRecord {
   offlineAllowed: boolean;
   /** The uploader allows listeners to download the audio file to their device. */
   downloadAllowed: boolean;
+  /** Legacy records without a value are treated as nasheeds. */
+  recordingType?: RecordingType;
   instrumentation?: Instrumentation | null;
   moods: Mood[];
 }
@@ -48,6 +51,7 @@ const trackSchema = new Schema<TrackRecord>(
     rightsDeclaration: { type: Boolean, required: true, validate: (value: boolean) => value === true },
     offlineAllowed: { type: Boolean, default: false, required: true },
     downloadAllowed: { type: Boolean, default: false },
+    recordingType: { type: String, enum: recordingTypeValues, default: "NASHEED" },
     instrumentation: { type: String, enum: [...instrumentationValues, null], default: null },
     moods: { type: [{ type: String, enum: moodValues }], default: [] },
   },
@@ -60,6 +64,7 @@ trackSchema.index({ primaryArtist: 1, status: 1, releaseDate: -1 });
 trackSchema.index({ album: 1, status: 1 });
 trackSchema.index({ moods: 1, status: 1, releaseDate: -1 });
 trackSchema.index({ instrumentation: 1, status: 1 });
+trackSchema.index({ recordingType: 1, status: 1 });
 
 export const TrackModel: Model<TrackRecord> = models.Track as Model<TrackRecord> ??
   model<TrackRecord>("Track", trackSchema);

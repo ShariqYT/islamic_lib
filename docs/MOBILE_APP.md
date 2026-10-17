@@ -23,15 +23,15 @@ so updates ship instantly with the website.
    - with **[PWABuilder](https://www.pwabuilder.com)** — enter the site URL → *Package for stores* → *Android*; or
    - with **Bubblewrap**: `npx @bubblewrap/cli init --manifest https://YOUR-DOMAIN/manifest.webmanifest`, then
      `npx @bubblewrap/cli build`.
-3. Note the package name (for example `app.nasheedlibrary.twa`) and the SHA-256 fingerprint of your signing key
+3. Note the package name (for example `app.islamiclib.twa`) and the SHA-256 fingerprint of your signing key
    (`keytool -list -v -keystore android.keystore`, or Play Console → *App integrity* when Play signs the app).
 4. Set these environment variables and redeploy, so `/.well-known/assetlinks.json` vouches for the app (this
    removes the browser address bar inside the app):
 
    ```
-   ANDROID_TWA_PACKAGE_NAME=app.nasheedlibrary.twa
+   ANDROID_TWA_PACKAGE_NAME=app.islamiclib.twa
    ANDROID_TWA_SHA256_FINGERPRINTS=AB:CD:...:EF   # comma-separate several keys
-   NEXT_PUBLIC_PLAY_STORE_URL=https://play.google.com/store/apps/details?id=app.nasheedlibrary.twa
+   NEXT_PUBLIC_PLAY_STORE_URL=https://play.google.com/store/apps/details?id=app.islamiclib.twa
    ```
 
 5. Upload the generated `.aab` to the Play Console.

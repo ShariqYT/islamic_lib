@@ -7,14 +7,17 @@ import { languageTag } from "@/lib/i18n/language";
 import { FileDropzone } from "@/app/ui/file-dropzone";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useI18n } from "@/app/ui/i18n";
 import * as Accordion from "@radix-ui/react-accordion";
-import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, Info, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
 import { estimateLyricTimeline } from "@/lib/lyrics/auto-timing";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
 import { UploadProgress, formatBytes, type UploadStage } from "@/app/[lang]/upload/upload-progress";
 import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import { RecordingTypeSelect } from "@/app/ui/recording-type-select";
+import { recordingTypeDetails, type RecordingType } from "@/lib/catalog/recording-type";
 import { instrumentationDetails, isInstrumentation, moodDetails, type Mood } from "@/lib/catalog/sound";
 
 type UploadLinks = { uploadUrl: string; artworkUploadUrl?: string };
@@ -24,6 +27,7 @@ const translationLanguages = ["English", "Hindi", "Urdu", "Bengali", "Other"];
 const stepTitles = ["The details", "Audio & artwork", "Review & submit"];
 
 export function UploadForm() {
+  const { t } = useI18n();
   const formRef = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState(1);
   const [summary, setSummary] = useState({ title: "", artist: "", language: "" });
@@ -43,6 +47,7 @@ export function UploadForm() {
   const [lyricsText, setLyricsText] = useState("");
   const [translation, setTranslation] = useState("");
   const [translationLanguage, setTranslationLanguage] = useState("English");
+  const [recordingType, setRecordingType] = useState<RecordingType>("NASHEED");
   const [instrumentation, setInstrumentation] = useState("");
   const [moods, setMoods] = useState<Mood[]>([]);
   const [openSections, setOpenSections] = useState<string[]>([]);
@@ -145,9 +150,11 @@ export function UploadForm() {
     const result: { error?: string } = await completion.json();
     if (!completion.ok) throw new Error(result.error ?? "The audio could not be verified.");
     setUploadStage("complete");
-    setMessage("Your nasheed is safely stored and waiting for review.");
+    const submittedKind = recordingTypeDetails[recordingType].label.toLowerCase();
+    const submittedMessage = `Your ${submittedKind} is safely stored and waiting for review.`;
+    setMessage(submittedMessage);
     setCompleted(true);
-    showToast("Submitted for review", "success", { description: "Your nasheed is safely stored and waiting for review." });
+    showToast("Submitted for review", "success", { description: submittedMessage });
   }
 
   async function start(event: FormEvent<HTMLFormElement>) {
@@ -192,6 +199,7 @@ export function UploadForm() {
           lyrics: serializeLyricsWithLineTimes(lyricsText, manualLineTimes) || undefined,
           translation: translation.trim() || undefined,
           translationLanguage: translationLanguage || undefined,
+          recordingType,
           instrumentation: instrumentation || undefined,
           moods,
           rightsDeclaration: form.get("rightsDeclaration") === "on",
@@ -247,6 +255,7 @@ export function UploadForm() {
     setUploadStage("idle");
     setUploadProgress(0);
     setSummary({ title: "", artist: "", language: "" });
+    setRecordingType("NASHEED");
     setStep(1);
     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("#upload-title")?.focus());
   }
@@ -304,7 +313,7 @@ export function UploadForm() {
         <UploadProgress stage="complete" progress={100} uploadedBytes={totalBytes} totalBytes={totalBytes} startedAt={null} now={0} />
         <div className="upload-success-actions">
           <Link className="ui-btn" href="/my-submissions">View my submissions <ArrowRight size={16} aria-hidden="true" /></Link>
-          <button className="ui-btn ui-btn-secondary" type="button" onClick={startAnother}><UploadCloud size={16} aria-hidden="true" /> Submit another nasheed</button>
+          <button className="ui-btn ui-btn-secondary" type="button" onClick={startAnother}><UploadCloud size={16} aria-hidden="true" /> Submit another recording</button>
         </div>
       </div>
     );
@@ -329,8 +338,13 @@ export function UploadForm() {
         <legend tabIndex={-1}>Start with the story.</legend>
         <p className="upload-step-intro">Tell listeners what they’re hearing. Only the title, artist, and language are required — everything else is optional.</p>
         <div className="upload-required-grid">
+          <div className="ui-field">
+            <span className="ui-label" id="upload-recording-type-label">{t.search.recordingType} <small>Required</small></span>
+            <RecordingTypeSelect id="upload-recording-type" labelledBy="upload-recording-type-label" value={recordingType} onChange={setRecordingType} disabled={locked} />
+            {recordingType === "NAAT" ? <div className="ui-alert naat-policy-note" data-tone="warning" role="note"><Info size={16} aria-hidden="true" /><div><strong>{t.explore.naatGuideline}</strong><p>{t.explore.naatPolicy} {t.explore.naatPolicyUpload}</p></div></div> : null}
+          </div>
           <div className="ui-field upload-field-wide">
-            <label className="ui-label" htmlFor="upload-title">Nasheed title <small>Required</small></label>
+            <label className="ui-label" htmlFor="upload-title">Recording title <small>Required</small></label>
             <input id="upload-title" className="ui-input" name="title" required maxLength={180} disabled={locked} placeholder="For example, Tala’al Badru Alayna" />
           </div>
           <div className="ui-field">
@@ -464,6 +478,7 @@ export function UploadForm() {
         <legend tabIndex={-1}>One last look.</legend>
         <p className="upload-step-intro">Make sure the details are right and confirm your permission to share.</p>
         <dl className="upload-review-summary">
+          <div><dt>{t.search.recordingType}</dt><dd>{recordingType === "NAAT" ? t.search.naat : t.search.nasheed}</dd></div>
           <div><dt>Recording</dt><dd>{summary.title || "Untitled recording"}</dd></div>
           <div><dt>Artist</dt><dd>{summary.artist || "—"}</dd></div>
           <div><dt>Album</dt><dd>{albumTitle.trim() || "Single release"}</dd></div>

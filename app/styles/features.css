@@ -5,7 +5,7 @@
 /* ---------- Mood picker (uploads and admin editors) ---------- */
 .mood-picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .mood-picker-chip {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px 0 8px;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding-block: 0; padding-inline: 8px 14px;
   border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); color: var(--ink);
   font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
   transition: border-color .2s ease, background-color .2s ease, transform .2s var(--ui-ease, ease);
@@ -40,8 +40,8 @@ html[data-theme="dark"] .sound-tag[data-sound="VOCALS_ONLY"] { color: #9fe0c3; }
 
 /* ---------- Explore: sound filter row ---------- */
 .explore-sound-filter { margin-top: 10px; }
-.explore-filter-label { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
-.explore-filter-pills a svg { margin-right: 4px; vertical-align: -2px; }
+.explore-filter-label { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.explore-filter-pills a svg { margin-inline-end: 4px; vertical-align: -2px; }
 
 /* ---------- Station artwork ---------- */
 .station-art {
@@ -73,7 +73,7 @@ html[data-theme="dark"] .sound-tag[data-sound="VOCALS_ONLY"] { color: #9fe0c3; }
 .station-card-copy strong { font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
 .station-card-copy small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 .station-card-count { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ink); font-size: 12.5px; font-weight: 750; }
-.station-card-play { position: absolute; top: 22px; right: 22px; }
+.station-card-play { position: absolute; top: 22px; inset-inline-end: 22px; }
 .station-card-play .station-play { box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .55); }
 .station-grid-occasions .station-card { grid-template-columns: 1fr; }
 .station-grid-occasions .station-card-link { grid-template-columns: 132px minmax(0, 1fr); align-items: center; }
@@ -258,7 +258,7 @@ html[data-theme="dark"] .station-hero-kicker { color: color-mix(in srgb, var(--m
 /* ==========================================================================
    Qur'an: word by word, tafsir, memorisation, khatam planner
    ========================================================================== */
-.quran-toggle svg { margin-right: 4px; vertical-align: -2px; }
+.quran-toggle svg { margin-inline-end: 4px; vertical-align: -2px; }
 .quran-toggle-accent[aria-pressed="true"] { border-color: color-mix(in srgb, var(--quran-gold) 55%, transparent); background: var(--quran-gold-soft); color: color-mix(in srgb, var(--quran-gold) 80%, var(--ink)); }
 
 /* Word by word */
@@ -525,7 +525,8 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
 /* ==========================================================================
    Interface language: switcher and right-to-left layout (Urdu, Arabic)
    ========================================================================== */
-.language-toggle { display: inline-grid; place-items: center; cursor: pointer; }
+.language-toggle { position: relative; display: inline-grid; place-items: center; cursor: pointer; }
+.language-draft-indicator { position: absolute; top: -4px; right: -4px; display: grid; min-width: 16px; height: 16px; padding: 0 2px; place-items: center; border: 1px solid var(--surface); border-radius: 999px; background: var(--ui-primary); color: var(--ui-primary-ink); font-size: 8px; font-weight: 900; line-height: 1; }
 html .site-header .header-actions .language-toggle {
   width: 40px; height: 40px; min-width: 40px; min-height: 40px;
   padding: 0; border-radius: 14px; border: 1px solid var(--glass-border);
@@ -534,7 +535,15 @@ html .site-header .header-actions .language-toggle {
 html .site-header .header-actions .language-toggle:hover { background: color-mix(in srgb, var(--forest) 16%, var(--surface)); border-color: var(--forest); }
 html .site-header .header-actions .language-toggle:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
 .language-menu-name { font-weight: 700; }
-.language-menu-english { margin-inline-start: auto; color: var(--muted); font-size: 11.5px; }
+.language-menu-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.language-menu-english { margin-inline-start: 0; color: var(--muted); font-size: 11px; }
+.language-menu-review { color: var(--ui-primary); font-size: 10px; font-weight: 700; }
+.language-menu .ui-menu-item { min-height: 52px; }
+.language-review-notice { margin: 8px 2px 0; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--line)); border-radius: 10px; background: var(--ui-primary-soft); color: var(--ink); font-size: 11px; line-height: 1.5; }
+.language-review-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 8px 14px; border-block-end: 1px solid color-mix(in srgb, var(--ui-warning) 24%, var(--glass-border)); background: color-mix(in srgb, var(--ui-warning-soft) 55%, var(--surface)); color: var(--ink); font-size: 11px; line-height: 1.45; text-align: center; }
+.language-review-banner strong { color: var(--ui-warning); font-weight: 800; }
+.language-review-banner span { color: var(--muted); }
+@media (max-width: 560px) { .language-review-banner { gap: 2px 6px; padding-block: 7px; font-size: 10.5px; } }
 .language-inline { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); }
 .language-inline button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .language-inline button[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-primary-ink); }
@@ -552,7 +561,6 @@ html[dir="rtl"] .discovery-intro h1, html[dir="rtl"] .subpage-heading h1, html[d
 html[dir="rtl"] .reminders-hero h1, html[dir="rtl"] .station-hero-copy h1, html[dir="rtl"] .route-state h1, html[dir="rtl"] .auth-aside h1 { letter-spacing: 0; line-height: 1.25; }
 html[dir="rtl"] .discovery-statement p { letter-spacing: 0; line-height: 1.5; }
 html[dir="rtl"] .verse-card-translation { padding: 0 18px 0 0; border-right: 3px solid var(--quran-gold); border-left: 0; }
-html[dir="rtl"] .station-card-play { right: auto; left: 22px; }
 html[dir="rtl"] .lyric-share { right: auto; left: 10px; }
 html[dir="rtl"] .synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 16px; padding-left: 52px; }
 html[dir="rtl"] .support-dialog-close { right: auto; left: 16px; }

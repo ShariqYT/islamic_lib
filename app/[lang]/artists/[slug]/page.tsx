@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: artist.name,
     alternates: { canonical: `/artists/${encodeURIComponent(artist.slug)}` },
-    description: artist.biography?.slice(0, 160) || `Explore published nasheeds by ${artist.name}.`,
+    description: artist.biography?.slice(0, 160) || `Explore published devotional recordings by ${artist.name}.`,
     openGraph: {
       type: "website",
       siteName: "IslamicLib",

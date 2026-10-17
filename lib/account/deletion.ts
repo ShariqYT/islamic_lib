@@ -53,7 +53,7 @@ export async function deleteOwnAccount(input: { userId: string; currentPassword:
         status: "ACTIVE",
         sessionVersion: user.sessionVersion,
         passwordHash: user.passwordHash,
-      }).select("role sessionVersion +passwordHash").session(session).lean();
+      }).select("role sessionVersion +passwordHash +avatarObjectKey").session(session).lean();
       if (!current) throw new AccountDeletionError(409, "Account security details changed. Sign in again and retry.");
       if (current.role === "SUPER_ADMIN") {
         const otherSuperAdmins = await UserModel.countDocuments({ _id: { $ne: userId }, role: "SUPER_ADMIN", status: "ACTIVE" }).session(session);
@@ -77,6 +77,7 @@ export async function deleteOwnAccount(input: { userId: string; currentPassword:
         ...submissions.flatMap((submission) => [submission.uploadObjectKey, submission.audioObjectKey, submission.uploadArtworkObjectKey, submission.artworkObjectKey]),
         ...playlists.map((playlist) => playlist.artworkObjectKey),
         ...reports.map((report) => report.pendingEvidenceObjectKey),
+        current.avatarObjectKey,
       ].filter((key): key is string => Boolean(key));
 
       await PlaylistModel.deleteMany({ owner: userId }, { session });
@@ -119,6 +120,7 @@ export async function deleteOwnAccount(input: { userId: string; currentPassword:
         },
         $inc: { sessionVersion: 1 },
         $unset: {
+          avatarObjectKey: 1,
           passwordHash: 1,
           oauthAccounts: 1,
           verificationTokenHash: 1,

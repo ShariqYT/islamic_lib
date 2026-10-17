@@ -19,6 +19,7 @@ describe("TrackModel", () => {
   it("defaults new catalog records to unpublished draft state", async () => {
     const track = new TrackModel({ ...validTrack(), status: undefined });
     expect(track.status).toBe("DRAFT");
+    expect(track.recordingType).toBe("NASHEED");
     await expect(track.validate()).resolves.toBeUndefined();
   });
 

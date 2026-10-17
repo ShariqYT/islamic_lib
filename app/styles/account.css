@@ -40,7 +40,11 @@
 /* ---------- Single-card account pages (forgot / reset / verify) ---------- */
 .auth-page.auth-page-single:not(.upload-layout) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: center; align-content: start; min-height: 0; padding-block: clamp(48px, 8vw, 96px) 120px; }
 .auth-page.auth-page-single:not(.upload-layout) > .auth-card { width: min(100%, 480px); max-width: 480px; }
-.auth-single-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 18px; border-radius: 17px; background: var(--ui-primary-soft); color: var(--ui-primary); }
+.auth-single-icon { display: grid; flex: 0 0 auto; place-items: center; width: 52px; height: 52px; margin-bottom: 18px; border-radius: 17px; background: var(--ui-primary-soft); color: var(--ui-primary); }
+.auth-page-single .auth-card > .auth-single-icon { margin-inline: auto; }
+.auth-page-single .auth-card > .section-kicker { justify-content: center; }
+.auth-page-single .auth-card > :is(h1, h2) { text-align: center; }
+.auth-page-single .auth-card > .auth-description { text-align: center; }
 .auth-single-footer { display: flex; justify-content: center; margin-top: 20px; }
 .auth-single-footer a { display: inline-flex; align-items: center; gap: 7px; color: var(--ui-primary); font-size: 12.5px; font-weight: 700; text-decoration: none; }
 .auth-single-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -265,6 +269,14 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .settings-section-danger .settings-section-intro h2 { color: var(--ui-danger); }
 .settings-section-danger .ui-alert p + p { margin-top: 6px; }
 .settings-form { display: grid; gap: 14px; }
+.profile-avatar-editor { display: flex; align-items: center; gap: 18px; padding: 16px; border: 1px solid var(--glass-border); border-radius: 18px; background: color-mix(in srgb, var(--surface) 72%, transparent); }
+.profile-avatar-editor > .ui-avatar-xl { width: 80px; height: 80px; }
+.profile-avatar-tools { display: grid; justify-items: start; gap: 7px; min-width: 0; }
+.profile-avatar-title { color: var(--ink); font-size: 13px; font-weight: 750; }
+.profile-avatar-tools > p:not(.form-message) { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.55; }
+.profile-avatar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.profile-avatar-actions .ui-btn { min-height: 36px; }
+.profile-avatar-tools .form-message { margin-top: 2px; }
 .settings-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .settings-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .settings-section .account-deletion-form { max-width: none; margin-top: 0; }
@@ -299,6 +311,8 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
   .settings-nav { position: static; }
   .settings-hero { gap: 16px; }
   .settings-hero .ui-avatar-xl { width: 64px; height: 64px; font-size: 22px; }
+  .profile-avatar-editor { align-items: flex-start; padding: 13px; }
+  .profile-avatar-editor > .ui-avatar-xl { width: 64px; height: 64px; font-size: 22px; }
 }
 
 /* The entire account menu must remain reachable above mobile browser chrome/keyboards. */

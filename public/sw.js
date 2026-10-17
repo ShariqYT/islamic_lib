@@ -1,4 +1,4 @@
-const shellCache = "nasheed-library-shell-v1";
+const shellCache = "islamiclib-shell-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -11,7 +11,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("nasheed-library-shell-") && key !== shellCache).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => (key.startsWith("islamiclib-shell-") && key !== shellCache) || key.startsWith("nasheed-library-shell-")).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });

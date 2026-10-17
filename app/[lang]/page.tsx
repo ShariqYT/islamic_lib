@@ -10,14 +10,15 @@ import { Suspense } from "react";
 import { io } from "next/cache";
 import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search, Sparkles } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
+import { CollectionCard } from "@/app/ui/collection-card";
 import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublishedTracks, listTrendingTracks } from "@/lib/catalog/service";
 import type { PlayerTrack } from "@/lib/player/types";
 
 export const metadata = {
-  title: "Discover nasheeds and listen with care",
-  description: "Find a sound for this moment. Discover reviewed nasheeds, meet their artists, and listen to meaningful recordings.",
+  title: "Discover devotional recordings and listen with care",
+  description: "Find a sound for this moment. Discover reviewed devotional recordings, meet their artists, and listen to meaningful words.",
   alternates: { canonical: "/" },
 };
 
@@ -37,6 +38,16 @@ export async function HomeDiscovery() {
   const primaryGrid = collection.slice(0, 8);
   const shownIds = new Set(primaryGrid.map((track) => track.id));
   const recentAdditions = tracks.filter((track) => !shownIds.has(track.id)).slice(0, 4);
+  const artistCounts = new Map<string, { slug: string; name: string; count: number }>();
+  for (const track of [...primaryGrid, ...recentAdditions]) {
+    const slug = track.primaryArtist.slug?.trim();
+    if (!slug) continue;
+    const artist = artistCounts.get(slug);
+    artistCounts.set(slug, artist
+      ? { ...artist, count: artist.count + 1 }
+      : { slug, name: track.primaryArtist.name, count: 1 });
+  }
+  const homeArtists = [...artistCounts.values()].slice(0, 4);
   const anyUnavailable = [publishedResult, trendingResult].some((result) =>
     result.status === "rejected" && !(result.reason instanceof DatabaseConfigurationError),
   );
@@ -59,7 +70,7 @@ export async function HomeDiscovery() {
         <div className="discovery-art" aria-label={h.artLabel} data-motion="parallax" data-speed="0.06">
           <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
           <span className="floating-tag"><Sparkles size={14} /> {h.floatingTag}</span>
-          <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>NASHEED<br />LIBRARY</span><i /></div></div>
+          <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>ISLAMIC<br />LIB</span><i /></div></div>
           {feature ? (
             <div className="glass-listening-card">
               <div className="listening-card-top"><span className="live-dot" /> {h.spotlightKicker} · {feature.language.toUpperCase()} <Headphones size={16} /></div>
@@ -84,21 +95,44 @@ export async function HomeDiscovery() {
 
       <nav className="discovery-browse" aria-label={h.browseLabel}>
         <div><span className="discovery-eyebrow">{h.browseEyebrow}</span><h2>{h.browseTitle}</h2></div>
-        <Link href="/explore"><AudioLines size={19} /><span>{h.allNasheeds}</span><ArrowRight size={15} /></Link>
+        <Link href="/explore"><AudioLines size={19} /><span>{h.allRecordings}</span><ArrowRight size={15} /></Link>
         <Link href="/trending"><Sparkles size={19} /><span>{h.trendingNow}</span><ArrowRight size={15} /></Link>
         <Link href="/new-releases"><ArrowRight size={19} /><span>{h.freshReleases}</span><ArrowRight size={15} /></Link>
         <Link href="/playlists"><Headphones size={19} /><span>{h.playlists}</span><ArrowRight size={15} /></Link>
       </nav>
 
-      <section className="discovery-music" aria-labelledby="home-trending-title">
-        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">{h.trendingEyebrow}</p><h2 id="home-trending-title">{h.trendingTitle}<span>.</span></h2></div><Link href={trending.length ? "/trending" : "/explore"}>{h.viewAllNasheeds} <ArrowRight size={16} /></Link></div>
+      <section className="discovery-recordings" aria-labelledby="home-trending-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">{h.trendingEyebrow}</p><h2 id="home-trending-title">{h.trendingTitle}<span>.</span></h2></div><Link href={trending.length ? "/trending" : "/explore"}>{h.viewAllRecordings} <ArrowRight size={16} /></Link></div>
         {primaryGrid.length ? <div className="discovery-track-grid">{primaryGrid.map((track) => <article className="discovery-track" key={track.id}><div className="discovery-track-cover"><Link href={`/tracks/${track.slug}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="discovery-track-art" /></Link><PlayTrackButton track={track} label={fill(t.common.playTitle, { title: track.title })} className="home-feature-play" /></div><span className="discovery-track-language">{track.language} · {formatDuration(track.durationSeconds)}</span><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></article>)}</div> : <div className="discovery-empty"><span className="discovery-empty-symbol"><AudioLines size={30} /></span><div><span className="discovery-eyebrow">{h.emptyEyebrow}</span><h3>{anyUnavailable ? h.emptyPause : h.emptyShaping}</h3><p>{anyUnavailable ? h.emptyPauseBody : catalogUnconfigured ? h.emptyConnecting : h.emptyComing}</p></div><Link href="/about">{h.getToKnow} <ArrowRight size={16} /></Link></div>}
       </section>
 
       {recentAdditions.length > 0 && (
-        <section className="discovery-music discovery-recent" aria-labelledby="home-recent-title">
+        <section className="discovery-recordings discovery-recent" aria-labelledby="home-recent-title">
           <div className="discovery-section-heading"><div><p className="discovery-eyebrow">{h.recentEyebrow}</p><h2 id="home-recent-title">{h.recentTitle}<span>.</span></h2></div><Link href="/explore">{h.browseCatalog} <ArrowRight size={16} /></Link></div>
           <div className="discovery-track-grid">{recentAdditions.map((track) => <article className="discovery-track" key={track.id}><div className="discovery-track-cover"><Link href={`/tracks/${track.slug}`}><CatalogArtwork src={track.artworkUrl} title={track.title} className="discovery-track-art" /></Link><PlayTrackButton track={track} label={fill(t.common.playTitle, { title: track.title })} className="home-feature-play" /></div><span className="discovery-track-language">{track.language} · {formatDuration(track.durationSeconds)}</span><h3><Link href={`/tracks/${track.slug}`}>{track.title}</Link></h3><Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link></article>)}</div>
+        </section>
+      )}
+
+      {homeArtists.length > 0 && (
+        <section className="discovery-recordings discovery-artists" aria-labelledby="home-artists-title">
+          <div className="discovery-section-heading">
+            <div>
+              <p className="discovery-eyebrow">{h.artistsEyebrow}</p>
+              <h2 id="home-artists-title">{h.artistsTitle}<span>.</span></h2>
+            </div>
+          </div>
+          <ul className="discovery-artist-grid" aria-label={h.artistsTitle}>
+            {homeArtists.map((artist) => (
+              <li key={artist.slug}>
+                <CollectionCard
+                  kind="artist"
+                  href={`/artists/${encodeURIComponent(artist.slug)}`}
+                  title={artist.name}
+                  meta={fill(artist.count === 1 ? h.artistOneRecording : h.artistRecordings, { count: artist.count })}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

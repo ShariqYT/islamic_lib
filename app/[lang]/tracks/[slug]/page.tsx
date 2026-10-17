@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: track.title,
     alternates: { canonical: `/tracks/${encodeURIComponent(track.slug)}` },
-    description: track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} nasheed.`,
+    description: track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} ${track.recordingType === "NAAT" ? "naat" : "nasheed"}.`,
     openGraph: {
       type: "website",
       siteName: "IslamicLib",
@@ -62,7 +62,7 @@ async function TrackContent({ params }: Props) {
       <CollectionHero
         id="track-title"
         cover={<CatalogArtwork src={track.artworkUrl} title={track.title} className="collection-cover collection-cover-lg track-hero-art" />}
-        badge={<span className="ui-badge"><Music2 size={13} aria-hidden="true" /> {fill(x.nasheed, { language: track.language })}</span>}
+        badge={<span className="ui-badge"><Music2 size={13} aria-hidden="true" /> {fill(track.recordingType === "NAAT" ? x.naat : x.nasheed, { language: track.language })}</span>}
         title={track.title}
         titleLang={languageTag(track.language)}
         byline={<>

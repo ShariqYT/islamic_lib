@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { alertablePrayers, isPrayerMethod, type AsrMadhab, type PrayerMethodId } from "@/lib/prayer/times";
+import { readMigratedLocalStorageItem, removeMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 /** Location and alert choices for prayer times. Kept on this device only — coordinates never leave it. */
 export type PrayerSettings = {
@@ -13,12 +14,12 @@ export type PrayerSettings = {
   alertOffset: number;
 };
 
-const storageKey = "nasheedlibrary-prayer-settings";
-const changeEvent = "nasheedlibrary-prayer-settings-change";
+const storageKey = "islamiclib-prayer-settings";
+const changeEvent = "islamiclib-prayer-settings-change";
 export const alertOffsets = [0, 5, 10, 15, 30] as const;
 
 export function readPrayerSnapshot() {
-  try { return window.localStorage.getItem(storageKey) ?? ""; } catch { return ""; }
+  return readMigratedLocalStorageItem(storageKey) ?? "";
 }
 
 export function parsePrayerSettings(snapshot: string): PrayerSettings | null {
@@ -59,8 +60,8 @@ function subscribe(listener: () => void) {
 
 function write(value: PrayerSettings | null) {
   try {
-    if (value) window.localStorage.setItem(storageKey, JSON.stringify(value));
-    else window.localStorage.removeItem(storageKey);
+    if (value) writeMigratedLocalStorageItem(storageKey, JSON.stringify(value));
+    else removeMigratedLocalStorageItem(storageKey);
     window.dispatchEvent(new Event(changeEvent));
   } catch {
     // Storage unavailable; settings last for this visit only.

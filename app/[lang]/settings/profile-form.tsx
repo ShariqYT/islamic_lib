@@ -1,17 +1,31 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Check, LoaderCircle } from "lucide-react";
+import { Camera, Check, LoaderCircle, Trash2 } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
+import { UserAvatar } from "@/app/ui/user-avatar";
+import { maxProfileAvatarBytes } from "@/lib/validation/account-avatar";
 
-export function ProfileForm({ initialName }: { initialName: string }) {
+type FormStatus = { kind: "error" | "success"; message: string } | null;
+const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export function ProfileForm({ initialName, initialAvatarUrl }: { initialName: string; initialAvatarUrl?: string | null }) {
   const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [savedName, setSavedName] = useState(initialName);
   const [name, setName] = useState(initialName);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [avatarPending, setAvatarPending] = useState(false);
   const [error, setError] = useState("");
+  const [photoStatus, setPhotoStatus] = useState<FormStatus>(null);
   const unchanged = name.trim() === savedName.trim();
+
+  useEffect(() => () => {
+    if (avatarPreview?.startsWith("blob:")) URL.revokeObjectURL(avatarPreview);
+  }, [avatarPreview]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,7 +43,7 @@ export function ProfileForm({ initialName }: { initialName: string }) {
       setName(next);
       setSavedName(next);
       showToast("Display name updated", "success", { description: next });
-      window.dispatchEvent(new Event("nasheedlibrary:session-changed"));
+      window.dispatchEvent(new Event("islamiclib:session-changed"));
       router.refresh();
     } catch (submitError) {
       const message = submitError instanceof Error ? submitError.message : "Could not update your profile.";
@@ -40,8 +54,111 @@ export function ProfileForm({ initialName }: { initialName: string }) {
     }
   }
 
+  async function uploadAvatar(file: File) {
+    setAvatarPending(true);
+    setPhotoStatus(null);
+    try {
+      const prepareResponse = await fetch("/api/account/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prepare", contentType: file.type, sizeBytes: file.size }),
+      });
+      const prepared = await prepareResponse.json() as { uploadUrl?: string; objectKey?: string; error?: string };
+      if (!prepareResponse.ok || !prepared.uploadUrl || !prepared.objectKey) {
+        throw new Error(prepared.error ?? "Could not prepare the photo upload.");
+      }
+
+      const uploadResponse = await fetch(prepared.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!uploadResponse.ok) throw new Error("The photo could not be uploaded. Please try again.");
+
+      const completeResponse = await fetch("/api/account/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete", objectKey: prepared.objectKey, contentType: file.type, sizeBytes: file.size }),
+      });
+      const completed = await completeResponse.json() as { avatarUrl?: string | null; error?: string };
+      if (!completeResponse.ok) throw new Error(completed.error ?? "Could not save your profile photo.");
+
+      setAvatarUrl(completed.avatarUrl ?? null);
+      setAvatarPreview(null);
+      setPhotoStatus({ kind: "success", message: "Profile photo updated." });
+      showToast("Profile photo updated", "success");
+      window.dispatchEvent(new Event("islamiclib:session-changed"));
+      router.refresh();
+    } catch (uploadError) {
+      const message = uploadError instanceof Error ? uploadError.message : "Could not update your profile photo.";
+      setAvatarPreview(null);
+      setPhotoStatus({ kind: "error", message });
+      showToast(message, "error");
+    } finally {
+      setAvatarPending(false);
+    }
+  }
+
+  function onPhotoSelected(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    if (!allowedPhotoTypes.has(file.type)) {
+      const message = "Choose a JPEG, PNG, or WebP image.";
+      setPhotoStatus({ kind: "error", message });
+      showToast(message, "error");
+      return;
+    }
+    if (file.size > maxProfileAvatarBytes || file.size < 8) {
+      const message = "Choose a photo up to 3 MB.";
+      setPhotoStatus({ kind: "error", message });
+      showToast(message, "error");
+      return;
+    }
+    setAvatarPreview(URL.createObjectURL(file));
+    void uploadAvatar(file);
+  }
+
+  async function removeAvatar() {
+    setAvatarPending(true);
+    setPhotoStatus(null);
+    try {
+      const response = await fetch("/api/account/avatar", { method: "DELETE" });
+      const result = await response.json() as { avatarUrl?: string | null; error?: string };
+      if (!response.ok) throw new Error(result.error ?? "Could not remove your profile photo.");
+      setAvatarUrl(null);
+      setAvatarPreview(null);
+      setPhotoStatus({ kind: "success", message: "Profile photo removed." });
+      showToast("Profile photo removed", "success");
+      window.dispatchEvent(new Event("islamiclib:session-changed"));
+      router.refresh();
+    } catch (removeError) {
+      const message = removeError instanceof Error ? removeError.message : "Could not remove your profile photo.";
+      setPhotoStatus({ kind: "error", message });
+      showToast(message, "error");
+    } finally {
+      setAvatarPending(false);
+    }
+  }
+
   return (
     <form className="settings-form" onSubmit={(event) => void submit(event)}>
+      <div className="profile-avatar-editor">
+        <UserAvatar size="xl" src={avatarPreview ?? avatarUrl} name={name} />
+        <div className="profile-avatar-tools">
+          <strong className="profile-avatar-title">Profile photo</strong>
+          <p>Shown in your account menu and settings. JPEG, PNG, or WebP, up to 3 MB.</p>
+          <input ref={fileInput} id="account-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onPhotoSelected} />
+          <div className="profile-avatar-actions">
+            <button className="ui-btn ui-btn-secondary" type="button" disabled={avatarPending} onClick={() => fileInput.current?.click()}>
+              {avatarPending ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <Camera size={15} aria-hidden="true" />}
+              {avatarPending ? "Uploading…" : "Choose photo"}
+            </button>
+            {avatarUrl ? <button className="ui-btn ui-btn-ghost" type="button" disabled={avatarPending} onClick={() => void removeAvatar()}><Trash2 size={15} aria-hidden="true" /> Remove</button> : null}
+          </div>
+          {photoStatus ? <p className={`form-message form-${photoStatus.kind}`} role={photoStatus.kind === "error" ? "alert" : "status"}>{photoStatus.message}</p> : null}
+        </div>
+      </div>
       <div className="ui-field">
         <label className="ui-label" htmlFor="account-name">Display name <small>{name.length} / 100</small></label>
         <input id="account-name" className="ui-input" name="name" type="text" autoComplete="name" minLength={2} maxLength={100} required value={name} onChange={(event) => setName(event.currentTarget.value)} />

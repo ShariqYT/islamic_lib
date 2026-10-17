@@ -11,6 +11,8 @@ export interface OAuthAccountRecord {
 export interface UserRecord {
   email: string;
   name: string;
+  /** Private R2 object key for the account avatar; never exposed in ordinary user queries. */
+  avatarObjectKey?: string;
   passwordHash?: string;
   oauthAccounts?: OAuthAccountRecord[];
   role: UserRole;
@@ -35,6 +37,7 @@ const userSchema = new Schema<UserRecord>(
   {
     email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254 },
     name: { type: String, required: true, trim: true, maxlength: 100 },
+    avatarObjectKey: { type: String, trim: true, maxlength: 240, select: false },
     passwordHash: { type: String, select: false },
     oauthAccounts: {
       type: [new Schema<OAuthAccountRecord>({

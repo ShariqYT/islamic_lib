@@ -3,6 +3,7 @@
 import type { PlayerTrack } from "@/lib/player/types";
 import { offlineSaveError } from "@/lib/player/offline-policy";
 
+// Keep the IndexedDB name stable across the brand rename so saved offline recordings remain available.
 const databaseName = "nasheed-library-offline";
 const databaseVersion = 1;
 const audioStoreName = "audio";

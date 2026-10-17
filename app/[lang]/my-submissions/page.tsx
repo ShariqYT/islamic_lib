@@ -144,7 +144,7 @@ async function MySubmissionsContent({ searchParams }: Props) {
       ) : countFor() === 0 ? (
         <div className="ui-empty">
           <span className="ui-empty-icon"><UploadCloud size={24} aria-hidden="true" /></span>
-          <h2>Your music starts here.</h2>
+          <h2>Your recording journey starts here.</h2>
           <p>Submit an audio recording and you can follow its review status from this page.</p>
           <Link className="ui-btn" href="/upload"><Plus size={16} aria-hidden="true" /> Submit a nasheed</Link>
         </div>

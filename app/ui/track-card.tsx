@@ -8,6 +8,7 @@ import { usePlayerStore } from "@/lib/player/store";
 import { languageTag } from "@/lib/i18n/language";
 import type { PlayerTrack } from "@/lib/player/types";
 import { useHydrated } from "@/app/ui/use-hydrated";
+import { useI18n } from "@/app/ui/i18n";
 
 export type TrackCardTrack = PlayerTrack & {
   albumTitle?: string | null;
@@ -41,6 +42,7 @@ export function formatTrackDuration(seconds: number) {
 
 export function TrackCard({ track, position, positionLabel, tags = [], note, meta, detail, highlight = false, showLanguage = true, headingLevel = "h3" }: TrackCardProps) {
   const hydrated = useHydrated();
+  const { t } = useI18n();
   const isCurrent = usePlayerStore((state) => state.queue[state.currentIndex]?.id === track.id);
   const playing = usePlayerStore((state) => state.playing);
   const current = hydrated && isCurrent;
@@ -73,9 +75,10 @@ export function TrackCard({ track, position, positionLabel, tags = [], note, met
           {detail ? <>{" "}<span aria-hidden="true">·</span>{" "}{detail}</> : null}
         </p>
         {note ? <p className="tc-note">{note}</p> : null}
-        {(showLanguage || tags.length > 0) ? (
+        {(showLanguage || tags.length > 0 || track.recordingType === "NAAT") ? (
           <div className="tc-tags">
             {showLanguage ? <span className="ui-chip">{track.language}</span> : null}
+            {track.recordingType === "NAAT" ? <span className="ui-chip" data-recording-type="NAAT">{t.search.naat}</span> : null}
             {tags.map((tag) => <span className="ui-chip" key={tag}>{tag}</span>)}
           </div>
         ) : null}

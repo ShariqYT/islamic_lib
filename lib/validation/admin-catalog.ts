@@ -2,6 +2,7 @@ import { z } from "zod";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { lyricsTranslationLanguages } from "@/lib/validation/submission";
 import { instrumentationValues, maxMoodsPerTrack, moodValues } from "@/lib/catalog/sound";
+import { recordingTypeValues } from "@/lib/catalog/recording-type";
 
 const statusSchema = z.enum(["DRAFT", "PUBLISHED", "HIDDEN"]);
 const releaseDateSchema = z.union([z.iso.date(), z.literal(""), z.null()]).optional();
@@ -51,6 +52,7 @@ export const adminTrackUpdateSchema = z.object({
   status: statusSchema.optional(),
   offlineAllowed: z.boolean().optional(),
   downloadAllowed: z.boolean().optional(),
+  recordingType: z.enum(recordingTypeValues).optional(),
   instrumentation: z.union([z.enum(instrumentationValues), z.literal(""), z.null()]).optional(),
   moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).optional(),
 }).strict().refine(hasFields, { message: "Provide at least one track field to update." });

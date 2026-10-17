@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AiTranslationControl } from "@/app/ui/ai-translation-control";
+import { GoogleTranslationControl } from "@/app/ui/google-translation-control";
 import { lyricsText, translationLanguage, type TranslationLanguage } from "@/lib/translation/shared";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
@@ -84,8 +84,8 @@ export function PlayerLyricsPanel({
   const hasTranslation = Boolean(lyrics?.unsyncedTranslation || lyrics?.lines.some((line) => line.translation));
   const translationLabel = lyrics?.translationLanguage || "Translation";
   const showingTranslation = selectedLanguage !== "original";
-  const showingAi = selectedLanguage === "ai" && generated !== null;
-  const textFor = (line: LyricLine, index: number) => showingAi ? generated.lines[index] : showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
+  const showingGoogle = selectedLanguage === "google" && generated !== null;
+  const textFor = (line: LyricLine, index: number) => showingGoogle ? generated.lines[index] : showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
   const activeLine = activeIndex >= 0 ? lyrics?.lines[activeIndex] : undefined;
   const activeText = activeLine
     ? textFor(activeLine, activeIndex)
@@ -99,7 +99,7 @@ export function PlayerLyricsPanel({
     endMs: lyrics?.lines[activeIndex + 1]?.startMs,
     previousDurationMs,
     wordCount: activeWords.length,
-    explicitStartMs: showingAi ? undefined : showingTranslation ? activeLine.translationWordStartMs : activeLine.wordStartMs,
+    explicitStartMs: showingGoogle ? undefined : showingTranslation ? activeLine.translationWordStartMs : activeLine.wordStartMs,
   }) : [];
   const activeWordIndex = getCurrentWordIndex(activeWordStartMs, positionSeconds * 1_000);
 
@@ -119,9 +119,9 @@ export function PlayerLyricsPanel({
     container.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [activeIndex]);
 
-  const lyricLang = showingAi ? generated.target : showingTranslation ? languageTag(lyrics?.translationLanguage) : languageTag(lyrics?.language);
+  const lyricLang = showingGoogle ? generated.target : showingTranslation ? languageTag(lyrics?.translationLanguage) : languageTag(lyrics?.language);
   // Right-to-left lyrics keep their transliteration on the same edge so each pair reads as one line.
-  const displayedLanguage = showingAi ? generated.target : showingTranslation ? lyrics?.translationLanguage : lyrics?.language;
+  const displayedLanguage = showingGoogle ? generated.target : showingTranslation ? lyrics?.translationLanguage : lyrics?.language;
   const lyricsRtl = isRightToLeft(displayedLanguage) || (!displayedLanguage && hasArabicScript(lyrics?.lines[0]?.text));
 
   return <section className={`player-lyrics${variant === "embedded" ? " player-lyrics-embedded" : ""}`} aria-label="Lyrics" aria-busy={loading}>
@@ -139,7 +139,7 @@ export function PlayerLyricsPanel({
             options={[
               { value: "original", label: `Original${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
               ...(hasTranslation ? [{ value: "translation", label: translationLabel }] : []),
-              ...(generated ? [{ value: "ai", label: `${translationLanguage(generated.target)?.name} · AI / unreviewed` }] : []),
+              ...(generated ? [{ value: "google", label: `${translationLanguage(generated.target)?.name} · Google · unreviewed` }] : []),
             ]}
           />
         ) : null}
@@ -172,12 +172,12 @@ export function PlayerLyricsPanel({
                 </li>})}
               </ol>}
               {!showingTranslation && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.language)}>{lyrics.unsyncedText}</p>}
-              {showingTranslation && !showingAi && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p>}
-              {showingAi && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir={translationLanguage(generated.target)?.dir} lang={generated.target}>{generated.lines[lyrics.lines.length]}</p>}
+              {showingTranslation && !showingGoogle && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p>}
+              {showingGoogle && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir={translationLanguage(generated.target)?.dir} lang={generated.target}>{generated.lines[lyrics.lines.length]}</p>}
             </>}
     </div>
-    {showingAi && <p className="player-lyrics-sync-note">{translationLanguage(generated.target)?.name} · AI-generated / unreviewed. Timings follow original lines, not translated word timestamps.</p>}
-    {lyrics && !loading && !error && <AiTranslationControl scope="lyrics" slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("ai"); }} onReset={() => setSelectedLanguage("original")} />}
+    {showingGoogle && <p className="player-lyrics-sync-note">{translationLanguage(generated.target)?.name} · Google translation / unreviewed. Timings follow original lines, not translated word timestamps.</p>}
+    {lyrics && !loading && !error && <GoogleTranslationControl scope="lyrics" slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("google"); }} onReset={() => setSelectedLanguage("original")} />}
     {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Automatic word pacing is an estimate; manually captured line starts are closer. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}
   </section>;
 }

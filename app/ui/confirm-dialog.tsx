@@ -16,7 +16,7 @@ export type ConfirmOptions = {
 
 type ConfirmRequest = { id: number; options: ConfirmOptions; resolve: (confirmed: boolean) => void };
 
-const eventName = "nasheedlibrary:confirm";
+const eventName = "islamiclib:confirm";
 let requestCounter = 0;
 
 /**

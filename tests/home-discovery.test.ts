@@ -41,7 +41,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockReset();
   });
 
-  it("renders spotlight nasheed, playable track grid, and newly added shelf when catalog tracks exist", async () => {
+  it("renders featured recording, playable track grid, and newly added shelf when catalog tracks exist", async () => {
     const trending = [sampleTrack(1), sampleTrack(2), sampleTrack(3), sampleTrack(4), sampleTrack(5)];
     const published = [...trending, sampleTrack(6, { title: "Dawn Over Madinah", slug: "dawn-over-madinah" }), sampleTrack(7, { title: "Quiet Remembrance", slug: "quiet-remembrance" })];
     listTrendingTracksMock.mockResolvedValue(trending);
@@ -50,16 +50,37 @@ describe("HomeDiscovery when backend is connected", () => {
     const { HomeDiscovery } = await import("@/app/[lang]/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
-    expect(html).toContain("SPOTLIGHT NASHEED · ARABIC");
+    expect(html).toContain("FEATURED RECORDING · ARABIC");
     expect(html).toContain("Still Before Fajr 1");
     expect(html).toContain("Qari Voice 1");
     expect(html).toContain('href="/tracks/still-before-fajr-1"');
     expect(html).toContain('href="/artists/qari-voice-1"');
     expect(html).toContain("Still Before Fajr 5");
-    expect(html).toContain("Newly added nasheeds");
+    expect(html).toContain("Newly added recordings");
     expect(html).toContain("Dawn Over Madinah");
     expect(html).toContain("Quiet Remembrance");
     expect(html).toContain("IN THE LISTENING SPOTLIGHT");
+  });
+
+  it("shows a deduplicated artist shelf linking each featured voice to its artist page", async () => {
+    const artist = { name: "Layth al-Madani", slug: "layth-al-madani" };
+    listTrendingTracksMock.mockResolvedValue([
+      sampleTrack(1, { primaryArtist: artist }),
+      sampleTrack(2, { primaryArtist: artist }),
+      sampleTrack(3, { primaryArtist: { name: "Maryam Noor", slug: "maryam-noor" } }),
+    ]);
+    listPublishedTracksMock.mockResolvedValue([]);
+
+    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const html = renderToStaticMarkup(await HomeDiscovery());
+    const artistShelf = html.split('class="discovery-artist-grid"')[1]?.split("</ul>")[0] ?? "";
+
+    expect(html).toContain("Meet the artists");
+    expect(artistShelf).toContain('href="/artists/layth-al-madani"');
+    expect(artistShelf.match(/href="\/artists\/layth-al-madani"/g)).toHaveLength(1);
+    expect(artistShelf).toContain("Layth al-Madani");
+    expect(artistShelf).toContain("2 featured recordings");
+    expect(artistShelf).toContain('href="/artists/maryam-noor"');
   });
 
   it("renders calm setup message when database is unconfigured", async () => {
@@ -71,7 +92,7 @@ describe("HomeDiscovery when backend is connected", () => {
 
     expect(html).toContain("YOUR DAILY RESET");
     expect(html).toContain("A new collection is taking shape.");
-    expect(html).toContain("Reviewed nasheeds will appear here when the catalog is ready.");
+    expect(html).toContain("Reviewed recordings will appear here when the catalog is ready.");
   });
 
   it("renders temporary pause notice when catalog query fails unexpectedly", async () => {
@@ -81,7 +102,7 @@ describe("HomeDiscovery when backend is connected", () => {
     const { HomeDiscovery } = await import("@/app/[lang]/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
-    expect(html).toContain("A brief pause in the music.");
+    expect(html).toContain("A brief pause in listening.");
     expect(createElement).toBeDefined();
   });
 });

@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import * as Collapsible from "@radix-ui/react-collapsible";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
-import { BellRing, BookOpen, Compass, Disc3, Flame, Library, ListMusic, LogIn, Menu, Mic2, Moon, Radio, Search, ShieldCheck, Sparkles, UserPlus, X } from "lucide-react";
+import { BellRing, BookOpen, ChevronDown, Compass, Copyright, Disc3, FileText, Flame, Info, Library, ListMusic, LogIn, Menu, MessageSquare, Mic2, Moon, PartyPopper, Radio, Search, ShieldCheck, Smartphone, Sparkles, UploadCloud, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import { InstallAppButton } from "@/app/ui/install-app";
 import { LanguageSwitcher } from "@/app/ui/language-switcher";
 import { useI18n } from "@/app/ui/i18n";
+import { isNavigationPathActive } from "@/lib/navigation/path";
 
 /** Shown in the desktop bar and as the first tiles of the mobile menu. */
 const primaryLinks = [
@@ -32,8 +34,7 @@ const secondaryLinks = [
 ] as const;
 
 function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return isNavigationPathActive(pathname, href);
 }
 
 export function SiteNavigation() {
@@ -51,6 +52,52 @@ export function SiteNavigation() {
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const publicLinkGroups = [
+    {
+      title: t.footer.discover,
+      links: [
+        { href: "/", label: t.nav.discover, icon: Sparkles },
+        { href: "/explore", label: t.footer.allRecordings, icon: Compass },
+        { href: "/trending", label: t.footer.trending, icon: Flame },
+        { href: "/new-releases", label: t.footer.newReleases, icon: Disc3 },
+        { href: "/search", label: t.nav.search, icon: Search },
+        { href: "/stations", label: t.footer.stations, icon: Radio },
+        { href: "/playlists", label: t.footer.playlists, icon: ListMusic },
+        { href: "/quran", label: t.footer.quran, icon: BookOpen },
+        { href: "/prayer-guide", label: t.routes.prayerGuide, icon: BookOpen },
+        { href: "/dua", label: t.routes.dua, icon: Moon },
+      ],
+    },
+    {
+      title: t.footer.community,
+      links: [
+        { href: "/creators", label: t.footer.creators, icon: Mic2 },
+        { href: "/upload", label: t.footer.submit, icon: UploadCloud },
+        { href: "/reminders", label: t.footer.reminders, icon: BellRing },
+        { href: "/ramadan", label: t.footer.ramadan, icon: Moon },
+        { href: "/ramadan#ramadan-shelf-eid", activeHref: "/ramadan", label: t.nav.eid, icon: PartyPopper },
+        { href: "/app", label: t.footer.getApp, icon: Smartphone },
+      ],
+    },
+    {
+      title: t.footer.information,
+      links: [
+        { href: "/about", label: t.footer.purpose, icon: Info },
+        { href: "/copyright", label: t.footer.copyright, icon: Copyright },
+        { href: "/feedback", label: t.footer.feedback, icon: MessageSquare },
+        { href: "/copyright/report", label: t.footer.report, icon: ShieldCheck },
+        { href: "/privacy", label: t.footer.privacy, icon: ShieldCheck },
+        { href: "/terms", label: t.footer.terms, icon: FileText },
+      ],
+    },
+  ];
+  const mobileExtraGroups = [
+    {
+      title: t.footer.community,
+      links: publicLinkGroups[1].links.filter(({ href }) => href === "/upload" || href === "/app" || href.includes("#")),
+    },
+    { title: t.footer.information, links: publicLinkGroups[2].links },
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -82,8 +129,34 @@ export function SiteNavigation() {
   return <Collapsible.Root open={open} onOpenChange={(next) => setOpenPathname(next ? pathname : null)} className={`site-navigation${open ? " is-open" : ""}`}>
     <nav className="main-nav" aria-label={t.nav.main}>
       {primaryLinks.map(({ href, key }) => <Link href={href} key={href} aria-current={isActive(pathname, href) ? "page" : undefined}>{t.nav[key]}</Link>)}
-      <Link href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>Prayer</Link>
-      <Link href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>Dua</Link>
+      <Link href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>{t.routes.prayerGuide}</Link>
+      <Link href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>{t.routes.dua}</Link>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger asChild>
+          <button className="nav-more-trigger" type="button" aria-label={t.nav.moreLinks}>
+            <span>{t.nav.more}</span><ChevronDown size={13} aria-hidden="true" />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className="public-nav-menu" align="center" side="bottom" sideOffset={12} collisionPadding={14} aria-label={t.nav.moreLinks}>
+            <p className="public-nav-menu-kicker">{t.nav.moreLinks}</p>
+            <div className="public-nav-menu-grid">
+              {publicLinkGroups.map((group) => <section className="public-nav-menu-group" key={group.title}>
+                <DropdownMenu.Group>
+                  <DropdownMenu.Label className="public-nav-menu-title">{group.title}</DropdownMenu.Label>
+                  <div className="public-nav-menu-links">
+                    {group.links.map(({ href, activeHref, label, icon: Icon }) => <DropdownMenu.Item className="public-nav-menu-item" asChild key={href}>
+                      <Link href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined}>
+                        <Icon size={15} aria-hidden="true" /><span>{label}</span>
+                      </Link>
+                    </DropdownMenu.Item>)}
+                  </div>
+                </DropdownMenu.Group>
+              </section>)}
+            </div>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
     </nav>
     <Collapsible.Trigger asChild><button
       ref={toggleRef}
@@ -100,16 +173,26 @@ export function SiteNavigation() {
     <Collapsible.Content forceMount asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
       <nav aria-label={t.nav.mobile}>
         <p className="mobile-nav-heading">{t.nav.listen}</p>
-        <Link className="mobile-worship-link" href="/prayer-guide">Prayer / Namaz guide ↗</Link>
-        <Link className="mobile-worship-link" href="/dua">Dua & daily reflection ↗</Link>
+        <Link className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} ↗</Link>
+        <Link className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} ↗</Link>
         <ul className="mobile-nav-grid">
           {[...primaryLinks, ...secondaryLinks].map(({ href, key, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index } as CSSProperties}>
             <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
               <span className="mobile-nav-icon" aria-hidden="true"><Icon size={18} /></span>
-              <span className="mobile-nav-copy"><strong>{t.nav[key]}</strong><small>{t.nav.hints[key]}</small></span>
+              <span className="mobile-nav-copy"><strong>{key === "ramadan" ? t.footer.ramadan : t.nav[key]}</strong><small>{t.nav.hints[key]}</small></span>
             </Link>
           </li>)}
         </ul>
+        <div className="mobile-nav-extra-groups">
+          {mobileExtraGroups.map((group) => <section key={group.title}>
+            <p className="mobile-nav-heading">{group.title}</p>
+            <div className="mobile-nav-extra-links">
+              {group.links.map(({ href, activeHref, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
+                <Icon size={15} aria-hidden="true" /><span>{label}</span>
+              </Link>)}
+            </div>
+          </section>)}
+        </div>
         {authStatus === "unauthenticated" ? <div className="mobile-nav-account">
           <p>{t.nav.guestPrompt}</p>
           <div>

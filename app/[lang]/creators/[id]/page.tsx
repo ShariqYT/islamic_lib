@@ -54,7 +54,7 @@ async function CreatorContent({ params, searchParams }: PageProps) {
 
   return (
     <main className="subpage page-width catalog-detail-page creator-profile-page">
-      <div className="section-kicker"><span>CREATOR PROFILE</span><span className="kicker-line" /> REVIEWED BY NASHEEDLIBRARY</div>
+      <div className="section-kicker"><span>CREATOR PROFILE</span><span className="kicker-line" /> REVIEWED BY ISLAMICLIB</div>
       <section className="creator-hero" aria-labelledby="creator-name">
         <span className="ui-avatar ui-avatar-xl" data-tone={avatarToneFor(creator.displayName)} aria-hidden="true">{initialsFor(creator.displayName)}</span>
         <div>

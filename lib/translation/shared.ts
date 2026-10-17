@@ -1,9 +1,10 @@
 import { en } from "@/lib/i18n/dictionaries/en";
 export const translationLanguages = [
-  { id: "hi", name: "Hindi", dir: "ltr" }, { id: "en", name: "English", dir: "ltr" },
+  { id: "hi", name: "Hindi", dir: "ltr" }, { id: "bn", name: "Bengali", dir: "ltr" },
   { id: "ur", name: "Urdu", dir: "rtl" }, { id: "ar", name: "Arabic", dir: "rtl" },
-  { id: "ur-Latn", name: "Roman Urdu", dir: "ltr" }, { id: "hi-Latn", name: "Roman Hindi", dir: "ltr" },
-  { id: "bn", name: "Bengali", dir: "ltr" },
+  { id: "id", name: "Indonesian", dir: "ltr" }, { id: "tr", name: "Turkish", dir: "ltr" },
+  { id: "fr", name: "French", dir: "ltr" }, { id: "es", name: "Spanish", dir: "ltr" },
+  { id: "zh", name: "Chinese (Simplified)", dir: "ltr" }, { id: "en", name: "English", dir: "ltr" },
 ] as const;
 export type TranslationLanguage = (typeof translationLanguages)[number]["id"];
 export function translationLanguage(id: string) { return translationLanguages.find((language) => language.id === id); }

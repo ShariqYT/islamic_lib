@@ -319,9 +319,9 @@ h1, h2, h3, p { margin-top: 0; }
 .auth-switch a { color: var(--forest); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .auth-recovery { align-self: flex-end; margin: 13px 0 0; font-size: 10px; }
 .auth-recovery a { color: var(--forest); text-decoration: underline; text-underline-offset: 3px; }
-.form-message { margin: 13px 0 0; font-size: 10px; line-height: 1.6; }
-.form-error { color: #8a342e; }
-.form-success { color: #315e3c; }
+.form-message { box-sizing: border-box; width: 100%; margin: 13px 0 0; padding: 11px 13px; border: 1px solid var(--glass-border); border-inline-start: 4px solid var(--ui-info); border-radius: 12px; background: var(--ui-info-soft); color: var(--ink); font-size: 12px; font-weight: 650; line-height: 1.6; }
+.form-error { border-color: color-mix(in srgb, var(--ui-danger) 28%, var(--glass-border)); border-inline-start-color: var(--ui-danger); background: var(--ui-danger-soft); color: var(--ui-danger); }
+.form-success { border-color: color-mix(in srgb, var(--ui-success) 28%, var(--glass-border)); border-inline-start-color: var(--ui-success); background: var(--ui-success-soft); color: var(--ui-success); }
 .auth-form > p:not(.form-message) { color: #63656e; font-size: 12px; line-height: 1.8; }
 .library-welcome { max-width: 650px; margin: 90px 0 0; }
 .library-welcome h1 { margin: 18px 0; font-family: var(--font-serif); font-size: clamp(58px, 8vw, 88px); font-weight: 400; letter-spacing: -.038em; line-height: .98; }
@@ -1320,7 +1320,7 @@ html[data-theme="dark"] .admin-config-checks .config-missing { background: #462c
 .home-feature-empty h2 { max-width: 390px; }
 .home-feature-empty p { margin: 9px 0 0; color: #b7bacb; font-size: 11px; line-height: 1.7; }
 .home-feature-browse { grid-column: 2; display: inline-flex; width: fit-content; align-items: center; gap: 8px; margin-top: 7px; color: #d4d8e9; font-size: 10px; }
-.home-music-section { min-width: 0; }
+.home-recordings-section { min-width: 0; }
 .home-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .home-section-heading .section-kicker { margin-bottom: 11px; }
 .home-section-heading h2 { margin: 0; font-family: var(--font-serif); font-size: clamp(28px, 3.7vw, 39px); font-weight: 400; letter-spacing: -.03em; }

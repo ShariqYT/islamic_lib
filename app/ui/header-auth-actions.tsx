@@ -8,7 +8,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bell, BellRing, ChevronDown, Compass, FileCheck, History, Library, LoaderCircle, LogOut, PanelsTopLeft, Settings2, ShieldCheck, UploadCloud } from "lucide-react";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import type { UserRole } from "@/models/user";
-import { initialsFor } from "@/app/ui/initials";
+import { UserAvatar } from "@/app/ui/user-avatar";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
@@ -36,8 +36,8 @@ export function HeaderAuthActions() {
 
   useEffect(() => {
     const refresh = () => { void update(); };
-    window.addEventListener("nasheedlibrary:session-changed", refresh);
-    return () => window.removeEventListener("nasheedlibrary:session-changed", refresh);
+    window.addEventListener("islamiclib:session-changed", refresh);
+    return () => window.removeEventListener("islamiclib:session-changed", refresh);
   }, [update]);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export function HeaderAuthActions() {
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button className="profile-trigger" type="button" aria-label={`${fill(h.accountMenu, { name })}${unread ? `, ${fill(h.unread, { count: unread })}` : ""}`}>
-            <span className="ui-avatar profile-trigger-avatar" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
+            <UserAvatar className="profile-trigger-avatar" src={session.user.image} name={session.user.name} email={session.user.email} />
             <span className="profile-trigger-name">{firstName}</span>
             <ChevronDown className="profile-trigger-chevron" size={15} aria-hidden="true" />
             {unread > 0 ? <span className="profile-trigger-dot" aria-hidden="true" /> : null}
@@ -90,7 +90,7 @@ export function HeaderAuthActions() {
         <DropdownMenu.Portal>
           <DropdownMenu.Content className="ui-menu profile-menu" align="end" sideOffset={10} collisionPadding={12}>
             <div className="profile-menu-header">
-              <span className="ui-avatar ui-avatar-lg" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
+              <UserAvatar size="lg" src={session.user.image} name={session.user.name} email={session.user.email} />
               <div>
                 <strong>{name}</strong>
                 {session.user.email ? <span>{session.user.email}</span> : null}

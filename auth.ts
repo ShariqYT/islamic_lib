@@ -10,6 +10,11 @@ import { loginCredentialsSchema } from "@/lib/validation/auth";
 import { hasAdminAccess } from "@/lib/auth/permissions";
 import { UserModel, userRoles } from "@/models/user";
 
+function accountAvatarUrl(objectKey?: string | null) {
+  const version = objectKey?.split("/").at(-1);
+  return version ? `/api/account/avatar?v=${encodeURIComponent(version)}` : null;
+}
+
 const googleEnabled = Boolean(process.env.AUTH_GOOGLE_ID?.trim() && process.env.AUTH_GOOGLE_SECRET?.trim());
 const githubEnabled = Boolean(process.env.AUTH_GITHUB_ID?.trim() && process.env.AUTH_GITHUB_SECRET?.trim());
 
@@ -40,7 +45,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (!allowed) return null;
 
           await connectToDatabase();
-          const user = await UserModel.findOne({ email, status: "ACTIVE" }).select("+passwordHash");
+          const user = await UserModel.findOne({ email, status: "ACTIVE" }).select("+passwordHash +avatarObjectKey");
           const validPassword = await verifyPassword(parsed.data.password, user?.passwordHash ?? "invalid");
           if (!user || !user.emailVerifiedAt || !user.passwordHash || !validPassword || (adminOnly && !hasAdminAccess(user.role))) return null;
 
@@ -48,6 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             id: user._id.toString(),
             email: user.email,
             name: user.name,
+            image: accountAvatarUrl(user.avatarObjectKey),
             role: user.role,
             sessionVersion: user.sessionVersion,
           };
@@ -87,7 +93,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const oauthUser = await UserModel.findOne({
             "oauthAccounts.provider": account.provider,
             "oauthAccounts.providerAccountId": account.providerAccountId,
-          }).select("role sessionVersion status name email emailVerifiedAt");
+          }).select("role sessionVersion status name email emailVerifiedAt +avatarObjectKey");
           if (!oauthUser || oauthUser.status !== "ACTIVE" || !oauthUser.emailVerifiedAt) return null;
 
           token.sub = oauthUser._id.toString();
@@ -95,6 +101,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           token.sessionVersion = oauthUser.sessionVersion ?? 0;
           token.name = oauthUser.name;
           token.email = oauthUser.email;
+          token.picture = accountAvatarUrl(oauthUser.avatarObjectKey);
           return token;
         } catch {
           return null;
@@ -104,13 +111,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.role = user.role;
         token.sessionVersion = user.sessionVersion ?? 0;
+        token.picture = user.image ?? null;
         return token;
       }
 
       if (!token.sub || typeof token.sessionVersion !== "number") return null;
       try {
         await connectToDatabase();
-        const currentUser = await UserModel.findById(token.sub).select("role sessionVersion status name email");
+        const currentUser = await UserModel.findById(token.sub).select("role sessionVersion status name email +avatarObjectKey");
         if (
           !currentUser ||
           currentUser.status !== "ACTIVE" ||
@@ -120,6 +128,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = currentUser.role;
         token.name = currentUser.name;
         token.email = currentUser.email;
+        token.picture = accountAvatarUrl(currentUser.avatarObjectKey);
         return token;
       } catch {
         return null;
@@ -130,6 +139,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user && token.sub && role) {
         session.user.id = token.sub;
         session.user.role = role;
+        session.user.image = typeof token.picture === "string" ? token.picture : null;
       }
       return session;
     },

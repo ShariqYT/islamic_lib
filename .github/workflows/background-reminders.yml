@@ -1,6 +1,6 @@
 # Delivers background reminders (Web Push) by calling the protected dispatch route every five minutes.
 # Opt in by adding the repository variable REMINDER_CRON_ENABLED=true and the secrets SITE_URL
-# (for example https://nasheedlibrary.app) and CRON_SECRET (the same value as the deployment).
+# (for example https://your-domain.example) and CRON_SECRET (the same value as the deployment).
 # Without the variable the job is skipped and uses no Actions minutes.
 name: Background reminders
 

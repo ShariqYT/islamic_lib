@@ -150,7 +150,7 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
     <div className="reminder-manager">
       <div className="reminder-toolbar">
         <button className="ui-btn" type="button" onClick={() => openNew()}><Plus size={16} aria-hidden="true" /> New reminder</button>
-        {items.some((item) => item.enabled) ? <button className="ui-btn ui-btn-secondary" type="button" onClick={() => downloadCalendar(items, "nasheedlibrary-reminders.ics")}><CalendarPlus size={16} aria-hidden="true" /> Add all to calendar</button> : null}
+        {items.some((item) => item.enabled) ? <button className="ui-btn ui-btn-secondary" type="button" onClick={() => downloadCalendar(items, "islamiclib-reminders.ics")}><CalendarPlus size={16} aria-hidden="true" /> Add all to calendar</button> : null}
       </div>
 
       {hydrated && permission !== "granted" ? (

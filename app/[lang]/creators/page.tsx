@@ -54,7 +54,7 @@ async function CreatorsContent({ searchParams }: Props) {
 
   return (
     <main className="subpage page-width discovery-page creators-page">
-      <div className="section-kicker"><span>THE PEOPLE BEHIND THE MUSIC</span><span className="kicker-line" /> VERIFIED CREATORS</div>
+      <div className="section-kicker"><span>THE PEOPLE BEHIND THE RECORDINGS</span><span className="kicker-line" /> VERIFIED CREATORS</div>
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> Reviewed creator profiles</p>
         <h1>Meet the voices<br /><em>behind the work.</em></h1>

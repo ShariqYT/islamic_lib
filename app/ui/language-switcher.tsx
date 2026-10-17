@@ -1,9 +1,8 @@
 "use client";
 import { Toggle } from "@/app/ui/toggle";
 
-
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { AiTranslationControl } from "./ai-translation-control";
+import { GoogleTranslationControl } from "./google-translation-control";
 import { interfaceText, translationLanguage } from "@/lib/translation/shared";
 import { Check, Languages } from "lucide-react";
 import { useI18n } from "@/app/ui/i18n";
@@ -17,43 +16,48 @@ export function setInterfaceLanguage(locale: Locale) {
 }
 
 export function LanguageSwitcher({ variant = "icon" }: { variant?: "icon" | "inline" }) {
-  const { locale, t, aiLanguage, setAiInterface } = useI18n();
+  const { locale, t, previewLanguage, setInterfacePreview } = useI18n();
   if (variant === "inline") {
     return (
       <div className="language-inline-container"><div className="language-inline" role="group" aria-label={t.language.choose}>
         {locales.map((item) => (
-          <Toggle key={item} type="button" lang={item} pressed={item === locale} onClick={() => { setAiInterface?.(null); if (item !== locale) setInterfaceLanguage(item); }}>
+          <Toggle key={item} type="button" lang={item} pressed={item === locale} onClick={() => { setInterfacePreview?.(null); if (item !== locale) setInterfaceLanguage(item); }}>
             {localeDetails[item].name}
           </Toggle>
         ))}
       </div>
-      {aiLanguage && <p className="ai-preview-notice" lang="en">AI interface preview · {translationLanguage(aiLanguage)?.name} · unreviewed</p>}
-      <AiTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setAiInterface?.(lines, target)} onReset={() => setAiInterface?.(null)} />
+      {!localeDetails[locale].reviewed && <p className="language-review-notice" lang="en">Machine-translated first pass · unreviewed pending review</p>}
+      {previewLanguage && <p className="google-preview-notice" lang="en">Google translation preview · {translationLanguage(previewLanguage)?.name} · unreviewed</p>}
+      <GoogleTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setInterfacePreview?.(lines, target)} onReset={() => setInterfacePreview?.(null)} />
       </div>
     );
   }
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button className="language-toggle" type="button" aria-label={`${t.language.label}: ${aiLanguage ? translationLanguage(aiLanguage)?.name + " (AI preview)" : localeDetails[locale].name}`} title={t.language.choose}>
+        <button className="language-toggle" type="button" aria-label={`${t.language.label}: ${previewLanguage ? translationLanguage(previewLanguage)?.name + " (Google translation preview, unreviewed)" : `${localeDetails[locale].name}${localeDetails[locale].reviewed ? "" : " (machine-translated draft, unreviewed pending review)"}`}`} title={t.language.choose}>
           <Languages size={17} aria-hidden="true" />
+          {!previewLanguage && !localeDetails[locale].reviewed && <span className="language-draft-indicator" aria-hidden="true">MT</span>}
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="ui-menu language-menu" align="end" sideOffset={10} collisionPadding={12}>
           <DropdownMenu.Label className="ui-menu-label">{t.language.choose}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => { setAiInterface?.(null); if (value !== locale) setInterfaceLanguage(value as Locale); }}>
+          <DropdownMenu.RadioGroup value={locale} onValueChange={(value) => { setInterfacePreview?.(null); if (value !== locale) setInterfaceLanguage(value as Locale); }}>
             {locales.map((item) => (
               <DropdownMenu.RadioItem key={item} className="ui-menu-item" value={item} lang={item}>
                 <span className="np-menu-check">{item === locale ? <Check size={14} aria-hidden="true" /> : null}</span>
-                <span className="language-menu-name">{localeDetails[item].name}</span>
-                {item !== "en" ? <small className="language-menu-english" lang="en">{localeDetails[item].english}</small> : null}
+                <span className="language-menu-copy">
+                  <span className="language-menu-name">{localeDetails[item].name}</span>
+                  {item !== "en" ? <small className="language-menu-english" lang="en">{localeDetails[item].english}</small> : null}
+                  {!localeDetails[item].reviewed && <small className="language-menu-review" lang="en">Machine-translated · unreviewed</small>}
+                </span>
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className="ui-menu-separator" />
-          {aiLanguage && <p className="ai-preview-notice" lang="en">AI interface preview · {translationLanguage(aiLanguage)?.name} · unreviewed</p>}
-          <AiTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setAiInterface?.(lines, target)} onReset={() => setAiInterface?.(null)} />
+          {previewLanguage && <p className="google-preview-notice" lang="en">Google translation preview · {translationLanguage(previewLanguage)?.name} · unreviewed</p>}
+          <GoogleTranslationControl scope="interface" source={interfaceText} onResult={(lines, target) => setInterfacePreview?.(lines, target)} onReset={() => setInterfacePreview?.(null)} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

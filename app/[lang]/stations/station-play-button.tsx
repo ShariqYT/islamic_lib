@@ -20,7 +20,7 @@ function shuffled<T>(items: T[]) {
 
 /**
  * Starts a station: the recordings play in a fresh shuffled order, replacing the current queue, and autoplay
- * keeps the music going with similar nasheeds when they run out. Without `tracks` it loads them on demand.
+ * continues with similar nasheeds when they run out. Without `tracks` it loads them on demand.
  */
 export function StationPlayButton({ mood, title, tracks, size = "lg", label }: {
   mood: string;

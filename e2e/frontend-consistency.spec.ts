@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 for (const mode of ["light", "dark"] as const) {
   test(`sign-in chrome uses the refreshed palette in ${mode} mode`, async ({ page }) => {
-    await page.addInitScript((theme) => localStorage.setItem("nasheedlibrary-theme", theme), mode);
+    await page.addInitScript((theme) => localStorage.setItem("islamiclib-theme", theme), mode);
     await page.goto("/login");
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
     for (const selector of [".header-search", ".theme-toggle"]) {

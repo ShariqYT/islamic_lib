@@ -20,7 +20,7 @@ export async function AdminSidebar() {
     audit: scope.audit,
     settings: hasPermission(role, "settings:manage"),
   };
-  return <AdminSidebarNav role={role} name={session.user.name || ""} email={session.user.email || ""} counts={counts} permissions={permissions} />;
+  return <AdminSidebarNav role={role} name={session.user.name || ""} email={session.user.email || ""} image={session.user.image} counts={counts} permissions={permissions} />;
 }
 
 export function AdminSidebarFallback() {

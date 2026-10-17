@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { getNextQueueIndex, getPreviousQueueIndex, reorderItems } from "@/lib/player/queue";
 import { getSleepTimerDeadline, type SleepTimerMode } from "@/lib/player/sleep-timer";
 import type { PlayerTrack, RepeatMode } from "@/lib/player/types";
+import { readMigratedLocalStorageItem, removeMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 interface PlayerState {
   queue: PlayerTrack[];
@@ -213,8 +214,12 @@ export const usePlayerStore = create<PlayerState>()(persist((set) => ({
     syncedUserId: null,
   }),
 }), {
-  name: "nasheed-library-player",
-  storage: createJSONStorage(() => localStorage),
+  name: "islamiclib-player",
+  storage: createJSONStorage(() => ({
+    getItem: readMigratedLocalStorageItem,
+    setItem: writeMigratedLocalStorageItem,
+    removeItem: removeMigratedLocalStorageItem,
+  })),
   partialize: (state) => ({
     queue: state.queue,
     currentIndex: state.currentIndex,

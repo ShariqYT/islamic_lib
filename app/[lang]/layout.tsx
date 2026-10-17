@@ -57,18 +57,18 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   title: {
-    default: "IslamicLib — Discover and listen to nasheeds",
+    default: "IslamicLib — Discover devotional recordings",
     template: "%s | IslamicLib",
   },
   description:
-    "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
+    "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists. Find the people and meaning behind every recording.",
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "IslamicLib",
-    title: "IslamicLib — Discover and listen to nasheeds",
+    title: "IslamicLib — Discover devotional recordings",
     description:
-      "Discover reviewed nasheeds, lyrics, artists, releases, and playlists. Listen deeply and find the people and meaning behind every recording.",
+      "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists. Find the people and meaning behind every recording.",
     images: [{
       url: "/brand/islamiclib-opengraph.png?v=islamiclib",
       width: 1200,
@@ -78,9 +78,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "IslamicLib — Discover and listen to nasheeds",
+    title: "IslamicLib — Discover devotional recordings",
     description:
-      "Discover reviewed nasheeds, lyrics, artists, releases, and playlists.",
+      "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists.",
     images: [{
       url: "/brand/islamiclib-opengraph.png?v=islamiclib",
       alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
@@ -109,7 +109,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <script
           id="theme-preference"
           dangerouslySetInnerHTML={{
-            __html: `const saved=(()=>{try{return localStorage.getItem("nasheedlibrary-theme")}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
+            __html: `const saved=(()=>{try{const key="islamiclib-theme";const current=localStorage.getItem(key);if(current!==null)return current;const legacy=localStorage.getItem("nasheedlibrary-theme");if(legacy!==null){localStorage.setItem(key,legacy);localStorage.removeItem("nasheedlibrary-theme")}return legacy}catch{return null}})();const theme=saved==="dark"||saved==="light"?saved:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=theme;document.documentElement.style.colorScheme=theme;const syncThemeColor=()=>document.querySelectorAll('meta[name="theme-color"]').forEach((meta)=>{meta.content=theme==="dark"?"#10141f":"#f5f7fc";meta.removeAttribute("media")});syncThemeColor();document.addEventListener("DOMContentLoaded",syncThemeColor,{once:true});`,
           }}
         />
         <script id="performance-tier" dangerouslySetInnerHTML={{ __html: performanceTierScript }} />

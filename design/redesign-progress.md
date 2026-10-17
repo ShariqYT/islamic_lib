@@ -5,8 +5,8 @@ All 6 user requirements and the complete screen-by-screen UX redesign across loa
 ## Completed items
 
 1. **Homepage nasheed display when backend is connected (`app/page.tsx`)**
-   - When `listPublishedTracks` / `listTrendingTracks` return published nasheeds, the hero `.glass-listening-card` spotlights the featured nasheed (`SPOTLIGHT NASHEED · {LANGUAGE}`, track link, artist link, duration, live sound visualizer, and direct `PlayTrackButton`).
-   - `.discovery-music` displays up to 8 tracks in `.discovery-track-grid`, plus a secondary `"Newly added nasheeds"` shelf (`.discovery-recent`) when additional recently published recordings exist, alongside `.discovery-spotlight`.
+   - When `listPublishedTracks` / `listTrendingTracks` return published nasheeds, the hero `.glass-listening-card` spotlights the featured recording (`FEATURED RECORDING · {LANGUAGE}`, track link, artist link, duration, live sound visualizer, and direct `PlayTrackButton`).
+   - `.discovery-recordings` displays up to 8 tracks in `.discovery-track-grid`, plus a secondary `"Newly added nasheeds"` shelf (`.discovery-recent`) when additional recently published recordings exist, alongside `.discovery-spotlight`.
    - Preserves calm setup and temporary-pause fallback states when the database is unconfigured or temporarily unreachable.
 
 2. **Responsive layout & `.catalog-track` 5-column grid alignment**
@@ -14,7 +14,7 @@ All 6 user requirements and the complete screen-by-screen UX redesign across loa
    - Added `.workspace-shell:has(.admin-login-page)` and responsive rules across `app/experience.css` and `app/redesign.css` for `320px–1800px` viewports.
 
 3. **512×512+ bold full-canvas favicon & brand icons**
-   - Upgraded `public/brand/nasheedlibrary-mark.svg`, `public/icon.svg`, `public/brand/nasheedlibrary-wordmark.svg`, `public/brand/nasheedlibrary-wordmark-dark.svg`, and `app/ui/brand-logo.tsx` to `512×512` (`viewBox="0 0 512 512"`) with a bolder, larger full-canvas arch (`stroke-width="38"`) and mint soundwave (`stroke-width="38"`).
+   - Upgraded `public/brand/islamiclib-mark.svg`, `public/icon.svg`, `public/brand/islamiclib-wordmark.svg`, `public/brand/islamiclib-wordmark-dark.svg`, and `app/ui/brand-logo.tsx` to `512×512` (`viewBox="0 0 512 512"`) with a bolder, larger full-canvas arch (`stroke-width="38"`) and mint soundwave (`stroke-width="38"`).
    - Regenerated `public/brand/icon-512.png`, `public/brand/icon-maskable-512.png`, `public/brand/icon-192.png`, `app/apple-icon.png`, and `app/favicon.ico` via `scripts/generate-brand-icons.mjs`, and advertised explicit `512x512` PNG/SVG icons in `app/layout.tsx` and `app/manifest.ts`.
 
 4. **All loading & error states redesigned + WorkspaceShell Suspense fix**

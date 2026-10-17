@@ -10,7 +10,7 @@ export type Instrumentation = (typeof instrumentationValues)[number];
 export const instrumentationDetails: Record<Instrumentation, { label: string; short: string; hint: string; param: string; heading: string }> = {
   VOCALS_ONLY: { label: "Vocals only", short: "Vocals only", hint: "Voices only — no instruments or percussion", param: "vocals", heading: "Vocals-only nasheeds" },
   DAFF: { label: "Vocals with daff", short: "With daff", hint: "Voices with a daff or light percussion", param: "daff", heading: "Nasheeds with daff" },
-  INSTRUMENTS: { label: "With instruments", short: "Instruments", hint: "Includes musical instruments", param: "instruments", heading: "Nasheeds with instruments" },
+  INSTRUMENTS: { label: "With instruments", short: "Instruments", hint: "Includes instruments", param: "instruments", heading: "Nasheeds with instruments" },
 };
 
 export function isInstrumentation(value: unknown): value is Instrumentation {
