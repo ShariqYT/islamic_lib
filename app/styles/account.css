@@ -30,7 +30,7 @@
   /* The profile menu already links to the admin workspace on small screens. */
   .header-actions .header-admin-link { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .profile-trigger { min-height: 36px; }
   .profile-trigger-avatar { width: 30px; height: 30px; font-size: 11px; }
   .profile-trigger-dot { left: 24px; }
@@ -317,4 +317,4 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 
 /* The entire account menu must remain reachable above mobile browser chrome/keyboards. */
 .profile-menu { max-height:min(var(--radix-dropdown-menu-content-available-height, 80dvh), calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
-@media(max-width:760px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }
+@media(max-width:768px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }

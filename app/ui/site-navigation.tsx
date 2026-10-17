@@ -114,7 +114,7 @@ export function SiteNavigation() {
       if (panel?.contains(target) || toggleRef.current?.contains(target) || (target instanceof Element && target.closest("[data-radix-popper-content-wrapper]"))) return;
       setOpenPathname(null);
     }
-    const closeOnDesktop = window.matchMedia("(min-width: 761px)");
+    const closeOnDesktop = window.matchMedia("(min-width: 769px)");
     const onBreakpoint = () => { if (closeOnDesktop.matches) setOpenPathname(null); };
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);

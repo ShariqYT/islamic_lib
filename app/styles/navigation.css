@@ -13,7 +13,7 @@ html .site-header .main-nav a:hover { color: var(--ink); }
 .mobile-nav-panel { display: none; }
 .mobile-nav-panel[hidden] { display: none !important; }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   html .site-header .header-inner { gap: 6px; }
   html .site-header .brand { margin-right: auto; min-width: 0; flex: 0 1 auto; }
   html .site-header .header-actions { order: 2; margin: 0; gap: 4px; flex: 0 0 auto; }
@@ -89,12 +89,12 @@ html .site-header .main-nav a:hover { color: var(--ink); }
 }
 
 /* Keep the two learning destinations visible without crowding the desktop bar. */
-@media (min-width:761px) and (max-width:1200px) {
+@media (min-width:769px) and (max-width:1200px) {
   html .site-header .main-nav a[href="/trending"], html .site-header .main-nav a[href="/new-releases"] { display:none; }
   html .site-header .main-nav { gap:12px; }
 }
 .mobile-worship-link { display:block; padding:12px; margin-bottom:8px; border:1px solid var(--line); border-radius:12px; background:var(--surface-muted); font-size:13px; }
-@media(max-width:760px) {
+@media(max-width:768px) {
   /* Keep the last navigation/language controls above a currently docked player. */
   .mobile-nav-panel { max-height:calc(100dvh - 104px - var(--np-mini-clearance, 0px)); }
 }
@@ -158,11 +158,11 @@ html .site-header .main-nav a[aria-current="page"]::after, html[data-theme="dark
 .mobile-nav-extra-links a[aria-current="page"] > svg { color: var(--ui-primary); }
 @keyframes public-nav-menu-in { from { opacity: 0; transform: translateY(-7px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes public-nav-menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-5px) scale(.99); } }
-@media (min-width: 761px) and (max-width: 1200px) {
+@media (min-width: 769px) and (max-width: 1200px) {
   html .site-header .main-nav { gap: 3px; }
   html .site-header .nav-more-trigger { padding-inline: 9px; font-size: 10px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .public-nav-menu { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -586,7 +586,7 @@ html #main-content .admin-config-copy p { margin: 0; color: var(--muted); font-s
 .admin-media-copy small { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .admin-media-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .admin-media-progress { display: grid; grid-column: 1 / -1; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .admin-review-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .admin-review-tabs::-webkit-scrollbar { display: none; }
   .admin-review-tabs .ui-tab { flex: 0 0 auto; }

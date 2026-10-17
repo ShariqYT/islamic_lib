@@ -576,13 +576,13 @@ html[lang="ur"] :is(p, li, small, label, .ui-hint) { line-height: 1.95; }
 html[lang="ur"] :is(h1, h2, h3) { line-height: 1.6; }
 html[lang="ar"] :is(p, li, small, label, .ui-hint) { line-height: 1.8; }
 /* The language menu lives in the mobile menu on phones, keeping the header on one line. */
-@media (max-width: 760px) { html .site-header .header-actions .language-toggle { display: none; } }
+@media (max-width: 768px) { html .site-header .header-actions .language-toggle { display: none; } }
 /* Nastaliq runs larger than Latin at the same size; scale display headings down a little for Urdu. */
 html[lang="ur"] :is(.discovery-intro h1, .subpage-heading h1, .explore-intro h1, .reminders-hero h1, .station-hero-copy h1) { font-size: clamp(38px, 5vw, 70px); }
 html[lang="ur"] .discovery-statement p { font-size: clamp(24px, 3.4vw, 42px); }
 html[dir="rtl"] :lang(en) { unicode-bidi: isolate; }
 .header-signin .label-short { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   html .site-header .header-signin .label-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   html .site-header .header-signin .label-short { display: inline; }
 }

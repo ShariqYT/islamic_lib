@@ -35,7 +35,7 @@ html[data-motion="reduce"] .discovery-statement p, html:not([data-motion]) .disc
 .discovery-companion:hover .discovery-companion-link svg { transform: translateX(3px); }
 .discovery-companion-link svg { transition: transform .3s ease; }
 
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .discovery-companions { grid-template-columns: minmax(0, 1fr); }
   .discovery-companion { min-height: 260px; }
 }

@@ -24,7 +24,7 @@ export function PrayerGuide() {
   return <main data-hydrated={hydrated} className="worship-page prayer-index" lang="en" dir="ltr">
     <header className="worship-hero prayer-hero">
       <div><span className="worship-eyebrow"><BookOpen size={14} /> Hanafi Sunni · Salah & Namaz</span><h1 data-motion="split">A guide for every<br /><em>moment of prayer.</em></h1><p>Choose your prayer. Learn each rak‘ah, its movements and its words—at your own pace.</p><nav className="worship-links"><a className="ui-btn" href="#choose-prayer">Choose a prayer <ArrowRight size={15} /></a><Link className="ui-btn ui-btn-ghost" href="/dua">Explore duas</Link></nav></div>
-      <div className="prayer-hero-art" data-motion="reveal"><Image src="/worship/standing.webp" alt="Illustration of a man standing in prayer" width={640} height={960} sizes="(max-width:760px) 160px, 260px" priority /><span>Intention. Understanding. Presence.</span></div>
+      <div className="prayer-hero-art" data-motion="reveal"><Image src="/worship/standing.webp" alt="Illustration of a man standing in prayer" width={640} height={960} sizes="(max-width:768px) 160px, 260px" priority /><span>Intention. Understanding. Presence.</span></div>
     </header>
     <section id="choose-prayer" className="prayer-picker" aria-labelledby="prayer-picker-title">
       <div className="worship-section-title"><div><span className="worship-eyebrow">01 / Find your guide</span><h2 id="prayer-picker-title">Which prayer are you learning?</h2></div><Link href="/reminders#prayer-times" className="worship-text-link">Prayer times & qibla ↗</Link></div>

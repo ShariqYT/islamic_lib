@@ -1099,7 +1099,7 @@ html[data-theme="dark"] .explore-track-grid .track-action-menu button:hover { ba
   .footer-main { grid-template-columns: 1.2fr repeat(3,minmax(100px,.65fr)); gap: 24px; }
   .explore-track-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .site-header { padding: 8px 0; }
   .header-inner { min-height: 60px; border-radius: 22px; }
   .site-navigation { margin-left: auto; }
@@ -1557,7 +1557,7 @@ html[data-theme="dark"] .offline-track-list > li { background: rgba(24, 26, 37,.
   html[data-theme="dark"] .home-track-row:hover, html[data-theme="dark"] .home-catalog-note,
   html[data-theme="dark"] .home-discovery-strip { background: #1b1d2a; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .home-search-link,
 .home-shortcuts a,

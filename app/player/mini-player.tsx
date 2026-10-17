@@ -18,7 +18,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
   const upcoming = Math.max(0, queue.length - currentIndex - 1);
   const { t } = useI18n();
   const status = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.playing : t.player.paused;
-  const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+  const isPhone = () => window.matchMedia("(max-width: 768px)").matches;
   const rootRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const suppressClickUntil = useRef(0);
