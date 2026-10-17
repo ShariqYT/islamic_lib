@@ -1,12 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { readMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 /** Browser notification permission, or "unsupported" where the Notification API is missing. */
 export type AlertPermission = NotificationPermission | "unsupported";
 
-const permissionEvent = "nasheedlibrary-notification-permission";
-export const remindersChangedEvent = "nasheedlibrary-reminders-changed";
+const permissionEvent = "islamiclib-notification-permission";
+export const remindersChangedEvent = "islamiclib-reminders-changed";
 
 function readPermission(): AlertPermission {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
@@ -56,14 +57,14 @@ export async function showSystemAlert(title: string, body: string, href: string,
  * when another tab (or an earlier tick) already claimed it.
  */
 export function claimOccurrence(key: string, at: number) {
-  const storageKey = `nasheedlibrary-reminder-fired:${key}`;
+  const storageKey = `islamiclib-reminder-fired:${key}`;
   try {
-    if (window.localStorage.getItem(storageKey)) return false;
-    window.localStorage.setItem(storageKey, String(at));
+    if (readMigratedLocalStorageItem(storageKey)) return false;
+    writeMigratedLocalStorageItem(storageKey, String(at));
     // Keep storage tidy: forget claims older than two days.
     for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
       const name = window.localStorage.key(index);
-      if (!name?.startsWith("nasheedlibrary-reminder-fired:")) continue;
+      if (!name?.startsWith("islamiclib-reminder-fired:")) continue;
       if (Number(window.localStorage.getItem(name)) < at - 2 * 86_400_000) window.localStorage.removeItem(name);
     }
     return true;

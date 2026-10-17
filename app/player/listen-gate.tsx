@@ -14,7 +14,7 @@ type ListenGateRequest = {
   action?: () => void;
 };
 
-const eventName = "nasheedlibrary:listen-gate";
+const eventName = "islamiclib:listen-gate";
 
 /** Opens the shared "Sign in to listen" dialog. */
 export function requestListenAccess(request: ListenGateRequest = {}) {

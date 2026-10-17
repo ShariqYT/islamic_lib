@@ -9,7 +9,7 @@ export function getPushConfig() {
   const publicKey = process.env.WEB_PUSH_VAPID_PUBLIC_KEY?.trim();
   const privateKey = process.env.WEB_PUSH_VAPID_PRIVATE_KEY?.trim();
   if (!publicKey || !privateKey) return null;
-  const contact = process.env.WEB_PUSH_CONTACT?.trim() || `mailto:${process.env.SMTP_FROM?.match(/<([^>]+)>/)?.[1] ?? process.env.SMTP_USER ?? "support@nasheedlibrary.app"}`;
+  const contact = process.env.WEB_PUSH_CONTACT?.trim() || `mailto:${process.env.SMTP_FROM?.match(/<([^>]+)>/)?.[1] ?? process.env.SMTP_USER ?? "support@islamiclib.app"}`;
   return { publicKey, privateKey, contact: contact.startsWith("mailto:") || contact.startsWith("https://") ? contact : `mailto:${contact}` };
 }
 

@@ -3,14 +3,15 @@ import { Checkbox } from "@/app/ui/checkbox";
 
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readMigratedLocalStorageItem, removeMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
-const storageKey = "nasheedlibrary-search-history";
+const storageKey = "islamiclib-search-history";
 const historyLimit = 10;
 type SearchHistory = { enabled: boolean; searches: string[] };
 
 function getSearchHistorySnapshot() {
   try {
-    return window.localStorage.getItem(storageKey) ?? "";
+    return readMigratedLocalStorageItem(storageKey) ?? "";
   } catch {
     return "";
   }
@@ -18,10 +19,10 @@ function getSearchHistorySnapshot() {
 
 function subscribeSearchHistory(listener: () => void) {
   window.addEventListener("storage", listener);
-  window.addEventListener("nasheedlibrary-search-history-change", listener);
+  window.addEventListener("islamiclib-search-history-change", listener);
   return () => {
     window.removeEventListener("storage", listener);
-    window.removeEventListener("nasheedlibrary-search-history-change", listener);
+    window.removeEventListener("islamiclib-search-history-change", listener);
   };
 }
 
@@ -46,8 +47,8 @@ function readSearchHistory(snapshot: string): SearchHistory | null {
 
 function writeSearchHistory(value: SearchHistory) {
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(value));
-    window.dispatchEvent(new Event("nasheedlibrary-search-history-change"));
+    writeMigratedLocalStorageItem(storageKey, JSON.stringify(value));
+    window.dispatchEvent(new Event("islamiclib-search-history-change"));
   } catch {
     // Browser storage can be unavailable in private or restricted contexts.
   }
@@ -83,8 +84,8 @@ export function SearchHistoryControls() {
       writeSearchHistory({ enabled: true, searches: [] });
     } else {
       try {
-        window.localStorage.removeItem(storageKey);
-        window.dispatchEvent(new Event("nasheedlibrary-search-history-change"));
+        removeMigratedLocalStorageItem(storageKey);
+        window.dispatchEvent(new Event("islamiclib-search-history-change"));
       } catch { /* Storage may be unavailable. */ }
     }
   }

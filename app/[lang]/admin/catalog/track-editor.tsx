@@ -1,9 +1,12 @@
 "use client";
 import { Checkbox } from "@/app/ui/checkbox";
+import { useI18n } from "@/app/ui/i18n";
 
 
 import Image from "next/image";
 import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import { RecordingTypeSelect } from "@/app/ui/recording-type-select";
+import type { RecordingType } from "@/lib/catalog/recording-type";
 import type { Mood } from "@/lib/catalog/sound";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Sparkles, Stamp, X } from "lucide-react";
@@ -32,6 +35,7 @@ type TrackDetails = {
   rightsDeclaration: boolean;
   offlineAllowed: boolean;
   downloadAllowed: boolean;
+  recordingType: RecordingType;
   instrumentation: string;
   moods: Mood[];
   durationSeconds: number;
@@ -42,7 +46,7 @@ type TrackDetails = {
   hasArtwork?: boolean;
 };
 
-type EditFields = Pick<TrackDetails, "slug" | "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "downloadAllowed" | "instrumentation" | "moods"> & {
+type EditFields = Pick<TrackDetails, "slug" | "title" | "primaryArtistId" | "albumId" | "language" | "transliteration" | "description" | "credits" | "releaseDate" | "status" | "offlineAllowed" | "downloadAllowed" | "recordingType" | "instrumentation" | "moods"> & {
   lyrics: string;
   translation: string;
   translationLanguage: string;
@@ -60,6 +64,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
   onUpdated: () => Promise<void>;
   onStatusChange?: (status: TrackStatus) => void;
 }) {
+  const { t } = useI18n();
   const [details, setDetails] = useState<TrackDetails | null>(null);
   const [fields, setFields] = useState<EditFields | null>(null);
   const [artists, setArtists] = useState<Option[]>([]);
@@ -95,6 +100,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           status: result.item.status,
           offlineAllowed: result.item.offlineAllowed,
           downloadAllowed: result.item.downloadAllowed === true,
+          recordingType: result.item.recordingType ?? "NASHEED",
           instrumentation: result.item.instrumentation ?? "",
           moods: result.item.moods ?? [],
           lyrics: result.lyrics ?? "",
@@ -298,6 +304,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
           </div></div>
           <textarea className="ui-textarea admin-lyrics-editor" ref={translationRef} dir="ltr" id={`edit-track-translation-${trackId}`} rows={9} maxLength={20_000} value={fields.translation} onChange={(event) => update("translation", event.currentTarget.value)} />
         </div>
+        <div className="ui-field"><span className="ui-label" id={`edit-track-recording-type-label-${trackId}`}>{t.search.recordingType}</span><RecordingTypeSelect labelledBy={`edit-track-recording-type-label-${trackId}`} value={fields.recordingType} onChange={(recordingType) => update("recordingType", recordingType)} disabled={saving} /></div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-instrumentation-label-${trackId}`}>Performance</label><InstrumentationSelect labelledBy={`edit-track-instrumentation-label-${trackId}`} value={fields.instrumentation} onChange={(value) => update("instrumentation", value)} disabled={saving} /></div>
         <div className="ui-field"><span className="ui-label" id={`edit-track-moods-label-${trackId}`}>Mood &amp; occasion <small>Up to 4</small></span><MoodPicker labelledBy={`edit-track-moods-label-${trackId}`} value={fields.moods} onChange={(moods) => update("moods", moods)} disabled={saving} /></div>
         <div className="ui-field"><label className="ui-label" id={`edit-track-translation-language-label-${trackId}`}>Translation language</label><SelectField aria-labelledby={`edit-track-translation-language-label-${trackId}`} value={fields.translationLanguage} onValueChange={(value) => update("translationLanguage", value)} options={translationLanguages} /></div>

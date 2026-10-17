@@ -34,9 +34,19 @@ export async function POST(request: Request) {
     if (!allowed) return Response.json({ error: "Please wait before trying again." }, { status: 429 });
 
     await connectToDatabase();
-    const existingUser = await UserModel.findOne({ email: parsed.data.email });
+    const existingUser = await UserModel.findOne({ email: parsed.data.email }).select("+verificationCodeHash +verificationExpiresAt");
     if (existingUser && (existingUser.status !== "ACTIVE" || existingUser.emailVerifiedAt)) {
-      return Response.json({ message: genericMessage }, { status: 202 });
+      return Response.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
+    }
+
+    if (existingUser?.verificationCodeHash && existingUser.verificationExpiresAt && existingUser.verificationExpiresAt.getTime() > Date.now()) {
+      const previousDelivery = await NotificationModel.findOne({
+        user: existingUser._id,
+        dedupeKey: `verify:${existingUser.verificationCodeHash}`,
+      }).select("emailState").lean();
+      if (previousDelivery && ["QUEUED", "SENDING", "SENT"].includes(previousDelivery.emailState)) {
+        return Response.json({ message: genericMessage }, { status: 202, headers: { "Cache-Control": "no-store" } });
+      }
     }
 
     const code = createVerificationCode();

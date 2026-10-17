@@ -27,6 +27,12 @@ describe("catalogSearchSchema", () => {
     });
   });
 
+  it("accepts the naat type filter and treats an empty type control as unset", () => {
+    expect(catalogSearchSchema.parse({ recordingType: "NAAT" }).recordingType).toBe("NAAT");
+    expect(catalogSearchSchema.parse({ recordingType: "" }).recordingType).toBeUndefined();
+    expect(catalogSearchSchema.safeParse({ recordingType: "INVALID" }).success).toBe(false);
+  });
+
   it("accepts bounded search filters", () => {
     expect(catalogSearchSchema.parse({
       q: "  Ya Nabi  ",

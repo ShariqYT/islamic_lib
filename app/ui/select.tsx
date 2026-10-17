@@ -15,7 +15,7 @@ export type SelectOption = {
 export type SelectOptionGroup = { label: string; options: SelectOption[] };
 
 /** Radix reserves "" for its placeholder state, so a selectable "all" option uses this internal token. */
-const EMPTY_VALUE = "__nasheedlibrary_empty__";
+const EMPTY_VALUE = "__islamiclib_empty__";
 
 type SelectFieldProps = {
   id?: string;

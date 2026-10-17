@@ -5,7 +5,7 @@ const details = {
   displayName: "Creator",
   biography: "A short introduction",
   websiteUrl: "https://example.org",
-  socialLinks: ["https://example.org/music"],
+  socialLinks: ["https://example.org/creator"],
 };
 
 describe("verified creator profile edits", () => {

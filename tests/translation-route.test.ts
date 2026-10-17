@@ -10,7 +10,7 @@ import { POST } from "@/app/api/translate/route";
 const request = (body: unknown) => new Request("https://example.test/api/translate", { method: "POST", headers: { Origin: "https://example.test", "Content-Type": "application/json" }, body: JSON.stringify(body) });
 beforeEach(() => {
   vi.clearAllMocks(); mocks.permission.mockResolvedValue({ id: "test-user" }); mocks.limit.mockResolvedValue(true); mocks.configured.mockReturnValue(true);
-  mocks.track.mockResolvedValue({ lyrics: { lines: [{ text: "hello" }] } }); mocks.translate.mockResolvedValue(["नमस्ते"]);
+  mocks.track.mockResolvedValue({ lyrics: { language: "Arabic", lines: [{ text: "مرحبا" }] } }); mocks.translate.mockResolvedValue(["नमस्ते"]);
 });
 describe("guarded translation route", () => {
   it("requires account permission before contacting the provider", async () => {
@@ -39,7 +39,12 @@ describe("guarded translation route", () => {
     const response = await POST(request({ scope: "lyrics", slug: "test", target: "hi", batch: 0 }));
     expect(response.status).toBe(200); expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.json()).toMatchObject({ lines: ["नमस्ते"], totalBatches: 1, generated: true });
-    expect(mocks.translate).toHaveBeenCalledWith(["hello"], "hi");
+    expect(mocks.translate).toHaveBeenCalledWith(["مرحبا"], "hi", "ar");
+  });
+  it("uses English as the source language for an interface preview", async () => {
+    const response = await POST(request({ scope: "interface", target: "fr", batch: 0 }));
+    expect(response.status).toBe(200);
+    expect(mocks.translate).toHaveBeenCalledWith(expect.any(Array), "fr", "en");
   });
   it("rejects stale source revisions before translation", async () => {
     expect((await POST(request({ scope: "lyrics", slug: "test", target: "hi", batch: 0, revision: "0".repeat(64) }))).status).toBe(409);

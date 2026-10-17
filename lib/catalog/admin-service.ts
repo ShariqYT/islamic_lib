@@ -198,7 +198,7 @@ export async function getAdminTrackDetails(id: string) {
   await connectToDatabase();
   const objectId = new Types.ObjectId(id);
   const track = await TrackModel.findById(objectId)
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed downloadAllowed instrumentation moods +mediaObjectKey +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate status rightsDeclaration offlineAllowed downloadAllowed recordingType instrumentation moods +mediaObjectKey +artworkObjectKey")
     .populate("primaryArtist", "name slug status")
     .populate("album", "title slug status")
     .lean();
@@ -233,6 +233,7 @@ export async function getAdminTrackDetails(id: string) {
       rightsDeclaration: track.rightsDeclaration,
       offlineAllowed: track.offlineAllowed,
       downloadAllowed: track.downloadAllowed === true,
+      recordingType: track.recordingType ?? "NASHEED",
       instrumentation: track.instrumentation ?? "",
       moods: normalizeMoods(track.moods),
       durationSeconds: track.durationSeconds,
@@ -331,6 +332,7 @@ export async function updateAdminCatalogEntity(input: {
         if (changes.releaseDate !== undefined) set.releaseDate = changes.releaseDate ? new Date(`${changes.releaseDate}T00:00:00.000Z`) : null;
         if (changes.offlineAllowed !== undefined) set.offlineAllowed = changes.offlineAllowed;
         if (changes.downloadAllowed !== undefined) set.downloadAllowed = changes.downloadAllowed;
+        if (changes.recordingType !== undefined) set.recordingType = changes.recordingType;
         if (changes.instrumentation !== undefined) set.instrumentation = changes.instrumentation || null;
         if (changes.moods !== undefined) set.moods = normalizeMoods(changes.moods);
         const nextArtistId = changes.primaryArtistId ? new Types.ObjectId(changes.primaryArtistId) : track.primaryArtist;

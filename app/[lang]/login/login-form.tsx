@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/app/ui/i18n";
 import { en } from "@/lib/i18n/dictionaries/en";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef, type FormEvent } from "react";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
 import { loginAction, type LoginActionState } from "@/app/[lang]/login/actions";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -12,14 +12,33 @@ const initialState: LoginActionState = {};
 
 export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { callbackUrl?: string; adminOnly?: boolean }) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
+  const submitLock = useRef(false);
+  const hasSubmitted = useRef(false);
+  const previousState = useRef(state);
   const { t } = useI18n();
   // The administration area stays in English whatever the interface language.
   const a = adminOnly ? en.auth : t.auth;
   useEffect(() => { if (state.redirectTo) window.location.replace(state.redirectTo); }, [state.redirectTo]);
   useEffect(() => { if (state.error) showToast(state.error, "error"); }, [state]);
+  useEffect(() => {
+    if (pending) hasSubmitted.current = true;
+    else if (hasSubmitted.current || previousState.current !== state) {
+      submitLock.current = false;
+      hasSubmitted.current = false;
+    }
+    previousState.current = state;
+  }, [pending, state]);
+
+  function protectDuplicateSubmit(event: FormEvent<HTMLFormElement>) {
+    if (submitLock.current || pending || state.redirectTo) {
+      event.preventDefault();
+      return;
+    }
+    submitLock.current = true;
+  }
 
   return (
-    <form className={`auth-form${adminOnly ? " admin-login-form" : ""}`} action={formAction}>
+    <form className={`auth-form${adminOnly ? " admin-login-form" : ""}`} action={formAction} onSubmit={protectDuplicateSubmit} aria-busy={pending}>
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
       {adminOnly ? <input type="hidden" name="adminOnly" value="true" /> : null}
       <label htmlFor="email">{a.email}</label>
@@ -27,7 +46,7 @@ export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { cal
       <label htmlFor="password">{a.password}</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
       {state.error ? <p className="form-message form-error" role="alert">{state.error}</p> : null}
-      <button className="button button-dark auth-submit" type="submit" disabled={pending || Boolean(state.redirectTo)}>
+      <button className="button button-dark auth-submit" type="submit" disabled={pending || Boolean(state.redirectTo)} aria-live="polite">
         {pending
           ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Signing in…</>
           : adminOnly

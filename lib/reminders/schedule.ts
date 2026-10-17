@@ -98,7 +98,7 @@ export function buildCalendar(reminders: CalendarReminder[], now: Date) {
     const description = [reminder.note, reminder.url].filter(Boolean).join("\n");
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${reminder.id}@nasheedlibrary`,
+      `UID:${reminder.id}@islamiclib`,
       `DTSTAMP:${icsStamp(now)}`,
       `DTSTART:${start}`,
       "DURATION:PT10M",

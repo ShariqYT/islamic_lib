@@ -135,7 +135,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only replay when the sheet opens or closes
   }, [open]);
 
-  // Artwork breathes: full size while playing, gently recessed while paused (Apple Music-style).
+  // Artwork breathes: full size while playing, gently recessed while paused (streaming-player-style).
   useEffect(() => {
     const art = artRef.current;
     if (!art || reducedMotion()) return;

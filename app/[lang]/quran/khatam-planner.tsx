@@ -16,9 +16,10 @@ import { useHydrated } from "@/app/ui/use-hydrated";
 import { useNow } from "@/app/ui/use-now";
 import { showToast } from "@/app/ui/toast-viewport";
 import { confirmAction } from "@/app/ui/confirm-dialog";
+import { readMigratedLocalStorageItem, removeMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
-const storageKey = "nasheedlibrary-quran-khatam";
-const changeEvent = "nasheedlibrary-quran-khatam-change";
+const storageKey = "islamiclib-quran-khatam";
+const changeEvent = "islamiclib-quran-khatam-change";
 
 function subscribe(listener: () => void) {
   window.addEventListener("storage", listener);
@@ -26,12 +27,12 @@ function subscribe(listener: () => void) {
   return () => { window.removeEventListener("storage", listener); window.removeEventListener(changeEvent, listener); };
 }
 function readSnapshot() {
-  try { return window.localStorage.getItem(storageKey) ?? ""; } catch { return ""; }
+  return readMigratedLocalStorageItem(storageKey) ?? "";
 }
 function writePlan(plan: KhatamPlan | null) {
   try {
-    if (plan) window.localStorage.setItem(storageKey, JSON.stringify(plan));
-    else window.localStorage.removeItem(storageKey);
+    if (plan) writeMigratedLocalStorageItem(storageKey, JSON.stringify(plan));
+    else removeMigratedLocalStorageItem(storageKey);
     window.dispatchEvent(new Event(changeEvent));
   } catch {
     // Without storage the plan lasts for this visit only.

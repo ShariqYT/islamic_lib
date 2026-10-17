@@ -35,6 +35,7 @@ export async function getPublishedPlayerTracks(trackIds: string[]) {
       slug: 1,
       title: 1,
       language: 1,
+      recordingType: { $ifNull: ["$recordingType", "NASHEED"] },
       durationSeconds: 1,
       offlineAllowed: { $eq: ["$offlineAllowed", true] },
       artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },

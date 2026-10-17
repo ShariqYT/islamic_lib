@@ -3,17 +3,18 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { defaultTranslation, isTranslationCode, isValidVerse, type QuranTranslationCode } from "@/lib/quran/meta";
 import { isTafsirSlug } from "@/lib/quran/tafsir";
+import { readMigratedLocalStorageItem, removeMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 /**
  * Reading preferences, bookmarks and the last-read position live in this browser only. They are
  * small, private and work for guests, so they never touch the account.
  */
 const keys = {
-  preferences: "nasheedlibrary-quran-preferences",
-  bookmarks: "nasheedlibrary-quran-bookmarks",
-  lastRead: "nasheedlibrary-quran-last-read",
+  preferences: "islamiclib-quran-preferences",
+  bookmarks: "islamiclib-quran-bookmarks",
+  lastRead: "islamiclib-quran-last-read",
 } as const;
-const changeEvent = "nasheedlibrary-quran-change";
+const changeEvent = "islamiclib-quran-change";
 
 export type QuranPreferences = {
   translation: QuranTranslationCode;
@@ -35,13 +36,13 @@ export type QuranLastRead = { surah: number; verse: number; at: number };
 export const defaultPreferences: QuranPreferences = { translation: defaultTranslation, showTranslation: true, showTransliteration: true, arabicSize: 2, autoScroll: true, wordByWord: false, hideArabic: false, tafsir: "" };
 
 function read(key: string) {
-  try { return window.localStorage.getItem(key) ?? ""; } catch { return ""; }
+  return readMigratedLocalStorageItem(key) ?? "";
 }
 
 function write(key: string, value: unknown) {
   try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
+    if (value === null) removeMigratedLocalStorageItem(key);
+    else writeMigratedLocalStorageItem(key, JSON.stringify(value));
     window.dispatchEvent(new Event(changeEvent));
   } catch {
     // Storage can be unavailable in private browsing; the reader still works for this visit.

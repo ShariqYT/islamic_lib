@@ -13,7 +13,7 @@ export default function GetTheAppPage() {
   const appStoreUrl = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
   return (
     <main className="subpage page-width app-page">
-      <div className="section-kicker"><span>NASHEEDLIBRARY</span><span className="kicker-line" /> ON EVERY DEVICE</div>
+      <div className="section-kicker"><span>ISLAMICLIB</span><span className="kicker-line" /> ON EVERY DEVICE</div>
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> Get the app</p>
         <h1>Your library,<br /><em>one tap away.</em></h1>

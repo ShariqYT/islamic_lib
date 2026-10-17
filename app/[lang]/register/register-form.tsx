@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { CircleCheck, LoaderCircle } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
 import { VerificationCodeForm } from "@/app/[lang]/verify-email/verification-code-form";
 import { OAuthSignInButtons } from "@/app/[lang]/login/oauth-signin-buttons";
@@ -13,6 +14,7 @@ export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
   const [status, setStatus] = useState<FormStatus>(null);
   const [pending, setPending] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState("");
+  const requestInFlight = useRef(false);
 
   async function submit(formData: FormData) {
     setPending(true);
@@ -42,14 +44,25 @@ export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
       setStatus({ kind: "error", message });
       showToast(message, "error");
     } finally {
+      requestInFlight.current = false;
       setPending(false);
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
+    void submit(new FormData(event.currentTarget));
   }
 
   if (verificationEmail) {
     return (
       <div className="register-verification-step">
-        <p className="register-verification-lede">If this address needs verification, an 8-digit code is on its way. Already have an account? Sign in below.</p>
+        <div className="ui-alert" data-tone="success" role="status">
+          <CircleCheck size={18} aria-hidden="true" />
+          <div><strong>Check your email</strong><p>If this address needs verification, an 8-digit code is on its way. Already have an account? Sign in below.</p></div>
+        </div>
         <VerificationCodeForm initialEmail={verificationEmail} showContinueLink />
         <button className="verification-back-button" type="button" onClick={() => setVerificationEmail("")}>Use a different email</button>
       </div>
@@ -58,16 +71,16 @@ export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
 
   return (
     <>
-      <form className="auth-form" action={submit}>
+      <form className="auth-form" onSubmit={handleSubmit} aria-busy={pending}>
         <label htmlFor="name">Your name</label>
-        <input id="name" name="name" type="text" autoComplete="name" required minLength={2} maxLength={100} />
+        <input id="name" name="name" type="text" autoComplete="name" required minLength={2} maxLength={100} disabled={pending} />
         <label htmlFor="email">Email address</label>
-        <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
+        <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} disabled={pending} />
         <label htmlFor="password">Password <span className="field-hint">12 characters or more</span></label>
-        <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
+        <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={pending} />
         {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
-        <button className="button button-dark auth-submit" type="submit" disabled={pending}>
-          {pending ? "Creating account…" : "Create account"}<span aria-hidden="true">→</span>
+        <button className="button button-dark auth-submit" type="submit" disabled={pending} aria-live="polite">
+          {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Creating account…</> : <>Create account<span aria-hidden="true">→</span></>}
         </button>
         <p className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></p>
       </form>

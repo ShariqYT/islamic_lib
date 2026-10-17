@@ -9,6 +9,7 @@ import { localDateKey } from "@/lib/quran/meta";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { useNow } from "@/app/ui/use-now";
 import { showToast } from "@/app/ui/toast-viewport";
+import { readMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 const phrases = [
   { id: "subhanallah", arabic: "سُبْحَانَ ٱللَّٰهِ", latin: "SubhanAllah", meaning: "Glory be to Allah" },
@@ -24,11 +25,11 @@ const targets = [33, 99, 100] as const;
 type PhraseId = (typeof phrases)[number]["id"];
 type DhikrState = { date: string; phrase: PhraseId; target: number; counts: Partial<Record<PhraseId, number>>; lifetime: number };
 
-const storageKey = "nasheedlibrary-dhikr";
-const changeEvent = "nasheedlibrary-dhikr-change";
+const storageKey = "islamiclib-dhikr";
+const changeEvent = "islamiclib-dhikr-change";
 
 function read() {
-  try { return window.localStorage.getItem(storageKey) ?? ""; } catch { return ""; }
+  return readMigratedLocalStorageItem(storageKey) ?? "";
 }
 
 function parse(snapshot: string, today: string): DhikrState {
@@ -49,7 +50,7 @@ function parse(snapshot: string, today: string): DhikrState {
 
 function write(state: DhikrState) {
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(state));
+    writeMigratedLocalStorageItem(storageKey, JSON.stringify(state));
     window.dispatchEvent(new Event(changeEvent));
   } catch {
     // Storage unavailable; the counter still works until the page reloads.

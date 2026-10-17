@@ -12,7 +12,7 @@ import { SessionRevocation } from "@/app/[lang]/settings/session-revocation";
 import { EmailChangeForm } from "@/app/[lang]/settings/email-change-form";
 import { AccountDeletion } from "@/app/[lang]/settings/account-deletion";
 import { EmailPreferences } from "@/app/[lang]/settings/email-preferences";
-import { initialsFor } from "@/app/ui/initials";
+import { UserAvatar } from "@/app/ui/user-avatar";
 import type { UserRole } from "@/models/user";
 
 export const metadata = { title: "Account settings", robots: { index: false, follow: false } };
@@ -44,7 +44,7 @@ async function SettingsContent() {
   return (
     <main className="subpage page-width settings-page">
       <header className="settings-hero">
-        <span className="ui-avatar ui-avatar-xl" aria-hidden="true">{initialsFor(session.user.name, session.user.email)}</span>
+        <UserAvatar size="xl" src={session.user.image} name={session.user.name} email={session.user.email} />
         <div className="settings-hero-copy">
           <p className="ui-page-eyebrow"><ShieldCheck size={14} aria-hidden="true" /> Account and security</p>
           <h1 className="ui-page-title">{session.user.name || "Your account"}</h1>
@@ -67,7 +67,7 @@ async function SettingsContent() {
             <p>How your name appears across IslamicLib.</p>
           </div>
           <div className="settings-section-body">
-            <ProfileForm initialName={session.user.name ?? ""} />
+            <ProfileForm initialName={session.user.name ?? ""} initialAvatarUrl={session.user.image} />
           </div>
         </section>
 

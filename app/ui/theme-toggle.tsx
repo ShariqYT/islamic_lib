@@ -4,6 +4,7 @@ import { Toggle } from "@/app/ui/toggle";
 
 import { useI18n } from "@/app/ui/i18n";
 import { isLitePerformance } from "@/lib/perf/tier";
+import { readMigratedLocalStorageItem, writeMigratedLocalStorageItem } from "@/lib/storage/local-storage-migration";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
@@ -15,13 +16,13 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (callback: () => void) => ThemeViewTransition;
 };
 
-const storageKey = "nasheedlibrary-theme";
+const storageKey = "islamiclib-theme";
 const themeColors: Record<Theme, string> = { light: "#f5f7fc", dark: "#10141f" };
-const themeEvent = "nasheedlibrary-theme-change";
+const themeEvent = "islamiclib-theme-change";
 
 function readTheme(): Theme {
   try {
-    const saved = localStorage.getItem(storageKey);
+    const saved = readMigratedLocalStorageItem(storageKey);
     if (saved === "light" || saved === "dark") return saved;
   } catch { /* Use the document or device preference when storage is unavailable. */ }
   const current = document.documentElement.dataset.theme;
@@ -67,7 +68,7 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
 
   const commitTheme = useCallback((nextTheme: Theme) => {
     flushSync(() => {
-      try { localStorage.setItem(storageKey, nextTheme); } catch { /* Keep this choice for the current visit. */ }
+      try { writeMigratedLocalStorageItem(storageKey, nextTheme); } catch { /* Keep this choice for the current visit. */ }
       applyTheme(nextTheme);
       window.dispatchEvent(new Event(themeEvent));
     });

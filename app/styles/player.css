@@ -336,7 +336,7 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
   .np-mobile-tabs button { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; border: 0; border-radius: 14px; background: transparent; color: var(--np-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
   .np-mobile-tabs button[aria-pressed="true"] { background: rgba(255, 255, 255, .11); color: var(--np-ink); }
 
-  /* Panel views replace the artwork with a compact header (Apple Music-style). */
+  /* Panel views replace the artwork with a compact header (streaming-player-style). */
   .np-sheet:not([data-view="art"]) .np-stage { display: contents; }
   .np-sheet:not([data-view="art"]) :is(.np-stage-art, .np-meta) { display: none; }
   .np-sheet:not([data-view="art"]) .np-compact-header { display: flex; order: 0; align-items: center; gap: 12px; margin: 6px 0 12px; }
@@ -383,7 +383,7 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
   .player-lyrics-embedded .lyric-active button { transform:none; }
 }
 @media(max-width:760px) {
-  .np-sheet:not([data-view="art"]) .np-side:has(.ai-translation-control[data-state="open"]) { flex-basis:520px; min-height:520px; }
+  .np-sheet:not([data-view="art"]) .np-side:has(.google-translation-control[data-state="open"]) { flex-basis:520px; min-height:520px; }
 }
 /* Radix sliders retain the player's contrast and responsive grid placement. */
 .np-progress-full .ui-slider { grid-area:bar; }

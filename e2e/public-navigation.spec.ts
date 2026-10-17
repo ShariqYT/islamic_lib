@@ -30,7 +30,7 @@ test("verified creator directory is public and explains profile verification", a
 
 test("the theme preference toggles and persists across navigation", async ({ page }) => {
   await page.goto("/");
-  await page.evaluate(() => localStorage.removeItem("nasheedlibrary-theme"));
+  await page.evaluate(() => localStorage.removeItem("islamiclib-theme"));
   await page.reload();
   const themeButton = page.getByRole("button", { name: "Switch to dark theme" });
   await expect(themeButton).toBeVisible();
@@ -62,7 +62,7 @@ test("search history is opt-in and can be cleared on this device", async ({ page
   await page.getByRole("button", { name: "Clear history" }).click();
   await expect(page.getByRole("heading", { name: "Recent searches" })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => {
-    const history = JSON.parse(localStorage.getItem("nasheedlibrary-search-history") ?? "null") as { searches?: string[] } | null;
+    const history = JSON.parse(localStorage.getItem("islamiclib-search-history") ?? "null") as { searches?: string[] } | null;
     return history?.searches ?? [];
   })).toEqual([]);
   await page.getByRole("checkbox", { name: "Remember search terms on this device" }).uncheck();

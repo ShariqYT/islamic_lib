@@ -2,6 +2,7 @@ import { z } from "zod";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { lyricsTranslationLanguages } from "@/lib/validation/submission";
 import { instrumentationValues, maxMoodsPerTrack, moodValues } from "@/lib/catalog/sound";
+import { recordingTypeValues } from "@/lib/catalog/recording-type";
 
 const reviewNote = z.string().trim().min(10).max(4_000);
 
@@ -25,6 +26,7 @@ export const submissionRefineSchema = z.object({
   translationLanguage: z.union([z.enum(lyricsTranslationLanguages), z.literal("")]).optional(),
   offlinePermissionDeclaration: z.boolean().optional(),
   downloadPermissionDeclaration: z.boolean().optional(),
+  recordingType: z.enum(recordingTypeValues).optional(),
   instrumentation: z.union([z.enum(instrumentationValues), z.literal("")]).optional(),
   moods: z.array(z.enum(moodValues)).max(maxMoodsPerTrack).optional(),
 }).strict().refine((value) => Object.values(value).some((field) => field !== undefined), {

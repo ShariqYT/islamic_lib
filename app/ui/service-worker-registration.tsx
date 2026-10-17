@@ -19,7 +19,7 @@ export function ServiceWorkerRegistration() {
           await Promise.all(libraryWorkers.map((registration) => registration.unregister()));
           if ("caches" in window) {
             const keys = await caches.keys();
-            await Promise.all(keys.filter((key) => key.startsWith("nasheed-library-shell-")).map((key) => caches.delete(key)));
+            await Promise.all(keys.filter((key) => key.startsWith("islamiclib-shell-") || key.startsWith("nasheed-library-shell-")).map((key) => caches.delete(key)));
           }
           // An unregistered worker controls the current page until navigation.
           if (libraryWorkers.length && navigator.serviceWorker.controller) window.location.reload();

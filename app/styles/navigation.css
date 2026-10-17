@@ -98,3 +98,75 @@ html .site-header .main-nav a:hover { color: var(--ink); }
   /* Keep the last navigation/language controls above a currently docked player. */
   .mobile-nav-panel { max-height:calc(100dvh - 104px - var(--np-mini-clearance, 0px)); }
 }
+
+/* Desktop's animated "More" menu makes every footer destination reachable from the header. */
+html .site-header .main-nav { gap: 4px; }
+html .site-header .nav-more-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 8px 12px;
+  border: 1px solid transparent; border-radius: 100px; background: transparent; color: var(--muted);
+  font: 600 11px/1 var(--font-sans); cursor: pointer; transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+html .site-header .nav-more-trigger:hover, html .site-header .nav-more-trigger[data-state="open"] {
+  border-color: color-mix(in srgb, var(--ui-primary) 25%, var(--glass-border)); background: var(--ui-primary-soft); color: var(--ui-primary);
+}
+html .site-header .nav-more-trigger:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+html .site-header .nav-more-trigger[data-state="open"] > svg { transform: rotate(180deg); }
+html .site-header .nav-more-trigger > svg { transition: transform .2s var(--ui-ease); }
+html .site-header .main-nav a[aria-current="page"], html[data-theme="dark"] .site-header .main-nav a[aria-current="page"] {
+  position: relative; border: 1px solid color-mix(in srgb, var(--ui-primary) 27%, var(--glass-border));
+  background: linear-gradient(135deg, var(--ui-primary-soft), color-mix(in srgb, var(--ui-primary) 5%, var(--surface)));
+  color: var(--ui-primary); font-weight: 750; box-shadow: 0 3px 11px rgba(35, 45, 94, .11), inset 0 1px rgba(255, 255, 255, .38);
+}
+html .site-header .main-nav a[aria-current="page"]::after, html[data-theme="dark"] .site-header .main-nav a[aria-current="page"]::after {
+  content: ""; position: absolute; inset-inline: 14px; bottom: 3px; height: 2px; border-radius: 99px;
+  background: var(--ui-primary); opacity: .75;
+}
+.public-nav-menu {
+  z-index: 100; width: min(860px, calc(100vw - 28px)); max-height: min(78dvh, 660px); overflow: auto; overscroll-behavior: contain;
+  padding: 18px; border: 1px solid var(--ui-pop-border); border-radius: 22px; background: var(--ui-pop-bg); color: var(--ink);
+  box-shadow: var(--ui-pop-shadow); transform-origin: var(--radix-dropdown-menu-content-transform-origin); animation: public-nav-menu-in .2s var(--ui-ease) both;
+}
+.public-nav-menu[data-state="closed"] { animation: public-nav-menu-out .14s ease-in both; }
+.public-nav-menu-kicker { margin: 0 0 12px; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.public-nav-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.public-nav-menu-group { min-width: 0; }
+.public-nav-menu-title { display: block; padding: 8px 8px 7px; color: var(--ui-primary); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.public-nav-menu-links { display: grid; gap: 3px; }
+.public-nav-menu-item {
+  display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 9px; border: 1px solid transparent; border-radius: 11px;
+  color: var(--ink); font-size: 11.5px; font-weight: 600; line-height: 1.35; text-decoration: none;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s var(--ui-ease);
+}
+.public-nav-menu-item > svg { flex: 0 0 auto; color: var(--muted); }
+.public-nav-menu-item:hover, .public-nav-menu-item:focus-visible, .public-nav-menu-item[data-highlighted] { outline: none; background: var(--ui-hover); border-color: var(--glass-border); color: var(--ui-primary); }
+.public-nav-menu-item[aria-current="page"] { background: var(--ui-primary-soft); border-color: color-mix(in srgb, var(--ui-primary) 30%, var(--glass-border)); color: var(--ui-primary); font-weight: 750; }
+.public-nav-menu-item[aria-current="page"] > svg { color: var(--ui-primary); }
+.mobile-nav-extra-groups { display: grid; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--glass-border); }
+.mobile-nav-extra-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mobile-nav-extra-links a {
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 40px; padding: 8px 10px; overflow: hidden;
+  border: 1px solid var(--glass-border); border-radius: 12px; background: var(--surface-muted); color: var(--ink);
+  font-size: 11px; font-weight: 650; line-height: 1.35; text-decoration: none; transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.mobile-nav-extra-links a > svg { flex: 0 0 auto; color: var(--muted); }
+.mobile-nav-extra-links a > span { overflow: hidden; text-overflow: ellipsis; }
+.mobile-nav-extra-links a:hover, .mobile-nav-extra-links a:focus-visible { border-color: color-mix(in srgb, var(--ui-primary) 35%, var(--glass-border)); background: var(--ui-hover); color: var(--ui-primary); }
+.mobile-nav-extra-links a[aria-current="page"], .mobile-worship-link[aria-current="page"] {
+  border-color: color-mix(in srgb, var(--ui-primary) 38%, var(--glass-border)); background: var(--ui-primary-soft); color: var(--ui-primary); font-weight: 750;
+  box-shadow: inset 3px 0 var(--ui-primary), 0 3px 12px rgba(35, 45, 94, .08);
+}
+.mobile-nav-extra-links a[aria-current="page"] > svg { color: var(--ui-primary); }
+@keyframes public-nav-menu-in { from { opacity: 0; transform: translateY(-7px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes public-nav-menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-5px) scale(.99); } }
+@media (min-width: 761px) and (max-width: 1200px) {
+  html .site-header .main-nav { gap: 3px; }
+  html .site-header .nav-more-trigger { padding-inline: 9px; font-size: 10px; }
+}
+@media (max-width: 760px) {
+  .public-nav-menu { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-nav-menu, .public-nav-menu[data-state="closed"] { animation: none; }
+  html .site-header .nav-more-trigger, html .site-header .nav-more-trigger > svg { transition: none; }
+  .public-nav-menu-item, .mobile-nav-extra-links a { transition: none; }
+}

@@ -6,7 +6,7 @@ import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, MessageSquareWarning, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import type { UserRole } from "@/models/user";
-import { initialsFor } from "@/app/ui/initials";
+import { UserAvatar } from "@/app/ui/user-avatar";
 
 export type AdminNavPermissions = { submissions: boolean; rights: boolean; catalog: boolean; users: boolean; audit: boolean; settings: boolean };
 type NavLink = { href: string; label: string; icon: LucideIcon; count?: number; visible: boolean };
@@ -28,10 +28,11 @@ export function AdminNavigationRefresh() {
   return null;
 }
 
-export function AdminSidebarNav({ role, name, email, counts, permissions }: {
+export function AdminSidebarNav({ role, name, email, image, counts, permissions }: {
   role: UserRole;
   name: string;
   email: string;
+  image?: string | null;
   counts: { submissions: number; reports: number; creators: number; feedback: number };
   permissions: AdminNavPermissions;
 }) {
@@ -90,7 +91,7 @@ export function AdminSidebarNav({ role, name, email, counts, permissions }: {
         <ArrowUpRight size={15} aria-hidden="true" />Back to the library
       </Link>
       <div className="admin-sidebar-user">
-        <span className="ui-avatar" aria-hidden="true">{initialsFor(name, email)}</span>
+        <UserAvatar src={image} name={name} email={email} />
         <div><strong title={displayName}>{displayName}</strong><small>{roleLabels[role]}</small></div>
         <button className="ui-icon-btn" type="button" aria-label="Sign out" title="Sign out" disabled={signingOut} onClick={() => { setSigningOut(true); void signOut({ redirectTo: "/admin/login" }); }}>
           {signingOut ? <LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> : <LogOut size={16} aria-hidden="true" />}

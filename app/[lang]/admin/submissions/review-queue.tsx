@@ -1,11 +1,14 @@
 "use client";
 import { Toggle } from "@/app/ui/toggle";
+import { useI18n } from "@/app/ui/i18n";
 
 import { Checkbox } from "@/app/ui/checkbox";
 
 
 import Image from "next/image";
 import { InstrumentationSelect, MoodPicker } from "@/app/ui/sound-fields";
+import { RecordingTypeSelect } from "@/app/ui/recording-type-select";
+import type { RecordingType } from "@/lib/catalog/recording-type";
 import type { Mood } from "@/lib/catalog/sound";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -30,6 +33,7 @@ type ReviewItem = {
   transliteration?: string;
   description?: string;
   credits?: string;
+  recordingType?: RecordingType;
   status: QueueStatus;
   offlinePermissionDeclaration?: boolean;
   downloadPermissionDeclaration?: boolean;
@@ -53,6 +57,7 @@ type Draft = {
   lyrics: string;
   translation: string;
   translationLanguage: string;
+  recordingType: RecordingType;
   offlinePermissionDeclaration: boolean;
   downloadPermissionDeclaration: boolean;
   instrumentation: string;
@@ -234,6 +239,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
   canManageCatalog: boolean;
   onChanged: () => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState<Draft>({
     title: item.title,
     artistName: item.artistName,
@@ -245,6 +251,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     lyrics: "",
     translation: "",
     translationLanguage: "",
+    recordingType: item.recordingType ?? "NASHEED",
     offlinePermissionDeclaration: item.offlinePermissionDeclaration === true,
     downloadPermissionDeclaration: item.downloadPermissionDeclaration === true,
     instrumentation: "",
@@ -452,7 +459,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
     });
   }
 
-  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration" | "downloadPermissionDeclaration" | "moods">>(key: K) => (event: { currentTarget: { value: string } }) => {
+  const field = <K extends Exclude<keyof Draft, "offlinePermissionDeclaration" | "downloadPermissionDeclaration" | "recordingType" | "moods">>(key: K) => (event: { currentTarget: { value: string } }) => {
     const value = event.currentTarget.value;
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -467,6 +474,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
         <div className="admin-review-title">
           <h2 dir="auto">{draft.title}</h2>
           <p>{draft.artistName} · {draft.language}{draft.albumTitle ? ` · ${draft.albumTitle}` : ""}</p>
+          <span className="ui-badge">{draft.recordingType === "NAAT" ? t.search.naat : t.search.nasheed}</span>
         </div>
         <span className="ui-badge ui-badge-dot" data-tone={badge.tone}>{badge.label}</span>
       </header>
@@ -480,6 +488,8 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
         {currentStatus === "IN_REVIEW" ? <div><dt>Reviewer</dt><dd>{isAssignedToMe ? "You" : item.reviewer?.name ?? "Another reviewer"}</dd></div> : null}
         {item.reviewedAt && ["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(currentStatus) ? <div><dt>Decided</dt><dd><time dateTime={item.reviewedAt}>{dateFormatter.format(new Date(item.reviewedAt))}</time>{item.reviewer?.name ? <small>by {item.reviewer.name}</small> : null}</dd></div> : null}
       </dl>
+
+      {draft.recordingType === "NAAT" ? <div className="ui-alert naat-policy-note" data-tone="warning" role="note"><Info size={16} aria-hidden="true" /><div><strong>{t.explore.naatGuideline}</strong><p>{t.explore.naatPolicy} {t.explore.naatPolicyReview}</p></div></div> : null}
 
       {draft.description || draft.credits ? (
         <div className="admin-review-notes">
@@ -536,7 +546,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
             <Accordion.Header className="ui-accordion-header">
               <Accordion.Trigger className="ui-accordion-trigger">
                 <span className="ui-accordion-icon"><PencilLine size={18} aria-hidden="true" /></span>
-                <span className="ui-accordion-copy"><strong>Edit every detail</strong><small>Title, artist, album, language, sound and mood, text, lyrics, translation, offline permission, cover art and audio. Clear a field to remove it.</small></span>
+                <span className="ui-accordion-copy"><strong>Edit every detail</strong><small>Type, title, artist, album, language, sound and mood, text, lyrics, translation, offline permission, cover art and audio. Clear a field to remove it.</small></span>
                 <ChevronDown className="ui-accordion-chevron" size={18} aria-hidden="true" />
               </Accordion.Trigger>
             </Accordion.Header>
@@ -547,7 +557,8 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
                   <>
                     <MediaManager subject="submissions" id={item._id} title={draft.title} artworkUrl={artworkUrl || null} hasArtwork={hasArtwork} onChanged={onMediaChanged} disabled={pending !== ""} />
                     <form className="admin-form-grid" onSubmit={(event) => void save(event)}>
-                      <div className="ui-field"><label className="ui-label" htmlFor={idFor("title")}><span>Nasheed title</span></label><input className="ui-input" id={idFor("title")} dir="auto" value={draft.title} maxLength={180} required onChange={field("title")} /></div>
+                      <div className="ui-field"><span className="ui-label" id={idFor("recording-type-label")}>{t.search.recordingType}</span><RecordingTypeSelect labelledBy={idFor("recording-type-label")} value={draft.recordingType} onChange={(recordingType) => setDraft((current) => ({ ...current, recordingType }))} /></div>
+                      <div className="ui-field"><label className="ui-label" htmlFor={idFor("title")}><span>Recording title</span></label><input className="ui-input" id={idFor("title")} dir="auto" value={draft.title} maxLength={180} required onChange={field("title")} /></div>
                       <div className="ui-field"><label className="ui-label" htmlFor={idFor("artist")}><span>Artist</span></label><input className="ui-input" id={idFor("artist")} dir="auto" value={draft.artistName} maxLength={120} required onChange={field("artistName")} /></div>
                       <div className="ui-field"><label className="ui-label" htmlFor={idFor("album")}><span>Album</span> <small>Optional</small></label><input className="ui-input" id={idFor("album")} dir="auto" value={draft.albumTitle} maxLength={180} onChange={field("albumTitle")} /></div>
                       <div className="ui-field"><label className="ui-label" id={idFor("language-label")}><span>Language</span></label><SelectField aria-labelledby={idFor("language-label")} value={draft.language} onValueChange={(value) => setDraft((current) => ({ ...current, language: value }))} options={catalogLanguages} /></div>

@@ -13,12 +13,14 @@ import type { PlayerTrack } from "@/lib/player/types";
 import { escapeRegex, type CatalogSearch } from "@/lib/validation/catalog";
 import { fuzzySearchMatches } from "@/lib/search/normalization";
 import { moodValues, normalizeMoods, type Instrumentation, type Mood } from "@/lib/catalog/sound";
+import { recordingTypeValues, type RecordingType } from "@/lib/catalog/recording-type";
 
 export async function searchPublishedTracks(query: CatalogSearch) {
   await connectToDatabase();
   const trackFilter = {
     status: "PUBLISHED" as const,
     ...(query.language ? { language: query.language } : {}),
+    ...(query.recordingType ? { $expr: { $eq: [{ $ifNull: ["$recordingType", "NASHEED"] }, query.recordingType] } } : {}),
     ...(query.instrumentation ? { instrumentation: query.instrumentation } : {}),
     ...(query.mood ? { moods: query.mood } : {}),
     ...(query.releaseFrom || query.releaseTo ? {
@@ -114,6 +116,7 @@ export async function searchPublishedTracks(query: CatalogSearch) {
               title: "$title",
               slug: "$slug",
               language: "$language",
+              recordingType: { $ifNull: ["$recordingType", "NASHEED"] },
               transliteration: "$transliteration",
               durationSeconds: "$durationSeconds",
               offlineAllowed: { $eq: ["$offlineAllowed", true] },
@@ -142,6 +145,7 @@ export async function searchPublishedTracks(query: CatalogSearch) {
         title: 1,
         slug: 1,
         language: 1,
+        recordingType: { $ifNull: ["$recordingType", "NASHEED"] },
         transliteration: 1,
         durationSeconds: 1,
         offlineAllowed: { $eq: ["$offlineAllowed", true] },
@@ -199,6 +203,7 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
       title: 1,
       slug: 1,
       language: 1,
+      recordingType: { $ifNull: ["$recordingType", "NASHEED"] },
       transliteration: 1,
       durationSeconds: 1,
       offlineAllowed: { $eq: ["$offlineAllowed", true] },
@@ -262,7 +267,7 @@ export async function getPublishedAlbumBySlug(slug: string) {
 export async function getPublishedTrackBySlug(slug: string) {
   await connectToDatabase();
   const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
-    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed instrumentation moods +artworkObjectKey")
+    .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed recordingType instrumentation moods +artworkObjectKey")
     .lean();
   if (!track) return null;
   const [artist, album, lyrics] = await Promise.all([
@@ -287,6 +292,7 @@ export async function getPublishedTrackBySlug(slug: string) {
     durationSeconds: track.durationSeconds,
     offlineAllowed: track.offlineAllowed === true,
     downloadAllowed: track.downloadAllowed === true,
+    recordingType: track.recordingType ?? "NASHEED",
     instrumentation: track.instrumentation ?? null,
     moods: normalizeMoods(track.moods),
     artworkUrl: track.artworkObjectKey ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork` : null,
@@ -468,6 +474,7 @@ const trendingProjection: PipelineStage.Project = { $project: {
   title: "$track.title",
   slug: "$track.slug",
   language: "$track.language",
+  recordingType: { $ifNull: ["$track.recordingType", "NASHEED"] },
   transliteration: "$track.transliteration",
   durationSeconds: "$track.durationSeconds",
   offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
@@ -521,6 +528,19 @@ export async function countPublishedTracksByLanguage() {
   return rows
     .filter((row) => typeof row._id === "string" && row._id)
     .map((row) => ({ language: row._id as string, count: Number(row.count) || 0 }));
+}
+
+/** Published recordings per content label; legacy records without a label remain nasheeds. */
+export async function countPublishedTracksByRecordingType(): Promise<Record<RecordingType, number>> {
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    ...publicTrackPipeline(),
+    { $set: { recordingType: { $ifNull: ["$recordingType", "NASHEED"] } } },
+    { $group: { _id: "$recordingType", count: { $sum: 1 } } },
+  ]);
+  const counts = Object.fromEntries(recordingTypeValues.map((type) => [type, 0])) as Record<RecordingType, number>;
+  for (const row of rows) if (typeof row._id === "string" && row._id in counts) counts[row._id as RecordingType] = Number(row.count) || 0;
+  return counts;
 }
 
 /** The public visibility pipeline shared by the aggregate counters below. */
@@ -582,6 +602,7 @@ export async function listAutoplayTracks(input: { afterTrackId: string; excludeI
     title: 1,
     slug: 1,
     language: 1,
+    recordingType: { $ifNull: ["$recordingType", "NASHEED"] },
     durationSeconds: 1,
     offlineAllowed: { $eq: ["$offlineAllowed", true] },
     artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
