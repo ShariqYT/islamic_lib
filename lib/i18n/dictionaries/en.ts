@@ -683,8 +683,8 @@ export const en = {
     },
   },
   routes: {
-    prayerGuide: "Prayer / Namaz guide",
-    dua: "Dua & daily reflection",
+    prayerGuide: "Prayer / Namaz",
+    dua: "Dua",
   },
 };
 
