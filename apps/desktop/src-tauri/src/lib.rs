@@ -107,6 +107,7 @@ pub struct Track {
     pub album: String,
     pub duration_secs: f64,
     pub path: String,
+    pub lyrics: String,
 }
 
 fn track_from_path(path: &Path) -> Track {
@@ -117,6 +118,7 @@ fn track_from_path(path: &Path) -> Track {
     let mut artist = String::new();
     let mut album = String::new();
     let mut duration_secs = 0.0;
+    let mut lyrics = String::new();
 
     if let Ok(tagged) = lofty::read_from_path(path) {
         use lofty::file::{AudioFile, TaggedFileExt};
@@ -132,6 +134,22 @@ fn track_from_path(path: &Path) -> Track {
             if let Some(value) = tag.album() {
                 album = value.to_string();
             }
+            if let Some(value) = tag.lyrics() {
+                lyrics = value.to_string();
+            }
+        }
+    }
+
+    // Sidecar lyrics: <same name>.lrc (timed) or .txt next to the audio file.
+    if lyrics.trim().is_empty() {
+        for ext in ["lrc", "txt"] {
+            let sidecar = path.with_extension(ext);
+            if let Ok(text) = std::fs::read_to_string(&sidecar) {
+                if !text.trim().is_empty() {
+                    lyrics = text;
+                    break;
+                }
+            }
         }
     }
 
@@ -146,6 +164,7 @@ fn track_from_path(path: &Path) -> Track {
         album,
         duration_secs,
         path: id,
+        lyrics,
     }
 }
 
@@ -183,6 +202,37 @@ fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
     }
     out.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
     Ok(out)
+}
+
+/// Reveal a track in the OS file manager (Windows Explorer / Finder).
+#[tauri::command]
+fn reveal_file(path: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .args(["/select,", &path])
+            .spawn()
+            .map_err(|err| err.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &path])
+            .spawn()
+            .map_err(|err| err.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let parent = PathBuf::from(&path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        std::process::Command::new("xdg-open")
+            .arg(&parent)
+            .spawn()
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -383,6 +433,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             pick_folder,
+            reveal_file,
             default_music_folder,
             open_online
         ])
