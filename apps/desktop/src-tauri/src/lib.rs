@@ -118,21 +118,18 @@ fn track_from_path(path: &Path) -> Track {
     let mut album = String::new();
     let mut duration_secs = 0.0;
 
-    if let Ok(file) = File::open(path) {
-        if let Ok(tagged) = lofty::file::Probe::new(file).read() {
-            duration_secs = tagged.properties().duration().as_secs_f64();
-            if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-                use lofty::file::{AudioFile, TaggedFileExt};
-                use lofty::tag::Accessor;
-                if let Some(value) = tag.title() {
-                    title = value.to_string();
-                }
-                if let Some(value) = tag.artist() {
-                    artist = value.to_string();
-                }
-                if let Some(value) = tag.album() {
-                    album = value.to_string();
-                }
+    if let Ok(tagged) = lofty::read_from_path(path) {
+        duration_secs = tagged.properties().duration().as_secs_f64();
+        if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+            use lofty::tag::Accessor;
+            if let Some(value) = tag.title() {
+                title = value.to_string();
+            }
+            if let Some(value) = tag.artist() {
+                artist = value.to_string();
+            }
+            if let Some(value) = tag.album() {
+                album = value.to_string();
             }
         }
     }
