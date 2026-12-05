@@ -14,9 +14,6 @@ object AudioLevels {
     /** Normalised waveform samples -1..1 (first samples of the capture). */
     val waveform = FloatArray(256)
 
-    /** Average of the lowest bands — drives glow/pulse effects. */
-    @Volatile var bass: Float = 0f
-
     @Volatile var lastUpdateMs: Long = 0L
 
     /** True once real FFT data has arrived at least once. */
@@ -25,7 +22,6 @@ object AudioLevels {
     fun reset() {
         bands.fill(0f)
         waveform.fill(0f)
-        bass = 0f
         real = false
         lastUpdateMs = 0L
     }

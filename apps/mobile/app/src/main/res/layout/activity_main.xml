@@ -3,12 +3,7 @@
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#060a1c">
-
-    <app.islamiclib.player.ParticleView
-        android:id="@+id/particleView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+    android:background="#0a0a0b">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -20,7 +15,7 @@
             android:id="@+id/headerLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#0d1433"
+            android:background="#121214"
             android:orientation="vertical"
             android:padding="12dp">
 
@@ -82,12 +77,18 @@
             </LinearLayout>
         </LinearLayout>
 
+        <View
+            android:id="@+id/headerDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#1a1a1e" />
+
         <!-- Appearance / visualizer settings (collapsible) -->
         <LinearLayout
             android:id="@+id/settingsPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#111834"
+            android:background="#121214"
             android:orientation="vertical"
             android:padding="12dp"
             android:visibility="gone">
@@ -137,27 +138,6 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/glowBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Glow: On"
-                    android:textAllCaps="false" />
-
-                <Button
-                    android:id="@+id/particlesBtn"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="Particles: On"
-                    android:textAllCaps="false" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- Summary + library controls -->
@@ -212,7 +192,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_margin="10dp"
-            android:background="#111834"
+            android:background="#121214"
             android:orientation="vertical"
             android:padding="14dp">
 
@@ -277,11 +257,18 @@
                     android:textSize="18sp" />
             </LinearLayout>
 
+            <View
+                android:id="@+id/visualizerDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="12dp"
+                android:background="#1a1a1e" />
+
             <app.islamiclib.player.VisualizerView
                 android:id="@+id/vizView"
                 android:layout_width="match_parent"
-                android:layout_height="104dp"
-                android:layout_marginTop="10dp" />
+                android:layout_height="32dp"
+                android:layout_marginTop="8dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -391,7 +378,7 @@
         android:id="@+id/expandedPlayer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#060a1c"
+        android:background="#0a0a0b"
         android:visibility="gone">
 
         <LinearLayout
@@ -433,10 +420,10 @@
 
             <TextView
                 android:id="@+id/expandedArtwork"
-                android:layout_width="220dp"
-                android:layout_height="220dp"
+                android:layout_width="176dp"
+                android:layout_height="176dp"
                 android:layout_gravity="center_horizontal"
-                android:layout_marginTop="28dp"
+                android:layout_marginTop="14dp"
                 android:gravity="center"
                 android:text="☾"
                 android:textColor="#ffffff"
@@ -481,8 +468,8 @@
             <app.islamiclib.player.VisualizerView
                 android:id="@+id/vizViewBig"
                 android:layout_width="match_parent"
-                android:layout_height="170dp"
-                android:layout_marginTop="18dp" />
+                android:layout_height="36dp"
+                android:layout_marginTop="12dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -576,7 +563,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#111834"
+            android:background="#121214"
             android:orientation="vertical"
             android:padding="14dp">
 

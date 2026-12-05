@@ -12,12 +12,10 @@ const STORAGE_KEY = "islamiclib-player-v1";
 const BANDS = 56;
 
 const THEMES = [
-  { id: "graphite", name: "Graphite", sub: "Neutral dark", accent: "#f5f5f4", accent2: "#f5f5f4" },
-  { id: "midnight", name: "Midnight", sub: "Deep blue-black", accent: "#8ab4ff", accent2: "#8ab4ff" },
-  { id: "light", name: "Light", sub: "Bright neutral", accent: "#171717", accent2: "#171717" },
+  { id: "graphite", name: "Graphite", sub: "Neutral dark", accent: "#f5f5f4" },
+  { id: "midnight", name: "Midnight", sub: "Deep blue-black", accent: "#8ab4ff" },
+  { id: "light", name: "Light", sub: "Bright neutral", accent: "#171717" },
 ];
-
-const ACCENTS = ["#6ea8ff", "#a78bfa", "#34d399", "#f5c451", "#fb7185", "#22d3ee"];
 
 const VIZ_MODES = [
   { id: "bars", name: "Spectrum", desc: "Thin spectrum bars" },
@@ -110,7 +108,6 @@ const els = {
   settingsPanel: document.getElementById("settingsPanel"),
   settingsBackdrop: document.getElementById("settingsBackdrop"),
   themeCards: document.getElementById("themeCards"),
-  accentSwatches: document.getElementById("accentSwatches"),
   vizOptions: document.getElementById("vizOptions"),
   navHomeBtn: document.getElementById("navHomeBtn"),
   navLibraryBtn: document.getElementById("navLibraryBtn"),
@@ -189,11 +186,7 @@ const state = {
   playback: { crossfade: 0, gapless: true, speed: 1 },
   settings: {
     theme: "graphite",
-    accent: "#f5f5f4",
     viz: "bars",
-    glow: 1.2,
-    particles: true,
-    density: 90,
     panelOpen: true,
     panelTab: "queue",
   },
@@ -393,9 +386,10 @@ function loadSaved() {
       state.settings = { ...state.settings, ...data.settings };
       if (!THEMES.some((t) => t.id === state.settings.theme)) state.settings.theme = "graphite";
       if (!VIZ_MODES.some((v) => v.id === state.settings.viz)) state.settings.viz = "bars";
-      state.settings.glow = Math.min(2.2, Math.max(0, Number(state.settings.glow) || 0));
-      state.settings.density = Math.min(220, Math.max(0, Number(state.settings.density) || 0));
-      state.settings.particles = state.settings.particles !== false;
+      delete state.settings.glow;
+      delete state.settings.particles;
+      delete state.settings.density;
+      delete state.settings.accent;
       state.settings.panelOpen = state.settings.panelOpen !== false;
       if (!["queue", "lyrics", "eq", "playback"].includes(state.settings.panelTab)) state.settings.panelTab = "queue";
     }
@@ -447,7 +441,7 @@ function folderName(path) {
   return parts.length ? parts[parts.length - 1] : path;
 }
 
-function gradientFor(track) {
+function artworkColorFor(track) {
   // Flat muted tile colour derived from the track (no gradients).
   const hue = hueFor(`${track.title} ${track.artist}`);
   return `hsl(${hue} 22% 34%)`;
@@ -600,7 +594,7 @@ function buildShelf(sectionEl, rowEl, list) {
     card.setAttribute("aria-label", `Play ${track.title} by ${track.artist}`);
     const thumb = document.createElement("div");
     thumb.className = "home-thumb";
-    thumb.style.background = gradientFor(track);
+    thumb.style.background = artworkColorFor(track);
     const letter = document.createElement("span");
     letter.textContent = (track.title.trim()[0] || "☾").toUpperCase();
     const playBtn = document.createElement("button");
@@ -666,7 +660,7 @@ function renderHome() {
     btn.dataset.id = track.id;
     const thumb = document.createElement("span");
     thumb.className = "quick-thumb";
-    thumb.style.background = gradientFor(track);
+    thumb.style.background = artworkColorFor(track);
     thumb.textContent = (track.title.trim()[0] || "☾").toUpperCase();
     const text = document.createElement("span");
     text.className = "quick-text";
@@ -916,9 +910,9 @@ function updateNowPlaying() {
     els.stageTitle.textContent = track.title;
     els.stageArtist.textContent = track.artist || "Unknown artist";
     els.stageAlbum.textContent = track.album || "";
-    const gradient = gradientFor(track);
-    els.thumb.style.background = gradient;
-    els.artwork.style.background = gradient;
+    const artworkColor = artworkColorFor(track);
+    els.thumb.style.background = artworkColor;
+    els.artwork.style.background = artworkColor;
     els.artworkLetter.textContent = (track.title.trim()[0] || "☾").toUpperCase();
     if (state.waveForId !== track.id) {
       state.waveForId = track.id;
@@ -1294,7 +1288,7 @@ let graphBroken = false;
 let silentFrames = 0;
 const smoothBands = new Float32Array(BANDS);
 const waveFloat = new Float32Array(256);
-let cssColors = { accent: "#6ea8ff", accent2: "#b18cff" };
+let cssColors = { accent: "#f5f5f4" };
 
 function updateEqAvailability() {
   els.eqNote.hidden = !(graphBroken || !analyser);
@@ -1396,13 +1390,17 @@ function noise2(a, b) {
 }
 
 function syntheticLevels(tSec, playing) {
+  if (!playing) {
+    smoothBands.fill(0);
+    waveFloat.fill(0);
+    return { bands: smoothBands, wave: waveFloat };
+  }
   const track = currentTrack();
   const seed = track ? hashFor(track.id) : 7;
   const bpm = 92 + (seed % 44);
   const phase = (tSec * bpm / 60) % 1;
   const pulse = Math.exp(-phase * 5.5);
-  const amp = playing ? 1 : (track ? 0.05 : 0.015);
-  let bass = 0;
+  const amp = 1;
   for (let i = 0; i < BANDS; i += 1) {
     const fall = Math.exp(-i / 13);
     const wob = Math.abs(Math.sin(tSec * 1.9 + i * 0.85 + (seed % 10)));
@@ -1410,26 +1408,29 @@ function syntheticLevels(tSec, playing) {
     let v = (0.1 + pulse * 0.8 * fall + wob * 0.34 * Math.exp(-i / 26) + n * 0.16) * amp;
     v = Math.max(0.02, Math.min(1, v));
     smoothBands[i] += (v - smoothBands[i]) * (v > smoothBands[i] ? 0.55 : 0.18);
-    if (i < 6) bass += smoothBands[i];
   }
-  bass = (bass / 6) * (0.65 + pulse * 0.5) * amp;
   for (let i = 0; i < waveFloat.length; i += 1) {
     const p = i / waveFloat.length;
     waveFloat[i] = amp * (0.55 * Math.sin(2 * Math.PI * (2 * p + tSec * 1.4)) +
       0.3 * Math.sin(2 * Math.PI * (5 * p - tSec * 2.2)) +
       0.15 * Math.sin(2 * Math.PI * (11 * p + tSec * 3.1))) * (0.35 + pulse * 0.65);
   }
-  return { bands: smoothBands, wave: waveFloat, bass: Math.max(0, Math.min(1, bass)) };
+  return { bands: smoothBands, wave: waveFloat };
 }
 
 function getLevels(tSec) {
   const playing = !els.audio.paused && !els.audio.ended;
+  if (!playing) {
+    smoothBands.fill(0);
+    waveFloat.fill(0);
+    return { bands: smoothBands, wave: waveFloat };
+  }
   if (analyser && freqData && !graphBroken) {
     analyser.getByteFrequencyData(freqData);
     analyser.getByteTimeDomainData(timeData);
     let maxVal = 0;
     for (let i = 0; i < freqData.length; i += 1) if (freqData[i] > maxVal) maxVal = freqData[i];
-    if (playing && maxVal === 0) {
+    if (maxVal === 0) {
       silentFrames += 1;
       if (silentFrames > 80) {
         silentFrames = 0;
@@ -1439,24 +1440,21 @@ function getLevels(tSec) {
     } else {
       silentFrames = 0;
     }
-    const amp = playing ? 1 : 0.03;
-    let bass = 0;
     const bins = freqData.length;
     for (let i = 0; i < BANDS; i += 1) {
       const idx = Math.min(bins - 1, Math.floor(Math.pow(i / BANDS, 1.6) * bins * 0.72));
-      const v = (freqData[idx] / 255) * amp;
+      const v = freqData[idx] / 255;
       smoothBands[i] += (v - smoothBands[i]) * (v > smoothBands[i] ? 0.65 : 0.22);
-      if (i < 6) bass += smoothBands[i];
     }
     for (let i = 0; i < waveFloat.length; i += 1) {
       waveFloat[i] = (timeData[Math.floor((i / waveFloat.length) * timeData.length)] - 128) / 128;
     }
-    return { bands: smoothBands, wave: waveFloat, bass: Math.min(1, (bass / 6) * 1.5) };
+    return { bands: smoothBands, wave: waveFloat };
   }
   return syntheticLevels(tSec, playing);
 }
 
-/* ---------------- Canvas drawing: visualizer, waveform, particles ---------------- */
+/* ---------------- Canvas drawing: visualizer and waveform ---------------- */
 
 function fitCanvas(canvas) {
   const dpr = Math.min(1.75, window.devicePixelRatio || 1);
@@ -1533,15 +1531,12 @@ function drawWaveform() {
   const prog = Number.isFinite(d) && d > 0 ? els.audio.currentTime / d : 0;
   const n = bars.length;
   const bw = w / n;
-  const grad = ctx.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, cssColors.accent2);
-  grad.addColorStop(1, cssColors.accent);
   for (let i = 0; i < n; i += 1) {
     const bh = Math.max(2, bars[i] * (h - 6));
     const x = i * bw + bw * 0.22;
     const y = (h - bh) / 2;
     const played = i / n <= prog;
-    ctx.fillStyle = played ? grad : cssColors.accent;
+    ctx.fillStyle = cssColors.accent;
     ctx.globalAlpha = played ? 1 : 0.38;
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(x, y, Math.max(1.4, bw * 0.56), bh, 2);
@@ -1555,7 +1550,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
   const tSec = ts / 1000;
   handleCrossfadeFrame();
-  const { bands, wave, bass } = getLevels(tSec);
+  const { bands, wave } = getLevels(tSec);
 
   const v = fitCanvas(els.vizCanvas);
   if (v) {
@@ -1678,8 +1673,7 @@ function applySettings(persist = true) {
   const th = themeById(state.settings.theme);
   document.body.dataset.theme = th.id;
   document.body.style.setProperty("--accent", state.settings.accent);
-  document.body.style.setProperty("--accent2", th.accent2);
-  cssColors = { accent: state.settings.accent, accent2: th.accent2 };
+  cssColors = { accent: th.accent };
   els.metaViz.textContent = `${vizName(state.settings.viz)} visualizer`;
 
   document.body.classList.toggle("panel-closed", !state.settings.panelOpen);
@@ -1692,18 +1686,15 @@ function applySettings(persist = true) {
   document.querySelectorAll(".theme-dot").forEach((el) => {
     el.classList.toggle("is-selected", el.dataset.theme === th.id);
   });
-  document.querySelectorAll(".accent-swatch").forEach((el) => {
-    el.classList.toggle("is-selected", el.dataset.accent === state.settings.accent);
-  });
   document.querySelectorAll(".viz-card").forEach((el) => {
     el.classList.toggle("is-selected", el.dataset.viz === state.settings.viz);
   });
 
   const track = currentTrack();
   if (track) {
-    const gradient = gradientFor(track);
-    els.artwork.style.background = gradient;
-    els.thumb.style.background = gradient;
+    const artworkColor = artworkColorFor(track);
+    els.artwork.style.background = artworkColor;
+    els.thumb.style.background = artworkColor;
   }
   if (persist) save();
 }
@@ -1711,7 +1702,6 @@ function applySettings(persist = true) {
 function setTheme(id) {
   const th = themeById(id);
   state.settings.theme = th.id;
-  state.settings.accent = th.accent;
   applySettings();
 }
 
@@ -1744,23 +1734,6 @@ function buildSettingsUI() {
     themeFrag.appendChild(btn);
   }
   els.themeCards.replaceChildren(themeFrag);
-
-  const accentFrag = document.createDocumentFragment();
-  for (const color of ACCENTS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "accent-swatch";
-    btn.dataset.accent = color;
-    btn.style.background = color;
-    btn.title = `Accent ${color}`;
-    btn.setAttribute("aria-label", `Accent color ${color}`);
-    btn.addEventListener("click", () => {
-      state.settings.accent = color;
-      applySettings();
-    });
-    accentFrag.appendChild(btn);
-  }
-  els.accentSwatches.replaceChildren(accentFrag);
 
   const vizFrag = document.createDocumentFragment();
   for (const viz of VIZ_MODES) {

@@ -86,7 +86,6 @@ class PlayerService : MediaSessionService() {
                         if (fft == null || fft.size < 4) return
                         val bins = fft.size / 2 - 1
                         if (bins <= 0) return
-                        var bassSum = 0f
                         for (b in 0 until AudioLevels.BANDS) {
                             val idx = ((b.toDouble() / AudioLevels.BANDS).pow(1.6) *
                                 (bins - 1)).toInt().coerceIn(0, bins - 1)
@@ -98,9 +97,7 @@ class PlayerService : MediaSessionService() {
                             AudioLevels.bands[b] =
                                 if (mag > prev) prev + (mag - prev) * 0.7f
                                 else prev + (mag - prev) * 0.25f
-                            if (b < 5) bassSum += AudioLevels.bands[b]
                         }
-                        AudioLevels.bass = bassSum / 5f
                         AudioLevels.lastUpdateMs = System.currentTimeMillis()
                         AudioLevels.real = true
                     }

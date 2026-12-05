@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -50,7 +51,6 @@ private data class ThemeDef(
     val surface2: Int,
     val header: Int,
     val accent: Int,
-    val accent2: Int,
     val text: Int,
     val muted: Int,
     val headerText: Int,
@@ -62,34 +62,22 @@ private fun parseColor(hex: String): Int = Color.parseColor(hex)
 
 private val THEMES = listOf(
     ThemeDef(
-        "Midnight", parseColor("#060a1c"), parseColor("#111834"), parseColor("#1b2450"),
-        parseColor("#0d1433"), parseColor("#6ea8ff"), parseColor("#b18cff"),
-        parseColor("#eef1ff"), parseColor("#9aa3c7"), parseColor("#ffffff"),
-        parseColor("#aab4d8"), parseColor("#0a1030"),
+        "Graphite", parseColor("#0a0a0b"), parseColor("#121214"), parseColor("#1a1a1e"),
+        parseColor("#121214"), parseColor("#f4f4f5"),
+        parseColor("#f4f4f5"), parseColor("#a1a1aa"), parseColor("#f4f4f5"),
+        parseColor("#a1a1aa"), parseColor("#0a0a0b"),
     ),
     ThemeDef(
-        "Emerald", parseColor("#03120c"), parseColor("#0a2118"), parseColor("#123324"),
-        parseColor("#06231a"), parseColor("#2ee6a8"), parseColor("#ffd166"),
-        parseColor("#eafff5"), parseColor("#8fb8a5"), parseColor("#eafff5"),
-        parseColor("#93b8a7"), parseColor("#04241a"),
+        "Midnight", parseColor("#0a0f1e"), parseColor("#0f1626"), parseColor("#17233d"),
+        parseColor("#0f1626"), parseColor("#8ab4ff"),
+        parseColor("#eef2ff"), parseColor("#94a3c8"), parseColor("#eef2ff"),
+        parseColor("#94a3c8"), parseColor("#0a1030"),
     ),
     ThemeDef(
-        "Desert", parseColor("#170b03"), parseColor("#241307"), parseColor("#3a2010"),
-        parseColor("#2b1608"), parseColor("#ffb454"), parseColor("#ff7a59"),
-        parseColor("#fff3e6"), parseColor("#c7a98f"), parseColor("#fff3e6"),
-        parseColor("#c9ab90"), parseColor("#331a02"),
-    ),
-    ThemeDef(
-        "Rose Dusk", parseColor("#170612"), parseColor("#220a1a"), parseColor("#35122a"),
-        parseColor("#2b0e22"), parseColor("#ff6fa5"), parseColor("#b18cff"),
-        parseColor("#fff0f7"), parseColor("#c79fb4"), parseColor("#fff0f7"),
-        parseColor("#c7a3b8"), parseColor("#33081e"),
-    ),
-    ThemeDef(
-        "Arctic", parseColor("#e9eef7"), parseColor("#ffffff"), parseColor("#e3ebf8"),
-        parseColor("#141b4d"), parseColor("#2563eb"), parseColor("#7c3aed"),
-        parseColor("#101828"), parseColor("#5b657d"), parseColor("#ffffff"),
-        parseColor("#aab4d8"), parseColor("#ffffff"),
+        "Light", parseColor("#f6f6f4"), parseColor("#ffffff"), parseColor("#f0f0ee"),
+        parseColor("#ffffff"), parseColor("#171717"),
+        parseColor("#171717"), parseColor("#6f6f76"), parseColor("#171717"),
+        parseColor("#6f6f76"), parseColor("#ffffff"),
     ),
 )
 
@@ -100,7 +88,7 @@ private val THEMES = listOf(
  * [TrackLoader]); playback runs in [PlayerService] (ExoPlayer +
  * MediaSessionService) so it continues in the background with lock-screen
  * and notification controls. The website lives in [OnlineActivity].
- * Appearance (themes, visualizer mode, glow, particles) is user
+ * Appearance (three restrained themes and three visualizer modes) is
  * customizable and persisted in SharedPreferences.
  */
 class MainActivity : Activity() {
@@ -108,7 +96,6 @@ class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
 
     private lateinit var rootLayout: FrameLayout
-    private lateinit var particleView: ParticleView
     private lateinit var headerLayout: View
     private lateinit var brandText: TextView
     private lateinit var searchInput: EditText
@@ -118,8 +105,8 @@ class MainActivity : Activity() {
     private lateinit var visualLabel: TextView
     private lateinit var themeChips: LinearLayout
     private lateinit var vizChips: LinearLayout
-    private lateinit var glowBtn: Button
-    private lateinit var particlesBtn: Button
+    private lateinit var headerDivider: View
+    private lateinit var visualizerDivider: View
     private lateinit var sortBtn: Button
     private lateinit var favFilterBtn: Button
     private lateinit var playerCard: View
@@ -160,8 +147,6 @@ class MainActivity : Activity() {
     private var palette: ThemeDef = THEMES[0]
     private var themeIndex: Int = 0
     private var vizMode: Int = 0
-    private var glowOn: Boolean = true
-    private var particlesOn: Boolean = true
     private var sortMode: Int = 0 // 0 title, 1 artist, 2 length
     private var favOnly: Boolean = false
     private var favorites: Set<Long> = emptySet()
@@ -181,15 +166,12 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences("player_settings", MODE_PRIVATE)
         themeIndex = prefs.getInt("theme", 0).coerceIn(0, THEMES.size - 1)
         vizMode = prefs.getInt("viz", 0).coerceIn(0, VisualizerView.MODE_NAMES.size - 1)
-        glowOn = prefs.getBoolean("glow", true)
-        particlesOn = prefs.getBoolean("particles", true)
         sortMode = prefs.getInt("sort", 0).coerceIn(0, 2)
         favOnly = prefs.getBoolean("favOnly", false)
         favorites = prefs.getStringSet("favorites", emptySet())
             ?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
 
         rootLayout = findViewById(R.id.rootLayout)
-        particleView = findViewById(R.id.particleView)
         headerLayout = findViewById(R.id.headerLayout)
         brandText = findViewById(R.id.brandText)
         searchInput = findViewById(R.id.searchInput)
@@ -199,8 +181,8 @@ class MainActivity : Activity() {
         visualLabel = findViewById(R.id.visualLabel)
         themeChips = findViewById(R.id.themeChips)
         vizChips = findViewById(R.id.vizChips)
-        glowBtn = findViewById(R.id.glowBtn)
-        particlesBtn = findViewById(R.id.particlesBtn)
+        headerDivider = findViewById(R.id.headerDivider)
+        visualizerDivider = findViewById(R.id.visualizerDivider)
         sortBtn = findViewById(R.id.sortBtn)
         favFilterBtn = findViewById(R.id.favFilterBtn)
         playerCard = findViewById(R.id.playerCard)
@@ -301,17 +283,6 @@ class MainActivity : Activity() {
             settingsPanel.visibility =
                 if (settingsPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
-        glowBtn.setOnClickListener {
-            glowOn = !glowOn
-            prefs.edit().putBoolean("glow", glowOn).apply()
-            applyTheme(themeIndex, persist = false)
-        }
-        particlesBtn.setOnClickListener {
-            particlesOn = !particlesOn
-            prefs.edit().putBoolean("particles", particlesOn).apply()
-            particleView.particlesEnabled = particlesOn
-            particlesBtn.text = "Particles: ${if (particlesOn) "On" else "Off"}"
-        }
         sortBtn.setOnClickListener {
             sortMode = (sortMode + 1) % 3
             prefs.edit().putInt("sort", sortMode).apply()
@@ -375,29 +346,45 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun tintButton(btn: Button, filled: Boolean) {
-        btn.backgroundTintList = ColorStateList.valueOf(
-            if (filled) palette.accent else palette.surface2
+        val fill = if (filled) palette.accent else palette.surface
+        val content = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8).toFloat()
+            setColor(fill)
+            setStroke(dp(1), if (filled) palette.accent else palette.surface2)
+        }
+        btn.backgroundTintList = null
+        btn.background = RippleDrawable(
+            ColorStateList.valueOf(if (filled) palette.onAccent else palette.surface2),
+            content,
+            null,
         )
         btn.setTextColor(if (filled) palette.onAccent else palette.text)
+        btn.textAllCaps = false
+        btn.elevation = 0f
+        btn.stateListAnimator = null
+        btn.minHeight = dp(36)
+        btn.setPadding(dp(12), dp(6), dp(12), dp(6))
     }
 
+    @Suppress("DEPRECATION")
     private fun applyTheme(index: Int, persist: Boolean = true) {
         themeIndex = index.coerceIn(0, THEMES.size - 1)
         palette = THEMES[themeIndex]
         if (persist) prefs.edit().putInt("theme", themeIndex).apply()
 
         rootLayout.setBackgroundColor(palette.bg)
-        particleView.particleColor = palette.accent
-        particleView.particleColor2 = palette.accent2
-        particleView.particlesEnabled = particlesOn
-        particleView.density = 80
-
+        window.statusBarColor = palette.header
+        window.navigationBarColor = palette.bg
+        window.decorView.systemUiVisibility = if (themeIndex == 2) {
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        } else {
+            0
+        }
         vizView.accentColor = palette.accent
-        vizView.accent2Color = palette.accent2
         vizView.mode = vizMode
         vizCycleBtn.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
         vizViewBig.accentColor = palette.accent
-        vizViewBig.accent2Color = palette.accent2
         vizViewBig.mode = vizMode
         expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
         expandedPlayer.setBackgroundColor(palette.bg)
@@ -420,16 +407,14 @@ class MainActivity : Activity() {
 
         val cardBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(24).toFloat()
+            cornerRadius = dp(12).toFloat()
             setColor(palette.surface)
-            if (glowOn) setStroke(dp(2), palette.accent)
+            setStroke(dp(1), palette.surface2)
         }
         playerCard.background = cardBg
-        playerCard.elevation = if (glowOn) dp(18).toFloat() else dp(4).toFloat()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            playerCard.outlineAmbientShadowColor = palette.accent
-            playerCard.outlineSpotShadowColor = palette.accent
-        }
+        playerCard.elevation = 0f
+        headerDivider.setBackgroundColor(palette.surface2)
+        visualizerDivider.setBackgroundColor(palette.surface2)
 
         nowTitle.setTextColor(palette.text)
         nowArtist.setTextColor(palette.muted)
@@ -463,11 +448,6 @@ class MainActivity : Activity() {
         expandedSeek.progressTintList = ColorStateList.valueOf(palette.accent)
         expandedSeek.thumbTintList = ColorStateList.valueOf(palette.accent)
         expandedSeek.progressBackgroundTintList = ColorStateList.valueOf(palette.surface2)
-        tintButton(glowBtn, false)
-        tintButton(particlesBtn, false)
-
-        glowBtn.text = "Glow: ${if (glowOn) "On" else "Off"}"
-        particlesBtn.text = "Particles: ${if (particlesOn) "On" else "Off"}"
 
         buildThemeChips()
         buildVizChips()
@@ -500,10 +480,7 @@ class MainActivity : Activity() {
             lp.rightMargin = dp(8)
             btn.layoutParams = lp
             val sel = i == selected
-            btn.backgroundTintList = ColorStateList.valueOf(
-                if (sel) palette.accent else palette.surface2
-            )
-            btn.setTextColor(if (sel) palette.onAccent else palette.text)
+            tintButton(btn, sel)
             btn.setOnClickListener { onPick(i) }
             container.addView(btn)
         }
@@ -795,21 +772,17 @@ class MainActivity : Activity() {
     }
 
     private fun artworkGradient(track: Track?): GradientDrawable {
-        val colors = if (track != null) {
+        // Flat muted tile colour derived from the track (no gradients).
+        val color = if (track != null) {
             val hue = abs((track.title + track.artist).hashCode() % 360).toFloat()
-            intArrayOf(
-                Color.HSVToColor(floatArrayOf(hue, 0.65f, 0.55f)),
-                Color.HSVToColor(floatArrayOf((hue + 55f) % 360f, 0.7f, 0.62f)),
-            )
+            Color.HSVToColor(floatArrayOf(hue, 0.22f, 0.34f))
         } else {
-            intArrayOf(palette.accent, palette.accent2)
+            palette.surface2
         }
-        return GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            colors,
-        ).apply {
+        return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(18).toFloat()
+            cornerRadius = dp(10).toFloat()
+            setColor(color)
         }
     }
 
@@ -933,8 +906,8 @@ class TrackAdapter(
     fun setPalette(palette: ThemeDef, favorites: Set<Long>, density: Float) {
         this.palette = palette
         this.favorites = favorites
-        bgNormal = rounded(palette.surface, 0, 0f, density)
-        bgCurrent = rounded(palette.surface2, palette.accent, 2f, density)
+        bgNormal = rounded(palette.bg, 0, 0f, density)
+        bgCurrent = rounded(palette.surface2, 0, 0f, density)
         notifyDataSetChanged()
     }
 
@@ -946,7 +919,7 @@ class TrackAdapter(
     private fun rounded(fill: Int, strokeColor: Int, strokeDp: Float, density: Float): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 18f * density
+            cornerRadius = 10f * density
             setColor(fill)
             if (strokeDp > 0f) setStroke((strokeDp * density).toInt(), strokeColor)
         }

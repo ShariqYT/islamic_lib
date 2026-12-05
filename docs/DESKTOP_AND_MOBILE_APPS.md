@@ -64,12 +64,11 @@ time, see below). Nothing about playback is re-implemented natively:
   drag-and-drop import, theatre mode and a mini-player. Android has an
   expanded immersive player (tap the artwork) with a large visualizer
   and a queue bottom sheet, on top of the same themes/visualizers.
-- **Appearance & visualizer (both players):** each app is fully
-  customizable from its in-app settings — five themes (Midnight, Emerald,
-  Desert, Rose Dusk, Arctic), accent colours, a reactive glow whose
-  intensity follows the music, drifting background particles, and six
-  audio visualizers (Spectrum, Waveform, Circular, Pulse Orb, Mirror,
-  Geometry) driven by the real audio signal. Favorites, library sorting
+- **Appearance & visualizer (both players):** three restrained themes
+  (Graphite, Midnight, Light) and three audio visualizers (Spectrum,
+  Waveform, Mirror), with flat surfaces, subtle 1px dividers and an
+  intentionally quiet idle state. The visualizer rests when playback is
+  stopped and responds to audio while playing. Favorites, library sorting
   and (on desktop) a theatre mode with a large stage are included too.
   Settings persist on the device.
 - **First launch must be online** (same as installing the PWA): the site,
