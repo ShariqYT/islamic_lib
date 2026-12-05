@@ -109,6 +109,8 @@ const els = {
   settingsBackdrop: document.getElementById("settingsBackdrop"),
   themeCards: document.getElementById("themeCards"),
   vizOptions: document.getElementById("vizOptions"),
+  glowToggle: document.getElementById("glowToggle"),
+  particlesToggle: document.getElementById("particlesToggle"),
   navHomeBtn: document.getElementById("navHomeBtn"),
   navLibraryBtn: document.getElementById("navLibraryBtn"),
   navFavBtn: document.getElementById("navFavBtn"),
@@ -187,6 +189,8 @@ const state = {
   settings: {
     theme: "graphite",
     viz: "bars",
+    glow: true,
+    particles: true,
     panelOpen: true,
     panelTab: "queue",
   },
@@ -316,7 +320,21 @@ function hueFor(text) {
 
 function mediaUrl(track) {
   if (track.path.startsWith("demo://")) return track.demoUrl || "";
-  return `localmedia://stream?path=${encodeURIComponent(track.path)}`;
+  // Use the standard localhost authority for custom schemes. WebView2 maps
+  // this to http://localmedia.localhost/...; media elements are more reliable
+  // with a path-bearing URL than a host-only custom URI.
+  return `localmedia://localhost/stream?path=${encodeURIComponent(track.path)}`;
+}
+
+function mediaErrorMessage(el) {
+  const code = el.error?.code;
+  const detail = {
+    1: "Playback was interrupted.",
+    2: "The local audio stream could not be read. Check the file path and permissions.",
+    3: "WebView2 could not decode this file. It may be damaged or use an unsupported codec.",
+    4: "This file type or codec is not supported by WebView2.",
+  }[code] || "The audio stream failed before playback started.";
+  return `${detail}${code ? ` (media error ${code})` : ""}`;
 }
 
 function trackById(id) {
@@ -386,8 +404,8 @@ function loadSaved() {
       state.settings = { ...state.settings, ...data.settings };
       if (!THEMES.some((t) => t.id === state.settings.theme)) state.settings.theme = "graphite";
       if (!VIZ_MODES.some((v) => v.id === state.settings.viz)) state.settings.viz = "bars";
-      delete state.settings.glow;
-      delete state.settings.particles;
+      state.settings.glow = state.settings.glow !== false;
+      state.settings.particles = state.settings.particles !== false;
       delete state.settings.density;
       delete state.settings.accent;
       state.settings.panelOpen = state.settings.panelOpen !== false;
@@ -904,6 +922,7 @@ function genWaveBars(track) {
 function updateNowPlaying() {
   const track = currentTrack();
   const playing = !els.audio.paused && !els.audio.ended;
+  document.body.classList.toggle("audio-playing", playing);
   if (track) {
     els.npTitle.textContent = track.title;
     els.npArtist.textContent = track.artist;
@@ -999,7 +1018,7 @@ function startTrack(id, opts = {}) {
   els.audio.src = mediaUrl(track);
   els.audio.playbackRate = state.playback.speed;
   els.audio.play().catch(() => {
-    showToast(`Could not play "${track.title}". The file format may not be supported by WebView2.`, true);
+    showToast(`Could not play “${track.title}”. ${mediaErrorMessage(els.audio)}`, true);
   });
   updateNowPlaying();
   updateMediaSession();
@@ -1030,7 +1049,7 @@ function togglePlay() {
   }
   if (els.audio.paused) {
     ensureAudioGraph();
-    els.audio.play().catch(() => showToast("Playback failed. The file format may not be supported.", true));
+    els.audio.play().catch(() => showToast(`Playback failed. ${mediaErrorMessage(els.audio)}`, true));
   } else {
     els.audio.pause();
   }
@@ -1546,6 +1565,22 @@ function drawWaveform() {
   ctx.globalAlpha = 1;
 }
 
+function drawParticles(ctx, w, h, tSec, bands) {
+  if (!state.settings.particles || els.audio.paused || els.audio.ended) return;
+  ctx.fillStyle = cssColors.accent;
+  for (let i = 0; i < 18; i += 1) {
+    const speed = 3 + (i % 5) * 1.4;
+    const x = (noise2(i + 21, 8) * (w + 24) + tSec * speed) % (w + 24) - 12;
+    const y = 3 + noise2(i + 7, 31) * Math.max(1, h - 6) + Math.sin(tSec * 0.35 + i) * 1.5;
+    const energy = bands[i % bands.length] || 0;
+    ctx.globalAlpha = 0.08 + Math.min(0.22, energy * 0.2);
+    ctx.beginPath();
+    ctx.arc(x, y, i % 6 === 0 ? 1.5 : 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function frame(ts) {
   requestAnimationFrame(frame);
   const tSec = ts / 1000;
@@ -1556,6 +1591,7 @@ function frame(ts) {
   if (v) {
     const { ctx, w, h } = v;
     ctx.clearRect(0, 0, w, h);
+    drawParticles(ctx, w, h, tSec, bands);
     drawVizMode(state.settings.viz, ctx, w, h, bands, wave);
   }
 
@@ -1672,7 +1708,11 @@ function vizName(id) {
 function applySettings(persist = true) {
   const th = themeById(state.settings.theme);
   document.body.dataset.theme = th.id;
-  document.body.style.setProperty("--accent", state.settings.accent);
+  document.body.style.removeProperty("--accent");
+  document.body.classList.toggle("glow-enabled", state.settings.glow);
+  document.body.classList.toggle("particles-enabled", state.settings.particles);
+  els.glowToggle.checked = state.settings.glow;
+  els.particlesToggle.checked = state.settings.particles;
   cssColors = { accent: th.accent };
   els.metaViz.textContent = `${vizName(state.settings.viz)} visualizer`;
 
@@ -2028,7 +2068,7 @@ function wireAudioEvents(el) {
     }
     const track = currentTrack();
     showToast(
-      track ? `Could not play "${track.title}" — its format may not be supported by WebView2.` : "Playback error.",
+      track ? `Could not play “${track.title}”. ${mediaErrorMessage(el)}` : `Playback error. ${mediaErrorMessage(el)}`,
       true,
     );
   });
@@ -2167,6 +2207,14 @@ function wireEvents() {
   els.speedSelectBar.addEventListener("change", () => setSpeed(Number(els.speedSelectBar.value)));
 
   els.settingsBtn.addEventListener("click", openSettings);
+  els.glowToggle.addEventListener("change", () => {
+    state.settings.glow = els.glowToggle.checked;
+    applySettings();
+  });
+  els.particlesToggle.addEventListener("change", () => {
+    state.settings.particles = els.particlesToggle.checked;
+    applySettings();
+  });
   els.openSettingsBtn.addEventListener("click", openSettings);
   els.closeSettingsBtn.addEventListener("click", closeSettings);
   els.settingsBackdrop.addEventListener("click", closeSettings);
