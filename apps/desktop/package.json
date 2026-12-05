@@ -1,0 +1,15 @@
+{
+  "name": "islamiclib-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IslamicLib Windows app (Tauri shell around the IslamicLib web app — online streaming plus offline nasheed playback from on-device storage).",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
