@@ -13,6 +13,7 @@
     --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     --default-font-family: var(--font-sans);
     --default-mono-font-family: var(--font-mono);
+    --chrome-h: 38px;
   }
 }
 @layer base {
@@ -2457,7 +2458,7 @@ select:focus-visible {
 .expanded-screen {
   z-index: 10;
   background: var(--bg);
-  padding: 19px 5vw 35px;
+  padding: calc(var(--chrome-h) + 19px) 5vw 35px;
   position: fixed;
   top: 0;
   bottom: 0;
@@ -4048,6 +4049,11 @@ select:focus-visible {
   border: 1px solid color-mix(in srgb, var(--text), transparent 86%);
   border-radius: 16px;
   overflow: hidden;
+  /* Frosted-glass/acrylic backdrop: blur the wallpaper behind the whole
+     window so content is readable instead of showing through clearly. */
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: blur(28px) saturate(160%) brightness(0.94);
+  -webkit-backdrop-filter: blur(28px) saturate(160%) brightness(0.94);
 }
 :root[data-material="glass"] .expanded-screen,
 :root[data-material="glass"] .queue-drawer,
