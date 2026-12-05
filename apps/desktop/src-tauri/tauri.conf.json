@@ -5,19 +5,33 @@
   "identifier": "app.islamiclib.desktop",
   "build": {
     "frontendDist": "../ui",
-    "devUrl": "http://localhost:3000",
     "beforeDevCommand": "",
     "beforeBuildCommand": ""
   },
   "app": {
-    "windows": [],
+    "windows": [
+      {
+        "label": "main",
+        "title": "IslamicLib Player",
+        "width": 1180,
+        "height": 780,
+        "minWidth": 640,
+        "minHeight": 520,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#141b4d"
+      }
+    ],
     "security": {
       "csp": null
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis",
+      "msi"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -26,8 +40,8 @@
       "icons/icon.ico"
     ],
     "category": "Music",
-    "shortDescription": "IslamicLib nasheed media player — stream online or listen offline",
-    "longDescription": "IslamicLib for Windows: discover and play nasheeds online, and listen offline to recordings you save on this device. Includes the full IslamicLib library, Qur'an reader and reminders from islamiclib.",
+    "shortDescription": "IslamicLib Player \u2014 offline nasheed media player with online library",
+    "longDescription": "IslamicLib Player for Windows: a proper offline nasheed media player. It scans your music folders into a local library and plays nasheeds without a connection, with shuffle, repeat, sleep timer and media-key support. An Online Library window streams the full IslamicLib site (catalogue, library, Qur'an and reminders) when you are connected.",
     "publisher": "IslamicLib",
     "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
     "windows": {

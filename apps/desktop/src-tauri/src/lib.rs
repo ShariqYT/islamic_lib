@@ -1,42 +1,51 @@
-//! IslamicLib desktop shell.
+//! IslamicLib desktop player (Tauri 2).
 //!
-//! The window loads the deployed IslamicLib website directly, so the app
-//! always shows the current site (catalogue, library, Qur'an, reminders)
-//! with no bundled copy to keep in sync. Everything the website already
-//! provides keeps working inside the app:
+//! A proper offline-first nasheed player, not just a website wrapper:
 //!
-//! * streaming playback with lock-screen / media-key controls
-//!   (Media Session API — on Windows this surfaces in the system media
-//!   overlay and hardware media keys),
-//! * offline listening: recordings saved in the website's "Offline
-//!   recordings" page live in the WebView2 profile's IndexedDB storage,
-//!   which persists between app launches like a browser profile,
-//! * signed-in queue/history sync, themes and languages.
+//! * The main window is a local player UI (see `../../ui/`) that opens
+//!   instantly with no network. It scans folders of audio files (the user's
+//!   Music folder by default, plus folders added in the app), reads each
+//!   file's title/artist/album/duration tags, and keeps the library index
+//!   in the WebView profile's local storage.
+//! * Playback streams local files through the `localmedia://` protocol
+//!   registered below, with HTTP Range support so seeking works. The
+//!   player UI provides play/pause, seek, volume, shuffle, repeat, sleep
+//!   timer, search and a playlist — and the Media Session API in the page
+//!   surfaces controls in the Windows media overlay / hardware media keys.
+//! * "Online Library" opens a second, hidden-by-default window loading the
+//!   deployed IslamicLib website (streaming, sign-in, saved offline
+//!   recordings from the website itself). That window receives **no**
+//!   Tauri IPC access (see `capabilities/default.json`): website content
+//!   can never call native commands, and off-site navigations (other than
+//!   Google/GitHub sign-in) are handed to the system browser.
 //!
-//! The remote site intentionally receives **no** Tauri IPC access (see
-//! `capabilities/default.json`): website content can never call native
-//! commands. The only native behaviour layered on top is window management
-//! and handing unrelated external links to the system browser.
-//!
-//! The site address is configured at build time with the
-//! `ISLAMICLIB_WEB_URL` environment variable (GitHub Actions sets it from
-//! the repository variable of the same name), and can be overridden at
-//! launch with the same variable for portable/dev use.
+//! The site address for the online window is configured at build time with
+//! the `ISLAMICLIB_WEB_URL` environment variable (and can be overridden at
+//! launch with the same variable).
 
-use std::process::Command;
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use std::borrow::Cow;
+use std::error::Error;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use url::Url;
 
-/// Compile-time fallback baked in by CI (`option_env!` reads the environment
-/// while this crate is compiled).
+/// Compile-time fallback baked in by the build (`option_env!` reads the
+/// environment while this crate is compiled).
 const BUILD_TIME_WEB_URL: Option<&str> = option_env!("ISLAMICLIB_WEB_URL");
 
 const DEFAULT_WEB_URL: &str = "https://islamiclib.example";
 
-/// Hosts that must be allowed to navigate inside the window so that
+/// Hosts that must be allowed to navigate inside the online window so that
 /// "Sign in with Google / GitHub" (Auth.js OAuth) can complete and return
-/// to the site. Everything else off-site is handed to the system browser.
+/// to the site. Everything else off-site goes to the system browser.
 const AUTH_HOSTS: &[&str] = &["accounts.google.com", "github.com"];
+
+const AUDIO_EXTENSIONS: &[&str] = &[
+    "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
+];
 
 fn web_url() -> Url {
     if let Ok(value) = std::env::var("ISLAMICLIB_WEB_URL") {
@@ -64,8 +73,8 @@ fn is_site_url(url: &Url, site_host: &str) -> bool {
 }
 
 /// Open an http(s) URL in the user's default browser. Only ever called with
-/// URLs the page tried to navigate to, and scheme-checked so a hostile page
-/// cannot turn this into a local-protocol handler invocation.
+/// URLs the online window tried to navigate to, and scheme-checked so a
+/// hostile page cannot turn this into a local-protocol handler invocation.
 fn open_externally(url: &Url) {
     if !matches!(url.scheme(), "http" | "https") {
         return;
@@ -73,27 +82,258 @@ fn open_externally(url: &Url) {
     let target = url.to_string();
     #[cfg(target_os = "windows")]
     {
-        let _ = Command::new("rundll32")
+        let _ = std::process::Command::new("rundll32")
             .args(["url.dll,FileProtocolHandler", &target])
             .spawn();
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = Command::new("open").arg(&target).spawn();
+        let _ = std::process::Command::new("open").arg(&target).spawn();
     }
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        let _ = Command::new("xdg-open").arg(&target).spawn();
+        let _ = std::process::Command::new("xdg-open").arg(&target).spawn();
     }
 }
 
-pub fn run() {
-    let site_url = web_url();
-    let site_host = site_url
-        .host_str()
-        .unwrap_or("islamiclib.example")
-        .to_owned();
+// ---------------------------------------------------------------------------
+// Local media library
+// ---------------------------------------------------------------------------
 
+#[derive(serde::Serialize, Clone)]
+pub struct Track {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub duration_secs: f64,
+    pub path: String,
+}
+
+fn track_from_path(path: &Path) -> Track {
+    let mut title = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Unknown title".to_string());
+    let mut artist = String::new();
+    let mut album = String::new();
+    let mut duration_secs = 0.0;
+
+    if let Ok(file) = File::open(path) {
+        if let Ok(tagged) = lofty::Probe::new(file).read() {
+            duration_secs = tagged.properties().duration().as_secs_f64();
+            if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+                use lofty::{Accessor, AudioFile, TaggedFileExt};
+                if let Some(value) = tag.title() {
+                    title = value.to_string();
+                }
+                if let Some(value) = tag.artist() {
+                    artist = value.to_string();
+                }
+                if let Some(value) = tag.album() {
+                    album = value.to_string();
+                }
+            }
+        }
+    }
+
+    if artist.trim().is_empty() {
+        artist = "Unknown artist".to_string();
+    }
+    let id = path.to_string_lossy().into_owned();
+    Track {
+        id: id.clone(),
+        title,
+        artist,
+        album,
+        duration_secs,
+        path: id,
+    }
+}
+
+fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
+    let root_path = PathBuf::from(root);
+    if !root_path.is_dir() {
+        return Err(format!("Folder not found: {root}"));
+    }
+    let mut out = Vec::new();
+    let mut stack = vec![root_path];
+    while let Some(dir) = stack.pop() {
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let is_audio = path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .map(|ext| {
+                    AUDIO_EXTENSIONS
+                        .iter()
+                        .any(|known| known.eq_ignore_ascii_case(ext))
+                })
+                .unwrap_or(false);
+            if is_audio {
+                out.push(track_from_path(&path));
+            }
+        }
+    }
+    out.sort_by(|a, b| a.path.to_lowercase().cmp(&b.path.to_lowercase()));
+    Ok(out)
+}
+
+#[tauri::command]
+async fn scan_folder(path: String) -> Result<Vec<Track>, String> {
+    tauri::async_runtime::spawn_blocking(move || scan_folder_blocking(&path))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+/// Native folder picker. Synchronous on purpose: Tauri runs sync commands
+/// on the main thread, which the platform file dialog requires.
+#[tauri::command]
+fn pick_folder() -> Option<String> {
+    rfd::FileDialog::new()
+        .set_title("Choose a folder with nasheeds")
+        .pick_folder()
+        .map(|path| path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn default_music_folder() -> Option<String> {
+    let base = std::env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))?;
+    let music = base.join("Music");
+    if music.is_dir() {
+        Some(music.to_string_lossy().into_owned())
+    } else {
+        None
+    }
+}
+
+/// Show (or focus) the hidden online-library window created at startup.
+#[tauri::command]
+fn open_online(app: AppHandle) -> Result<(), String> {
+    match app.get_webview_window("online") {
+        Some(window) => {
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            Ok(())
+        }
+        None => Err("Online library window is not available".to_string()),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// localmedia:// streaming protocol (with Range support for seeking)
+// ---------------------------------------------------------------------------
+
+fn mime_for(ext: &str) -> &'static str {
+    match ext {
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "ogg" | "oga" | "opus" => "audio/ogg",
+        "flac" => "audio/flac",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "wma" => "audio/x-ms-wma",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Parse a single-range `Range: bytes=start-end` header.
+/// Returns (status, start, end_inclusive).
+fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
+    if total == 0 {
+        return (200, 0, 0);
+    }
+    if let Some(spec) = header.strip_prefix("bytes=") {
+        if let Some((start_raw, end_raw)) = spec.split_once('-') {
+            if let Ok(start) = start_raw.trim().parse::<u64>() {
+                let end = if end_raw.trim().is_empty() {
+                    total - 1
+                } else {
+                    end_raw
+                        .trim()
+                        .parse::<u64>()
+                        .unwrap_or(total - 1)
+                        .min(total - 1)
+                };
+                if start < total && start <= end {
+                    return (206, start, end);
+                }
+            }
+        }
+    }
+    (200, 0, total - 1)
+}
+
+fn media_protocol(
+    _app: &AppHandle,
+    request: tauri::http::Request<Vec<u8>>,
+) -> Result<tauri::http::Response<Cow<'static, [u8]>>, Box<dyn Error + Send + Sync>> {
+    let uri = request.uri().to_string();
+    let query = uri.split_once('?').map(|(_, q)| q).unwrap_or("");
+    let mut path_value: Option<String> = None;
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        if key == "path" {
+            path_value = Some(value.into_owned());
+            break;
+        }
+    }
+    let path_str =
+        path_value.ok_or_else(|| -> Box<dyn Error + Send + Sync> { "missing path parameter".into() })?;
+    let path = PathBuf::from(&path_str);
+
+    let ext = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+        return Err("unsupported media type".into());
+    }
+
+    let mut file = File::open(&path)?;
+    let total = file.metadata()?.len();
+    let range_header = request
+        .headers()
+        .get("range")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_string();
+    let (status, start, end) = parse_range(&range_header, total);
+
+    let mut buf = Vec::new();
+    if total > 0 {
+        file.seek(SeekFrom::Start(start))?;
+        buf = vec![0u8; (end + 1 - start) as usize];
+        file.read_exact(&mut buf)?;
+    }
+
+    let mut builder = tauri::http::Response::builder()
+        .status(status)
+        .header("Content-Type", mime_for(&ext))
+        .header("Accept-Ranges", "bytes")
+        .header("Content-Length", buf.len().to_string());
+    if status == 206 {
+        builder = builder.header("Content-Range", format!("bytes {start}-{end}/{total}"));
+    }
+    Ok(builder.body(Cow::Owned(buf))?)
+}
+
+// ---------------------------------------------------------------------------
+// App entry point
+// ---------------------------------------------------------------------------
+
+pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -102,15 +342,25 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
-        .setup(move |app| {
-            let nav_host = site_host.clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(site_url.clone()))
-                .title("IslamicLib")
-                .inner_size(1280.0, 800.0)
+        .register_uri_scheme_protocol("localmedia", media_protocol)
+        .invoke_handler(tauri::generate_handler![
+            scan_folder,
+            pick_folder,
+            default_music_folder,
+            open_online
+        ])
+        .setup(|app| {
+            // Hidden online-library window, shown on demand by the player.
+            let url = web_url();
+            let site_host = url.host_str().unwrap_or("islamiclib.example").to_owned();
+            WebviewWindowBuilder::new(app, "online", WebviewUrl::External(url))
+                .title("IslamicLib Online")
+                .inner_size(1180.0, 800.0)
                 .min_inner_size(360.0, 520.0)
                 .center()
+                .visible(false)
                 .on_navigation(move |url| {
-                    if is_site_url(url, &nav_host) {
+                    if is_site_url(url, &site_host) {
                         true
                     } else {
                         open_externally(url);
