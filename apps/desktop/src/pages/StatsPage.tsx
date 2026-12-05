@@ -11,6 +11,7 @@ import {
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 
 /** Listening-time and play-count insights derived from the local store. */
 export function StatsPage() {
@@ -106,13 +107,12 @@ export function StatsPage() {
         </div>
       </div>
 
-      <section className="stats-panel">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow"><Trophy size={12} /> YOUR TOP RECORDINGS</span>
-            <h2>Most listened</h2>
-          </div>
-        </div>
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-3">
+          <span className="eyebrow"><Trophy size={12} /> YOUR TOP RECORDINGS</span>
+          <CardTitle className="text-lg">Most listened</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
         {stats.top.length === 0 ? (
           <div className="empty-state">
             <div className="empty-glyph"><BarChart3 size={22} /></div>
@@ -143,7 +143,8 @@ export function StatsPage() {
             ))}
           </div>
         )}
-      </section>
+        </CardContent>
+      </Card>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
         <section className="stats-panel">

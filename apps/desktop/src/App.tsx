@@ -21,6 +21,7 @@ import {
 import { Stage } from "./components/Stage";
 import { NativeAudio } from "./components/NativeAudio";
 import { NowPlayingDeck, ExpandedStage } from "./components/NowPlayingDeck";
+import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
@@ -367,7 +368,7 @@ function CommandPalette({
           >
             <div className="palette-input">
               <Search size={18} />
-              <input
+              <Input
                 autoFocus
                 value={query}
                 onChange={(e) => {
@@ -375,6 +376,7 @@ function CommandPalette({
                   setActive(0);
                 }}
                 placeholder="Find a recording, page, or theme…"
+                className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
               />
               <kbd>ESC</kbd>
               <button

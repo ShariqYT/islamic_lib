@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -28,6 +28,14 @@ import type {
 } from "../types";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
+import { Card3D } from "../components/ui/3d-card";
+import { Spotlight } from "../components/ui/spotlight";
+import { BackgroundBeams } from "../components/ui/background-beams";
+import { MagneticButton } from "../components/ui/magnetic-button";
+import { Button } from "../components/ui/button";
+import { Switch } from "../components/ui/switch";
+import { Slider } from "../components/ui/slider";
+import { Input } from "../components/ui/input";
 import { isNativeDesktop } from "../services/adapters";
 import { StatsPage } from "./StatsPage";
 import { formatTime } from "../lib/format";
@@ -202,11 +210,13 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   return (
     <>
       <Heading page="home">
-        <button className="btn btn-ghost" onClick={() => setPage("library")}>
+        <Button variant="ghost" onClick={() => setPage("library")}>
           <Library size={15} /> Browse library
-        </button>
+        </Button>
       </Heading>
       <section className="hero-now">
+        <Spotlight fill="var(--accent)" />
+        <BackgroundBeams />
         <div className="hero-now-text">
           <span className="eyebrow">
             <Sparkles size={13} /> YOUR MUSIC LIBRARY
@@ -216,9 +226,9 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           </h2>
           <p>Your recordings, ready when you are.</p>
           <div className="hero-now-actions">
-            <button className="btn btn-primary" onClick={() => play(spotlight.id)}>
+            <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)} title="Play recording">
               <Play size={15} fill="currentColor" /> Play recording
-            </button>
+            </MagneticButton>
             <span className="hero-now-count">{available.length} recordings</span>
           </div>
         </div>
@@ -280,7 +290,9 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         </div>
         <div className="card-grid">
           {available.slice(0, 4).map((t) => (
-            <TrackCard key={t.id} track={t} />
+            <Card3D key={t.id} className="h-full">
+              <TrackCard track={t} />
+            </Card3D>
           ))}
         </div>
       </section>
@@ -616,12 +628,12 @@ function PlaylistsPage() {
           e.preventDefault();
           if (name.trim()) { create(name.trim()); setName(""); }
         }}>
-          <input
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name a new playlist"
             aria-label="New playlist name"
-            style={{ background: "var(--surface-2)", border: "1px solid var(--line)", borderRadius: 12, padding: "10px 14px", fontSize: 13, minWidth: 200 }}
+            className="min-w-[200px]"
           />
           <button className="btn btn-primary" type="submit">
             <Plus size={15} /> Create
@@ -895,10 +907,10 @@ function SettingsPage() {
           <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
           <div className="setting-row" style={{ borderBottom: 0 }}>
             <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
-            <div className="toggle">
-              <input type="checkbox" checked={crossfade.enabled} onChange={(e) => setCrossfade({ ...crossfade, enabled: e.target.checked })} />
-              <span className="track" />
-            </div>
+            <Switch
+              checked={crossfade.enabled}
+              onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
+            />
           </div>
           {crossfade.enabled && (
             <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: v })} suffix="s" />
@@ -941,8 +953,13 @@ function SettingRange({ title, value, min, max, onChange, suffix }: { title: str
     <div className="setting-row">
       <div className="label"><b>{title}</b><small>Saved locally in player preferences</small></div>
       <div className="range-wrap">
-        <input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))}
-          style={{ "--range-fill": `${((value - min) / (max - min)) * 100}%` } as CSSProperties} />
+        <Slider
+          value={[value]}
+          min={min}
+          max={max}
+          onValueChange={(v) => onChange(v[0]!)}
+          className="w-36"
+        />
         <b className="range-value">{value}{suffix}</b>
       </div>
     </div>

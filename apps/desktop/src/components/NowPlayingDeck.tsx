@@ -20,6 +20,7 @@ import { tracks, formatTime } from "../data/tracks";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
+import { MagneticButton } from "@/components/ui/magnetic-button";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { SleepTimer } from "./SleepTimer";
 import type { Track } from "../types";
@@ -117,7 +118,7 @@ export function NowPlayingDeck() {
               >
                 <SkipBack size={20} fill="currentColor" />
               </button>
-              <button
+              <MagneticButton
                 className="transport-play"
                 onClick={toggle}
                 aria-label={playing ? "Pause" : "Play"}
@@ -127,7 +128,7 @@ export function NowPlayingDeck() {
                 ) : (
                   <Play size={24} fill="currentColor" />
                 )}
-              </button>
+              </MagneticButton>
               <button
                 className="transport-btn"
                 onClick={next}
@@ -391,7 +392,7 @@ export function ExpandedStage() {
                   >
                     <SkipBack size={20} fill="currentColor" />
                   </button>
-                  <button
+                  <MagneticButton
                     className="transport-play"
                     onClick={toggle}
                     aria-label={playing ? "Pause" : "Play"}
@@ -401,7 +402,7 @@ export function ExpandedStage() {
                     ) : (
                       <Play size={24} fill="currentColor" />
                     )}
-                  </button>
+                  </MagneticButton>
                   <button className="transport-btn" onClick={next} aria-label="Next">
                     <SkipForward size={20} fill="currentColor" />
                   </button>
