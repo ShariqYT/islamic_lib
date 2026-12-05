@@ -7,7 +7,7 @@ app users immediately — no app-store review cycle for content changes.
 
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
-| Android | [Capacitor](https://capacitorjs.com) (WebView) | [`apps/mobile/`](../apps/mobile) | `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
+| Android | Native Kotlin + Media3 (ExoPlayer) | [`apps/mobile/`](../apps/mobile) | Offline player `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
 | Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | Offline nasheed player — NSIS `.exe` + `.msi` (a few MB) + Online Library window |
 
 > **Building the binaries:** the shells are complete in this repository, but
@@ -48,6 +48,14 @@ time, see below). Nothing about playback is re-implemented natively:
   and playlist are all native player controls, with Windows media-overlay
   / media-key support via the Media Session API. The website is one click
   away in a separate **Online Library** window.
+- **Android native library:** the Android app is a proper offline media
+  player too. It reads the device music library through MediaStore (every
+  music file on the phone/SD card, with title/artist/album/duration),
+  plays it with ExoPlayer from a MediaSessionService foreground service —
+  so playback continues in the background with lock-screen and
+  notification controls — and the website lives in an in-app
+  **Online Library** window. Like the desktop player, the library needs
+  no connection; only the Online Library window does.
 - **First launch must be online** (same as installing the PWA): the site,
   its service worker and the sign-in session have to load once. After that,
   offline playback works without a connection. Each shell also bundles a
@@ -57,9 +65,9 @@ time, see below). Nothing about playback is re-implemented natively:
 
 The remote website gets **no native bridge**:
 
-- Android/Capacitor: no plugins are installed beyond the core runtime; the
-  site runs as ordinary web content over HTTPS (`cleartext: false`,
-  mixed content off).
+- Android (native player): the player UI is native Android views; the
+  Online Library activity is a plain WebView with JavaScript enabled for
+  the site and no JavaScript bridge added, served over HTTPS.
 - Windows/Tauri: the capability file
   ([`apps/desktop/src-tauri/capabilities/default.json`](../apps/desktop/src-tauri/capabilities/default.json))
   applies to the local player window only. The online window is not listed,
@@ -84,9 +92,9 @@ the real origin:
 
 Android deep links (`https://your-domain/…` opens in the app) additionally
 use `ISLAMICLIB_WEB_HOST` (the workflow derives it from
-`ISLAMICLIB_WEB_URL`; the local scripts derive it during `cap sync` via the
-same environment variable if you set it — otherwise deep links point at the
-placeholder host and simply stay inert). For Android to *verify* those
+`ISLAMICLIB_WEB_URL`; the local scripts use the placeholder host unless you also set
+`ISLAMICLIB_WEB_HOST` — otherwise deep links point at the placeholder host
+and simply stay inert). For Android to *verify* those
 links, the deployed site's `/.well-known/assetlinks.json` must list the app
 package (`app.islamiclib.player`) and your signing certificate fingerprint —
 set `ANDROID_TWA_PACKAGE_NAME=app.islamiclib.player` and
@@ -96,26 +104,30 @@ route serves any Android package.
 
 ## Building Android (APK / AAB)
 
+The Android app is a native Kotlin player (Media3/ExoPlayer): it scans the
+device media library via MediaStore, plays offline with background-service
+playback and lock-screen controls, and opens the website in an in-app
+Online Library window. No Node.js or Capacitor is involved.
+
 ### Easiest: one-click script (Windows)
 
-Install [Node.js 22 LTS](https://nodejs.org) and
-[Android Studio](https://developer.android.com/studio) (free; includes the
-JDK and Android SDK — in Android Studio's SDK Manager, install
+Install [Android Studio](https://developer.android.com/studio) (free;
+includes the JDK and Android SDK — in Android Studio's SDK Manager, install
 **Android 15 / API 35**), then double-click:
 
 ```text
 apps\mobile\build-apk.bat
 ```
 
-It finds the SDK/JDK, installs npm dependencies, syncs Capacitor with
-`ISLAMICLIB_WEB_URL`, builds, and leaves **`IslamicLib-debug.apk`** in
+It finds the SDK/JDK, builds, and leaves **`IslamicLib-debug.apk`** in
 `apps/mobile/` ready to copy to a phone. On macOS/Linux use
 `apps/mobile/build-apk.sh` instead (needs JDK 17 + the SDK installed).
 
-### No-build alternative: PWABuilder (APK from your live site)
+### No-build alternative: PWABuilder (website APK from your live site)
 
-If your website is already deployed on HTTPS, you can generate an Android
-app without installing anything locally:
+If your website is already deployed on HTTPS and you only want the website
+as an installable app (not the native player), you can generate that with
+PWABuilder without installing anything locally:
 
 1. Go to [pwabuilder.com](https://www.pwabuilder.com) and enter your site URL.
 2. Choose **Package for stores → Android**, sign in with a Microsoft account
@@ -126,23 +138,25 @@ app without installing anything locally:
 
 ### Manual build
 
-Prerequisites: Node.js 22+, JDK 17, Android SDK platform 35 + build-tools.
+Prerequisites: JDK 17, Android SDK platform 35 + build-tools (both via
+Android Studio or the standalone command-line tools).
 
 ```bash
 cd apps/mobile
-npm install
 export ISLAMICLIB_WEB_URL=https://your-domain
-npm run build:debug     # debug APK (installable, debug-signed) — quickest test
-npm run build:release   # release AAB (needs a signing keystore, below)
+./gradlew assembleDebug     # debug APK (installable, debug-signed) — quickest test
+./gradlew bundleRelease     # release AAB (needs a signing keystore, below)
 ```
 
 The debug APK lands at
-`android/app/build/outputs/apk/debug/app-debug.apk` — copy it to a phone (or
-install with `adb install app-debug.apk`) to test.
+`app/build/outputs/apk/debug/app-debug.apk` — copy it to a phone (or
+install with `adb install app-debug.apk`) to test. On first launch the app
+asks for the music permission so it can build your offline library from
+the files already on the device.
 
 ### Release signing (Google Play / proper release APK)
 
-`apps/mobile/android/app/build.gradle` reads signing configuration from the
+`apps/mobile/app/build.gradle.kts` reads signing configuration from the
 environment — never commit a keystore. Create one once:
 
 ```bash
@@ -157,7 +171,7 @@ export ANDROID_KEYSTORE_PATH=/absolute/path/islamiclib.keystore
 export ANDROID_KEYSTORE_PASSWORD=…
 export ANDROID_KEY_ALIAS=islamiclib
 export ANDROID_KEY_PASSWORD=…
-npm run build:release   # signed AAB in android/app/build/outputs/bundle/release/
+./gradlew bundleRelease   # signed AAB in app/build/outputs/bundle/release/
 ```
 
 In GitHub Actions, add secrets `ANDROID_KEYSTORE_BASE64` (base64 of the
@@ -260,11 +274,12 @@ variables are set (exact asset names are on the Release page).
   the OS can evict app data under severe storage pressure, and it is
   capped by the website at 500 MB total. “Download” (where the uploader
   allows it) remains the way to keep a file copy outside the app.
-- **Background playback** follows the platform WebView:
-  media-session controls work, but if Android kills the process under
-  memory pressure, playback stops (same as a browser tab). A future upgrade
-  path, if needed, is a native media service — deliberately out of scope
-  for this shell so the website stays the single source of truth.
+- **Background playback:** Android uses a proper Media3
+  MediaSessionService foreground service, so playback continues with the
+  screen off and survives the activity being destroyed (the system can
+  still kill it under extreme memory pressure, as with any media app).
+  On Windows, playback follows the WebView2 page; closing the window
+  stops it.
 - **iOS** is intentionally not included: Apple requires a Mac + Xcode and
   restricts browser-wrapper apps; the installable PWA (`/app`) covers iOS
   for now. See [MOBILE_APP.md](./MOBILE_APP.md).
@@ -273,13 +288,14 @@ variables are set (exact asset names are on the Release page).
 
 ```text
 apps/
-  mobile/                  Capacitor Android app
-    build-apk.bat          one-click APK build (Windows)
-    build-apk.sh           one-click APK build (macOS/Linux)
-    capacitor.config.ts    app id, site URL (ISLAMICLIB_WEB_URL), navigation policy
-    www/index.html         bundled fallback page (first-launch offline)
-    android/               generated Gradle project (icons, manifest, signing hooks)
-    resources/android/     source launcher icons the android/ copies came from
+  mobile/                  Native Android player (Kotlin + Media3)
+    build-apk.bat/.sh      one-click APK build (Windows / macOS+Linux)
+    build.gradle.kts       app id, site URL (ISLAMICLIB_WEB_URL), signing hooks
+    app/src/main/java/app/islamiclib/player/
+      MainActivity.kt      library list + transport controls (MediaStore)
+      PlayerService.kt     MediaSessionService + ExoPlayer (background play)
+      OnlineActivity.kt    in-app website window (Online Library)
+      TrackLoader.kt       MediaStore music-library queries
   desktop/                 Tauri 2 Windows app
     build-windows.bat      one-click installer build (Windows, needs Node + Rust)
     ui/                    local player UI (index.html, app.js, styles.css)

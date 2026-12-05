@@ -40,7 +40,7 @@ The private `/history` page searches played tracks by title, transliteration, an
 
 ## Native apps — Windows & Android (online + offline nasheed player)
 
-Thin native shells around this website live in [`apps/`](./apps): a Capacitor **Android APK** (`apps/mobile/`) and a Tauri **Windows installer** (`.exe`/`.msi`, `apps/desktop/`). They stream online and play saved recordings offline from on-device storage, with the website's Media Session controls (lock screen / Windows media overlay). Build them locally with the one-click scripts (`apps/desktop/build-windows.bat`, `apps/mobile/build-apk.bat`), via PWABuilder for Android, or with the GitHub Actions **Native apps** workflow when minutes are available; set `NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL` / `NEXT_PUBLIC_ANDROID_APK_URL` to show download buttons on `/app`. Full build, signing and configuration guide: [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
+Thin native shells around this website live in [`apps/`](./apps): a native **Android player** (Kotlin + Media3, `apps/mobile/`) and a Tauri **Windows installer** (`.exe`/`.msi`, `apps/desktop/`). They stream online and play saved recordings offline from on-device storage, with the website's Media Session controls (lock screen / Windows media overlay). Build them locally with the one-click scripts (`apps/desktop/build-windows.bat`, `apps/mobile/build-apk.bat`), via PWABuilder for Android, or with the GitHub Actions **Native apps** workflow when minutes are available; set `NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL` / `NEXT_PUBLIC_ANDROID_APK_URL` to show download buttons on `/app`. Full build, signing and configuration guide: [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
 
 ## Local development
 
