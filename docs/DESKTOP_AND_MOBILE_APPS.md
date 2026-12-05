@@ -1,15 +1,14 @@
 # IslamicLib native apps — Windows & Android (online + offline nasheed player)
 
 IslamicLib ships as a website/PWA first. Android remains a native Media3
-player. The Windows desktop frontend is being reworked as a React + TypeScript
-Tauri listening-room prototype; its current screens use clearly labelled demo
-content and frontend-only playback state while native-service integration is
-pending.
+player. The Windows desktop frontend is a React + TypeScript Tauri listening
+room. Its browser preview uses labelled demo data; the Tauri build now connects
+to the existing Rust folder scanner and loopback audio stream for local files.
 
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
 | Android | Native Kotlin + Media3 (ExoPlayer) | [`apps/mobile/`](../apps/mobile) | Offline player `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
-| Windows | [Tauri 2](https://tauri.app) + React/TypeScript | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` + `.msi`; current React UI is a frontend demo, with native audio/library adapters not yet connected |
+| Windows | [Tauri 2](https://tauri.app) + React/TypeScript | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` + `.msi`; local folder scan and WebView audio stream connected, pending Windows runtime verification |
 
 > **Building the binaries:** the shells are complete in this repository, but
 > installers must be *compiled* somewhere with the platform toolchains
@@ -39,16 +38,17 @@ time, see below). Nothing about playback is re-implemented natively:
   (`app/player/player-shell.tsx`), so Android shows lock-screen/notification
   controls and Windows shows media-overlay + hardware media-key controls
   while a nasheed plays.
-- **Windows desktop frontend (current):** the React/TypeScript listening-room
-  prototype includes Home, library list/grid, album and sample-reciter details,
-  favorites, recent history, playlist create/rename/delete/add/remove, queue
-  reorder, an expanded player with an explicitly labelled demo visualizer and
-  demo lyrics, global search/command palette (`Ctrl+K`), and five persistent
-  themes with accent controls. Playback is a UI-only demonstration and emits
-  no audio. The Rust folder scan and loopback media services exist in the
-  repository but are **not connected to this new UI**, so do not treat this
-  build as a working local-audio player. The former HTML/JS frontend remains
-  under `apps/desktop/ui/` as a reference, not the bundled frontend.
+- **Windows desktop frontend (current):** the React/TypeScript listening room
+  includes Home, library list/grid, album and reciter detail, favorites, local
+  folder indexing, playlist create/rename/delete/add/remove, queue reorder,
+  an expanded player, media-session controls, and five persistent themes.
+  In Tauri, audio streams through the existing token-protected loopback Rust
+  service and the visualizer reads a Web Audio analyser. In a browser preview,
+  sample playback controls are UI-only and emit no audio; the visualizer is
+  labelled as a static demo. The former HTML/JS frontend remains under
+  `apps/desktop/ui/` as a reference, not the bundled frontend. SQLite,
+  metadata editing, import progress, extensive codec verification and several
+  advanced player settings are still outstanding.
 - **Android native library:** the Android app reads the device music library
   through MediaStore (internal/SD card metadata) and plays with ExoPlayer from
   a MediaSessionService foreground service, so background, lock-screen, and
@@ -222,11 +222,12 @@ Notes:
 
 - The first build compiles the Rust shell and downloads crates, so it needs
   internet and a few minutes; later builds are fast.
-- The current React frontend uses demonstration playback state only and
-  does not scan or play local files. The previous Rust/WebView2 media path
-  remains in the repository, but is not yet wired into this frontend. A
-  Windows installer build is therefore a UI preview, not confirmation of
-  native audio playback.
+- The React frontend uses real local files in the Tauri Windows build, via
+  the existing Rust folder scan and loopback HTTP media server. The browser
+  preview remains demo-only. The sandbox cannot build or run the Windows app,
+  so local playback, seeking, Media Session integration and codec support
+  still need testing on Windows before they can be claimed verified. The
+  library/settings database is also not yet SQLite-backed.
 - The app is not code-signed by default, so Windows SmartScreen shows a
   “more info → Run anyway” prompt on first install. To remove it, sign the
   `.exe`/`.msi` with an Authenticode certificate — optional for direct
@@ -303,8 +304,8 @@ apps/
     ui/                    retained legacy HTML/JS frontend reference
     src-tauri/
       tauri.conf.json      Tauri hooks, frontend bundle, window and installer config
-      src/lib.rs           existing folder scan + tags, loopback audio service,
-                           lazy online window; not wired to the current React UI
+      src/lib.rs           folder scan + tags, loopback audio service,
+                           lazy online window; folder/audio commands used by React
       capabilities/        Tauri IPC permissions
       icons/               Windows/macOS/Linux app icons
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)

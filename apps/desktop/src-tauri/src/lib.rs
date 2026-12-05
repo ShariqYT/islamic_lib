@@ -2,7 +2,7 @@
 //!
 //! A proper offline-first nasheed player, not just a website wrapper:
 //!
-//! * The main window is a local player UI (see `../../ui/`) that opens
+//! * The main window is a local React player UI (see `../../src/`) that opens
 //!   instantly with no network. It scans folders of audio files (the user's
 //!   Music folder by default, plus folders added in the app), reads each
 //!   file's title/artist/album/duration tags, and keeps the library index

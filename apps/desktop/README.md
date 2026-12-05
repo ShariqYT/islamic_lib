@@ -2,16 +2,17 @@
 
 A Tauri 2 desktop-first listening-room interface built with **React, TypeScript,
 Vite, Tailwind CSS, Motion for React, Lucide React, Zustand, and React Router**.
-The interface is intentionally a frontend prototype: the sample recordings,
-reciters, collections, progress, queue, and playlists are demonstration data.
-Player controls animate frontend state only; **the demo produces no audio**.
-The local Rust audio/library services are not wired into this UI yet, and the
-interface marks that boundary rather than implying local files were scanned.
+The React app lives in `src/`. In the Tauri Windows build, it calls the
+existing Rust folder scanner and protected loopback media server to list and
+play local files; the browser preview deliberately uses fictional sample data
+and does not output audio. The previous static HTML/JavaScript frontend remains
+in `ui/` as a legacy reference and is not bundled by the current Tauri config.
 
-The React app lives in `src/`; the former static HTML/JavaScript implementation
-is retained in `ui/` as a legacy reference and is not bundled by the current
-Tauri config. Native service integration can be added behind the interfaces in
-`src/services/adapters.ts` without moving the UI state model.
+This is an incremental integration, not yet a feature-complete release: the
+library index and user preferences are not in SQLite, and metadata editing,
+robust import progress/duplicate review, full playback modes, resume state, and
+format-by-format Windows verification remain to be done. Frontend boundaries
+for library and playback services are in `src/services/adapters.ts`.
 
 ## Run and build
 
