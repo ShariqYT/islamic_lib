@@ -2,7 +2,7 @@
 # NOTE: this needs Actions minutes; when the quota is exhausted, build locally
 # instead (apps/desktop/build-windows.bat and apps/mobile/build-apk.bat — see
 # docs/DESKTOP_AND_MOBILE_APPS.md).
-#   * Android APK/AAB  — Capacitor shell in apps/mobile (docs/DESKTOP_AND_MOBILE_APPS.md)
+#   * Android APK/AAB  — native Kotlin player in apps/mobile (docs/DESKTOP_AND_MOBILE_APPS.md)
 #   * Windows NSIS .exe + MSI installers — Tauri shell in apps/desktop
 #
 # Runs on manual dispatch, on pushes that touch the app shells, and on tags
@@ -49,16 +49,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
 
       - uses: android-actions/setup-android@v3
         with:
@@ -81,18 +77,15 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Sync Capacitor with the production site URL
-        working-directory: apps/mobile
+      - name: Derive the deep-link host from the site URL
         run: |
-          npm ci --no-audit --no-fund
           WEB_HOST="${ISLAMICLIB_WEB_URL#*://}"
           WEB_HOST="${WEB_HOST%%/*}"
           WEB_HOST="${WEB_HOST%%:*}"
           echo "ISLAMICLIB_WEB_HOST=$WEB_HOST" >> "$GITHUB_ENV"
-          npx cap sync android
 
       - name: Build debug APK (always installable)
-        working-directory: apps/mobile/android
+        working-directory: apps/mobile
         env:
           ISLAMICLIB_VERSION_CODE: ${{ github.run_number }}
           ISLAMICLIB_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.1.0-dev' }}
@@ -100,7 +93,7 @@ jobs:
 
       - name: Build signed release APK + AAB (when a keystore is configured)
         if: ${{ env.HAS_ANDROID_KEYSTORE == 'true' }}
-        working-directory: apps/mobile/android
+        working-directory: apps/mobile
         env:
           ISLAMICLIB_VERSION_CODE: ${{ github.run_number }}
           ISLAMICLIB_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '0.1.0-dev' }}
@@ -111,8 +104,8 @@ jobs:
         with:
           name: islamiclib-android-apk
           path: |
-            apps/mobile/android/app/build/outputs/apk/debug/*.apk
-            apps/mobile/android/app/build/outputs/apk/release/*.apk
+            apps/mobile/app/build/outputs/apk/debug/*.apk
+            apps/mobile/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -121,10 +114,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: islamiclib-android-aab
-          path: apps/mobile/android/app/build/outputs/bundle/release/*.aab
+          path: apps/mobile/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 30
-
   windows:
     name: Windows installer
     runs-on: windows-latest

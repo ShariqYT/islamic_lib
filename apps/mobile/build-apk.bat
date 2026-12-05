@@ -1,20 +1,14 @@
 @echo off
-title Build IslamicLib Android APK
+title Build IslamicLib Player APK (Android)
 cd /d %~dp0
 
 echo ============================================================
-echo  IslamicLib - Build Android APK
-echo  Needs: Node.js 22+ and Android Studio (free, includes the
-echo  Android SDK + a JDK): https://developer.android.com/studio
+echo  IslamicLib Player - Build Android APK (native Kotlin app)
+echo  Needs: Android Studio (free - includes the JDK and the
+echo  Android SDK): https://developer.android.com/studio
+echo  In Android Studio's SDK Manager install "Android 15 (API 35)".
 echo ============================================================
 echo.
-
-where node >nul 2>&1
-if errorlevel 1 (
-  echo ERROR: Node.js was not found. Install Node.js 22 LTS from https://nodejs.org and run this again.
-  pause
-  exit /b 1
-)
 
 if "%ANDROID_HOME%"=="" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 if "%JAVA_HOME%"=="" (
@@ -39,30 +33,21 @@ if not exist "%ANDROID_HOME%\platforms\android-35" (
 )
 
 if "%ISLAMICLIB_WEB_URL%"=="" set "ISLAMICLIB_WEB_URL=https://islamiclib.example"
-echo Site baked into the app: %ISLAMICLIB_WEB_URL%
+echo Online Library site baked into the app: %ISLAMICLIB_WEB_URL%
 echo To use your own domain instead, run:  set ISLAMICLIB_WEB_URL=https://your-domain
 echo.
 
-echo Installing dependencies...
-call npm install
-if errorlevel 1 ( echo ERROR: npm install failed. & pause & exit /b 1 )
-
-echo Syncing Capacitor with the site URL...
-call npx cap sync android
-if errorlevel 1 ( echo ERROR: Capacitor sync failed. & pause & exit /b 1 )
-
-echo.
-echo Building the APK (first build downloads Gradle + dependencies)...
-cd android
+echo Building the APK (first build downloads Gradle + Media3)...
 call gradlew.bat assembleDebug
 if errorlevel 1 ( echo ERROR: Gradle build failed - see messages above. & pause & exit /b 1 )
-cd ..
 
-copy /Y "android\app\build\outputs\apk\debug\app-debug.apk" "IslamicLib-debug.apk" >nul
+copy /Y "app\build\outputs\apk\debug\app-debug.apk" "IslamicLib-debug.apk" >nul
 echo.
 echo ============================================================
 echo  DONE! APK ready: %~dp0IslamicLib-debug.apk
 echo  Copy it to your phone and tap it to install.
+echo  The app opens as an offline player for the music already
+echo  on your phone; use Online Library for the website.
 echo ============================================================
 start "" "%~dp0"
 pause
