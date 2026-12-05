@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Apple, BellRing, Download, Smartphone, Sparkles, WifiOff } from "lucide-react";
+import { Apple, BellRing, Download, MonitorDown, Smartphone, Sparkles, WifiOff } from "lucide-react";
 import { InstallAppButton, InstallStatusNote } from "@/app/ui/install-app";
 
 export const metadata = {
@@ -22,6 +22,8 @@ export default function GetTheAppPage() {
         <p className="subpage-lede">Install IslamicLib from your browser in seconds — no app store needed. It opens full screen, keeps saved recordings for offline listening and can deliver reminders in the background.</p>
         <div className="app-page-actions">
           <InstallAppButton className="ui-btn ui-btn-lg" label="Install IslamicLib" />
+          {windowsDownloadUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={windowsDownloadUrl}><MonitorDown size={16} aria-hidden="true" /> Download for Windows</a> : null}
+          {androidApkUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={androidApkUrl}><Smartphone size={16} aria-hidden="true" /> Download Android APK</a> : null}
           {playStoreUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={playStoreUrl} target="_blank" rel="noopener noreferrer"><Smartphone size={16} aria-hidden="true" /> Get it on Google Play</a> : null}
           {appStoreUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={appStoreUrl} target="_blank" rel="noopener noreferrer"><Apple size={16} aria-hidden="true" /> Download on the App Store</a> : null}
         </div>
@@ -35,8 +37,9 @@ export default function GetTheAppPage() {
       <section className="app-page-steps" aria-labelledby="app-steps-title">
         <h2 id="app-steps-title"><Download size={18} aria-hidden="true" /> How to install</h2>
         <ol>
-          <li><strong>Android (Chrome)</strong> Tap <em>Install IslamicLib</em> above, or open the ⋮ menu and choose <em>Install app</em>.</li>
+          <li><strong>Android (Chrome)</strong> Tap <em>Install IslamicLib</em> above, or open the ⋮ menu and choose <em>Install app</em>. Or download the <em>Android APK</em> above and open it to install directly.</li>
           <li><strong>iPhone and iPad (Safari)</strong> Tap the Share button, then <em>Add to Home Screen</em>.</li>
+          <li><strong>Windows</strong> Download the installer above, or use <em>Install IslamicLib</em> in Chrome or Edge. The app keeps saved recordings on this device for offline listening.</li>
           <li><strong>Computer (Chrome, Edge)</strong> Click the install icon in the address bar, or use the browser menu.</li>
         </ol>
       </section>
