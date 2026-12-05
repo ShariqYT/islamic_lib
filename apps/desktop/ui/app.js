@@ -1414,7 +1414,7 @@ function syntheticLevels(tSec, playing) {
   const bpm = 92 + (seed % 44);
   const phase = (tSec * bpm / 60) % 1;
   const pulse = Math.exp(-phase * 5.5);
-  const amp = playing ? 1 : 0.22;
+  const amp = playing ? 1 : (track ? 0.05 : 0.015);
   let bass = 0;
   for (let i = 0; i < BANDS; i += 1) {
     const fall = Math.exp(-i / 13);
@@ -1452,7 +1452,7 @@ function getLevels(tSec) {
     } else {
       silentFrames = 0;
     }
-    const amp = playing ? 1 : 0.15;
+    const amp = playing ? 1 : 0.03;
     let bass = 0;
     const bins = freqData.length;
     for (let i = 0; i < BANDS; i += 1) {
