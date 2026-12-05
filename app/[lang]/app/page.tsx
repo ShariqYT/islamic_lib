@@ -11,6 +11,8 @@ export const metadata = {
 export default function GetTheAppPage() {
   const playStoreUrl = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
   const appStoreUrl = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
+  const windowsDownloadUrl = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim();
+  const androidApkUrl = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
   return (
     <main className="subpage page-width app-page">
       <div className="section-kicker"><span>ISLAMICLIB</span><span className="kicker-line" /> ON EVERY DEVICE</div>
