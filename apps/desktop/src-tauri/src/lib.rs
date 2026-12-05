@@ -571,9 +571,11 @@ fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body:
 // ---------------------------------------------------------------------------
 
 pub fn run() {
-    let media_server_base = start_media_server().expect("could not start local audio server");
+    // Keep the command name `media_server_base` unshadowed: Tauri's
+    // generate_handler! resolves the command function by that identifier.
+    let media_server_url = start_media_server().expect("could not start local audio server");
     MEDIA_SERVER_BASE
-        .set(media_server_base)
+        .set(media_server_url)
         .expect("local audio server may only start once");
 
     tauri::Builder::default()
