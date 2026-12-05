@@ -8,7 +8,7 @@ app users immediately — no app-store review cycle for content changes.
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
 | Android | [Capacitor](https://capacitorjs.com) (WebView) | [`apps/mobile/`](../apps/mobile) | `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
-| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` setup + `.msi` (a few MB) |
+| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | Offline nasheed player — NSIS `.exe` + `.msi` (a few MB) + Online Library window |
 
 > **Building the binaries:** the shells are complete in this repository, but
 > installers must be *compiled* somewhere with the platform toolchains
@@ -38,6 +38,16 @@ time, see below). Nothing about playback is re-implemented natively:
   (`app/player/player-shell.tsx`), so Android shows lock-screen/notification
   controls and Windows shows media-overlay + hardware media-key controls
   while a nasheed plays.
+- **Desktop (Windows) local library:** the Tauri app is a proper offline
+  media player, not just a website wrapper. Its main window is a local
+  player UI that opens instantly with no network: it scans your Music
+  folder (and any folders you add) for audio files, reads each file's
+  title/artist/album/duration tags (`lofty`), and streams them locally
+  through a `localmedia://` protocol with HTTP Range support so seeking
+  works. Play/pause, seek, volume, shuffle, repeat, sleep timer, search
+  and playlist are all native player controls, with Windows media-overlay
+  / media-key support via the Media Session API. The website is one click
+  away in a separate **Online Library** window.
 - **First launch must be online** (same as installing the PWA): the site,
   its service worker and the sign-in session have to load once. After that,
   offline playback works without a connection. Each shell also bundles a
@@ -52,10 +62,12 @@ The remote website gets **no native bridge**:
   mixed content off).
 - Windows/Tauri: the capability file
   ([`apps/desktop/src-tauri/capabilities/default.json`](../apps/desktop/src-tauri/capabilities/default.json))
-  applies to the bundled local page only. The remote site is not a listed
-  remote origin, so page content cannot invoke Tauri commands. Off-site
-  main-frame navigations (other than Google/GitHub sign-in) are handed to
-  the system browser instead of navigating inside the app.
+  applies to the local player window only. The online window is not listed,
+  so website content cannot invoke Tauri commands (the player's own
+  scan/pick/stream commands are registered in Rust and callable only by
+  the local player page; the `localmedia://` protocol only serves audio
+  file extensions). Off-site main-frame navigations in the online window
+  (other than Google/GitHub sign-in) are handed to the system browser.
 
 ## Configuration: your production address
 
@@ -197,6 +209,10 @@ Notes:
 
 - The first build compiles the Rust shell and downloads crates, so it needs
   internet and a few minutes; later builds are fast.
+- The player scans MP3, WAV, OGG/Opus, FLAC, M4A, AAC and WMA files.
+  Playback uses WebView2's built-in codecs, which cover most files; a few
+  formats (notably WMA and some AAC profiles) may refuse to play and show
+  an error in the player instead of failing silently.
 - The app is not code-signed by default, so Windows SmartScreen shows a
   “more info → Run anyway” prompt on first install. To remove it, sign the
   `.exe`/`.msi` with an Authenticode certificate — optional for direct
@@ -266,11 +282,12 @@ apps/
     resources/android/     source launcher icons the android/ copies came from
   desktop/                 Tauri 2 Windows app
     build-windows.bat      one-click installer build (Windows, needs Node + Rust)
-    ui/index.html          bundled local page (frontendDist)
+    ui/                    local player UI (index.html, app.js, styles.css)
     src-tauri/
       tauri.conf.json      window/bundle config (NSIS + MSI, icons)
-      src/lib.rs           loads the site, navigation policy, single-instance
-      capabilities/        IPC permissions (local page only — none for the site)
+      src/lib.rs           folder scanning + tags, localmedia:// streaming,
+                           hidden online window, single-instance
+      capabilities/        IPC permissions (player window only — none for the site)
       icons/               .ico/.icns/.png generated from public/brand/icon-512.png
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)
 ```
