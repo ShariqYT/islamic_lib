@@ -96,8 +96,13 @@ export const viewport: Viewport = {
   ],
 };
 
+/**
+ * Prerender only the locales whose strings have been reviewed (en, ur, ar). The remaining
+ * locales stay fully functional — Next.js renders them on demand at request time, so the
+ * build generates far fewer static pages without dropping any language.
+ */
 export function generateStaticParams() {
-  return locales.map((lang) => ({ lang }));
+  return locales.filter((lang) => localeDetails[lang].reviewed).map((lang) => ({ lang }));
 }
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
