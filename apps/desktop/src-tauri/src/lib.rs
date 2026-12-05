@@ -134,7 +134,8 @@ fn track_from_path(path: &Path) -> Track {
             if let Some(value) = tag.album() {
                 album = value.to_string();
             }
-            if let Some(value) = tag.lyrics() {
+            // Lofty 0.22 exposes generic lyric text via ItemKey rather than Accessor.
+            if let Some(value) = tag.get_string(&lofty::tag::ItemKey::Lyrics) {
                 lyrics = value.to_string();
             }
         }
