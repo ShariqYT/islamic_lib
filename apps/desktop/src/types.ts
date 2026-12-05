@@ -12,7 +12,23 @@ export type Track = {
   path?: string;
   lyrics?: string;
 };
-export type ThemeId = "midnight" | "obsidian" | "aurora" | "dune" | "paper";
+export type ThemeId =
+  | "watermelon"
+  | "midnight"
+  | "obsidian"
+  | "aurora"
+  | "dune"
+  | "paper"
+  | "rose"
+  | "ocean"
+  | "amethyst"
+  | "forest"
+  | "mist"
+  | "ivory"
+  | "rose-light";
+export type SurfaceMaterial = "soft" | "glass" | "acrylic" | "frost" | "clay";
+export type AppearanceMode = "system" | "light" | "dark";
+export type VisualizerQuality = "efficient" | "balanced" | "high";
 export type PageId =
   | "home"
   | "library"

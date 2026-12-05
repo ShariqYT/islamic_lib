@@ -2,11 +2,6 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Track } from "../types";
 
 /** Typed frontend boundary for existing Tauri commands and the tokenized local media server. */
-export interface PlaybackService {
-  readonly mode: "demo" | "native";
-  play(track: Track): Promise<void>;
-  pause(): Promise<void>;
-}
 export interface LibraryService {
   readonly available: boolean;
   defaultMusicFolder(): Promise<string | null>;
@@ -41,8 +36,6 @@ export const nativeLibraryService: LibraryService = {
       mark: (item.title || "ن").trim().slice(0, 1),
       path: item.path,
       lyrics: item.lyrics || "",
-      year: 0,
-      plays: 0,
     }));
   },
 };
@@ -65,18 +58,7 @@ function fileTitle(path: string) {
   );
 }
 export async function nativeMediaUrl(track: Track): Promise<string> {
-  if (!track.path) throw new Error("This sample recording has no local file.");
+  if (!track.path) throw new Error("This recording has no local file.");
   mediaBase ??= await invoke<string>("media_server_base");
   return `${mediaBase}&path=${encodeURIComponent(track.path)}`;
 }
-
-/** Browser preview is deliberately UI-only; native desktop uses a real HTML audio element. */
-export const demoPlaybackService: PlaybackService = {
-  mode: "demo",
-  async play() {
-    /* no audio output in browser preview */
-  },
-  async pause() {
-    /* no audio output in browser preview */
-  },
-};

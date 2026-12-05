@@ -5,10 +5,12 @@ export function AudioVisualizer({
   playing,
   mode,
   native,
+  quality,
 }: {
   playing: boolean;
   mode: string;
   native: boolean;
+  quality: "efficient" | "balanced" | "high";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -16,7 +18,17 @@ export function AudioVisualizer({
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     let frame = 0;
+    let lastFrame = 0;
+    const frameInterval =
+      quality === "efficient"
+        ? 1000 / 15
+        : quality === "balanced"
+          ? 1000 / 30
+          : 1000 / 60;
     let analyser = currentAudioAnalyser();
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const resize = () => {
       const box = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -54,7 +66,9 @@ export function AudioVisualizer({
           context.lineWidth = 1.5;
           context.stroke();
         } else {
-          const count = Math.min(52, data.length);
+          const barLimit =
+            quality === "efficient" ? 24 : quality === "balanced" ? 40 : 52;
+          const count = Math.min(barLimit, data.length);
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           for (let i = 0; i < count; i++) {
@@ -65,21 +79,6 @@ export function AudioVisualizer({
             context.roundRect(i * (bar + gap), height - h, bar, h, 2);
             context.fill();
           }
-        }
-      } else if (!native) {
-        // Static, unmistakably labelled preview texture; it never claims to be audio-reactive.
-        const count = Math.min(48, Math.max(18, Math.floor(width / 8)));
-        const gap = 3;
-        const bar = Math.max(2, (width - gap * (count - 1)) / count);
-        for (let i = 0; i < count; i++) {
-          const envelope =
-            0.16 +
-            0.58 * Math.abs(Math.sin(i * 0.37) + 0.25 * Math.sin(i * 0.91));
-          const h = height * envelope;
-          context.globalAlpha = 0.18 + (i % 5) * 0.035;
-          context.beginPath();
-          context.roundRect(i * (bar + gap), (height - h) / 2, bar, h, 2);
-          context.fill();
         }
       } else {
         context.globalAlpha = 0.25;
@@ -95,10 +94,14 @@ export function AudioVisualizer({
       analyser = currentAudioAnalyser();
       cancelAnimationFrame(frame);
       draw();
-      if (native && playing && analyser) frame = requestAnimationFrame(loop);
+      if (native && playing && analyser && !reduceMotion)
+        frame = requestAnimationFrame(loop);
     };
-    const loop = () => {
-      draw();
+    const loop = (timestamp: number) => {
+      if (timestamp - lastFrame >= frameInterval) {
+        draw();
+        lastFrame = timestamp;
+      }
       frame = requestAnimationFrame(loop);
     };
     const ready = () => start();
@@ -112,7 +115,7 @@ export function AudioVisualizer({
       observer.disconnect();
       window.removeEventListener("nasheed-analyser-ready", ready);
     };
-  }, [playing, mode, native]);
+  }, [playing, mode, native, quality]);
   return (
     <canvas
       ref={canvasRef}
@@ -120,7 +123,7 @@ export function AudioVisualizer({
       aria-label={
         native
           ? "Live audio visualization"
-          : "Static frontend demonstration visualization"
+          : "Audio visualization unavailable in browser preview"
       }
     />
   );

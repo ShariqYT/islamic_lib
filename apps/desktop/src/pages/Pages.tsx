@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
-  CircleHelp,
   Disc3,
   FolderPlus,
   Grid2X2,
@@ -21,9 +20,15 @@ import {
 } from "lucide-react";
 import { tracks } from "../data/tracks";
 import { usePlayer } from "../stores/player";
-import type { PageId, ThemeId, Track } from "../types";
+import type {
+  AppearanceMode,
+  PageId,
+  SurfaceMaterial,
+  ThemeId,
+  Track,
+} from "../types";
 import { TrackCard, TrackShelf, TrackTable } from "../components/Media";
-import { Artwork } from "../components/Artwork";
+import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
 import { isNativeDesktop } from "../services/adapters";
 
 const pageInfo: Record<
@@ -105,29 +110,78 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     return (
       <>
         <Heading page="home" />
-        <div className="empty-state">
-          <div className="empty-glyph">
-            <Disc3 size={24} />
+        <section className={`empty-room-hero ${loading ? "is-loading" : ""}`}>
+          <div className="empty-room-copy">
+            <span className="overline">
+              <Sparkles size={13} /> YOUR MUSIC, YOUR SPACE
+            </span>
+            <h2>
+              {loading ? (
+                <>
+                  Gathering your
+                  <br />
+                  <em>recordings.</em>
+                </>
+              ) : (
+                <>
+                  A quieter place
+                  <br />
+                  for <em>what moves you.</em>
+                </>
+              )}
+            </h2>
+            <p>
+              {error ??
+                (loading
+                  ? "Reading audio details from your local collection."
+                  : isNativeDesktop
+                    ? "Bring your own recordings. They stay in their original folders, ready whenever you are."
+                    : "Connect a local music folder in the installed IslamicLib desktop player. Your files stay on this device.")}
+            </p>
+            <button
+              className="primary-button empty-room-action"
+              disabled={loading || !isNativeDesktop}
+              onClick={onImportFolder}
+              title={
+                isNativeDesktop
+                  ? "Choose a local music folder"
+                  : "Install the desktop player to scan local folders"
+              }
+            >
+              <FolderPlus size={16} />
+              {isNativeDesktop
+                ? "Choose your music folder"
+                : "Desktop app required"}
+            </button>
+            <div className="empty-room-promise">
+              <span>
+                <i /> Private by design
+              </span>
+              <span>Local files · no uploads</span>
+            </div>
           </div>
-          <h2>
-            {loading
-              ? "Indexing your music folder"
-              : "Your listening room is ready"}
-          </h2>
+          <div className="empty-room-art" aria-hidden="true">
+            <div className="empty-room-disc">
+              <span className="disc-label">
+                <img src="/brand/islamiclib-mark.svg" alt="" />
+              </span>
+            </div>
+            <div className="empty-room-glint" />
+            <div className="empty-room-art-caption">
+              <span>ISLAMICLIB</span>
+              <small>A LISTENING ROOM OF YOUR OWN</small>
+            </div>
+          </div>
+          <div className="empty-room-number">
+            01 <i>/</i> YOUR LIBRARY
+          </div>
+        </section>
+        <div className="empty-room-footnote">
+          <span>MADE FOR YOUR LOCAL COLLECTION</span>
           <p>
-            {error ??
-              (loading
-                ? "Reading audio metadata from your local collection."
-                : "Add a music folder to build your local library. Audio stays on this device.")}
+            IslamicLib organizes recordings already on your device. It does not
+            provide an online catalog.
           </p>
-          <button
-            className="primary-button"
-            disabled={loading || !isNativeDesktop}
-            onClick={onImportFolder}
-          >
-            <FolderPlus size={15} />
-            {isNativeDesktop ? "Choose music folder" : "Open demo library"}
-          </button>
         </div>
       </>
     );
@@ -142,43 +196,22 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
       <section className="hero-feature">
         <div className="hero-text">
           <span className="overline">
-            <Sparkles size={13} />{" "}
-            {isNativeDesktop
-              ? "YOUR LOCAL LIBRARY"
-              : "A LISTENING NOTE · SAMPLE"}
+            <Sparkles size={13} /> YOUR MUSIC LIBRARY
           </span>
           <h2>
-            {isNativeDesktop ? (
-              <>
-                Made for
-                <br />
-                <em>stillness.</em>
-              </>
-            ) : (
-              <>
-                Return to
-                <br />
-                <em>stillness.</em>
-              </>
-            )}
+            Made for
+            <br />
+            <em>stillness.</em>
           </h2>
-          <p>
-            {isNativeDesktop
-              ? "Your recordings, ready when you are."
-              : "A small collection for the moments between everything else."}
-          </p>
+          <p>Your recordings, ready when you are.</p>
           <div className="hero-actions">
             <button
               className="primary-button"
               onClick={() => play(spotlight.id)}
             >
-              <Play size={15} fill="currentColor" /> Play{" "}
-              {isNativeDesktop ? "first track" : "sample"}
+              <Play size={15} fill="currentColor" /> Play recording
             </button>
-            <span>
-              {available.length}{" "}
-              {isNativeDesktop ? "local recordings" : "demo recordings"}
-            </span>
+            <span>{available.length} recordings</span>
           </div>
         </div>
         <div className="hero-art-stack">
@@ -186,57 +219,25 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           <span className="hero-art-label">
             {spotlight.album}
             <br />
-            <i>{isNativeDesktop ? "ON THIS DEVICE" : "DEMO COLLECTION"}</i>
+            <i>ON THIS DEVICE</i>
           </span>
         </div>
         <div className="hero-index">
           01 <i>/</i> {String(Math.max(available.length, 1)).padStart(2, "0")}
         </div>
       </section>
-      {!isNativeDesktop && (
-        <div className="continue-strip">
-          <div className="continue-label">
-            <span className="overline">CONTINUE LISTENING · DEMO</span>
-            <b>Explore sample recordings</b>
-          </div>
-          {available.slice(0, 3).map((t) => (
-            <button
-              className="continue-item"
-              key={t.id}
-              onClick={() => play(t.id)}
-            >
-              <Artwork track={t} size="small" />
-              <span>
-                <b>{t.title}</b>
-                <small>{t.reciter}</small>
-                <i>
-                  <span style={{ width: `${(t.progress ?? 0.12) * 100}%` }} />
-                </i>
-              </span>
-              <Play size={14} />
-            </button>
-          ))}
-        </div>
-      )}
       <TrackShelf
-        title={isNativeDesktop ? "Your collection" : "Recently added · Demo"}
+        title="Your collection"
         items={available.slice(0, 4)}
         action={() => setPage("library")}
       />
       <div className="home-bottom-grid">
         <section className="listening-note">
-          <span className="overline">
-            {isNativeDesktop ? "LOCAL-FIRST AUDIO" : "A NOTE ON THIS PREVIEW"}
-          </span>
-          <h3>
-            {isNativeDesktop
-              ? "Your files remain in their original folders."
-              : "Every name and title here is sample content."}
-          </h3>
+          <span className="overline">LOCAL-FIRST AUDIO</span>
+          <h3>Your files remain in their original folders.</h3>
           <p>
-            {isNativeDesktop
-              ? "This player reads supported metadata and streams files locally. Importing a folder does not move or modify your audio files."
-              : "The browser preview uses fictional sample recordings. Playback controls here are for exploring the interface, not real audio."}
+            This player reads supported metadata and streams files locally.
+            Importing a folder does not move or modify your audio files.
           </p>
           <button className="text-button" onClick={() => setPage("settings")}>
             Explore settings <ArrowUpRight size={14} />
@@ -314,10 +315,7 @@ function LibraryPage() {
         </div>
       </Heading>
       <div className="collection-toolbar">
-        <span>
-          {items.length}{" "}
-          {isNativeDesktop ? "local recordings" : "sample recordings"}
-        </span>
+        <span>{items.length} recordings</span>
         <label>
           <ArrowDownWideNarrow size={14} />
           <select
@@ -361,7 +359,18 @@ function AlbumsPage() {
   const albums = [...new Set(tracks.map((t) => t.album))];
   if (selected) {
     const items = tracks.filter((t) => t.album === selected);
-    const first = items[0]!;
+    const first = items[0];
+    if (!first) {
+      return (
+        <>
+          <Heading page="albums" />
+          <Empty
+            title="No recordings in this album"
+            text="Add a local music folder to refresh your album list."
+          />
+        </>
+      );
+    }
     return (
       <>
         <Heading page="albums">
@@ -372,10 +381,12 @@ function AlbumsPage() {
         <div className="detail-hero">
           <Artwork track={first} />
           <div>
-            <span className="overline">SAMPLE RELEASE · {first.year}</span>
-            <h2>{selected.replace(" · Demo", "")}</h2>
+            <span className="overline">
+              ALBUM · {first.year || "YEAR NOT TAGGED"}
+            </span>
+            <h2>{selected}</h2>
             <p>
-              {first.reciter} · {items.length} demonstration recordings
+              {first.reciter} · {items.length} recordings
             </p>
             <div className="hero-actions">
               <button
@@ -404,33 +415,40 @@ function AlbumsPage() {
   return (
     <>
       <Heading page="albums" />
-      <div className="album-grid">
-        {albums.map((album) => {
-          const list = tracks.filter((t) => t.album === album),
-            t = list[0]!;
-          return (
-            <button
-              className="album-tile"
-              key={album}
-              onClick={() => setSelected(album)}
-            >
-              <div className="album-cover">
-                <Artwork track={t} />
-                <span className="album-play">
-                  <ArrowUpRight size={17} />
+      {albums.length === 0 ? (
+        <Empty
+          title="No albums yet"
+          text="Add a local music folder to discover album tags."
+        />
+      ) : (
+        <div className="album-grid">
+          {albums.map((album) => {
+            const list = tracks.filter((t) => t.album === album),
+              t = list[0]!;
+            return (
+              <button
+                className="album-tile"
+                key={album}
+                onClick={() => setSelected(album)}
+              >
+                <div className="album-cover">
+                  <Artwork track={t} />
+                  <span className="album-play">
+                    <ArrowUpRight size={17} />
+                  </span>
+                </div>
+                <b>{album}</b>
+                <small>
+                  {t.reciter} <i /> {list.length} tracks
+                </small>
+                <span className="album-year">
+                  {t.year || "Year not tagged"}
                 </span>
-              </div>
-              <b>{album.replace(" · Demo", "")}</b>
-              <small>
-                {t.reciter} <i /> {list.length} tracks
-              </small>
-              <span className="album-year">
-                {t.year} <span>· SAMPLE RELEASE</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
@@ -439,6 +457,17 @@ function RecitersPage() {
   const names = [...new Set(tracks.map((t) => t.reciter))];
   if (selected) {
     const items = tracks.filter((t) => t.reciter === selected);
+    if (items.length === 0) {
+      return (
+        <>
+          <Heading page="reciters" />
+          <Empty
+            title="No recordings for this artist"
+            text="Rescan your music folders to refresh artist tags."
+          />
+        </>
+      );
+    }
     return (
       <>
         <Heading page="reciters">
@@ -451,17 +480,16 @@ function RecitersPage() {
             <Mic2 size={34} />
           </div>
           <div>
-            <span className="overline">FICTIONAL DEMO PROFILE</span>
+            <span className="overline">ARTIST TAG FROM YOUR FILES</span>
             <h2>{selected}</h2>
             <p>
-              This profile is sample content for previewing the interface. It is
-              not a real biography or an authenticated artist page.
+              Recordings grouped by the artist metadata in your local library.
             </p>
             <button
               className="primary-button"
               onClick={() => usePlayer.getState().play(items[0]!.id)}
             >
-              <Play size={15} fill="currentColor" /> Play sample collection
+              <Play size={15} fill="currentColor" /> Play collection
             </button>
           </div>
         </div>
@@ -472,36 +500,38 @@ function RecitersPage() {
   return (
     <>
       <Heading page="reciters" />
-      <div className="notice-line">
-        <CircleHelp size={15} /> Every reciter in this view is fictional sample
-        data. No biographies are implied.
-      </div>
-      <div className="reciter-grid">
-        {names.map((name, i) => {
-          const list = tracks.filter((t) => t.reciter === name);
-          return (
-            <button
-              className="reciter-tile"
-              key={name}
-              onClick={() => setSelected(name)}
-            >
-              <div className={`reciter-portrait portrait-${i}`}>
-                <span>{name.split(" ").at(-1)?.[0]}</span>
-                <i />
-              </div>
-              <div>
-                <b>{name}</b>
-                <small>Sample profile · {list.length} recordings</small>
-                <span>
-                  {[...new Set(list.map((t) => t.album))].length} demo
-                  collections
-                </span>
-              </div>
-              <ArrowUpRight size={15} />
-            </button>
-          );
-        })}
-      </div>
+      {names.length === 0 ? (
+        <Empty
+          title="No artists yet"
+          text="Add a local music folder to discover artist tags."
+        />
+      ) : (
+        <div className="reciter-grid">
+          {names.map((name, i) => {
+            const list = tracks.filter((t) => t.reciter === name);
+            return (
+              <button
+                className="reciter-tile"
+                key={name}
+                onClick={() => setSelected(name)}
+              >
+                <div className={`reciter-portrait portrait-${i}`}>
+                  <span>{name.split(" ").at(-1)?.[0]}</span>
+                  <i />
+                </div>
+                <div>
+                  <b>{name}</b>
+                  <small>{list.length} recordings</small>
+                  <span>
+                    {[...new Set(list.map((t) => t.album))].length} albums
+                  </span>
+                </div>
+                <ArrowUpRight size={15} />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }
@@ -551,17 +581,17 @@ function PlaylistsPage() {
           </div>
         </Heading>
         <div className="playlist-detail">
-          <Artwork
-            track={
-              tracks.find((t) => t.id === activeTracks[0]?.id) ?? tracks[0]!
-            }
-          />
+          {activeTracks[0] ? (
+            <Artwork track={activeTracks[0]} />
+          ) : (
+            <ArtworkPlaceholder className="playlist-detail-art-empty" />
+          )}
           <div>
             <span className="overline">
               YOUR COLLECTION · {activeTracks.length} RECORDINGS
             </span>
             <h2>{selected.name}</h2>
-            <p>Personal playlist · local demo state</p>
+            <p>Saved locally on this device.</p>
             <button
               className="primary-button"
               disabled={!activeTracks.length}
@@ -581,21 +611,23 @@ function PlaylistsPage() {
         ) : (
           <Empty
             title="A fresh playlist"
-            text="Add a sample recording from the list below."
+            text="Add recordings from your local library after scanning a folder."
           />
         )}
-        <section className="shelf">
-          <div className="section-heading">
-            <div>
-              <span className="overline">ADD TO THIS PLAYLIST</span>
-              <h2>Sample recordings</h2>
+        {tracks.length > 0 && (
+          <section className="shelf">
+            <div className="section-heading">
+              <div>
+                <span className="overline">ADD TO THIS PLAYLIST</span>
+                <h2>Library recordings</h2>
+              </div>
             </div>
-          </div>
-          <TrackTable
-            items={tracks.filter((t) => !selected.ids.includes(t.id))}
-            onAdd={(t) => add(selected.id, t.id)}
-          />
-        </section>
+            <TrackTable
+              items={tracks.filter((t) => !selected.ids.includes(t.id))}
+              onAdd={(t) => add(selected.id, t.id)}
+            />
+          </section>
+        )}
       </>
     );
   return (
@@ -624,22 +656,20 @@ function PlaylistsPage() {
       </Heading>
       {playlists.length === 0 ? (
         <Empty
-          title="A fresh page"
-          text="Create a playlist and add sample recordings from the library."
+          title="Create your first playlist"
+          text="Playlists are saved on this device. Add recordings after scanning a music folder."
         />
       ) : (
         <div className="playlist-grid">
-          {playlists.map((p, i) => {
-            const t =
-              tracks.find((item) => item.id === p.ids[0]) ??
-              tracks[i % tracks.length]!;
+          {playlists.map((p) => {
+            const track = tracks.find((item) => item.id === p.ids[0]);
             return (
               <article className="playlist-card" key={p.id}>
                 <button
                   className="playlist-art"
                   onClick={() => setActive(p.id)}
                 >
-                  <Artwork track={t} />
+                  {track ? <Artwork track={track} /> : <ArtworkPlaceholder />}
                   <span>
                     <ArrowUpRight size={16} />
                   </span>
@@ -666,19 +696,21 @@ function PlaylistsPage() {
           })}
         </div>
       )}
-      <section className="shelf">
-        <div className="section-heading">
-          <div>
-            <span className="overline">ADD SOMETHING TO A COLLECTION</span>
-            <h2>Sample recordings</h2>
+      {tracks.length > 0 && (
+        <section className="shelf">
+          <div className="section-heading">
+            <div>
+              <span className="overline">ADD SOMETHING TO A COLLECTION</span>
+              <h2>Library recordings</h2>
+            </div>
+            <span className="muted-small">Choose a playlist to add tracks</span>
           </div>
-          <span className="muted-small">Choose a playlist to add tracks</span>
-        </div>
-        <TrackTable
-          items={tracks.slice(0, 5)}
-          onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined}
-        />
-      </section>
+          <TrackTable
+            items={tracks.slice(0, 5)}
+            onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined}
+          />
+        </section>
+      )}
     </>
   );
 }
@@ -727,7 +759,7 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           onClick={onImportFolder}
         >
           <FolderPlus size={15} />{" "}
-          {isNativeDesktop ? "Add folder" : "Native folder access"}
+          {isNativeDesktop ? "Add folder" : "Desktop app required"}
         </button>
       </Heading>
       {error && <div className="notice-line">{error}</div>}
@@ -736,16 +768,16 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           <Music2 size={22} />
         </div>
         <div>
-          <b>{isNativeDesktop ? "Local audio folders" : "Browser preview"}</b>
+          <b>{isNativeDesktop ? "Local audio folders" : "Local folders"}</b>
           <p>
             {isNativeDesktop
               ? "Folders are indexed locally. Audio files remain where they are; removing a folder from the list does not delete files."
-              : "Folder scanning is available inside the Tauri desktop application. This browser preview uses sample data."}
+              : "Folder scanning is available in the installed IslamicLib desktop player. This browser view does not access your files."}
           </p>
           <span className="adapter-tag">
             {isNativeDesktop
               ? `${allTracks.length} TRACKS INDEXED`
-              : "NATIVE APP REQUIRED"}
+              : "DESKTOP APP REQUIRED"}
           </span>
         </div>
       </div>
@@ -761,39 +793,162 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
         </div>
       )}
       {loading && <div className="notice-line">Scanning folder metadata…</div>}
-      {!isNativeDesktop && (
-        <TrackShelf title="Demo library preview" items={tracks.slice(0, 4)} />
-      )}
     </>
   );
 }
-const themes: { id: ThemeId; name: string; swatches: string[] }[] = [
+const themes: {
+  id: ThemeId;
+  name: string;
+  mode: "dark" | "light";
+  swatches: string[];
+}[] = [
+  {
+    id: "watermelon",
+    name: "Watermelon",
+    mode: "dark",
+    swatches: ["#101a17", "#20302a", "#ff7182"],
+  },
   {
     id: "midnight",
     name: "Midnight",
-    swatches: ["#101013", "#1c1b23", "#b8a6ff"],
+    mode: "dark",
+    swatches: ["#101013", "#1c1c22", "#b8a6ff"],
   },
   {
     id: "obsidian",
     name: "Obsidian",
-    swatches: ["#090a0b", "#17191b", "#c5c9cc"],
+    mode: "dark",
+    swatches: ["#0b0c0e", "#191c20", "#c3c9cf"],
   },
-  { id: "aurora", name: "Aurora", swatches: ["#0b1214", "#142323", "#8dd6c7"] },
-  { id: "dune", name: "Dune", swatches: ["#211c17", "#30271f", "#d4ad78"] },
-  { id: "paper", name: "Paper", swatches: ["#f2efe9", "#fffdf9", "#7563a8"] },
+  {
+    id: "aurora",
+    name: "Aurora",
+    mode: "dark",
+    swatches: ["#0b1214", "#172426", "#8dd6c7"],
+  },
+  {
+    id: "dune",
+    name: "Dune",
+    mode: "dark",
+    swatches: ["#211c17", "#352c23", "#d4ad78"],
+  },
+  {
+    id: "rose",
+    name: "Rosewood",
+    mode: "dark",
+    swatches: ["#1a1117", "#34202a", "#fa8baf"],
+  },
+  {
+    id: "ocean",
+    name: "Ocean",
+    mode: "dark",
+    swatches: ["#0c1722", "#1d3346", "#79c8ee"],
+  },
+  {
+    id: "amethyst",
+    name: "Amethyst",
+    mode: "dark",
+    swatches: ["#100e1b", "#211c34", "#bd9aff"],
+  },
+  {
+    id: "forest",
+    name: "Forest",
+    mode: "dark",
+    swatches: ["#0c1712", "#1f3328", "#90cda7"],
+  },
+  {
+    id: "paper",
+    name: "Paper",
+    mode: "light",
+    swatches: ["#f1eee8", "#ebe7df", "#7563a8"],
+  },
+  {
+    id: "mist",
+    name: "Mist",
+    mode: "light",
+    swatches: ["#eef3f6", "#dfe9ef", "#587b9b"],
+  },
+  {
+    id: "ivory",
+    name: "Ivory",
+    mode: "light",
+    swatches: ["#f6f1e7", "#eee5d5", "#a07b39"],
+  },
+  {
+    id: "rose-light",
+    name: "Rose Silk",
+    mode: "light",
+    swatches: ["#fbf0f3", "#f3dfe5", "#b85d78"],
+  },
 ];
+const surfaceMaterials: {
+  id: SurfaceMaterial;
+  name: string;
+  detail: string;
+}[] = [
+  { id: "soft", name: "Soft", detail: "Quiet solid surfaces" },
+  { id: "glass", name: "Glass", detail: "Transparent layers" },
+  { id: "acrylic", name: "Acrylic", detail: "Tinted blur" },
+  { id: "frost", name: "Frost", detail: "Diffused, cool panels" },
+  { id: "clay", name: "Clay", detail: "Soft raised surfaces" },
+];
+const equalizerPresets = [
+  { name: "Flat", detail: "No tonal adjustment", bands: [0, 0, 0, 0, 0] },
+  {
+    name: "Nasheed",
+    detail: "Presence for lead vocals with restrained lows",
+    bands: [-2, -1, 2, 2, -1],
+  },
+  {
+    name: "Duff",
+    detail: "Gentle frame-drum weight without harsh highs",
+    bands: [2, 1, 0, -1, -2],
+  },
+  {
+    name: "Vocal",
+    detail: "Forward midrange for spoken or sung voices",
+    bands: [-2, 0, 3, 3, 1],
+  },
+  {
+    name: "Warm",
+    detail: "Fuller low end and softened top end",
+    bands: [3, 2, 0, -1, -2],
+  },
+  {
+    name: "Bass",
+    detail: "More low-frequency impact",
+    bands: [5, 3, 0, -1, -1],
+  },
+  {
+    name: "Presence",
+    detail: "Extra definition in upper mids",
+    bands: [-1, -1, 1, 3, 2],
+  },
+  { name: "Soft", detail: "Smooth, relaxed treble", bands: [1, 1, -1, -1, -2] },
+];
+const equalizerBands = ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"];
 function SettingsPage() {
   const theme = usePlayer((s) => s.theme),
     setTheme = usePlayer((s) => s.setTheme),
     accent = usePlayer((s) => s.accent),
     setAccent = usePlayer((s) => s.setAccent),
+    surfaceMaterial = usePlayer((s) => s.surfaceMaterial),
+    setSurfaceMaterial = usePlayer((s) => s.setSurfaceMaterial),
+    appearanceMode = usePlayer((s) => s.appearanceMode),
+    setAppearanceMode = usePlayer((s) => s.setAppearanceMode),
+    equalizer = usePlayer((s) => s.equalizer),
+    equalizerPreset = usePlayer((s) => s.equalizerPreset),
+    setEqualizer = usePlayer((s) => s.setEqualizer),
+    setEqualizerPreset = usePlayer((s) => s.setEqualizerPreset),
+    visualizerQuality = usePlayer((s) => s.visualizerQuality),
+    setVisualizerQuality = usePlayer((s) => s.setVisualizerQuality),
     speed = usePlayer((s) => s.speed),
     setSpeed = usePlayer((s) => s.setSpeed),
     viz = usePlayer((s) => s.viz),
     setViz = usePlayer((s) => s.setViz),
     volume = usePlayer((s) => s.volume),
     setVolume = usePlayer((s) => s.setVolume);
-  const accents = ["#b8a6ff", "#e2b87d", "#8dd6c7", "#e79599", "#91b8e8"];
+  const accents = ["#ff7182", "#f39c6b", "#a7d78f", "#8dd6c7", "#b8a6ff"];
   return (
     <>
       <Heading page="settings" />
@@ -806,25 +961,72 @@ function SettingsPage() {
               Choose a color atmosphere. Your selection is saved on this device.
             </p>
           </div>
-          <div className="theme-options">
-            {themes.map((t) => (
-              <button
-                key={t.id}
-                className={`theme-choice ${theme === t.id ? "chosen" : ""}`}
-                onClick={() => setTheme(t.id)}
-              >
-                <span
-                  className="theme-preview"
-                  style={{ background: t.swatches[0] }}
+          <div className="appearance-mode-row">
+            <div>
+              <b>Interface appearance</b>
+              <small>Follow your system or choose a fixed mode</small>
+            </div>
+            <div
+              className="appearance-mode-switch"
+              role="group"
+              aria-label="Interface appearance"
+            >
+              {(["system", "light", "dark"] as AppearanceMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  className={appearanceMode === mode ? "selected" : ""}
+                  aria-pressed={appearanceMode === mode}
+                  onClick={() => setAppearanceMode(mode)}
                 >
-                  <i style={{ background: t.swatches[1] }} />
-                  <b style={{ background: t.swatches[2] }} />
-                </span>
-                <span>{t.name}</span>
-                {theme === t.id && <Check size={14} />}
-              </button>
-            ))}
+                  {mode === "system"
+                    ? "System"
+                    : mode === "light"
+                      ? "Light"
+                      : "Dark"}
+                </button>
+              ))}
+            </div>
           </div>
+          {(["dark", "light"] as const).map((paletteMode) => (
+            <section className="theme-palette-group" key={paletteMode}>
+              <div className="theme-palette-heading">
+                <span>
+                  {paletteMode === "dark" ? "DARK PALETTES" : "LIGHT PALETTES"}
+                </span>
+                <small>
+                  {paletteMode === "dark"
+                    ? "Deep, low-glare tones"
+                    : "Bright, high-clarity surfaces"}
+                </small>
+              </div>
+              <div className="theme-options">
+                {themes
+                  .filter((candidate) => candidate.mode === paletteMode)
+                  .map((t) => (
+                    <button
+                      key={t.id}
+                      className={`theme-choice ${theme === t.id ? "chosen" : ""}`}
+                      onClick={() => {
+                        setTheme(t.id);
+                        setAppearanceMode(t.mode);
+                      }}
+                      aria-pressed={theme === t.id}
+                      title={`${t.name} ${t.mode} palette`}
+                    >
+                      <span
+                        className="theme-preview"
+                        style={{ background: t.swatches[0] }}
+                      >
+                        <i style={{ background: t.swatches[1] }} />
+                        <b style={{ background: t.swatches[2] }} />
+                      </span>
+                      <span>{t.name}</span>
+                      {theme === t.id && <Check size={14} />}
+                    </button>
+                  ))}
+              </div>
+            </section>
+          ))}
           <div className="settings-row">
             <div>
               <b>Accent color</b>
@@ -837,8 +1039,30 @@ function SettingsPage() {
                   aria-label={`Choose accent ${c}`}
                   className={`accent-dot ${accent === c ? "chosen" : ""}`}
                   style={{ background: c }}
+                  aria-pressed={accent === c}
                   onClick={() => setAccent(c)}
                 />
+              ))}
+            </div>
+          </div>
+          <div className="surface-material-block">
+            <div className="settings-row-label">
+              <b>Surface material</b>
+              <small>Choose the finish used across panels and cards</small>
+            </div>
+            <div className="surface-material-options">
+              {surfaceMaterials.map((material) => (
+                <button
+                  key={material.id}
+                  className={`material-choice material-${material.id} ${surfaceMaterial === material.id ? "chosen" : ""}`}
+                  onClick={() => setSurfaceMaterial(material.id)}
+                  aria-pressed={surfaceMaterial === material.id}
+                >
+                  <span className="material-swatch" />
+                  <b>{material.name}</b>
+                  <small>{material.detail}</small>
+                  {surfaceMaterial === material.id && <Check size={14} />}
+                </button>
               ))}
             </div>
           </div>
@@ -846,18 +1070,72 @@ function SettingsPage() {
         <section className="settings-group">
           <div className="settings-title">
             <span className="overline">LISTENING</span>
-            <h2>Playback</h2>
+            <h2>Playback &amp; sound</h2>
             <p>
-              {isNativeDesktop
-                ? "Playback settings apply to the local audio element. Unsupported engine features are not exposed."
-                : "Playback is a frontend-only demo; no audio is played."}
+              Personalize local playback, sound shaping, and the live
+              visualizer.
+            </p>
+          </div>
+          <div className="equalizer-panel">
+            <div className="equalizer-title">
+              <div>
+                <b>Five-band equalizer</b>
+                <small>Tailor the tone of your local recordings</small>
+              </div>
+              <span>{equalizerPreset.toUpperCase()}</span>
+            </div>
+            <div className="equalizer-presets" aria-label="Equalizer presets">
+              {equalizerPresets.map((preset) => (
+                <button
+                  key={preset.name}
+                  className={equalizerPreset === preset.name ? "selected" : ""}
+                  title={preset.detail}
+                  aria-pressed={equalizerPreset === preset.name}
+                  onClick={() => setEqualizerPreset(preset.name, preset.bands)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+            <div className="equalizer-bands">
+              {equalizerBands.map((band, index) => (
+                <label className="equalizer-band" key={band}>
+                  <b>{band}</b>
+                  <input
+                    type="range"
+                    min={-6}
+                    max={6}
+                    step={1}
+                    value={equalizer[index] ?? 0}
+                    aria-label={`${band} equalizer gain`}
+                    onChange={(event) => {
+                      const next = [...equalizer];
+                      next[index] = Number(event.target.value);
+                      setEqualizer(next);
+                    }}
+                  />
+                  <small>{equalizer[index] ?? 0} dB</small>
+                </label>
+              ))}
+            </div>
+            <p className="equalizer-note">
+              EQ is applied to audio in the installed desktop player. Browser
+              preview controls do not produce audio.
             </p>
           </div>
           <SettingSelect
-            title="Visualization style"
+            title="Visualizer style"
             value={viz}
-            options={["Demo bars", "Minimal wave", "Soft spectrum"]}
+            options={["Spectrum", "Waveform"]}
             onChange={setViz}
+          />
+          <SettingSelect
+            title="Visualizer quality"
+            value={visualizerQuality}
+            options={["efficient", "balanced", "high"]}
+            onChange={(value) =>
+              setVisualizerQuality(value as "efficient" | "balanced" | "high")
+            }
           />
           <SettingRange
             title="Default volume"
@@ -871,17 +1149,16 @@ function SettingsPage() {
             title="Playback speed"
             value={`${speed}×`}
             options={["0.8×", "1×", "1.1×", "1.2×"]}
-            onChange={(v) => setSpeed(Number(v.replace("×", "")))}
+            onChange={(value) => setSpeed(Number(value.replace("×", "")))}
           />
         </section>
         <section className="settings-group">
           <div className="settings-title">
-            <span className="overline">ABOUT THIS BUILD</span>
-            <h2>Frontend preview</h2>
+            <span className="overline">PRIVATE BY DESIGN</span>
+            <h2>Local library</h2>
             <p>
-              {isNativeDesktop
-                ? "Local file playback is connected through the Tauri loopback media service. Library scan runs on the device."
-                : "All recordings and artists here are demonstration content. Playback controls animate the interface only; no audio is played."}
+              IslamicLib is designed around recordings already on this device.
+              It has no online music catalog.
             </p>
           </div>
           <div className="adapter-status">
@@ -889,17 +1166,17 @@ function SettingsPage() {
             <div>
               <b>
                 {isNativeDesktop
-                  ? "Tauri desktop services"
-                  : "Frontend demo adapters"}
+                  ? "Desktop audio ready"
+                  : "Desktop playback required"}
               </b>
               <small>
                 {isNativeDesktop
-                  ? "Local file and folder commands available"
-                  : "Native services are not active in this browser"}
+                  ? "Folder scanning and audio playback stay on this device."
+                  : "The browser preview does not access local folders or output audio."}
               </small>
             </div>
             <span className="adapter-tag">
-              {isNativeDesktop ? "LOCAL" : "DEMO MODE"}
+              {isNativeDesktop ? "ON DEVICE" : "PREVIEW"}
             </span>
           </div>
         </section>
@@ -916,17 +1193,17 @@ function SettingSelect({
   title: string;
   value: string;
   options: string[];
-  onChange: (s: string) => void;
+  onChange: (value: string) => void;
 }) {
   return (
     <label className="settings-row">
       <span>
         <b>{title}</b>
-        <small>Saved locally in this frontend</small>
+        <small>Saved on this device</small>
       </span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o}>{o}</option>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        {options.map((option) => (
+          <option key={option}>{option}</option>
         ))}
       </select>
     </label>
@@ -944,21 +1221,21 @@ function SettingRange({
   value: number;
   min: number;
   max: number;
-  onChange: (n: number) => void;
+  onChange: (value: number) => void;
   suffix: string;
 }) {
   return (
     <label className="settings-row">
       <span>
         <b>{title}</b>
-        <small>Frontend preference</small>
+        <small>Saved locally in player preferences</small>
       </span>
       <input
         type="range"
         min={min}
         max={max}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(event) => onChange(Number(event.target.value))}
         style={
           {
             "--range-fill": `${((value - min) / (max - min)) * 100}%`,
@@ -984,8 +1261,8 @@ function Empty({ title, text }: { title: string; text: string }) {
   );
 }
 export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
-  const page = usePlayer((s) => s.page);
-  const libraryCount = usePlayer((s) => s.tracks.length);
+  const page = usePlayer((state) => state.page);
+  const libraryCount = usePlayer((state) => state.tracks.length);
   return (
     <div data-library-count={libraryCount}>
       {page === "home" ? (
@@ -1010,4 +1287,3 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
     </div>
   );
 }
-/* */

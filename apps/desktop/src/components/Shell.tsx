@@ -1,27 +1,27 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  AudioLines,
   Disc3,
   Folder,
   Heart,
   Home,
   Library,
   ListMusic,
-  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Mic2,
   Search,
   Settings,
   Sparkles,
   Clock3,
   Command,
-  ChevronDown,
   Plus,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { PlayerBar } from "./PlayerBar";
+import { HintTooltip } from "./ui/tooltip";
+import { WindowChrome } from "./WindowChrome";
 import type { PageId } from "../types";
-import { isNativeDesktop } from "../services/adapters";
 
 const nav: { id: PageId; label: string; icon: typeof Home }[] = [
   { id: "home", label: "Listening room", icon: Home },
@@ -43,7 +43,9 @@ export function Shell({
   const page = usePlayer((s) => s.page);
   const setPage = usePlayer((s) => s.setPage);
   const collapsed = usePlayer((s) => s.sidebarCollapsed);
+  const zenMode = usePlayer((s) => s.zenMode);
   const toggleSidebar = usePlayer((s) => s.toggleSidebar);
+  const toggleZenMode = usePlayer((s) => s.toggleZenMode);
   const favCount = usePlayer((s) => s.favorites.length);
   const trackCount = usePlayer((s) => s.tracks.length);
   const playlists = usePlayer((s) => s.playlists);
@@ -54,146 +56,169 @@ export function Shell({
         e.preventDefault();
         onSearch();
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleSidebar();
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "z"
+      ) {
+        e.preventDefault();
+        toggleZenMode();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onSearch]);
+  }, [onSearch, toggleSidebar, toggleZenMode]);
   const go = (id: PageId) => {
     setPage(id);
     navigate(`/${id}`);
   };
   return (
-    <div
-      className={`app-shell flex h-full ${collapsed ? "sidebar-collapsed" : ""}`}
-    >
-      <aside className="sidebar">
-        <div className="brand-row">
-          <div className="brand-emblem">
-            <AudioLines size={18} />
-          </div>
-          {!collapsed && (
-            <div className="brand-word">
-              <b>IslamicLib Player</b>
-              <small>THE LISTENING ROOM</small>
+    <div className={`desktop-frame ${zenMode ? "zen-mode" : ""}`}>
+      <WindowChrome />
+      <div
+        className={`app-shell flex h-full ${collapsed ? "sidebar-collapsed" : ""} ${zenMode ? "zen-mode" : ""}`}
+      >
+        <aside id="app-sidebar-navigation" className="sidebar">
+          <div className="brand-row">
+            <div className="brand-emblem">
+              <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
             </div>
-          )}
-          <button
-            className="icon-button collapse-toggle"
-            onClick={toggleSidebar}
-            aria-label="Collapse or expand sidebar"
-          >
-            <Menu size={17} />
-          </button>
-        </div>
-        <div className="library-chip">
-          <span className="status-dot" />
-          {!collapsed && (
-            <>
-              <span>{isNativeDesktop ? "Local library" : "Demo library"}</span>
-              <span className="chip-count">{trackCount}</span>
-            </>
-          )}
-        </div>
-        <div className="nav-label">YOUR SPACE</div>
-        <nav className="side-nav">
-          {nav.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`nav-item ${page === id ? "active" : ""}`}
-              onClick={() => go(id)}
-              title={collapsed ? label : undefined}
+            {!collapsed && (
+              <div className="brand-word">
+                <b>IslamicLib Player</b>
+                <small>THE LISTENING ROOM</small>
+              </div>
+            )}
+            <HintTooltip
+              label={
+                collapsed
+                  ? "Expand sidebar · Ctrl+B"
+                  : "Collapse sidebar · Ctrl+B"
+              }
             >
-              <Icon size={17} strokeWidth={1.7} />
-              {!collapsed && (
-                <>
-                  <span>{label}</span>
-                  {id === "favorites" && <small>{favCount}</small>}
-                </>
-              )}
-            </button>
-          ))}
-        </nav>
-        {!collapsed && (
-          <div className="sidebar-playlists">
-            <div className="nav-label">
-              COLLECTIONS{" "}
               <button
-                onClick={() => go("playlists")}
-                aria-label="Create or browse playlists"
+                className="icon-button collapse-toggle"
+                onClick={toggleSidebar}
+                aria-controls="app-sidebar-navigation"
+                aria-expanded={!collapsed}
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
-                <Plus size={15} />
+                {collapsed ? (
+                  <PanelLeftOpen size={17} />
+                ) : (
+                  <PanelLeftClose size={17} />
+                )}
               </button>
-            </div>
-            {playlists.slice(0, 3).map((playlist, index) => (
-              <button
-                className="playlist-link"
-                key={playlist.id}
-                onClick={() => go("playlists")}
-              >
-                <span
-                  className={`playlist-swatch ${index % 2 ? "swatch-sand" : "swatch-violet"}`}
-                >
-                  <Sparkles size={14} />
-                </span>
-                <span>{playlist.name}</span>
-              </button>
-            ))}
-            {playlists.length === 0 && (
-              <small className="sidebar-empty">No playlists yet</small>
+            </HintTooltip>
+          </div>
+          <div className="library-chip">
+            <span className="status-dot" />
+            {!collapsed && (
+              <>
+                <span>Music library</span>
+                <span className="chip-count">{trackCount}</span>
+              </>
             )}
           </div>
-        )}
-        <div className="sidebar-bottom">
-          <button
-            className={`nav-item ${page === "settings" ? "active" : ""}`}
-            onClick={() => go("settings")}
-            title={collapsed ? "Settings" : undefined}
-          >
-            <Settings size={17} strokeWidth={1.7} />
-            {!collapsed && <span>Settings</span>}
-          </button>
+          <div className="nav-label">YOUR SPACE</div>
+          <nav className="side-nav">
+            {nav.map(({ id, label, icon: Icon }) => (
+              <HintTooltip key={id} label={label}>
+                <button
+                  className={`nav-item ${page === id ? "active" : ""}`}
+                  onClick={() => go(id)}
+                  aria-current={page === id ? "page" : undefined}
+                  title={collapsed ? label : undefined}
+                >
+                  <Icon size={17} strokeWidth={1.7} />
+                  {!collapsed && (
+                    <>
+                      <span>{label}</span>
+                      {id === "favorites" && <small>{favCount}</small>}
+                    </>
+                  )}
+                </button>
+              </HintTooltip>
+            ))}
+          </nav>
           {!collapsed && (
-            <div className="device-card">
-              <div className="device-icon">
-                <Disc3 size={16} />
+            <div className="sidebar-playlists">
+              <div className="nav-label">
+                COLLECTIONS{" "}
+                <button
+                  onClick={() => go("playlists")}
+                  aria-label="Create or browse playlists"
+                >
+                  <Plus size={15} />
+                </button>
               </div>
-              <div>
-                <b>{isNativeDesktop ? "On-device library" : "Demo library"}</b>
-                <small>
-                  {isNativeDesktop
-                    ? `${trackCount} tracks indexed`
-                    : "Frontend preview · no audio"}
-                </small>
-              </div>
-              <ChevronDown size={14} />
+              {playlists.slice(0, 3).map((playlist, index) => (
+                <button
+                  className="playlist-link"
+                  key={playlist.id}
+                  onClick={() => go("playlists")}
+                >
+                  <span
+                    className={`playlist-swatch ${index % 2 ? "swatch-sand" : "swatch-violet"}`}
+                  >
+                    <Sparkles size={14} />
+                  </span>
+                  <span>{playlist.name}</span>
+                </button>
+              ))}
+              {playlists.length === 0 && (
+                <small className="sidebar-empty">No playlists yet</small>
+              )}
             </div>
           )}
-        </div>
-      </aside>
-      <main className="main-column">
-        <header className="topbar">
-          <div className="top-crumb">
-            <span>YOUR LIBRARY</span>
-            <span className="crumb-slash">/</span>
-            <b>{nav.find((n) => n.id === page)?.label ?? "Settings"}</b>
+          <div className="sidebar-bottom">
+            <HintTooltip label="Settings">
+              <button
+                className={`nav-item ${page === "settings" ? "active" : ""}`}
+                onClick={() => go("settings")}
+                aria-current={page === "settings" ? "page" : undefined}
+                title={collapsed ? "Settings" : undefined}
+              >
+                <Settings size={17} strokeWidth={1.7} />
+                {!collapsed && <span>Settings</span>}
+              </button>
+            </HintTooltip>
+            {!collapsed && (
+              <div className="device-card">
+                <div className="device-icon">
+                  <Disc3 size={16} />
+                </div>
+                <div>
+                  <b>Your collection</b>
+                  <small>{trackCount} recordings</small>
+                </div>
+              </div>
+            )}
           </div>
-          <button className="global-search" onClick={onSearch}>
-            <Search size={16} />
-            <span>Search your library</span>
-            <kbd>
-              <Command size={11} /> K
-            </kbd>
-          </button>
-          <div className="top-right">
-            <span className="offline-badge">
-              <i /> OFFLINE
-            </span>
-            <div className="profile-dot">N</div>
-          </div>
-        </header>
-        <section className="page-scroll">{children}</section>
-        <PlayerBar />
-      </main>
+        </aside>
+        <main className="main-column">
+          <header className="topbar">
+            <div className="top-crumb">
+              <span>YOUR LIBRARY</span>
+              <span className="crumb-slash">/</span>
+              <b>{nav.find((n) => n.id === page)?.label ?? "Settings"}</b>
+            </div>
+            <button className="global-search" onClick={onSearch}>
+              <Search size={16} />
+              <span>Search your library</span>
+              <kbd>
+                <Command size={11} /> K
+              </kbd>
+            </button>
+          </header>
+          <section className="page-scroll">{children}</section>
+          <PlayerBar />
+        </main>
+      </div>
     </div>
   );
 }

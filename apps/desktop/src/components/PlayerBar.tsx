@@ -54,22 +54,31 @@ export function PlayerBar() {
   return (
     <footer className="player-bar">
       <div className="playing-track">
-        {track ? (
-          <Artwork track={track} size="small" />
-        ) : (
-          <div className="art-empty-small">
-            <AudioLines size={16} />
-          </div>
-        )}
-        <div className="playing-copy">
-          <b>{track?.title ?? "Nothing playing"}</b>
-          <small>
-            {track?.reciter ??
-              (isNativeDesktop
-                ? "Import a folder to begin"
-                : "Choose a sample recording")}
-          </small>
-        </div>
+        <button
+          className="playing-track-open"
+          aria-label={
+            track ? `Open now playing: ${track.title}` : "No recording selected"
+          }
+          disabled={!track}
+          onClick={() => setExpanded(true)}
+        >
+          {track ? (
+            <Artwork track={track} size="small" />
+          ) : (
+            <div className="art-empty-small">
+              <AudioLines size={16} />
+            </div>
+          )}
+          <span className="playing-copy">
+            <b>{track?.title ?? "Nothing playing"}</b>
+            <small>
+              {track?.reciter ??
+                (isNativeDesktop
+                  ? "Import a folder to begin"
+                  : "Open the desktop player to scan music")}
+            </small>
+          </span>
+        </button>
         {track && (
           <button
             className={`icon-button ${favorites.includes(track.id) ? "is-favorite" : ""}`}
@@ -131,10 +140,6 @@ export function PlayerBar() {
         </div>
       </div>
       <div className="player-tools">
-        <span className="demo-mode">
-          <i />
-          {isNativeDesktop ? "LOCAL" : "DEMO"}
-        </span>
         <button
           className="icon-button"
           aria-label="Open playback queue"
@@ -181,6 +186,7 @@ export function PlayerOverlays() {
     queueOpen = usePlayer((s) => s.queueOpen),
     setQueueOpen = usePlayer((s) => s.setQueueOpen),
     viz = usePlayer((s) => s.viz),
+    visualizerQuality = usePlayer((s) => s.visualizerQuality),
     shuffle = usePlayer((s) => s.shuffle),
     repeatMode = usePlayer((s) => s.repeatMode),
     toggleShuffle = usePlayer((s) => s.toggleShuffle),
@@ -212,7 +218,7 @@ export function PlayerOverlays() {
                 <small>
                   {isNativeDesktop
                     ? "LOCAL AUDIO · DEVICE FILE"
-                    : "FRONTEND PLAYBACK DEMO · NO AUDIO OUTPUT"}
+                    : "BROWSER PREVIEW · AUDIO UNAVAILABLE"}
                 </small>
               </div>
               <button
@@ -228,28 +234,27 @@ export function PlayerOverlays() {
                 <Artwork track={track} size="large" />
               </div>
               <div className="expanded-detail">
-                <span className="eyebrow">
-                  {isNativeDesktop ? track.album : "SAMPLE RECORDING"}
-                </span>
+                <span className="eyebrow">{track.album}</span>
                 <h1>{track.title}</h1>
                 <p>
                   {track.reciter}
                   <span> · </span>
                   {track.album}
                 </p>
-                <div className="demo-visualizer">
+                <div className="visualizer-panel">
                   <div className="visualizer-label">
                     <AudioLines size={14} />
                     <span>
                       {isNativeDesktop
                         ? `${viz} · live audio analysis`
-                        : `${viz} · static demo visualization`}
+                        : `${viz} · static browser preview`}
                     </span>
                   </div>
                   <AudioVisualizer
                     playing={playing}
                     mode={viz}
                     native={isNativeDesktop}
+                    quality={visualizerQuality}
                   />
                 </div>
                 <div className="expanded-progress">
@@ -332,7 +337,7 @@ export function PlayerOverlays() {
                     <span className="status-dot" />{" "}
                     {isNativeDesktop
                       ? "Playing a local audio file on this device."
-                      : "Frontend playback demo is active. No audio is played."}
+                      : "The browser preview does not output audio."}
                   </div>
                 )}
               </div>
@@ -357,7 +362,7 @@ export function PlayerOverlays() {
               <p>
                 {isNativeDesktop
                   ? "Import a local folder to start listening."
-                  : "Choose a sample recording from the library."}
+                  : "Open the desktop player to scan local music."}
               </p>
             </div>
           </motion.div>
@@ -391,16 +396,13 @@ function Lyrics({ track, elapsed }: { track: Track; elapsed: number }) {
   }, [current]);
   if (!lines.length)
     return (
-      <div className="lyrics-demo">
+      <div className="lyrics-panel">
         <span className="overline">NO LYRICS AVAILABLE</span>
-        <p>
-          Lyrics have not been added for this recording. No sample lyrics are
-          shown as authentic text.
-        </p>
+        <p>No embedded or sidecar lyrics were found for this recording.</p>
       </div>
     );
   return (
-    <div className="lyrics-demo lyric-lines" ref={ref}>
+    <div className="lyrics-panel lyric-lines" ref={ref}>
       <span className="overline">
         {lines.some((line) => line.time !== null)
           ? "TIMED LYRICS"
@@ -466,7 +468,7 @@ export function QueueDrawer({ onClose }: { onClose: () => void }) {
         <div className="queue-current">
           <Artwork track={current} size="small" />
           <div>
-            <small>NOW PLAYING · {isNativeDesktop ? "LOCAL" : "DEMO"}</small>
+            <small>NOW PLAYING · {isNativeDesktop ? "LOCAL" : "PREVIEW"}</small>
             <b>{current.title}</b>
           </div>
         </div>

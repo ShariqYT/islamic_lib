@@ -3,6 +3,7 @@ import { isNativeDesktop, nativeMediaUrl } from "../services/adapters";
 import {
   closeAudioAnalysis,
   connectAudioAnalysis,
+  setAudioEqualizer,
 } from "../services/audioGraph";
 import { tracks } from "../data/tracks";
 import { usePlayer } from "../stores/player";
@@ -18,6 +19,7 @@ export function NativeAudio() {
   const playing = usePlayer((s) => s.playing);
   const volume = usePlayer((s) => s.volume);
   const speed = usePlayer((s) => s.speed);
+  const equalizer = usePlayer((s) => s.equalizer);
   const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed });
   const setPlaying = (playing: boolean) => usePlayer.setState({ playing });
 
@@ -76,6 +78,7 @@ export function NativeAudio() {
   useEffect(() => {
     if (audioRef.current) audioRef.current.playbackRate = speed;
   }, [speed]);
+  useEffect(() => setAudioEqualizer(equalizer), [equalizer]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -85,19 +88,22 @@ export function NativeAudio() {
       return;
     }
     if (audio.dataset.trackId === currentId && audio.src) {
-      if (isNativeDesktop)
-        void connectAudioAnalysis(audio).then((analyser) => {
-          if (analyser)
-            window.dispatchEvent(new Event("nasheed-analyser-ready"));
+      const start = () =>
+        audio.play().catch((error) => {
+          setPlaying(false);
+          notify(
+            `Could not start local playback: ${error instanceof Error ? error.message : "media error"}`,
+          );
         });
-      audio.play().catch((error) => {
-        setPlaying(false);
-        notify(
-          `Could not start local playback: ${error instanceof Error ? error.message : "media error"}`,
-        );
-      });
+      if (isNativeDesktop) {
+        void connectAudioAnalysis(audio, equalizer).then((activeAnalyser) => {
+          if (activeAnalyser)
+            window.dispatchEvent(new Event("nasheed-analyser-ready"));
+          start();
+        });
+      } else start();
     }
-  }, [playing, currentId]);
+  }, [playing, currentId, equalizer]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -124,12 +130,15 @@ export function NativeAudio() {
         audio.dataset.trackId = currentId;
         audio.load();
         if (usePlayer.getState().playing) {
-          audio.play().catch((error) => {
-            setPlaying(false);
-            notify(
-              `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
-            );
-          });
+          void connectAudioAnalysis(audio, usePlayer.getState().equalizer).then(
+            () =>
+              audio.play().catch((error) => {
+                setPlaying(false);
+                notify(
+                  `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
+                );
+              }),
+          );
         }
       })
       .catch((error) => {

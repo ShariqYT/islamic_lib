@@ -1,8 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { PageId, ThemeId, Track } from "../types";
-import { tracks, replaceTracks } from "../data/tracks";
-import { isNativeDesktop } from "../services/adapters";
+import type {
+  AppearanceMode,
+  PageId,
+  SurfaceMaterial,
+  ThemeId,
+  Track,
+  VisualizerQuality,
+} from "../types";
+import { replaceTracks } from "../data/tracks";
 
 type Store = {
   page: PageId;
@@ -19,6 +25,12 @@ type Store = {
   playCounts: Record<string, number>;
   theme: ThemeId;
   accent: string;
+  surfaceMaterial: SurfaceMaterial;
+  appearanceMode: AppearanceMode;
+  equalizer: number[];
+  equalizerPreset: string;
+  visualizerQuality: VisualizerQuality;
+  zenMode: boolean;
   sidebarCollapsed: boolean;
   expanded: boolean;
   queueOpen: boolean;
@@ -44,6 +56,12 @@ type Store = {
   toggleSidebar: () => void;
   setTheme: (theme: ThemeId) => void;
   setAccent: (accent: string) => void;
+  setSurfaceMaterial: (material: SurfaceMaterial) => void;
+  setAppearanceMode: (mode: AppearanceMode) => void;
+  setEqualizer: (bands: number[]) => void;
+  setEqualizerPreset: (name: string, bands: number[]) => void;
+  setVisualizerQuality: (quality: VisualizerQuality) => void;
+  toggleZenMode: () => void;
   setExpanded: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
   setLyricsOpen: (open: boolean) => void;
@@ -62,8 +80,8 @@ type Store = {
   removePlaylist: (playlistId: string) => void;
   removeFromPlaylist: (playlistId: string, trackId: string) => void;
 };
-const initialTracks = isNativeDesktop ? [] : tracks;
-if (isNativeDesktop) replaceTracks([]);
+const initialTracks: Track[] = [];
+replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
 export const usePlayer = create<Store>()(
   persist(
@@ -77,11 +95,17 @@ export const usePlayer = create<Store>()(
       playing: false,
       elapsed: 0,
       queue: initialQueue,
-      favorites: isNativeDesktop ? [] : ["t3", "t5"],
+      favorites: [],
       recentIds: [],
       playCounts: {},
-      theme: "midnight",
-      accent: "#b8a6ff",
+      theme: "watermelon",
+      accent: "#ff7182",
+      surfaceMaterial: "acrylic",
+      appearanceMode: "system",
+      equalizer: [0, 0, 0, 0, 0],
+      equalizerPreset: "Flat",
+      visualizerQuality: "balanced",
+      zenMode: false,
       sidebarCollapsed: false,
       expanded: false,
       queueOpen: false,
@@ -92,9 +116,7 @@ export const usePlayer = create<Store>()(
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
-      playlists: [
-        { id: "p1", name: "Quiet evenings", ids: ["t1", "t4", "t7"] },
-      ],
+      playlists: [],
       setPage: (page) => set({ page, query: "" }),
       setTracks: (next) => {
         replaceTracks(next);
@@ -210,6 +232,14 @@ export const usePlayer = create<Store>()(
         set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
+      setSurfaceMaterial: (surfaceMaterial) => set({ surfaceMaterial }),
+      setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
+      setEqualizer: (equalizer) =>
+        set({ equalizer, equalizerPreset: "Custom" }),
+      setEqualizerPreset: (equalizerPreset, equalizer) =>
+        set({ equalizerPreset, equalizer }),
+      setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
+      toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
       setExpanded: (expanded) => set({ expanded }),
       setQueueOpen: (queueOpen) => set({ queueOpen }),
       setLyricsOpen: (lyricsOpen) => set({ lyricsOpen }),
@@ -270,6 +300,39 @@ export const usePlayer = create<Store>()(
     }),
     {
       name: "nasheedlibrary-ui-v1",
+      version: 3,
+      migrate: (persistedState, version) => {
+        const state = persistedState as Partial<Store>;
+        if (version < 1 && state.theme === "midnight") {
+          state.theme = "watermelon";
+          if (state.accent === "#b8a6ff") state.accent = "#ff7182";
+        }
+        if (version < 2) {
+          const isOldSampleId = (id: string) => /^t[1-8]$/.test(id);
+          if (state.favorites)
+            state.favorites = state.favorites.filter(
+              (id) => !isOldSampleId(id),
+            );
+          if (state.recentIds)
+            state.recentIds = state.recentIds.filter(
+              (id) => !isOldSampleId(id),
+            );
+          if (state.playCounts)
+            state.playCounts = Object.fromEntries(
+              Object.entries(state.playCounts).filter(
+                ([id]) => !isOldSampleId(id),
+              ),
+            );
+          if (state.playlists)
+            state.playlists = state.playlists
+              .filter((playlist) => playlist.id !== "p1")
+              .map((playlist) => ({
+                ...playlist,
+                ids: playlist.ids.filter((id) => !isOldSampleId(id)),
+              }));
+        }
+        return state as Store;
+      },
       partialize: (state) => ({
         favorites: state.favorites,
         recentIds: state.recentIds,
@@ -277,6 +340,12 @@ export const usePlayer = create<Store>()(
         folders: state.folders,
         theme: state.theme,
         accent: state.accent,
+        surfaceMaterial: state.surfaceMaterial,
+        appearanceMode: state.appearanceMode,
+        equalizer: state.equalizer,
+        equalizerPreset: state.equalizerPreset,
+        visualizerQuality: state.visualizerQuality,
+        zenMode: state.zenMode,
         sidebarCollapsed: state.sidebarCollapsed,
         volume: state.volume,
         speed: state.speed,

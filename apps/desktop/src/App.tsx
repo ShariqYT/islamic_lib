@@ -47,11 +47,19 @@ const pageCommands: { id: PageId; title: string; icon: typeof Home }[] = [
   { id: "settings", title: "Open settings", icon: Settings },
 ];
 const themeCommands: { id: ThemeId; title: string }[] = [
+  "watermelon",
   "midnight",
   "obsidian",
   "aurora",
   "dune",
   "paper",
+  "rose",
+  "ocean",
+  "amethyst",
+  "forest",
+  "mist",
+  "ivory",
+  "rose-light",
 ].map((id) => ({
   id: id as ThemeId,
   title: `${id[0]!.toUpperCase()}${id.slice(1)} theme`,
@@ -64,6 +72,8 @@ export function App() {
   const libraryTracks = usePlayer((s) => s.tracks);
   const accent = usePlayer((s) => s.accent);
   const theme = usePlayer((s) => s.theme);
+  const surfaceMaterial = usePlayer((s) => s.surfaceMaterial);
+  const appearanceMode = usePlayer((s) => s.appearanceMode);
   const setTheme = usePlayer((s) => s.setTheme);
   const tick = usePlayer((s) => s.tick);
   const queueOpen = usePlayer((s) => s.queueOpen);
@@ -84,8 +94,26 @@ export function App() {
   }, [location.pathname, page]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.material = surfaceMaterial;
+    document.documentElement.dataset.native = String(isNativeDesktop);
     document.documentElement.style.setProperty("--accent", accent);
-  }, [theme, accent]);
+  }, [theme, accent, surfaceMaterial]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyMode = () => {
+      root.dataset.mode =
+        appearanceMode === "system"
+          ? preference.matches
+            ? "dark"
+            : "light"
+          : appearanceMode;
+    };
+    applyMode();
+    if (appearanceMode === "system")
+      preference.addEventListener("change", applyMode);
+    return () => preference.removeEventListener("change", applyMode);
+  }, [appearanceMode]);
   useEffect(() => {
     const listener = (event: Event) => {
       setToast((event as CustomEvent<string>).detail);
@@ -93,6 +121,12 @@ export function App() {
     };
     window.addEventListener("nasheed-toast", listener);
     return () => window.removeEventListener("nasheed-toast", listener);
+  }, []);
+  useEffect(() => {
+    // Keep WebView/browser commands out of the player; tracks own the custom menu.
+    const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
+    window.addEventListener("contextmenu", suppressBrowserMenu);
+    return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
   }, []);
 
   const importFolder = useCallback(async (path?: string) => {
@@ -247,28 +281,32 @@ function CommandPalette({
       .map((t) => ({
         kind: "track" as const,
         title: t.title,
-        detail: `${t.reciter}${isNativeDesktop ? "" : " · demo"}`,
+        detail: t.reciter,
         icon: Disc3,
         id: t.id,
       }));
-    const actions = [
-      {
-        kind: "action" as const,
-        title: "Play or pause playback",
-        detail: isNativeDesktop ? "Local audio" : "Frontend demo",
-        icon: usePlayer.getState().playing ? Pause : Play,
-        id: "play",
-      },
-      {
-        kind: "action" as const,
-        title: favs.includes(current)
-          ? "Remove current from favorites"
-          : "Favorite current track",
-        detail: "Playback",
-        icon: Heart,
-        id: "favorite",
-      },
-    ].filter((x) => !q || x.title.toLowerCase().includes(q));
+    const actions = current
+      ? [
+          {
+            kind: "action" as const,
+            title: "Play or pause playback",
+            detail: isNativeDesktop
+              ? "Local audio"
+              : "Unavailable in browser preview",
+            icon: usePlayer.getState().playing ? Pause : Play,
+            id: "play",
+          },
+          {
+            kind: "action" as const,
+            title: favs.includes(current)
+              ? "Remove current from favorites"
+              : "Favorite current track",
+            detail: "Playback",
+            icon: Heart,
+            id: "favorite",
+          },
+        ].filter((x) => !q || x.title.toLowerCase().includes(q))
+      : [];
     return [...found, ...pages, ...themes, ...actions];
   }, [query, current, favs, allTracks]);
   useEffect(() => {
@@ -380,10 +418,7 @@ function CommandPalette({
               <span>
                 <Command size={12} /> K <i>to search from anywhere</i>
               </span>
-              <span>
-                {isNativeDesktop ? "LOCAL LIBRARY" : "DEMO LIBRARY"} · SEARCH IS
-                LOCAL
-              </span>
+              <span>SEARCH STAYS ON THIS DEVICE</span>
             </div>
           </motion.div>
         </motion.div>
