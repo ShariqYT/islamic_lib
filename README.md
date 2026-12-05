@@ -69,6 +69,7 @@ See [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) for the implementation chec
 - `pnpm test` — Vitest unit tests.
 - `pnpm test:e2e` — Playwright browser workflows (requires a production build first).
 - `pnpm seed:catalog -- --admin you@example.com` — add the starter catalog (`scripts/seed/islamic-catalog.json`) as draft tracks; `--dry-run` validates the file only, `--update` refreshes the words of seeded tracks that still have no audio.
+- Native apps: in `apps/mobile` run `npm run build:debug` (Android APK) and in `apps/desktop` run `npm run build` (Windows installers); or use the GitHub Actions **Native apps** workflow. See [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
 
 Development and production builds use Next.js 16.4's default Turbopack bundler. The production Turbopack build completed successfully outside the restricted sandbox; the sandbox blocked worker process creation and writes to generated `.next` output.
 
