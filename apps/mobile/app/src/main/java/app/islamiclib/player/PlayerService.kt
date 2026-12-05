@@ -1,6 +1,9 @@
 package app.islamiclib.player
 
+import android.content.Intent
 import android.media.audiofx.Visualizer
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -21,15 +24,19 @@ import kotlin.math.sqrt
  *
  * Also attaches an Android [Visualizer] to the player's audio session
  * and publishes spectrum/waveform levels into [AudioLevels] for the
- * in-app visualizer views.
+ * in-app visualizer views. Supports a crossfade volume ramp on track
+ * transitions and a hard "stop" action from the sleep timer.
  */
 class PlayerService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var visualizer: Visualizer? = null
     private var lastSessionId: Int = -1
+    private var crossfadeHandler: Handler? = null
+    private var crossfadeRunnable: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
+        Prefs.init(this)
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -47,8 +54,47 @@ class PlayerService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) attachVisualizer(player)
             }
+
+            override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+                if (Prefs.crossfadeEnabled) {
+                    applyCrossfade(player)
+                }
+            }
         })
         mediaSession = MediaSession.Builder(this, player).build()
+    }
+
+    /** Crossfade: a brief volume dip and recovery around a track transition. */
+    private fun applyCrossfade(player: ExoPlayer) {
+        val seconds = Prefs.crossfadeSeconds.coerceIn(1, 12)
+        val handler = crossfadeHandler ?: Handler(Looper.getMainLooper()).also {
+            crossfadeHandler = it
+        }
+        crossfadeRunnable?.let { handler.removeCallbacks(it) }
+        val steps = seconds * 2
+        val baseVolume = player.volume
+        var step = 0
+        val runnable = object : Runnable {
+            override fun run() {
+                step++
+                val t = step / steps.toFloat()
+                // Dip to 30% over the first half, recover over the second half.
+                val v = if (step <= steps / 2) {
+                    baseVolume * (1f - 0.7f * t * 2)
+                } else {
+                    baseVolume * (0.3f + 0.7f * ((step - steps / 2) / (steps / 2f)))
+                }
+                player.volume = v.coerceIn(0f, 1f)
+                if (step < steps) {
+                    handler.postDelayed(this, 100L)
+                } else {
+                    player.volume = baseVolume
+                    crossfadeRunnable = null
+                }
+            }
+        }
+        crossfadeRunnable = runnable
+        handler.post(runnable)
     }
 
     private fun attachVisualizer(player: ExoPlayer) {
@@ -115,10 +161,23 @@ class PlayerService : MediaSessionService() {
         }
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Handle the sleep-timer hard stop sent by SleepReceiver.
+        if (intent?.action == "stop") {
+            mediaSession?.player?.let { player ->
+                player.pause()
+                player.seekTo(0L)
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
     override fun onDestroy() {
+        crossfadeRunnable?.let { crossfadeHandler?.removeCallbacks(it) }
         try {
             visualizer?.enabled = false
         } catch (e: Exception) {

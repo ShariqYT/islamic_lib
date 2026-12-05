@@ -42,5 +42,10 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Sleep timer hard-stop receiver (AlarmManager scheduled). -->
+        <receiver
+            android:name=".SleepReceiver"
+            android:exported="false" />
     </application>
 </manifest>
