@@ -4,7 +4,7 @@ IslamicLib is a Progressive Web App (PWA): it can be installed from the browser 
 site can be wrapped as a store app without a second codebase.
 
 > **Native apps (Windows & Android) now live in this repository** — a Capacitor
-> Android APK (`apps/mobile/`) and an Electron Windows installer (`apps/desktop/`),
+> Android APK (`apps/mobile/`) and a Tauri 2 Windows installer (`apps/desktop/`),
 > both built by the *Native apps* GitHub Actions workflow. See
 > [DESKTOP_AND_MOBILE_APPS.md](./DESKTOP_AND_MOBILE_APPS.md). The PWA/TWA routes
 > below remain valid alternatives (the TWA in particular is the lightest way

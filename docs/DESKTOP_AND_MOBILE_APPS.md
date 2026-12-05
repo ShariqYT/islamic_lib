@@ -8,16 +8,16 @@ app users immediately — no app-store review cycle for content changes.
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
 | Android | [Capacitor](https://capacitorjs.com) (WebView) | [`apps/mobile/`](../apps/mobile) | `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
-| Windows | [Electron](https://www.electronjs.org) (Chromium) | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` setup (and a portable `.exe` on request) |
+| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` setup + `.msi` (a few MB) |
 
 > **Building the binaries:** the shells are complete in this repository, but
 > installers must be *compiled* somewhere with the platform toolchains
-> (Android SDK for the APK; a normal internet connection for Electron's
-> downloads). The GitHub Actions workflow below does this automatically
+> (Android SDK for the APK; Rust for the
+> Windows installer). The GitHub Actions workflow below does this automatically
 > **when Actions minutes are available** — if your quota is exhausted, use
 > the one-click local builds (`build-windows.bat` / `build-apk.bat`), which
-> need only Node.js (Windows) or Node.js + Android Studio (Android) on your
-> own PC. For Android there is also a no-build route via PWABuilder (below).
+> need only Node.js + Rust (Windows) or Node.js + Android Studio (Android) on
+> your own PC. For Android there is also a no-build route via PWABuilder (below).
 
 ## How online & offline playback works in the apps
 
@@ -28,7 +28,7 @@ time, see below). Nothing about playback is re-implemented natively:
   the full website, exactly as in a browser.
 - **Offline:** recordings the listener saves with **“Save for offline
   listening”** (only where the uploader allows it) are stored by the website
-  in on-device storage — IndexedDB inside the app's WebView/Chromium profile
+  in on-device storage — IndexedDB inside the app's WebView2 profile
   (`lib/player/offline-library.ts`, 100 MB per track / 500 MB total caps).
   The site's service worker (`public/sw.js`) serves the offline shell
   without a connection, so the app opens to **Offline recordings** with no
@@ -50,11 +50,12 @@ The remote website gets **no native bridge**:
 - Android/Capacitor: no plugins are installed beyond the core runtime; the
   site runs as ordinary web content over HTTPS (`cleartext: false`,
   mixed content off).
-- Windows/Electron: the window runs with `nodeIntegration: false`,
-  `contextIsolation: true` and the Chromium sandbox enabled, so page
-  content cannot reach Node or Electron APIs. Off-site main-frame
-  navigations (other than Google/GitHub sign-in) are handed to the system
-  browser instead of navigating inside the app.
+- Windows/Tauri: the capability file
+  ([`apps/desktop/src-tauri/capabilities/default.json`](../apps/desktop/src-tauri/capabilities/default.json))
+  applies to the bundled local page only. The remote site is not a listed
+  remote origin, so page content cannot invoke Tauri commands. Off-site
+  main-frame navigations (other than Google/GitHub sign-in) are handed to
+  the system browser instead of navigating inside the app.
 
 ## Configuration: your production address
 
@@ -156,41 +157,52 @@ an existing Play listing. Version code/name come from
 `ISLAMICLIB_VERSION_CODE` / `ISLAMICLIB_VERSION_NAME` (CI uses the run
 number / tag name).
 
-## Building Windows (.exe)
+## Building Windows (.exe / .msi)
+
+Tauri 2 uses the WebView2 runtime already built into Windows 10/11, so the
+installer is only a few MB and the app stays light on resources — unlike an
+Electron app, which bundles a full Chromium (~80 MB installer). The
+trade-off is a heavier one-time dev setup (Rust).
 
 ### Easiest: one-click script
 
-Install [Node.js 22 LTS](https://nodejs.org) — that's the only prerequisite
-(no Rust, no Visual Studio) — then double-click:
+Install [Node.js 22 LTS](https://nodejs.org) and
+[Rust](https://rustup.rs) (default stable toolchain), then double-click:
 
 ```text
 apps\desktop\build-windows.bat
 ```
 
-It installs dependencies, bakes in `ISLAMICLIB_WEB_URL`, builds, and opens
-the `release` folder containing **`IslamicLib-0.1.0-setup.exe`**.
+It checks both prerequisites, installs npm dependencies, bakes in
+`ISLAMICLIB_WEB_URL`, builds, and opens the bundle folder containing the
+NSIS setup `.exe` and the `.msi`.
 
 ### Manual build
+
+Prerequisites: Node.js 22+, Rust stable (via
+[rustup](https://rustup.rs)). WebView2 is preinstalled on Windows 10/11; on
+older systems the installer can download its bootstrapper. Building the
+Windows installers requires a Windows machine — the GitHub Actions workflow
+uses a `windows-latest` runner.
 
 ```bat
 cd apps\desktop
 set ISLAMICLIB_WEB_URL=https://your-domain
 npm install
-npm run build:win        :: NSIS setup .exe in release\
-npm run build:portable   :: single-file portable .exe (no install) in release\
-npm start                :: run the shell against the live site for a quick test
+npm run build    :: NSIS setup .exe + .msi in src-tauri\target\release\bundle\
+npm run dev      :: run the shell against a local website dev server
 ```
 
 Notes:
 
-- Electron downloads its Chromium runtime from GitHub during the build, so
-  the first build needs internet and takes a few minutes (~80 MB installer
-  result — Electron bundles a full Chromium).
+- The first build compiles the Rust shell and downloads crates, so it needs
+  internet and a few minutes; later builds are fast.
 - The app is not code-signed by default, so Windows SmartScreen shows a
   “more info → Run anyway” prompt on first install. To remove it, sign the
-  `.exe` with an Authenticode certificate — optional for direct distribution.
-- The same Electron project also builds macOS/Linux apps (`npm run pack:dir`
-  etc.); only the Windows installer is wired up here.
+  `.exe`/`.msi` with an Authenticode certificate — optional for direct
+  distribution.
+- The same Tauri project also builds macOS/Linux bundles if ever needed;
+  only Windows targets are enabled in `tauri.conf.json` today.
 
 ## GitHub Actions (optional — needs minutes)
 
@@ -204,11 +216,11 @@ scripts are the way — they use no Actions minutes at all.
 
 After building locally, you can publish the files yourself: create a release
 at **GitHub → Releases → Draft a new release** (tag `v0.1.0`) and attach
-`IslamicLib-0.1.0-setup.exe` and/or `IslamicLib-debug.apk`, then point the
+the NSIS setup `.exe` (and/or `.msi`) and/or `IslamicLib-debug.apk`, then point the
 website at them:
 
 ```
-NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL=https://github.com/<owner>/<repo>/releases/download/v0.1.0/IslamicLib-0.1.0-setup.exe
+NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL=https://github.com/<owner>/<repo>/releases/download/v0.1.0/IslamicLib_0.1.0_x64-setup.exe
 NEXT_PUBLIC_ANDROID_APK_URL=https://github.com/<owner>/<repo>/releases/download/v0.1.0/IslamicLib-debug.apk
 ```
 
@@ -232,7 +244,7 @@ variables are set (exact asset names are on the Release page).
   the OS can evict app data under severe storage pressure, and it is
   capped by the website at 500 MB total. “Download” (where the uploader
   allows it) remains the way to keep a file copy outside the app.
-- **Background playback** follows the platform WebView/Chromium:
+- **Background playback** follows the platform WebView:
   media-session controls work, but if Android kills the process under
   memory pressure, playback stops (same as a browser tab). A future upgrade
   path, if needed, is a native media service — deliberately out of scope
@@ -252,10 +264,13 @@ apps/
     www/index.html         bundled fallback page (first-launch offline)
     android/               generated Gradle project (icons, manifest, signing hooks)
     resources/android/     source launcher icons the android/ copies came from
-  desktop/                 Electron Windows app
-    build-windows.bat      one-click installer build (Windows)
-    main.cjs               window, navigation policy, single-instance
-    config.json            site URL baked in at build time (scripts/write-config.cjs)
-    build/icon.ico|png     installer/app icons (from public/brand/icon-512.png)
+  desktop/                 Tauri 2 Windows app
+    build-windows.bat      one-click installer build (Windows, needs Node + Rust)
+    ui/index.html          bundled local page (frontendDist)
+    src-tauri/
+      tauri.conf.json      window/bundle config (NSIS + MSI, icons)
+      src/lib.rs           loads the site, navigation policy, single-instance
+      capabilities/        IPC permissions (local page only — none for the site)
+      icons/               .ico/.icns/.png generated from public/brand/icon-512.png
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)
 ```
