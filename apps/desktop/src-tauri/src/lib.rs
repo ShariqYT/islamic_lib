@@ -280,6 +280,7 @@ fn media_protocol(
         Ok(response) => response,
         Err((status, message)) => tauri::http::Response::builder()
             .status(status)
+            .header("Access-Control-Allow-Origin", "*")
             .body(Cow::Owned(message.into_bytes()))
             .unwrap_or_else(|_| {
                 tauri::http::Response::builder()
@@ -293,6 +294,20 @@ fn media_protocol(
 fn media_protocol_inner(
     request: tauri::http::Request<Vec<u8>>,
 ) -> Result<tauri::http::Response<Cow<'static, [u8]>>, (u16, String)> {
+    // The player page analyses the stream with the Web Audio API, which
+    // requires CORS-clean responses; answer preflights and tag every
+    // media response so createMediaElementSource stays audible.
+    if request.method().as_str() == "OPTIONS" {
+        return tauri::http::Response::builder()
+            .status(204)
+            .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+            .header("Access-Control-Allow-Headers", "Range")
+            .header("Access-Control-Max-Age", "86400")
+            .body(Cow::Owned(Vec::new()))
+            .map_err(|err| (500u16, err.to_string()));
+    }
+
     let uri = request.uri().to_string();
     let query = uri.split_once('?').map(|(_, q)| q).unwrap_or("");
     let mut path_value: Option<String> = None;
@@ -340,6 +355,8 @@ fn media_protocol_inner(
         .status(status)
         .header("Content-Type", mime_for(&ext))
         .header("Accept-Ranges", "bytes")
+        .header("Access-Control-Allow-Origin", "*")
+        .header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
         .header("Content-Length", buf.len().to_string());
     if status == 206 {
         builder = builder.header("Content-Range", format!("bytes {start}-{end}/{total}"));

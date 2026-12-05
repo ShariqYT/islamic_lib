@@ -56,6 +56,14 @@ time, see below). Nothing about playback is re-implemented natively:
   notification controls — and the website lives in an in-app
   **Online Library** window. Like the desktop player, the library needs
   no connection; only the Online Library window does.
+- **Appearance & visualizer (both players):** each app is fully
+  customizable from its in-app settings — five themes (Midnight, Emerald,
+  Desert, Rose Dusk, Arctic), accent colours, a reactive glow whose
+  intensity follows the music, drifting background particles, and six
+  audio visualizers (Spectrum, Waveform, Circular, Pulse Orb, Mirror,
+  Geometry) driven by the real audio signal. Favorites, library sorting
+  and (on desktop) a theatre mode with a large stage are included too.
+  Settings persist on the device.
 - **First launch must be online** (same as installing the PWA): the site,
   its service worker and the sign-in session have to load once. After that,
   offline playback works without a connection. Each shell also bundles a

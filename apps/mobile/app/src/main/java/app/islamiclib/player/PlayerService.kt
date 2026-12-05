@@ -1,10 +1,14 @@
 package app.islamiclib.player
 
+import android.media.audiofx.Visualizer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * Background playback service (Media3 MediaSessionService + ExoPlayer).
@@ -14,9 +18,15 @@ import androidx.media3.session.MediaSessionService
  * backgrounded, and lock-screen + notification controls work like any
  * proper Android music player. The activity drives it through a
  * MediaController connected to this service's session.
+ *
+ * Also attaches an Android [Visualizer] to the player's audio session
+ * and publishes spectrum/waveform levels into [AudioLevels] for the
+ * in-app visualizer views.
  */
 class PlayerService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
+    private var visualizer: Visualizer? = null
+    private var lastSessionId: Int = -1
 
     override fun onCreate() {
         super.onCreate()
@@ -29,13 +39,97 @@ class PlayerService : MediaSessionService() {
                 true, // handle audio focus (pause on calls/other apps)
             )
             .build()
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) attachVisualizer(player)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) attachVisualizer(player)
+            }
+        })
         mediaSession = MediaSession.Builder(this, player).build()
+    }
+
+    private fun attachVisualizer(player: ExoPlayer) {
+        try {
+            val sessionId = player.audioSessionId
+            if (sessionId <= 0) return
+            if (sessionId == lastSessionId && visualizer != null) return
+            visualizer?.release()
+            lastSessionId = sessionId
+
+            val vis = Visualizer(sessionId)
+            val range = Visualizer.getCaptureSizeRange()
+            if (range.size >= 2) {
+                vis.captureSize = range[1]
+            }
+            val rate = Visualizer.getMaxCaptureRate() / 2
+            vis.setDataCaptureListener(
+                object : Visualizer.OnDataCaptureListener {
+                    override fun onWaveFormDataCaptured(
+                        visualizer: Visualizer?,
+                        waveform: ByteArray?,
+                    ) {
+                        if (waveform == null) return
+                        val n = minOf(waveform.size, AudioLevels.waveform.size)
+                        for (i in 0 until n) {
+                            AudioLevels.waveform[i] =
+                                (waveform[i].toInt() and 0xFF) / 127.5f - 1f
+                        }
+                    }
+
+                    override fun onFftDataCaptured(
+                        visualizer: Visualizer?,
+                        fft: ByteArray?,
+                    ) {
+                        if (fft == null || fft.size < 4) return
+                        val bins = fft.size / 2 - 1
+                        if (bins <= 0) return
+                        var bassSum = 0f
+                        for (b in 0 until AudioLevels.BANDS) {
+                            val idx = ((b.toDouble() / AudioLevels.BANDS).pow(1.6) *
+                                (bins - 1)).toInt().coerceIn(0, bins - 1)
+                            val re = fft[2 * (idx + 1)].toDouble()
+                            val im = fft[2 * (idx + 1) + 1].toDouble()
+                            var mag = (sqrt(re * re + im * im) / 128.0).toFloat()
+                            mag = (mag * 1.7f).coerceIn(0f, 1f)
+                            val prev = AudioLevels.bands[b]
+                            AudioLevels.bands[b] =
+                                if (mag > prev) prev + (mag - prev) * 0.7f
+                                else prev + (mag - prev) * 0.25f
+                            if (b < 5) bassSum += AudioLevels.bands[b]
+                        }
+                        AudioLevels.bass = bassSum / 5f
+                        AudioLevels.lastUpdateMs = System.currentTimeMillis()
+                        AudioLevels.real = true
+                    }
+                },
+                rate,
+                true,
+                true,
+            )
+            vis.enabled = true
+            visualizer = vis
+        } catch (e: Exception) {
+            // The visualizer is an enhancement only; playback must never
+            // depend on it. The UI falls back to synthetic levels.
+            visualizer = null
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
     override fun onDestroy() {
+        try {
+            visualizer?.enabled = false
+        } catch (e: Exception) {
+            // already released
+        }
+        visualizer?.release()
+        visualizer = null
+        AudioLevels.reset()
         mediaSession?.run {
             player.release()
             release()
