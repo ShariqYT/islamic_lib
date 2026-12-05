@@ -35,21 +35,15 @@ export function StatsPage() {
 
     const top = ranked.slice(0, 5);
     const totalDuration = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
-    const listenedSeconds = totalSeconds;
     const completion =
       totalDuration > 0
-        ? Math.min(100, Math.round((listenedSeconds / totalDuration) * 100))
+        ? Math.min(100, Math.round((totalSeconds / totalDuration) * 100))
         : 0;
 
-    // Distribution by reciter.
     const byReciter = new Map<string, number>();
-    for (const [, , secs] of ranked) {
-      const track = ranked.find((r) => r[2] === secs)![0];
-      byReciter.set(
-        track.reciter,
-        (byReciter.get(track.reciter) ?? 0) + secs,
-      );
-    }
+    ranked.forEach(([track, , secs]) => {
+      byReciter.set(track.reciter, (byReciter.get(track.reciter) ?? 0) + secs);
+    });
     const reciterStats = [...byReciter.entries()]
       .map(([reciter, secs]) => ({ reciter, secs }))
       .sort((a, b) => b.secs - a.secs)
@@ -75,59 +69,53 @@ export function StatsPage() {
 
   return (
     <>
-      <div className="page-heading">
+      <div className="page-head">
         <div>
-          <span className="overline">YOUR LISTENING</span>
+          <span className="eyebrow">YOUR LISTENING</span>
           <h1>Insights</h1>
           <p>A quiet record of how you listen, kept entirely on this device.</p>
         </div>
       </div>
 
-      <div className="stats-hero-grid">
-        <StatCard
-          icon={<Clock size={20} />}
-          eyebrow="TIME LISTENING"
-          title={formatDuration(stats.totalSeconds)}
-          sub={`${formatCompact(stats.totalPlays)} total plays`}
-        />
-        <StatCard
-          icon={<Music size={20} />}
-          eyebrow="LIBRARY"
-          title={`${stats.librarySize} recordings`}
-          sub={`${stats.favoriteCount} saved to favorites`}
-        />
-        <StatCard
-          icon={<TrendingUp size={20} />}
-          eyebrow="COMPLETED"
-          title={`${stats.completion}%`}
-          sub="of library length reached"
-        />
-        <StatCard
-          icon={<Heart size={20} />}
-          eyebrow="MOST PLAYED"
-          title={stats.top[0] ? stats.top[0][0].title : "—"}
-          sub={
-            stats.top[0]
-              ? `${formatCompact(stats.top[0][1])} plays`
-              : "Nothing yet"
-          }
-        />
+      <div className="stat-grid">
+        <div className="stat-tile">
+          <span className="stat-icon"><Clock size={18} /></span>
+          <span className="eyebrow">TIME LISTENING</span>
+          <h3>{formatDuration(stats.totalSeconds)}</h3>
+          <p>{formatCompact(stats.totalPlays)} total plays</p>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-icon"><Music size={18} /></span>
+          <span className="eyebrow">LIBRARY</span>
+          <h3>{stats.librarySize}</h3>
+          <p>{stats.favoriteCount} saved to favorites</p>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-icon"><TrendingUp size={18} /></span>
+          <span className="eyebrow">COMPLETED</span>
+          <h3>{stats.completion}%</h3>
+          <p>of library length reached</p>
+        </div>
+        <div className="stat-tile">
+          <span className="stat-icon"><Heart size={18} /></span>
+          <span className="eyebrow">MOST PLAYED</span>
+          <h3 style={{ fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {stats.top[0] ? stats.top[0][0].title : "—"}
+          </h3>
+          <p>{stats.top[0] ? `${formatCompact(stats.top[0][1])} plays` : "Nothing yet"}</p>
+        </div>
       </div>
 
       <section className="stats-panel">
-        <div className="section-heading">
+        <div className="section-head">
           <div>
-            <span className="overline">
-              <Trophy size={12} /> YOUR TOP RECORDINGS
-            </span>
+            <span className="eyebrow"><Trophy size={12} /> YOUR TOP RECORDINGS</span>
             <h2>Most listened</h2>
           </div>
         </div>
         {stats.top.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-glyph">
-              <BarChart3 size={22} />
-            </div>
+            <div className="empty-glyph"><BarChart3 size={22} /></div>
             <h2>No listening yet</h2>
             <p>Play a recording to start building your insights.</p>
           </div>
@@ -142,56 +130,40 @@ export function StatsPage() {
                     <small>{track.reciter}</small>
                   </div>
                   <div className="top-track-bar">
-                    <span
-                      style={{
-                        width: `${Math.round((secs / maxBar) * 100)}%`,
-                      }}
-                    />
+                    <span style={{ width: `${Math.round((secs / maxBar) * 100)}%` }} />
                   </div>
                 </div>
-                <span className="top-track-time">
-                  {formatDuration(secs)}
-                </span>
+                <span className="top-track-time">{formatDuration(secs)}</span>
                 <span className="top-track-plays">
                   <Play size={12} fill="currentColor" />
                   {formatCompact(plays)}
                 </span>
-                {fav && <Heart size={13} className="top-track-fav" fill="currentColor" />}
+                {fav && <Heart size={13} style={{ color: "var(--accent)" }} fill="currentColor" />}
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <div className="stats-two-col">
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
         <section className="stats-panel">
-          <div className="section-heading">
+          <div className="section-head">
             <div>
-              <span className="overline">
-                <BarChart3 size={12} /> BY VOICE
-              </span>
+              <span className="eyebrow"><BarChart3 size={12} /> BY VOICE</span>
               <h2>Time per reciter</h2>
             </div>
           </div>
           {stats.reciterStats.length === 0 ? (
-            <p className="stats-muted">No listening recorded yet.</p>
+            <p style={{ color: "var(--text-3)", fontSize: 12 }}>No listening recorded yet.</p>
           ) : (
             <div className="reciter-bar-list">
               {stats.reciterStats.map((r) => (
                 <div className="reciter-bar-row" key={r.reciter}>
-                  <span className="reciter-bar-name" title={r.reciter}>
-                    {r.reciter}
-                  </span>
+                  <span className="reciter-bar-name" title={r.reciter}>{r.reciter}</span>
                   <div className="reciter-bar-track">
-                    <span
-                      style={{
-                        width: `${Math.round((r.secs / stats.maxReciter) * 100)}%`,
-                      }}
-                    />
+                    <span style={{ width: `${Math.round((r.secs / stats.maxReciter) * 100)}%` }} />
                   </div>
-                  <span className="reciter-bar-time">
-                    {formatDuration(r.secs)}
-                  </span>
+                  <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
                 </div>
               ))}
             </div>
@@ -199,29 +171,23 @@ export function StatsPage() {
         </section>
 
         <section className="stats-panel">
-          <div className="section-heading">
+          <div className="section-head">
             <div>
-              <span className="overline">
-                <Clock size={12} /> SNAPSHOT
-              </span>
+              <span className="eyebrow"><Clock size={12} /> SNAPSHOT</span>
               <h2>Recent activity</h2>
             </div>
           </div>
           {recent.length === 0 ? (
-            <p className="stats-muted">Your listening history will appear here.</p>
+            <p style={{ color: "var(--text-3)", fontSize: 12 }}>Your listening history will appear here.</p>
           ) : (
-            <div className="recent-activity-list">
+            <div className="recent-list">
               {recent.map(([track, plays, secs]) => (
-                <div className="recent-activity-row" key={track.id}>
+                <div className="recent-row" key={track.id}>
                   <div>
                     <b>{track.title}</b>
-                    <small>
-                      {track.reciter} · {formatTime(secs)}
-                    </small>
+                    <small>{track.reciter} · {formatTime(secs)}</small>
                   </div>
-                  <span className="recent-activity-plays">
-                    {formatCompact(plays)} plays
-                  </span>
+                  <span className="plays">{formatCompact(plays)} plays</span>
                 </div>
               ))}
             </div>
@@ -229,26 +195,5 @@ export function StatsPage() {
         </section>
       </div>
     </>
-  );
-}
-
-function StatCard({
-  icon,
-  eyebrow,
-  title,
-  sub,
-}: {
-  icon: React.ReactNode;
-  eyebrow: string;
-  title: string;
-  sub: string;
-}) {
-  return (
-    <article className="stat-card">
-      <span className="stat-card-icon">{icon}</span>
-      <span className="overline">{eyebrow}</span>
-      <h3>{title}</h3>
-      <p>{sub}</p>
-    </article>
   );
 }

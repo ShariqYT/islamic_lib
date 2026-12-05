@@ -18,9 +18,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Shell } from "./components/Shell";
+import { Stage } from "./components/Stage";
 import { NativeAudio } from "./components/NativeAudio";
-import { PlayerOverlays, QueueDrawer } from "./components/PlayerBar";
+import { NowPlayingDeck, ExpandedStage } from "./components/NowPlayingDeck";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
@@ -82,8 +82,6 @@ export function App() {
   const appearanceMode = usePlayer((s) => s.appearanceMode);
   const setTheme = usePlayer((s) => s.setTheme);
   const tick = usePlayer((s) => s.tick);
-  const queueOpen = usePlayer((s) => s.queueOpen);
-  const playerExpanded = usePlayer((s) => s.expanded);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -94,7 +92,8 @@ export function App() {
   }, [tick]);
   useEffect(() => {
     const id = location.pathname.split("/").filter(Boolean)[0] as
-      PageId | undefined;
+      | PageId
+      | undefined;
     if (id && routePages.includes(id) && id !== page)
       usePlayer.getState().setPage(id);
   }, [location.pathname, page]);
@@ -129,7 +128,6 @@ export function App() {
     return () => window.removeEventListener("nasheed-toast", listener);
   }, []);
   useEffect(() => {
-    // Keep WebView/browser commands out of the player; tracks own the custom menu.
     const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", suppressBrowserMenu);
     return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
@@ -195,24 +193,22 @@ export function App() {
   return (
     <>
       <NativeAudio />
-      <Shell onSearch={openPalette}>
+      <Stage onSearch={openPalette}>
         <AnimatePresence mode="wait">
           <motion.div
             key={page}
-            className="page-transition"
-            initial={{ opacity: 0, y: 7 }}
+            className="page"
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.2 }}
           >
             <Pages onImportFolder={() => void importFolder()} />
           </motion.div>
         </AnimatePresence>
-      </Shell>
-      <PlayerOverlays />
-      {queueOpen && !playerExpanded && (
-        <QueueDrawer onClose={() => usePlayer.getState().setQueueOpen(false)} />
-      )}
+      </Stage>
+      <NowPlayingDeck />
+      <ExpandedStage />
       <CommandPalette
         open={paletteOpen}
         close={() => setPaletteOpen(false)}
@@ -226,10 +222,10 @@ export function App() {
       <AnimatePresence>
         {toast && (
           <motion.div
-            className="app-toast"
-            initial={{ opacity: 0, y: 8 }}
+            className="toast"
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
+            exit={{ opacity: 0, y: 10 }}
           >
             {toast}
           </motion.div>
@@ -255,6 +251,7 @@ function CommandPalette({
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const current = usePlayer((s) => s.currentId);
+  const playing = usePlayer((s) => s.playing);
   const play = usePlayer((s) => s.play);
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -262,7 +259,9 @@ function CommandPalette({
   const commands = useMemo(() => {
     const q = query.toLowerCase().trim();
     const pages = pageCommands
-      .filter((x) => x.title.toLowerCase().includes(q) || x.id.includes(q))
+      .filter(
+        (x) => x.title.toLowerCase().includes(q) || x.id.includes(q),
+      )
       .map((x) => ({
         kind: "page" as const,
         title: x.title,
@@ -296,10 +295,8 @@ function CommandPalette({
           {
             kind: "action" as const,
             title: "Play or pause playback",
-            detail: isNativeDesktop
-              ? "Local audio"
-              : "Unavailable in browser preview",
-            icon: usePlayer.getState().playing ? Pause : Play,
+            detail: isNativeDesktop ? "Local audio" : "Unavailable in browser preview",
+            icon: playing ? Pause : Play,
             id: "play",
           },
           {
@@ -314,7 +311,7 @@ function CommandPalette({
         ].filter((x) => !q || x.title.toLowerCase().includes(q))
       : [];
     return [...found, ...pages, ...themes, ...actions];
-  }, [query, current, favs, allTracks]);
+  }, [query, current, favs, allTracks, playing]);
   useEffect(() => {
     setQuery("");
     setActive(0);
@@ -363,8 +360,8 @@ function CommandPalette({
           }}
         >
           <motion.div
-            className="command-palette"
-            initial={{ opacity: 0, y: -10, scale: 0.98 }}
+            className="palette"
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
           >
@@ -381,7 +378,7 @@ function CommandPalette({
               />
               <kbd>ESC</kbd>
               <button
-                className="icon-button"
+                className="icon-btn"
                 onClick={close}
                 aria-label="Close search"
               >
@@ -399,7 +396,7 @@ function CommandPalette({
                       onMouseEnter={() => setActive(i)}
                       onClick={() => run(c)}
                     >
-                      <span className="result-icon">
+                      <span className="pi">
                         <Icon size={16} />
                       </span>
                       <span>
@@ -420,7 +417,7 @@ function CommandPalette({
                 </div>
               )}
             </div>
-            <div className="palette-footer">
+            <div className="palette-foot">
               <span>
                 <Command size={12} /> K <i>to search from anywhere</i>
               </span>
