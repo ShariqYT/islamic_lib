@@ -1,0 +1,38 @@
+{
+  "name": "islamiclib-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Offline local nasheed player for Windows, built with React and Tauri 2.",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "web:dev": "vite --host 0.0.0.0",
+    "frontend:build": "tsc --noEmit && vite build",
+    "build": "tauri build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@radix-ui/react-context-menu": "^2.4.2",
+    "@radix-ui/react-tooltip": "^1.4.2",
+    "@tauri-apps/api": "^2.13.0",
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

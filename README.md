@@ -38,6 +38,10 @@ The interface is available in English, Urdu and Arabic (right-to-left). Pages li
 
 The private `/history` page searches played tracks by title, transliteration, and artist. Its results follow the same current publication checks as the public catalog. `/search` filters by title, transliteration, artist, album, approved lyrics and translations, language, and release date. If exact substring search returns no results, it uses an explicitly bounded fuzzy fallback with Arabic letter and diacritic normalization; this is not semantic search. Search terms can be remembered on the current device only by opting in, then cleared or disabled on the search page. The public `/playlists` directory supports title and description search and lists only public playlists with recordings that remain available in the catalog. `/creator` provides submission and release summaries, creator profile editing, verification status, and permitted listening analytics. Verified, active creators appear in `/creators` and `/creators/[id]`; their approved recordings are filtered through current public-catalog visibility. Editing a verified profile sends changed details back for review and hides it from the directory until reverified. The administration area includes catalog tools, user and playlist management, creator verification, moderation and copyright queues, audit logs, aggregate notification status, and secret-presence checks. Sentry is integrated with request and credential scrubbing; configure `SENTRY_DSN` to enable event reporting.
 
+## Native apps — Windows & Android (online + offline nasheed player)
+
+Thin native shells around this website live in [`apps/`](./apps): a native **Android player** (Kotlin + Media3, `apps/mobile/`) and a Tauri **Windows installer** (`.exe`/`.msi`, `apps/desktop/`). They stream online and play saved recordings offline from on-device storage, with the website's Media Session controls (lock screen / Windows media overlay). Build them locally with the one-click scripts (`apps/desktop/build-windows.bat`, `apps/mobile/build-apk.bat`), via PWABuilder for Android, or with the GitHub Actions **Native apps** workflow when minutes are available; set `NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL` / `NEXT_PUBLIC_ANDROID_APK_URL` to show download buttons on `/app`. Full build, signing and configuration guide: [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
+
 ## Local development
 
 Requirements: Node.js 22.12+ and pnpm 12 (the repository pins pnpm 12.11.2).
@@ -69,6 +73,7 @@ See [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) for the implementation chec
 - `pnpm test` — Vitest unit tests.
 - `pnpm test:e2e` — Playwright browser workflows (requires a production build first).
 - `pnpm seed:catalog -- --admin you@example.com` — add the starter catalog (`scripts/seed/islamic-catalog.json`) as draft tracks; `--dry-run` validates the file only, `--update` refreshes the words of seeded tracks that still have no audio.
+- Native apps: in `apps/mobile` run `npm run build:debug` (Android APK) and in `apps/desktop` run `npm run build` (Windows installers); or use the GitHub Actions **Native apps** workflow. See [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
 
 Development and production builds use Next.js 16.4's default Turbopack bundler. The production Turbopack build completed successfully outside the restricted sandbox; the sandbox blocked worker process creation and writes to generated `.next` output.
 
