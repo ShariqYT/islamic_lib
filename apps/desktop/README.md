@@ -1,16 +1,22 @@
 # IslamicLib for Windows
 
-Tauri 2 shell around the IslamicLib website: online streaming plus offline
+Electron shell around the IslamicLib website: online streaming plus offline
 playback of recordings saved on the device (stored by the website in the
-WebView2 profile). Full guide: [`docs/DESKTOP_AND_MOBILE_APPS.md`](../../docs/DESKTOP_AND_MOBILE_APPS.md).
+app's persistent Chromium profile). Full guide: [`docs/DESKTOP_AND_MOBILE_APPS.md`](../../docs/DESKTOP_AND_MOBILE_APPS.md).
 
-```bash
+**Easiest build (Windows):** install [Node.js 22 LTS](https://nodejs.org),
+then double-click [`build-windows.bat`](./build-windows.bat). The installer
+(`IslamicLib-0.1.0-setup.exe`) appears in `release\`.
+
+Manual build:
+
+```bat
+set ISLAMICLIB_WEB_URL=https://your-domain
 npm install
-set ISLAMICLIB_WEB_URL=https://your-domain     # PowerShell: $env:ISLAMICLIB_WEB_URL="…"
-npm run build   # NSIS .exe + MSI in src-tauri/target/release/bundle/
-npm run dev     # run the shell against a local website dev server
+npm run build:win        :: NSIS setup .exe in release\
+npm run build:portable   :: single-file portable .exe in release\
+npm start                :: run the shell against the live site
 ```
 
-Requires Node.js 22+, Rust stable, and a Windows machine for the Windows
-installers (or use the GitHub Actions **Native apps** workflow, which builds
-on a `windows-latest` runner).
+Only Node.js is required — no Rust or Visual Studio. The first build
+downloads Electron from GitHub, so it needs internet and a few minutes.

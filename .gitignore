@@ -50,10 +50,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# native app shells (apps/mobile — Capacitor/Android, apps/desktop — Tauri/Windows)
+# native app shells (apps/mobile — Capacitor/Android, apps/desktop — Electron/Windows)
 **/node_modules/
-apps/desktop/src-tauri/target/
-apps/desktop/src-tauri/gen/
+apps/desktop/release/
 apps/mobile/android/.gradle/
 apps/mobile/android/app/build/
 apps/mobile/android/build/
@@ -61,3 +60,4 @@ apps/mobile/android/local.properties
 apps/mobile/android/capacitor-cordova-android-plugins/build/
 *.keystore
 *.jks
+apps/mobile/IslamicLib-debug.apk

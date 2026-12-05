@@ -1,7 +1,0 @@
-{
-  "$schema": "../gen/schemas/desktop-schema.json",
-  "identifier": "default",
-  "description": "Applies to the bundled local splash page only. The remote IslamicLib site is deliberately NOT listed as a remote origin, so website content gets no Tauri IPC access.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
-}
