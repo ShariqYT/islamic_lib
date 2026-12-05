@@ -12,22 +12,17 @@ const STORAGE_KEY = "islamiclib-player-v1";
 const BANDS = 56;
 
 const THEMES = [
-  { id: "midnight", name: "Midnight", sub: "Deep navy · violet glow", accent: "#6ea8ff", accent2: "#b18cff" },
-  { id: "emerald", name: "Emerald", sub: "Night green · gold glow", accent: "#2ee6a8", accent2: "#ffd166" },
-  { id: "desert", name: "Desert", sub: "Warm dusk · amber glow", accent: "#ffb454", accent2: "#ff7a59" },
-  { id: "rose", name: "Rose Dusk", sub: "Plum night · pink glow", accent: "#ff6fa5", accent2: "#b18cff" },
-  { id: "arctic", name: "Arctic", sub: "Light glass · blue glow", accent: "#2563eb", accent2: "#7c3aed" },
+  { id: "graphite", name: "Graphite", sub: "Neutral dark", accent: "#f5f5f4", accent2: "#f5f5f4" },
+  { id: "midnight", name: "Midnight", sub: "Deep blue-black", accent: "#8ab4ff", accent2: "#8ab4ff" },
+  { id: "light", name: "Light", sub: "Bright neutral", accent: "#171717", accent2: "#171717" },
 ];
 
 const ACCENTS = ["#6ea8ff", "#a78bfa", "#34d399", "#f5c451", "#fb7185", "#22d3ee"];
 
 const VIZ_MODES = [
-  { id: "bars", name: "Spectrum", desc: "Classic glowing spectrum bars" },
-  { id: "wave", name: "Waveform", desc: "Live oscilloscope wave" },
-  { id: "circular", name: "Circular", desc: "Radial bars around a glowing core" },
-  { id: "orb", name: "Pulse Orb", desc: "Beat-pulsing orb with rings" },
-  { id: "mirror", name: "Mirror", desc: "Mirrored spectrum from the centre" },
-  { id: "geometry", name: "Geometry", desc: "Rotating sacred-geometry star" },
+  { id: "bars", name: "Spectrum", desc: "Thin spectrum bars" },
+  { id: "wave", name: "Waveform", desc: "Single-line waveform" },
+  { id: "mirror", name: "Mirror", desc: "Mirrored spectrum" },
 ];
 
 const EQ_BANDS = [
@@ -117,14 +112,10 @@ const els = {
   themeCards: document.getElementById("themeCards"),
   accentSwatches: document.getElementById("accentSwatches"),
   vizOptions: document.getElementById("vizOptions"),
-  glowRange: document.getElementById("glowRange"),
-  particlesToggle: document.getElementById("particlesToggle"),
-  densityRange: document.getElementById("densityRange"),
   navHomeBtn: document.getElementById("navHomeBtn"),
   navLibraryBtn: document.getElementById("navLibraryBtn"),
   navFavBtn: document.getElementById("navFavBtn"),
   vizCanvas: document.getElementById("vizCanvas"),
-  particlesCanvas: document.getElementById("particlesCanvas"),
   waveCanvas: document.getElementById("waveCanvas"),
   artwork: document.getElementById("artwork"),
   artworkLetter: document.getElementById("artworkLetter"),
@@ -197,8 +188,8 @@ const state = {
   eq: { gains: [0, 0, 0, 0, 0], preset: "Flat" },
   playback: { crossfade: 0, gapless: true, speed: 1 },
   settings: {
-    theme: "midnight",
-    accent: "#6ea8ff",
+    theme: "graphite",
+    accent: "#f5f5f4",
     viz: "bars",
     glow: 1.2,
     particles: true,
@@ -400,7 +391,7 @@ function loadSaved() {
     }
     if (data.settings && typeof data.settings === "object") {
       state.settings = { ...state.settings, ...data.settings };
-      if (!THEMES.some((t) => t.id === state.settings.theme)) state.settings.theme = "midnight";
+      if (!THEMES.some((t) => t.id === state.settings.theme)) state.settings.theme = "graphite";
       if (!VIZ_MODES.some((v) => v.id === state.settings.viz)) state.settings.viz = "bars";
       state.settings.glow = Math.min(2.2, Math.max(0, Number(state.settings.glow) || 0));
       state.settings.density = Math.min(220, Math.max(0, Number(state.settings.density) || 0));
@@ -457,8 +448,9 @@ function folderName(path) {
 }
 
 function gradientFor(track) {
+  // Flat muted tile colour derived from the track (no gradients).
   const hue = hueFor(`${track.title} ${track.artist}`);
-  return `linear-gradient(150deg, hsl(${hue} 72% 46%), hsl(${(hue + 55) % 360} 78% 58%) 60%, ${state.settings.accent})`;
+  return `hsl(${hue} 22% 34%)`;
 }
 
 /* ---------------- Sidebar: folders & playlists ---------------- */
@@ -928,9 +920,6 @@ function updateNowPlaying() {
     els.thumb.style.background = gradient;
     els.artwork.style.background = gradient;
     els.artworkLetter.textContent = (track.title.trim()[0] || "☾").toUpperCase();
-    const hue = hueFor(`${track.title} ${track.artist}`);
-    document.body.style.setProperty("--amb-a", `hsl(${hue} 85% 55%)`);
-    document.body.style.setProperty("--amb-b", `hsl(${(hue + 55) % 360} 85% 60%)`);
     if (state.waveForId !== track.id) {
       state.waveForId = track.id;
       state.waveBars = genWaveBars(track);
@@ -961,8 +950,6 @@ function updateNowPlaying() {
     els.thumb.style.background = "";
     els.artwork.style.background = "";
     els.artworkLetter.textContent = "☾";
-    document.body.style.removeProperty("--amb-a");
-    document.body.style.removeProperty("--amb-b");
     els.metaDuration.hidden = true;
     els.metaFormat.hidden = true;
     if (state.waveForId !== null) {
@@ -1494,152 +1481,46 @@ function barPath(ctx, x, y, w, h) {
   else ctx.rect(x, y, w, h);
 }
 
-function drawVizMode(mode, ctx, w, h, bands, wave, bass, tMs) {
-  const glow = state.settings.glow;
-  const t = tMs / 1000;
+function drawVizMode(mode, ctx, w, h, bands, wave) {
+  ctx.fillStyle = cssColors.accent;
   if (mode === "wave") {
-    const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, cssColors.accent2);
-    grad.addColorStop(1, cssColors.accent);
     ctx.beginPath();
     for (let px = 0; px <= w; px += 2) {
       const idx = Math.floor((px / w) * (wave.length - 1));
-      const y = h * 0.62 + wave[idx] * h * 0.3;
+      const y = h * 0.55 + wave[idx] * h * 0.32;
       if (px === 0) ctx.moveTo(px, y);
       else ctx.lineTo(px, y);
     }
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 2.6;
-    ctx.shadowColor = cssColors.accent;
-    ctx.shadowBlur = 16 * glow;
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = cssColors.accent;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.shadowBlur = 0;
-    return;
-  }
-  if (mode === "circular" || mode === "orb" || mode === "geometry") {
-    const cx = w * 0.76;
-    const cy = h * 0.52;
-    if (mode === "circular") {
-      const R = Math.min(w, h) * 0.2 * (1 + bass * 0.12);
-      const spokes = 64;
-      ctx.lineCap = "round";
-      for (let i = 0; i < spokes; i += 1) {
-        const ang = (i / spokes) * Math.PI * 2 + t * 0.12;
-        const v = bands[i % BANDS];
-        const r2 = R + 4 + v * R * 1.1;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
-        ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
-        ctx.strokeStyle = i % 3 === 0 ? cssColors.accent2 : cssColors.accent;
-        ctx.globalAlpha = 0.35 + v * 0.65;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-      core.addColorStop(0, "rgba(255,255,255,0.85)");
-      core.addColorStop(0.45, cssColors.accent);
-      core.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = cssColors.accent2;
-      ctx.globalAlpha = 0.55;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 1.06, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      return;
-    }
-    if (mode === "orb") {
-      const baseR = Math.min(w, h) * 0.15;
-      for (let k = 0; k < 3; k += 1) {
-        const p = (t * 0.35 + k / 3) % 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, baseR * (1 + p * 2.3), 0, Math.PI * 2);
-        ctx.strokeStyle = cssColors.accent2;
-        ctx.globalAlpha = (1 - p) * 0.5;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      const coreR = baseR * (0.85 + bass * 0.55);
-      const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 1.6);
-      core.addColorStop(0, "rgba(255,255,255,0.95)");
-      core.addColorStop(0.35, cssColors.accent);
-      core.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.arc(cx, cy, coreR * 1.6, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 18; i += 1) {
-        const ang = t * (0.7 + i * 0.02) + i * 2.4;
-        const rr = baseR * (1.55 + 0.3 * Math.sin(t * 1.3 + i));
-        ctx.beginPath();
-        ctx.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, 2 + (i % 3), 0, Math.PI * 2);
-        ctx.fillStyle = cssColors.accent;
-        ctx.globalAlpha = 0.75;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      return;
-    }
-    const R = Math.min(w, h) * 0.3 * (1 + bass * 0.18);
-    const rot = t * 0.15;
-    const star = (radius, offset, style, alpha, width) => {
-      ctx.beginPath();
-      for (let i = 0; i < 16; i += 1) {
-        const ang = rot + offset + (i / 16) * Math.PI * 2;
-        const rr = i % 2 === 0 ? radius : radius * 0.58;
-        const x = cx + Math.cos(ang) * rr;
-        const y = cy + Math.sin(ang) * rr;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = style;
-      ctx.globalAlpha = alpha;
-      ctx.lineWidth = width;
-      ctx.shadowColor = cssColors.accent;
-      ctx.shadowBlur = 14 * glow;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 1;
-    };
-    star(R, 0, cssColors.accent, 0.9, 2.2);
-    star(R * 0.72, Math.PI / 16, cssColors.accent2, 0.65, 1.6);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 4 + bass * 12, 0, Math.PI * 2);
-    ctx.fillStyle = cssColors.accent;
-    ctx.fill();
+    ctx.globalAlpha = 1;
     return;
   }
   const mirror = mode === "mirror";
-  const baseY = mirror ? h * 0.62 : h;
-  const maxH = mirror ? h * 0.36 : h * 0.78;
-  const gap = Math.max(1.5, w * 0.004);
-  const barW = Math.max(2, w / BANDS - gap);
-  const grad = ctx.createLinearGradient(0, baseY - maxH, 0, baseY);
-  grad.addColorStop(0, cssColors.accent2);
-  grad.addColorStop(1, cssColors.accent);
-  ctx.fillStyle = grad;
+  const baseY = mirror ? h * 0.55 : h - 10;
+  const maxH = mirror ? h * 0.4 : h - 20;
+  const gap = Math.max(1, w * 0.004);
+  const barW = Math.max(1.5, w / BANDS - gap);
+  const radius = Math.min(2, barW / 2);
   for (let i = 0; i < BANDS; i += 1) {
-    const bh = Math.max(2, bands[i] * maxH);
+    const bh = Math.max(1, bands[i] * maxH);
     const x = i * (barW + gap);
+    ctx.globalAlpha = 0.45 + bands[i] * 0.55;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, baseY - bh, barW, bh, [radius, radius, 0, 0]);
+    else ctx.rect(x, baseY - bh, barW, bh);
+    ctx.fill();
     if (mirror) {
-      barPath(ctx, x, baseY - bh, barW, bh);
-      ctx.fill();
-      ctx.globalAlpha = 0.35;
-      barPath(ctx, x, baseY, barW, bh * 0.7);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    } else {
-      barPath(ctx, x, baseY - bh, barW, bh);
+      ctx.globalAlpha = (0.45 + bands[i] * 0.55) * 0.45;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, baseY, barW, bh * 0.7, [0, 0, radius, radius]);
+      else ctx.rect(x, baseY, barW, bh * 0.7);
       ctx.fill();
     }
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawWaveform() {
@@ -1670,67 +1551,22 @@ function drawWaveform() {
   ctx.globalAlpha = 1;
 }
 
-let particles = [];
-function rebuildParticles(w, h) {
-  const count = state.settings.particles ? state.settings.density : 0;
-  particles = [];
-  for (let i = 0; i < count; i += 1) {
-    particles.push({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: 0.6 + Math.random() * 2.1,
-      speed: 0.12 + Math.random() * 0.5,
-      drift: 0.2 + Math.random() * 0.7,
-      phase: Math.random() * Math.PI * 2,
-      second: Math.random() > 0.65,
-    });
-  }
-}
-
-let frameNo = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  frameNo += 1;
   const tSec = ts / 1000;
   handleCrossfadeFrame();
   const { bands, wave, bass } = getLevels(tSec);
-
-  const p = fitCanvas(els.particlesCanvas);
-  if (p) {
-    const { ctx, w, h } = p;
-    ctx.clearRect(0, 0, w, h);
-    if (particles.length !== (state.settings.particles ? state.settings.density : 0)) {
-      rebuildParticles(w, h);
-    }
-    for (const pt of particles) {
-      pt.y -= pt.speed * (0.6 + bass * 1.4);
-      pt.x += Math.sin(ts * 0.0004 + pt.phase) * pt.drift * 0.3;
-      if (pt.y < -4) { pt.y = h + 4; pt.x = Math.random() * w; }
-      if (pt.x < -4) pt.x = w + 4;
-      if (pt.x > w + 4) pt.x = -4;
-      const tw = 0.5 + 0.5 * Math.sin(ts * 0.001 + pt.phase);
-      ctx.globalAlpha = (0.1 + tw * 0.5) * (0.65 + bass * 0.6);
-      ctx.fillStyle = pt.second ? cssColors.accent2 : cssColors.accent;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.r * (0.8 + bass * 0.5), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
 
   const v = fitCanvas(els.vizCanvas);
   if (v) {
     const { ctx, w, h } = v;
     ctx.clearRect(0, 0, w, h);
-    drawVizMode(state.settings.viz, ctx, w, h, bands, wave, bass, ts);
+    drawVizMode(state.settings.viz, ctx, w, h, bands, wave);
   }
 
   drawWaveform();
   syncLyrics();
 
-  if ((frameNo & 1) === 0) {
-    document.body.style.setProperty("--bass", bass.toFixed(3));
-  }
 }
 
 /* ---------------- Lyrics ---------------- */
@@ -1843,12 +1679,8 @@ function applySettings(persist = true) {
   document.body.dataset.theme = th.id;
   document.body.style.setProperty("--accent", state.settings.accent);
   document.body.style.setProperty("--accent2", th.accent2);
-  document.body.style.setProperty("--glow", String(state.settings.glow));
   cssColors = { accent: state.settings.accent, accent2: th.accent2 };
   els.metaViz.textContent = `${vizName(state.settings.viz)} visualizer`;
-  els.glowRange.value = String(state.settings.glow);
-  els.particlesToggle.checked = state.settings.particles;
-  els.densityRange.value = String(state.settings.density);
 
   document.body.classList.toggle("panel-closed", !state.settings.panelOpen);
   els.panelBtn.setAttribute("aria-pressed", state.settings.panelOpen ? "true" : "false");
@@ -1906,7 +1738,7 @@ function buildSettingsUI() {
     btn.className = "theme-card";
     btn.dataset.theme = th.id;
     btn.innerHTML =
-      `<span class="theme-swatch" style="background: linear-gradient(135deg, ${th.accent}, ${th.accent2})"></span>` +
+      `<span class="theme-swatch" style="background: ${th.accent}"></span>` +
       `<span class="theme-name">${th.name}</span><span class="theme-sub">${th.sub}</span>`;
     btn.addEventListener("click", () => setTheme(th.id));
     themeFrag.appendChild(btn);
@@ -1953,7 +1785,7 @@ function buildSettingsUI() {
     btn.type = "button";
     btn.className = "theme-dot";
     btn.dataset.theme = th.id;
-    btn.style.background = `linear-gradient(135deg, ${th.accent}, ${th.accent2})`;
+    btn.style.background = th.accent;
     btn.title = `${th.name} theme`;
     btn.setAttribute("aria-label", `${th.name} theme`);
     btn.addEventListener("click", () => setTheme(th.id));
@@ -2365,19 +2197,6 @@ function wireEvents() {
   els.openSettingsBtn.addEventListener("click", openSettings);
   els.closeSettingsBtn.addEventListener("click", closeSettings);
   els.settingsBackdrop.addEventListener("click", closeSettings);
-
-  els.glowRange.addEventListener("input", () => {
-    state.settings.glow = Number(els.glowRange.value);
-    applySettings();
-  });
-  els.particlesToggle.addEventListener("change", () => {
-    state.settings.particles = els.particlesToggle.checked;
-    applySettings();
-  });
-  els.densityRange.addEventListener("input", () => {
-    state.settings.density = Number(els.densityRange.value);
-    applySettings();
-  });
 
   els.seekBar.addEventListener("input", () => {
     state.seeking = true;
