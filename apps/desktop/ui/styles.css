@@ -51,6 +51,10 @@ body[data-theme="light"] {
 
 * { box-sizing: border-box; }
 
+/* Author display rules override the browser's default [hidden] rule. Keep
+   programmatically hidden overlays, panels and notices actually hidden. */
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {
