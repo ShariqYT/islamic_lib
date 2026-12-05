@@ -39,6 +39,10 @@ jobs:
     name: Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The secrets context is not available in step `if:` conditions, so
+      # expose this as an env flag (job-level env may use secrets).
+      HAS_ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +62,7 @@ jobs:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
       - name: Prepare release signing key (optional)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_ANDROID_KEYSTORE == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -92,7 +96,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Build signed release APK + AAB (when a keystore is configured)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAS_ANDROID_KEYSTORE == 'true' }}
         working-directory: apps/mobile/android
         env:
           ISLAMICLIB_VERSION_CODE: ${{ github.run_number }}
