@@ -74,22 +74,29 @@ private fun withAlpha(color: Int, alpha: Int): Int =
 
 private val THEMES = listOf(
     ThemeDef(
-        "Graphite", parseColor("#0a0a0b"), parseColor("#121214"), parseColor("#1a1a1e"),
-        parseColor("#121214"), parseColor("#f4f4f5"),
-        parseColor("#f4f4f5"), parseColor("#a1a1aa"), parseColor("#f4f4f5"),
-        parseColor("#a1a1aa"), parseColor("#0a0a0b"),
+        "Midnight", parseColor("#101013"), parseColor("#16161a"), parseColor("#1c1c22"),
+        parseColor("#151518"), parseColor("#b8a6ff"), parseColor("#f3f1f5"), parseColor("#a5a1ac"),
+        parseColor("#f3f1f5"), parseColor("#a5a1ac"), parseColor("#19161f"),
     ),
     ThemeDef(
-        "Midnight", parseColor("#0a0f1e"), parseColor("#0f1626"), parseColor("#17233d"),
-        parseColor("#0f1626"), parseColor("#8ab4ff"),
-        parseColor("#eef2ff"), parseColor("#94a3c8"), parseColor("#eef2ff"),
-        parseColor("#94a3c8"), parseColor("#0a1030"),
+        "Obsidian", parseColor("#0b0c0e"), parseColor("#121417"), parseColor("#191c20"),
+        parseColor("#101114"), parseColor("#c3c9cf"), parseColor("#f0f1f2"), parseColor("#9ca1a7"),
+        parseColor("#f0f1f2"), parseColor("#9ca1a7"), parseColor("#111316"),
     ),
     ThemeDef(
-        "Light", parseColor("#f6f6f4"), parseColor("#ffffff"), parseColor("#f0f0ee"),
-        parseColor("#ffffff"), parseColor("#171717"),
-        parseColor("#171717"), parseColor("#6f6f76"), parseColor("#171717"),
-        parseColor("#6f6f76"), parseColor("#ffffff"),
+        "Aurora", parseColor("#0b1214"), parseColor("#111b1d"), parseColor("#172426"),
+        parseColor("#10191b"), parseColor("#8dd6c7"), parseColor("#edf4f1"), parseColor("#9eb4b1"),
+        parseColor("#edf4f1"), parseColor("#9eb4b1"), parseColor("#10201f"),
+    ),
+    ThemeDef(
+        "Dune", parseColor("#211c17"), parseColor("#2a241e"), parseColor("#352c23"),
+        parseColor("#28221c"), parseColor("#d4ad78"), parseColor("#f4eadb"), parseColor("#bbaa95"),
+        parseColor("#f4eadb"), parseColor("#bbaa95"), parseColor("#282016"),
+    ),
+    ThemeDef(
+        "Paper", parseColor("#f1eee8"), parseColor("#f8f6f1"), parseColor("#ebe7df"),
+        parseColor("#f8f6f1"), parseColor("#7563a8"), parseColor("#24221f"), parseColor("#716d65"),
+        parseColor("#24221f"), parseColor("#716d65"), parseColor("#ffffff"),
     ),
 )
 
@@ -100,7 +107,7 @@ private val THEMES = listOf(
  * [TrackLoader]); playback runs in [PlayerService] (ExoPlayer +
  * MediaSessionService) so it continues in the background with lock-screen
  * and notification controls. The website lives in [OnlineActivity].
- * Appearance (three restrained themes and three visualizer modes) is
+ * Appearance (five curated themes and three visualizer modes) is
  * customizable and persisted in SharedPreferences.
  */
 class MainActivity : Activity() {
@@ -409,17 +416,17 @@ class MainActivity : Activity() {
         ambientBackdrop.setPalette(palette.bg, palette.accent, palette.surface2)
         window.statusBarColor = palette.header
         window.navigationBarColor = palette.bg
-        window.decorView.systemUiVisibility = if (themeIndex == 2) {
+        window.decorView.systemUiVisibility = if (themeIndex == 4) {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         } else {
             0
         }
         vizView.accentColor = palette.accent
         vizView.mode = vizMode
-        vizCycleBtn.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        vizCycleBtn.text = "${VisualizerView.MODE_NAMES[vizMode]}"
         vizViewBig.accentColor = palette.accent
         vizViewBig.mode = vizMode
-        expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        expandedVizCycle.text = "${VisualizerView.MODE_NAMES[vizMode]}"
         expandedPlayer.background = glassBackground(0)
         queueTitle.setTextColor(palette.text)
         expandedTitle.setTextColor(palette.text)
@@ -533,8 +540,8 @@ class MainActivity : Activity() {
         vizMode = mode.coerceIn(0, VisualizerView.MODE_NAMES.size - 1)
         vizView.mode = vizMode
         vizViewBig.mode = vizMode
-        vizCycleBtn.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
-        expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        vizCycleBtn.text = "${VisualizerView.MODE_NAMES[vizMode]}"
+        expandedVizCycle.text = "${VisualizerView.MODE_NAMES[vizMode]}"
         prefs.edit().putInt("viz", vizMode).apply()
         buildVizChips()
     }
@@ -546,7 +553,7 @@ class MainActivity : Activity() {
     }
 
     private fun updateFavFilterBtn() {
-        favFilterBtn.text = if (favOnly) "★ Favs" else "☆ Favs"
+        favFilterBtn.text = if (favOnly) "Favorites" else "All tracks"
         tintButton(favFilterBtn, favOnly)
     }
 
@@ -595,7 +602,7 @@ class MainActivity : Activity() {
                     ?: tracks.getOrNull(i)?.title ?: "Track ${i + 1}"
                 val artist = item.mediaMetadata.artist?.toString() ?: ""
                 val row = TextView(this)
-                row.text = if (i == currentIndex) "▶ $title — $artist" else "$title — $artist"
+                row.text = if (i == currentIndex) "Playing — $title · $artist" else "$title — $artist"
                 row.textSize = 15f
                 row.setTextColor(if (i == currentIndex) palette.accent else palette.text)
                 if (i == currentIndex) row.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
@@ -738,8 +745,8 @@ class MainActivity : Activity() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    playBtn.text = if (isPlaying) "❚❚" else "▶"
-                    expandedPlay.text = if (isPlaying) "❚❚" else "▶"
+                    playBtn.text = if (isPlaying) "Pause" else "Play"
+                    expandedPlay.text = if (isPlaying) "Pause" else "Play"
                     vizView.playing = isPlaying
                     vizViewBig.playing = isPlaying
                     highlightCurrent()
@@ -832,8 +839,8 @@ class MainActivity : Activity() {
             }
             nowAlbum.text = ""
             artworkView.background = artworkGradient(null)
-            artworkView.text = "☾"
-            favBtn.text = "☆"
+            artworkView.text = "N"
+            favBtn.text = "Favorite"
             favBtn.setTextColor(palette.muted)
             vizView.playing = false
             playerCard.elevation = dp(3).toFloat()
@@ -841,10 +848,10 @@ class MainActivity : Activity() {
             expandedArtist.text = nowArtist.text
             expandedAlbum.text = ""
             expandedArtwork.background = artworkGradient(null)
-            expandedArtwork.text = "☾"
-            expandedFav.text = "☆"
+            expandedArtwork.text = "N"
+            expandedFav.text = "Favorite"
             expandedFav.setTextColor(palette.muted)
-            expandedPlay.text = "▶"
+            expandedPlay.text = "Play"
             vizViewBig.playing = false
             return
         }
@@ -853,9 +860,9 @@ class MainActivity : Activity() {
         nowAlbum.text = item.mediaMetadata.albumTitle?.toString() ?: track?.album ?: ""
         artworkView.background = artworkGradient(track)
         val letter = (track?.title ?: nowTitle.text.toString()).trim().firstOrNull()
-        artworkView.text = letter?.uppercaseChar()?.toString() ?: "☾"
+        artworkView.text = letter?.uppercaseChar()?.toString() ?: "N"
         val isFav = track != null && favorites.contains(track.id)
-        favBtn.text = if (isFav) "★" else "☆"
+        favBtn.text = if (isFav) "Saved" else "Save"
         favBtn.setTextColor(if (isFav) palette.accent else palette.muted)
         vizView.playing = c.isPlaying
         playerCard.elevation = dp(if (c.isPlaying) 10 else 5).toFloat()
@@ -864,9 +871,9 @@ class MainActivity : Activity() {
         expandedAlbum.text = nowAlbum.text
         expandedArtwork.background = artworkGradient(track)
         expandedArtwork.text = artworkView.text
-        expandedFav.text = if (isFav) "★" else "☆"
+        expandedFav.text = if (isFav) "Saved" else "Save"
         expandedFav.setTextColor(if (isFav) palette.accent else palette.muted)
-        expandedPlay.text = if (c.isPlaying) "❚❚" else "▶"
+        expandedPlay.text = if (c.isPlaying) "Pause" else "Play"
         vizViewBig.playing = c.isPlaying
     }
 
@@ -874,7 +881,7 @@ class MainActivity : Activity() {
         val c = controller
         shuffleBtn.alpha = if (c?.shuffleModeEnabled == true) 1.0f else 0.55f
         repeatBtn.alpha = if (c != null && c.repeatMode != Player.REPEAT_MODE_OFF) 1.0f else 0.55f
-        repeatBtn.text = if (c?.repeatMode == Player.REPEAT_MODE_ONE) "🔂" else "🔁"
+        repeatBtn.text = if (c?.repeatMode == Player.REPEAT_MODE_ONE) "Repeat one" else "Repeat"
     }
 
     private fun updateSeek() {
@@ -1011,9 +1018,9 @@ class TrackAdapter(
             artist.setTextColor(palette.muted)
             duration.text = MainActivity.formatTime(track.durationMs)
             duration.setTextColor(palette.muted)
-            indicator.text = if (isCurrent) "▶" else (position + 1).toString()
+            indicator.text = if (isCurrent) "Now" else (position + 1).toString()
             indicator.setTextColor(if (isCurrent) palette.accent else palette.muted)
-            star.text = if (isFav) "★" else "☆"
+            star.text = if (isFav) "Saved" else "Save"
             star.setTextColor(if (isFav) palette.accent else palette.muted)
             star.setOnClickListener { onFavToggle(track) }
             itemView.setOnClickListener { onClick(track) }

@@ -35,7 +35,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="☾ IslamicLib Player"
+                    android:text="NasheedLibrary"
                     android:textColor="#ffffff"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -44,7 +44,7 @@
                     android:id="@+id/settingsBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="🎨"
+                    android:text="Settings"
                     android:textAllCaps="false" />
 
                 <Button
@@ -77,7 +77,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="↻ Rescan"
+                    android:text="Rescan"
                     android:textAllCaps="false" />
             </LinearLayout>
         </LinearLayout>
@@ -179,7 +179,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="☆ Favs"
+                android:text="Favorites"
                 android:textAllCaps="false"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -214,7 +214,7 @@
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:gravity="center"
-                    android:text="☾"
+                    android:text="N"
                     android:textColor="#ffffff"
                     android:textSize="26sp"
                     android:textStyle="bold" />
@@ -260,7 +260,7 @@
                     android:id="@+id/favBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="☆"
+                    android:text="Favorite"
                     android:textSize="18sp" />
             </LinearLayout>
 
@@ -320,21 +320,21 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:alpha="0.55"
-                    android:text="🔀" />
+                    android:text="Shuffle" />
 
                 <Button
                     android:id="@+id/prevBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="⏮" />
+                    android:text="Previous" />
 
                 <Button
                     android:id="@+id/playBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="▶"
+                    android:text="Play"
                     android:textSize="22sp" />
 
                 <Button
@@ -342,7 +342,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="⏭" />
+                    android:text="Next" />
 
                 <Button
                     android:id="@+id/repeatBtn"
@@ -350,7 +350,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:alpha="0.55"
-                    android:text="🔁" />
+                    android:text="Repeat" />
             </LinearLayout>
 
             <LinearLayout
@@ -364,7 +364,7 @@
                     android:id="@+id/vizCycleBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📊 Spectrum"
+                    android:text="Spectrum"
                     android:textAllCaps="false"
                     android:textSize="12sp" />
 
@@ -373,7 +373,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="☰ Queue"
+                    android:text="Queue"
                     android:textAllCaps="false"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -421,7 +421,7 @@
                     android:id="@+id/expandedQueueBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="☰ Queue"
+                    android:text="Queue"
                     android:textAllCaps="false" />
             </LinearLayout>
 
@@ -432,7 +432,7 @@
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="14dp"
                 android:gravity="center"
-                android:text="☾"
+                android:text="N"
                 android:textColor="#ffffff"
                 android:textSize="64sp"
                 android:textStyle="bold" />
@@ -520,7 +520,7 @@
                     android:id="@+id/expandedFav"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="☆"
+                    android:text="Favorite"
                     android:textSize="18sp" />
 
                 <Button
@@ -528,14 +528,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="⏮" />
+                    android:text="Previous" />
 
                 <Button
                     android:id="@+id/expandedPlay"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="▶"
+                    android:text="Play"
                     android:textSize="26sp" />
 
                 <Button
@@ -543,14 +543,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="⏭" />
+                    android:text="Next" />
 
                 <Button
                     android:id="@+id/expandedVizCycle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="📊 Spectrum"
+                    android:text="Spectrum"
                     android:textAllCaps="false"
                     android:textSize="12sp" />
             </LinearLayout>
