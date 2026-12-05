@@ -56,6 +56,14 @@ time, see below). Nothing about playback is re-implemented natively:
   notification controls — and the website lives in an in-app
   **Online Library** window. Like the desktop player, the library needs
   no connection; only the Online Library window does.
+- **Pro player features:** desktop has a 3-pane layout (navigation,
+  Home shelves/library, Queue·Lyrics·EQ·Playback panel), custom
+  playlists with track context menus, synced lyrics (embedded tags or
+  `.lrc` sidecars), a 5-band equalizer, crossfade/gapless/speed, a
+  waveform seekbar, play stats with Recently/Most played shelves,
+  drag-and-drop import, theatre mode and a mini-player. Android has an
+  expanded immersive player (tap the artwork) with a large visualizer
+  and a queue bottom sheet, on top of the same themes/visualizers.
 - **Appearance & visualizer (both players):** each app is fully
   customizable from its in-app settings — five themes (Midnight, Emerald,
   Desert, Rose Dusk, Arctic), accent colours, a reactive glow whose

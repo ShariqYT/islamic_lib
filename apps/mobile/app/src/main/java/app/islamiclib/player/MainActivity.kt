@@ -130,6 +130,22 @@ class MainActivity : Activity() {
     private lateinit var favBtn: Button
     private lateinit var vizView: VisualizerView
     private lateinit var vizCycleBtn: Button
+    private lateinit var expandedPlayer: FrameLayout
+    private lateinit var expandedArtwork: TextView
+    private lateinit var expandedTitle: TextView
+    private lateinit var expandedArtist: TextView
+    private lateinit var expandedAlbum: TextView
+    private lateinit var vizViewBig: VisualizerView
+    private lateinit var expandedSeek: SeekBar
+    private lateinit var expandedCur: TextView
+    private lateinit var expandedTotal: TextView
+    private lateinit var expandedPlay: Button
+    private lateinit var expandedFav: Button
+    private lateinit var expandedVizCycle: Button
+    private lateinit var queueSheet: FrameLayout
+    private lateinit var queuePanel: View
+    private lateinit var queueTitle: TextView
+    private lateinit var queueRows: LinearLayout
     private lateinit var playBtn: Button
     private lateinit var shuffleBtn: Button
     private lateinit var repeatBtn: Button
@@ -195,6 +211,22 @@ class MainActivity : Activity() {
         favBtn = findViewById(R.id.favBtn)
         vizView = findViewById(R.id.vizView)
         vizCycleBtn = findViewById(R.id.vizCycleBtn)
+        expandedPlayer = findViewById(R.id.expandedPlayer)
+        expandedArtwork = findViewById(R.id.expandedArtwork)
+        expandedTitle = findViewById(R.id.expandedTitle)
+        expandedArtist = findViewById(R.id.expandedArtist)
+        expandedAlbum = findViewById(R.id.expandedAlbum)
+        vizViewBig = findViewById(R.id.vizViewBig)
+        expandedSeek = findViewById(R.id.expandedSeek)
+        expandedCur = findViewById(R.id.expandedCur)
+        expandedTotal = findViewById(R.id.expandedTotal)
+        expandedPlay = findViewById(R.id.expandedPlay)
+        expandedFav = findViewById(R.id.expandedFav)
+        expandedVizCycle = findViewById(R.id.expandedVizCycle)
+        queueSheet = findViewById(R.id.queueSheet)
+        queuePanel = findViewById(R.id.queuePanel)
+        queueTitle = findViewById(R.id.queueTitle)
+        queueRows = findViewById(R.id.queueRows)
         playBtn = findViewById(R.id.playBtn)
         shuffleBtn = findViewById(R.id.shuffleBtn)
         repeatBtn = findViewById(R.id.repeatBtn)
@@ -233,22 +265,37 @@ class MainActivity : Activity() {
             }
             updateModeButtons()
         }
-        favBtn.setOnClickListener {
-            val current = currentTrack()
-            if (current == null) {
-                Toast.makeText(this, "Play a track first, then favorite it.", Toast.LENGTH_SHORT).show()
-            } else {
-                toggleFavorite(current.id)
+        favBtn.setOnClickListener { toggleCurrentFavorite() }
+        vizCycleBtn.setOnClickListener { cycleVizMode() }
+
+        // Expanded immersive player + queue sheet
+        artworkView.setOnClickListener { openExpanded() }
+        nowTitle.setOnClickListener { openExpanded() }
+        findViewById<Button>(R.id.queueBtn).setOnClickListener { openQueue() }
+        findViewById<Button>(R.id.expandedCloseBtn).setOnClickListener { closeExpanded() }
+        findViewById<Button>(R.id.expandedQueueBtn).setOnClickListener { openQueue() }
+        expandedPlay.setOnClickListener { togglePlay() }
+        findViewById<Button>(R.id.expandedPrev).setOnClickListener {
+            controller?.seekToPreviousMediaItem()
+        }
+        findViewById<Button>(R.id.expandedNext).setOnClickListener {
+            controller?.seekToNextMediaItem()
+        }
+        expandedFav.setOnClickListener { toggleCurrentFavorite() }
+        expandedVizCycle.setOnClickListener { cycleVizMode() }
+        findViewById<Button>(R.id.queueCloseBtn).setOnClickListener {
+            queueSheet.visibility = View.GONE
+        }
+        queueSheet.setOnClickListener { queueSheet.visibility = View.GONE }
+        expandedSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) expandedCur.text = formatTime(progress * 1000L)
             }
-        }
-        vizCycleBtn.setOnClickListener {
-            setVizMode((vizMode + 1) % VisualizerView.MODE_NAMES.size)
-            Toast.makeText(
-                this,
-                "Visualizer: ${VisualizerView.MODE_NAMES[vizMode]}",
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar?) {
+                controller?.seekTo(bar?.progress?.times(1000L) ?: 0L)
+            }
+        })
 
         findViewById<Button>(R.id.settingsBtn).setOnClickListener {
             settingsPanel.visibility =
@@ -349,6 +396,18 @@ class MainActivity : Activity() {
         vizView.accent2Color = palette.accent2
         vizView.mode = vizMode
         vizCycleBtn.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        vizViewBig.accentColor = palette.accent
+        vizViewBig.accent2Color = palette.accent2
+        vizViewBig.mode = vizMode
+        expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        expandedPlayer.setBackgroundColor(palette.bg)
+        queuePanel.setBackgroundColor(palette.surface)
+        queueTitle.setTextColor(palette.text)
+        expandedTitle.setTextColor(palette.text)
+        expandedArtist.setTextColor(palette.muted)
+        expandedAlbum.setTextColor(palette.muted)
+        expandedCur.setTextColor(palette.muted)
+        expandedTotal.setTextColor(palette.muted)
 
         headerLayout.setBackgroundColor(palette.header)
         brandText.setTextColor(palette.headerText)
@@ -392,6 +451,18 @@ class MainActivity : Activity() {
         tintButton(repeatBtn, false)
         tintButton(favBtn, false)
         tintButton(vizCycleBtn, false)
+        tintButton(expandedPlay, true)
+        tintButton(findViewById<Button>(R.id.expandedPrev), false)
+        tintButton(findViewById<Button>(R.id.expandedNext), false)
+        tintButton(expandedFav, false)
+        tintButton(expandedVizCycle, false)
+        tintButton(findViewById<Button>(R.id.queueBtn), false)
+        tintButton(findViewById<Button>(R.id.expandedQueueBtn), false)
+        tintButton(findViewById<Button>(R.id.expandedCloseBtn), false)
+        tintButton(findViewById<Button>(R.id.queueCloseBtn), false)
+        expandedSeek.progressTintList = ColorStateList.valueOf(palette.accent)
+        expandedSeek.thumbTintList = ColorStateList.valueOf(palette.accent)
+        expandedSeek.progressBackgroundTintList = ColorStateList.valueOf(palette.surface2)
         tintButton(glowBtn, false)
         tintButton(particlesBtn, false)
 
@@ -453,7 +524,9 @@ class MainActivity : Activity() {
     private fun setVizMode(mode: Int) {
         vizMode = mode.coerceIn(0, VisualizerView.MODE_NAMES.size - 1)
         vizView.mode = vizMode
+        vizViewBig.mode = vizMode
         vizCycleBtn.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
+        expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
         prefs.edit().putInt("viz", vizMode).apply()
         buildVizChips()
     }
@@ -467,6 +540,75 @@ class MainActivity : Activity() {
     private fun updateFavFilterBtn() {
         favFilterBtn.text = if (favOnly) "★ Favs" else "☆ Favs"
         tintButton(favFilterBtn, favOnly)
+    }
+
+    private fun toggleCurrentFavorite() {
+        val current = currentTrack()
+        if (current == null) {
+            Toast.makeText(this, "Play a track first, then favorite it.", Toast.LENGTH_SHORT).show()
+        } else {
+            toggleFavorite(current.id)
+        }
+    }
+
+    private fun cycleVizMode() {
+        setVizMode((vizMode + 1) % VisualizerView.MODE_NAMES.size)
+        Toast.makeText(
+            this,
+            "Visualizer: ${VisualizerView.MODE_NAMES[vizMode]}",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun openExpanded() {
+        expandedPlayer.visibility = View.VISIBLE
+        updateNowPlaying()
+        updateSeek()
+    }
+
+    private fun closeExpanded() {
+        expandedPlayer.visibility = View.GONE
+    }
+
+    private fun openQueue() {
+        val c = controller
+        queueRows.removeAllViews()
+        if (c == null || c.mediaItemCount == 0) {
+            val empty = TextView(this)
+            empty.text = "Nothing queued yet — play a track first."
+            empty.setTextColor(palette.muted)
+            empty.setPadding(0, dp(12), 0, dp(12))
+            queueRows.addView(empty)
+        } else {
+            val currentIndex = c.currentMediaItemIndex
+            for (i in 0 until c.mediaItemCount) {
+                val item = c.getMediaItemAt(i)
+                val title = item.mediaMetadata.title?.toString()
+                    ?: tracks.getOrNull(i)?.title ?: "Track ${i + 1}"
+                val artist = item.mediaMetadata.artist?.toString() ?: ""
+                val row = TextView(this)
+                row.text = if (i == currentIndex) "▶ $title — $artist" else "$title — $artist"
+                row.textSize = 15f
+                row.setTextColor(if (i == currentIndex) palette.accent else palette.text)
+                if (i == currentIndex) row.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                row.setPadding(dp(6), dp(10), dp(6), dp(10))
+                row.setOnClickListener {
+                    c.seekTo(i, 0L)
+                    c.play()
+                    queueSheet.visibility = View.GONE
+                }
+                queueRows.addView(row)
+            }
+        }
+        queueSheet.visibility = View.VISIBLE
+    }
+
+    override fun onBackPressed() {
+        when {
+            queueSheet.visibility == View.VISIBLE -> queueSheet.visibility = View.GONE
+            expandedPlayer.visibility == View.VISIBLE -> closeExpanded()
+            else -> super.onBackPressed()
+        }
     }
 
     private fun toggleFavorite(trackId: Long) {
@@ -589,7 +731,9 @@ class MainActivity : Activity() {
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     playBtn.text = if (isPlaying) "❚❚" else "▶"
+                    expandedPlay.text = if (isPlaying) "❚❚" else "▶"
                     vizView.playing = isPlaying
+                    vizViewBig.playing = isPlaying
                     highlightCurrent()
                 }
 
@@ -686,6 +830,15 @@ class MainActivity : Activity() {
             favBtn.text = "☆"
             favBtn.setTextColor(palette.muted)
             vizView.playing = false
+            expandedTitle.text = "Nothing playing"
+            expandedArtist.text = nowArtist.text
+            expandedAlbum.text = ""
+            expandedArtwork.background = artworkGradient(null)
+            expandedArtwork.text = "☾"
+            expandedFav.text = "☆"
+            expandedFav.setTextColor(palette.muted)
+            expandedPlay.text = "▶"
+            vizViewBig.playing = false
             return
         }
         nowTitle.text = item.mediaMetadata.title?.toString() ?: track?.title ?: "Unknown title"
@@ -698,6 +851,15 @@ class MainActivity : Activity() {
         favBtn.text = if (isFav) "★" else "☆"
         favBtn.setTextColor(if (isFav) palette.accent else palette.muted)
         vizView.playing = c.isPlaying
+        expandedTitle.text = nowTitle.text
+        expandedArtist.text = nowArtist.text
+        expandedAlbum.text = nowAlbum.text
+        expandedArtwork.background = artworkGradient(track)
+        expandedArtwork.text = artworkView.text
+        expandedFav.text = if (isFav) "★" else "☆"
+        expandedFav.setTextColor(if (isFav) palette.accent else palette.muted)
+        expandedPlay.text = if (c.isPlaying) "❚❚" else "▶"
+        vizViewBig.playing = c.isPlaying
     }
 
     private fun updateModeButtons() {
@@ -717,6 +879,13 @@ class MainActivity : Activity() {
         }
         curTimeText.text = formatTime(c.currentPosition)
         vizView.playing = c.isPlaying
+        if (duration > 0) {
+            expandedSeek.max = (duration / 1000).toInt()
+            expandedSeek.progress = (c.currentPosition / 1000).toInt()
+            expandedTotal.text = formatTime(duration)
+        }
+        expandedCur.text = formatTime(c.currentPosition)
+        vizViewBig.playing = c.isPlaying
     }
 
     override fun onDestroy() {
