@@ -24,7 +24,6 @@
 //! launch with the same variable).
 
 use std::borrow::Cow;
-use std::error::Error;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -120,10 +119,11 @@ fn track_from_path(path: &Path) -> Track {
     let mut duration_secs = 0.0;
 
     if let Ok(file) = File::open(path) {
-        if let Ok(tagged) = lofty::Probe::new(file).read() {
+        if let Ok(tagged) = lofty::file::Probe::new(file).read() {
             duration_secs = tagged.properties().duration().as_secs_f64();
             if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
-                use lofty::{Accessor, AudioFile, TaggedFileExt};
+                use lofty::file::{AudioFile, TaggedFileExt};
+                use lofty::tag::Accessor;
                 if let Some(value) = tag.title() {
                     title = value.to_string();
                 }
@@ -276,9 +276,25 @@ fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
 }
 
 fn media_protocol(
-    _app: &AppHandle,
     request: tauri::http::Request<Vec<u8>>,
-) -> Result<tauri::http::Response<Cow<'static, [u8]>>, Box<dyn Error + Send + Sync>> {
+) -> tauri::http::Response<Cow<'static, [u8]>> {
+    match media_protocol_inner(request) {
+        Ok(response) => response,
+        Err((status, message)) => tauri::http::Response::builder()
+            .status(status)
+            .body(Cow::Owned(message.into_bytes()))
+            .unwrap_or_else(|_| {
+                tauri::http::Response::builder()
+                    .status(500)
+                    .body(Cow::Owned(Vec::new()))
+                    .expect("500 response must build")
+            }),
+    }
+}
+
+fn media_protocol_inner(
+    request: tauri::http::Request<Vec<u8>>,
+) -> Result<tauri::http::Response<Cow<'static, [u8]>>, (u16, String)> {
     let uri = request.uri().to_string();
     let query = uri.split_once('?').map(|(_, q)| q).unwrap_or("");
     let mut path_value: Option<String> = None;
@@ -288,8 +304,7 @@ fn media_protocol(
             break;
         }
     }
-    let path_str =
-        path_value.ok_or_else(|| -> Box<dyn Error + Send + Sync> { "missing path parameter".into() })?;
+    let path_str = path_value.ok_or_else(|| (400u16, "missing path parameter".to_string()))?;
     let path = PathBuf::from(&path_str);
 
     let ext = path
@@ -298,11 +313,14 @@ fn media_protocol(
         .unwrap_or("")
         .to_lowercase();
     if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
-        return Err("unsupported media type".into());
+        return Err((415, "unsupported media type".to_string()));
     }
 
-    let mut file = File::open(&path)?;
-    let total = file.metadata()?.len();
+    let mut file = File::open(&path).map_err(|err| (404u16, err.to_string()))?;
+    let total = file
+        .metadata()
+        .map_err(|err| (500u16, err.to_string()))?
+        .len();
     let range_header = request
         .headers()
         .get("range")
@@ -313,9 +331,11 @@ fn media_protocol(
 
     let mut buf = Vec::new();
     if total > 0 {
-        file.seek(SeekFrom::Start(start))?;
+        file.seek(SeekFrom::Start(start))
+            .map_err(|err| (500u16, err.to_string()))?;
         buf = vec![0u8; (end + 1 - start) as usize];
-        file.read_exact(&mut buf)?;
+        file.read_exact(&mut buf)
+            .map_err(|err| (500u16, err.to_string()))?;
     }
 
     let mut builder = tauri::http::Response::builder()
@@ -326,7 +346,9 @@ fn media_protocol(
     if status == 206 {
         builder = builder.header("Content-Range", format!("bytes {start}-{end}/{total}"));
     }
-    Ok(builder.body(Cow::Owned(buf))?)
+    builder
+        .body(Cow::Owned(buf))
+        .map_err(|err| (500u16, err.to_string()))
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +364,7 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
-        .register_uri_scheme_protocol("localmedia", media_protocol)
+        .register_uri_scheme_protocol("localmedia", |_ctx, request| media_protocol(request))
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             pick_folder,
