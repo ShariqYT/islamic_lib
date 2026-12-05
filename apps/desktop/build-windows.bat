@@ -26,24 +26,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if "%ISLAMICLIB_WEB_URL%"=="" (
-  echo ERROR: Set ISLAMICLIB_WEB_URL to your live IslamicLib HTTPS URL before building.
-  echo Example: set ISLAMICLIB_WEB_URL=https://your-domain
-  pause
-  exit /b 1
-)
-if /I not "%ISLAMICLIB_WEB_URL:~0,8%"=="https://" (
-  echo ERROR: ISLAMICLIB_WEB_URL must start with https://
-  pause
-  exit /b 1
-)
-if /I "%ISLAMICLIB_WEB_URL%"=="https://islamiclib.example" (
-  echo ERROR: Replace the example URL with your real deployed website URL.
-  pause
-  exit /b 1
-)
-echo Website baked into the app: %ISLAMICLIB_WEB_URL%
-echo.
+
 
 echo Installing dependencies (first run downloads the Tauri CLI)...
 call npm install

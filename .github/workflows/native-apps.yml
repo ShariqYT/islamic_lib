@@ -9,8 +9,6 @@
 # (v*), where the installers are also attached to a GitHub Release.
 #
 # Configuration (Settings → Secrets and variables → Actions):
-#   Variable  ISLAMICLIB_WEB_URL   production origin, e.g. https://islamiclib.example
-#                                  (falls back to https://islamiclib.example placeholder)
 #   Secrets   ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD /
 #             ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
 #                                  optional release signing key for the Android
@@ -33,9 +31,6 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
-env:
-  ISLAMICLIB_WEB_URL: ${{ vars.ISLAMICLIB_WEB_URL || 'https://islamiclib.example' }}
 
 jobs:
   android:
@@ -76,13 +71,6 @@ jobs:
             echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
             echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-
-      - name: Derive the deep-link host from the site URL
-        run: |
-          WEB_HOST="${ISLAMICLIB_WEB_URL#*://}"
-          WEB_HOST="${WEB_HOST%%/*}"
-          WEB_HOST="${WEB_HOST%%:*}"
-          echo "ISLAMICLIB_WEB_HOST=$WEB_HOST" >> "$GITHUB_ENV"
 
       - name: Build debug APK (always installable)
         working-directory: apps/mobile

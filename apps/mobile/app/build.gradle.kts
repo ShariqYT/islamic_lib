@@ -3,17 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Release signing + versioning are environment-driven so no credentials are
-// ever committed (same variables as before):
+// Release signing + versioning are environment-driven; no credentials are
+// committed. This app is offline-only and has no website URL configuration.
 //   ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD /
 //   ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD
 //   ISLAMICLIB_VERSION_CODE / ISLAMICLIB_VERSION_NAME
-//   ISLAMICLIB_WEB_URL   production origin baked into the Online Library
-//   ISLAMICLIB_WEB_HOST  production host for https deep links
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-val siteUrl = System.getenv("ISLAMICLIB_WEB_URL") ?: "https://islamiclib.example"
-val siteHost = System.getenv("ISLAMICLIB_WEB_HOST")
-    ?: siteUrl.removePrefix("https://").removePrefix("http://").substringBefore("/").substringBefore(":")
 
 android {
     namespace = "app.islamiclib.player"
@@ -25,8 +20,6 @@ android {
         targetSdk = 35
         versionCode = System.getenv("ISLAMICLIB_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("ISLAMICLIB_VERSION_NAME") ?: "0.1.0"
-        manifestPlaceholders["appHost"] = siteHost
-        buildConfigField("String", "SITE_URL", "\"$siteUrl\"")
     }
 
     signingConfigs {

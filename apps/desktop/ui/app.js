@@ -2,7 +2,7 @@
 
 /* IslamicLib Player — offline-first local nasheed player.
    The Rust shell provides: scan_folder, pick_folder, default_music_folder,
-   open_online, reveal_file, and a token-protected loopback HTTP media stream
+   reveal_file, and a token-protected loopback HTTP media stream
    (with range + CORS support for the Web Audio analyser/EQ).
    Library, playlists, queue, stats and appearance persist in localStorage.
    Layout: sidebar nav | Home shelves / library | Queue·Lyrics·EQ·Playback
@@ -79,7 +79,6 @@ const els = {
   sortSelect: document.getElementById("sortSelect"),
   addFolderBtn: document.getElementById("addFolderBtn"),
   rescanBtn: document.getElementById("rescanBtn"),
-  onlineBtn: document.getElementById("onlineBtn"),
   emptyAddBtn: document.getElementById("emptyAddBtn"),
   emptyMusicBtn: document.getElementById("emptyMusicBtn"),
   theatreBtn: document.getElementById("theatreBtn"),
@@ -292,7 +291,6 @@ async function invoke(cmd, args) {
     if (cmd === "scan_folder") return seedDemoTracks();
     if (cmd === "pick_folder") return null;
     if (cmd === "default_music_folder") return "Demo Library";
-    if (cmd === "open_online") throw new Error("Online Library is unavailable in browser preview mode.");
     if (cmd === "reveal_file") return true;
     if (cmd === "media_server_base") return "";
     return null;
@@ -2093,14 +2091,6 @@ function wireEvents() {
   els.emptyAddBtn.addEventListener("click", addFolder);
   els.emptyMusicBtn.addEventListener("click", useMusicFolder);
   els.rescanBtn.addEventListener("click", rescanAll);
-  els.onlineBtn.addEventListener("click", async () => {
-    try {
-      await invoke("open_online");
-    } catch (error) {
-      showToast(`Could not open the Online Library: ${error}`, true);
-    }
-  });
-
   els.folderList.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-remove-index]");
     if (!btn) return;

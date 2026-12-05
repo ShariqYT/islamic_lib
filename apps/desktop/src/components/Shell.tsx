@@ -73,7 +73,7 @@ export function Shell({
           </div>
           {!collapsed && (
             <div className="brand-word">
-              <b>NasheedLibrary</b>
+              <b>IslamicLib Player</b>
               <small>THE LISTENING ROOM</small>
             </div>
           )}

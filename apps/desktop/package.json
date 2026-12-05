@@ -2,7 +2,7 @@
   "name": "islamiclib-desktop",
   "version": "0.2.0",
   "private": true,
-  "description": "NasheedLibrary desktop listening room, built with React and Tauri 2.",
+  "description": "Offline local nasheed player for Windows, built with React and Tauri 2.",
   "type": "module",
   "scripts": {
     "tauri": "tauri",

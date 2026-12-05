@@ -3,7 +3,6 @@ package app.islamiclib.player
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -106,9 +105,10 @@ private val THEMES = listOf(
  * The track list comes from the device media library (MediaStore via
  * [TrackLoader]); playback runs in [PlayerService] (ExoPlayer +
  * MediaSessionService) so it continues in the background with lock-screen
- * and notification controls. The website lives in [OnlineActivity].
+ * and notification controls. The app is fully offline and reads only local device media.
  * Appearance (five curated themes and three visualizer modes) is
- * customizable and persisted in SharedPreferences.
+ * customizable and persisted in SharedPreferences. The app has no online
+ * catalog, account, or website mode; it only indexes and plays device audio.
  */
 class MainActivity : Activity() {
     private lateinit var adapter: TrackAdapter
@@ -246,21 +246,6 @@ class MainActivity : Activity() {
         list.adapter = adapter
 
         findViewById<Button>(R.id.refreshBtn).setOnClickListener { loadLibrary() }
-        findViewById<Button>(R.id.onlineBtn).text = if (NativeAuthClient.hasSession(this)) "Sign out" else "Connect IslamicLib"
-        findViewById<Button>(R.id.onlineBtn).setOnClickListener {
-            if (NativeAuthClient.hasSession(this)) {
-                NativeAuthClient.logout(this) { message ->
-                    findViewById<Button>(R.id.onlineBtn).text = "Connect IslamicLib"
-                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-                }
-            } else {
-                try {
-                    NativeAuthClient.beginLogin(this)
-                } catch (error: Exception) {
-                    Toast.makeText(this, error.message ?: "Could not start sign-in", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
         findViewById<Button>(R.id.prevBtn).setOnClickListener {
             controller?.seekToPreviousMediaItem()
         }
@@ -355,32 +340,6 @@ class MainActivity : Activity() {
             requestPermissions(requiredPermissions(), PERMISSION_REQUEST)
             summaryText.text = "Allow music permission to see the nasheeds on this device."
         }
-        handleDeepLink(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleDeepLink(intent)
-    }
-
-    private fun handleDeepLink(source: Intent?) {
-        val uri = source?.data ?: return
-        if (source.action != Intent.ACTION_VIEW) return
-        if (uri.scheme == "islamiclib-player") {
-            NativeAuthClient.handleCallback(this, uri) { success, message ->
-                Toast.makeText(this, message, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-                findViewById<Button>(R.id.onlineBtn).text = if (success) "Sign out" else "Connect IslamicLib"
-            }
-        } else if (uri.scheme == "https") {
-            openOnline(uri.toString())
-        }
-    }
-
-    private fun openOnline(url: String?) {
-        val intent = Intent(this, OnlineActivity::class.java)
-        if (url != null) intent.putExtra("url", url)
-        startActivity(intent)
     }
 
     // -- Appearance ----------------------------------------------------------
@@ -486,7 +445,6 @@ class MainActivity : Activity() {
         seekBar.progressBackgroundTintList = ColorStateList.valueOf(palette.surface2)
 
         tintButton(playBtn, true)
-        tintButton(findViewById<Button>(R.id.onlineBtn), true)
         tintButton(findViewById<Button>(R.id.refreshBtn), false)
         tintButton(findViewById<Button>(R.id.settingsBtn), false)
         tintButton(findViewById<Button>(R.id.prevBtn), false)

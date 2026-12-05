@@ -223,7 +223,6 @@ input, select { font: inherit; }
 }
 .theme-dot.is-selected { border: 2px solid var(--text); }
 
-.side-online { margin-top: auto; justify-content: center; width: 100%; }
 
 /* ---------- Main column ---------- */
 

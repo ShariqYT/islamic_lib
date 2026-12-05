@@ -4,27 +4,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { AuthRateLimitModel } from "@/models/auth-rate-limit";
 
 export async function consumeAuthAttempt(input: {
-  purpose:
-    | "translation"
-    | "login"
-    | "register"
-    | "verification"
-    | "verification-code"
-    | "verification-resend"
-    | "password-reset"
-    | "account-security"
-    | "email-change"
-    | "account-deletion"
-    | "native-auth"
-    | "catalog-deletion"
-    | "submission"
-    | "submission-cancel"
-    | "copyright-report"
-    | "copyright-evidence"
-    | "user-management"
-    | "player-sync"
-    | "feedback"
-    | "profile-avatar";
+  purpose: "translation" | "login" | "register" | "verification" | "verification-code" | "verification-resend" | "password-reset" | "account-security" | "email-change" | "account-deletion" | "catalog-deletion" | "submission" | "submission-cancel" | "copyright-report" | "copyright-evidence" | "user-management" | "player-sync" | "feedback" | "profile-avatar";
   email: string;
   request: Request;
   limit: number;
@@ -32,8 +12,7 @@ export async function consumeAuthAttempt(input: {
 }): Promise<boolean> {
   await connectToDatabase();
 
-  const trustedAddress =
-    input.request.headers.get("x-vercel-forwarded-for") ?? "unknown";
+  const trustedAddress = input.request.headers.get("x-vercel-forwarded-for") ?? "unknown";
   const key = createHash("sha256")
     .update(`${input.purpose}:${input.email.toLowerCase()}:${trustedAddress}`)
     .digest("hex");
@@ -54,7 +33,11 @@ export async function consumeAuthAttempt(input: {
             ],
           },
           expiresAt: {
-            $cond: [{ $gt: ["$expiresAt", now] }, "$expiresAt", expiresAt],
+            $cond: [
+              { $gt: ["$expiresAt", now] },
+              "$expiresAt",
+              expiresAt,
+            ],
           },
         },
       },

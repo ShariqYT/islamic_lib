@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NasheedLibrary — Listening Room",
+        "title": "IslamicLib Offline Player",
         "width": 1420,
         "height": 920,
         "minWidth": 920,
@@ -30,8 +30,8 @@
     "targets": ["nsis", "msi"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "category": "Music",
-    "shortDescription": "IslamicLib Player — offline nasheed media player with online library",
-    "longDescription": "IslamicLib Player for Windows: a proper offline nasheed media player. It scans your music folders into a local library and plays nasheeds without a connection, with shuffle, repeat, sleep timer and media-key support. An Online Library window streams the full IslamicLib site when connected.",
+    "shortDescription": "IslamicLib offline nasheed player",
+    "longDescription": "IslamicLib Player for Windows is an offline nasheed player. It scans music folders into a local library and plays audio stored on this device, with queue, shuffle, repeat, search and playback controls. The player has no online catalog or website mode.",
     "publisher": "IslamicLib",
     "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
     "windows": { "nsis": { "installMode": "currentUser" }, "wix": { "language": "en-US" } }

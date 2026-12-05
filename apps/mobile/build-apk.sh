@@ -15,21 +15,6 @@ if [ ! -d "$ANDROID_HOME/platforms/android-35" ]; then
   exit 1
 fi
 
-if [ -z "${ISLAMICLIB_WEB_URL:-}" ]; then
-  echo "ERROR: Set ISLAMICLIB_WEB_URL to your live IslamicLib HTTPS URL before building."
-  echo "Example: export ISLAMICLIB_WEB_URL=https://your-domain"
-  exit 1
-fi
-case "$ISLAMICLIB_WEB_URL" in
-  https://*) ;;
-  *) echo "ERROR: ISLAMICLIB_WEB_URL must start with https://"; exit 1 ;;
-esac
-if [ "$ISLAMICLIB_WEB_URL" = "https://islamiclib.example" ]; then
-  echo "ERROR: Replace the example URL with your real deployed website URL."
-  exit 1
-fi
-echo "IslamicLib website baked into the app: $ISLAMICLIB_WEB_URL"
-
 ./gradlew assembleDebug
 cp app/build/outputs/apk/debug/app-debug.apk ./IslamicLib-debug.apk
 echo "DONE! APK ready: $(pwd)/IslamicLib-debug.apk"
