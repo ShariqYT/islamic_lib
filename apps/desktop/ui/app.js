@@ -2,8 +2,8 @@
 
 /* IslamicLib Player — offline-first local nasheed player.
    The Rust shell provides: scan_folder, pick_folder, default_music_folder,
-   open_online, reveal_file commands and the localmedia:// streaming
-   protocol (with CORS headers so the Web Audio analyser/EQ can read it).
+   open_online, reveal_file, and a token-protected loopback HTTP media stream
+   (with range + CORS support for the Web Audio analyser/EQ).
    Library, playlists, queue, stats and appearance persist in localStorage.
    Layout: sidebar nav | Home shelves / library | Queue·Lyrics·EQ·Playback
    panel, plus an immersive theatre mode and a mini-player mode. */
@@ -197,6 +197,13 @@ const state = {
 };
 
 let toastTimer = 0;
+let lastPlaybackFailureAt = 0;
+function reportPlaybackFailure(message) {
+  const now = Date.now();
+  if (now - lastPlaybackFailureAt < 1200) return;
+  lastPlaybackFailureAt = now;
+  showToast(message, true);
+}
 function showToast(message, isError) {
   els.toast.textContent = message;
   els.toast.classList.toggle("is-error", Boolean(isError));
@@ -216,6 +223,7 @@ function hasTauriBridge() {
    generated ambient audio so every feature can be tried. Never active
    inside the real desktop app. */
 const DEMO_MODE = !hasTauriBridge();
+let mediaServerBase = "";
 
 function makePadWavUrl(rootFreq) {
   const sr = 22050;
@@ -286,6 +294,7 @@ async function invoke(cmd, args) {
     if (cmd === "default_music_folder") return "Demo Library";
     if (cmd === "open_online") throw new Error("Online Library is unavailable in browser preview mode.");
     if (cmd === "reveal_file") return true;
+    if (cmd === "media_server_base") return "";
     return null;
   }
   const payload = args || {};
@@ -320,10 +329,8 @@ function hueFor(text) {
 
 function mediaUrl(track) {
   if (track.path.startsWith("demo://")) return track.demoUrl || "";
-  // Use the standard localhost authority for custom schemes. WebView2 maps
-  // this to http://localmedia.localhost/...; media elements are more reliable
-  // with a path-bearing URL than a host-only custom URI.
-  return `localmedia://localhost/stream?path=${encodeURIComponent(track.path)}`;
+  if (!mediaServerBase) return "";
+  return `${mediaServerBase}&path=${encodeURIComponent(track.path)}`;
 }
 
 function mediaErrorMessage(el) {
@@ -1018,7 +1025,7 @@ function startTrack(id, opts = {}) {
   els.audio.src = mediaUrl(track);
   els.audio.playbackRate = state.playback.speed;
   els.audio.play().catch(() => {
-    showToast(`Could not play “${track.title}”. ${mediaErrorMessage(els.audio)}`, true);
+    reportPlaybackFailure(`Could not play “${track.title}”. ${mediaErrorMessage(els.audio)}`);
   });
   updateNowPlaying();
   updateMediaSession();
@@ -1049,7 +1056,7 @@ function togglePlay() {
   }
   if (els.audio.paused) {
     ensureAudioGraph();
-    els.audio.play().catch(() => showToast(`Playback failed. ${mediaErrorMessage(els.audio)}`, true));
+    els.audio.play().catch(() => reportPlaybackFailure(`Playback failed. ${mediaErrorMessage(els.audio)}`));
   } else {
     els.audio.pause();
   }
@@ -1369,9 +1376,8 @@ function applyEqToGraph() {
   });
 }
 
-/* If the analysed stream turns out silent (should not happen with the
-   CORS headers on localmedia://), swap in a fresh plain <audio> element
-   so playback is never routed through a dead graph. */
+/* If the analysed stream turns out silent, swap in a fresh plain <audio>
+   element so playback is never routed through a dead graph. */
 function replaceAudioElementFallback() {
   if (graphBroken) return;
   graphBroken = true;
@@ -2075,14 +2081,9 @@ function wireAudioEvents(el) {
   });
   el.addEventListener("error", () => {
     if (!state.currentId) return;
-    if (!graphBroken && audioCtx && el === els.audio) {
-      replaceAudioElementFallback();
-      return;
-    }
     const track = currentTrack();
-    showToast(
+    reportPlaybackFailure(
       track ? `Could not play “${track.title}”. ${mediaErrorMessage(el)}` : `Playback error. ${mediaErrorMessage(el)}`,
-      true,
     );
   });
 }
@@ -2365,6 +2366,13 @@ function wireDragDrop() {
 
 async function init() {
   const saved = loadSaved();
+  if (!DEMO_MODE) {
+    try {
+      mediaServerBase = await invoke("media_server_base");
+    } catch (error) {
+      showToast(`Local audio service did not start: ${error}`, true);
+    }
+  }
   if (DEMO_MODE) {
     state.folders = ["Demo Library"];
     state.tracks = seedDemoTracks();

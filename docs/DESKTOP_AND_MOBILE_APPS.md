@@ -43,9 +43,9 @@ time, see below). Nothing about playback is re-implemented natively:
   player UI that opens instantly with no network: it scans your Music
   folder (and any folders you add) for audio files, reads each file's
   title/artist/album/duration tags (`lofty`), and streams them locally
-  through a `localmedia://` protocol with HTTP Range support so seeking
-  works. Play/pause, seek, volume, shuffle, repeat, sleep timer, search
-  and playlist are all native player controls, with Windows media-overlay
+  through a token-protected loopback HTTP media service with HTTP Range
+  support so seeking works. Play/pause, seek, volume, shuffle, repeat, sleep
+  timer, search and playlist are native player controls, with Windows media-overlay
   / media-key support via the Media Session API. The website is one click
   away in a separate **Online Library** window.
 - **Android native library:** the Android app is a proper offline media
@@ -88,8 +88,9 @@ The remote website gets **no native bridge**:
   applies to the local player window only. The online window is not listed,
   so website content cannot invoke Tauri commands (the player's own
   scan/pick/stream commands are registered in Rust and callable only by
-  the local player page; the `localmedia://` protocol only serves audio
-  file extensions). Off-site main-frame navigations in the online window
+  the local player page; its loopback media service requires a per-launch
+  token and serves supported audio extensions). Off-site main-frame
+  navigations in the online window
   (other than Google/GitHub sign-in) are handed to the system browser.
 
 ## Configuration: your production address
@@ -316,8 +317,8 @@ apps/
     ui/                    local player UI (index.html, app.js, styles.css)
     src-tauri/
       tauri.conf.json      window/bundle config (NSIS + MSI, icons)
-      src/lib.rs           folder scanning + tags, localmedia:// streaming,
-                           lazy online window, single-instance; closing player exits
+      src/lib.rs           folder scanning + tags, loopback audio server,
+                           lazy online window; closing player exits
       capabilities/        IPC permissions (player window only — none for the site)
       icons/               .ico/.icns/.png generated from public/brand/icon-512.png
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)

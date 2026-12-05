@@ -7,10 +7,11 @@
 //!   Music folder by default, plus folders added in the app), reads each
 //!   file's title/artist/album/duration tags, and keeps the library index
 //!   in the WebView profile's local storage.
-//! * Playback streams local files through the `localmedia://` protocol
-//!   registered below, with HTTP Range support so seeking works. The
-//!   player UI provides play/pause, seek, volume, shuffle, repeat, sleep
-//!   timer, search and a playlist — and the Media Session API in the page
+//! * Playback streams local files through a token-protected loopback HTTP
+//!   server with HTTP Range support, matching WebView2's native media pipeline
+//!   while keeping large reads bounded. The player UI provides play/pause,
+//!   seek, volume, shuffle, repeat, sleep timer, search and a playlist — and
+//!   the Media Session API in the page
 //!   surfaces controls in the Windows media overlay / hardware media keys.
 //! * "Online Library" opens a second window on demand, loading the deployed
 //!   IslamicLib website (streaming, sign-in, saved offline recordings from
@@ -24,10 +25,13 @@
 //! the `ISLAMICLIB_WEB_URL` environment variable (and can be overridden at
 //! launch with the same variable).
 
-use std::borrow::Cow;
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use url::Url;
@@ -299,14 +303,19 @@ fn open_online(app: AppHandle) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
-// localmedia:// streaming protocol (with Range support for seeking)
+// Loopback HTTP audio server
 // ---------------------------------------------------------------------------
+
+static MEDIA_SERVER_BASE: OnceLock<String> = OnceLock::new();
+const MAX_MEDIA_CHUNK: u64 = 8 * 1024 * 1024;
+const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
 
 fn mime_for(ext: &str) -> &'static str {
     match ext {
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
-        "ogg" | "oga" | "opus" => "audio/ogg",
+        "ogg" | "oga" => "audio/ogg",
+        "opus" => "audio/ogg; codecs=opus",
         "flac" => "audio/flac",
         "m4a" => "audio/mp4",
         "aac" => "audio/aac",
@@ -314,10 +323,6 @@ fn mime_for(ext: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
-
-/// Keep each ranged read bounded so a large local audio file does not need
-/// to be copied into a large temporary Vec for every WebView request.
-const MAX_MEDIA_CHUNK: u64 = 8 * 1024 * 1024;
 
 /// Parse one `Range: bytes=start-end` or suffix range. Open-ended and large
 /// requests are served in bounded chunks; the browser requests more as needed.
@@ -374,108 +379,191 @@ mod media_range_tests {
     }
 }
 
-fn media_protocol(
-    request: tauri::http::Request<Vec<u8>>,
-) -> tauri::http::Response<Cow<'static, [u8]>> {
-    match media_protocol_inner(request) {
-        Ok(response) => response,
-        Err((status, message)) => tauri::http::Response::builder()
-            .status(status)
-            .header("Access-Control-Allow-Origin", "*")
-            .body(Cow::Owned(message.into_bytes()))
-            .unwrap_or_else(|_| {
-                tauri::http::Response::builder()
-                    .status(500)
-                    .body(Cow::Owned(Vec::new()))
-                    .expect("500 response must build")
-            }),
+#[tauri::command]
+fn media_server_base() -> Result<String, String> {
+    MEDIA_SERVER_BASE
+        .get()
+        .cloned()
+        .ok_or_else(|| "Local audio server has not started".to_string())
+}
+
+fn start_media_server() -> Result<String, String> {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| error.to_string())?;
+    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+
+    // A per-launch, process-randomized token prevents unrelated local pages
+    // from using the loopback endpoint to read arbitrary audio files.
+    let random = RandomState::new();
+    let mut hasher = random.build_hasher();
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+        .hash(&mut hasher);
+    std::process::id().hash(&mut hasher);
+    port.hash(&mut hasher);
+    let token = format!("{:016x}", hasher.finish());
+    let base = format!("http://127.0.0.1:{port}/stream?token={token}");
+
+    std::thread::Builder::new()
+        .name("islamiclib-audio-http".to_string())
+        .spawn(move || {
+            for incoming in listener.incoming() {
+                if let Ok(stream) = incoming {
+                    let token = token.clone();
+                    let _ = std::thread::Builder::new()
+                        .name("islamiclib-audio-request".to_string())
+                        .spawn(move || serve_media_request(stream, &token));
+                }
+            }
+        })
+        .map_err(|error| error.to_string())?;
+
+    Ok(base)
+}
+
+fn serve_media_request(mut stream: TcpStream, token: &str) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+
+    let mut request = Vec::with_capacity(2048);
+    let mut chunk = [0u8; 2048];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => return,
+            Ok(read) => {
+                request.extend_from_slice(&chunk[..read]);
+                if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    break;
+                }
+                if request.len() > MAX_HTTP_HEADER_BYTES {
+                    write_plain_response(&mut stream, 431, "Request Header Fields Too Large", b"headers too large", "*");
+                    return;
+                }
+            }
+            Err(_) => return,
+        }
+    }
+
+    let request_text = String::from_utf8_lossy(&request);
+    let mut lines = request_text.lines();
+    let Some(request_line) = lines.next() else { return };
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("");
+    let target = parts.next().unwrap_or("");
+    let mut range_header = String::new();
+    let mut origin = "*".to_string();
+    for line in lines {
+        let Some((name, value)) = line.split_once(':') else { continue };
+        match name.trim().to_ascii_lowercase().as_str() {
+            "range" => range_header = value.trim().to_string(),
+            "origin" => origin = value.trim().to_string(),
+            _ => {}
+        }
+    }
+
+    let query = target.split_once('?').map(|(_, query)| query).unwrap_or("");
+    let mut requested_path = None;
+    let mut request_token = None;
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        match key.as_ref() {
+            "path" => requested_path = Some(value.into_owned()),
+            "token" => request_token = Some(value.into_owned()),
+            _ => {}
+        }
+    }
+    if request_token.as_deref() != Some(token) {
+        write_plain_response(&mut stream, 403, "Forbidden", b"forbidden", &origin);
+        return;
+    }
+
+    let cors_headers = format!(
+        "Access-Control-Allow-Origin: {origin}\r\n\
+         Access-Control-Allow-Methods: GET, HEAD, OPTIONS\r\n\
+         Access-Control-Allow-Headers: Range\r\n\
+         Access-Control-Allow-Private-Network: true\r\n\
+         Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges\r\n\
+         Vary: Origin\r\n"
+    );
+    if method == "OPTIONS" {
+        let response = format!(
+            "HTTP/1.1 204 No Content\r\n{cors_headers}Content-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        let _ = stream.write_all(response.as_bytes());
+        return;
+    }
+    if method != "GET" && method != "HEAD" {
+        write_plain_response(&mut stream, 405, "Method Not Allowed", b"method not allowed", &origin);
+        return;
+    }
+    let Some(path_value) = requested_path else {
+        write_plain_response(&mut stream, 400, "Bad Request", b"missing path", &origin);
+        return;
+    };
+    let path = PathBuf::from(path_value);
+    let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_lowercase();
+    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+        write_plain_response(&mut stream, 415, "Unsupported Media Type", b"unsupported media type", &origin);
+        return;
+    }
+    let mut file = match File::open(&path) {
+        Ok(file) => file,
+        Err(_) => {
+            write_plain_response(&mut stream, 404, "Not Found", b"audio file not found", &origin);
+            return;
+        }
+    };
+    let total = match file.metadata() {
+        Ok(metadata) => metadata.len(),
+        Err(_) => {
+            write_plain_response(&mut stream, 500, "Internal Server Error", b"metadata unavailable", &origin);
+            return;
+        }
+    };
+    let is_head = method == "HEAD";
+    let (status, start, end) = if is_head { (200, 0, 0) } else { parse_range(&range_header, total) };
+    let content_length = if status == 206 { end + 1 - start } else { total };
+    let mut body = if !is_head && status == 206 {
+        vec![0u8; content_length as usize]
+    } else {
+        Vec::new()
+    };
+    if !body.is_empty()
+        && (file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut body).is_err())
+    {
+        write_plain_response(&mut stream, 500, "Internal Server Error", b"audio read failed", &origin);
+        return;
+    }
+
+    let status_text = if status == 206 { "Partial Content" } else { "OK" };
+    let mut response = format!(
+        "HTTP/1.1 {status} {status_text}\r\n{cors_headers}Content-Type: {}\r\nAccept-Ranges: bytes\r\nContent-Length: {content_length}\r\nCache-Control: no-store\r\nConnection: close\r\n",
+        mime_for(&ext),
+    );
+    if status == 206 {
+        response.push_str(&format!("Content-Range: bytes {start}-{end}/{total}\r\n"));
+    }
+    response.push_str("\r\n");
+    if stream.write_all(response.as_bytes()).is_err() || is_head {
+        return;
+    }
+    if status == 206 {
+        let _ = stream.write_all(&body);
+    } else if file.seek(SeekFrom::Start(0)).is_ok() {
+        // Stream full responses through a tiny std::io::copy buffer rather
+        // than allocating a Vec the size of a large audio file.
+        let _ = std::io::copy(&mut file, &mut stream);
     }
 }
 
-fn media_protocol_inner(
-    request: tauri::http::Request<Vec<u8>>,
-) -> Result<tauri::http::Response<Cow<'static, [u8]>>, (u16, String)> {
-    // The player page analyses the stream with the Web Audio API, which
-    // requires CORS-clean responses; answer preflights and tag every
-    // media response so createMediaElementSource stays audible.
-    if request.method().as_str() == "OPTIONS" {
-        return tauri::http::Response::builder()
-            .status(204)
-            .header("Access-Control-Allow-Origin", "*")
-            .header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
-            .header("Access-Control-Allow-Headers", "Range")
-            .header("Access-Control-Max-Age", "86400")
-            .body(Cow::Owned(Vec::new()))
-            .map_err(|err| (500u16, err.to_string()));
+fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body: &[u8], origin: &str) {
+    let headers = format!(
+        "HTTP/1.1 {status} {reason}\r\nAccess-Control-Allow-Origin: {origin}\r\nAccess-Control-Allow-Private-Network: true\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len(),
+    );
+    if stream.write_all(headers.as_bytes()).is_ok() {
+        let _ = stream.write_all(body);
     }
-
-    let uri = request.uri().to_string();
-    let query = uri.split_once('?').map(|(_, q)| q).unwrap_or("");
-    let mut path_value: Option<String> = None;
-    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
-        if key == "path" {
-            path_value = Some(value.into_owned());
-            break;
-        }
-    }
-    let path_str = path_value.ok_or_else(|| (400u16, "missing path parameter".to_string()))?;
-    let path = PathBuf::from(&path_str);
-
-    let ext = path
-        .extension()
-        .and_then(|ext| ext.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
-        return Err((415, "unsupported media type".to_string()));
-    }
-
-    let mut file = File::open(&path).map_err(|err| (404u16, err.to_string()))?;
-    let total = file
-        .metadata()
-        .map_err(|err| (500u16, err.to_string()))?
-        .len();
-    if request.method().as_str() == "HEAD" {
-        return tauri::http::Response::builder()
-            .status(200)
-            .header("Content-Type", mime_for(&ext))
-            .header("Accept-Ranges", "bytes")
-            .header("Access-Control-Allow-Origin", "*")
-            .header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
-            .header("Content-Length", total.to_string())
-            .body(Cow::Owned(Vec::new()))
-            .map_err(|err| (500u16, err.to_string()));
-    }
-    let range_header = request
-        .headers()
-        .get("range")
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    let (status, start, end) = parse_range(&range_header, total);
-
-    let mut buf = Vec::new();
-    if total > 0 {
-        file.seek(SeekFrom::Start(start))
-            .map_err(|err| (500u16, err.to_string()))?;
-        buf = vec![0u8; (end + 1 - start) as usize];
-        file.read_exact(&mut buf)
-            .map_err(|err| (500u16, err.to_string()))?;
-    }
-
-    let mut builder = tauri::http::Response::builder()
-        .status(status)
-        .header("Content-Type", mime_for(&ext))
-        .header("Accept-Ranges", "bytes")
-        .header("Access-Control-Allow-Origin", "*")
-        .header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
-        .header("Content-Length", buf.len().to_string());
-    if status == 206 {
-        builder = builder.header("Content-Range", format!("bytes {start}-{end}/{total}"));
-    }
-    builder
-        .body(Cow::Owned(buf))
-        .map_err(|err| (500u16, err.to_string()))
 }
 
 // ---------------------------------------------------------------------------
@@ -483,6 +571,11 @@ fn media_protocol_inner(
 // ---------------------------------------------------------------------------
 
 pub fn run() {
+    let media_server_base = start_media_server().expect("could not start local audio server");
+    MEDIA_SERVER_BASE
+        .set(media_server_base)
+        .expect("local audio server may only start once");
+
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -491,13 +584,13 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
-        .register_uri_scheme_protocol("localmedia", |_ctx, request| media_protocol(request))
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             pick_folder,
             reveal_file,
             default_music_folder,
-            open_online
+            open_online,
+            media_server_base
         ])
         .on_window_event(|window, event| {
             // The on-demand online window may remain open while hidden. Exit
