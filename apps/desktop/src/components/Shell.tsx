@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  BarChart3,
   Disc3,
   Folder,
   Heart,
@@ -31,6 +32,7 @@ const nav: { id: PageId; label: string; icon: typeof Home }[] = [
   { id: "playlists", label: "Playlists", icon: ListMusic },
   { id: "favorites", label: "Favorites", icon: Heart },
   { id: "recent", label: "Recently played", icon: Clock3 },
+  { id: "stats", label: "Insights", icon: BarChart3 },
   { id: "folders", label: "Folders", icon: Folder },
 ];
 export function Shell({
@@ -50,15 +52,20 @@ export function Shell({
   const trackCount = usePlayer((s) => s.tracks.length);
   const playlists = usePlayer((s) => s.playlists);
   const navigate = useNavigate();
+  const toggle = usePlayer((s) => s.toggle),
+    next = usePlayer((s) => s.next),
+    previous = usePlayer((s) => s.previous);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         onSearch();
+        return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         toggleSidebar();
+        return;
       }
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -67,11 +74,32 @@ export function Shell({
       ) {
         e.preventDefault();
         toggleZenMode();
+        return;
+      }
+      // Playback shortcuts — ignore while typing in a field.
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.code === "Space") {
+        e.preventDefault();
+        toggle();
+      } else if (e.code === "ArrowRight" && e.shiftKey) {
+        e.preventDefault();
+        next();
+      } else if (e.code === "ArrowLeft" && e.shiftKey) {
+        e.preventDefault();
+        previous();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onSearch, toggleSidebar, toggleZenMode]);
+  }, [onSearch, toggleSidebar, toggleZenMode, toggle, next, previous]);
   const go = (id: PageId) => {
     setPage(id);
     navigate(`/${id}`);

@@ -30,6 +30,8 @@ import type {
 import { TrackCard, TrackShelf, TrackTable } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
 import { isNativeDesktop } from "../services/adapters";
+import { StatsPage } from "./StatsPage";
+import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
   PageId,
@@ -75,6 +77,11 @@ const pageInfo: Record<
     title: "Folders",
     sub: "Manage folders indexed by this desktop library.",
   },
+  stats: {
+    eyebrow: "YOUR LISTENING",
+    title: "Insights",
+    sub: "A quiet record of how you listen, kept on this device.",
+  },
   settings: {
     eyebrow: "MAKE IT YOURS",
     title: "Settings",
@@ -105,7 +112,16 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     setPage = usePlayer((s) => s.setPage),
     available = usePlayer((s) => s.tracks),
     loading = usePlayer((s) => s.libraryLoading),
-    error = usePlayer((s) => s.libraryError);
+    error = usePlayer((s) => s.libraryError),
+    positions = usePlayer((s) => s.positions),
+    restorePosition = usePlayer((s) => s.restorePosition);
+  const inProgress = available
+    .filter((t) => (positions[t.id] ?? 0) > 5 && (positions[t.id] ?? 0) < t.duration - 5)
+    .sort(
+      (a, b) =>
+        (positions[b.id] ?? 0) - (positions[a.id] ?? 0),
+    )
+    .slice(0, 3);
   if (!available.length)
     return (
       <>
@@ -226,6 +242,44 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           01 <i>/</i> {String(Math.max(available.length, 1)).padStart(2, "0")}
         </div>
       </section>
+      {inProgress.length > 0 && (
+        <section className="shelf continue-shelf">
+          <div className="section-heading">
+            <div>
+              <span className="overline">
+                <Play size={12} fill="currentColor" /> CONTINUE LISTENING
+              </span>
+              <h2>Pick up where you left off</h2>
+            </div>
+          </div>
+          <div className="continue-grid">
+            {inProgress.map((t) => {
+              const pos = positions[t.id] ?? 0;
+              const pct = Math.round((pos / Math.max(t.duration, 1)) * 100);
+              return (
+                <button
+                  className="continue-card"
+                  key={t.id}
+                  onClick={() => restorePosition(t.id)}
+                >
+                  <Artwork track={t} />
+                  <div className="continue-meta">
+                    <b>{t.title}</b>
+                    <small>{t.reciter}</small>
+                    <div className="continue-progress">
+                      <span style={{ width: `${pct}%` }} />
+                    </div>
+                    <em>{formatTime(pos)} of {formatTime(t.duration)}</em>
+                  </div>
+                  <span className="continue-resume">
+                    <Play size={13} fill="currentColor" /> Resume
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <TrackShelf
         title="Your collection"
         items={available.slice(0, 4)}
@@ -880,6 +934,24 @@ const themes: {
     mode: "light",
     swatches: ["#fbf0f3", "#f3dfe5", "#b85d78"],
   },
+  {
+    id: "indigo",
+    name: "Indigo",
+    mode: "dark",
+    swatches: ["#0d1020", "#1d2240", "#8ea2ff"],
+  },
+  {
+    id: "ember",
+    name: "Ember",
+    mode: "dark",
+    swatches: ["#1a1010", "#33201c", "#ff9a5a"],
+  },
+  {
+    id: "mint",
+    name: "Mint",
+    mode: "dark",
+    swatches: ["#0c1715", "#1d3530", "#6fe0c0"],
+  },
 ];
 const surfaceMaterials: {
   id: SurfaceMaterial;
@@ -947,7 +1019,9 @@ function SettingsPage() {
     viz = usePlayer((s) => s.viz),
     setViz = usePlayer((s) => s.setViz),
     volume = usePlayer((s) => s.volume),
-    setVolume = usePlayer((s) => s.setVolume);
+    setVolume = usePlayer((s) => s.setVolume),
+    crossfade = usePlayer((s) => s.crossfade),
+    setCrossfade = usePlayer((s) => s.setCrossfade);
   const accents = ["#ff7182", "#f39c6b", "#a7d78f", "#8dd6c7", "#b8a6ff"];
   return (
     <>
@@ -1151,6 +1225,42 @@ function SettingsPage() {
             options={["0.8×", "1×", "1.1×", "1.2×"]}
             onChange={(value) => setSpeed(Number(value.replace("×", "")))}
           />
+          <div className="crossfade-block">
+            <label className="settings-row-label">
+              <b>Crossfade</b>
+              <small>Fade between recordings for a continuous listen</small>
+            </label>
+            <div className="crossfade-control">
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={crossfade.enabled}
+                  onChange={(event) =>
+                    setCrossfade({ ...crossfade, enabled: event.target.checked })
+                  }
+                />
+                <span className="toggle-track" />
+              </label>
+              <div
+                className="crossfade-slider"
+                style={{ "--range-fill": `${(crossfade.seconds / 12) * 100}%` } as CSSProperties}
+              >
+                <input
+                  type="range"
+                  min={0}
+                  max={12}
+                  step={1}
+                  value={crossfade.seconds}
+                  disabled={!crossfade.enabled}
+                  aria-label="Crossfade seconds"
+                  onChange={(event) =>
+                    setCrossfade({ ...crossfade, seconds: Number(event.target.value) })
+                  }
+                />
+                <b className="range-value">{crossfade.seconds}s</b>
+              </div>
+            </div>
+          </div>
         </section>
         <section className="settings-group">
           <div className="settings-title">
@@ -1281,6 +1391,8 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
         <SimpleCollection page="recent" />
       ) : page === "folders" ? (
         <FoldersPage onImportFolder={onImportFolder} />
+      ) : page === "stats" ? (
+        <StatsPage />
       ) : (
         <SettingsPage />
       )}

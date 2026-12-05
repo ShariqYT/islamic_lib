@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
+  BarChart3,
   Command,
   CornerDownLeft,
   Disc3,
@@ -34,6 +35,7 @@ const routePages: PageId[] = [
   "playlists",
   "favorites",
   "recent",
+  "stats",
   "folders",
   "settings",
 ];
@@ -44,6 +46,7 @@ const pageCommands: { id: PageId; title: string; icon: typeof Home }[] = [
   { id: "reciters", title: "Browse reciters", icon: Headphones },
   { id: "playlists", title: "Open playlists", icon: ListMusic },
   { id: "favorites", title: "Open favorites", icon: Heart },
+  { id: "stats", title: "View listening insights", icon: BarChart3 },
   { id: "settings", title: "Open settings", icon: Settings },
 ];
 const themeCommands: { id: ThemeId; title: string }[] = [
@@ -60,6 +63,9 @@ const themeCommands: { id: ThemeId; title: string }[] = [
   "mist",
   "ivory",
   "rose-light",
+  "indigo",
+  "ember",
+  "mint",
 ].map((id) => ({
   id: id as ThemeId,
   title: `${id[0]!.toUpperCase()}${id.slice(1)} theme`,

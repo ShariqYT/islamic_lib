@@ -23,6 +23,7 @@ import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
+import { SleepTimer } from "./SleepTimer";
 import type { Track } from "../types";
 
 function seek(seconds: number) {
@@ -140,6 +141,15 @@ export function PlayerBar() {
         </div>
       </div>
       <div className="player-tools">
+        <SleepTimer
+          onExpire={() => {
+            if (isNativeDesktop)
+              window.dispatchEvent(
+                new CustomEvent("nasheed-stop"),
+              );
+            usePlayer.setState({ playing: false });
+          }}
+        />
         <button
           className="icon-button"
           aria-label="Open playback queue"
@@ -426,7 +436,11 @@ export function QueueDrawer({ onClose }: { onClose: () => void }) {
     remove = usePlayer((s) => s.removeQueued),
     clear = usePlayer((s) => s.clearQueue),
     play = usePlayer((s) => s.play),
-    enqueue = usePlayer((s) => s.enqueue);
+    enqueue = usePlayer((s) => s.enqueue),
+    snapshots = usePlayer((s) => s.queueSnapshots),
+    saveQueueSnapshot = usePlayer((s) => s.saveQueueSnapshot),
+    loadQueueSnapshot = usePlayer((s) => s.loadQueueSnapshot),
+    deleteQueueSnapshot = usePlayer((s) => s.deleteQueueSnapshot);
   const [dragId, setDragId] = useState<string | null>(null);
   const visible = queue
     .map((id) => tracks.find((t) => t.id === id))
@@ -513,7 +527,42 @@ export function QueueDrawer({ onClose }: { onClose: () => void }) {
             <Plus size={14} /> Add next track
           </button>
         )}
+        <button
+          className="quiet-button"
+          onClick={() => {
+            const name = window.prompt("Name this queue snapshot", "My queue");
+            if (name?.trim()) saveQueueSnapshot(name.trim());
+          }}
+          disabled={!visible.length}
+        >
+          <ListMusic size={14} /> Save queue
+        </button>
       </div>
+      {snapshots.length > 0 && (
+        <div className="queue-snapshots">
+          <span className="overline">SAVED QUEUES</span>
+          {snapshots.map((snap) => (
+            <div className="queue-snapshot-row" key={snap.at}>
+              <button
+                className="queue-snapshot-name"
+                onClick={() => loadQueueSnapshot(snap.at)}
+                title="Restore this queue"
+              >
+                <ListMusic size={13} />
+                {snap.name}
+                <small>{snap.ids.length}</small>
+              </button>
+              <button
+                className="icon-button"
+                aria-label={`Delete ${snap.name}`}
+                onClick={() => deleteQueueSnapshot(snap.at)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </motion.aside>
   );
 }
