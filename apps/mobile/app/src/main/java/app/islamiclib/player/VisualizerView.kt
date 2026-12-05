@@ -59,11 +59,26 @@ class VisualizerView @JvmOverloads constructor(
 
         val hasFreshAudio = playing && AudioLevels.real &&
             System.currentTimeMillis() - AudioLevels.lastUpdateMs < 700L
+        if (playing) drawParticles(canvas, w, h)
         when (mode) {
             1 -> drawWave(canvas, w, h, hasFreshAudio)
             2 -> drawBars(canvas, w, h, hasFreshAudio, mirror = true)
             else -> drawBars(canvas, w, h, hasFreshAudio, mirror = false)
         }
+    }
+
+    private fun drawParticles(canvas: Canvas, w: Float, h: Float) {
+        val time = System.currentTimeMillis() / 1000f
+        paint.style = Paint.Style.FILL
+        paint.color = accentColor
+        for (i in 0 until 14) {
+            val seed = i * 1.73f
+            val x = ((seed * 79f + time * (3f + i % 4)) % (w + 12f)) - 6f
+            val y = h * (0.18f + ((i * 37) % 83) / 100f) + kotlin.math.sin(time * 0.45f + seed) * 2f
+            paint.alpha = 28 + (i % 4) * 10
+            canvas.drawCircle(x, y, if (i % 5 == 0) 1.8f else 1.2f, paint)
+        }
+        paint.alpha = 255
     }
 
     private fun drawBars(canvas: Canvas, w: Float, h: Float, active: Boolean, mirror: Boolean) {

@@ -11,6 +11,9 @@ just a website wrapper:
   standard Android music player.
 - **Online Library** button opens the IslamicLib website inside the app
   (streaming, sign-in, Qur'an, website-saved offline recordings).
+- Appearance includes Graphite/Midnight/Light themes, translucent glass-like
+  panels, softly raised controls and sparse particles in the visualizer while
+  music is playing.
 
 Full guide: [`docs/DESKTOP_AND_MOBILE_APPS.md`](../../docs/DESKTOP_AND_MOBILE_APPS.md).
 

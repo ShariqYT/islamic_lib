@@ -64,13 +64,12 @@ time, see below). Nothing about playback is re-implemented natively:
   drag-and-drop import, theatre mode and a mini-player. Android has an
   expanded immersive player (tap the artwork) with a large visualizer
   and a queue bottom sheet, on top of the same themes/visualizers.
-- **Appearance & visualizer (both players):** three restrained themes
-  (Graphite, Midnight, Light) and three audio visualizers (Spectrum,
-  Waveform, Mirror), with flat surfaces, subtle 1px dividers and an
-  intentionally quiet idle state. The visualizer rests when playback is
-  stopped and responds to audio while playing. Favorites, library sorting
-  and (on desktop) a theatre mode with a large stage are included too.
-  Settings persist on the device.
+- **Appearance & visualizer (both players):** three themes (Graphite,
+  Midnight, Light), frosted translucent surfaces, clay-style controls,
+  soft ambient color and sparse playback-only particles. Three visualizer
+  modes (Spectrum, Waveform, Mirror) stay still while paused and respond
+  during playback. Favorites and sorting are included; desktop also has a
+  large theatre stage. Appearance settings persist on the device.
 - **First launch must be online** (same as installing the PWA): the site,
   its service worker and the sign-in session have to load once. After that,
   offline playback works without a connection. Each shell also bundles a

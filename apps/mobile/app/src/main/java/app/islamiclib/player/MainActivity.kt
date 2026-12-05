@@ -60,6 +60,18 @@ private data class ThemeDef(
 
 private fun parseColor(hex: String): Int = Color.parseColor(hex)
 
+private fun mixColor(from: Int, to: Int, amount: Float): Int {
+    val t = amount.coerceIn(0f, 1f)
+    return Color.rgb(
+        (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+        (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+        (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt(),
+    )
+}
+
+private fun withAlpha(color: Int, alpha: Int): Int =
+    (color and 0x00ffffff) or (alpha.coerceIn(0, 255) shl 24)
+
 private val THEMES = listOf(
     ThemeDef(
         "Graphite", parseColor("#0a0a0b"), parseColor("#121214"), parseColor("#1a1a1e"),
@@ -96,6 +108,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
 
     private lateinit var rootLayout: FrameLayout
+    private lateinit var ambientBackdrop: GlassBackdropView
     private lateinit var headerLayout: View
     private lateinit var brandText: TextView
     private lateinit var searchInput: EditText
@@ -172,6 +185,7 @@ class MainActivity : Activity() {
             ?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
 
         rootLayout = findViewById(R.id.rootLayout)
+        ambientBackdrop = findViewById(R.id.ambientBackdrop)
         headerLayout = findViewById(R.id.headerLayout)
         brandText = findViewById(R.id.brandText)
         searchInput = findViewById(R.id.searchInput)
@@ -345,13 +359,31 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun glassBackground(radiusDp: Int): GradientDrawable {
+        val base = palette.surface
+        val top = mixColor(base, palette.accent, if (themeIndex == 0) 0.035f else 0.06f)
+        val bottom = mixColor(base, palette.bg, 0.04f)
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(withAlpha(top, 238), withAlpha(bottom, 218)),
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setStroke(dp(1), withAlpha(palette.surface2, 210))
+        }
+    }
+
     private fun tintButton(btn: Button, filled: Boolean) {
         val fill = if (filled) palette.accent else palette.surface
-        val content = GradientDrawable().apply {
+        val top = mixColor(fill, Color.WHITE, if (filled) 0.12f else 0.065f)
+        val bottom = mixColor(fill, palette.bg, 0.035f)
+        val content = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(withAlpha(top, 248), withAlpha(bottom, 236)),
+        ).apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(8).toFloat()
-            setColor(fill)
-            setStroke(dp(1), if (filled) palette.accent else palette.surface2)
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), withAlpha(if (filled) palette.accent else palette.surface2, 230))
         }
         btn.backgroundTintList = null
         btn.background = RippleDrawable(
@@ -361,7 +393,7 @@ class MainActivity : Activity() {
         )
         btn.setTextColor(if (filled) palette.onAccent else palette.text)
         btn.textAllCaps = false
-        btn.elevation = 0f
+        btn.elevation = dp(if (filled) 3 else 1).toFloat()
         btn.stateListAnimator = null
         btn.minHeight = dp(36)
         btn.setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -374,6 +406,7 @@ class MainActivity : Activity() {
         if (persist) prefs.edit().putInt("theme", themeIndex).apply()
 
         rootLayout.setBackgroundColor(palette.bg)
+        ambientBackdrop.setPalette(palette.bg, palette.accent, palette.surface2)
         window.statusBarColor = palette.header
         window.navigationBarColor = palette.bg
         window.decorView.systemUiVisibility = if (themeIndex == 2) {
@@ -387,8 +420,7 @@ class MainActivity : Activity() {
         vizViewBig.accentColor = palette.accent
         vizViewBig.mode = vizMode
         expandedVizCycle.text = "📊 ${VisualizerView.MODE_NAMES[vizMode]}"
-        expandedPlayer.setBackgroundColor(palette.bg)
-        queuePanel.setBackgroundColor(palette.surface)
+        expandedPlayer.background = glassBackground(0)
         queueTitle.setTextColor(palette.text)
         expandedTitle.setTextColor(palette.text)
         expandedArtist.setTextColor(palette.muted)
@@ -396,23 +428,22 @@ class MainActivity : Activity() {
         expandedCur.setTextColor(palette.muted)
         expandedTotal.setTextColor(palette.muted)
 
-        headerLayout.setBackgroundColor(palette.header)
+        headerLayout.background = glassBackground(0)
         brandText.setTextColor(palette.headerText)
         searchInput.setTextColor(palette.headerText)
         searchInput.setHintTextColor(palette.headerMuted)
         summaryText.setTextColor(palette.muted)
-        settingsPanel.setBackgroundColor(palette.surface)
+        settingsPanel.background = glassBackground(18)
+        searchInput.background = glassBackground(10)
         appearanceLabel.setTextColor(palette.muted)
         visualLabel.setTextColor(palette.muted)
 
-        val cardBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(12).toFloat()
-            setColor(palette.surface)
-            setStroke(dp(1), palette.surface2)
-        }
-        playerCard.background = cardBg
-        playerCard.elevation = 0f
+        playerCard.background = glassBackground(20)
+        playerCard.elevation = dp(5).toFloat()
+        artworkView.elevation = dp(4).toFloat()
+        expandedArtwork.elevation = dp(6).toFloat()
+        queuePanel.background = glassBackground(24)
+        queuePanel.elevation = dp(12).toFloat()
         headerDivider.setBackgroundColor(palette.surface2)
         visualizerDivider.setBackgroundColor(palette.surface2)
 
@@ -772,17 +803,19 @@ class MainActivity : Activity() {
     }
 
     private fun artworkGradient(track: Track?): GradientDrawable {
-        // Flat muted tile colour derived from the track (no gradients).
-        val color = if (track != null) {
+        val base = if (track != null) {
             val hue = abs((track.title + track.artist).hashCode() % 360).toFloat()
-            Color.HSVToColor(floatArrayOf(hue, 0.22f, 0.34f))
+            Color.HSVToColor(floatArrayOf(hue, 0.26f, 0.42f))
         } else {
             palette.surface2
         }
-        return GradientDrawable().apply {
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(mixColor(base, Color.WHITE, 0.12f), mixColor(base, palette.bg, 0.06f)),
+        ).apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
-            setColor(color)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(1), withAlpha(Color.WHITE, 64))
         }
     }
 
@@ -803,6 +836,7 @@ class MainActivity : Activity() {
             favBtn.text = "☆"
             favBtn.setTextColor(palette.muted)
             vizView.playing = false
+            playerCard.elevation = dp(3).toFloat()
             expandedTitle.text = "Nothing playing"
             expandedArtist.text = nowArtist.text
             expandedAlbum.text = ""
@@ -824,6 +858,7 @@ class MainActivity : Activity() {
         favBtn.text = if (isFav) "★" else "☆"
         favBtn.setTextColor(if (isFav) palette.accent else palette.muted)
         vizView.playing = c.isPlaying
+        playerCard.elevation = dp(if (c.isPlaying) 10 else 5).toFloat()
         expandedTitle.text = nowTitle.text
         expandedArtist.text = nowArtist.text
         expandedAlbum.text = nowAlbum.text
@@ -906,8 +941,8 @@ class TrackAdapter(
     fun setPalette(palette: ThemeDef, favorites: Set<Long>, density: Float) {
         this.palette = palette
         this.favorites = favorites
-        bgNormal = rounded(palette.bg, 0, 0f, density)
-        bgCurrent = rounded(palette.surface2, 0, 0f, density)
+        bgNormal = rounded(withAlpha(palette.surface, 218), withAlpha(palette.surface2, 185), 1f, density)
+        bgCurrent = rounded(withAlpha(mixColor(palette.surface, palette.accent, 0.1f), 236), palette.accent, 1f, density)
         notifyDataSetChanged()
     }
 
@@ -919,7 +954,7 @@ class TrackAdapter(
     private fun rounded(fill: Int, strokeColor: Int, strokeDp: Float, density: Float): GradientDrawable =
         GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 10f * density
+            cornerRadius = 14f * density
             setColor(fill)
             if (strokeDp > 0f) setStroke((strokeDp * density).toInt(), strokeColor)
         }
@@ -963,6 +998,7 @@ class TrackAdapter(
             onFavToggle: (Track) -> Unit,
         ) {
             itemView.background = background
+            itemView.elevation = if (isCurrent) 3f else 1f
             title.text = track.title
             title.setTextColor(if (isCurrent) palette.accent else palette.text)
             title.setTypeface(

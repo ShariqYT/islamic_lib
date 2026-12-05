@@ -5,6 +5,11 @@
     android:layout_height="match_parent"
     android:background="#0a0a0b">
 
+    <app.islamiclib.player.GlassBackdropView
+        android:id="@+id/ambientBackdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -15,7 +20,7 @@
             android:id="@+id/headerLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#121214"
+            android:background="#cc121214"
             android:orientation="vertical"
             android:padding="12dp">
 
@@ -88,9 +93,11 @@
             android:id="@+id/settingsPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#121214"
+            android:background="#d9121214"
+            android:layout_marginHorizontal="8dp"
+            android:layout_marginTop="6dp"
             android:orientation="vertical"
-            android:padding="12dp"
+            android:padding="14dp"
             android:visibility="gone">
 
             <TextView
@@ -192,7 +199,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_margin="10dp"
-            android:background="#121214"
+            android:background="#d9121214"
             android:orientation="vertical"
             android:padding="14dp">
 
@@ -378,7 +385,7 @@
         android:id="@+id/expandedPlayer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#0a0a0b"
+        android:background="#e60a0a0b"
         android:visibility="gone">
 
         <LinearLayout
@@ -555,7 +562,7 @@
         android:id="@+id/queueSheet"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#99000000"
+        android:background="#99060914"
         android:visibility="gone">
 
         <LinearLayout
@@ -563,7 +570,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#121214"
+            android:background="#e6121214"
+            android:layout_margin="10dp"
             android:orientation="vertical"
             android:padding="14dp">
 
