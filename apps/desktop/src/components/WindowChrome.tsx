@@ -40,7 +40,19 @@ export function WindowChrome() {
   };
 
   return (
-    <header className="window-chrome" data-tauri-drag-region>
+    <header
+      className="window-chrome"
+      data-tauri-drag-region
+      onMouseDown={(event) => {
+        if (!isNativeDesktop || event.button !== 0) return;
+        if (
+          event.target instanceof Element &&
+          event.target.closest("button, a, input, select, [role='menu']")
+        )
+          return;
+        void getCurrentWindow().startDragging();
+      }}
+    >
       <div className="window-chrome-brand" data-tauri-drag-region>
         <img
           className="window-brand-logo"

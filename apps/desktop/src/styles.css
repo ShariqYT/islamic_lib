@@ -4801,3 +4801,12 @@ body {
     grid-row: 1;
   }
 }
+.window-chrome {
+  cursor: grab;
+}
+.window-chrome:active {
+  cursor: grabbing;
+}
+.window-chrome button {
+  cursor: pointer;
+}
