@@ -246,7 +246,21 @@ class MainActivity : Activity() {
         list.adapter = adapter
 
         findViewById<Button>(R.id.refreshBtn).setOnClickListener { loadLibrary() }
-        findViewById<Button>(R.id.onlineBtn).setOnClickListener { openOnline(null) }
+        findViewById<Button>(R.id.onlineBtn).text = if (NativeAuthClient.hasSession(this)) "Sign out" else "Connect IslamicLib"
+        findViewById<Button>(R.id.onlineBtn).setOnClickListener {
+            if (NativeAuthClient.hasSession(this)) {
+                NativeAuthClient.logout(this) { message ->
+                    findViewById<Button>(R.id.onlineBtn).text = "Connect IslamicLib"
+                    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                try {
+                    NativeAuthClient.beginLogin(this)
+                } catch (error: Exception) {
+                    Toast.makeText(this, error.message ?: "Could not start sign-in", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         findViewById<Button>(R.id.prevBtn).setOnClickListener {
             controller?.seekToPreviousMediaItem()
         }
@@ -351,8 +365,15 @@ class MainActivity : Activity() {
     }
 
     private fun handleDeepLink(source: Intent?) {
-        if (source?.action == Intent.ACTION_VIEW && source.data != null) {
-            openOnline(source.data.toString())
+        val uri = source?.data ?: return
+        if (source.action != Intent.ACTION_VIEW) return
+        if (uri.scheme == "islamiclib-player") {
+            NativeAuthClient.handleCallback(this, uri) { success, message ->
+                Toast.makeText(this, message, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                findViewById<Button>(R.id.onlineBtn).text = if (success) "Sign out" else "Connect IslamicLib"
+            }
+        } else if (uri.scheme == "https") {
+            openOnline(uri.toString())
         }
     }
 

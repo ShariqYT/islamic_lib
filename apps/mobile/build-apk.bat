@@ -32,9 +32,23 @@ if not exist "%ANDROID_HOME%\platforms\android-35" (
   exit /b 1
 )
 
-if "%ISLAMICLIB_WEB_URL%"=="" set "ISLAMICLIB_WEB_URL=https://islamiclib.example"
-echo Online Library site baked into the app: %ISLAMICLIB_WEB_URL%
-echo To use your own domain instead, run:  set ISLAMICLIB_WEB_URL=https://your-domain
+if "%ISLAMICLIB_WEB_URL%"=="" (
+  echo ERROR: Set ISLAMICLIB_WEB_URL to your live IslamicLib HTTPS URL before building.
+  echo Example: set ISLAMICLIB_WEB_URL=https://your-domain
+  pause
+  exit /b 1
+)
+if /I not "%ISLAMICLIB_WEB_URL:~0,8%"=="https://" (
+  echo ERROR: ISLAMICLIB_WEB_URL must start with https://
+  pause
+  exit /b 1
+)
+if /I "%ISLAMICLIB_WEB_URL%"=="https://islamiclib.example" (
+  echo ERROR: Replace the example URL with your real deployed website URL.
+  pause
+  exit /b 1
+)
+echo Website baked into the app: %ISLAMICLIB_WEB_URL%
 echo.
 
 echo Building the APK (first build downloads Gradle + Media3)...
