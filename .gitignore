@@ -50,9 +50,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# native app shells (apps/mobile — Capacitor/Android, apps/desktop — Electron/Windows)
+# native app shells (apps/mobile — Capacitor/Android, apps/desktop — Tauri/Windows)
 **/node_modules/
-apps/desktop/release/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
 apps/mobile/android/.gradle/
 apps/mobile/android/app/build/
 apps/mobile/android/build/

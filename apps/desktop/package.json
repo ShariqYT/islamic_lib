@@ -2,47 +2,14 @@
   "name": "islamiclib-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "IslamicLib — nasheed media player for Windows (online streaming, offline playback). Electron shell around the IslamicLib website.",
-  "main": "main.cjs",
-  "author": "IslamicLib contributors",
+  "description": "IslamicLib Windows app (Tauri shell around the IslamicLib web app — online streaming plus offline nasheed playback from on-device storage).",
+  "type": "module",
   "scripts": {
-    "start": "electron .",
-    "build:win": "node scripts/write-config.cjs && electron-builder --win nsis",
-    "build:portable": "node scripts/write-config.cjs && electron-builder --win portable",
-    "pack:dir": "node scripts/write-config.cjs && electron-builder --dir"
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
   },
   "devDependencies": {
-    "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "app.islamiclib.desktop",
-    "productName": "IslamicLib",
-    "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
-    "files": [
-      "main.cjs",
-      "config.json",
-      "package.json"
-    ],
-    "directories": {
-      "output": "release"
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ],
-      "icon": "build/icon.ico"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "IslamicLib",
-      "artifactName": "IslamicLib-${version}-setup.${ext}"
-    },
-    "portable": {
-      "artifactName": "IslamicLib-${version}-portable.${ext}"
-    }
+    "@tauri-apps/cli": "^2.0.0"
   }
 }
