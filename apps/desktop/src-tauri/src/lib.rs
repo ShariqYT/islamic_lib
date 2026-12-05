@@ -119,6 +119,7 @@ fn track_from_path(path: &Path) -> Track {
     let mut duration_secs = 0.0;
 
     if let Ok(tagged) = lofty::read_from_path(path) {
+        use lofty::file::{AudioFile, TaggedFileExt};
         duration_secs = tagged.properties().duration().as_secs_f64();
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
             use lofty::tag::Accessor;
