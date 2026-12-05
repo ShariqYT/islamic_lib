@@ -12,12 +12,13 @@
 //!   player UI provides play/pause, seek, volume, shuffle, repeat, sleep
 //!   timer, search and a playlist — and the Media Session API in the page
 //!   surfaces controls in the Windows media overlay / hardware media keys.
-//! * "Online Library" opens a second, hidden-by-default window loading the
-//!   deployed IslamicLib website (streaming, sign-in, saved offline
-//!   recordings from the website itself). That window receives **no**
-//!   Tauri IPC access (see `capabilities/default.json`): website content
-//!   can never call native commands, and off-site navigations (other than
-//!   Google/GitHub sign-in) are handed to the system browser.
+//! * "Online Library" opens a second window on demand, loading the deployed
+//!   IslamicLib website (streaming, sign-in, saved offline recordings from
+//!   the website itself). It is not created at player startup, saving the
+//!   memory cost of an idle remote WebView. That window receives **no** Tauri
+//!   IPC access (see `capabilities/default.json`): website content can never
+//!   call native commands, and off-site navigations (other than Google/GitHub
+//!   sign-in) are handed to the system browser.
 //!
 //! The site address for the online window is configured at build time with
 //! the `ISLAMICLIB_WEB_URL` environment variable (and can be overridden at
@@ -266,18 +267,35 @@ fn default_music_folder() -> Option<String> {
     }
 }
 
-/// Show (or focus) the hidden online-library window created at startup.
+/// Open the online library on demand. Delaying WebView creation avoids
+/// loading a second full site instance (and its associated memory) at launch.
 #[tauri::command]
 fn open_online(app: AppHandle) -> Result<(), String> {
-    match app.get_webview_window("online") {
-        Some(window) => {
-            let _ = window.unminimize();
-            let _ = window.show();
-            let _ = window.set_focus();
-            Ok(())
-        }
-        None => Err("Online library window is not available".to_string()),
+    if let Some(window) = app.get_webview_window("online") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
     }
+
+    let url = web_url();
+    let site_host = url.host_str().unwrap_or("islamiclib.example").to_owned();
+    WebviewWindowBuilder::new(&app, "online", WebviewUrl::External(url))
+        .title("IslamicLib Online")
+        .inner_size(1180.0, 800.0)
+        .min_inner_size(360.0, 520.0)
+        .center()
+        .on_navigation(move |url| {
+            if is_site_url(url, &site_host) {
+                true
+            } else {
+                open_externally(url);
+                false
+            }
+        })
+        .build()
+        .map(|_| ())
+        .map_err(|error| format!("Could not open the online library: {error}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -297,7 +315,12 @@ fn mime_for(ext: &str) -> &'static str {
     }
 }
 
-/// Parse a single-range `Range: bytes=start-end` header.
+/// Keep each ranged read bounded so a large local audio file does not need
+/// to be copied into a large temporary Vec for every WebView request.
+const MAX_MEDIA_CHUNK: u64 = 8 * 1024 * 1024;
+
+/// Parse one `Range: bytes=start-end` or suffix range. Open-ended and large
+/// requests are served in bounded chunks; the browser requests more as needed.
 /// Returns (status, start, end_inclusive).
 fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
     if total == 0 {
@@ -305,23 +328,50 @@ fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
     }
     if let Some(spec) = header.strip_prefix("bytes=") {
         if let Some((start_raw, end_raw)) = spec.split_once('-') {
-            if let Ok(start) = start_raw.trim().parse::<u64>() {
-                let end = if end_raw.trim().is_empty() {
-                    total - 1
-                } else {
-                    end_raw
-                        .trim()
-                        .parse::<u64>()
-                        .unwrap_or(total - 1)
-                        .min(total - 1)
-                };
-                if start < total && start <= end {
-                    return (206, start, end);
+            if start_raw.trim().is_empty() {
+                if let Ok(suffix) = end_raw.trim().parse::<u64>() {
+                    if suffix > 0 {
+                        let length = suffix.min(total).min(MAX_MEDIA_CHUNK);
+                        return (206, total - length, total - 1);
+                    }
+                }
+            } else if let Ok(start) = start_raw.trim().parse::<u64>() {
+                if start < total {
+                    let requested_end = if end_raw.trim().is_empty() {
+                        total - 1
+                    } else {
+                        end_raw.trim().parse::<u64>().unwrap_or(total - 1).min(total - 1)
+                    };
+                    if start <= requested_end {
+                        let end = requested_end.min(start.saturating_add(MAX_MEDIA_CHUNK - 1));
+                        return (206, start, end);
+                    }
                 }
             }
         }
     }
     (200, 0, total - 1)
+}
+
+#[cfg(test)]
+mod media_range_tests {
+    use super::{parse_range, MAX_MEDIA_CHUNK};
+
+    #[test]
+    fn bounded_open_ended_range() {
+        assert_eq!(parse_range("bytes=0-", MAX_MEDIA_CHUNK * 3), (206, 0, MAX_MEDIA_CHUNK - 1));
+    }
+
+    #[test]
+    fn suffix_range_reads_tail() {
+        assert_eq!(parse_range("bytes=-10", 100), (206, 90, 99));
+    }
+
+    #[test]
+    fn explicit_range_and_no_range() {
+        assert_eq!(parse_range("bytes=10-19", 100), (206, 10, 19));
+        assert_eq!(parse_range("", 100), (200, 0, 99));
+    }
 }
 
 fn media_protocol(
@@ -385,6 +435,17 @@ fn media_protocol_inner(
         .metadata()
         .map_err(|err| (500u16, err.to_string()))?
         .len();
+    if request.method().as_str() == "HEAD" {
+        return tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", mime_for(&ext))
+            .header("Accept-Ranges", "bytes")
+            .header("Access-Control-Allow-Origin", "*")
+            .header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges")
+            .header("Content-Length", total.to_string())
+            .body(Cow::Owned(Vec::new()))
+            .map_err(|err| (500u16, err.to_string()));
+    }
     let range_header = request
         .headers()
         .get("range")
@@ -438,26 +499,14 @@ pub fn run() {
             default_music_folder,
             open_online
         ])
-        .setup(|app| {
-            // Hidden online-library window, shown on demand by the player.
-            let url = web_url();
-            let site_host = url.host_str().unwrap_or("islamiclib.example").to_owned();
-            WebviewWindowBuilder::new(app, "online", WebviewUrl::External(url))
-                .title("IslamicLib Online")
-                .inner_size(1180.0, 800.0)
-                .min_inner_size(360.0, 520.0)
-                .center()
-                .visible(false)
-                .on_navigation(move |url| {
-                    if is_site_url(url, &site_host) {
-                        true
-                    } else {
-                        open_externally(url);
-                        false
-                    }
-                })
-                .build()?;
-            Ok(())
+        .on_window_event(|window, event| {
+            // The on-demand online window may remain open while hidden. Exit
+            // the whole process when the user closes the main player window.
+            if window.label() == "main"
+                && matches!(event, tauri::WindowEvent::CloseRequested { .. })
+            {
+                window.app_handle().exit(0);
+            }
         })
         .run(tauri::generate_context!())
         .expect("error while running the IslamicLib desktop app");

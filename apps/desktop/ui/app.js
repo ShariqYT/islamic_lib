@@ -1581,11 +1581,18 @@ function drawParticles(ctx, w, h, tSec, bands) {
   ctx.globalAlpha = 1;
 }
 
+let frameHandle = 0;
+function scheduleFrame() {
+  if (!frameHandle && !document.hidden) frameHandle = requestAnimationFrame(frame);
+}
+
 function frame(ts) {
-  requestAnimationFrame(frame);
+  frameHandle = 0;
   const tSec = ts / 1000;
   handleCrossfadeFrame();
   const { bands, wave } = getLevels(tSec);
+  const playing = !els.audio.paused && !els.audio.ended;
+  if (playing && !document.hidden) frameHandle = requestAnimationFrame(frame);
 
   const v = fitCanvas(els.vizCanvas);
   if (v) {
@@ -2042,9 +2049,15 @@ function wireAudioEvents(el) {
   el.addEventListener("play", () => {
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     updateNowPlaying();
+    scheduleFrame();
     render();
   });
-  el.addEventListener("pause", () => { updateNowPlaying(); render(); save(); });
+  el.addEventListener("pause", () => {
+    updateNowPlaying();
+    scheduleFrame();
+    render();
+    save();
+  });
   el.addEventListener("ended", () => {
     if (state.crossfadeArmed) return;
     if (state.sleepMode === "track") {
@@ -2373,7 +2386,15 @@ async function init() {
   render();
   updateNowPlaying();
   renderLyrics();
-  requestAnimationFrame(frame);
+  scheduleFrame();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && frameHandle) {
+      cancelAnimationFrame(frameHandle);
+      frameHandle = 0;
+    } else if (!els.audio.paused) {
+      scheduleFrame();
+    }
+  });
 
   if (state.currentId && state.tracks.some((t) => t.id === state.currentId)) {
     const track = currentTrack();

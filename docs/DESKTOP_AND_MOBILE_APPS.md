@@ -8,7 +8,7 @@ app users immediately — no app-store review cycle for content changes.
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
 | Android | Native Kotlin + Media3 (ExoPlayer) | [`apps/mobile/`](../apps/mobile) | Offline player `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
-| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | Offline nasheed player — NSIS `.exe` + `.msi` (a few MB) + Online Library window |
+| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | Offline nasheed player — NSIS `.exe` + `.msi` (a few MB); Online Library WebView is created only when opened |
 
 > **Building the binaries:** the shells are complete in this repository, but
 > installers must be *compiled* somewhere with the platform toolchains
@@ -317,7 +317,7 @@ apps/
     src-tauri/
       tauri.conf.json      window/bundle config (NSIS + MSI, icons)
       src/lib.rs           folder scanning + tags, localmedia:// streaming,
-                           hidden online window, single-instance
+                           lazy online window, single-instance; closing player exits
       capabilities/        IPC permissions (player window only — none for the site)
       icons/               .ico/.icns/.png generated from public/brand/icon-512.png
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)

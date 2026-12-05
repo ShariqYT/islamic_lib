@@ -10,7 +10,9 @@ a few MB), not just a website wrapper:
   search, playlist — plus Windows media-overlay / media-key support.
 - **Online Library** button opens the IslamicLib website in a separate
   window (streaming, sign-in, Qur'an, website-saved offline recordings).
-  That window has no access to the app's native commands.
+  That WebView is created only when requested to avoid idle RAM use; it has
+  no access to the app's native commands. Closing the player exits the app
+  and closes any Online Library window too.
 
 Supported files: MP3, WAV, OGG/Opus, FLAC, M4A, AAC (WMA files are listed
 but WebView2 usually cannot decode them). Full guide:
