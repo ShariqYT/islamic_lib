@@ -1,15 +1,35 @@
 {
   "name": "islamiclib-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "IslamicLib Windows app (Tauri shell around the IslamicLib web app — online streaming plus offline nasheed playback from on-device storage).",
+  "description": "NasheedLibrary desktop listening room, built with React and Tauri 2.",
   "type": "module",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "web:dev": "vite --host 0.0.0.0",
+    "frontend:build": "tsc --noEmit && vite build",
+    "build": "tauri build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "framer-motion": "^15.0.1",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0"
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.0.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
   }
 }

@@ -4,53 +4,36 @@
   "version": "0.1.0",
   "identifier": "app.islamiclib.desktop",
   "build": {
-    "frontendDist": "../ui",
-    "beforeDevCommand": "",
-    "beforeBuildCommand": ""
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run web:dev",
+    "beforeBuildCommand": "npm run frontend:build"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "IslamicLib Player",
-        "width": 1180,
-        "height": 780,
-        "minWidth": 640,
-        "minHeight": 520,
+        "title": "NasheedLibrary — Listening Room",
+        "width": 1420,
+        "height": 920,
+        "minWidth": 920,
+        "minHeight": 640,
         "center": true,
         "resizable": true,
-        "backgroundColor": "#141b4d"
+        "backgroundColor": "#101013"
       }
     ],
-    "security": {
-      "csp": null
-    }
+    "security": { "csp": null }
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "nsis",
-      "msi"
-    ],
-    "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
-    ],
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "category": "Music",
-    "shortDescription": "IslamicLib Player \u2014 offline nasheed media player with online library",
-    "longDescription": "IslamicLib Player for Windows: a proper offline nasheed media player. It scans your music folders into a local library and plays nasheeds without a connection, with shuffle, repeat, sleep timer and media-key support. An Online Library window streams the full IslamicLib site (catalogue, library, Qur'an and reminders) when you are connected.",
+    "shortDescription": "IslamicLib Player — offline nasheed media player with online library",
+    "longDescription": "IslamicLib Player for Windows: a proper offline nasheed media player. It scans your music folders into a local library and plays nasheeds without a connection, with shuffle, repeat, sleep timer and media-key support. An Online Library window streams the full IslamicLib site when connected.",
     "publisher": "IslamicLib",
     "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
-    "windows": {
-      "nsis": {
-        "installMode": "currentUser"
-      },
-      "wix": {
-        "language": "en-US"
-      }
-    }
+    "windows": { "nsis": { "installMode": "currentUser" }, "wix": { "language": "en-US" } }
   }
 }

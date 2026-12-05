@@ -1,14 +1,15 @@
 # IslamicLib native apps — Windows & Android (online + offline nasheed player)
 
-IslamicLib ships as a website/PWA first. The native apps are thin shells around
-that same website, so there is exactly one codebase to maintain and every
-website improvement (new nasheeds, player fixes, Qur'an, reminders) reaches
-app users immediately — no app-store review cycle for content changes.
+IslamicLib ships as a website/PWA first. Android remains a native Media3
+player. The Windows desktop frontend is being reworked as a React + TypeScript
+Tauri listening-room prototype; its current screens use clearly labelled demo
+content and frontend-only playback state while native-service integration is
+pending.
 
 | Platform | Shell | Folder | Installer produced |
 | --- | --- | --- | --- |
 | Android | Native Kotlin + Media3 (ExoPlayer) | [`apps/mobile/`](../apps/mobile) | Offline player `.apk` (sideload / direct download) and signed `.aab` (Google Play) |
-| Windows | [Tauri 2](https://tauri.app) (WebView2) | [`apps/desktop/`](../apps/desktop) | Offline nasheed player — NSIS `.exe` + `.msi` (a few MB); Online Library WebView is created only when opened |
+| Windows | [Tauri 2](https://tauri.app) + React/TypeScript | [`apps/desktop/`](../apps/desktop) | NSIS `.exe` + `.msi`; current React UI is a frontend demo, with native audio/library adapters not yet connected |
 
 > **Building the binaries:** the shells are complete in this repository, but
 > installers must be *compiled* somewhere with the platform toolchains
@@ -38,38 +39,21 @@ time, see below). Nothing about playback is re-implemented natively:
   (`app/player/player-shell.tsx`), so Android shows lock-screen/notification
   controls and Windows shows media-overlay + hardware media-key controls
   while a nasheed plays.
-- **Desktop (Windows) local library:** the Tauri app is a proper offline
-  media player, not just a website wrapper. Its main window is a local
-  player UI that opens instantly with no network: it scans your Music
-  folder (and any folders you add) for audio files, reads each file's
-  title/artist/album/duration tags (`lofty`), and streams them locally
-  through a token-protected loopback HTTP media service with HTTP Range
-  support so seeking works. Play/pause, seek, volume, shuffle, repeat, sleep
-  timer, search and playlist are native player controls, with Windows media-overlay
-  / media-key support via the Media Session API. The website is one click
-  away in a separate **Online Library** window.
-- **Android native library:** the Android app is a proper offline media
-  player too. It reads the device music library through MediaStore (every
-  music file on the phone/SD card, with title/artist/album/duration),
-  plays it with ExoPlayer from a MediaSessionService foreground service —
-  so playback continues in the background with lock-screen and
-  notification controls — and the website lives in an in-app
-  **Online Library** window. Like the desktop player, the library needs
-  no connection; only the Online Library window does.
-- **Pro player features:** desktop has a 3-pane layout (navigation,
-  Home shelves/library, Queue·Lyrics·EQ·Playback panel), custom
-  playlists with track context menus, synced lyrics (embedded tags or
-  `.lrc` sidecars), a 5-band equalizer, crossfade/gapless/speed, a
-  waveform seekbar, play stats with Recently/Most played shelves,
-  drag-and-drop import, theatre mode and a mini-player. Android has an
-  expanded immersive player (tap the artwork) with a large visualizer
-  and a queue bottom sheet, on top of the same themes/visualizers.
-- **Appearance & visualizer (both players):** three themes (Graphite,
-  Midnight, Light), frosted translucent surfaces, clay-style controls,
-  soft ambient color and sparse playback-only particles. Three visualizer
-  modes (Spectrum, Waveform, Mirror) stay still while paused and respond
-  during playback. Favorites and sorting are included; desktop also has a
-  large theatre stage. Appearance settings persist on the device.
+- **Windows desktop frontend (current):** the React/TypeScript listening-room
+  prototype includes Home, library list/grid, album and sample-reciter details,
+  favorites, recent history, playlist create/rename/delete/add/remove, queue
+  reorder, an expanded player with an explicitly labelled demo visualizer and
+  demo lyrics, global search/command palette (`Ctrl+K`), and five persistent
+  themes with accent controls. Playback is a UI-only demonstration and emits
+  no audio. The Rust folder scan and loopback media services exist in the
+  repository but are **not connected to this new UI**, so do not treat this
+  build as a working local-audio player. The former HTML/JS frontend remains
+  under `apps/desktop/ui/` as a reference, not the bundled frontend.
+- **Android native library:** the Android app reads the device music library
+  through MediaStore (internal/SD card metadata) and plays with ExoPlayer from
+  a MediaSessionService foreground service, so background, lock-screen, and
+  notification playback remain native. Its visual player includes the expanded
+  player, queue sheet, theme selection and visualization effects.
 - **First launch must be online** (same as installing the PWA): the site,
   its service worker and the sign-in session have to load once. After that,
   offline playback works without a connection. Each shell also bundles a
@@ -231,17 +215,18 @@ cd apps\desktop
 set ISLAMICLIB_WEB_URL=https://your-domain
 npm install
 npm run build    :: NSIS setup .exe + .msi in src-tauri\target\release\bundle\
-npm run dev      :: run the shell against a local website dev server
+npm run dev      :: run the Tauri shell with the React/Vite frontend
 ```
 
 Notes:
 
 - The first build compiles the Rust shell and downloads crates, so it needs
   internet and a few minutes; later builds are fast.
-- The player scans MP3, WAV, OGG/Opus, FLAC, M4A, AAC and WMA files.
-  Playback uses WebView2's built-in codecs, which cover most files; a few
-  formats (notably WMA and some AAC profiles) may refuse to play and show
-  an error in the player instead of failing silently.
+- The current React frontend uses demonstration playback state only and
+  does not scan or play local files. The previous Rust/WebView2 media path
+  remains in the repository, but is not yet wired into this frontend. A
+  Windows installer build is therefore a UI preview, not confirmation of
+  native audio playback.
 - The app is not code-signed by default, so Windows SmartScreen shows a
   “more info → Run anyway” prompt on first install. To remove it, sign the
   `.exe`/`.msi` with an Authenticode certificate — optional for direct
@@ -313,12 +298,14 @@ apps/
       TrackLoader.kt       MediaStore music-library queries
   desktop/                 Tauri 2 Windows app
     build-windows.bat      one-click installer build (Windows, needs Node + Rust)
-    ui/                    local player UI (index.html, app.js, styles.css)
+    src/                   React/TypeScript app, store, demo adapters and pages
+    index.html             Vite frontend entry; output is generated in dist/
+    ui/                    retained legacy HTML/JS frontend reference
     src-tauri/
-      tauri.conf.json      window/bundle config (NSIS + MSI, icons)
-      src/lib.rs           folder scanning + tags, loopback audio server,
-                           lazy online window; closing player exits
-      capabilities/        IPC permissions (player window only — none for the site)
-      icons/               .ico/.icns/.png generated from public/brand/icon-512.png
+      tauri.conf.json      Tauri hooks, frontend bundle, window and installer config
+      src/lib.rs           existing folder scan + tags, loopback audio service,
+                           lazy online window; not wired to the current React UI
+      capabilities/        Tauri IPC permissions
+      icons/               Windows/macOS/Linux app icons
 .github/workflows/native-apps.yml   optional CI build (needs Actions minutes)
 ```
