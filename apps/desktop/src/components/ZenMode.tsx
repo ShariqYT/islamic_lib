@@ -21,6 +21,7 @@ import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
+import { VISUALIZER_MODES } from "../lib/visualizer";
 import { SleepTimer } from "./SleepTimer";
 import { EqDialog } from "./EqDialog";
 import { Particles } from "./Particles";
@@ -31,8 +32,6 @@ function seek(seconds: number) {
     window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
   else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
-
-const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo", "Nebula", "NCS"] as const;
 
 /**
  * Zen Mode — immersive, distraction-free listening.
@@ -107,8 +106,8 @@ export function ZenMode() {
   });
   const favorite = track ? favorites.includes(track.id) : false;
   const cycleViz = () => {
-    const index = VIZ_CYCLE.indexOf(viz as (typeof VIZ_CYCLE)[number]);
-    setViz(VIZ_CYCLE[(index + 1) % VIZ_CYCLE.length]!);
+    const index = VISUALIZER_MODES.indexOf(viz as (typeof VISUALIZER_MODES)[number]);
+    setViz(VISUALIZER_MODES[(index + 1) % VISUALIZER_MODES.length]!);
   };
   const openQueue = () => {
     setExpanded(true);

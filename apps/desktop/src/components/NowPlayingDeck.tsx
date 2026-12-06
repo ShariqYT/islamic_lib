@@ -13,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
   SlidersHorizontal,
+  Waves,
   Feather,
   Trash2,
   Volume2,
@@ -28,6 +29,7 @@ import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
 import { Particles } from "./Particles";
 import { useLiveProgress } from "../lib/liveProgress";
+import { VISUALIZER_OPTIONS } from "../lib/visualizer";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
@@ -53,6 +55,7 @@ export function ExpandedStage() {
     elapsed = usePlayer((s) => s.elapsed),
     viz = usePlayer((s) => s.viz),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
+    setViz = usePlayer((s) => s.setViz),
     favorites = usePlayer((s) => s.favorites),
     toggleFavorite = usePlayer((s) => s.toggleFavorite),
     shuffle = usePlayer((s) => s.shuffle),
@@ -259,6 +262,16 @@ export function ExpandedStage() {
                         { value: "1.75", label: "1.75×" },
                         { value: "2", label: "2×" },
                       ]}
+                    />
+                  </span>
+                  <span className="speed-wrap" title="Visualizer style">
+                    <Waves size={16} aria-hidden />
+                    <Select
+                      compact
+                      ariaLabel="Visualizer style"
+                      value={viz}
+                      onValueChange={(v) => setViz(v)}
+                      options={[...VISUALIZER_OPTIONS]}
                     />
                   </span>
                   <div className="expanded-volume" aria-hidden={false}>
