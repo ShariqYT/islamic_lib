@@ -775,8 +775,8 @@ object PrayerAlertScheduler {
                     context,
                     requestCode(offset, index),
                     intentFor(context),
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
-                )
+                    android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE,
+                ) ?: continue
                 alarm.cancel(pi)
             }
         }

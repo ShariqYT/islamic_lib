@@ -516,6 +516,17 @@
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/surface_elev"
+            app:itemActiveIndicatorEnabled="false"
+            app:itemIconSize="22dp"
+            app:itemIconTint="@color/bottom_nav_item"
+            app:itemTextColor="@color/bottom_nav_item"
+            app:menu="@menu/bottom_nav" />
     </LinearLayout>
 
     <!-- Expanded immersive player -->
@@ -792,16 +803,6 @@
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp" />
             </LinearLayout>
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottomNav"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@color/surface_elev"
-            app:itemActiveIndicatorEnabled="false"
-            app:itemIconSize="22dp"
-            app:itemIconTint="@color/bottom_nav_item"
-            app:itemTextColor="@color/bottom_nav_item"
-            app:menu="@menu/bottom_nav" />
         </LinearLayout>
     </FrameLayout>
 
