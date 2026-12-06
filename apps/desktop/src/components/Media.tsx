@@ -105,10 +105,19 @@ export function TrackList({
         <TrackContextMenu key={track.id} track={track}>
           <div
             className={`list-row ${currentId === track.id ? "row-current" : ""}`}
-            onDoubleClick={() => play(track.id)}
+            role="button"
+            tabIndex={0}
+            title={`Play ${track.title}`}
+            onClick={() => play(track.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                play(track.id);
+              }
+            }}
           >
             <span className="row-index">
-              <button className="row-play" aria-label={`Play ${track.title}`} onClick={() => play(track.id)}>
+              <button className="row-play" aria-label={`Play ${track.title}`} onClick={(e) => { e.stopPropagation(); play(track.id); }}>
                 {currentId === track.id ? (
                   <span className="playing-bars"><i /><i /><i /></span>
                 ) : (
