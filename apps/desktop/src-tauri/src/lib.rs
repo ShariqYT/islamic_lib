@@ -443,14 +443,10 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     let is_head = method == "HEAD";
     let (status, start, end) = if is_head { (200, 0, 0) } else { parse_range(&range_header, total) };
     let content_length = if status == 206 { end + 1 - start } else { total };
-    let mut body = if !is_head && status == 206 {
-        vec![0u8; content_length as usize]
-    } else {
-        Vec::new()
-    };
-    if !body.is_empty()
-        && (file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut body).is_err())
-    {
+    // Seek instead of buffering: stream the requested span in bounded
+    // 64 KiB chunks below, so even full-file playback of a large FLAC
+    // never allocates more than 64 KiB for the body.
+    if file.seek(SeekFrom::Start(if status == 206 { start } else { 0 })).is_err() {
         write_plain_response(&mut stream, 500, "Internal Server Error", b"audio read failed", &origin);
         return;
     }
@@ -467,12 +463,18 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     if stream.write_all(response.as_bytes()).is_err() || is_head {
         return;
     }
-    if status == 206 {
-        let _ = stream.write_all(&body);
-    } else if file.seek(SeekFrom::Start(0)).is_ok() {
-        // Stream full responses through a tiny std::io::copy buffer rather
-        // than allocating a Vec the size of a large audio file.
-        let _ = std::io::copy(&mut file, &mut stream);
+    // Bounded streaming: at most 64 KiB in flight, whatever the file size.
+    let mut limited = (&file).take(content_length);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match limited.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if stream.write_all(&buf[..n]).is_err() {
+                    break;
+                }
+            }
+        }
     }
 }
 

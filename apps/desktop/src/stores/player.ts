@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   AppearanceMode,
   Crossfade,
@@ -191,6 +191,69 @@ type Store = {
   loadQueueSnapshot: (at: number) => void;
   deleteQueueSnapshot: (at: number) => void;
 };
+/**
+ * Write-coalescing localStorage for the persisted player store.
+ *
+ * The store `set()`s once per second during playback (elapsed, positions,
+ * listeningSeconds) and the partialized state includes larger collections
+ * (addedFiles, downloads, queueSnapshots...). Serializing and writing that
+ * on every set wastes CPU and disk on low-end machines. Writes are
+ * therefore debounced to at most one flush per 1.5s — state is identical
+ * within that window for practical purposes — and flushed synchronously on
+ * pagehide/beforeunload so nothing is lost on quit.
+ */
+const debouncedStorage = (() => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: [string, string] | null = null;
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (!pending) return;
+    const [name, value] = pending;
+    pending = null;
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      /* storage full or unavailable — the in-memory state still works */
+    }
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flush();
+    });
+  }
+  return {
+    getItem: (name: string) => {
+      try {
+        return window.localStorage.getItem(name);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name: string, value: string) => {
+      pending = [name, value];
+      if (timer) return;
+      timer = setTimeout(flush, 1500);
+    },
+    removeItem: (name: string) => {
+      pending = null;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try {
+        window.localStorage.removeItem(name);
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+})();
+
 const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
@@ -648,6 +711,7 @@ export const usePlayer = create<Store>()(
     {
       name: "nasheedlibrary-ui-v1",
       version: 5,
+      storage: createJSONStorage(() => debouncedStorage),
       merge: (persistedState, currentState) => ({
         ...currentState,
         ...(persistedState as Partial<Store>),

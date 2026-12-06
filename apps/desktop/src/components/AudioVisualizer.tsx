@@ -24,6 +24,37 @@ export function AudioVisualizer({
     if (!canvas || !context) return;
     let frame = 0;
     let lastFrame = 0;
+    // Canvas CSS-pixel dimensions, refreshed by the ResizeObserver only —
+    // reading layout every frame would force style/layout work per frame.
+    let viewWidth = 1;
+    let viewHeight = 1;
+    // The accent colour is read at most twice a second; getComputedStyle on
+    // every frame forces the engine to resolve styles all over again.
+    let accentCache = { r: 184, g: 166, b: 255 };
+    let accentCacheAt = 0;
+    // Reused analyser read-back buffers (avoid per-frame allocation).
+    let freqBuf: Uint8Array<ArrayBuffer> | null = null;
+    let timeBuf: Uint8Array<ArrayBuffer> | null = null;
+    // Soft radial-glow sprites for the nebula motes (cheaper + smoother
+    // than per-mote shadowBlur, which dominates mobile/integrated GPUs).
+    const sprites = new Map<string, HTMLCanvasElement>();
+    const glowSprite = (r: number, g: number, b: number) => {
+      const key = `${r},${g},${b}`;
+      let sprite = sprites.get(key);
+      if (sprite) return sprite;
+      sprite = document.createElement("canvas");
+      sprite.width = 64;
+      sprite.height = 64;
+      const sctx = sprite.getContext("2d")!;
+      const gradient = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gradient.addColorStop(0, `rgba(${key},1)`);
+      gradient.addColorStop(0.32, `rgba(${key},0.55)`);
+      gradient.addColorStop(1, `rgba(${key},0)`);
+      sctx.fillStyle = gradient;
+      sctx.fillRect(0, 0, 64, 64);
+      sprites.set(key, sprite);
+      return sprite;
+    };
     const frameInterval =
       quality === "efficient"
         ? 1000 / 15
@@ -44,13 +75,19 @@ export function AudioVisualizer({
     const resize = () => {
       const box = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(box.width * ratio));
-      canvas.height = Math.max(1, Math.round(box.height * ratio));
+      const cssWidth = Math.max(1, box.width);
+      const cssHeight = Math.max(1, box.height);
+      canvas.width = Math.max(1, Math.round(cssWidth * ratio));
+      canvas.height = Math.max(1, Math.round(cssHeight * ratio));
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      viewWidth = cssWidth;
+      viewHeight = cssHeight;
       draw();
     };
 
     const accentRgb = () => {
+      const now = performance.now();
+      if (now - accentCacheAt < 500) return accentCache;
       const style = getComputedStyle(document.documentElement);
       const accent =
         style.getPropertyValue("--accent").trim() || "#b8a6ff";
@@ -62,15 +99,16 @@ export function AudioVisualizer({
         return { r, g, b };
       }
       const num = Number.parseInt(hex.slice(0, 6), 16);
-      return Number.isFinite(num)
+      accentCache = Number.isFinite(num)
         ? { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 }
         : { r: 184, g: 166, b: 255 };
+      accentCacheAt = now;
+      return accentCache;
     };
 
     const draw = () => {
-      const box = canvas.getBoundingClientRect();
-      const width = box.width;
-      const height = box.height;
+      const width = viewWidth;
+      const height = viewHeight;
       context.clearRect(0, 0, width, height);
       const accent = accentRgb();
       context.fillStyle = `rgb(${accent.r}, ${accent.g}, ${accent.b})`;
@@ -115,16 +153,18 @@ export function AudioVisualizer({
       const data = (() => {
         if (wantsWave) {
           if (live && analyser) {
-            const d = new Uint8Array(analyser.fftSize);
-            analyser.getByteTimeDomainData(d);
-            return d;
+            if (!timeBuf || timeBuf.length !== analyser.fftSize)
+              timeBuf = new Uint8Array(analyser.fftSize);
+            analyser.getByteTimeDomainData(timeBuf);
+            return timeBuf;
           }
           return synthWave(1024);
         }
         if (live && analyser) {
-          const d = new Uint8Array(analyser.frequencyBinCount);
-          analyser.getByteFrequencyData(d);
-          return d;
+          if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
+            freqBuf = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(freqBuf);
+          return freqBuf;
         }
         return synth(96);
       })();
@@ -179,7 +219,9 @@ export function AudioVisualizer({
           const reach = Math.min(width, height) * 0.46;
           const points =
             quality === "efficient" ? 40 : quality === "balanced" ? 64 : 88;
-          const bass = data.slice(0, 8).reduce((a, b) => a + b, 0) / 8 / 255;
+          let bass = 0;
+          for (let i = 0; i < 8; i++) bass += data[i] ?? 0;
+          bass /= 8 * 255;
           nebulaAngle += 0.012 + bass * 0.03;
           context.globalAlpha = 0.1 + bass * 0.12;
           context.beginPath();
@@ -197,14 +239,11 @@ export function AudioVisualizer({
             const x = cx + Math.cos(angle) * orbit;
             const y = cy + Math.sin(angle) * orbit;
             const radius = 0.7 + sample * 2.6;
+            const sprite = glowSprite(accent.r, accent.g, accent.b);
+            const size = radius * (7 + sample * 5);
             context.globalAlpha = 0.3 + sample * 0.7;
-            context.shadowBlur = 6 + sample * 16;
-            context.shadowColor = `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`;
-            context.beginPath();
-            context.arc(x, y, radius, 0, Math.PI * 2);
-            context.fill();
+            context.drawImage(sprite, x - size / 2, y - size / 2, size, size);
           }
-          context.shadowBlur = 0;
           return;
         }
 
@@ -215,7 +254,9 @@ export function AudioVisualizer({
           const barCount =
             quality === "efficient" ? 48 : quality === "balanced" ? 72 : 96;
           const step = (Math.PI * 2) / barCount;
-          const bass = data.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+          let bass = 0;
+          for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
+          bass /= 10;
           context.beginPath();
           context.arc(cx, cy, radius * (0.92 + (bass / 255) * 0.14), 0, Math.PI * 2);
           context.globalAlpha = 0.16;
@@ -262,10 +303,10 @@ export function AudioVisualizer({
     };
 
     const start = () => {
-      analyser = currentAudioAnalyser();
+      analyser = currentAudioAnalyser() ?? analyser;
       cancelAnimationFrame(frame);
       draw();
-      if (native && playing && analyser && !reduceMotion)
+      if (playing && !reduceMotion && !document.hidden)
         frame = requestAnimationFrame(loop);
     };
     const loop = (timestamp: number) => {
@@ -276,15 +317,25 @@ export function AudioVisualizer({
       frame = requestAnimationFrame(loop);
     };
     const ready = () => start();
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else {
+        start();
+      }
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     window.addEventListener("nasheed-analyser-ready", ready);
+    document.addEventListener("visibilitychange", onVisibility);
     resize();
     start();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("nasheed-analyser-ready", ready);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [playing, mode, native, quality]);
   return (
