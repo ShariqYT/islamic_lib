@@ -151,66 +151,62 @@ export function NowPlayingDeck() {
               </button>
             </div>
 
-            <div className="progress-row">
-              <time>{formatTime(elapsed)}</time>
-              <div className="progress-track">
-                <span
-                  className="progress-fill"
-                  style={{
-                    width: `${
-                      track.duration
-                        ? Math.min(100, (elapsed / track.duration) * 100)
-                        : 0
-                    }%`,
+            <div className="deck-group">
+              <span className="group-label">PLAYBACK</span>
+              <div className="seek-bar">
+                <input
+                  aria-label="Playback position"
+                  type="range"
+                  min="0"
+                  max={track.duration || 1}
+                  value={Math.min(elapsed, track.duration || 0)}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  style={RangeStyle(elapsed, track.duration || 0)}
+                />
+                <div className="seek-times">
+                  <span>{formatTime(elapsed)}</span>
+                  <span>{formatTime(track.duration)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="deck-group">
+              <span className="group-label">SOUND</span>
+              <div className="deck-actions">
+                <button
+                  className={`tool-btn ${
+                    favorites.includes(track.id) ? "is-favorite" : ""
+                  }`}
+                  onClick={() => toggleFavorite(track.id)}
+                  aria-label="Toggle favorite"
+                  title="Toggle favorite"
+                >
+                  <Heart
+                    size={17}
+                    fill={favorites.includes(track.id) ? "currentColor" : "none"}
+                  />
+                </button>
+                <SleepTimer
+                  onExpire={() => {
+                    if (isNativeDesktop)
+                      window.dispatchEvent(new CustomEvent("nasheed-stop"));
+                    usePlayer.setState({ playing: false });
                   }}
                 />
+                <button
+                  className={`tool-btn ${queueOpen ? "active" : ""}`}
+                  onClick={() => setQueueOpen(!queueOpen)}
+                  aria-label="Toggle queue"
+                  title="Queue"
+                >
+                  <ListMusic size={17} />
+                </button>
               </div>
-              <time>{formatTime(track.duration)}</time>
-            </div>
-            <input
-              aria-label="Playback position"
-              type="range"
-              min="0"
-              max={track.duration || 1}
-              value={Math.min(elapsed, track.duration || 0)}
-              onChange={(e) => seek(Number(e.target.value))}
-              style={RangeStyle(elapsed, track.duration || 0)}
-            />
-
-            <div className="deck-tools">
-              <button
-                className={`tool-btn ${
-                  favorites.includes(track.id) ? "is-favorite" : ""
-                }`}
-                onClick={() => toggleFavorite(track.id)}
-                aria-label="Toggle favorite"
-                title="Toggle favorite"
-              >
-                <Heart
-                  size={17}
-                  fill={favorites.includes(track.id) ? "currentColor" : "none"}
-                />
-              </button>
-              <SleepTimer
-                onExpire={() => {
-                  if (isNativeDesktop)
-                    window.dispatchEvent(new CustomEvent("nasheed-stop"));
-                  usePlayer.setState({ playing: false });
-                }}
-              />
-              <button
-                className={`tool-btn ${queueOpen ? "active" : ""}`}
-                onClick={() => setQueueOpen(!queueOpen)}
-                aria-label="Toggle queue"
-                title="Queue"
-              >
-                <ListMusic size={17} />
-              </button>
-              <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6 }}>
+              <div className="deck-volume">
                 {volume === 0 ? (
-                  <VolumeX size={16} />
+                  <VolumeX size={15} />
                 ) : (
-                  <Volume2 size={16} />
+                  <Volume2 size={15} />
                 )}
                 <input
                   aria-label="Volume"
@@ -219,21 +215,22 @@ export function NowPlayingDeck() {
                   max="100"
                   value={volume}
                   onChange={(e) => setVolume(Number(e.target.value))}
-                  style={{ ...RangeStyle(volume, 100), width: 80 }}
+                  style={RangeStyle(volume, 100)}
                 />
+                <span className="vol-value">{volume}</span>
               </div>
             </div>
 
-            <div className="deck-viz-label">
-              <AudioLines size={13} /> VISUALIZER
-            </div>
-            <div className="deck-viz">
-              <AudioVisualizer
-                playing={playing}
-                mode={viz}
-                native={isNativeDesktop}
-                quality={visualizerQuality}
-              />
+            <div className="deck-group">
+              <span className="group-label">VISUALIZER</span>
+              <div className="deck-viz">
+                <AudioVisualizer
+                  playing={playing}
+                  mode={viz}
+                  native={isNativeDesktop}
+                  quality={visualizerQuality}
+                />
+              </div>
             </div>
 
             <div className="deck-tabs">
