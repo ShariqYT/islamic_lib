@@ -252,75 +252,124 @@ export function AudioVisualizer({
         }
 
         if (wantsNcs) {
+          // The NCS "Trap Circle" (NoCopyrightSounds / NoCopyrightNation):
+          // a near-black core with a hot neon rim, wrapped in a dense,
+          // mirrored, full-360° spectrum of thin radial spikes whose
+          // silhouette is a smooth Bézier curve — lows at the base,
+          // highs at the apex — plus white-hot bar tips on the peaks.
           const cx = width / 2;
           const cy = height / 2;
           const minDim = Math.min(width, height);
-          const maxSpike = minDim * 0.21;
+          const maxSpike = minDim * 0.24;
           const barCount =
-            quality === "efficient" ? 64 : quality === "balanced" ? 96 : 128;
+            quality === "efficient" ? 72 : quality === "balanced" ? 108 : 144;
           let bass = 0;
           for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
           bass /= 2550;
-          ncsAngle += 0.0016 + bass * 0.005;
-          const discR = minDim * 0.21 * (1 + bass * 0.17);
+          ncsAngle += 0.002 + bass * 0.004;
+          const discR = minDim * 0.2 * (1 + bass * 0.16);
+          const accentCss = `${accent.r}, ${accent.g}, ${accent.b}`;
           // ambient core glow
           const sprite = glowSprite(accent.r, accent.g, accent.b);
-          const glowSize = discR * (3 + bass * 1.6);
+          const glowSize = discR * (3.2 + bass * 1.6);
           context.globalAlpha = 0.5 + bass * 0.3;
           context.drawImage(sprite, cx - glowSize / 2, cy - glowSize / 2, glowSize, glowSize);
-          // the Trap Circle — near-black core, hot neon rim
+          // core: near-black disc, accent bleeding in at the rim
           const grad = context.createRadialGradient(cx, cy, 0, cx, cy, discR);
-          grad.addColorStop(0, "rgba(5,8,16,0.94)");
-          grad.addColorStop(0.78, "rgba(5,8,16,0.72)");
-          grad.addColorStop(0.92, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.85)`);
-          grad.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.06)`);
-          context.globalAlpha = 0.96;
+          grad.addColorStop(0, "rgba(5,8,16,0.96)");
+          grad.addColorStop(0.74, "rgba(5,8,16,0.8)");
+          grad.addColorStop(0.9, `rgba(${accentCss}, 0.9)`);
+          grad.addColorStop(1, `rgba(${accentCss}, 0.05)`);
+          context.globalAlpha = 0.97;
           context.fillStyle = grad;
           context.beginPath();
           context.arc(cx, cy, discR, 0, Math.PI * 2);
           context.fill();
-          context.globalAlpha = 0.72 + bass * 0.28;
-          context.strokeStyle = `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`;
-          context.lineWidth = 2 + bass * 3;
+          // crisp rim — the circle the bars grow from
+          context.globalAlpha = 0.78 + bass * 0.22;
+          context.strokeStyle = `rgba(${accentCss}, 0.98)`;
+          context.lineWidth = 1.6 + bass * 2.6;
           context.beginPath();
           context.arc(cx, cy, discR, 0, Math.PI * 2);
           context.stroke();
-          // bass shockwave ring inside the core
+          // inner bass shockwave
           if (bass > 0.03) {
-            context.globalAlpha = 0.12 + bass * 0.38;
-            context.lineWidth = 3 + bass * 9;
+            context.globalAlpha = 0.1 + bass * 0.36;
+            context.lineWidth = 2.5 + bass * 8;
             context.beginPath();
-            context.arc(cx, cy, discR * 0.78, 0, Math.PI * 2);
+            context.arc(cx, cy, discR * 0.8, 0, Math.PI * 2);
             context.stroke();
           }
-          // full-360° mirrored spectrum — lows at the bottom, highs at
-          // the apex, sweeping symmetrically like the NCS Trap Circle
+          // spectrum — full 360°, mirrored about the vertical axis
           const step = (Math.PI * 2) / barCount;
-          const barWidth = Math.max(1.4, ((Math.PI * discR) / barCount) * 0.6);
+          const inner = discR + 2;
+          const spikeW = Math.max(1.1, ((Math.PI * 2 * inner) / barCount) * 0.68);
+          const tipW = spikeW * 0.52;
+          const heights = new Float32Array(barCount);
+          const angles = new Float32Array(barCount);
           for (let i = 0; i < barCount; i++) {
             const t = i / barCount;
             const half = t < 0.5 ? t * 2 : (1 - t) * 2;
             const bin = Math.min(
               data.length - 1,
-              Math.floor(Math.pow(half, 1.55) * data.length * 0.72),
+              Math.floor(Math.pow(half, 1.5) * data.length * 0.72),
             );
             const sample = (data[bin] ?? 0) / 255;
-            const len = Math.max(1.5, Math.pow(sample, 1.35) * maxSpike);
-            const angle = i * step + ncsAngle - Math.PI / 2;
-            const inner = discR + 3;
-            context.globalAlpha = 0.22 + sample * 0.78;
-            context.strokeStyle = `rgba(${accent.r}, ${accent.g}, ${accent.b}, ${0.35 + sample * 0.65})`;
-            context.lineWidth = barWidth;
+            const len = Math.max(1.5, Math.pow(sample, 1.3) * maxSpike);
+            heights[i] = len;
+            angles[i] = i * step + ncsAngle - Math.PI / 2;
+            const cosA = Math.cos(angles[i]);
+            const sinA = Math.sin(angles[i]);
+            // body of the spike
+            context.globalAlpha = 0.3 + sample * 0.7;
+            context.strokeStyle = `rgba(${accentCss}, ${0.4 + sample * 0.6})`;
+            context.lineWidth = spikeW;
             context.beginPath();
-            context.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-            context.lineTo(cx + Math.cos(angle) * (inner + len), cy + Math.sin(angle) * (inner + len));
+            context.moveTo(cx + cosA * inner, cy + sinA * inner);
+            context.lineTo(cx + cosA * (inner + len), cy + sinA * (inner + len));
             context.stroke();
+            // white-hot tip on the upper stretch of each spike
+            if (sample > 0.18) {
+              const tipStart = inner + len * 0.76;
+              context.globalAlpha = 0.25 + sample * 0.65;
+              context.strokeStyle = `rgba(255, 255, 255, ${0.28 + sample * 0.6})`;
+              context.lineWidth = tipW;
+              context.beginPath();
+              context.moveTo(cx + cosA * tipStart, cy + sinA * tipStart);
+              context.lineTo(cx + cosA * (inner + len), cy + sinA * (inner + len));
+              context.stroke();
+            }
           }
-          // faint outer boundary ring
-          context.globalAlpha = 0.1;
+          // neon silhouette — smooth Catmull-Rom curve through the peaks,
+          // closed around the full circle, the signature NCS outline
+          const pts: Array<[number, number]> = [];
+          for (let i = 0; i < barCount; i++) {
+            const a = angles[i];
+            const r = inner + heights[i] + 1.5;
+            pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+          }
+          context.globalAlpha = 0.85;
+          context.strokeStyle = `rgba(${accentCss}, 0.95)`;
+          context.lineWidth = 1.5;
+          context.beginPath();
+          const n = pts.length;
+          const p = (i: number) => pts[((i % n) + n) % n]!;
+          context.moveTo(p(0)[0], p(0)[1]);
+          for (let i = 0; i < n; i++) {
+            const p0 = p(i - 1), p1 = p(i), p2 = p(i + 1), p3 = p(i + 2);
+            const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+            const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+            const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+            const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+            context.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2[0], p2[1]);
+          }
+          context.closePath();
+          context.stroke();
+          // faint boundary ring
+          context.globalAlpha = 0.09;
           context.lineWidth = 1;
           context.beginPath();
-          context.arc(cx, cy, discR + maxSpike + 6, 0, Math.PI * 2);
+          context.arc(cx, cy, inner + maxSpike + 6, 0, Math.PI * 2);
           context.stroke();
           context.globalAlpha = 1;
           return;

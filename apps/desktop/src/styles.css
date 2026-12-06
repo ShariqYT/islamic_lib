@@ -3233,14 +3233,20 @@ body {
 .settings-topbar {
   position: sticky; top: 0; z-index: 40;
   margin: 0 0 20px; padding: 12px 2px;
-  background: transparent;
+  background: color-mix(in srgb, var(--bg) 74%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  backdrop-filter: blur(22px) saturate(1.15);
+  border-bottom: 1px solid var(--hairline);
 }
 .settings-topbar-inner {
   display: flex; gap: 4px; align-items: center;
   padding: 5px; border-radius: 15px; width: max-content; max-width: 100%;
   overflow-x: auto; scrollbar-width: none;
   border: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
 }
 .settings-topbar-inner::-webkit-scrollbar { display: none; }
 .settings-tab {
