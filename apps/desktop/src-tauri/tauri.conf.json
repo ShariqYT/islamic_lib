@@ -48,7 +48,9 @@
     "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
     "windows": {
       "wix": {
-        "language": "en-US"
+        "language": "en-US",
+        "bannerPath": "wix/banner.bmp",
+        "dialogImagePath": "wix/dialog.bmp"
       }
     }
   }
