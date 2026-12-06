@@ -9,6 +9,9 @@ echo  Needs: Android Studio, free, plus Android SDK "Android 15, API 35"
 echo  https://developer.android.com/studio
 echo  Java: 17-23 ONLY, Gradle 8.11.1 + Kotlin cannot run on JDK 24+
 echo ============================================================
+echo   Tip: "build-apk.bat clean" wipes stale build outputs + stops
+echo   all Gradle daemons first - use it after any strange failure.
+echo ============================================================
 echo.
 
 rem --- Android SDK -------------------------------------------------------
@@ -118,12 +121,24 @@ if not exist "%ANDROID_HOME%\platforms\android-35" (
 )
 
 echo.
+if /i "%~1"=="clean" (
+  echo.
+  echo Cleaning stale build outputs and stopping all Gradle daemons...
+  call gradlew.bat --stop >nul 2>&1
+  rmdir /s /q "app\build" 2>nul
+  rmdir /s /q "build" 2>nul
+  echo Clean done - full rebuild from scratch.
+)
+
+echo.
 echo Building the APK, first build downloads Gradle + Media3...
 call "%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /i version
 call gradlew.bat assembleDebug --stacktrace
 if errorlevel 1 (
   echo.
   echo ERROR: Gradle build failed - see the stacktrace above.
+  echo If it mentions stale dex archives, duplicate classes or a
+  echo vanished daemon, run:  apps\mobile\build-apk.bat clean
   pause
   exit /b 1
 )

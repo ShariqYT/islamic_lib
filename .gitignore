@@ -65,3 +65,7 @@ apps/mobile/IslamicLib-debug.apk
 
 # Reference screenshots pulled during design research
 image-search/
+
+# Local build/crash artifacts
+deps.txt
+hs_err_pid*.log
