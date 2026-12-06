@@ -17,6 +17,7 @@ import {
 import { usePlayer } from "../stores/player";
 import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
+import { NowPlayingDeck } from "./NowPlayingDeck";
 import type { PageId } from "../types";
 
 interface NavItem {
@@ -238,6 +239,7 @@ export function Stage({
           </div>
         </div>
       </main>
+      <NowPlayingDeck />
     </div>
   );
 }

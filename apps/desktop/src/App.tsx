@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Stage } from "./components/Stage";
 import { NativeAudio } from "./components/NativeAudio";
-import { NowPlayingDeck, ExpandedStage } from "./components/NowPlayingDeck";
+import { ExpandedStage } from "./components/NowPlayingDeck";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
@@ -208,7 +208,6 @@ export function App() {
           </motion.div>
         </AnimatePresence>
       </Stage>
-      <NowPlayingDeck />
       <ExpandedStage />
       <CommandPalette
         open={paletteOpen}
