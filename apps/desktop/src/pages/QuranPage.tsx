@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { Select } from "../components/ui/select";
 import { HintTooltip } from "../components/ui/tooltip";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -166,11 +167,7 @@ function QuranIndex({
           <p>All 114 surahs in Uthmani script with transliteration, ten translations and verse-by-verse recitation.</p>
         </div>
         <div className="page-head-actions">
-          <select aria-label="Translation language" value={translation} onChange={(e) => onTranslation(e.target.value as QuranTranslationCode)} className="head-select">
-            {quranTranslationLanguages.map((l) => (
-              <option key={l.code} value={l.code}>{l.label} · {l.native}</option>
-            ))}
-          </select>
+          <Select ariaLabel="Translation language" value={translation} onValueChange={(v) => onTranslation(v as QuranTranslationCode)} options={quranTranslationLanguages.map((l) => ({ value: l.code, label: `${l.label} · ${l.native}` }))} />
         </div>
       </div>
 
@@ -455,17 +452,13 @@ function QuranReader({
       <div className="reader-toolbar">
         <Button variant="ghost" size="sm" onClick={onBack}><ChevronLeft size={15} /> All surahs</Button>
         <div className="reader-toolbar-actions">
-          <select aria-label="Reciter" value={reciterId} onChange={(e) => setReciter(e.target.value)} className="head-select">
-            {quranReciters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          <select
-            aria-label="Tafsir edition"
+          <Select ariaLabel="Reciter" value={reciterId} onValueChange={setReciter} options={quranReciters.map((r) => ({ value: r.id, label: r.name }))} />
+          <Select
+            ariaLabel="Tafsir edition"
             value={edition.slug}
-            onChange={(e) => { setTafsirSlug(e.target.value); setTafsirOpen(null); }}
-            className="head-select"
-          >
-            {tafsirEditions.map((e) => <option key={e.slug} value={e.slug}>{e.language} · {e.name}</option>)}
-          </select>
+            onValueChange={(v) => { setTafsirSlug(v); setTafsirOpen(null); }}
+            options={tafsirEditions.map((e) => ({ value: e.slug, label: `${e.language} · ${e.name}` }))}
+          />
           <label className="reader-fontsize">
             <span>Text</span>
             <Slider value={[fontSize]} min={20} max={44} step={1} onValueChange={(v) => setFontSize(v[0]!)} className="w-24" />

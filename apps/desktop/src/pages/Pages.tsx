@@ -1,13 +1,20 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowLeft,
   ArrowUpRight,
+  AudioLines,
   Check,
+  CircleUserRound,
   Disc3,
   FolderPlus,
   Grid2X2,
+  HardDrive,
   List,
+  Monitor,
+  Moon,
+  MoonStar,
+  Palette,
   Plus,
   Sparkles,
   Play,
@@ -16,16 +23,17 @@ import {
   Music2,
   Heart,
   Library,
+  Sun,
 } from "lucide-react";
+import { motion } from "framer-motion";
+import gsap from "gsap";
 import { tracks } from "../data/tracks";
 import { usePlayer } from "../stores/player";
 import type {
-  AppearanceMode,
   PageId,
-  SurfaceMaterial,
-  ThemeId,
   Track,
 } from "../types";
+import { themes, surfaceMaterials } from "../lib/themes";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
 import { Card3D } from "../components/ui/3d-card";
@@ -37,6 +45,8 @@ import { Switch } from "../components/ui/switch";
 import { EqPanel } from "../components/EqPanel";
 import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
+import { Select } from "../components/ui/select";
+import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
 import { StatsPage } from "./StatsPage";
 import { OnlinePage } from "./OnlinePage";
@@ -44,7 +54,7 @@ import { QuranPage } from "./QuranPage";
 import { WorshipPage } from "./WorshipPage";
 import { DownloadsPage } from "./DownloadsPage";
 import { AccountPage } from "./AccountPage";
-import { BookOpen, Globe, MoonStar, User } from "lucide-react";
+import { BookOpen, Globe } from "lucide-react";
 import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
@@ -427,14 +437,13 @@ function LibraryPage() {
       </Heading>
       <div className="toolbar">
         <span className="count">{items.length} recordings</span>
-        <label className="sort">
-          <ArrowDownWideNarrow size={14} />
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort recordings">
-            <option value="title">Title</option>
-            <option value="reciter">Reciter</option>
-            <option value="length">Duration</option>
-          </select>
-        </label>
+        <ArrowDownWideNarrow size={14} aria-hidden style={{ color: "var(--text-3)" }} />
+        <Select
+          value={sort}
+          onValueChange={setSort}
+          options={[{ value: "title", label: "Title" }, { value: "reciter", label: "Reciter" }, { value: "length", label: "Duration" }]}
+          ariaLabel="Sort recordings"
+        />
       </div>
       {loading ? (
         <div className="empty-state"><p>Reading your library…</p></div>
@@ -793,50 +802,25 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   );
 }
 
-const themes: {
-  id: ThemeId;
-  name: string;
-  mode: "dark" | "light";
-  swatches: string[];
-}[] = [
-  { id: "watermelon", name: "Watermelon", mode: "dark", swatches: ["#160f14", "#261a22", "#ff7182"] },
-  { id: "midnight", name: "Midnight", mode: "dark", swatches: ["#0d0f16", "#1a1e2b", "#b8a6ff"] },
-  { id: "obsidian", name: "Obsidian", mode: "dark", swatches: ["#0a0b0d", "#171a1f", "#c3c9cf"] },
-  { id: "aurora", name: "Aurora", mode: "dark", swatches: ["#081314", "#12282a", "#8dd6c7"] },
-  { id: "dune", name: "Dune", mode: "dark", swatches: ["#17120c", "#292117", "#d4ad78"] },
-  { id: "rose", name: "Rosewood", mode: "dark", swatches: ["#150d12", "#271720", "#fa8baf"] },
-  { id: "ocean", name: "Ocean", mode: "dark", swatches: ["#07101a", "#112534", "#79c8ee"] },
-  { id: "amethyst", name: "Amethyst", mode: "dark", swatches: ["#0d0b17", "#1c1830", "#bd9aff"] },
-  { id: "forest", name: "Forest", mode: "dark", swatches: ["#08130e", "#12291f", "#90cda7"] },
-  { id: "paper", name: "Paper", mode: "light", swatches: ["#f3f0ea", "#ffffff", "#7563a8"] },
-  { id: "mist", name: "Mist", mode: "light", swatches: ["#eef2f6", "#ffffff", "#587b9b"] },
-  { id: "ivory", name: "Ivory", mode: "light", swatches: ["#f6f1e7", "#ffffff", "#a07b39"] },
-  { id: "rose-light", name: "Rose Silk", mode: "light", swatches: ["#fbf0f3", "#ffffff", "#b85d78"] },
-  { id: "indigo", name: "Indigo", mode: "dark", swatches: ["#0a0d1c", "#161c36", "#8ea2ff"] },
-  { id: "ember", name: "Ember", mode: "dark", swatches: ["#150c0a", "#281915", "#ff9a5a"] },
-  { id: "mint", name: "Mint", mode: "dark", swatches: ["#07140f", "#112b22", "#6fe0c0"] },
-];
-const surfaceMaterials: { id: SurfaceMaterial; name: string; detail: string }[] = [
-  { id: "soft", name: "Soft", detail: "Quiet solid surfaces" },
-  { id: "glass", name: "Glass", detail: "Transparent layers" },
-  { id: "acrylic", name: "Acrylic", detail: "Tinted blur" },
-  { id: "frost", name: "Frost", detail: "Diffused, cool panels" },
-  { id: "clay", name: "Clay", detail: "Soft raised surfaces" },
-];
-
 function AccountSettingsRow() {
   const signedInEmail = usePlayer((s) => s.signedInEmail);
   const accountName = usePlayer((s) => s.accountName);
+  const accountAvatar = usePlayer((s) => s.accountAvatar);
   const unread = usePlayer((s) => s.unreadNotifications);
   const setPage = usePlayer((s) => s.setPage);
   return (
     <div className="setting-row">
-      <div className="label">
-        <b>{signedInEmail ? (accountName || signedInEmail) : "Not signed in"}</b>
-        <small>{signedInEmail ? `Signed in${unread ? ` · ${unread} unread notification${unread === 1 ? "" : "s"}` : ""}` : "Streaming and downloads need an account"}</small>
+      <div className="label" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {signedInEmail && (
+          <Avatar url={accountAvatar} name={accountName} email={signedInEmail} size={38} />
+        )}
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <b>{signedInEmail ? (accountName || signedInEmail) : "Not signed in"}</b>
+          <small>{signedInEmail ? `Signed in${unread ? ` · ${unread} unread notification${unread === 1 ? "" : "s"}` : ""}` : "Streaming and downloads need an account"}</small>
+        </span>
       </div>
       <Button size="sm" variant="ghost" onClick={() => setPage("account")}>
-        <User size={14} /> {signedInEmail ? "Manage account" : "Sign in"}
+        <CircleUserRound size={14} /> {signedInEmail ? "Manage account" : "Sign in"}
       </Button>
     </div>
   );
@@ -848,9 +832,9 @@ function LanguageSettingsRow() {
   return (
     <div className="setting-row">
       <div className="label"><b>App language</b><small>Interface language — Urdu and Arabic switch the layout to RTL</small></div>
-      <div className="switch-group">
+      <div className="mode-switch" role="radiogroup" aria-label="Interface language">
         {([["en", "English"], ["ur", "اردو"], ["ar", "العربية"]] as const).map(([id, label]) => (
-          <button key={id} className={uiLanguage === id ? "selected" : ""} onClick={() => setUiLanguage(id)}>{label}</button>
+          <button key={id} role="radio" aria-checked={uiLanguage === id} className={uiLanguage === id ? "selected" : ""} onClick={() => setUiLanguage(id)}>{label}</button>
         ))}
       </div>
     </div>
@@ -877,6 +861,20 @@ function PrayerAlertRow() {
   );
 }
 
+const SETTINGS_SECTIONS = [
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "sound", label: "Sound & playback", icon: AudioLines },
+  { id: "account", label: "Account & language", icon: CircleUserRound },
+  { id: "worship", label: "Prayer alerts", icon: MoonStar },
+  { id: "local", label: "Local library", icon: HardDrive },
+] as const;
+type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
+
+const ACCENTS = [
+  "#ff7182", "#f39c6b", "#e5c07b", "#a7d78f", "#8dd6c7",
+  "#79c8ee", "#b8a6ff", "#fa8baf", "#6fe0c0", "#bd9aff",
+];
+
 function SettingsPage() {
   const theme = usePlayer((s) => s.theme),
     setTheme = usePlayer((s) => s.setTheme),
@@ -896,141 +894,241 @@ function SettingsPage() {
     setVolume = usePlayer((s) => s.setVolume),
     crossfade = usePlayer((s) => s.crossfade),
     setCrossfade = usePlayer((s) => s.setCrossfade);
-  const accents = ["#ff7182", "#f39c6b", "#a7d78f", "#8dd6c7", "#b8a6ff"];
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [section, setSection] = useState<SettingsSectionId>("appearance");
+
+  // Scroll-spy for the section rail.
+  useEffect(() => {
+    const groups = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-settings-section]"),
+    );
+    if (!groups.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.getAttribute("data-settings-section");
+            if (id) setSection(id as SettingsSectionId);
+          }
+        }
+      },
+      { rootMargin: "-15% 0px -60% 0px", threshold: 0 },
+    );
+    groups.forEach((group) => observer.observe(group));
+    return () => observer.disconnect();
+  }, []);
+
+  // gsap stagger-in for the settings groups on mount.
+  useEffect(() => {
+    if (!rootRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        ".settings-group",
+        { autoAlpha: 0, y: 24 },
+        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.09, ease: "power3.out", clearProps: "all" },
+      );
+    }, rootRef);
+    return () => ctx.revert();
+  }, []);
+
+  const jumpTo = (id: SettingsSectionId) =>
+    document
+      .querySelector(`[data-settings-section="${id}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   return (
     <>
       <Heading page="settings" />
-      <div className="settings-stack">
-        <section className="settings-group">
-          <div className="settings-group-title">
-            <span className="eyebrow">THE ROOM</span>
-            <h2>Appearance</h2>
-            <p>Choose a color atmosphere. Your selection is saved on this device.</p>
-          </div>
-          <div className="setting-row">
-            <div className="label"><b>Interface appearance</b><small>Follow your system or choose a fixed mode</small></div>
-            <div className="switch-group">
-              {(["system", "light", "dark"] as AppearanceMode[]).map((mode) => (
-                <button key={mode} className={appearanceMode === mode ? "selected" : ""} onClick={() => setAppearanceMode(mode)}>
-                  {mode === "system" ? "System" : mode === "light" ? "Light" : "Dark"}
-                </button>
-              ))}
+      <div className="settings-shell" ref={rootRef}>
+        <aside className="settings-rail" aria-label="Settings sections">
+          {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              className={`settings-rail-item ${section === id ? "active" : ""}`}
+              aria-current={section === id ? "true" : undefined}
+              onClick={() => jumpTo(id)}
+            >
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </aside>
+
+        <div className="settings-stack">
+          {/* ---------- APPEARANCE ---------- */}
+          <section className="settings-group" data-settings-section="appearance">
+            <div className="settings-group-title">
+              <span className="eyebrow">THE ROOM</span>
+              <h2><span className="settings-group-icon"><Palette size={15} /></span> Appearance</h2>
+              <p>Mode, atmosphere, accent and finish — everything is saved on this device.</p>
             </div>
-          </div>
-          {(["dark", "light"] as const).map((paletteMode) => (
-            <div key={paletteMode} style={{ marginTop: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                <span className="eyebrow">{paletteMode === "dark" ? "DARK PALETTES" : "LIGHT PALETTES"}</span>
-                <small style={{ color: "var(--text-3)", fontSize: 10 }}>{paletteMode === "dark" ? "Deep, low-glare tones" : "Bright, high-clarity surfaces"}</small>
-              </div>
-              <div className="theme-options">
-                {themes.filter((c) => c.mode === paletteMode).map((t) => (
-                  <button key={t.id} className={`theme-choice ${theme === t.id ? "chosen" : ""}`} onClick={() => { setTheme(t.id); setAppearanceMode(t.mode); }}>
-                    <span className="theme-preview" style={{ background: t.swatches[0] }}>
-                      <i style={{ background: t.swatches[1] }} />
-                      <b style={{ background: t.swatches[2] }} />
-                    </span>
-                    <span>{t.name}</span>
-                    {theme === t.id && <Check size={14} style={{ position: "absolute", top: 8, right: 8 }} />}
+
+            <div className="setting-row">
+              <div className="label"><b>Interface appearance</b><small>System follows your OS; light and dark pin one mode</small></div>
+              <div className="mode-switch" role="radiogroup" aria-label="Interface appearance">
+                {([["system", Monitor, "System"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]] as const).map(([id, Icon, label]) => (
+                  <button key={id} role="radio" aria-checked={appearanceMode === id} className={appearanceMode === id ? "selected" : ""} onClick={() => setAppearanceMode(id)}>
+                    <Icon size={13} /> {label}
                   </button>
                 ))}
               </div>
             </div>
-          ))}
-          <div className="setting-row">
-            <div className="label"><b>Accent color</b><small>Used for the active track and primary actions</small></div>
-            <div style={{ display: "flex", gap: 8 }}>
-              {accents.map((c) => (
-                <button key={c} aria-label={`Choose accent ${c}`} className={`theme-choice ${accent === c ? "chosen" : ""}`} style={{ width: 40, height: 40, padding: 0, justifyContent: "center" }} onClick={() => setAccent(c)}>
-                  <span style={{ width: 24, height: 24, borderRadius: 8, background: c, display: "block" }} />
-                </button>
-              ))}
+
+            {(["dark", "light"] as const).map((paletteMode) => (
+              <div key={paletteMode} style={{ marginTop: 18 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+                  <span className="eyebrow">{paletteMode === "dark" ? "DARK ATMOSPHERES" : "LIGHT ATMOSPHERES"}</span>
+                  <small style={{ color: "var(--text-3)", fontSize: 10 }}>{paletteMode === "dark" ? "Deep, low-glare tones" : "Bright, high-clarity surfaces"}</small>
+                </div>
+                <div className="theme-options">
+                  {themes.filter((t) => t.mode === paletteMode).map((t) => (
+                    <button
+                      key={t.id}
+                      className={`theme-choice ${theme === t.id ? "chosen" : ""}`}
+                      aria-pressed={theme === t.id}
+                      onClick={() => { setTheme(t.id); setAppearanceMode(t.mode); }}
+                    >
+                      {theme === t.id && (
+                        <motion.span
+                          layoutId="theme-check"
+                          className="theme-check"
+                          transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                        >
+                          <Check size={12} strokeWidth={3.2} />
+                        </motion.span>
+                      )}
+                      <span className="theme-preview" style={{ background: t.swatches[0] }}>
+                        <i style={{ background: t.swatches[1] }} />
+                        <b style={{ background: t.swatches[2] }} />
+                      </span>
+                      <span className="theme-name">{t.name}</span>
+                      <span className="theme-hint">{t.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            <div className="setting-row" style={{ borderBottom: 0, marginTop: 18 }}>
+              <div className="label"><b>Accent color</b><small>Active track, primary actions and the EQ console</small></div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", maxWidth: 280 }}>
+                {ACCENTS.map((c) => (
+                  <button
+                    key={c}
+                    aria-label={`Accent ${c}`}
+                    aria-pressed={accent === c}
+                    className={`accent-swatch ${accent === c ? "chosen" : ""}`}
+                    style={{ background: `linear-gradient(150deg, ${c}, color-mix(in srgb, ${c} 62%, #000))`, color: c }}
+                    onClick={() => setAccent(c)}
+                  >
+                    {accent === c && <Check size={15} color="#101014" strokeWidth={3.2} />}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <div style={{ marginTop: 18 }}>
-            <div style={{ marginBottom: 12 }} className="label"><b>Surface material</b><small>Choose the finish used across panels and cards</small></div>
-            <div className="theme-options" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
-              {surfaceMaterials.map((m) => (
-                <button key={m.id} className={`theme-choice ${surfaceMaterial === m.id ? "chosen" : ""}`} onClick={() => setSurfaceMaterial(m.id)}>
-                  <span style={{ height: 28, borderRadius: 8, background: "var(--surface-3)", display: "block", marginBottom: 4 }} />
-                  <span>{m.name}</span>
-                  <small style={{ fontSize: 10, color: "var(--text-3)" }}>{m.detail}</small>
-                </button>
-              ))}
+
+            <div style={{ marginTop: 14 }}>
+              <div className="label" style={{ marginBottom: 10 }}><b>Surface material</b><small>Finish used across panels, cards and the sidebar</small></div>
+              <div className="material-grid">
+                {surfaceMaterials.map((m) => (
+                  <button
+                    key={m.id}
+                    className={`theme-choice ${surfaceMaterial === m.id ? "chosen" : ""}`}
+                    aria-pressed={surfaceMaterial === m.id}
+                    onClick={() => setSurfaceMaterial(m.id)}
+                  >
+                    {surfaceMaterial === m.id && (
+                      <motion.span
+                        layoutId="material-check"
+                        className="theme-check"
+                        transition={{ type: "spring", stiffness: 500, damping: 32 }}
+                      >
+                        <Check size={12} strokeWidth={3.2} />
+                      </motion.span>
+                    )}
+                    <span className={`material-thumb material-${m.id}`} />
+                    <span className="theme-name">{m.name}</span>
+                    <span className="theme-hint">{m.detail}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="settings-group">
-          <div className="settings-group-title">
-            <span className="eyebrow">LISTENING</span>
-            <h2>Playback &amp; sound</h2>
-            <p>Personalize local playback, sound shaping, and the live visualizer.</p>
-          </div>
-          <EqPanel idSuffix="settings" />
-          <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo"]} onChange={setViz} />
-          <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
-          <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
-          <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
-          <div className="setting-row" style={{ borderBottom: 0 }}>
-            <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
-            <Switch
-              checked={crossfade.enabled}
-              onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
-            />
-          </div>
-          {crossfade.enabled && (
-            <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: v })} suffix="s" />
-          )}
-        </section>
-
-        <section className="settings-group">
-          <div className="settings-group-title">
-            <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
-            <h2>Your IslamicLib account</h2>
-            <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
-          </div>
-          <AccountSettingsRow />
-          <LanguageSettingsRow />
-        </section>
-
-        <section className="settings-group">
-          <div className="settings-group-title">
-            <span className="eyebrow">WORSHIP</span>
-            <h2>Prayer alerts</h2>
-            <p>Be notified on this device when each prayer enters. Place, calculation method and madhab are set in the Worship tab.</p>
-          </div>
-          <PrayerAlertRow />
-        </section>
-
-        <section className="settings-group">
-          <div className="settings-group-title">
-            <span className="eyebrow">PRIVATE BY DESIGN</span>
-            <h2>Local library</h2>
-            <p>Your own files stay on this device. Online streaming, downloads and sync only happen through your IslamicLib account.</p>
-          </div>
-          <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
-            <span className="stat-dot" />
-            <div>
-              <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Desktop audio ready" : "Desktop playback required"}</b>
-              <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
-                {isNativeDesktop ? "Folder scanning and audio playback stay on this device." : "The browser preview does not access local folders or output audio."}
-              </small>
+          {/* ---------- SOUND & PLAYBACK ---------- */}
+          <section className="settings-group" data-settings-section="sound">
+            <div className="settings-group-title">
+              <span className="eyebrow">LISTENING</span>
+              <h2><span className="settings-group-icon"><AudioLines size={15} /></span> Sound &amp; playback</h2>
+              <p>Personalize local playback, sound shaping and the live visualizer.</p>
             </div>
-            <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
-          </div>
-        </section>
+            <EqPanel idSuffix="settings" />
+            <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo"]} onChange={setViz} />
+            <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
+            <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
+            <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
+            <div className="setting-row" style={{ borderBottom: 0 }}>
+              <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
+              <Switch
+                checked={crossfade.enabled}
+                onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
+              />
+            </div>
+            {crossfade.enabled && (
+              <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: v })} suffix="s" />
+            )}
+          </section>
+
+          {/* ---------- ACCOUNT & LANGUAGE ---------- */}
+          <section className="settings-group" data-settings-section="account">
+            <div className="settings-group-title">
+              <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
+              <h2><span className="settings-group-icon"><CircleUserRound size={15} /></span> Your IslamicLib account</h2>
+              <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
+            </div>
+            <AccountSettingsRow />
+            <LanguageSettingsRow />
+          </section>
+
+          {/* ---------- PRAYER ALERTS ---------- */}
+          <section className="settings-group" data-settings-section="worship">
+            <div className="settings-group-title">
+              <span className="eyebrow">WORSHIP</span>
+              <h2><span className="settings-group-icon"><MoonStar size={15} /></span> Prayer alerts</h2>
+              <p>Be notified on this device when each prayer enters. Place, calculation method and madhab are set in the Worship tab.</p>
+            </div>
+            <PrayerAlertRow />
+          </section>
+
+          {/* ---------- LOCAL LIBRARY ---------- */}
+          <section className="settings-group" data-settings-section="local">
+            <div className="settings-group-title">
+              <span className="eyebrow">PRIVATE BY DESIGN</span>
+              <h2><span className="settings-group-icon"><HardDrive size={15} /></span> Local library</h2>
+              <p>Your own files stay on this device. Online streaming, downloads and sync only happen through your IslamicLib account.</p>
+            </div>
+            <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
+              <span className="stat-dot" />
+              <div>
+                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Desktop audio ready" : "Desktop playback required"}</b>
+                <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
+                  {isNativeDesktop ? "Folder scanning and audio playback stay on this device." : "The browser preview does not access local folders or output audio."}
+                </small>
+              </div>
+              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
+            </div>
+          </section>
+        </div>
       </div>
     </>
   );
 }
+
 function SettingSelect({ title, value, options, onChange }: { title: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
     <div className="setting-row">
       <div className="label"><b>{title}</b><small>Saved on this device</small></div>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => <option key={o}>{o}</option>)}
-      </select>
+      <Select value={value} onValueChange={onChange} options={options} ariaLabel={title} />
     </div>
   );
 }

@@ -282,15 +282,6 @@ export function Stage({
       <main className="canvas">
         <div className="canvas-scroll">
           <div className="canvas-inner">
-            <div className="canvas-meta-bar">
-              <span className="overline">
-                {counts.library} RECORDINGS · {counts.favorites} SAVED ·{" "}
-                {counts.albums} ALBUMS
-              </span>
-              <button className="btn btn-ghost btn-sm" onClick={onSearch}>
-                <Search size={14} /> Search
-              </button>
-            </div>
             {children}
           </div>
         </div>

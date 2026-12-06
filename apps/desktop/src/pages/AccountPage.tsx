@@ -26,6 +26,9 @@ import type { Track } from "../types";
 import { TrackList } from "../components/Media";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/ui/button";
+import { Select } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
+import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
 import {
   absoluteUrl,
@@ -295,18 +298,17 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0] ?? null)} />
           </label>
         </div>
-        <label className="check-row">
-          <input
-            type="checkbox"
+        <div className="check-row">
+          <Switch
             checked={weeklyDigest ?? false}
-            onChange={(e) => {
-              const value = e.target.checked;
+            onCheckedChange={(value) => {
               setWeeklyDigest(value);
               void apiSetWeeklyDigest(value).catch(() => notify("Could not save email preferences."));
             }}
+            aria-label="Weekly digest email"
           />
           Weekly digest email
-        </label>
+        </div>
       </section>
 
       <section className="account-card">
@@ -694,13 +696,7 @@ function ServerRemindersSection() {
       >
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Reminder title" aria-label="Reminder title" required />
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Reminder time" required />
-        <select aria-label="Reminder kind" value={kind} onChange={(e) => setKind(e.target.value)} className="head-select">
-          <option value="DHIKR">Dhikr</option>
-          <option value="QURAN">Qur'an</option>
-          <option value="DUA">Du'a</option>
-          <option value="NASHEED">Nasheed</option>
-          <option value="CUSTOM">Custom</option>
-        </select>
+        <Select ariaLabel="Reminder kind" value={kind} onValueChange={setKind} options={[{ value: "DHIKR", label: "Dhikr" }, { value: "QURAN", label: "Qur'an" }, { value: "DUA", label: "Du'a" }, { value: "NASHEED", label: "Nasheed" }, { value: "CUSTOM", label: "Custom" }]} />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" aria-label="Reminder note" />
         <Button type="submit">Save to account</Button>
       </form>
@@ -769,6 +765,7 @@ function CreatorSection() {
   const [artworkFile, setArtworkFile] = useState<File | null>(null);
   const [offlinePerm, setOfflinePerm] = useState(false);
   const [downloadPerm, setDownloadPerm] = useState(false);
+  const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
@@ -859,29 +856,16 @@ function CreatorSection() {
         <Input value={form.artistName} onChange={(e) => setForm({ ...form, artistName: e.target.value })} placeholder="Artist name" aria-label="Artist name" />
         <Input value={form.albumTitle} onChange={(e) => setForm({ ...form, albumTitle: e.target.value })} placeholder="Album (optional)" aria-label="Album title" />
         <div className="chip-row">
-          <select aria-label="Language" value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })} className="head-select">
-            {["Arabic", "Bengali", "English", "Malay", "Turkish", "Urdu", "Other"].map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
-          <select aria-label="Recording type" value={form.recordingType} onChange={(e) => setForm({ ...form, recordingType: e.target.value })} className="head-select">
-            <option value="NASHEED">Nasheed</option>
-            <option value="NAAT">Naat</option>
-          </select>
-          <select aria-label="Instrumentation" value={form.instrumentation} onChange={(e) => setForm({ ...form, instrumentation: e.target.value })} className="head-select">
-            <option value="">Performance not specified</option>
-            <option value="VOCALS_ONLY">Vocals only</option>
-            <option value="DAFF">With daff</option>
-            <option value="INSTRUMENTS">With instruments</option>
-          </select>
-          <select aria-label="Translation language" value={form.translationLanguage} onChange={(e) => setForm({ ...form, translationLanguage: e.target.value })} className="head-select">
-            <option value="">No translation language</option>
-            {["English", "Hindi", "Urdu", "Bengali", "Other"].map((l) => <option key={l} value={l}>{l}</option>)}
-          </select>
+          <Select ariaLabel="Language" value={form.language} onValueChange={(v) => setForm({ ...form, language: v })} options={["Arabic", "Bengali", "English", "Malay", "Turkish", "Urdu", "Other"].map((l) => ({ value: l, label: l }))} />
+          <Select ariaLabel="Recording type" value={form.recordingType} onValueChange={(v) => setForm({ ...form, recordingType: v })} options={[{ value: "NASHEED", label: "Nasheed" }, { value: "NAAT", label: "Naat" }]} />
+          <Select ariaLabel="Instrumentation" value={form.instrumentation || "unspecified"} onValueChange={(v) => setForm({ ...form, instrumentation: v === "unspecified" ? "" : v })} options={[{ value: "unspecified", label: "Performance not specified" }, { value: "VOCALS_ONLY", label: "Vocals only" }, { value: "DAFF", label: "With daff" }, { value: "INSTRUMENTS", label: "With instruments" }]} />
+          <Select ariaLabel="Translation language" value={form.translationLanguage || "none"} onValueChange={(v) => setForm({ ...form, translationLanguage: v === "none" ? "" : v })} options={[{ value: "none", label: "No translation language" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map((l) => ({ value: l, label: l }))]} />
         </div>
         <Input value={form.transliteration} onChange={(e) => setForm({ ...form, transliteration: e.target.value })} placeholder="Transliteration (optional)" aria-label="Transliteration" />
-        <textarea className="creator-textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description (optional)" aria-label="Description" rows={2} />
-        <textarea className="creator-textarea" value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })} placeholder="Credits (optional)" aria-label="Credits" rows={2} />
-        <textarea className="creator-textarea" value={form.lyrics} onChange={(e) => setForm({ ...form, lyrics: e.target.value })} placeholder="Lyrics — plain text is reviewed and timed by the team" aria-label="Lyrics" rows={5} />
-        <textarea className="creator-textarea" value={form.translation} onChange={(e) => setForm({ ...form, translation: e.target.value })} placeholder="Lyrics translation (optional)" aria-label="Lyrics translation" rows={3} />
+        <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Description (optional)" aria-label="Description" rows={2} />
+        <Textarea value={form.credits} onChange={(e) => setForm({ ...form, credits: e.target.value })} placeholder="Credits (optional)" aria-label="Credits" rows={2} />
+        <Textarea value={form.lyrics} onChange={(e) => setForm({ ...form, lyrics: e.target.value })} placeholder="Lyrics — plain text is reviewed and timed by the team" aria-label="Lyrics" rows={5} />
+        <Textarea value={form.translation} onChange={(e) => setForm({ ...form, translation: e.target.value })} placeholder="Lyrics translation (optional)" aria-label="Lyrics translation" rows={3} />
         <div className="chip-row">
           <label className="filter-chip" style={{ cursor: "pointer" }}>
             <Upload size={14} /> {audioFile ? audioFile.name : "Choose audio (MP3/WAV/OGG/M4A…)"}
@@ -893,19 +877,19 @@ function CreatorSection() {
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setArtworkFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>
-        <label className="check-row">
-          <input type="checkbox" checked={offlinePerm} onChange={(e) => setOfflinePerm(e.target.checked)} />
+        <div className="check-row">
+          <Switch checked={offlinePerm} onCheckedChange={setOfflinePerm} aria-label="Allow offline listening" />
           I give permission for signed-in listeners to save this recording for offline listening.
-        </label>
-        <label className="check-row">
-          <input type="checkbox" checked={downloadPerm} onChange={(e) => setDownloadPerm(e.target.checked)} />
+        </div>
+        <div className="check-row">
+          <Switch checked={downloadPerm} onCheckedChange={setDownloadPerm} aria-label="Allow audio downloads" />
           I also allow listeners to download the audio file itself.
-        </label>
-        <label className="check-row">
-          <input type="checkbox" checked readOnly />
+        </div>
+        <div className="check-row">
+          <Switch checked={rightsConfirmed} onCheckedChange={setRightsConfirmed} aria-label="Confirm you hold the rights to share this recording and lyrics" />
           I confirm I hold the rights to share this recording and these lyrics.
-        </label>
-        <Button disabled={busy || !form.title.trim() || !form.artistName.trim() || !audioFile} onClick={() => void submit()}>
+        </div>
+        <Button disabled={busy || !form.title.trim() || !form.artistName.trim() || !audioFile || !rightsConfirmed} onClick={() => void submit()}>
           <Clapperboard size={15} /> {busy ? "Uploading…" : "Submit for review"}
         </Button>
       </div>
@@ -997,18 +981,18 @@ function SupportSection() {
       <section className="account-card">
         <h3><Sparkles size={16} /> Feedback</h3>
         <p className="online-count">Report a Qur'an text issue, wrong lyrics, an audio problem — or just say salaam.</p>
-        <select aria-label="Feedback kind" value={feedbackKind} onChange={(e) => setFeedbackKind(e.target.value)} className="head-select">
-          <option value="QURAN_TEXT">Qur'an text</option>
-          <option value="QURAN_TRANSLATION">Qur'an translation</option>
-          <option value="TAFSIR">Tafsir</option>
-          <option value="NASHEED_LYRICS">Nasheed lyrics</option>
-          <option value="NASHEED_DETAILS">Nasheed details</option>
-          <option value="AUDIO">Audio</option>
-          <option value="REMINDERS">Reminders</option>
-          <option value="SITE">App &amp; website</option>
-          <option value="OTHER">Other</option>
-        </select>
-        <textarea className="creator-textarea" value={feedbackMessage} onChange={(e) => setFeedbackMessage(e.target.value)} placeholder="Tell us what happened (at least 10 characters)" aria-label="Feedback message" rows={4} />
+        <Select ariaLabel="Feedback kind" value={feedbackKind} onValueChange={setFeedbackKind} options={[
+          { value: "QURAN_TEXT", label: "Qur'an text" },
+          { value: "QURAN_TRANSLATION", label: "Qur'an translation" },
+          { value: "TAFSIR", label: "Tafsir" },
+          { value: "NASHEED_LYRICS", label: "Nasheed lyrics" },
+          { value: "NASHEED_DETAILS", label: "Nasheed details" },
+          { value: "AUDIO", label: "Audio" },
+          { value: "REMINDERS", label: "Reminders" },
+          { value: "SITE", label: "App & website" },
+          { value: "OTHER", label: "Other" },
+        ]} />
+        <Textarea value={feedbackMessage} onChange={(e) => setFeedbackMessage(e.target.value)} placeholder="Tell us what happened (at least 10 characters)" aria-label="Feedback message" rows={4} />
         {!signedInEmail && (
           <Input type="email" value={feedbackEmail} onChange={(e) => setFeedbackEmail(e.target.value)} placeholder="Email for a reply (optional)" aria-label="Reply email" />
         )}
@@ -1021,7 +1005,7 @@ function SupportSection() {
         <Input value={trackId} onChange={(e) => setTrackId(e.target.value)} placeholder="Track ID (optional)" aria-label="Track ID" />
         <Input value={claimantName} onChange={(e) => setClaimantName(e.target.value)} placeholder="Your name" aria-label="Claimant name" />
         <Input type="email" value={claimantEmail} onChange={(e) => setClaimantEmail(e.target.value)} placeholder="Your email" aria-label="Claimant email" />
-        <textarea className="creator-textarea" value={workDescription} onChange={(e) => setWorkDescription(e.target.value)} placeholder="Describe the work you own and your claim (at least 20 characters)" aria-label="Work description" rows={4} />
+        <Textarea value={workDescription} onChange={(e) => setWorkDescription(e.target.value)} placeholder="Describe the work you own and your claim (at least 20 characters)" aria-label="Work description" rows={4} />
         <label className="filter-chip" style={{ cursor: "pointer", alignSelf: "flex-start" }}>
           <Upload size={14} /> {evidence ? evidence.name : "Evidence (optional, PDF/image)"}
           <input type="file" accept="application/pdf,image/jpeg,image/png" hidden onChange={(e) => setEvidence(e.target.files?.[0] ?? null)} />

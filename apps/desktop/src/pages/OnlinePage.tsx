@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { Select } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
 import type { Track } from "../types";
 import { TrackCard } from "../components/Media";
 import { Artwork } from "../components/Artwork";
@@ -239,31 +241,18 @@ export function OnlinePage() {
               aria-label="Search the online catalog"
               className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             />
-            <label className="online-lyrics-toggle">
-              <input type="checkbox" checked={lyricsSearch} onChange={(e) => resetPage(() => setLyricsSearch(e.target.checked))} />
+            <span className="online-lyrics-toggle">
+              <Switch checked={lyricsSearch} onCheckedChange={(v) => resetPage(() => setLyricsSearch(v))} aria-label="Search inside lyrics" />
               in lyrics
-            </label>
+            </span>
             <Button type="submit" size="sm">Search</Button>
           </form>
 
           <div className="filter-row">
-            <select aria-label="Language" value={language} onChange={(e) => resetPage(() => setLanguage(e.target.value))}>
-              <option value="">All languages</option>
-              {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
-            </select>
-            <select aria-label="Recording type" value={recordingType} onChange={(e) => resetPage(() => setRecordingType(e.target.value))}>
-              <option value="">Nasheed & naat</option>
-              <option value="NASHEED">Nasheed</option>
-              <option value="NAAT">Naat</option>
-            </select>
-            <select aria-label="Instrumentation" value={instrumentation} onChange={(e) => resetPage(() => setInstrumentation(e.target.value))}>
-              <option value="">Any performance</option>
-              {Object.entries(INSTRUMENTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <select aria-label="Sort" value={sort} onChange={(e) => resetPage(() => setSort(e.target.value as "recent" | "title"))}>
-              <option value="recent">Newest first</option>
-              <option value="title">Title A–Z</option>
-            </select>
+            <Select ariaLabel="Language" value={language || "all"} onValueChange={(v) => resetPage(() => setLanguage(v === "all" ? "" : v))} options={[{ value: "all", label: "All languages" }, ...LANGUAGES.map((l) => ({ value: l, label: l }))]} />
+            <Select ariaLabel="Recording type" value={recordingType || "all"} onValueChange={(v) => resetPage(() => setRecordingType(v === "all" ? "" : v))} options={[{ value: "all", label: "Nasheed & naat" }, { value: "NASHEED", label: "Nasheed" }, { value: "NAAT", label: "Naat" }]} />
+            <Select ariaLabel="Instrumentation" value={instrumentation || "any"} onValueChange={(v) => resetPage(() => setInstrumentation(v === "any" ? "" : v))} options={[{ value: "any", label: "Any performance" }, ...Object.entries(INSTRUMENTS).map(([value, label]) => ({ value, label }))]} />
+            <Select ariaLabel="Sort" value={sort} onValueChange={(v) => resetPage(() => setSort(v as "recent" | "title"))} options={[{ value: "recent", label: "Newest first" }, { value: "title", label: "Title A–Z" }]} />
             {artistFilter && (
               <button className="filter-chip" onClick={() => resetPage(() => setArtistFilter(""))}>
                 Artist: {artistFilter} <X size={13} />

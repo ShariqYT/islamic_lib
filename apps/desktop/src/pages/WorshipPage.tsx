@@ -14,6 +14,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { Select } from "../components/ui/select";
+import { Switch } from "../components/ui/switch";
 import { HintTooltip } from "../components/ui/tooltip";
 import type { LocalReminder } from "../types";
 import { Button } from "../components/ui/button";
@@ -173,28 +175,20 @@ function PrayerTimesTab() {
         <div className="prayer-settings">
           <label>
             Place
-            <select aria-label="Prayer place" value={placeId} onChange={(e) => setPlaceId(e.target.value)} className="head-select">
-              {prayerPlaces.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              <option value="custom">My location{custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}</option>
-            </select>
+            <Select ariaLabel="Prayer place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: `My location${custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}` }]} />
           </label>
           <label>
             Calculation method
-            <select aria-label="Prayer calculation method" value={method} onChange={(e) => setMethod(e.target.value)} className="head-select">
-              {prayerMethods.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
+            <Select ariaLabel="Prayer calculation method" value={method} onValueChange={setMethod} options={prayerMethods.map((m) => ({ value: m.id, label: m.label }))} />
           </label>
           <label>
             Asr calculation
-            <select aria-label="Asr calculation" value={madhab} onChange={(e) => setMadhab(e.target.value as AsrMadhab)} className="head-select">
-              <option value="hanafi">Hanafi (later Asr)</option>
-              <option value="shafi">Standard (Shafi'i / Maliki / Hanbali)</option>
-            </select>
+            <Select ariaLabel="Asr calculation" value={madhab} onValueChange={(v) => setMadhab(v as AsrMadhab)} options={[{ value: "hanafi", label: "Hanafi (later Asr)" }, { value: "shafi", label: "Standard (Shafi'i / Maliki / Hanbali)" }]} />
           </label>
-          <label className="check-row">
-            <input type="checkbox" checked={prayerAlerts} onChange={(e) => setPrayerAlerts(e.target.checked)} />
+          <div className="check-row">
+            <Switch checked={prayerAlerts} onCheckedChange={setPrayerAlerts} aria-label="Prayer-time alerts on this device" />
             Prayer-time alerts on this device
-          </label>
+          </div>
           <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
           {geoError && <p className="form-error">{geoError}</p>}
         </div>
@@ -278,10 +272,7 @@ function QiblaTab() {
         <p className="online-count">from true north · ≈ {distanceKm.toLocaleString()} km to the Ka'bah</p>
         <label>
           Place
-          <select aria-label="Qibla place" value={placeId} onChange={(e) => setPlaceId(e.target.value)} className="head-select">
-            {prayerPlaces.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-            <option value="custom">My location{custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}</option>
-          </select>
+          <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: `My location${custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}` }]} />
         </label>
         <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
         {geoError && <p className="form-error">{geoError}</p>}
@@ -476,10 +467,7 @@ function DuasTab() {
           <Search size={16} />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search du'as…" aria-label="Search du'as" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
         </div>
-        <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)} className="head-select">
-          <option value="">All categories</option>
-          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <Select ariaLabel="Category" value={category || "all"} onValueChange={(v) => setCategory(v === "all" ? "" : v)} options={[{ value: "all", label: "All categories" }, ...categories.map((c) => ({ value: c, label: c }))]} />
       </div>
       <div className="hisn-list">
         {filtered.map((dua) => (
@@ -509,13 +497,11 @@ function GuideTab() {
   return (
     <>
       <div className="filter-row">
-        <select aria-label="Prayer guide" value={guide.id} onChange={(e) => setSelected(e.target.value)} className="head-select">
-          {prayerGuides.map((g) => <option key={g.id} value={g.id}>{g.prayer} {g.label} — {g.count} rak'ah</option>)}
-        </select>
-        <label className="check-row">
-          <input type="checkbox" checked={followingImam} onChange={(e) => setFollowingImam(e.target.checked)} />
+        <Select ariaLabel="Prayer guide" value={guide.id} onValueChange={setSelected} options={prayerGuides.map((g) => ({ value: g.id, label: `${g.prayer} ${g.label} — ${g.count} rak'ah` }))} />
+        <div className="check-row">
+          <Switch checked={followingImam} onCheckedChange={setFollowingImam} aria-label="Following an imam" />
           Following an imam
-        </label>
+        </div>
         <span className="meta-chip">Hanafi</span>
       </div>
       <div className="guide-hero">
@@ -573,15 +559,11 @@ function DhikrTab() {
   return (
     <div className="dhikr-layout">
       <div className="filter-row">
-        <select aria-label="Dhikr preset" value={preset.id} onChange={(e) => {
-          const next = dhikrPresets.find((p) => p.id === e.target.value);
-          setPreset(e.target.value, next?.target ?? target);
-        }} className="head-select">
-          {dhikrPresets.map((p) => <option key={p.id} value={p.id}>{p.transliteration} · {p.target}×</option>)}
-        </select>
-        <select aria-label="Dhikr target" value={target} onChange={(e) => setPreset(preset.id, Number(e.target.value))} className="head-select">
-          {[33, 99, 100, 500, 1000].map((n) => <option key={n} value={n}>{n}×</option>)}
-        </select>
+        <Select ariaLabel="Dhikr preset" value={preset.id} onValueChange={(v) => {
+          const next = dhikrPresets.find((p) => p.id === v);
+          setPreset(v, next?.target ?? target);
+        }} options={dhikrPresets.map((p) => ({ value: p.id, label: `${p.transliteration} · ${p.target}×` }))} />
+        <Select ariaLabel="Dhikr target" value={String(target)} onValueChange={(v) => setPreset(preset.id, Number(v))} options={[33, 99, 100, 500, 1000].map((n) => ({ value: String(n), label: `${n}×` }))} />
       </div>
       <p className="dhikr-arabic" dir="rtl">{preset.arabic}</p>
       <p className="online-count">{preset.transliteration} — {preset.meaning}</p>
@@ -654,13 +636,7 @@ function RemindersTab() {
       >
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Reminder title (e.g. Morning adhkar)" aria-label="Reminder title" required />
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Reminder time" required />
-        <select aria-label="Reminder kind" value={kind} onChange={(e) => setKind(e.target.value)} className="head-select">
-          <option value="DHIKR">Dhikr</option>
-          <option value="QURAN">Qur'an</option>
-          <option value="DUA">Du'a</option>
-          <option value="NASHEED">Nasheed</option>
-          <option value="CUSTOM">Custom</option>
-        </select>
+        <Select ariaLabel="Reminder kind" value={kind} onValueChange={setKind} options={[{ value: "DHIKR", label: "Dhikr" }, { value: "QURAN", label: "Qur'an" }, { value: "DUA", label: "Du'a" }, { value: "NASHEED", label: "Nasheed" }, { value: "CUSTOM", label: "Custom" }]} />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" aria-label="Reminder note" />
         <Button type="submit">Add reminder</Button>
       </form>

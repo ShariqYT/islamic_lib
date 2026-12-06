@@ -50,6 +50,7 @@ import {
 } from "./services/worship";
 import { uiDirection } from "./lib/i18n";
 import { usePlayer } from "./stores/player";
+import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeMode } from "./lib/themes";
 import type { PageId, ThemeId } from "./types";
 
 const routePages: PageId[] = [
@@ -142,18 +143,24 @@ export function App() {
     const root = document.documentElement;
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
     const applyMode = () => {
-      root.dataset.mode =
+      const effective =
         appearanceMode === "system"
           ? preference.matches
             ? "dark"
             : "light"
           : appearanceMode;
+      root.dataset.mode = effective;
+      // The mode decides the palette family: if the persisted theme can't
+      // honour the effective mode, swap to a sensible default for it.
+      const current = usePlayer.getState().theme;
+      if (themeMode(current) !== effective)
+        usePlayer.getState().setTheme(effective === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME);
     };
     applyMode();
     if (appearanceMode === "system")
       preference.addEventListener("change", applyMode);
     return () => preference.removeEventListener("change", applyMode);
-  }, [appearanceMode]);
+  }, [appearanceMode, theme]);
   useEffect(() => {
     const listener = (event: Event) => {
       setToast((event as CustomEvent<string>).detail);
