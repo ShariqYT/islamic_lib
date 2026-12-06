@@ -53,8 +53,10 @@ One-click from `apps/mobile-rn/`:
 
 it stops stale Gradle daemons (a daemon without node on PATH fails with
 `Cannot convert '' to File` during `:app` evaluation), checks Node and the
-Android SDK, writes `android/local.properties`, rebuilds, and prints the
-debug-APK path. Install on MuMu with
+Android SDK, writes `android/local.properties`, disables Gradle's VFS file
+watcher (`org.gradle.vfs.watch=false` — the native watcher dies with
+`std::bad_alloc` on large trees) with a 4 GB daemon heap, limits the build to
+the x86_64 ABI MuMu uses, rebuilds, and prints the debug-APK path. Install on MuMu with
 `adb connect 127.0.0.1:7555 && adb install -r android\app\build\outputs\apk\debug\app-debug.apk`.
 
 Manual equivalent: `npx expo prebuild --platform android --no-install`, then
