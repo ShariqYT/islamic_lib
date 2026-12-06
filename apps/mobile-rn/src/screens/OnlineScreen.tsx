@@ -52,7 +52,8 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
       setItems(page.items);
       setMode('trending');
     } catch (e: any) {
-      setError(e?.message ?? 'Could not load the catalog. Check your connection.');
+      const status = typeof e?.status === 'number' ? ` (HTTP ${e.status})` : '';
+      setError(`${e?.message ?? 'Could not load the catalog. Check your connection.'}${status}`);
       setItems([]);
     } finally {
       setLoading(false);
@@ -80,8 +81,10 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
   }, [loadTrending]);
 
   useEffect(() => {
-    loadTrending();
-  }, [loadTrending]);
+    if (session.status !== 'loading') loadTrending();
+    // refetch when the user signs in from the Account tab (screen stays mounted)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.status, loadTrending]);
 
   // Refresh favorite state for the visible page when signed in.
   useEffect(() => {
@@ -214,6 +217,9 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
       {error && (
         <View style={styles.errorRow}>
           <Text style={styles.errorText}>{error}</Text>
+          <Pressable onPress={() => (mode === 'trending' ? loadTrending() : runSearch(query))} hitSlop={10} accessibilityLabel="Retry">
+            <Text style={styles.retryLink}>Retry</Text>
+          </Pressable>
         </View>
       )}
 
@@ -297,8 +303,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: palette.text, fontSize: 16, fontWeight: '700', fontFamily: serif, flex: 1, minWidth: 0 },
   link: { color: palette.accent, fontSize: 13, fontWeight: '700', paddingLeft: 12 },
-  errorRow: { paddingHorizontal: 16, paddingTop: 8 },
-  errorText: { color: '#E5A0A0', fontSize: 12 },
+  errorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 8 },
+  errorText: { color: '#E5A0A0', fontSize: 12, flex: 1 },
+  retryLink: { color: palette.accent, fontSize: 12.5, fontWeight: '700' },
   listContent: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 14, gap: 12 },
   art: { width: 54, height: 54, borderRadius: 12, backgroundColor: palette.surface2 },

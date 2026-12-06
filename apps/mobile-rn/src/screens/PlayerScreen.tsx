@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -33,6 +34,7 @@ export function PlayerScreen() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
+  const [canAskAgain, setCanAskAgain] = useState(true);
   const [insightsOpen, setInsightsOpen] = useState(false);
 
   useEffect(() => {
@@ -53,10 +55,13 @@ export function PlayerScreen() {
     try {
       const perm = await MediaLibrary.getPermissionsAsync();
       let status = perm.status;
+      let canAskAgain = (perm as { canAskAgain?: boolean }).canAskAgain ?? true;
       if (status !== 'granted') {
-        const req = await MediaLibrary.requestPermissionsAsync(true);
+        const req = await MediaLibrary.requestPermissionsAsync();
         status = req.status;
+        canAskAgain = (req as { canAskAgain?: boolean }).canAskAgain ?? true;
       }
+      setCanAskAgain(canAskAgain);
       if (status !== 'granted') {
         setPermission('denied');
         setTracks([]);
@@ -211,9 +216,16 @@ export function PlayerScreen() {
         <View style={styles.empty}>
           <Ionicons name="musical-notes-outline" size={52} color={palette.tertiary} />
           <Text style={styles.emptyTitle}>No access to audio</Text>
-          <Text style={styles.emptyDesc}>IslamicLib needs media permission to scan the nashheeds on your phone.</Text>
-          <Pressable style={styles.goldPill} onPress={loadLibrary}>
-            <Text style={styles.goldPillText}>Grant access</Text>
+          <Text style={styles.emptyDesc}>
+            {canAskAgain
+              ? 'IslamicLib needs media permission to scan the nashheeds on your phone.'
+              : 'Audio access was permanently denied. Enable it in Android settings → Apps → IslamicLib Player → Permissions → Music and audio.'}
+          </Text>
+          <Pressable
+            style={styles.goldPill}
+            onPress={() => (canAskAgain ? loadLibrary() : Linking.openSettings())}
+          >
+            <Text style={styles.goldPillText}>{canAskAgain ? 'Grant access' : 'Open settings'}</Text>
           </Pressable>
         </View>
       ) : visibleTracks.length === 0 ? (
