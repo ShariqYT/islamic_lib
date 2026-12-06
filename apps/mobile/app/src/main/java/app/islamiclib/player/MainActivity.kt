@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -50,6 +49,7 @@ import app.islamiclib.player.databinding.ItemTopTrackBinding
 import app.islamiclib.player.databinding.ViewLyricsBinding
 import app.islamiclib.player.databinding.ViewStatsBinding
 import app.islamiclib.player.compose.NowPlayingActions
+import app.islamiclib.player.compose.MiniPlayerBar
 import app.islamiclib.player.compose.NowPlayingScreen
 import app.islamiclib.player.compose.NowPlayingState
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -163,12 +163,19 @@ class MainActivity : ComponentActivity() {
         // navigation consumes the navigation-bar inset, and the scroll column keeps
         // enough bottom padding that its last content is never hidden behind the bar.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        var topBar = 0
+        fun applyInsets() {
+            val chromeHeight = binding.bottomChrome.height
+            binding.contentScroll.setPadding(0, topBar, 0, chromeHeight + dp(8))
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.contentScroll.setPadding(0, bars.top, 0, bars.bottom + dp(88))
+            topBar = bars.top
             binding.bottomNav.setPadding(0, 0, 0, bars.bottom)
+            applyInsets()
             WindowInsetsCompat.CONSUMED
         }
+        binding.bottomChrome.post { applyInsets() }
 
         // Overlays
         statsView = ViewStatsBinding.inflate(layoutInflater, binding.rootLayout, true)
@@ -209,24 +216,6 @@ class MainActivity : ComponentActivity() {
 
     private fun wireControls() {
         binding.refreshBtn.setOnClickListener { loadLibrary() }
-        binding.prevBtn.setOnClickListener { controller?.seekToPreviousMediaItem() }
-        binding.nextBtn.setOnClickListener { controller?.seekToNextMediaItem() }
-        binding.playBtn.setOnClickListener { togglePlay() }
-        binding.shuffleBtn.setOnClickListener {
-            val c = controller ?: return@setOnClickListener
-            c.shuffleModeEnabled = !c.shuffleModeEnabled
-            Prefs.shuffle = c.shuffleModeEnabled
-            updateModeButtons()
-        }
-        binding.repeatBtn.setOnClickListener { cycleRepeat() }
-        binding.favBtn.setOnClickListener { toggleCurrentFavorite() }
-        binding.vizCycleBtn.setOnClickListener { cycleVizMode() }
-        binding.sleepBtn.setOnClickListener { showSleepTimerDialog() }
-        binding.lyricsBtn.setOnClickListener { toggleLyrics() }
-
-        binding.artworkView.setOnClickListener { openExpanded() }
-        binding.nowTitle.setOnClickListener { openExpanded() }
-        binding.queueBtn.setOnClickListener { openQueue() }
         wireComposePlayer()
         binding.statsBtn.setOnClickListener { openStats() }
 
@@ -234,8 +223,6 @@ class MainActivity : ComponentActivity() {
         binding.queueSheet.setOnClickListener { binding.queueSheet.visibility = View.GONE }
         binding.queueSaveBtn.setOnClickListener { saveCurrentQueue() }
         binding.queueClearBtn.setOnClickListener { clearQueue() }
-
-        binding.seekBar.setOnSeekBarChangeListener(seekListener(binding.curTimeText))
 
         binding.settingsBtn.setOnClickListener {
             binding.settingsPanel.visibility =
@@ -265,17 +252,6 @@ class MainActivity : ComponentActivity() {
         })
         lyricsView.lyricsClose.setOnClickListener { toggleLyrics() }
     }
-
-    private fun seekListener(timeText: TextView) =
-        object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) timeText.text = formatTime(progress * 1000L)
-            }
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar?) {
-                controller?.seekTo(bar?.progress?.times(1000L) ?: 0L)
-            }
-        }
 
     // -- Appearance ----------------------------------------------------------
 
@@ -309,9 +285,7 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = palette.surface
         window.navigationBarColor = palette.base
 
-        binding.vizView.accentColor = palette.accent
-        binding.vizView.mode = vizMode
-        binding.vizCycleBtn.text = VisualizerView.MODE_NAMES[vizMode]
+        nowPlayingState.vizMode = vizMode
         syncComposePalette(nowPlayingState)
 
         // Text colors
@@ -321,11 +295,6 @@ class MainActivity : ComponentActivity() {
         binding.summaryText.setTextColor(palette.muted)
         binding.appearanceLabel.setTextColor(palette.muted)
         binding.visualLabel.setTextColor(palette.muted)
-        binding.nowTitle.setTextColor(palette.text)
-        binding.nowArtist.setTextColor(palette.muted)
-        binding.nowAlbum.setTextColor(palette.muted)
-        binding.curTimeText.setTextColor(palette.muted)
-        binding.totalTimeText.setTextColor(palette.muted)
         binding.queueTitle.setTextColor(palette.text)
         binding.continueLabel.setTextColor(palette.muted)
 
@@ -333,17 +302,8 @@ class MainActivity : ComponentActivity() {
         binding.headerLayout.background = glassBackground(0)
         binding.settingsPanel.background = glassBackground(18)
         binding.searchInput.background = glassBackground(10)
-        binding.playerCard.setCardBackgroundColor(palette.surface)
         binding.queuePanel.setCardBackgroundColor(palette.surface)
         binding.headerDivider.setBackgroundColor(palette.surface2)
-        binding.visualizerDivider.setBackgroundColor(palette.surface2)
-
-        // Seekbars
-        val accentList = ColorStateList.valueOf(palette.accent)
-        val surfaceList = ColorStateList.valueOf(palette.surface2)
-        binding.seekBar.progressTintList = accentList
-        binding.seekBar.thumbTintList = accentList
-        binding.seekBar.progressBackgroundTintList = surfaceList
 
         buildThemeChips()
         buildVizChips()
@@ -413,8 +373,6 @@ class MainActivity : ComponentActivity() {
 
     private fun setVizMode(mode: Int) {
         vizMode = mode.coerceIn(0, VisualizerView.MODE_NAMES.lastIndex)
-        binding.vizView.mode = vizMode
-        binding.vizCycleBtn.text = VisualizerView.MODE_NAMES[vizMode]
         nowPlayingState.vizMode = vizMode
         Prefs.visualizerMode = vizMode
         buildVizChips()
@@ -437,11 +395,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateModeButtons() {
-        val c = controller
-        styleButton(binding.shuffleBtn, filled = c?.shuffleModeEnabled == true, accent = palette.accent)
-        val repeatOn = c != null && c.repeatMode != Player.REPEAT_MODE_OFF
-        binding.repeatBtn.text = if (c?.repeatMode == Player.REPEAT_MODE_ONE) "Repeat one" else getString(R.string.repeat)
-        styleButton(binding.repeatBtn, filled = repeatOn, accent = palette.accent)
         syncModeState()
     }
 
@@ -686,6 +639,7 @@ class MainActivity : ComponentActivity() {
             sleepHandler.removeCallbacks(sleepRunnable ?: Runnable {})
             sleepRemainingMs = 0
             stopSleepScheduled()
+            nowPlayingState.sleepActive = false
         } else if (value > 0) {
             scheduleSleepStop(value * 60_000L, useAlarm = true)
             sleepRemainingMs = value * 60_000L
@@ -693,6 +647,7 @@ class MainActivity : ComponentActivity() {
         } else {
             // End of track: handled when the current track finishes.
             sleepRemainingMs = 0
+            nowPlayingState.sleepActive = true
             startSleepCountdown()
         }
     }
@@ -700,12 +655,11 @@ class MainActivity : ComponentActivity() {
     private fun startSleepCountdown() {
         sleepRunnable?.let { sleepHandler.removeCallbacks(it) }
         if (Prefs.sleepTimer <= 0) {
-            binding.sleepBtn.text = getString(R.string.sleep_timer)
-            styleButton(binding.sleepBtn, filled = false, accent = palette.accent)
+            nowPlayingState.sleepActive = false
             return
         }
         sleepRemainingMs = Prefs.sleepTimer * 60_000L
-        styleButton(binding.sleepBtn, filled = true, accent = palette.accent)
+        nowPlayingState.sleepActive = true
         sleepRunnable = Runnable { updateSleepCountdown() }.also {
             sleepHandler.post(it)
         }
@@ -728,10 +682,8 @@ class MainActivity : ComponentActivity() {
         controller?.pause()
         controller?.seekTo(0L)
         Toast.makeText(this, getString(R.string.sleep_expired), Toast.LENGTH_LONG).show()
-        binding.playBtn.text = getString(R.string.play)
-        binding.sleepBtn.text = getString(R.string.sleep_timer)
-        styleButton(binding.sleepBtn, filled = false, accent = palette.accent)
         nowPlayingState.playing = false
+        nowPlayingState.sleepActive = false
     }
 
     /** Schedule a hard stop via AlarmManager so it fires even if the UI closes. */
@@ -2234,8 +2186,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    binding.playBtn.text = if (isPlaying) getString(R.string.pause) else getString(R.string.play)
-                    binding.vizView.playing = isPlaying
                     nowPlayingState.playing = isPlaying
                     highlightCurrent()
                 }
@@ -2342,23 +2292,6 @@ class MainActivity : ComponentActivity() {
         updateNowPlaying()
     }
 
-    private fun artworkGradient(track: Track?): GradientDrawable {
-        val base = if (track != null) {
-            val hue = abs((track.title + track.artist).hashCode() % 360).toFloat()
-            Color.HSVToColor(floatArrayOf(hue, 0.26f, 0.42f))
-        } else {
-            palette.surface2
-        }
-        return GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(mixColor(base, Color.WHITE, 0.12f), mixColor(base, palette.base, 0.06f)),
-        ).apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(1), withAlpha(Color.WHITE, 64))
-        }
-    }
-
     private fun openExpanded() {
         binding.expandedCompose.visibility = View.VISIBLE
         renderComposePlayer()
@@ -2372,32 +2305,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateNowPlaying() {
-        val c = controller
-        val item = c?.currentMediaItem
-        val track = currentTrack()
-        if (item == null) {
-            binding.nowTitle.text = getString(R.string.nothing_playing)
-            binding.nowArtist.text = if (tracks.isEmpty()) getString(R.string.empty_library_desc)
-            else "Pick a track to start listening offline"
-            binding.nowAlbum.text = ""
-            binding.artworkView.background = artworkGradient(null)
-            binding.artworkView.text = "N"
-            binding.favBtn.text = getString(R.string.favorite)
-            styleButton(binding.favBtn, filled = false, accent = palette.accent)
-            binding.vizView.playing = false
-            renderComposePlayer()
-            return
-        }
-        binding.nowTitle.text = item.mediaMetadata.title?.toString() ?: track?.title ?: "Unknown title"
-        binding.nowArtist.text = item.mediaMetadata.artist?.toString() ?: track?.artist ?: ""
-        binding.nowAlbum.text = item.mediaMetadata.albumTitle?.toString() ?: track?.album ?: ""
-        binding.artworkView.background = artworkGradient(track)
-        val letter = (track?.title ?: binding.nowTitle.text.toString()).trim().firstOrNull()
-        binding.artworkView.text = letter?.uppercaseChar()?.toString() ?: "N"
-        val isFav = track != null && Prefs.isFavorite(track.id)
-        binding.favBtn.text = if (isFav) "Saved" else getString(R.string.favorite)
-        styleButton(binding.favBtn, filled = isFav, accent = palette.accent)
-        binding.vizView.playing = c.isPlaying
         renderComposePlayer()
     }
 
@@ -2441,6 +2348,9 @@ class MainActivity : ComponentActivity() {
         binding.expandedCompose.setContent {
             NowPlayingScreen(nowPlayingState, composeActions)
         }
+        binding.miniPlayerCompose.setContent {
+            MiniPlayerBar(nowPlayingState, composeActions, onExpand = { openExpanded() })
+        }
     }
 
     private fun renderComposePlayer() {
@@ -2453,7 +2363,7 @@ class MainActivity : ComponentActivity() {
         nowPlayingState.title = title
         nowPlayingState.artist = item?.mediaMetadata?.artist?.toString()
             ?: track?.artist
-            ?: binding.nowArtist.text.toString()
+            ?: 
         nowPlayingState.album = item?.mediaMetadata?.albumTitle?.toString() ?: track?.album ?: ""
         nowPlayingState.letter = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "N"
         nowPlayingState.artHue = track?.let { abs((it.title + it.artist).hashCode() % 360) } ?: 215
@@ -2511,13 +2421,6 @@ class MainActivity : ComponentActivity() {
     private fun updateSeek() {
         val c = controller ?: return
         val duration = c.duration
-        if (duration > 0) {
-            binding.seekBar.max = (duration / 1000).toInt()
-            binding.seekBar.progress = (c.currentPosition / 1000).toInt()
-            binding.totalTimeText.text = formatTime(duration)
-        }
-        binding.curTimeText.text = formatTime(c.currentPosition)
-        binding.vizView.playing = c.isPlaying
         nowPlayingState.positionMs = c.currentPosition
         nowPlayingState.durationMs = if (duration > 0) duration else 0L
         nowPlayingState.playing = c.isPlaying

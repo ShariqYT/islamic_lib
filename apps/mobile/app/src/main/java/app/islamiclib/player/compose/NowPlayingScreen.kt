@@ -43,7 +43,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -351,7 +351,7 @@ private fun MainContent(
                 Icon(Icons.Filled.GraphicEq, contentDescription = "Change visualizer", tint = muted)
             }
             IconButton(onClick = actions.onShowSleep) {
-                Icon(Icons.Filled.Bedtime, contentDescription = "Sleep timer", tint = muted)
+                Icon(Icons.Filled.Bedtime, contentDescription = "Sleep timer", tint = if (state.sleepActive) accent else muted)
             }
             IconButton(onClick = actions.onShowLyrics) {
                 Icon(Icons.Filled.Lyrics, contentDescription = "Lyrics", tint = muted)

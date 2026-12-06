@@ -43,6 +43,9 @@ class NowPlayingState {
 
     /** Equalizer console sheet. */
     var eqOpen by mutableStateOf(false)
+
+    /** Sleep timer active (Prefs.sleepTimer > 0) — tints the bedtime control. */
+    var sleepActive by mutableStateOf(false)
 }
 
 /** User intents from the Compose surface back into the activity. */
