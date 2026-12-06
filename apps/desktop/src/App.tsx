@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import {
+import { Bug,
   ArrowRight,
   BarChart3,
   BookOpen,
@@ -51,6 +51,7 @@ import {
 import { uiDirection } from "./lib/i18n";
 import { usePlayer } from "./stores/player";
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeMode } from "./lib/themes";
+import { installErrorLog } from "./lib/errorLog";
 import type { PageId, ThemeId } from "./types";
 
 const routePages: PageId[] = [
@@ -122,6 +123,7 @@ export function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    installErrorLog();
     if (isNativeDesktop) return;
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
@@ -500,7 +502,16 @@ function CommandPalette({
           id: query.trim(),
         }]
       : [];
-    return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions];
+    const system = [
+      {
+        kind: "action" as const,
+        title: "Report a problem",
+        detail: "UI bug, error or suggestion",
+        icon: Bug,
+        id: "report",
+      },
+    ].filter((x) => !q || x.title.toLowerCase().includes(q));
+    return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions, ...system];
   }, [query, current, favs, allTracks, playing, onlineResults]);
   useEffect(() => {
     setQuery("");
@@ -521,6 +532,7 @@ function CommandPalette({
     }
     if (command.kind === "action") {
       if (command.id === "play") toggle();
+      else if (command.id === "report") window.dispatchEvent(new CustomEvent("nasheed-open-report"));
       else toggleFavorite(current);
     }
     close();

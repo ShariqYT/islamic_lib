@@ -1,18 +1,25 @@
 import { useEffect, useState } from "react";
-import { Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
+import { Bug, Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
 import { HintTooltip } from "./ui/tooltip";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { ReportDialog } from "./ReportDialog";
 
 export function WindowChrome() {
   const [maximized, setMaximized] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     const toggle = () => setShortcutsOpen((v) => !v);
+    const openReport = () => setReportOpen(true);
     window.addEventListener("nasheed-toggle-shortcuts", toggle);
-    return () => window.removeEventListener("nasheed-toggle-shortcuts", toggle);
+    window.addEventListener("nasheed-open-report", openReport);
+    return () => {
+      window.removeEventListener("nasheed-toggle-shortcuts", toggle);
+      window.removeEventListener("nasheed-open-report", openReport);
+    };
   }, []);
 
   useEffect(() => {
@@ -78,6 +85,16 @@ export function WindowChrome() {
         className="window-chrome-actions window-system-controls"
         aria-label="Window controls"
       >
+        <HintTooltip label="Report a problem" side="bottom">
+          <button
+            className="window-action"
+            onClick={() => setReportOpen(true)}
+            aria-label="Report a problem"
+            aria-haspopup="dialog"
+          >
+            <Bug size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
         <HintTooltip label="Keyboard shortcuts (?)" side="bottom">
           <button
             className="window-action window-shortcuts"
@@ -133,6 +150,7 @@ export function WindowChrome() {
         </HintTooltip>
       </div>
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
     </header>
   );
 }

@@ -2700,14 +2700,14 @@ body {
 
 /* idle: everything except artwork + progress melts away */
 .zen-idle { cursor: none; }
+/* Zen keeps the visualizer always — it is the stage, not chrome. */
 .zen-idle .zen-exit,
 .zen-idle .zen-hint,
 .zen-idle .zen-tools,
 .zen-idle .zen-controls,
-.zen-idle .zen-viz,
 .zen-idle .zen-album,
 .zen-idle .zen-artist { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
-.zen-exit, .zen-hint, .zen-tools, .zen-controls, .zen-viz, .zen-album, .zen-artist { transition: opacity .35s ease; }
+.zen-exit, .zen-hint, .zen-tools, .zen-controls, .zen-album, .zen-artist { transition: opacity .35s ease; }
 
 /* ============================================================
    EQUALIZER CONSOLE — vertical faders + presets
@@ -3830,7 +3830,8 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 }
 @media (max-height: 640px) {
   .zen-art { width: clamp(110px, 19vmin, 150px) !important; height: clamp(110px, 19vmin, 150px) !important; }
-  .zen-viz { display: none; }
+  .zen-viz { padding: 3px !important; }
+  .zen-viz .audio-visualizer { height: 38px !important; }
   .zen-tools { gap: 6px !important; }
 }
 
@@ -4427,3 +4428,33 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
     linear-gradient(160deg, #57402a, #38281a);
   box-shadow: inset 0 1px 0 rgba(240,212,168,.3);
 }
+
+
+/* ============================================================
+   LUMEN v16 — REPORT A PROBLEM DIALOG
+   ============================================================ */
+.report-lede { font-size: 12.5px; line-height: 1.55; color: var(--text-2); margin: 2px 0 14px; }
+.report-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.report-label { font-size: 11px; font-weight: 600; color: var(--text-2); letter-spacing: .01em; }
+.report-label small { color: var(--text-3); font-weight: 400; }
+.report-diagnostics { margin: 2px 0 12px; border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
+.report-diagnostics-toggle {
+  display: flex; align-items: center; gap: 7px; width: 100%;
+  padding: 8px 10px; background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border: 0; color: var(--text-2); font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: color .2s var(--ease-apple);
+}
+.report-diagnostics-toggle:hover { color: var(--text); }
+.report-diagnostics-toggle svg { transition: transform .25s var(--ease-apple); }
+.report-diagnostics-toggle svg.open { transform: rotate(90deg); }
+.report-diagnostics-toggle span { margin-left: auto; font-weight: 400; color: var(--text-3); }
+.report-diagnostics-body {
+  margin: 0; padding: 10px 12px; font-size: 10.5px; line-height: 1.6;
+  color: var(--text-2); background: color-mix(in srgb, var(--surface) 35%, transparent);
+  border-top: 1px solid var(--hairline); white-space: pre-wrap; word-break: break-word;
+  max-height: 180px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.report-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.report-footnote { font-size: 10.5px; color: var(--text-3); }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
