@@ -116,6 +116,9 @@ export function ExpandedStage() {
             transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
           >
             <div className="expanded-ambient" aria-hidden />
+            <div className="expanded-viz-bg" aria-hidden>
+              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
+            </div>
             <Particles className="expanded-particles" density={56} />
             <div className="expanded-grain" aria-hidden />
 
@@ -172,10 +175,6 @@ export function ExpandedStage() {
                 <span className="eyebrow">{track.album}</span>
                 <h1 title={track.title}>{track.title}</h1>
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
-
-                <div className="expanded-viz">
-                  <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
-                </div>
 
                 <div className="seek-bar expanded-seek">
                   <input

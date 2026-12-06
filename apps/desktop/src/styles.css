@@ -3420,6 +3420,24 @@ body {
 .bottom-player:hover .bp-progress-thumb,
 .bp-seek:focus-visible + .bp-progress .bp-progress-thumb { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
+/* --- Visualizer as the full-screen ambient backdrop: huge, soft, glowing --- */
+.expanded-viz-bg {
+  position: absolute; inset: 0; z-index: 0;
+  overflow: hidden; pointer-events: none;
+  opacity: .62;
+  filter: blur(1.5px) drop-shadow(0 0 26px var(--accent-glow));
+  -webkit-mask-image: radial-gradient(115% 88% at 50% 46%, black 34%, transparent 80%);
+  mask-image: radial-gradient(115% 88% at 50% 46%, black 34%, transparent 80%);
+}
+.expanded-viz-bg .audio-visualizer {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+}
+[data-mode="light"] .expanded-viz-bg { opacity: .38; filter: blur(1px) drop-shadow(0 0 18px var(--accent-glow)); }
+@media (prefers-reduced-motion: reduce) {
+  .expanded-viz-bg { opacity: .3; filter: none; }
+}
+
 /* --- Particles: ambient light dust behind Zen / full-screen content --- */
 .expanded-particles,
 .zen-particles {
