@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "IslamicLib desktop player: local playback plus the website catalog API bridge (no embedded webview).",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-set-size",
@@ -13,6 +15,7 @@
     "core:window:allow-close",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "notification:default"
+    "notification:default",
+    "opener:default"
   ]
 }

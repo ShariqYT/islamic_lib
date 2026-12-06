@@ -31,6 +31,7 @@ import { Select } from "../components/ui/select";
 import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
+import { openExternal } from "../lib/openExternal";
 import {
   absoluteUrl,
   ApiError,
@@ -156,13 +157,13 @@ export function AccountPage() {
             <h3><Globe size={16} /> New to IslamicLib?</h3>
             <p>One account works for the website, this app and Android — register, verify your email, then sign in with it here.</p>
             <div className="auth-actions">
-              <a className="auth-action primary" href={absoluteUrl("/register") ?? "#"} target="_blank" rel="noreferrer">
+              <a className="auth-action primary" href={absoluteUrl("/register") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/register")); }}>
                 <UserPlus size={16} /> Create account
               </a>
-              <a className="auth-action" href={absoluteUrl("/forgot-password") ?? "#"} target="_blank" rel="noreferrer">
+              <a className="auth-action" href={absoluteUrl("/forgot-password") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/forgot-password")); }}>
                 <KeyRound size={15} /> Forgot password
               </a>
-              <a className="auth-action" href={absoluteUrl("/login") ?? "#"} target="_blank" rel="noreferrer">
+              <a className="auth-action" href={absoluteUrl("/login") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/login")); }}>
                 <Globe size={15} /> Open website
               </a>
             </div>
@@ -606,7 +607,7 @@ function NotificationsSection() {
                 }
                 if (n.actionPath) {
                   const url = absoluteUrl(n.actionPath);
-                  if (url) window.open(url, "_blank", "noopener");
+                  if (url) openExternal(url);
                 }
               }}
             >
@@ -1010,10 +1011,10 @@ function SupportSection() {
         </Button>
         <p className="online-count">Also see the website pages for privacy, terms and copyright details.</p>
         <div className="chip-row">
-          <a className="filter-chip" href={absoluteUrl("/privacy") ?? "#"} target="_blank" rel="noreferrer">Privacy <ChevronRight size={12} /></a>
-          <a className="filter-chip" href={absoluteUrl("/terms") ?? "#"} target="_blank" rel="noreferrer">Terms <ChevronRight size={12} /></a>
-          <a className="filter-chip" href={absoluteUrl("/copyright") ?? "#"} target="_blank" rel="noreferrer">Copyright <ChevronRight size={12} /></a>
-          <a className="filter-chip" href={absoluteUrl("/about") ?? "#"} target="_blank" rel="noreferrer">About <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/privacy") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/privacy")); }}>Privacy <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/terms") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/terms")); }}>Terms <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/copyright") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/copyright")); }}>Copyright <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/about") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/about")); }}>About <ChevronRight size={12} /></a>
         </div>
       </section>
 
@@ -1027,9 +1028,9 @@ function SupportSection() {
           Plays while signed in sync to your website history, and the heart saves to both places.
         </p>
         <div className="chip-row">
-          <a className="filter-chip" href={absoluteUrl("/app") ?? "#"} target="_blank" rel="noreferrer"><Crown size={12} /> Get the app <ChevronRight size={12} /></a>
-          <a className="filter-chip" href={absoluteUrl("/") ?? "#"} target="_blank" rel="noreferrer"><Globe size={12} /> Website <ChevronRight size={12} /></a>
-          <a className="filter-chip" href={absoluteUrl("/feedback") ?? "#"} target="_blank" rel="noreferrer"><Mail size={12} /> Feedback <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/app") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/app")); }}><Crown size={12} /> Get the app <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/")); }}><Globe size={12} /> Website <ChevronRight size={12} /></a>
+          <a className="filter-chip" href={absoluteUrl("/feedback") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/feedback")); }}><Mail size={12} /> Feedback <ChevronRight size={12} /></a>
         </div>
       </section>
     </div>

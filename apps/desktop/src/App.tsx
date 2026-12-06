@@ -113,7 +113,15 @@ const themeCommands: { id: ThemeId; title: string }[] = [
 
 export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToastState] = useState("");
+  const toastTimer = useRef<number | undefined>(undefined);
+  const setToast = (message: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToastState(message);
+    if (message) {
+      toastTimer.current = window.setTimeout(() => setToastState(""), 4500);
+    }
+  };
   const page = usePlayer((s) => s.page);
   const libraryTracks = usePlayer((s) => s.tracks);
   const accent = usePlayer((s) => s.accent);
@@ -169,7 +177,6 @@ export function App() {
   useEffect(() => {
     const listener = (event: Event) => {
       setToast((event as CustomEvent<string>).detail);
-      window.setTimeout(() => setToast(""), 4500);
     };
     window.addEventListener("nasheed-toast", listener);
     return () => window.removeEventListener("nasheed-toast", listener);
@@ -484,6 +491,8 @@ export function App() {
         {toast && (
           <motion.div
             className="toast"
+            role="status"
+            onClick={() => setToast("")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}

@@ -72,6 +72,13 @@ export function NativeAudio() {
     const audio = new Audio();
     audio.preload = "auto";
     audio.crossOrigin = "anonymous";
+    // Keep recitation/voice natural at non-1x rates. WebView2 defaults to
+    // preserving pitch, but pin it explicitly (old WebKit only honours the
+    // prefixed flag) so slow playback never warbles or "grains".
+    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    const pitchLegacy = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
+    if ("webkitPreservesPitch" in audio) pitchLegacy.webkitPreservesPitch = true;
+    if ("mozPreservesPitch" in audio) pitchLegacy.mozPreservesPitch = true;
     audioRef.current = audio;
     const onTime = () => {
       setElapsed(audio.currentTime || 0);
@@ -162,7 +169,10 @@ export function NativeAudio() {
     if (audio) audio.volume = Math.max(0, Math.min(1, volume / 100));
   }, [volume]);
   useEffect(() => {
-    if (audioRef.current) audioRef.current.playbackRate = speed;
+    const audio = audioRef.current;
+    if (!audio) return;
+    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    audio.playbackRate = speed;
   }, [speed]);
   useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
 

@@ -1,6 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDownWideNarrow,
   ArrowLeft,
   ArrowUpRight,
   AudioLines,
@@ -441,7 +440,6 @@ function LibraryPage() {
       </Heading>
       <div className="toolbar">
         <span className="count">{items.length} recordings</span>
-        <ArrowDownWideNarrow size={14} aria-hidden style={{ color: "var(--text-3)" }} />
         <Select
           value={sort}
           onValueChange={setSort}
