@@ -45,16 +45,13 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <TextView
+                    <ImageView
                         android:id="@+id/logoMark"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_logo_mark"
-                        android:gravity="center"
-                        android:text="&#9834;"
-                        android:textColor="#FFFFFF"
-                        android:textSize="19sp"
-                        android:elevation="4dp" />
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:elevation="4dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/bg_logo_mark" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -66,10 +63,11 @@
                             android:id="@+id/brandText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="serif"
                             android:includeFontPadding="false"
                             android:text="IslamicLib"
                             android:textColor="@color/text_primary"
-                            android:textSize="17sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -79,7 +77,7 @@
                             android:includeFontPadding="false"
                             android:letterSpacing="0.3"
                             android:text="PLAYER"
-                            android:textColor="@color/text_tertiary"
+                            android:textColor="@color/gold"
                             android:textSize="9sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -123,8 +121,9 @@
                 <EditText
                     android:id="@+id/searchInput"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="46dp"
                     android:layout_weight="1"
+                    android:background="@drawable/bg_search_field"
                     android:drawablePadding="10dp"
                     android:drawableStart="@drawable/ic_search"
                     android:hint="@string/search_hint"
@@ -354,7 +353,7 @@
                     android:layout_height="92dp"
                     android:background="@drawable/bg_glow_circle"
                     android:gravity="center"
-                    android:text="&#9834;"
+                    android:text=""
                     android:textColor="@color/text_primary"
                     android:textSize="30sp" />
 
@@ -363,9 +362,10 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
                     android:includeFontPadding="false"
+                    android:fontFamily="serif"
                     android:text="@string/empty_library"
                     android:textColor="@color/text_primary"
-                    android:textSize="17sp"
+                    android:textSize="19sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -384,7 +384,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="44dp"
                     android:layout_marginTop="18dp"
-                    android:backgroundTint="@color/accent"
+                    android:backgroundTint="@color/gold"
                     android:text="@string/rescan"
                     android:textAllCaps="false"
                     android:textColor="@color/black"
@@ -413,20 +413,194 @@
             android:layout_marginEnd="12dp"
             android:layout_marginBottom="8dp" />
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
+        <LinearLayout
             android:id="@+id/bottomNav"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginEnd="12dp"
             android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_nav_capsule"
-            app:itemIconSize="21dp"
-            app:itemIconTint="@color/bottom_nav_item"
-            app:itemTextColor="@color/bottom_nav_item"
-            app:itemTextAppearanceActive="@style/NavCapsuleLabel"
-            app:itemTextAppearanceInactive="@style/NavCapsuleLabel"
-            app:menu="@menu/bottom_nav" />
+            android:background="@drawable/bg_dock"
+            android:elevation="12dp"
+            android:orientation="horizontal"
+            android:paddingVertical="7dp">
+
+            <FrameLayout
+                android:id="@+id/nav_player"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/nav_player_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_nav_player" />
+
+                    <TextView
+                        android:id="@+id/nav_player_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/nav_player"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.09" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/nav_online"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/nav_online_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_nav_online" />
+
+                    <TextView
+                        android:id="@+id/nav_online_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/nav_online"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.09" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/nav_quran"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/nav_quran_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_nav_quran" />
+
+                    <TextView
+                        android:id="@+id/nav_quran_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/nav_quran"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.09" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/nav_worship"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/nav_worship_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_nav_worship" />
+
+                    <TextView
+                        android:id="@+id/nav_worship_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/nav_worship"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.09" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/nav_account"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/nav_account_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:src="@drawable/ic_nav_account" />
+
+                    <TextView
+                        android:id="@+id/nav_account_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:includeFontPadding="false"
+                        android:text="@string/nav_account"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="9.5sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.09" />
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+
     </LinearLayout>
 
     <!-- Expanded immersive player — Jetpack Compose surface

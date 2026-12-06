@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/nav_player" android:icon="@drawable/ic_nav_player" android:title="@string/nav_player" />
-    <item android:id="@+id/nav_online" android:icon="@drawable/ic_nav_online" android:title="@string/nav_online" />
-    <item android:id="@+id/nav_quran" android:icon="@drawable/ic_nav_quran" android:title="@string/nav_quran" />
-    <item android:id="@+id/nav_worship" android:icon="@drawable/ic_nav_worship" android:title="@string/nav_worship" />
-    <item android:id="@+id/nav_account" android:icon="@drawable/ic_nav_account" android:title="@string/nav_account" />
-</menu>

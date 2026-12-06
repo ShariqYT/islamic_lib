@@ -17,6 +17,9 @@ class NowPlayingState {
     var artHue by mutableIntStateOf(215)
     var letter by mutableStateOf("N")
 
+    /** Generated arabesque artwork for the current track (null = letter fallback). */
+    var artwork by mutableStateOf<android.graphics.Bitmap?>(null)
+
     var favorite by mutableStateOf(false)
     var playing by mutableStateOf(false)
     var shuffle by mutableStateOf(false)
@@ -28,12 +31,13 @@ class NowPlayingState {
     var vizMode by mutableIntStateOf(0) // VisualizerView.MODE_NAMES index
 
     // Palette (synced from the activity's ThemePalette).
-    var accent by mutableIntStateOf(0xFFFF7182.toInt())
-    var base by mutableIntStateOf(0xFF101A17.toInt())
-    var surface by mutableIntStateOf(0xFF17231F.toInt())
-    var surface2 by mutableIntStateOf(0xFF20302A.toInt())
-    var text by mutableIntStateOf(0xFFF1F7F3.toInt())
-    var muted by mutableIntStateOf(0xFFA8BBB0.toInt())
+    var accent by mutableIntStateOf(0xFF3FD6A4.toInt())
+    var base by mutableIntStateOf(0xFF08110D.toInt())
+    var surface by mutableIntStateOf(0xFF0E1B15.toInt())
+    var surface2 by mutableIntStateOf(0xFF152B21.toInt())
+    var text by mutableIntStateOf(0xFFEDE8DA.toInt())
+    var muted by mutableIntStateOf(0xFF8FAF9C.toInt())
+    var gold by mutableIntStateOf(0xFFD8B56B.toInt())
 
     var eqEnabled by mutableStateOf(true)
     var eqBands by mutableStateOf(listOf(0, 0, 0, 0, 0))

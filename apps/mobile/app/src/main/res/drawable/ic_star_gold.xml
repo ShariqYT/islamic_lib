@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Khatam al-nuzumi: eight-pointed star -->
+    <path android:fillColor="#E3C57A" android:pathData="M24.00,11.00 L26.09,18.96 L33.19,14.81 L29.04,21.91 L37.00,24.00 L29.04,26.09 L33.19,33.19 L26.09,29.04 L24.00,37.00 L21.91,29.04 L14.81,33.19 L18.96,26.09 L11.00,24.00 L18.96,21.91 L14.81,14.81 L21.91,18.96 Z" />
+    <path android:fillColor="#0E241C" android:pathData="M24.00,17.60 L25.03,21.52 L28.53,19.47 L26.48,22.97 L30.40,24.00 L26.48,25.03 L28.53,28.53 L25.03,26.48 L24.00,30.40 L22.97,26.48 L19.47,28.53 L21.52,25.03 L17.60,24.00 L21.52,22.97 L19.47,19.47 L22.97,21.52 Z" />
+</vector>

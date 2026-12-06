@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,6 +75,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -203,22 +206,53 @@ private fun MainContent(
 
         Spacer(Modifier.height(14.dp))
 
-        // Artwork — generated gradient seeded by the track, haloed.
+        // Artwork — generated khatam sleeve, haloed in champagne gold.
         Box(contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size(196.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(hueBrush(state.artHue, base))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(26.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = state.letter,
-                    color = text,
-                    fontSize = 74.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    .size(236.dp)
+                    .clip(RoundedCornerShape(44.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(state.gold).copy(alpha = 0.17f), Color.Transparent),
+                        ),
+                    ),
+            )
+            val art = state.artwork
+            if (art != null) {
+                Image(
+                    bitmap = art.asImageBitmap(),
+                    contentDescription = state.title,
+                    modifier = Modifier
+                        .size(196.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .border(
+                            1.dp,
+                            Color(state.gold).copy(alpha = 0.45f),
+                            RoundedCornerShape(28.dp),
+                        ),
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(196.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(hueBrush(state.artHue, base))
+                        .border(
+                            1.dp,
+                            Color(state.gold).copy(alpha = 0.45f),
+                            RoundedCornerShape(28.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = state.letter,
+                        color = text,
+                        fontSize = 74.sp,
+                        fontFamily = FontFamily.Serif,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
 
@@ -227,7 +261,7 @@ private fun MainContent(
         // Meta
         Text(
             text = state.album.uppercase(),
-            color = accent,
+            color = Color(state.gold),
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.4.sp,
@@ -238,8 +272,9 @@ private fun MainContent(
             text = state.title,
             color = text,
             fontSize = 24.sp,
+            fontFamily = FontFamily.Serif,
             fontWeight = FontWeight.Bold,
-            lineHeight = 29.sp,
+            lineHeight = 30.sp,
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
@@ -421,7 +456,7 @@ private fun ZenContent(
             .fillMaxSize()
             .background(
                 Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.20f), Color(0xFF04060B)),
+                    colors = listOf(Color(state.gold).copy(alpha = 0.16f), Color(0xFF04060B)),
                     center = androidx.compose.ui.geometry.Offset(300f, 340f),
                     radius = 950f,
                 )
@@ -440,16 +475,29 @@ private fun ZenContent(
             verticalArrangement = Arrangement.Center,
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(268.dp)
-                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .clip(RoundedCornerShape(34.dp))
-                        .background(hueBrush(state.artHue, base))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(34.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(state.letter, color = text, fontSize = 92.sp, fontWeight = FontWeight.ExtraBold)
+                val art = state.artwork
+                if (art != null) {
+                    Image(
+                        bitmap = art.asImageBitmap(),
+                        contentDescription = state.title,
+                        modifier = Modifier
+                            .size(268.dp)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clip(RoundedCornerShape(34.dp))
+                            .border(1.dp, Color(state.gold).copy(alpha = 0.5f), RoundedCornerShape(34.dp)),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(268.dp)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clip(RoundedCornerShape(34.dp))
+                            .background(hueBrush(state.artHue, base))
+                            .border(1.dp, Color(state.gold).copy(alpha = 0.5f), RoundedCornerShape(34.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(state.letter, color = text, fontSize = 92.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -458,6 +506,7 @@ private fun ZenContent(
                 text = state.title,
                 color = text,
                 fontSize = 23.sp,
+                fontFamily = FontFamily.Serif,
                 lineHeight = 28.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,

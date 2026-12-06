@@ -29,7 +29,7 @@ object Prefs {
 
     // -- Theme & appearance ------------------------------------------------
     var theme: String
-        get() = store.getString("theme", "watermelon") ?: "watermelon"
+        get() = store.getString("theme", "emerald") ?: "emerald"
         set(value) = store.edit().putString("theme", value).apply()
 
     var visualizerMode: Int

@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyTheme(theme: String, persist: Boolean = true) {
-        themeName = ThemePalettes.ALL.keys.firstOrNull { it == theme } ?: "watermelon"
+        themeName = ThemePalettes.ALL.keys.firstOrNull { it == theme } ?: "emerald"
         palette = ThemePalettes.forName(themeName)
         if (persist) Prefs.theme = themeName
 
@@ -302,16 +302,8 @@ class MainActivity : ComponentActivity() {
 
         nowPlayingState.vizMode = vizMode
         syncComposePalette(nowPlayingState)
-        binding.logoMark.backgroundTintList = ColorStateList.valueOf(palette.accent)
-        binding.emptyLibraryGlow.backgroundTintList = ColorStateList.valueOf(palette.accent)
-        // Bottom nav: accent-selected, muted-inactive — follows the live palette
-        val navChecked = android.R.attr.state_checked
-        val navTint = ColorStateList(
-            arrayOf(intArrayOf(navChecked), intArrayOf()),
-            intArrayOf(palette.accent, palette.muted),
-        )
-        binding.bottomNav.itemIconTintList = navTint
-        binding.bottomNav.itemTextColor = navTint
+        binding.emptyLibraryGlow.backgroundTintList = ColorStateList.valueOf(palette.gold)
+        applyDockSelection()
 
         // Text colors
         binding.brandText.setTextColor(palette.text)
@@ -326,7 +318,6 @@ class MainActivity : ComponentActivity() {
         // Surfaces
         binding.headerLayout.background = glassBackground(0)
         binding.settingsPanel.background = glassBackground(18)
-        binding.searchInput.background = glassBackground(10)
         binding.queuePanel.setCardBackgroundColor(palette.surface)
         binding.headerDivider.setBackgroundColor(palette.surface2)
 
@@ -850,7 +841,7 @@ class MainActivity : ComponentActivity() {
             statsView.root.visibility == View.VISIBLE -> statsView.root.visibility = View.GONE
             lyricsVisible -> toggleLyrics()
             binding.quranPage.quranReaderPanel.visibility == View.VISIBLE -> closeSurahReader()
-            currentPage != 0 -> selectPage(0).also { binding.bottomNav.selectedItemId = R.id.nav_player }
+            currentPage != 0 -> selectPage(0)
             else -> super.onBackPressed()
         }
     }
@@ -858,28 +849,46 @@ class MainActivity : ComponentActivity() {
     // -- Bottom navigation & pages -----------------------------------------
 
     private fun setupPages() {
-        // material 1.12: no XML attr for the active indicator — code only.
-        binding.bottomNav.setItemActiveIndicatorEnabled(false)
-        binding.bottomNav.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_online -> selectPage(1)
-                R.id.nav_quran -> selectPage(2)
-                R.id.nav_worship -> selectPage(3)
-                R.id.nav_account -> selectPage(4)
-                else -> selectPage(0)
-            }
-            true
+        // Bespoke emerald/gold dock — item taps switch pages.
+        val dockItems = listOf(
+            binding.navPlayer,
+            binding.navOnline,
+            binding.navQuran,
+            binding.navWorship,
+            binding.navAccount,
+        )
+        dockItems.forEachIndexed { page, item ->
+            item.setOnClickListener { selectPage(page) }
         }
         wireOnlinePage()
         wireQuranPage()
         wireWorshipPage()
         wireAccountPage()
-        // Keep the nav glyph in sync with the initial player page.
-        binding.bottomNav.selectedItemId = R.id.nav_player
+        applyDockSelection()
+    }
+
+    /** Repaints the dock for [currentPage]: jade icon/label + glow when selected. */
+    private fun applyDockSelection() {
+        val items = listOf(
+            Triple(binding.navPlayer, binding.navPlayerIcon, binding.navPlayerLabel),
+            Triple(binding.navOnline, binding.navOnlineIcon, binding.navOnlineLabel),
+            Triple(binding.navQuran, binding.navQuranIcon, binding.navQuranLabel),
+            Triple(binding.navWorship, binding.navWorshipIcon, binding.navWorshipLabel),
+            Triple(binding.navAccount, binding.navAccountIcon, binding.navAccountLabel),
+        )
+        items.forEachIndexed { page, (item, icon, label) ->
+            val selected = page == currentPage
+            item.background = if (selected) ContextCompat.getDrawable(this, R.drawable.bg_dock_item_glow) else null
+            icon.imageTintList = ColorStateList.valueOf(if (selected) palette.accent else palette.muted)
+            label.setTextColor(if (selected) palette.accent else palette.muted)
+            val scale = if (selected) 1.08f else 1.0f
+            icon.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
+        }
     }
 
     private fun selectPage(page: Int) {
         currentPage = page
+        applyDockSelection()
         val player = page == 0
         binding.headerLayout.visibility = if (player) View.VISIBLE else View.GONE
         binding.summaryRow.visibility = if (player) View.VISIBLE else View.GONE
@@ -2406,6 +2415,7 @@ class MainActivity : ComponentActivity() {
         state.surface2 = palette.surface2
         state.text = palette.text
         state.muted = palette.muted
+        state.gold = palette.gold
     }
 
     private fun syncModeState() {
@@ -2454,6 +2464,8 @@ class MainActivity : ComponentActivity() {
         nowPlayingState.album = item?.mediaMetadata?.albumTitle?.toString() ?: track?.album ?: ""
         nowPlayingState.letter = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "N"
         nowPlayingState.artHue = track?.let { abs((it.title + it.artist).hashCode() % 360) } ?: 215
+        // Generated arabesque artwork follows the current track (cached).
+        nowPlayingState.artwork = track?.let { Artwork.bitmap("${it.id}|${it.title}", nowPlayingState.letter) }
         nowPlayingState.favorite = track != null && Prefs.isFavorite(track.id)
         nowPlayingState.playing = c?.isPlaying == true
         nowPlayingState.durationMs = c?.duration?.takeIf { it > 0 } ?: 0L
@@ -2656,7 +2668,8 @@ class TrackAdapter(
     }
 
     inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val artwork: TextView = view.findViewById(R.id.rowArtwork)
+        private val artwork: android.widget.ImageView = view.findViewById(R.id.rowArtwork)
+        private val ring: android.widget.ImageView = view.findViewById(R.id.rowArtworkRing)
         private val title: TextView = view.findViewById(R.id.rowTitle)
         private val artist: TextView = view.findViewById(R.id.rowArtist)
         private val duration: TextView = view.findViewById(R.id.rowDuration)
@@ -2674,21 +2687,10 @@ class TrackAdapter(
         ) {
             itemView.background = background
             itemView.elevation = if (isCurrent) 3f else 1f
-            val density = itemView.context.resources.displayMetrics.density
-            val hue = abs((track.title + track.artist).hashCode() % 360).toFloat()
-            val hueBase = Color.HSVToColor(floatArrayOf(hue, 0.26f, 0.42f))
-            artwork.background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    mixColor(hueBase, Color.WHITE, 0.12f),
-                    mixColor(hueBase, palette.base, 0.06f),
-                ),
-            ).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 13f * density
-                setStroke((1f * density).toInt(), withAlpha(Color.WHITE, 64))
-            }
-            artwork.text = track.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"
+            // Generated khatam artwork — deterministic per track, cached.
+            val letter = track.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"
+            artwork.setImageBitmap(Artwork.bitmap("${track.id}|${track.title}", letter))
+            ring.visibility = if (isCurrent) View.VISIBLE else View.GONE
             title.text = track.title
             title.setTextColor(if (isCurrent) palette.accent else palette.text)
             title.setTypeface(Typeface.DEFAULT, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
@@ -2699,7 +2701,7 @@ class TrackAdapter(
             duration.text = MainActivity.formatTime(track.durationMs)
             duration.setTextColor(palette.muted)
             star.text = if (isFav) "★" else "☆"
-            star.setTextColor(if (isFav) palette.accent else palette.muted)
+            star.setTextColor(if (isFav) palette.gold else palette.muted)
             star.setOnClickListener { onFavToggle(track) }
             itemView.setOnClickListener { onClick(track) }
         }

@@ -1,5 +1,6 @@
 package app.islamiclib.player.compose
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.asImageBitmap
 import app.islamiclib.player.compose.design.Aurora
 import app.islamiclib.player.compose.design.hairline
 import app.islamiclib.player.compose.design.hueBrush
@@ -112,16 +114,25 @@ fun MiniPlayerBar(
                         .size(46.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(hueBrush(state.artHue, base))
-                        .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                        .border(1.dp, Color(0xFFD8B56B).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                         .clickable(onClick = onExpand),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = state.letter,
-                        color = text,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    val art = state.artwork
+                    if (art != null) {
+                        Image(
+                            bitmap = art.asImageBitmap(),
+                            contentDescription = state.title,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Text(
+                            text = state.letter,
+                            color = text,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                 }
 
                 Column(
@@ -180,7 +191,7 @@ fun MiniPlayerBar(
                     Icon(
                         if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (state.playing) "Pause" else "Play",
-                        tint = Color(0xFF101014),
+                        tint = Color(0xFF08231A),
                         modifier = Modifier.size(22.dp),
                     )
                 }

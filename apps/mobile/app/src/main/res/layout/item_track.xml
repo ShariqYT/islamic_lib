@@ -4,25 +4,34 @@
     android:layout_height="wrap_content"
     android:layout_marginStart="10dp"
     android:layout_marginEnd="10dp"
-    android:layout_marginTop="3dp"
-    android:layout_marginBottom="3dp"
+    android:layout_marginTop="4dp"
+    android:layout_marginBottom="4dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="10dp">
 
     <FrameLayout
         android:id="@+id/rowArtworkWrap"
-        android:layout_width="48dp"
-        android:layout_height="48dp">
+        android:layout_width="52dp"
+        android:layout_height="52dp">
 
-        <TextView
+        <ImageView
             android:id="@+id/rowArtwork"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:textColor="#F5F2F4" />
+            android:background="@drawable/bg_art_tile"
+            android:clipToOutline="true"
+            android:outlineProvider="background"
+            android:scaleType="centerCrop"
+            android:contentDescription="@null" />
+
+        <ImageView
+            android:id="@+id/rowArtworkRing"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/ring_jade"
+            android:visibility="gone"
+            android:contentDescription="@null" />
     </FrameLayout>
 
     <LinearLayout
@@ -38,7 +47,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#eef1ff"
+            android:textColor="@color/text_primary"
             android:textSize="15.5sp"
             android:textStyle="bold" />
 
@@ -46,10 +55,10 @@
             android:id="@+id/rowArtist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
+            android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#9aa3c7"
+            android:textColor="@color/text_secondary"
             android:textSize="12.5sp" />
     </LinearLayout>
 
@@ -58,8 +67,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
-        android:textColor="#9aa3c7"
-        android:textSize="12.5sp" />
+        android:textColor="@color/text_tertiary"
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/rowStar"
@@ -67,6 +76,6 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="☆"
-        android:textColor="#9aa3c7"
+        android:textColor="@color/text_tertiary"
         android:textSize="19sp" />
 </LinearLayout>
