@@ -2120,16 +2120,23 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Run the copy on a background thread and refresh the library afterwards. */
-    private fun importAudio(doImport: () -> Int) {
+    private fun importAudio(doImport: () -> AudioImporter.ImportOutcome) {
         binding.summaryText.text = getString(R.string.import_started)
         Thread {
-            val count = runCatching { doImport() }.getOrDefault(0)
+            val outcome = runCatching { doImport() }.getOrDefault(AudioImporter.ImportOutcome(0, 0))
             runOnUiThread {
-                Toast.makeText(
-                    this,
-                    if (count > 0) "Imported $count audio file${if (count == 1) "" else "s"}" else "Nothing was imported",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                val (imported, duplicates) = outcome
+                val message = when {
+                    imported > 0 && duplicates > 0 ->
+                        "Imported $imported file${if (imported == 1) "" else "s"} · $duplicates already added (skipped)"
+                    imported > 0 ->
+                        "Imported $imported audio file${if (imported == 1) "" else "s"}"
+                    duplicates > 0 ->
+                        "Already in your library — nothing to add"
+                    else ->
+                        "Nothing was imported"
+                }
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                 loadLibrary()
             }
         }.start()
