@@ -11,7 +11,16 @@ import type {
   Track,
   VisualizerQuality,
 } from "../types";
-import { replaceTracks } from "../data/tracks";
+import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
+import {
+  seedFavorites,
+  seedListeningSeconds,
+  seedPlayCounts,
+  seedPlaylists,
+  seedPositions,
+  seedRecentIds,
+  seedTracks,
+} from "../data/seed";
 
 type Store = {
   page: PageId;
@@ -102,7 +111,7 @@ type Store = {
   loadQueueSnapshot: (at: number) => void;
   deleteQueueSnapshot: (at: number) => void;
 };
-const initialTracks: Track[] = [];
+const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
 export const usePlayer = create<Store>()(
@@ -117,9 +126,9 @@ export const usePlayer = create<Store>()(
       playing: false,
       elapsed: 0,
       queue: initialQueue,
-      favorites: [],
-      recentIds: [],
-      playCounts: {},
+      favorites: [...seedFavorites],
+      recentIds: [...seedRecentIds],
+      playCounts: { ...seedPlayCounts },
       theme: "watermelon",
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
@@ -138,9 +147,9 @@ export const usePlayer = create<Store>()(
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
-      playlists: [],
-      listeningSeconds: {},
-      positions: {},
+      playlists: seedPlaylists.map((p) => ({ ...p, ids: [...p.ids] })),
+      listeningSeconds: { ...seedListeningSeconds },
+      positions: { ...seedPositions },
       sleepTimer: { kind: "off" },
       crossfade: { enabled: false, seconds: 4 },
       queueSnapshots: [],

@@ -1,7 +1,10 @@
 import type { Track } from "../types";
+import { seedTracks } from "./seed";
 
-/** Runtime library populated only by the native user's indexed local files. */
-export let tracks: Track[] = [];
+/** The in-memory library. Starts with demo recordings so every feature is
+ *  browsable on first launch; when a native user scans a local folder,
+ *  `replaceTracks` swaps these out for their real indexed files. */
+export let tracks: Track[] = [...seedTracks];
 
 export function replaceTracks(next: Track[]) {
   tracks = next;

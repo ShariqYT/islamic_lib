@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -12,22 +12,44 @@ import {
   Search,
   Settings,
   Clock3,
+  Music4,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
 import type { PageId } from "../types";
 
-const rail: { id: PageId; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Listening room", icon: Home },
-  { id: "library", label: "All nasheeds", icon: Library },
-  { id: "albums", label: "Albums", icon: Disc3 },
-  { id: "reciters", label: "Reciters", icon: Mic2 },
-  { id: "playlists", label: "Playlists", icon: ListMusic },
-  { id: "favorites", label: "Favorites", icon: Heart },
-  { id: "recent", label: "Recently played", icon: Clock3 },
-  { id: "stats", label: "Insights", icon: BarChart3 },
-  { id: "folders", label: "Folders", icon: Folder },
+interface NavItem {
+  id: PageId;
+  label: string;
+  icon: typeof Home;
+  countKey?: keyof Counts;
+}
+interface Counts {
+  home: number;
+  library: number;
+  albums: number;
+  reciters: number;
+  playlists: number;
+  favorites: number;
+  recent: number;
+  folders: number;
+}
+
+const browse: NavItem[] = [
+  { id: "home", label: "Listening room", icon: Home, countKey: "home" },
+  { id: "library", label: "All recordings", icon: Library, countKey: "library" },
 ];
+const collections: NavItem[] = [
+  { id: "albums", label: "Albums", icon: Disc3, countKey: "albums" },
+  { id: "reciters", label: "Reciters", icon: Mic2, countKey: "reciters" },
+  { id: "playlists", label: "Playlists", icon: ListMusic, countKey: "playlists" },
+];
+const saved: NavItem[] = [
+  { id: "favorites", label: "Favorites", icon: Heart, countKey: "favorites" },
+  { id: "recent", label: "Recently played", icon: Clock3, countKey: "recent" },
+];
+const device: NavItem[] = [{ id: "folders", label: "Folders", icon: Folder, countKey: "folders" }];
 
 export function Stage({
   children,
@@ -38,12 +60,36 @@ export function Stage({
 }) {
   const page = usePlayer((s) => s.page);
   const setPage = usePlayer((s) => s.setPage);
-  const favCount = usePlayer((s) => s.favorites.length);
-  const trackCount = usePlayer((s) => s.tracks.length);
+  const storeTracks = usePlayer((s) => s.tracks);
+  const favorites = usePlayer((s) => s.favorites);
+  const playlists = usePlayer((s) => s.playlists);
+  const folders = usePlayer((s) => s.folders);
+  const recentIds = usePlayer((s) => s.recentIds);
+  const currentId = usePlayer((s) => s.currentId);
   const navigate = useNavigate();
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous);
+
+  // Dynamic counts for the sidebar — updated live as the library changes.
+  const counts = useMemo<Counts>(() => {
+    const list = storeTracks.length ? storeTracks : allTracks;
+    return {
+      home: list.length,
+      library: list.length,
+      albums: new Set(list.map((t) => t.album)).size,
+      reciters: new Set(list.map((t) => t.reciter)).size,
+      playlists: playlists.length,
+      favorites: favorites.length,
+      recent: recentIds.length,
+      folders: folders.length,
+    };
+  }, [storeTracks, favorites, playlists, folders, recentIds]);
+
+  const currentTrack = useMemo(
+    () => (storeTracks.length ? storeTracks : allTracks).find((t) => t.id === currentId) ?? null,
+    [storeTracks, currentId],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -81,45 +127,108 @@ export function Stage({
     navigate(`/${id}`);
   };
 
+  const renderItem = (item: NavItem) => (
+    <button
+      key={item.id}
+      className={`sidebar-item ${page === item.id ? "active" : ""}`}
+      onClick={() => go(item.id)}
+      aria-label={item.label}
+      aria-current={page === item.id ? "page" : undefined}
+    >
+      <span className="sidebar-item-icon">
+        <item.icon size={18} strokeWidth={1.9} />
+      </span>
+      <span className="sidebar-item-label">{item.label}</span>
+      {item.countKey !== undefined && counts[item.countKey] > 0 && (
+        <span className="sidebar-item-count">{counts[item.countKey]}</span>
+      )}
+    </button>
+  );
+
+  const renderSection = (title: string, items: NavItem[]) => (
+    <div className="sidebar-section">
+      <span className="sidebar-section-title">{title}</span>
+      <div className="sidebar-section-items">{items.map(renderItem)}</div>
+    </div>
+  );
+
   return (
     <div className="app">
       <WindowChrome />
-      <nav className="rail" aria-label="Primary">
-        <div className="rail-logo">
-          <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
+      <aside className="sidebar" aria-label="Primary navigation">
+        <div className="sidebar-brand">
+          <div className="sidebar-brand-mark">
+            <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
+          </div>
+          <div className="sidebar-brand-text">
+            <b>IslamicLib</b>
+            <small>Nasheed Player</small>
+          </div>
         </div>
-        <div className="rail-nav">
-          {rail.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`rail-item ${page === id ? "active" : ""}`}
-              onClick={() => go(id)}
-              aria-label={label}
-              aria-current={page === id ? "page" : undefined}
-              title={label}
-            >
-              <Icon size={21} strokeWidth={1.7} />
-            </button>
-          ))}
-        </div>
-        <div className="rail-foot">
+
+        <button className="sidebar-search" onClick={onSearch}>
+          <Search size={16} />
+          <span>Search recordings…</span>
+          <kbd>K</kbd>
+        </button>
+
+        <nav className="sidebar-nav">
+          {renderSection("Browse", browse)}
+          {renderSection("Collections", collections)}
+          {renderSection("Saved", saved)}
+          {renderSection("Device", device)}
+        </nav>
+
+        <div className="sidebar-insights">
           <button
-            className={`rail-item ${page === "settings" ? "active" : ""}`}
-            onClick={() => go("settings")}
-            aria-label="Settings"
-            aria-current={page === "settings" ? "page" : undefined}
-            title="Settings"
+            className={`sidebar-item ${page === "stats" ? "active" : ""}`}
+            onClick={() => go("stats")}
+            aria-label="Listening insights"
+            aria-current={page === "stats" ? "page" : undefined}
           >
-            <Settings size={21} strokeWidth={1.7} />
+            <span className="sidebar-item-icon">
+              <BarChart3 size={18} strokeWidth={1.9} />
+            </span>
+            <span className="sidebar-item-label">Insights</span>
           </button>
         </div>
-      </nav>
+
+        {currentTrack && (
+          <button
+            className="sidebar-now"
+            onClick={() => usePlayer.getState().setExpanded(true)}
+            title="Open full-screen player"
+          >
+            <span className="sidebar-now-art">
+              <Music4 size={14} />
+            </span>
+            <span className="sidebar-now-meta">
+              <b>{currentTrack.title}</b>
+              <small>{currentTrack.reciter}</small>
+            </span>
+          </button>
+        )}
+
+        <button
+          className={`sidebar-item sidebar-item-foot ${page === "settings" ? "active" : ""}`}
+          onClick={() => go("settings")}
+          aria-label="Settings"
+          aria-current={page === "settings" ? "page" : undefined}
+        >
+          <span className="sidebar-item-icon">
+            <Settings size={18} strokeWidth={1.9} />
+          </span>
+          <span className="sidebar-item-label">Settings</span>
+        </button>
+      </aside>
+
       <main className="canvas">
         <div className="canvas-scroll">
           <div className="canvas-inner">
             <div className="canvas-meta-bar">
               <span className="overline">
-                {trackCount} RECORDINGS · {favCount} SAVED
+                {counts.library} RECORDINGS · {counts.favorites} SAVED ·{" "}
+                {counts.albums} ALBUMS
               </span>
               <button className="btn btn-ghost btn-sm" onClick={onSearch}>
                 <Search size={14} /> Search
