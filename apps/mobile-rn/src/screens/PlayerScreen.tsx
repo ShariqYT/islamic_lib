@@ -1,30 +1,33 @@
 /**
- * Player tab — your local library. Scans device audio via expo-media-library,
- * deterministic artwork, search / sort / favorites, flat Spotify-style rows.
+ * Player tab — your local library. Desktop canvas idiom: meta bar with
+ * overline + title, desktop search field, accent chips, track rows with
+ * current-row soft fill. Scans device audio via expo-media-library.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Linking,
-  Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { palette, serif, parseFileName } from '../theme';
+import { parseFileName } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
 import { InsightsModal } from '../components/InsightsModal';
+import { Chip, IconBtn, PrimaryButton, SearchField, SectionHeader } from '../components/ui';
+import { Surface } from '../components/Surface';
 
 const FAVORITES_KEY = 'fl.favorites';
 
 export function PlayerScreen() {
+  const t = useTheme();
   const player = usePlayer();
   const [tracks, setTracks] = useState<PlayerTrack[]>([]);
   const [artistOf, setArtistOf] = useState<Record<string, string>>({});
@@ -36,6 +39,8 @@ export function PlayerScreen() {
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [insightsOpen, setInsightsOpen] = useState(false);
+
+  const styles = useMemo(() => createStyles(t), [t]);
 
   useEffect(() => {
     AsyncStorage.getItem(FAVORITES_KEY).then((raw) => {
@@ -94,7 +99,7 @@ export function PlayerScreen() {
         }),
       );
       setTracks(assets);
-      setArtistOf(Object.fromEntries(assets.map((t) => [t.id, t.artist])));
+      setArtistOf(Object.fromEntries(assets.map((t2) => [t2.id, t2.artist])));
     } catch (e) {
       console.warn('[IslamicLib] library scan failed', e);
       setPermission('denied');
@@ -119,16 +124,17 @@ export function PlayerScreen() {
 
   const visibleTracks = useMemo(() => {
     let list = tracks;
-    if (favoritesOnly) list = list.filter((t) => favoriteIds.has(t.id));
+    if (favoritesOnly) list = list.filter((tr) => favoriteIds.has(tr.id));
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter(
-        (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q),
+        (tr) => tr.title.toLowerCase().includes(q) || tr.artist.toLowerCase().includes(q),
       );
     }
     const sorted = [...list];
     if (sortMode === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title));
-    else if (sortMode === 'artist') sorted.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
+    else if (sortMode === 'artist')
+      sorted.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
     else sorted.sort((a, b) => b.durationMs - a.durationMs);
     return sorted;
   }, [tracks, favoritesOnly, favoriteIds, query, sortMode]);
@@ -150,101 +156,89 @@ export function PlayerScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      {/* header */}
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View style={styles.logoTile}>
-            <Ionicons name="moon" size={20} color={palette.gold} />
+      {/* canvas meta bar */}
+      <SectionHeader
+        overline="LIBRARY"
+        title="Your Nasheeds"
+        action={
+          <View style={styles.headerActions}>
+            <IconBtn name="stats-chart" onPress={() => setInsightsOpen(true)} accessibilityLabel="Listening insights" />
+            <IconBtn name="refresh" onPress={loadLibrary} accessibilityLabel="Rescan library" />
           </View>
-          <View style={styles.wordmark}>
-            <Text style={styles.appName} numberOfLines={1}>IslamicLib</Text>
-            <Text style={styles.overline}>P L A Y E R</Text>
-          </View>
-          <Pressable style={styles.ghost} onPress={() => setInsightsOpen(true)} hitSlop={10} accessibilityLabel="Insights">
-            <Ionicons name="stats-chart" size={21} color={palette.muted} />
-          </Pressable>
-        </View>
+        }
+      />
 
-        <View style={styles.searchRow}>
-          <View style={styles.searchPill}>
-            <Ionicons name="search" size={18} color={palette.accent} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search title, artist, album…"
-              placeholderTextColor={palette.tertiary}
-              value={query}
-              onChangeText={setQuery}
-              returnKeyType="search"
-              autoCorrect={false}
-              clearButtonMode="never"
-            />
-            {query.length > 0 && (
-              <Pressable onPress={() => setQuery('')} hitSlop={10}>
-                <Ionicons name="close-circle" size={18} color={palette.muted} />
-              </Pressable>
-            )}
-          </View>
-          <Pressable style={styles.iconButton} onPress={loadLibrary} hitSlop={8} accessibilityLabel="Rescan library">
-            <Ionicons name="refresh" size={20} color={palette.muted} />
-          </Pressable>
+      <View style={styles.searchRow}>
+        <View style={{ flex: 1 }}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search title, artist…"
+          />
         </View>
       </View>
 
-      <View style={styles.divider} />
-
-      {/* section header */}
+      {/* section toolbar */}
       <View style={styles.sectionRow}>
-        <View style={styles.sectionText}>
-          <Text style={styles.sectionTitle}>Your Library</Text>
-          <Text style={styles.sectionCount} numberOfLines={1}>
-            {loading ? 'Scanning your device…' : `${tracks.length} tracks on this device`}
-          </Text>
-        </View>
-        <Pressable style={styles.chip} onPress={cycleSort}>
-          <Text style={styles.chipText}>Sort: {sortMode === 'title' ? 'Title' : sortMode === 'artist' ? 'Artist' : 'Length'}</Text>
-        </Pressable>
-        <Pressable style={[styles.chip, favoritesOnly && styles.chipActive]} onPress={() => setFavoritesOnly((v) => !v)}>
-          <Ionicons name={favoritesOnly ? 'star' : 'star-outline'} size={13} color={favoritesOnly ? palette.onAccent : palette.text} />
-          <Text style={[styles.chipText, favoritesOnly && styles.chipTextActive]}>Favorites</Text>
-        </Pressable>
+        <Text style={styles.sectionCount} numberOfLines={1}>
+          {loading ? 'Scanning your device…' : `${tracks.length} tracks on this device`}
+        </Text>
+        <Chip
+          label={`Sort: ${sortMode === 'title' ? 'Title' : sortMode === 'artist' ? 'Artist' : 'Length'}`}
+          onPress={cycleSort}
+          icon="swap-vertical"
+        />
+        <View style={{ width: 8 }} />
+        <Chip
+          label="Favorites"
+          active={favoritesOnly}
+          onPress={() => setFavoritesOnly((v) => !v)}
+          icon="star"
+        />
       </View>
 
       {/* content */}
       {loading ? (
-        <ActivityIndicator color={palette.accent} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
       ) : permission === 'denied' ? (
-        <View style={styles.empty}>
-          <Ionicons name="musical-notes-outline" size={52} color={palette.tertiary} />
-          <Text style={styles.emptyTitle}>No access to audio</Text>
-          <Text style={styles.emptyDesc}>
-            {canAskAgain
-              ? 'IslamicLib needs media permission to scan the nashheeds on your phone.'
-              : 'Audio access was permanently denied. Enable it in Android settings → Apps → IslamicLib Player → Permissions → Music and audio.'}
-          </Text>
-          <Pressable
-            style={styles.goldPill}
-            onPress={() => (canAskAgain ? loadLibrary() : Linking.openSettings())}
-          >
-            <Text style={styles.goldPillText}>{canAskAgain ? 'Grant access' : 'Open settings'}</Text>
-          </Pressable>
+        <View style={styles.emptyWrap}>
+          <Surface radius={18} style={styles.emptyCard}>
+            <View style={styles.emptyArt}>
+              <Ionicons name="musical-notes-outline" size={30} color={t.accent} />
+            </View>
+            <Text style={styles.emptyTitle}>No access to audio</Text>
+            <Text style={styles.emptyDesc}>
+              {canAskAgain
+                ? 'IslamicLib needs media permission to scan the nashheeds on your phone.'
+                : 'Audio access was permanently denied. Enable it in Android settings → Apps → IslamicLib Player → Permissions → Music and audio.'}
+            </Text>
+            <PrimaryButton
+              label={canAskAgain ? 'Grant access' : 'Open settings'}
+              icon={canAskAgain ? 'checkmark-circle' : 'settings-outline'}
+              onPress={() => (canAskAgain ? loadLibrary() : Linking.openSettings())}
+              style={{ marginTop: 14, alignSelf: 'stretch' }}
+            />
+          </Surface>
         </View>
       ) : visibleTracks.length === 0 ? (
-        <View style={styles.empty}>
-          <Ionicons name="musical-notes-outline" size={52} color={palette.tertiary} />
-          <Text style={styles.emptyTitle}>{favoritesOnly ? 'No favorites yet' : 'No recordings found'}</Text>
-          <Text style={styles.emptyDesc}>
-            {favoritesOnly
-              ? 'Tap the star on any track to collect it here.'
-              : 'Copy audio files into your device Music folder, then rescan.'}
-          </Text>
-          <Pressable style={styles.goldPill} onPress={loadLibrary}>
-            <Text style={styles.goldPillText}>Rescan</Text>
-          </Pressable>
+        <View style={styles.emptyWrap}>
+          <Surface radius={18} style={styles.emptyCard}>
+            <View style={styles.emptyArt}>
+              <Ionicons name="musical-notes-outline" size={30} color={t.accent} />
+            </View>
+            <Text style={styles.emptyTitle}>{favoritesOnly ? 'No favorites yet' : 'No recordings found'}</Text>
+            <Text style={styles.emptyDesc}>
+              {favoritesOnly
+                ? 'Tap the star on any track to collect it here.'
+                : 'Copy audio files into your device Music folder, then rescan.'}
+            </Text>
+            <PrimaryButton label="Rescan" icon="refresh" onPress={loadLibrary} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+          </Surface>
         </View>
       ) : (
         <FlatList
           data={visibleTracks}
-          keyExtractor={(t) => t.id}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           renderItem={({ item, index }) => (
@@ -270,168 +264,70 @@ export function PlayerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: palette.base,
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 48,
-  },
-  logoTile: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: palette.surface2,
-    borderWidth: 1,
-    borderColor: palette.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wordmark: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 10,
-  },
-  appName: {
-    color: palette.text,
-    fontSize: 18,
-    fontWeight: '700',
-    fontFamily: serif,
-  },
-  overline: {
-    color: palette.gold,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 3.4,
-    marginTop: 1,
-  },
-  ghost: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 10,
-    gap: 8,
-  },
-  searchPill: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#141F1B',
-    borderWidth: 1,
-    borderColor: palette.lineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 10,
-  },
-  searchInput: {
-    flex: 1,
-    color: palette.text,
-    fontSize: 14,
-    paddingVertical: 0,
-  },
-  iconButton: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: palette.surface2,
-  },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 2,
-  },
-  sectionText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  sectionTitle: {
-    color: palette.text,
-    fontSize: 19,
-    fontWeight: '700',
-    fontFamily: serif,
-  },
-  sectionCount: {
-    color: palette.tertiary,
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  chip: {
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: palette.surface3,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 13,
-    marginLeft: 6,
-  },
-  chipActive: {
-    backgroundColor: palette.accent,
-  },
-  chipText: {
-    color: palette.text,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: palette.onAccent,
-  },
-  listContent: {
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 12,
-  },
-  empty: {
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingTop: 56,
-    gap: 6,
-  },
-  emptyTitle: {
-    color: palette.text,
-    fontSize: 19,
-    fontWeight: '700',
-    fontFamily: serif,
-    marginTop: 12,
-  },
-  emptyDesc: {
-    color: palette.muted,
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  goldPill: {
-    marginTop: 14,
-    backgroundColor: palette.gold,
-    borderRadius: 23,
-    paddingHorizontal: 26,
-    paddingVertical: 11,
-  },
-  goldPillText: {
-    color: '#1E1408',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: 'transparent',
+    },
+    headerActions: {
+      flexDirection: 'row',
+      gap: 4,
+    },
+    searchRow: {
+      paddingHorizontal: 16,
+      paddingBottom: 4,
+    },
+    sectionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 6,
+      paddingBottom: 4,
+    },
+    sectionCount: {
+      flex: 1,
+      color: t.text3,
+      fontSize: 11,
+      fontFamily: t.fonts.uiMedium,
+      letterSpacing: 0.2,
+    },
+    listContent: {
+      paddingHorizontal: 8,
+      paddingTop: 2,
+      paddingBottom: 14,
+    },
+    emptyWrap: {
+      paddingHorizontal: 18,
+      paddingTop: 36,
+    },
+    emptyCard: {
+      padding: 22,
+      alignItems: 'center',
+    },
+    emptyArt: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: t.accentSoft12,
+      borderWidth: 1,
+      borderColor: t.accentSoft20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 14,
+    },
+    emptyTitle: {
+      color: t.text,
+      fontSize: 17,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: -0.3,
+    },
+    emptyDesc: {
+      color: t.text2,
+      fontSize: 12.5,
+      lineHeight: 18.5,
+      textAlign: 'center',
+      marginTop: 6,
+      maxWidth: 280,
+    },
+  });

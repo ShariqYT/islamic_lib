@@ -1,9 +1,9 @@
 /**
- * Slim floating mini player — sits above the flush bottom bar on every
- * tab. Hairline seek track on the top edge (tap to seek), artwork,
- * title/artist, transport. Tap the card to expand Now Playing.
+ * Mini player — desktop .bottom-player idiom: flush bar above the tab bar,
+ * hairline progress across the top edge (tap to seek), artwork, meta,
+ * compact transport. Tap the body to expand the now-playing stage.
  */
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -11,13 +11,17 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { palette } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../theme/ThemeContext';
+import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
 import { Artwork } from './Artwork';
 
 export function MiniPlayer() {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
   const player = usePlayer();
-  const [trackWidth, setTrackWidth] = React.useState(360);
+  const [trackWidth, setTrackWidth] = useState(360);
   const track = player.currentTrack;
   if (!track) return null;
 
@@ -25,8 +29,12 @@ export function MiniPlayer() {
   const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
 
   return (
-    <Pressable style={styles.card} onPress={() => player.setExpanded(true)} accessibilityLabel="Open now playing">
-      {/* hairline progress */}
+    <Pressable
+      style={styles.bar}
+      onPress={() => player.setExpanded(true)}
+      accessibilityLabel="Open now playing"
+    >
+      {/* hairline progress along the top edge (tap to seek) */}
       <Pressable
         style={styles.seekTouch}
         onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
@@ -34,14 +42,25 @@ export function MiniPlayer() {
           const { locationX } = e.nativeEvent;
           if (duration > 0) player.seekTo((locationX / trackWidth) * duration);
         }}
+        accessibilityLabel="Seek"
       >
         <View style={styles.seekTrack}>
-          <View style={[styles.seekFill, { width: `${fraction * 100}%` }]} />
+          <View
+            style={[
+              styles.seekFill,
+              {
+                width: `${fraction * 100}%`,
+                shadowColor: t.accent,
+                shadowOpacity: 0.8,
+                shadowRadius: 4,
+              },
+            ]}
+          />
         </View>
       </Pressable>
 
       <View style={styles.row}>
-        <Artwork seed={track.seed} label={track.title} size={46} radius={10} />
+        <Artwork seed={track.seed} label={track.title} size={44} radius={10} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}
@@ -50,79 +69,101 @@ export function MiniPlayer() {
             {track.artist}
           </Text>
         </View>
-        <Pressable onPress={player.previous} hitSlop={10} style={styles.control}>
-          <Ionicons name="play-skip-back" size={20} color={palette.text} />
+        <Pressable onPress={player.previous} hitSlop={10} style={styles.control} accessibilityLabel="Previous">
+          <Ionicons name="play-skip-back" size={19} color={t.text2} />
         </Pressable>
-        <Pressable onPress={player.toggle} hitSlop={10} style={styles.playButton} accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}>
-          <Ionicons name={player.isPlaying ? 'pause' : 'play'} size={20} color={palette.onAccent} style={{ marginLeft: player.isPlaying ? 0 : 2 }} />
+        <Pressable
+          onPress={player.toggle}
+          hitSlop={10}
+          style={styles.playButton}
+          accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}
+        >
+          <LinearGradient
+            colors={[mix(t.accent, '#ffffff', 0.12), mix(t.accent, '#000000', 0.34)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.playGradient}
+          >
+            <Ionicons
+              name={player.isPlaying ? 'pause' : 'play'}
+              size={18}
+              color="#101014"
+              style={{ marginLeft: player.isPlaying ? 0 : 2 }}
+            />
+          </LinearGradient>
         </Pressable>
-        <Pressable onPress={player.next} hitSlop={10} style={styles.control}>
-          <Ionicons name="play-skip-forward" size={20} color={palette.text} />
+        <Pressable onPress={player.next} hitSlop={10} style={styles.control} accessibilityLabel="Next">
+          <Ionicons name="play-skip-forward" size={19} color={t.text2} />
         </Pressable>
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    height: 64,
-    borderRadius: 16,
-    backgroundColor: '#0E1B15',
-    borderWidth: 1,
-    borderColor: 'rgba(237, 232, 218, 0.12)',
-    overflow: 'hidden',
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  seekTouch: {
-    height: 8,
-    justifyContent: 'center',
-  },
-  seekTrack: {
-    height: 2.5,
-    backgroundColor: 'rgba(237, 232, 218, 0.10)',
-    width: '100%',
-  },
-  seekFill: {
-    height: 2.5,
-    backgroundColor: palette.accent,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 9,
-    paddingBottom: 7,
-    gap: 10,
-  },
-  meta: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
-    color: palette.text,
-    fontSize: 13.5,
-    fontWeight: '700',
-  },
-  artist: {
-    color: palette.muted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  control: {
-    padding: 6,
-  },
-  playButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: palette.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    bar: {
+      backgroundColor: t.bgElev,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.line,
+    },
+    seekTouch: {
+      height: 9,
+      justifyContent: 'center',
+    },
+    seekTrack: {
+      height: 2.5,
+      backgroundColor: withAlpha(t.text, 0.1),
+      width: '100%',
+    },
+    seekFill: {
+      height: 2.5,
+      backgroundColor: t.accent,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingBottom: 8,
+      paddingTop: 1,
+      gap: 9,
+    },
+    meta: {
+      flex: 1,
+      minWidth: 0,
+    },
+    title: {
+      color: t.text,
+      fontSize: 13,
+      fontFamily: t.fonts.uiSemiBold,
+      letterSpacing: -0.1,
+    },
+    artist: {
+      color: t.text2,
+      fontSize: 10.5,
+      fontFamily: t.fonts.ui,
+      marginTop: 2,
+    },
+    control: {
+      width: 38,
+      height: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    playButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+    },
+    playGradient: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: t.accent,
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+  });

@@ -1,11 +1,13 @@
 /**
- * Flat, Spotify-style library row: artwork tile, title/artist, duration,
- * favorite star. Current row gets a soft accent tint + accent title.
+ * Library/catalog row — desktop online-track-row idiom: artwork tile,
+ * title/sub, trailing duration + favorite. Current row gets the accent
+ * soft fill + hairline accent border.
  */
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { palette, serif } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
+import { withAlpha } from '../theme/tokens';
 import { formatTime } from '../api';
 import { Artwork } from './Artwork';
 import type { PlayerTrack } from '../player/PlayerContext';
@@ -25,19 +27,23 @@ export function TrackRow({
   onPress: () => void;
   onToggleFavorite: () => void;
 }) {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
+
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         isCurrent && styles.currentRow,
-        pressed && styles.pressed,
+        pressed && !isCurrent && styles.pressed,
       ]}
+      accessibilityRole="button"
     >
-      <Artwork seed={track.seed} label={track.title} size={56} radius={12} />
+      <Artwork seed={track.seed} label={track.title} size={50} radius={10} />
       <View style={styles.meta}>
         <Text
-          style={[styles.title, isCurrent && styles.currentTitle]}
+          style={[styles.title, isCurrent && { color: t.accent }]}
           numberOfLines={1}
         >
           {track.title}
@@ -49,62 +55,68 @@ export function TrackRow({
       <Text style={styles.duration}>{formatTime(track.durationMs / 1000)}</Text>
       <Pressable
         onPress={onToggleFavorite}
-        hitSlop={14}
+        hitSlop={12}
         style={styles.star}
         accessibilityLabel={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
       >
         <Ionicons
           name={isFavorite ? 'star' : 'star-outline'}
-          size={20}
-          color={isFavorite ? palette.gold : palette.tertiary}
+          size={18}
+          color={isFavorite ? t.accent : t.text3}
         />
       </Pressable>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    borderRadius: 14,
-  },
-  currentRow: {
-    backgroundColor: 'rgba(63, 214, 164, 0.10)',
-    borderColor: 'rgba(63, 214, 164, 0.28)',
-    borderWidth: 1,
-  },
-  pressed: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  meta: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 12,
-  },
-  title: {
-    color: palette.text,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  currentTitle: {
-    color: palette.accent,
-  },
-  subtitle: {
-    color: palette.muted,
-    fontSize: 12,
-    marginTop: 3,
-  },
-  duration: {
-    color: palette.tertiary,
-    fontSize: 11,
-    marginRight: 2,
-    marginLeft: 8,
-  },
-  star: {
-    width: 40,
-    alignItems: 'center',
-  },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    currentRow: {
+      backgroundColor: t.accentSoft12,
+      borderColor: withAlpha(t.accent, 0.32),
+    },
+    pressed: {
+      backgroundColor: withAlpha(t.text, 0.05),
+    },
+    meta: {
+      flex: 1,
+      minWidth: 0,
+      marginLeft: 12,
+    },
+    title: {
+      color: t.text,
+      fontSize: 13.5,
+      fontFamily: t.fonts.uiSemiBold,
+      letterSpacing: -0.1,
+    },
+    subtitle: {
+      color: t.text2,
+      fontSize: 11,
+      fontFamily: t.fonts.ui,
+      marginTop: 2,
+    },
+    duration: {
+      color: t.text3,
+      fontSize: 10.5,
+      fontFamily: t.fonts.uiMedium,
+      fontVariant: ['tabular-nums'],
+      letterSpacing: 0.3,
+      marginLeft: 8,
+      marginRight: 2,
+    },
+    star: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+  });

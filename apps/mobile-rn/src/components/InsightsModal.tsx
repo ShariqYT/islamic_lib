@@ -2,7 +2,7 @@
  * Insights — a quiet record of how you listen, kept on this device.
  * Bottom-sheet style overlay fed by AsyncStorage stats.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { palette, serif } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
 import { summarize, type StatsSummary } from '../stats';
 
 function formatListenTime(totalSeconds: number): string {
@@ -30,6 +30,8 @@ export function InsightsModal({ visible, onClose, trackCount, favoriteCount }: {
   trackCount: number;
   favoriteCount: number;
 }) {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
   const [summary, setSummary] = useState<StatsSummary | null>(null);
 
   useEffect(() => {
@@ -55,12 +57,12 @@ export function InsightsModal({ visible, onClose, trackCount, favoriteCount }: {
             <Text style={styles.subtitle}>A quiet record of how you listen, kept on this device.</Text>
           </View>
           <Pressable onPress={onClose} hitSlop={12} style={styles.ghost} accessibilityLabel="Close">
-            <Ionicons name="close" size={22} color={palette.muted} />
+            <Ionicons name="close" size={22} color={t.text2} />
           </Pressable>
         </View>
 
         {!summary ? (
-          <ActivityIndicator color={palette.accent} style={{ marginVertical: 28 }} />
+          <ActivityIndicator color={t.accent} style={{ marginVertical: 28 }} />
         ) : (
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.cards}>
@@ -99,130 +101,137 @@ export function InsightsModal({ visible, onClose, trackCount, favoriteCount }: {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 10, 8, 0.72)',
-  },
-  sheet: {
-    backgroundColor: palette.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    maxHeight: '78%',
-    borderTopWidth: 1,
-    borderColor: palette.line,
-  },
-  grabber: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: palette.lineStrong,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  overline: {
-    color: palette.tertiary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.6,
-  },
-  title: {
-    color: palette.text,
-    fontSize: 24,
-    fontWeight: '700',
-    fontFamily: serif,
-    marginTop: 2,
-  },
-  subtitle: {
-    color: palette.muted,
-    fontSize: 12,
-    marginTop: 3,
-    maxWidth: 250,
-  },
-  ghost: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cards: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: palette.surfaceElev,
-    borderRadius: 14,
-    padding: 14,
-  },
-  cardEyebrow: {
-    color: palette.tertiary,
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  cardValue: {
-    color: palette.text,
-    fontSize: 24,
-    fontWeight: '700',
-    marginTop: 6,
-  },
-  cardSub: {
-    color: palette.muted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  sectionOverline: {
-    color: palette.tertiary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.6,
-    marginTop: 18,
-    marginBottom: 6,
-  },
-  empty: {
-    color: palette.muted,
-    fontSize: 13,
-    lineHeight: 19,
-    paddingVertical: 10,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderColor: palette.line,
-    gap: 12,
-  },
-  rank: {
-    color: palette.gold,
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: serif,
-    width: 28,
-  },
-  topTitle: {
-    color: palette.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  topArtist: {
-    color: palette.muted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  topTime: {
-    color: palette.muted,
-    fontSize: 12,
-  },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    },
+    sheet: {
+      backgroundColor: t.bgElev,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      paddingHorizontal: 20,
+      paddingBottom: 24,
+      maxHeight: '78%',
+      borderTopWidth: 1,
+      borderColor: t.line,
+    },
+    grabber: {
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: t.lineStrong,
+      alignSelf: 'center',
+      marginTop: 10,
+      marginBottom: 12,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+    },
+    overline: {
+      color: t.text3,
+      fontSize: 9,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.8,
+      textTransform: 'uppercase',
+    },
+    title: {
+      color: t.text,
+      fontSize: 21,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: -0.5,
+      marginTop: 3,
+    },
+    subtitle: {
+      color: t.text2,
+      fontSize: 12,
+      marginTop: 3,
+      maxWidth: 260,
+    },
+    ghost: {
+      width: 40,
+      height: 40,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cards: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 14,
+    },
+    card: {
+      flex: 1,
+      backgroundColor: t.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
+      borderRadius: 14,
+      padding: 14,
+    },
+    cardEyebrow: {
+      color: t.text3,
+      fontSize: 8.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.4,
+    },
+    cardValue: {
+      color: t.text,
+      fontSize: 23,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: -0.5,
+      marginTop: 6,
+      fontVariant: ['tabular-nums'],
+    },
+    cardSub: {
+      color: t.text2,
+      fontSize: 11,
+      marginTop: 2,
+    },
+    sectionOverline: {
+      color: t.text3,
+      fontSize: 9,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.8,
+      marginTop: 18,
+      marginBottom: 6,
+    },
+    empty: {
+      color: t.text2,
+      fontSize: 13,
+      lineHeight: 19,
+      paddingVertical: 10,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 9,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
+      gap: 12,
+    },
+    rank: {
+      color: t.accent,
+      fontSize: 15,
+      fontFamily: t.fonts.uiBold,
+      width: 28,
+      fontVariant: ['tabular-nums'],
+    },
+    topTitle: {
+      color: t.text,
+      fontSize: 13.5,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    topArtist: {
+      color: t.text2,
+      fontSize: 11,
+      marginTop: 2,
+    },
+    topTime: {
+      color: t.text2,
+      fontSize: 12,
+      fontVariant: ['tabular-nums'],
+    },
+  });

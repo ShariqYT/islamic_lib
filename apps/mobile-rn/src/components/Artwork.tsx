@@ -1,11 +1,12 @@
 /**
- * Deterministic generated artwork tile — same idea as the Kotlin app
- * (hash of the id/title → gradient pair + serif initial). No network art.
+ * Deterministic generated artwork — desktop-parity tile: gradient pair from
+ * seed hash, serif-initial letter, sheen, hairline ring.
  */
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { gradientFor, serif } from '../theme';
+import { gradientFor } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
 
 export function Artwork({
   seed,
@@ -18,6 +19,7 @@ export function Artwork({
   size: number;
   radius?: number;
 }) {
+  const t = useTheme();
   const letter =
     (label ?? seed).trim().replace(/^\W*/u, '').trim()[0]?.toUpperCase() ?? '♪';
   const [from, to] = gradientFor(seed);
@@ -28,12 +30,25 @@ export function Artwork({
       end={{ x: 1, y: 1 }}
       style={[
         styles.tile,
-        { width: size, height: size, borderRadius: radius },
+        {
+          width: size,
+          height: size,
+          borderRadius: radius,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: t.lineStrong,
+        },
       ]}
     >
       {/* sheen */}
       <View style={styles.sheen} pointerEvents="none" />
-      <Text style={[styles.letter, { fontSize: size * 0.42 }]}>{letter}</Text>
+      <Text
+        style={[
+          styles.letter,
+          { fontSize: size * 0.42, fontFamily: t.fonts.uiBold },
+        ]}
+      >
+        {letter}
+      </Text>
     </LinearGradient>
   );
 }
@@ -51,11 +66,9 @@ const styles = StyleSheet.create({
     right: 0,
     height: '45%',
     backgroundColor: 'rgba(255,255,255,0.07)',
-    borderBottomColor: 'rgba(255,255,255,0.05)',
   },
   letter: {
     color: '#F3EADA',
-    fontFamily: serif,
     fontWeight: '700',
   },
 });

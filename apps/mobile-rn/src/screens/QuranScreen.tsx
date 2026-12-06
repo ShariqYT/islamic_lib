@@ -13,12 +13,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { palette, serif } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
+import { SearchField, SectionHeader } from '../components/ui';
 import {
   chapter,
   surahVerseAudio,
@@ -34,6 +34,8 @@ import { usePlayer } from '../player/PlayerContext';
 
 export function QuranScreen() {
   const player = usePlayer();
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
   const [query, setQuery] = useState('');
   const [openSurah, setOpenSurah] = useState<number | null>(null);
   const [translation, setTranslation] = useState(DEFAULT_TRANSLATION);
@@ -92,29 +94,15 @@ export function QuranScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.overline}>AL-QUR'AN</Text>
-        <Text style={styles.title}>The Qur'an</Text>
-        <Text style={styles.subtitle}>114 surahs — Arabic text with translation, recitation by verse.</Text>
-      </View>
+      <SectionHeader overline="WORSHIP · QUR'AN" title="The Qur'an" />
+      <Text style={styles.subtitle}>114 surahs — Arabic text with translation, recitation by verse.</Text>
 
       <View style={styles.searchRow}>
-        <View style={styles.searchPill}>
-          <Ionicons name="search" size={17} color={palette.accent} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search surah by name or number…"
-            placeholderTextColor={palette.tertiary}
-            value={query}
-            onChangeText={setQuery}
-            autoCorrect={false}
-          />
-          {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} hitSlop={10}>
-              <Ionicons name="close-circle" size={17} color={palette.muted} />
-            </Pressable>
-          )}
-        </View>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search surah by name or number…"
+        />
       </View>
 
       <FlatList
@@ -143,7 +131,7 @@ export function QuranScreen() {
         <SafeAreaView style={styles.readerRoot} edges={['top', 'bottom']}>
           <View style={styles.readerHeader}>
             <Pressable onPress={() => setOpenSurah(null)} hitSlop={12} style={styles.ghost} accessibilityLabel="Close reader">
-              <Ionicons name="chevron-back" size={24} color={palette.text} />
+              <Ionicons name="chevron-back" size={24} color={t.text} />
             </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={styles.readerTitle}>{surah?.summary.transliteration ?? '…'}</Text>
@@ -152,24 +140,24 @@ export function QuranScreen() {
               </Text>
             </View>
             <Pressable onPress={playReciter} hitSlop={12} style={styles.playButton} accessibilityLabel="Play surah recitation">
-              <Ionicons name="play" size={20} color={palette.onAccent} style={{ marginLeft: 2 }} />
+              <Ionicons name="play" size={20} color={'#0e0e11'} style={{ marginLeft: 2 }} />
             </Pressable>
           </View>
 
           {/* translation picker */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.translationRow}>
-            {TRANSLATIONS.map((t) => {
-              const active = t.code === translation;
+            {TRANSLATIONS.map((tr) => {
+              const active = tr.code === translation;
               return (
-                <Pressable key={t.code} style={[styles.translationChip, active && styles.translationChipActive]} onPress={() => setTranslation(t.code)}>
-                  <Text style={[styles.translationChipText, active && styles.translationChipTextActive]}>{t.nativeLabel}</Text>
+                <Pressable key={tr.code} style={[styles.translationChip, active && styles.translationChipActive]} onPress={() => setTranslation(tr.code)}>
+                  <Text style={[styles.translationChipText, active && styles.translationChipTextActive]}>{tr.nativeLabel}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
 
           {loading ? (
-            <ActivityIndicator color={palette.accent} style={{ marginTop: 48 }} />
+            <ActivityIndicator color={t.accent} style={{ marginTop: 48 }} />
           ) : error ? (
             <View style={styles.errorWrap}>
               <Text style={styles.errorText}>{error}</Text>
@@ -199,76 +187,79 @@ export function QuranScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.base },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
-  overline: { color: palette.tertiary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
-  title: { color: palette.text, fontSize: 24, fontWeight: '700', fontFamily: serif, marginTop: 2 },
-  subtitle: { color: palette.muted, fontSize: 12, marginTop: 3 },
-  searchRow: { paddingHorizontal: 16, paddingBottom: 8 },
-  searchPill: {
-    height: 44, borderRadius: 22, backgroundColor: '#141F1B',
-    borderWidth: 1, borderColor: palette.lineStrong,
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 10,
-  },
-  searchInput: { flex: 1, color: palette.text, fontSize: 13.5, paddingVertical: 0 },
-  listContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 12 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.line,
-  },
-  numberBadge: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: palette.surface2, borderWidth: 1, borderColor: palette.lineStrong,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  numberText: { color: palette.gold, fontSize: 13, fontWeight: '700' },
-  meta: { flex: 1, minWidth: 0 },
-  surahName: { color: palette.text, fontSize: 15, fontWeight: '700' },
-  surahSub: { color: palette.muted, fontSize: 11, marginTop: 2 },
-  arabicName: { color: palette.gold, fontSize: 17 },
-  readerRoot: { flex: 1, backgroundColor: palette.base },
-  readerHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8, gap: 6 },
-  ghost: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  readerTitle: { color: palette.text, fontSize: 17, fontWeight: '700', fontFamily: serif },
-  readerSub: { color: palette.muted, fontSize: 11.5, marginTop: 1 },
-  playButton: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: palette.accent,
-    alignItems: 'center', justifyContent: 'center', marginRight: 6,
-  },
-  translationRow: { paddingHorizontal: 14, gap: 8, paddingBottom: 10 },
-  translationChip: {
-    height: 32, borderRadius: 16, paddingHorizontal: 14, justifyContent: 'center',
-    backgroundColor: palette.surface3,
-  },
-  translationChipActive: { backgroundColor: palette.accent },
-  translationChipText: { color: palette.text, fontSize: 12, fontWeight: '600' },
-  translationChipTextActive: { color: palette.onAccent },
-  readerContent: { paddingHorizontal: 18, paddingTop: 6 },
-  basmalah: {
-    color: palette.gold, fontSize: 21, textAlign: 'center',
-    marginVertical: 14, lineHeight: 34,
-  },
-  verseBlock: {
-    borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.line,
-    paddingVertical: 14,
-  },
-  verseHead: { flexDirection: 'row', marginBottom: 8 },
-  verseBadge: {
-    width: 26, height: 26, borderRadius: 13,
-    borderWidth: 1, borderColor: palette.lineStrong,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  verseBadgeText: { color: palette.gold, fontSize: 10, fontWeight: '700' },
-  verseArabic: {
-    color: palette.text, fontSize: 23, lineHeight: 40,
-    textAlign: 'right', writingDirection: 'rtl',
-  },
-  verseTranslit: { color: palette.tertiary, fontSize: 12.5, marginTop: 8, fontStyle: 'italic' },
-  verseTranslation: { color: palette.muted, fontSize: 14, lineHeight: 21, marginTop: 6 },
-  errorWrap: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32, gap: 14 },
-  errorText: { color: '#E5A0A0', fontSize: 13, textAlign: 'center' },
-  retryPill: { borderWidth: 1, borderColor: palette.lineStrong, borderRadius: 18, paddingHorizontal: 22, paddingVertical: 9 },
-  retryText: { color: palette.text, fontWeight: '600' },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: 'transparent' },
+    subtitle: {
+      color: t.text2,
+      fontSize: 12,
+      paddingHorizontal: 16,
+      paddingBottom: 10,
+      marginTop: -6,
+    },
+    searchRow: { paddingHorizontal: 16, paddingBottom: 8 },
+    listContent: { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 12 },
+    row: {
+      flexDirection: 'row', alignItems: 'center', gap: 12,
+      paddingVertical: 9, paddingHorizontal: 8, borderRadius: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line,
+    },
+    numberBadge: {
+      width: 40, height: 40, borderRadius: 20,
+      backgroundColor: t.accentSoft12, borderWidth: 1, borderColor: t.accentSoft20,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    numberText: { color: t.accent, fontSize: 12.5, fontFamily: t.fonts.uiSemiBold, fontVariant: ['tabular-nums'] },
+    meta: { flex: 1, minWidth: 0 },
+    surahName: { color: t.text, fontSize: 14.5, fontFamily: t.fonts.uiSemiBold, letterSpacing: -0.1 },
+    surahSub: { color: t.text2, fontSize: 10.5, marginTop: 2 },
+    arabicName: { color: t.accent, fontSize: 18, fontFamily: t.fonts.arabic },
+    readerRoot: { flex: 1, backgroundColor: t.bg },
+    readerHeader: {
+      flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,
+      paddingTop: 6, paddingBottom: 10, gap: 6,
+      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line,
+    },
+    ghost: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    readerTitle: { color: t.text, fontSize: 16.5, fontFamily: t.fonts.uiBold, letterSpacing: -0.3 },
+    readerSub: { color: t.text2, fontSize: 11, marginTop: 2 },
+    playButton: {
+      width: 42, height: 42, borderRadius: 12, backgroundColor: t.accent,
+      alignItems: 'center', justifyContent: 'center', marginRight: 6,
+      shadowColor: t.accent, shadowOpacity: 0.4, shadowRadius: 8, elevation: 4,
+    },
+    translationRow: { paddingHorizontal: 14, gap: 8, paddingVertical: 10 },
+    translationChip: {
+      height: 30, borderRadius: 9, paddingHorizontal: 13, justifyContent: 'center',
+      borderWidth: 1, borderColor: t.line, backgroundColor: t.surface3,
+    },
+    translationChipActive: { backgroundColor: t.accentSoft12, borderColor: t.accent },
+    translationChipText: { color: t.text2, fontSize: 11, fontFamily: t.fonts.uiSemiBold },
+    translationChipTextActive: { color: t.accent },
+    readerContent: { paddingHorizontal: 18, paddingTop: 6 },
+    basmalah: {
+      color: t.accent, fontSize: 22, textAlign: 'center', fontFamily: t.fonts.arabic,
+      marginVertical: 14, lineHeight: 36,
+    },
+    verseBlock: {
+      borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line,
+      paddingVertical: 14,
+    },
+    verseHead: { flexDirection: 'row', marginBottom: 8 },
+    verseBadge: {
+      width: 26, height: 26, borderRadius: 13,
+      borderWidth: 1, borderColor: t.accentSoft20, backgroundColor: t.accentSoft12,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    verseBadgeText: { color: t.accent, fontSize: 10, fontFamily: t.fonts.uiBold },
+    verseArabic: {
+      color: t.text, fontSize: 23, lineHeight: 40, fontFamily: t.fonts.arabic,
+      textAlign: 'right', writingDirection: 'rtl',
+    },
+    verseTranslit: { color: t.text3, fontSize: 12, marginTop: 8, fontStyle: 'italic' },
+    verseTranslation: { color: t.text2, fontSize: 13.5, lineHeight: 20.5, marginTop: 6 },
+    errorWrap: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32, gap: 14 },
+    errorText: { color: t.danger, fontSize: 13, textAlign: 'center' },
+    retryPill: { borderWidth: 1, borderColor: t.lineStrong, borderRadius: 12, paddingHorizontal: 22, paddingVertical: 10 },
+    retryText: { color: t.text, fontFamily: t.fonts.uiSemiBold },
+  });

@@ -1,9 +1,9 @@
 /**
  * Online catalog — stream the IslamicLib library with your website
- * account. Signed-out visitors get a clear sign-in path; signed-in users
- * can search, browse trending, stream, and favorite.
+ * account. Desktop canvas idiom: meta bar, accent sign-in banner when
+ * signed out, desktop search field, track rows with current-row fill.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,12 +11,12 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { palette, serif } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
+import { withAlpha } from '../theme/tokens';
 import {
   artworkUrl,
   formatTime,
@@ -30,10 +30,13 @@ import {
 import { useSession } from '../auth/SessionContext';
 import { usePlayer } from '../player/PlayerContext';
 import { Artwork } from '../components/Artwork';
+import { SearchField, SectionHeader, IconBtn } from '../components/ui';
 
 type Mode = 'trending' | 'search';
 
 export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void }) {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
   const session = useSession();
   const player = usePlayer();
   const [mode, setMode] = useState<Mode>('trending');
@@ -60,25 +63,28 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
     }
   }, []);
 
-  const runSearch = useCallback(async (q: string) => {
-    const trimmed = q.trim();
-    if (!trimmed) {
-      loadTrending();
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const page = await searchCatalog(trimmed, 1, 30);
-      setItems(page.items);
-      setMode('search');
-    } catch (e: any) {
-      setError(e?.message ?? 'The search failed. Check your connection.');
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [loadTrending]);
+  const runSearch = useCallback(
+    async (q: string) => {
+      const trimmed = q.trim();
+      if (!trimmed) {
+        loadTrending();
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const page = await searchCatalog(trimmed, 1, 30);
+        setItems(page.items);
+        setMode('search');
+      } catch (e: any) {
+        setError(e?.message ?? 'The search failed. Check your connection.');
+        setItems([]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loadTrending],
+  );
 
   useEffect(() => {
     if (session.status !== 'loading') loadTrending();
@@ -90,7 +96,7 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
   useEffect(() => {
     if (!session.signedIn || items.length === 0) return;
     let cancelled = false;
-    Promise.all(items.slice(0, 30).map((t) => isFavorite(t.id).then((fav) => ({ id: t.id, fav }))))
+    Promise.all(items.slice(0, 30).map((tr) => isFavorite(tr.id).then((fav) => ({ id: tr.id, fav }))))
       .then((results) => {
         if (cancelled) return;
         setFavoriteIds((prev) => {
@@ -167,48 +173,55 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.overline}>STREAM</Text>
-        <Text style={styles.title}>Online catalog</Text>
-        <Text style={styles.subtitle}>Stream from IslamicLib — sign in with your website account.</Text>
-      </View>
+      <SectionHeader
+        overline="STREAM"
+        title="Online catalog"
+        action={
+          <IconBtn
+            name="refresh"
+            onPress={mode === 'trending' ? loadTrending : () => runSearch(query)}
+            accessibilityLabel="Refresh"
+          />
+        }
+      />
 
       {!session.signedIn && session.status !== 'loading' && (
-        <Pressable style={styles.signinBanner} onPress={onRequestSignIn} accessibilityRole="button">
-          <Ionicons name="person-circle-outline" size={20} color={palette.gold} />
-          <Text style={styles.signinBannerText}>Sign in with your IslamicLib account to stream</Text>
-          <Ionicons name="chevron-forward" size={18} color={palette.gold} />
+        <Pressable
+          style={({ pressed }) => [styles.signinBanner, pressed && { opacity: 0.9 }]}
+          onPress={onRequestSignIn}
+          accessibilityRole="button"
+        >
+          <View style={styles.signinIcon}>
+            <Ionicons name="person" size={17} color="#0e0e11" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.signinBannerTitle}>Sign in to stream</Text>
+            <Text style={styles.signinBannerSub}>Use your IslamicLib website account.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.accent} />
         </Pressable>
       )}
 
       <View style={styles.searchRow}>
-        <View style={styles.searchPill}>
-          <Ionicons name="search" size={18} color={palette.accent} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search nasheeds, artists, albums…"
-            placeholderTextColor={palette.tertiary}
+        <View style={{ flex: 1 }}>
+          <SearchField
             value={query}
             onChangeText={setQuery}
+            placeholder="Search nasheeds, artists, albums…"
             onSubmitEditing={() => runSearch(query)}
-            returnKeyType="search"
-            autoCorrect={false}
           />
-          {query.length > 0 && (
-            <Pressable onPress={() => { setQuery(''); loadTrending(); }} hitSlop={10}>
-              <Ionicons name="close-circle" size={18} color={palette.muted} />
-            </Pressable>
-          )}
         </View>
         <Pressable style={styles.goButton} onPress={() => runSearch(query)} accessibilityLabel="Search">
-          <Ionicons name="arrow-forward" size={20} color={palette.onAccent} />
+          <Ionicons name="arrow-forward" size={19} color="#0e0e11" />
         </Pressable>
       </View>
 
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>{mode === 'trending' ? 'Trending now' : `Results for “${query.trim()}”`}</Text>
+        <Text style={styles.sectionTitle}>
+          {mode === 'trending' ? 'Trending now' : `Results for “${query.trim()}”`}
+        </Text>
         {mode === 'search' && (
-          <Pressable onPress={loadTrending}>
+          <Pressable onPress={loadTrending} hitSlop={8}>
             <Text style={styles.link}>Explore</Text>
           </Pressable>
         )}
@@ -224,38 +237,53 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
       )}
 
       {loading ? (
-        <ActivityIndicator color={palette.accent} style={{ marginTop: 40 }} />
+        <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
       ) : items.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="compass-outline" size={52} color={palette.tertiary} />
+          <View style={styles.emptyArt}>
+            <Ionicons name="compass-outline" size={28} color={t.accent} />
+          </View>
           <Text style={styles.emptyTitle}>No results yet</Text>
           <Text style={styles.emptyDesc}>Try another search.</Text>
         </View>
       ) : (
         <FlatList
           data={items}
-          keyExtractor={(t) => t.id}
+          keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => {
             const art = artworkUrl(item);
             const fav = favoriteIds.has(item.id);
+            const current = player.currentTrack?.id === item.id;
             return (
-              <Pressable style={styles.row} onPress={() => playOnline(item)}>
+              <Pressable
+                style={({ pressed }) => [styles.row, current && styles.currentRow, pressed && !current && styles.pressed]}
+                onPress={() => playOnline(item)}
+                accessibilityRole="button"
+              >
                 {art ? (
                   <Image source={{ uri: art }} style={styles.art} />
                 ) : (
-                  <Artwork seed={`${item.id}|${item.title}`} label={item.title} size={54} radius={12} />
+                  <Artwork seed={`${item.id}|${item.title}`} label={item.title} size={50} radius={10} />
                 )}
                 <View style={styles.meta}>
-                  <Text style={styles.trackTitle} numberOfLines={1}>{item.title}</Text>
+                  <Text style={[styles.trackTitle, current && { color: t.accent }]} numberOfLines={1}>
+                    {item.title}
+                  </Text>
                   <Text style={styles.trackSub} numberOfLines={1}>
-                    {item.artist}{item.albumTitle ? ` • ${item.albumTitle}` : ''} • {formatTime(item.durationSeconds)}
+                    {item.artist}
+                    {item.albumTitle ? ` • ${item.albumTitle}` : ''} • {formatTime(item.durationSeconds)}
                   </Text>
                 </View>
-                {playingSlug === item.slug && <ActivityIndicator color={palette.accent} size="small" />}
-                <Pressable onPress={() => toggleFavorite(item)} hitSlop={12} style={styles.star} accessibilityLabel={fav ? 'Remove favorite' : 'Add favorite'}>
-                  <Ionicons name={fav ? 'star' : 'star-outline'} size={20} color={fav ? palette.gold : palette.tertiary} />
+                {playingSlug === item.slug && <ActivityIndicator color={t.accent} size="small" />}
+                <Pressable
+                  onPress={() => toggleFavorite(item)}
+                  hitSlop={12}
+                  style={styles.star}
+                  accessibilityLabel={fav ? 'Remove favorite' : 'Add favorite'}
+                >
+                  <Ionicons name={fav ? 'star' : 'star-outline'} size={18} color={fav ? t.accent : t.text3} />
                 </Pressable>
               </Pressable>
             );
@@ -266,54 +294,133 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: palette.base },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
-  overline: { color: palette.tertiary, fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
-  title: { color: palette.text, fontSize: 24, fontWeight: '700', fontFamily: serif, marginTop: 2 },
-  subtitle: { color: palette.muted, fontSize: 12, marginTop: 3 },
-  signinBanner: {
-    marginHorizontal: 16,
-    marginBottom: 10,
-    height: 46,
-    borderRadius: 12,
-    backgroundColor: 'rgba(216,181,107,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(216,181,107,0.35)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 10,
-  },
-  signinBannerText: { flex: 1, color: palette.gold, fontSize: 12.5, fontWeight: '600' },
-  searchRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
-  searchPill: {
-    flex: 1, height: 44, borderRadius: 22, backgroundColor: '#141F1B',
-    borderWidth: 1, borderColor: palette.lineStrong,
-    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 10,
-  },
-  searchInput: { flex: 1, color: palette.text, fontSize: 13.5, paddingVertical: 0 },
-  goButton: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: palette.accent,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  sectionRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2,
-  },
-  sectionTitle: { color: palette.text, fontSize: 16, fontWeight: '700', fontFamily: serif, flex: 1, minWidth: 0 },
-  link: { color: palette.accent, fontSize: 13, fontWeight: '700', paddingLeft: 12 },
-  errorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingTop: 8 },
-  errorText: { color: '#E5A0A0', fontSize: 12, flex: 1 },
-  retryLink: { color: palette.accent, fontSize: 12.5, fontWeight: '700' },
-  listContent: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 6, borderRadius: 14, gap: 12 },
-  art: { width: 54, height: 54, borderRadius: 12, backgroundColor: palette.surface2 },
-  meta: { flex: 1, minWidth: 0 },
-  trackTitle: { color: palette.text, fontSize: 14.5, fontWeight: '600' },
-  trackSub: { color: palette.muted, fontSize: 11.5, marginTop: 3 },
-  star: { width: 38, alignItems: 'center' },
-  empty: { alignItems: 'center', paddingTop: 56, gap: 6, paddingHorizontal: 32 },
-  emptyTitle: { color: palette.text, fontSize: 18, fontWeight: '700', fontFamily: serif, marginTop: 10 },
-  emptyDesc: { color: palette.muted, fontSize: 13, textAlign: 'center' },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: 'transparent' },
+    signinBanner: {
+      marginHorizontal: 16,
+      marginBottom: 10,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: withAlpha(t.accent, 0.38),
+      backgroundColor: t.accentSoft12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      gap: 11,
+    },
+    signinIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: t.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    signinBannerTitle: {
+      color: t.text,
+      fontSize: 12.5,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    signinBannerSub: {
+      color: t.text2,
+      fontSize: 11,
+      marginTop: 1,
+    },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      gap: 8,
+    },
+    goButton: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: t.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sectionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingTop: 14,
+      paddingBottom: 4,
+    },
+    sectionTitle: {
+      color: t.text,
+      fontSize: 15,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: -0.3,
+      flex: 1,
+      minWidth: 0,
+    },
+    link: {
+      color: t.accent,
+      fontSize: 12.5,
+      fontFamily: t.fonts.uiSemiBold,
+      paddingLeft: 12,
+    },
+    errorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingTop: 6,
+    },
+    errorText: { color: t.danger, fontSize: 11.5, flex: 1, lineHeight: 16 },
+    retryLink: { color: t.accent, fontSize: 12.5, fontFamily: t.fonts.uiSemiBold },
+    listContent: { paddingHorizontal: 8, paddingTop: 4, paddingBottom: 14 },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'transparent',
+      gap: 12,
+    },
+    currentRow: {
+      backgroundColor: t.accentSoft12,
+      borderColor: withAlpha(t.accent, 0.32),
+    },
+    pressed: {
+      backgroundColor: withAlpha(t.text, 0.05),
+    },
+    art: {
+      width: 50,
+      height: 50,
+      borderRadius: 10,
+      backgroundColor: t.surface2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.lineStrong,
+    },
+    meta: { flex: 1, minWidth: 0 },
+    trackTitle: {
+      color: t.text,
+      fontSize: 13.5,
+      fontFamily: t.fonts.uiSemiBold,
+      letterSpacing: -0.1,
+    },
+    trackSub: { color: t.text2, fontSize: 11, marginTop: 2 },
+    star: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+    empty: { alignItems: 'center', paddingTop: 52, gap: 6, paddingHorizontal: 32 },
+    emptyArt: {
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      backgroundColor: t.accentSoft12,
+      borderWidth: 1,
+      borderColor: t.accentSoft20,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 6,
+    },
+    emptyTitle: { color: t.text, fontSize: 17, fontFamily: t.fonts.uiBold, letterSpacing: -0.3 },
+    emptyDesc: { color: t.text2, fontSize: 12.5, textAlign: 'center' },
+  });

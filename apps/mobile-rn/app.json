@@ -4,9 +4,9 @@
     "slug": "islamiclib-player",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#08110D",
+    "backgroundColor": "#0B1030",
     "scheme": "islamiclib",
     "ios": {
       "supportsTablet": true
@@ -15,9 +15,9 @@
       "package": "app.islamiclib.player",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundImage": "./assets/android-icon-background.png",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundImage": "./assets/brand/adaptive-background.png",
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -50,9 +50,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/brand/adaptive-foreground.png",
           "resizeMode": "contain",
-          "backgroundColor": "#08110D",
+          "backgroundColor": "#0B1030",
           "imageWidth": 200
         }
       ]

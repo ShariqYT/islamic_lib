@@ -1,10 +1,9 @@
 /**
- * Now Playing — immersive full-screen stage. Ambient gradient backdrop,
- * haloed artwork with gold rim, accurate seek bar, transport with
- * shuffle + repeat (off / all / one). Close with the chevron or the
- * Android back button.
+ * Now Playing — desktop .deck / ExpandedStage idiom on a phone: ambient
+ * accent glow, haloed 22px-radius artwork, deck eyebrow, glowing gradient
+ * transport, 10px seek bar with bloom-on-drag thumb.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BackHandler,
   Pressable,
@@ -14,12 +13,16 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { palette, serif } from '../theme';
+import { useTheme } from '../theme/ThemeContext';
+import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
 import { Artwork } from './Artwork';
+import { RadialGlow } from './ui';
 import { formatTime } from '../api';
 
 export function NowPlayingModal() {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(1);
   const track = player.currentTrack;
@@ -40,29 +43,38 @@ export function NowPlayingModal() {
 
   return (
     <View style={styles.overlay} accessibilityViewIsModal>
+      {/* backdrop: vertical gradient + deck radial accent glow */}
       <LinearGradient
-        colors={['#152B21', '#0E1B15', '#08110D']}
-        locations={[0, 0.45, 1]}
+        colors={[t.bgElev, t.bg]}
+        locations={[0, 0.35]}
         style={StyleSheet.absoluteFill}
       />
+      <RadialGlow color={t.accentSoft12} size={440} style={styles.glowTop} />
 
       {/* top row */}
       <View style={styles.topRow}>
-        <Pressable onPress={() => player.setExpanded(false)} hitSlop={12} style={styles.ghostButton} accessibilityLabel="Collapse player">
-          <Ionicons name="chevron-down" size={26} color={palette.text} />
+        <Pressable
+          onPress={() => player.setExpanded(false)}
+          hitSlop={12}
+          style={styles.ghostButton}
+          accessibilityLabel="Collapse player"
+        >
+          <Ionicons name="chevron-down" size={24} color={t.text2} />
         </Pressable>
         <Text style={styles.overline}>NOW PLAYING</Text>
         <View style={styles.ghostButton} />
       </View>
 
-      {/* artwork */}
+      {/* artwork with accent halo */}
       <View style={styles.artWrap}>
-        <View style={styles.artHalo}>
-          <Artwork seed={track.seed} label={track.title} size={268} radius={24} />
+        <RadialGlow color={t.accentGlow} size={330} style={styles.artGlow} />
+        <View style={styles.artFrame}>
+          <Artwork seed={track.seed} label={track.title} size={248} radius={22} />
         </View>
       </View>
 
       {/* meta */}
+      <Text style={styles.eyebrow}>NASHEED</Text>
       <Text style={styles.title} numberOfLines={2}>
         {track.title}
       </Text>
@@ -79,10 +91,22 @@ export function NowPlayingModal() {
         }}
         style={styles.seekTouch}
         accessibilityLabel="Seek"
+        accessibilityRole="adjustable"
       >
         <View style={styles.seekTrack}>
-          <View style={[styles.seekFill, { width: `${fraction * 100}%` }]} />
+          <LinearGradient
+            colors={[t.accent, mix(t.accent, '#000000', 0.25)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[styles.seekFill, { width: `${fraction * 100}%` }]}
+          />
         </View>
+        <View
+          style={[
+            styles.thumb,
+            { left: `${fraction * 100}%`, shadowColor: t.accent },
+          ]}
+        />
       </Pressable>
       <View style={styles.times}>
         <Text style={styles.timeText}>{formatTime(player.positionSec)}</Text>
@@ -91,135 +115,236 @@ export function NowPlayingModal() {
 
       {/* transport */}
       <View style={styles.transport}>
-        <Pressable onPress={player.toggleShuffle} hitSlop={14} accessibilityLabel="Shuffle">
-          <Ionicons name="shuffle" size={22} color={player.shuffle ? palette.accent : palette.muted} />
+        <Pressable
+          onPress={player.toggleShuffle}
+          hitSlop={12}
+          style={[styles.modeButton, player.shuffle && styles.modeButtonActive]}
+          accessibilityLabel="Shuffle"
+        >
+          <Ionicons name="shuffle" size={20} color={player.shuffle ? t.accent : t.text2} />
         </Pressable>
-        <Pressable onPress={player.previous} hitSlop={14} accessibilityLabel="Previous">
-          <Ionicons name="play-skip-back" size={30} color={palette.text} />
+        <Pressable onPress={player.previous} hitSlop={12} style={styles.skipButton} accessibilityLabel="Previous">
+          <Ionicons name="play-skip-back" size={28} color={t.text} />
         </Pressable>
-        <Pressable onPress={player.toggle} style={styles.bigPlay} accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}>
-          <Ionicons name={player.isPlaying ? 'pause' : 'play'} size={30} color={palette.onAccent} style={{ marginLeft: player.isPlaying ? 0 : 3 }} />
+        <Pressable onPress={player.toggle} style={styles.bigPlayWrap} accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}>
+          <LinearGradient
+            colors={[mix(t.accent, '#ffffff', 0.14), mix(t.accent, '#000000', 0.34)]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.bigPlay}
+          >
+            <View style={styles.bigPlayHighlight} pointerEvents="none" />
+            <Ionicons
+              name={player.isPlaying ? 'pause' : 'play'}
+              size={27}
+              color="#101014"
+              style={{ marginLeft: player.isPlaying ? 0 : 3 }}
+            />
+          </LinearGradient>
         </Pressable>
-        <Pressable onPress={player.next} hitSlop={14} accessibilityLabel="Next">
-          <Ionicons name="play-skip-forward" size={30} color={palette.text} />
+        <Pressable onPress={player.next} hitSlop={12} style={styles.skipButton} accessibilityLabel="Next">
+          <Ionicons name="play-skip-forward" size={28} color={t.text} />
         </Pressable>
-        <Pressable onPress={player.cycleRepeat} hitSlop={14} accessibilityLabel="Repeat mode">
-          <View>
-            <Ionicons name="repeat" size={22} color={player.repeatMode === 'off' ? palette.muted : palette.accent} />
-            {player.repeatMode === 'one' && <Text style={styles.repeatBadge}>1</Text>}
-          </View>
+        <Pressable
+          onPress={player.cycleRepeat}
+          hitSlop={12}
+          style={[styles.modeButton, player.repeatMode !== 'off' && styles.modeButtonActive]}
+          accessibilityLabel="Repeat mode"
+        >
+          <Ionicons
+            name={player.repeatMode === 'one' ? 'repeat' : 'repeat'}
+            size={20}
+            color={player.repeatMode === 'off' ? t.text2 : t.accent}
+          />
+          {player.repeatMode === 'one' && <Text style={styles.repeatBadge}>1</Text>}
         </Pressable>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 100,
-    elevation: 100,
-    paddingHorizontal: 24,
-    paddingTop: 18,
-    paddingBottom: 30,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 44,
-  },
-  ghostButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  overline: {
-    color: palette.gold,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 3.2,
-  },
-  artWrap: {
-    alignItems: 'center',
-    marginTop: 18,
-    marginBottom: 22,
-  },
-  artHalo: {
-    padding: 1.5,
-    borderRadius: 25.5,
-    borderWidth: 1,
-    borderColor: 'rgba(216, 181, 107, 0.45)', // gold rim
-    backgroundColor: 'rgba(216,181,107,0.08)',
-    shadowColor: '#3FD6A4',
-    shadowOpacity: 0.35,
-    shadowRadius: 40,
-    elevation: 12,
-  },
-  title: {
-    color: palette.text,
-    fontSize: 22,
-    fontWeight: '700',
-    textAlign: 'center',
-    fontFamily: serif,
-  },
-  artist: {
-    color: palette.muted,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 6,
-  },
-  seekTouch: {
-    height: 26,
-    justifyContent: 'center',
-    marginTop: 22,
-  },
-  seekTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(237, 232, 218, 0.12)',
-    overflow: 'hidden',
-  },
-  seekFill: {
-    height: 4,
-    backgroundColor: palette.accent,
-  },
-  times: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  timeText: {
-    color: palette.tertiary,
-    fontSize: 11,
-  },
-  transport: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 'auto',
-    paddingHorizontal: 8,
-  },
-  bigPlay: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: palette.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#3FD6A4',
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-    elevation: 10,
-  },
-  repeatBadge: {
-    position: 'absolute',
-    right: -6,
-    top: -6,
-    color: palette.accent,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-});
+const createStyles = (t: ReturnType<typeof useTheme>) =>
+  StyleSheet.create({
+    overlay: {
+      ...StyleSheet.absoluteFill,
+      zIndex: 100,
+      elevation: 100,
+      paddingHorizontal: 24,
+      paddingTop: 14,
+      paddingBottom: 32,
+    },
+    glowTop: {
+      position: 'absolute',
+      top: -170,
+      alignSelf: 'center',
+      opacity: 0.9,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      height: 44,
+    },
+    ghostButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    overline: {
+      color: t.text3,
+      fontSize: 8.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 2.4,
+    },
+    artWrap: {
+      alignItems: 'center',
+      marginTop: 20,
+      marginBottom: 20,
+      height: 270,
+      justifyContent: 'center',
+    },
+    artGlow: {
+      position: 'absolute',
+      opacity: 0.5,
+    },
+    artFrame: {
+      borderRadius: 23.5,
+      padding: 1.5,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(t.text, 0.17),
+      backgroundColor: withAlpha(t.text, 0.04),
+      shadowColor: t.accent,
+      shadowOpacity: 0.5,
+      shadowRadius: 42,
+      shadowOffset: { width: 0, height: 12 },
+      elevation: 14,
+    },
+    eyebrow: {
+      color: t.accent,
+      fontSize: 8.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 2.6,
+      textAlign: 'center',
+      marginBottom: 5,
+      opacity: 0.95,
+    },
+    title: {
+      color: t.text,
+      fontSize: 19,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: -0.5,
+      textAlign: 'center',
+      lineHeight: 24,
+    },
+    artist: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.uiMedium,
+      textAlign: 'center',
+      marginTop: 5,
+    },
+    seekTouch: {
+      height: 30,
+      justifyContent: 'center',
+      marginTop: 14,
+    },
+    seekTrack: {
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: withAlpha(t.text, 0.14),
+      overflow: 'hidden',
+    },
+    seekFill: {
+      height: 10,
+      borderRadius: 5,
+    },
+    thumb: {
+      position: 'absolute',
+      top: 7,
+      width: 19,
+      height: 19,
+      marginLeft: -9.5,
+      borderRadius: 9.5,
+      backgroundColor: '#ffffff',
+      shadowOpacity: 0.45,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 4,
+    },
+    times: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 2,
+      paddingHorizontal: 2,
+    },
+    timeText: {
+      color: t.text3,
+      fontSize: 9.5,
+      fontFamily: t.fonts.uiSemiBold,
+      fontVariant: ['tabular-nums'],
+      letterSpacing: 0.5,
+    },
+    transport: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 'auto',
+      paddingHorizontal: 6,
+    },
+    modeButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 50,
+      borderWidth: 1,
+      borderColor: 'transparent',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modeButtonActive: {
+      backgroundColor: t.accentSoft12,
+      borderColor: withAlpha(t.accent, 0.34),
+    },
+    skipButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    bigPlayWrap: {
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      shadowColor: t.accent,
+      shadowOpacity: 0.45,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 8,
+    },
+    bigPlay: {
+      width: 62,
+      height: 62,
+      borderRadius: 31,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    bigPlayHighlight: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 1.5,
+      backgroundColor: 'rgba(255,255,255,0.45)',
+    },
+    repeatBadge: {
+      position: 'absolute',
+      right: 1,
+      top: 1,
+      color: t.accent,
+      fontSize: 9,
+      fontFamily: t.fonts.uiBold,
+    },
+  });

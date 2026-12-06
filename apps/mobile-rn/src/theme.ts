@@ -1,33 +1,20 @@
 /**
- * IslamicLib Player — design tokens.
- * Ported from the Kotlin app's ThemePalette + the redesigned mobile UI.
- * Emerald is the default and only fully-tuned palette in this build.
+ * Static design helpers — artwork gradients, hashing, filename parsing,
+ * radii. Theme colors live in src/theme/tokens.ts + src/theme/ThemeContext.tsx
+ * (use `useTheme()`). Kept separate so non-React modules (api, player) can
+ * import from here safely.
  */
-export const palette = {
-  base: '#08110D',
-  surface: '#0E1B15',
-  surface2: '#152B21',
-  surface3: '#1D362A',
-  surfaceElev: '#16211D',
-  line: '#1E2B26',
-  lineStrong: '#2B3B34',
-  text: '#EDE8DA',
-  muted: '#8FAF9C',
-  tertiary: '#5F7A6B',
-  accent: '#3FD6A4',
-  onAccent: '#06231A',
-  gold: '#D8B56B',
-} as const;
+import { FONTS } from './theme/tokens';
+
+export { FONTS };
 
 export const radius = {
   pill: 999,
   card: 16,
   tile: 12,
-  input: 23,
-  medallion: 11,
+  input: 12,
+  medallion: 999,
 } as const;
-
-export const serif = 'serif';
 
 /** Preset artwork gradients — deterministic pair picked by seed hash. */
 export const artGradients: [string, string][] = [
