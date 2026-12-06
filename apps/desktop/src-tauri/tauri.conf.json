@@ -32,7 +32,6 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
       "msi"
     ],
     "icon": [
@@ -48,9 +47,6 @@
     "publisher": "IslamicLib",
     "copyright": "Copyright (c) IslamicLib contributors. See the repository for licences.",
     "windows": {
-      "nsis": {
-        "installMode": "currentUser"
-      },
       "wix": {
         "language": "en-US"
       }

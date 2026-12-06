@@ -33,14 +33,13 @@ call npm install
 if errorlevel 1 ( echo ERROR: npm install failed. & pause & exit /b 1 )
 
 echo.
-echo Building the Windows installers (first build compiles Rust - be patient)...
+echo Building the Windows installer (first build compiles Rust - be patient)...
 call npm run build
 if errorlevel 1 ( echo ERROR: build failed - see messages above. & pause & exit /b 1 )
 
 echo.
 echo ============================================================
-echo  DONE! Installers are in:
-echo  %~dp0src-tauri\target\release\bundle\nsis\
+echo  DONE! The MSI installer is in:
 echo  %~dp0src-tauri\target\release\bundle\msi\
 echo ============================================================
 start "" "%~dp0src-tauri\target\release\bundle"
