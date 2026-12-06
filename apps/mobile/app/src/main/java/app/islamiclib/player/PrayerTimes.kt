@@ -721,6 +721,11 @@ object PrayerAlertScheduler {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean("prayer_alerts", true)
 
     fun schedule(context: Context) {
+        runCatching { scheduleInner(context) }
+            .onFailure { android.util.Log.e("IslamicLib", "prayer alert scheduling failed", it) }
+    }
+
+    private fun scheduleInner(context: Context) {
         if (!enabled(context)) {
             cancel(context)
             return

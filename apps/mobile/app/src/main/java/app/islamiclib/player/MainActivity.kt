@@ -1,7 +1,8 @@
 package app.islamiclib.player
 
 import android.Manifest
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import android.util.Log
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -80,7 +81,7 @@ import android.widget.Button as UiButton
  * queues, favorites, crossfade and a full-screen immersive player — all
  * persisted locally on the device.
  */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: TrackAdapter
 
@@ -129,9 +130,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Prefs.init(this)
-        ApiClient.init(this)
-        LocalReminders.scheduleAll(this)
+        try {
+            Prefs.init(this)
+            ApiClient.init(this)
+            LocalReminders.scheduleAll(this)
+        } catch (t: Throwable) {
+            Log.e("IslamicLib", "startup init failed", t)
+        }
         themeName = Prefs.theme
         vizMode = Prefs.visualizerMode.coerceIn(0, VisualizerView.MODE_NAMES.lastIndex)
         sortMode = when (Prefs.sortBy) {
@@ -165,9 +170,17 @@ class MainActivity : Activity() {
 
         wireControls()
         setupPages()
-        applyTheme(themeName, persist = false)
+        try {
+            applyTheme(themeName, persist = false)
+        } catch (t: Throwable) {
+            Log.e("IslamicLib", "applyTheme failed", t)
+        }
         connectController()
-        schedulePrayerAlerts()
+        try {
+            schedulePrayerAlerts()
+        } catch (t: Throwable) {
+            Log.e("IslamicLib", "schedulePrayerAlerts failed", t)
+        }
 
         if (hasPermissions()) {
             loadLibrary()
@@ -2397,6 +2410,14 @@ class MainActivity : Activity() {
     }
 
     private fun wireComposePlayer() {
+        try {
+            wireComposePlayerInner()
+        } catch (t: Throwable) {
+            Log.e("IslamicLib", "wireComposePlayer failed", t)
+        }
+    }
+
+    private fun wireComposePlayerInner() {
         syncComposePalette(nowPlayingState)
         nowPlayingState.eqEnabled = Prefs.eqEnabled
         nowPlayingState.eqBands = Prefs.eqBands
