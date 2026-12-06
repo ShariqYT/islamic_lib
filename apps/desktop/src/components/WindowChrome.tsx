@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { Minus, Minimize2, Square, X } from "lucide-react";
+import { Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
 import { HintTooltip } from "./ui/tooltip";
+import { ShortcutsDialog } from "./ShortcutsDialog";
 
 export function WindowChrome() {
   const [maximized, setMaximized] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useEffect(() => {
+    const toggle = () => setShortcutsOpen((v) => !v);
+    window.addEventListener("nasheed-toggle-shortcuts", toggle);
+    return () => window.removeEventListener("nasheed-toggle-shortcuts", toggle);
+  }, []);
 
   useEffect(() => {
     if (!isNativeDesktop) return;
@@ -70,6 +78,16 @@ export function WindowChrome() {
         className="window-chrome-actions window-system-controls"
         aria-label="Window controls"
       >
+        <HintTooltip label="Keyboard shortcuts (?)" side="bottom">
+          <button
+            className="window-action window-shortcuts"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts"
+            aria-haspopup="dialog"
+          >
+            <Keyboard size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
         <HintTooltip label={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"} side="bottom">
           <button
             className="window-action"
@@ -114,6 +132,7 @@ export function WindowChrome() {
           </button>
         </HintTooltip>
       </div>
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </header>
   );
 }

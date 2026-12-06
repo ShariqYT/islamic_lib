@@ -1,17 +1,15 @@
-import { useRef, type CSSProperties } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  BarChart3,
+  AudioLines,
+  ChevronUp,
   Heart,
   ListMusic,
-  Maximize2,
   Pause,
   Play,
   Repeat2,
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -23,6 +21,7 @@ import { useLiveProgress } from "../lib/liveProgress";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
 import { HintTooltip } from "./ui/tooltip";
+import { EqDialog } from "./EqDialog";
 
 function seek(seconds: number) {
   if (isNativeDesktop)
@@ -51,7 +50,6 @@ export function BottomPlayer() {
     repeatMode = usePlayer((s) => s.repeatMode),
     cycleRepeat = usePlayer((s) => s.cycleRepeat),
     equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
-    setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled),
     setExpanded = usePlayer((s) => s.setExpanded),
     setQueueOpen = usePlayer((s) => s.setQueueOpen),
     toggleZenMode = usePlayer((s) => s.toggleZenMode);
@@ -59,8 +57,6 @@ export function BottomPlayer() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setVolume = usePlayer((s) => s.setVolume);
-  const setPage = usePlayer((s) => s.setPage);
-  const navigate = useNavigate();
   const seekRef = useRef<HTMLInputElement | null>(null);
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
@@ -87,18 +83,22 @@ export function BottomPlayer() {
     }
   });
 
+  const [eqOpen, setEqOpen] = useState(false);
+  useEffect(() => {
+    const toggle = () => setEqOpen((v) => !v);
+    window.addEventListener("nasheed-toggle-eq", toggle);
+    return () => window.removeEventListener("nasheed-toggle-eq", toggle);
+  }, []);
+
   const openExpanded = () => setExpanded(true);
   const openQueue = () => {
     setQueueOpen(true);
     setExpanded(true);
   };
-  const openStats = () => {
-    setExpanded(false);
-    setPage("stats");
-    navigate("/stats");
-  };
 
   return (
+    <>
+    <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
     <footer className="bottom-player" aria-label="Now playing bar">
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
           the input above it is a fully transparent, wide hit area) */}
@@ -204,14 +204,14 @@ export function BottomPlayer() {
       </div>
 
       <div className="bp-side bp-right">
-        <HintTooltip label="Equalizer" side="top">
+        <HintTooltip label="Equalizer (E)" side="top">
           <button
             className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-            onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-            aria-label="Toggle equalizer"
-            aria-pressed={equalizerEnabled}
+            onClick={() => setEqOpen(true)}
+            aria-label="Open equalizer"
+            aria-haspopup="dialog"
           >
-            <SlidersHorizontal size={16} />
+            <AudioLines size={16} />
           </button>
         </HintTooltip>
         <SleepTimer
@@ -230,11 +230,6 @@ export function BottomPlayer() {
             <Sparkles size={16} />
           </button>
         </HintTooltip>
-        <HintTooltip label="Listening insights" side="top">
-          <button className="tool-btn" onClick={openStats} aria-label="Listening insights">
-            <BarChart3 size={16} />
-          </button>
-        </HintTooltip>
         <HintTooltip label={`Volume ${volume}%`} side="top">
           <div className="bp-volume">
           {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
@@ -251,10 +246,11 @@ export function BottomPlayer() {
         </HintTooltip>
         <HintTooltip label="Full-screen player" side="top">
           <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player">
-            <Maximize2 size={16} />
+            <ChevronUp size={18} />
           </button>
         </HintTooltip>
       </div>
     </footer>
+    </>
   );
 }

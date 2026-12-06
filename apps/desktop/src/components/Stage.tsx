@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { isNativeDesktop } from "../services/adapters";
 import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
@@ -110,9 +111,24 @@ export function Stage({
     };
   }, [storeTracks, favorites, playlists, folders, recentIds, downloads]);
 
+  const lastVolumeRef = useRef(60);
   useEffect(() => {
+    const seekBy = (deltaSeconds: number) => {
+      const state = usePlayer.getState();
+      const track = state.tracks.find((item) => item.id === state.currentId);
+      const duration = track?.duration ?? 0;
+      if (duration <= 0) return;
+      const base = state.elapsedFloat ?? state.elapsed;
+      const target = Math.min(duration, Math.max(0, base + deltaSeconds));
+      if (isNativeDesktop) {
+        window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: target }));
+      }
+      usePlayer.setState({ elapsed: Math.floor(target), elapsedFloat: target });
+    };
+
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      const key = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
         onSearch();
         return;
@@ -122,26 +138,79 @@ export function Stage({
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
           target.isContentEditable)
       ) {
         return;
       }
-      if (e.key.toLowerCase() === "z" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const state = usePlayer.getState();
-        if (state.zenMode) return; // ZenMode registers its own exit keys
+
+      const state = usePlayer.getState();
+      const modified = e.ctrlKey || e.metaKey || e.altKey;
+
+      // "?" opens the shortcut guide regardless of modifiers
+      if (e.key === "?") {
         e.preventDefault();
-        state.toggleZenMode();
+        window.dispatchEvent(new CustomEvent("nasheed-toggle-shortcuts"));
         return;
       }
+      if (modified) return;
+
       if (e.code === "Space") {
         e.preventDefault();
         toggle();
-      } else if (e.code === "ArrowRight" && e.shiftKey) {
-        e.preventDefault();
-        next();
-      } else if (e.code === "ArrowLeft" && e.shiftKey) {
-        e.preventDefault();
-        previous();
+        return;
+      }
+      switch (key) {
+        case "arrowright":
+          e.preventDefault();
+          if (e.shiftKey) next();
+          else seekBy(5);
+          return;
+        case "arrowleft":
+          e.preventDefault();
+          if (e.shiftKey) previous();
+          else seekBy(-5);
+          return;
+        case "arrowup":
+          e.preventDefault();
+          state.setVolume(Math.min(100, state.volume + 5));
+          return;
+        case "arrowdown":
+          e.preventDefault();
+          state.setVolume(Math.max(0, state.volume - 5));
+          return;
+        case "m": {
+          if (state.volume > 0) {
+            lastVolumeRef.current = state.volume;
+            state.setVolume(0);
+          } else {
+            state.setVolume(lastVolumeRef.current || 60);
+          }
+          return;
+        }
+        case "s":
+          state.toggleShuffle();
+          return;
+        case "r":
+          state.cycleRepeat();
+          return;
+        case "f":
+          if (state.currentId) state.toggleFavorite(state.currentId);
+          return;
+        case "e":
+          window.dispatchEvent(new CustomEvent("nasheed-toggle-eq"));
+          return;
+        case "q":
+          state.setQueueOpen(!state.queueOpen);
+          if (!state.queueOpen) state.setExpanded(true);
+          return;
+        case "z":
+          if (state.zenMode) return; // ZenMode registers its own exit keys
+          e.preventDefault();
+          state.toggleZenMode();
+          return;
+        default:
+          return;
       }
     };
     window.addEventListener("keydown", onKey);
