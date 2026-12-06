@@ -13,6 +13,7 @@
     <!-- Search & library -->
     <string name="search_hint">Search title, artist, album…</string>
     <string name="rescan">Rescan</string>
+    <string name="save_download">Save</string>
     <string name="scanning">Scanning your device library…</string>
     <string name="empty_library">No recordings found</string>
     <string name="empty_library_desc">Grant media access, or tap + to add audio files or a whole folder.</string>

@@ -21,7 +21,7 @@
         android:id="@+id/reciterBarTrack"
         android:layout_width="120dp"
         android:layout_height="6dp"
-        android:background="@color/surface_3"
+        android:background="@drawable/bg_bar_track"
         android:orientation="horizontal"
         android:weightSum="100">
 

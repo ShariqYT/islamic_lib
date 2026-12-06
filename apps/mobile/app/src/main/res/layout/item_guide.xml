@@ -4,14 +4,14 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="9dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/guideTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textColor="@color/text_primary"
-        android:textSize="13sp"
+        android:textSize="13.5sp"
         android:textStyle="bold" />
 
     <TextView

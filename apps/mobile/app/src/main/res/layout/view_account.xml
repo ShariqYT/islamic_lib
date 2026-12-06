@@ -16,9 +16,11 @@
             android:id="@+id/accountTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:fontFamily="serif"
             android:text="@string/account_title"
             android:textColor="@color/text_primary"
-            android:textSize="19sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
 
         <!-- Signed-out state -->
@@ -61,10 +63,13 @@
             <EditText
                 android:id="@+id/accountEmailInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input_field"
                 android:inputType="textEmailAddress"
                 android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_tertiary" />
 
@@ -82,10 +87,13 @@
             <EditText
                 android:id="@+id/accountPasswordInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input_field"
                 android:inputType="textPassword"
                 android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_tertiary" />
 
@@ -138,9 +146,12 @@
                 <EditText
                     android:id="@+id/accountNameInput"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="48dp"
                     android:layout_weight="1"
+                    android:background="@drawable/bg_input_field"
                     android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:textColor="@color/text_primary" />
 
                 <Button
@@ -205,10 +216,13 @@
             <EditText
                 android:id="@+id/accountNewPasswordInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_input_field"
                 android:inputType="textPassword"
                 android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:textColor="@color/text_primary" />
 
             <Button

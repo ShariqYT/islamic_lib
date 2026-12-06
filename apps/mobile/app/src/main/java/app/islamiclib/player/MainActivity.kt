@@ -233,6 +233,7 @@ class MainActivity : ComponentActivity() {
         binding.emptyLibraryRescan.setOnClickListener { loadLibrary() }
         wireComposePlayer()
         binding.statsBtn.setOnClickListener { openStats() }
+        statsView.statsClose.setOnClickListener { statsView.root.visibility = View.GONE }
 
         binding.queueCloseBtn.setOnClickListener { binding.queueSheet.visibility = View.GONE }
         binding.queueSheet.setOnClickListener { binding.queueSheet.visibility = View.GONE }
@@ -326,6 +327,24 @@ class MainActivity : ComponentActivity() {
         binding.settingsBtn.imageTintList = ColorStateList.valueOf(palette.muted)
         binding.refreshBtn.imageTintList = ColorStateList.valueOf(palette.muted)
         binding.addMusicBtn.imageTintList = ColorStateList.valueOf(palette.accent)
+
+        // Cross-tab actions: flat pill buttons under the active palette
+        val accent = palette.accent
+        styleButton(binding.onlinePage.onlineModeBtn, filled = false, accent = accent)
+        styleButton(binding.onlinePage.onlineSearchBtn, filled = true, accent = accent)
+        styleButton(binding.quranPage.quranBackBtn, filled = false, accent = accent)
+        styleButton(binding.quranPage.quranReciteBtn, filled = true, accent = accent)
+        styleButton(binding.worshipPage.reminderAddBtn, filled = true, accent = accent)
+        styleButton(binding.worshipPage.dhikrResetBtn, filled = false, accent = accent)
+        styleButton(binding.accountPage.accountSignInBtn, filled = true, accent = accent)
+        styleButton(binding.accountPage.accountSignOutBtn, filled = true, accent = accent)
+        styleButton(binding.accountPage.accountNameSaveBtn, filled = false, accent = accent)
+        styleButton(binding.accountPage.accountMarkReadBtn, filled = false, accent = accent)
+        styleButton(binding.accountPage.accountChangePasswordBtn, filled = false, accent = accent)
+        styleButton(binding.queueSaveBtn, filled = false, accent = accent)
+        styleButton(binding.queueClearBtn, filled = false, accent = accent)
+        styleButton(binding.queueCloseBtn, filled = true, accent = accent)
+        refreshWorshipPanelButtons()
 
         buildThemeChips()
         buildVizChips()
@@ -918,6 +937,9 @@ class MainActivity : ComponentActivity() {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val row = convertView ?: layoutInflater.inflate(R.layout.item_result, parent, false)
                 val track = getItem(position)!!
+                row.findViewById<android.widget.ImageView>(R.id.resultArt)
+                    .setImageBitmap(Artwork.bitmap("online|${track.id}|${track.title}",
+                        track.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"))
                 row.findViewById<android.widget.TextView>(R.id.resultTitle).text = track.title
                 val subParts = mutableListOf<String>()
                 if (track.artist.isNotBlank()) subParts += track.artist
@@ -955,6 +977,9 @@ class MainActivity : ComponentActivity() {
             override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
                 val row = convertView ?: layoutInflater.inflate(R.layout.item_download, parent, false)
                 val record = getItem(position)!!
+                row.findViewById<android.widget.ImageView>(R.id.downloadArt)
+                    .setImageBitmap(Artwork.bitmap("download|${record.filename}",
+                        record.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"))
                 row.findViewById<android.widget.TextView>(R.id.downloadTitle).text = record.title
                 row.findViewById<android.widget.TextView>(R.id.downloadMeta).text =
                     listOf(record.artist, ApiClient.formatBytes(record.sizeBytes))
@@ -1200,8 +1225,8 @@ class MainActivity : ComponentActivity() {
 
         val reciterLabels = QuranService.reciters.map { it.name }
         page.quranReciterSpinner.adapter =
-            ArrayAdapter(this, android.R.layout.simple_spinner_item, reciterLabels).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            ArrayAdapter(this, R.layout.spinner_item, reciterLabels).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         page.quranReciterSpinner.setSelection(QuranService.reciters.indexOfFirst { it.id == quranReciter }.coerceAtLeast(0))
         page.quranReciterSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1215,8 +1240,8 @@ class MainActivity : ComponentActivity() {
 
         val langLabels = QuranService.translations.map { "${it.label} (${it.nativeLabel})" }
         page.quranLangSpinner.adapter =
-            ArrayAdapter(this, android.R.layout.simple_spinner_item, langLabels).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            ArrayAdapter(this, R.layout.spinner_item, langLabels).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         page.quranLangSpinner.setSelection(QuranService.translations.indexOfFirst { it.code == quranTranslation }.coerceAtLeast(0))
         page.quranLangSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -1443,8 +1468,8 @@ class MainActivity : ComponentActivity() {
 
         // Places
         page.worshipPlaceSpinner.adapter =
-            ArrayAdapter(this, android.R.layout.simple_spinner_item, PrayerPlaces.list.map { it.label }).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            ArrayAdapter(this, R.layout.spinner_item, PrayerPlaces.list.map { it.label }).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         page.worshipPlaceSpinner.setSelection(
             PrayerPlaces.list.indexOfFirst { it.id == prayerPlaceId() }.coerceAtLeast(0),
@@ -1452,8 +1477,8 @@ class MainActivity : ComponentActivity() {
 
         // Methods
         page.worshipMethodSpinner.adapter =
-            ArrayAdapter(this, android.R.layout.simple_spinner_item, CalculationMethods.ids.map { CalculationMethods.labels[it] ?: it }).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            ArrayAdapter(this, R.layout.spinner_item, CalculationMethods.ids.map { CalculationMethods.labels[it] ?: it }).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         page.worshipMethodSpinner.setSelection(
             CalculationMethods.ids.indexOf(prayerMethodId()).coerceAtLeast(0),
@@ -1461,8 +1486,8 @@ class MainActivity : ComponentActivity() {
 
         // Madhab
         page.worshipMadhabSpinner.adapter =
-            ArrayAdapter(this, android.R.layout.simple_spinner_item, listOf("Hanafi Asr", "Standard Asr")).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            ArrayAdapter(this, R.layout.spinner_item, listOf("Hanafi Asr", "Standard Asr")).apply {
+                setDropDownViewResource(R.layout.spinner_dropdown_item)
             }
         page.worshipMadhabSpinner.setSelection(if (prayerMadhab() == "hanafi") 0 else 1)
 
@@ -1517,6 +1542,7 @@ class MainActivity : ComponentActivity() {
         page.worshipDuasBtn.setOnClickListener { toggleWorshipPanel("duas") }
         page.worshipGuideBtn.setOnClickListener { toggleWorshipPanel("guide") }
         page.worshipDhikrBtn.setOnClickListener { toggleWorshipPanel("dhikr") }
+        refreshWorshipPanelButtons()
 
         // Hisn al-Muslim
         page.hisnChapterList.adapter = object : ArrayAdapter<HisnChapter>(
@@ -1615,6 +1641,15 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    /** Flat pill styling for the segmented Worship panel buttons. */
+    private fun refreshWorshipPanelButtons() {
+        val page = binding.worshipPage
+        styleButton(page.worshipHisnBtn, filled = page.worshipPanelHisn.visibility == View.VISIBLE, accent = palette.accent)
+        styleButton(page.worshipDuasBtn, filled = page.duasList.visibility == View.VISIBLE, accent = palette.accent)
+        styleButton(page.worshipGuideBtn, filled = page.guideList.visibility == View.VISIBLE, accent = palette.accent)
+        styleButton(page.worshipDhikrBtn, filled = page.dhikrPanel.visibility == View.VISIBLE, accent = palette.accent)
+    }
+
     private fun toggleWorshipPanel(which: String) {
         val page = binding.worshipPage
         val hisn = page.worshipPanelHisn
@@ -1634,6 +1669,7 @@ class MainActivity : ComponentActivity() {
             else -> dhikr
         }
         if (target.visibility == View.VISIBLE) gone() else { gone(); target.visibility = View.VISIBLE }
+        refreshWorshipPanelButtons()
     }
 
     private fun filterHisnChapters(query: String) {
@@ -1791,8 +1827,8 @@ class MainActivity : ComponentActivity() {
         }
         val kindSpinner = android.widget.Spinner(this)
         val kinds = listOf("DHIKR", "QURAN", "DUA", "NASHEED", "CUSTOM")
-        kindSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, kinds).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        kindSpinner.adapter = ArrayAdapter(this, R.layout.spinner_item, kinds).apply {
+            setDropDownViewResource(R.layout.spinner_dropdown_item)
         }
         val noteInput = android.widget.EditText(this).apply {
             hint = getString(R.string.reminder_note_hint)

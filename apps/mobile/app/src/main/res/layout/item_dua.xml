@@ -4,13 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="9dp">
+    android:padding="12dp">
 
     <TextView
         android:id="@+id/duaCategory"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/accent"
+        android:textColor="@color/gold"
         android:textSize="9sp"
         android:textStyle="bold"
         android:letterSpacing="0.08" />
@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:textColor="@color/text_primary"
-        android:textSize="13sp"
+        android:textSize="13.5sp"
         android:textStyle="bold" />
 
     <TextView

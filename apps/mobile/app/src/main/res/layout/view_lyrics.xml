@@ -57,16 +57,21 @@
                 android:maxLines="1"
                 android:text="@string/nothing_playing"
                 android:textColor="@color/text_primary"
+                android:includeFontPadding="false"
+                android:fontFamily="serif"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <Button
+            <ImageButton
                 android:id="@+id/lyricsClose"
-                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/close"
-                android:textColor="@color/text_secondary" />
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_close"
+                android:tint="@color/text_secondary" />
         </LinearLayout>
     </LinearLayout>
 
