@@ -13,10 +13,11 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <!-- R.attr#navigationBarContrastEnforced (Window, API 29+): opt out of the
-             default translucent scrim on the 3-button navigation bar so the navy
+        <!-- R.attr#enforceNavigationBarContrast (public framework attr since
+             API 29, see frameworks/base attrs.xml): opt out of the default
+             translucent scrim on the 3-button navigation bar so the navy
              surface runs edge-to-edge on Android 15 (targetSdk 35). -->
-        <item name="android:navigationBarContrastEnforced">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="colorPrimary">@color/accent</item>
         <item name="colorOnPrimary">@color/black</item>
         <item name="colorPrimaryContainer">@color/accent_soft</item>
