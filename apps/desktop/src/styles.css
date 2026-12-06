@@ -3780,3 +3780,63 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 /* transport sits tight under the timeline as one grouped cluster */
 .expanded-transport { margin: 2px 0 6px; gap: clamp(10px, 1.6vw, 22px) !important; }
 .expanded-subactions { margin-top: 10px !important; gap: 10px !important; }
+
+/* ============================================================
+   LUMEN v10 — SHORT WINDOWS NEVER CLIP (expanded player + Zen)
+   Fixed-height stages + fixed-size blocks pushed content below
+   the fold with overflow:hidden. Details scroll internally as a
+   guarantee; height-aware clamps keep laptop screens tidy.
+   ============================================================ */
+.expanded-body { min-height: 0 !important; }
+.expanded-detail {
+  min-height: 0 !important;
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.expanded-detail::-webkit-scrollbar { display: none; }
+.expanded-tabs-wrap { flex: 1 1 auto; min-height: 0 !important; }
+.expanded-tab-panel {
+  flex: 1 1 auto;
+  min-height: 96px !important;
+  max-height: none !important;
+}
+
+/* laptop-height compression (≤ 900px tall) */
+@media (max-height: 900px) {
+  .expanded-stage { padding-top: calc(var(--chrome-h) + 2px) !important; }
+  .expanded-art { width: clamp(185px, 32vh, 300px) !important; height: clamp(185px, 32vh, 300px) !important; }
+  .expanded-detail h1 { font-size: clamp(26px, 3.2vw, 42px) !important; }
+  .expanded-reciter { margin-bottom: 10px !important; font-size: 13px !important; }
+  .expanded-viz { height: 62px !important; margin-bottom: 2px !important; }
+  .expanded-viz .audio-visualizer { height: 62px !important; }
+  .expanded-seek { margin: 10px 0 12px !important; }
+  .expanded-transport { gap: clamp(10px, 1.4vw, 18px) !important; }
+  .transport-play-xl { width: 62px !important; height: 62px !important; }
+  .expanded-subactions { margin-top: 4px !important; }
+}
+/* very short windows (≤ 740px tall) */
+@media (max-height: 740px) {
+  .expanded-art { width: clamp(150px, 26vh, 215px) !important; height: clamp(150px, 26vh, 215px) !important; }
+  .expanded-viz { height: 44px !important; }
+  .expanded-viz .audio-visualizer { height: 44px !important; }
+  .expanded-detail h1 { font-size: clamp(21px, 2.7vw, 32px) !important; }
+  .expanded-tab-panel { min-height: 72px !important; }
+  .seek-times { font-size: 9.5px !important; margin-top: 5px !important; }
+}
+
+/* Zen mode — fit the fold on short screens */
+@media (max-height: 800px) {
+  .zen-content { gap: 8px !important; padding: 34px 18px 16px !important; }
+  .zen-art { width: clamp(140px, 22vmin, 195px) !important; height: clamp(140px, 22vmin, 195px) !important; }
+  .zen-viz { padding: 4px !important; }
+  .zen-viz .audio-visualizer { height: 50px !important; }
+  .zen-title { font-size: clamp(22px, 4.4vh, 33px) !important; }
+  .zen-play { width: 64px !important; height: 64px !important; }
+  .zen-progress { margin-top: 2px !important; }
+}
+@media (max-height: 640px) {
+  .zen-art { width: clamp(110px, 19vmin, 150px) !important; height: clamp(110px, 19vmin, 150px) !important; }
+  .zen-viz { display: none; }
+  .zen-tools { gap: 6px !important; }
+}
