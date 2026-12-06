@@ -929,10 +929,15 @@ const SETTINGS_SECTIONS = [
 ] as const;
 type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
-const ACCENTS = [
+const CURATED_ACCENTS = [
   "#ff7182", "#f39c6b", "#e5c07b", "#a7d78f", "#8dd6c7",
   "#79c8ee", "#b8a6ff", "#fa8baf", "#6fe0c0", "#bd9aff",
 ];
+/** Curated palette plus every atmosphere's own accent — the selection ring
+ * must always have a match, since picking a theme auto-pairs its accent. */
+const ALL_ACCENTS = Array.from(
+  new Set([...CURATED_ACCENTS, ...themes.map((t) => t.accent)]),
+);
 
 function SettingsPage() {
   const theme = usePlayer((s) => s.theme),
@@ -1092,7 +1097,7 @@ function SettingsPage() {
             <div className="setting-row" style={{ borderBottom: 0, marginTop: 18 }}>
               <div className="label"><b>Accent color</b><small>Active track, primary actions and the EQ console</small></div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", maxWidth: 280 }}>
-                {ACCENTS.map((c) => (
+                {ALL_ACCENTS.map((c) => (
                   <button
                     key={c}
                     aria-label={`Accent ${c}`}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  AudioLines,
+  SlidersHorizontal,
   ChevronUp,
   Heart,
   ListMusic,
@@ -10,7 +10,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  Sparkles,
+  Feather,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -211,7 +211,7 @@ export function BottomPlayer() {
             aria-label="Open equalizer"
             aria-haspopup="dialog"
           >
-            <AudioLines size={16} />
+            <SlidersHorizontal size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>
         <SleepTimer
@@ -222,12 +222,12 @@ export function BottomPlayer() {
         />
         <HintTooltip label="Queue (Q)" side="top">
           <button className="tool-btn" onClick={openQueue} aria-label="Queue">
-            <ListMusic size={16} />
+            <ListMusic size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>
         <HintTooltip label="Zen mode (Z)" side="top">
           <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode">
-            <Sparkles size={16} />
+            <Feather size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>
         <span className="bp-divider" aria-hidden="true" />

@@ -4111,3 +4111,319 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
   box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .bp-expand:hover { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 38%, transparent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+
+/* ============================================================
+   LUMEN v15 — GLOBAL LABEL STACK (alignment fix) + FOUR NEW
+   SURFACE MATERIALS + MATERIAL THUMBNAILS
+   ============================================================ */
+
+/* The bare .label used by the settings sections (e.g. Surface material,
+   Accent color headers) had no display rule, so <b> and <small> sat on
+   one line. It now stacks like the in-row variant. */
+.label { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.label b { font-size: 13px; font-weight: 600; line-height: 1.35; }
+.label small { font-size: 11px; color: var(--text-3); line-height: 1.4; max-width: 60ch; }
+
+/* shared panel selector for the new finishes */
+[data-material="paper"] .settings-group,
+[data-material="paper"] .account-card,
+[data-material="paper"] .auth-card,
+[data-material="paper"] .stats-panel,
+[data-material="paper"] .verse-card,
+[data-material="paper"] .hisn-entry,
+[data-material="paper"] .online-track-row,
+[data-material="paper"] .card-tile,
+[data-material="paper"] .empty-state,
+[data-material="paper"] .settings-topbar-inner,
+[data-material="paper"] .profile-identity,
+[data-material="paper"] .lyrics-panel,
+[data-material="paper"] .palette,
+[data-material="prismatic"] .settings-group,
+[data-material="prismatic"] .account-card,
+[data-material="prismatic"] .auth-card,
+[data-material="prismatic"] .stats-panel,
+[data-material="prismatic"] .verse-card,
+[data-material="prismatic"] .hisn-entry,
+[data-material="prismatic"] .online-track-row,
+[data-material="prismatic"] .card-tile,
+[data-material="prismatic"] .empty-state,
+[data-material="prismatic"] .settings-topbar-inner,
+[data-material="prismatic"] .profile-identity,
+[data-material="prismatic"] .lyrics-panel,
+[data-material="prismatic"] .palette,
+[data-material="slate"] .settings-group,
+[data-material="slate"] .account-card,
+[data-material="slate"] .auth-card,
+[data-material="slate"] .stats-panel,
+[data-material="slate"] .verse-card,
+[data-material="slate"] .hisn-entry,
+[data-material="slate"] .online-track-row,
+[data-material="slate"] .card-tile,
+[data-material="slate"] .empty-state,
+[data-material="slate"] .settings-topbar-inner,
+[data-material="slate"] .profile-identity,
+[data-material="slate"] .lyrics-panel,
+[data-material="slate"] .palette,
+[data-material="walnut"] .settings-group,
+[data-material="walnut"] .account-card,
+[data-material="walnut"] .auth-card,
+[data-material="walnut"] .stats-panel,
+[data-material="walnut"] .verse-card,
+[data-material="walnut"] .hisn-entry,
+[data-material="walnut"] .online-track-row,
+[data-material="walnut"] .card-tile,
+[data-material="walnut"] .empty-state,
+[data-material="walnut"] .settings-topbar-inner,
+[data-material="walnut"] .profile-identity,
+[data-material="walnut"] .lyrics-panel,
+[data-material="walnut"] .palette {
+  transition: border-color .25s var(--ease-apple), box-shadow .25s var(--ease-apple);
+}
+
+/* --- PAPER: flat matte finish, zero blur, ink-on-stock --- */
+[data-material="paper"] {
+  --surface: var(--bg-elev);
+  --surface-2: color-mix(in srgb, var(--text) 6%, var(--bg-elev));
+  --surface-3: color-mix(in srgb, var(--text) 10%, var(--bg-elev));
+}
+[data-material="paper"] .settings-group,
+[data-material="paper"] .account-card,
+[data-material="paper"] .auth-card,
+[data-material="paper"] .stats-panel,
+[data-material="paper"] .verse-card,
+[data-material="paper"] .hisn-entry,
+[data-material="paper"] .online-track-row,
+[data-material="paper"] .card-tile,
+[data-material="paper"] .empty-state,
+[data-material="paper"] .settings-topbar-inner,
+[data-material="paper"] .profile-identity,
+[data-material="paper"] .lyrics-panel,
+[data-material="paper"] .palette {
+  background: var(--bg-elev);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none;
+  border: 1px solid var(--hairline);
+}
+
+/* --- PRISMATIC: iridescent edge-light on frosted panes --- */
+[data-material="prismatic"] body {
+  background:
+    radial-gradient(1000px 700px at 72% -10%, color-mix(in srgb, #8dd6c7 10%, transparent), transparent 60%),
+    radial-gradient(900px 680px at -10% 108%, color-mix(in srgb, #fa8baf 9%, transparent), transparent 58%),
+    radial-gradient(760px 560px at 30% 120%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%),
+    var(--bg);
+}
+[data-material="prismatic"] {
+  --surface: color-mix(in srgb, #8dd6c7 4%, color-mix(in srgb, var(--text) 5%, transparent));
+  --surface-2: color-mix(in srgb, #fa8baf 5%, color-mix(in srgb, var(--text) 7.5%, transparent));
+  --surface-3: color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--text) 11%, transparent));
+}
+[data-material="prismatic"] .canvas { background: transparent; }
+[data-material="prismatic"] .sidebar,
+[data-material="prismatic"] .window-chrome {
+  background: color-mix(in srgb, var(--bg-elev) 38%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+[data-material="prismatic"] .settings-group,
+[data-material="prismatic"] .account-card,
+[data-material="prismatic"] .auth-card,
+[data-material="prismatic"] .stats-panel,
+[data-material="prismatic"] .verse-card,
+[data-material="prismatic"] .hisn-entry,
+[data-material="prismatic"] .online-track-row,
+[data-material="prismatic"] .card-tile,
+[data-material="prismatic"] .empty-state,
+[data-material="prismatic"] .settings-topbar-inner,
+[data-material="prismatic"] .profile-identity,
+[data-material="prismatic"] .lyrics-panel,
+[data-material="prismatic"] .palette {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(165deg,
+      color-mix(in srgb, var(--bg-elev) 82%, transparent),
+      color-mix(in srgb, var(--bg-elev) 88%, transparent)) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 60%, transparent),
+      color-mix(in srgb, #8dd6c7 48%, transparent) 35%,
+      color-mix(in srgb, #fa8baf 45%, transparent) 70%,
+      color-mix(in srgb, var(--accent) 55%, transparent)) border-box;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 10px 34px rgba(0,0,0,.32);
+}
+[data-mode="light"][data-material="prismatic"] .settings-group,
+[data-mode="light"][data-material="prismatic"] .account-card,
+[data-mode="light"][data-material="prismatic"] .auth-card,
+[data-mode="light"][data-material="prismatic"] .stats-panel,
+[data-mode="light"][data-material="prismatic"] .verse-card,
+[data-mode="light"][data-material="prismatic"] .hisn-entry,
+[data-mode="light"][data-material="prismatic"] .online-track-row,
+[data-mode="light"][data-material="prismatic"] .card-tile,
+[data-mode="light"][data-material="prismatic"] .empty-state,
+[data-mode="light"][data-material="prismatic"] .settings-topbar-inner,
+[data-mode="light"][data-material="prismatic"] .profile-identity,
+[data-mode="light"][data-material="prismatic"] .lyrics-panel,
+[data-mode="light"][data-material="prismatic"] .palette {
+  background:
+    linear-gradient(165deg, rgba(255,255,255,.86), rgba(255,255,255,.92)) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 72%, transparent),
+      color-mix(in srgb, #2ea99a 55%, transparent) 35%,
+      color-mix(in srgb, #d4556f 52%, transparent) 70%,
+      color-mix(in srgb, var(--accent) 68%, transparent)) border-box;
+  box-shadow: 0 10px 28px rgba(30,25,40,.16);
+}
+
+/* --- SLATE: deep etched graphite, hairline top-light --- */
+[data-material="slate"] {
+  --surface: color-mix(in srgb, #878d98 4.5%, transparent);
+  --surface-2: color-mix(in srgb, #878d98 7.5%, transparent);
+  --surface-3: color-mix(in srgb, #878d98 11.5%, transparent);
+}
+[data-material="slate"] body {
+  background:
+    radial-gradient(1200px 800px at 50% -20%, color-mix(in srgb, #9aa3b2 7%, transparent), transparent 62%),
+    var(--bg);
+}
+[data-material="slate"] .settings-group,
+[data-material="slate"] .account-card,
+[data-material="slate"] .auth-card,
+[data-material="slate"] .stats-panel,
+[data-material="slate"] .verse-card,
+[data-material="slate"] .hisn-entry,
+[data-material="slate"] .online-track-row,
+[data-material="slate"] .card-tile,
+[data-material="slate"] .empty-state,
+[data-material="slate"] .settings-topbar-inner,
+[data-material="slate"] .profile-identity,
+[data-material="slate"] .lyrics-panel,
+[data-material="slate"] .palette {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--text) 5.5%, var(--bg-elev)),
+    var(--bg-elev) 38%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent),
+    inset 0 -1px 0 rgba(0,0,0,.35),
+    0 16px 38px rgba(0,0,0,.4);
+  border: 1px solid color-mix(in srgb, var(--text) 9%, transparent);
+}
+[data-mode="light"][data-material="slate"] .settings-group,
+[data-mode="light"][data-material="slate"] .account-card,
+[data-mode="light"][data-material="slate"] .auth-card,
+[data-mode="light"][data-material="slate"] .stats-panel,
+[data-mode="light"][data-material="slate"] .verse-card,
+[data-mode="light"][data-material="slate"] .hisn-entry,
+[data-mode="light"][data-material="slate"] .online-track-row,
+[data-mode="light"][data-material="slate"] .card-tile,
+[data-mode="light"][data-material="slate"] .empty-state,
+[data-mode="light"][data-material="slate"] .settings-topbar-inner,
+[data-mode="light"][data-material="slate"] .profile-identity,
+[data-mode="light"][data-material="slate"] .lyrics-panel,
+[data-mode="light"][data-material="slate"] .palette {
+  background: linear-gradient(180deg, #ffffff, var(--bg-elev) 55%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 14px 34px rgba(28,32,44,.14);
+  border: 1px solid color-mix(in srgb, #3c4254 18%, transparent);
+}
+
+/* --- WALNUT: warm wood-grain panels --- */
+[data-material="walnut"] {
+  --surface: color-mix(in srgb, #b98d5f 6%, transparent);
+  --surface-2: color-mix(in srgb, #b98d5f 9.5%, transparent);
+  --surface-3: color-mix(in srgb, #b98d5f 13.5%, transparent);
+}
+[data-material="walnut"] body {
+  background:
+    radial-gradient(1000px 700px at 78% -12%, color-mix(in srgb, #b98d5f 14%, transparent), transparent 60%),
+    radial-gradient(900px 660px at -12% 110%, color-mix(in srgb, #6e4f30 16%, transparent), transparent 58%),
+    var(--bg);
+}
+[data-material="walnut"] .settings-group,
+[data-material="walnut"] .account-card,
+[data-material="walnut"] .auth-card,
+[data-material="walnut"] .stats-panel,
+[data-material="walnut"] .verse-card,
+[data-material="walnut"] .hisn-entry,
+[data-material="walnut"] .online-track-row,
+[data-material="walnut"] .card-tile,
+[data-material="walnut"] .empty-state,
+[data-material="walnut"] .settings-topbar-inner,
+[data-material="walnut"] .profile-identity,
+[data-material="walnut"] .lyrics-panel,
+[data-material="walnut"] .palette {
+  background:
+    repeating-linear-gradient(94deg,
+      transparent 0 14px,
+      color-mix(in srgb, #3a2817 22%, transparent) 14px 15px,
+      transparent 15px 34px,
+      color-mix(in srgb, #d8b285 10%, transparent) 34px 35px,
+      transparent 35px 52px),
+    linear-gradient(165deg,
+      color-mix(in srgb, #5a4028 38%, var(--bg-elev)),
+      color-mix(in srgb, #3f2c1c 40%, var(--bg-elev)));
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid color-mix(in srgb, #d8b285 22%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #f0d4a8 16%, transparent),
+    0 16px 40px rgba(12,7,3,.45);
+}
+[data-mode="light"][data-material="walnut"] .settings-group,
+[data-mode="light"][data-material="walnut"] .account-card,
+[data-mode="light"][data-material="walnut"] .auth-card,
+[data-mode="light"][data-material="walnut"] .stats-panel,
+[data-mode="light"][data-material="walnut"] .verse-card,
+[data-mode="light"][data-material="walnut"] .hisn-entry,
+[data-mode="light"][data-material="walnut"] .online-track-row,
+[data-mode="light"][data-material="walnut"] .card-tile,
+[data-mode="light"][data-material="walnut"] .empty-state,
+[data-mode="light"][data-material="walnut"] .settings-topbar-inner,
+[data-mode="light"][data-material="walnut"] .profile-identity,
+[data-mode="light"][data-material="walnut"] .lyrics-panel,
+[data-mode="light"][data-material="walnut"] .palette {
+  background:
+    repeating-linear-gradient(94deg,
+      transparent 0 16px,
+      color-mix(in srgb, #a8763f 18%, transparent) 16px 17px,
+      transparent 17px 36px,
+      color-mix(in srgb, #ffffff 24%, transparent) 36px 37px,
+      transparent 37px 56px),
+    linear-gradient(165deg,
+      color-mix(in srgb, #e3c298 55%, var(--bg-elev)),
+      color-mix(in srgb, #cba877 52%, var(--bg-elev)));
+  border: 1px solid color-mix(in srgb, #8a5f2d 35%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    0 14px 34px rgba(74,48,22,.25);
+}
+
+/* --- sidebar + chrome for the new finishes --- */
+[data-material="paper"] .sidebar,
+[data-material="slate"] .sidebar,
+[data-material="walnut"] .sidebar {
+  background: var(--bg-elev);
+  border-right-color: var(--hairline);
+}
+[data-material="prismatic"] .sidebar { background: color-mix(in srgb, var(--bg-elev) 38%, transparent); }
+[data-material="slate"] .window-chrome { background: var(--bg); }
+
+/* --- thumbnails in the picker --- */
+.material-paper { background: linear-gradient(150deg, #26282e, #1c1e24); box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.material-prismatic {
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(150deg, #232733, #191c26) padding-box,
+    linear-gradient(120deg, #ff7182, #8dd6c7 38%, #fa8baf 70%, #b8a6ff) border-box;
+}
+.material-slate { background: linear-gradient(180deg, #2b2e36, #1b1d23 55%, #14151a); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.5); }
+.material-walnut {
+  background:
+    repeating-linear-gradient(94deg, transparent 0 9px, rgba(38,24,12,.5) 9px 10px, transparent 10px 20px),
+    linear-gradient(160deg, #57402a, #38281a);
+  box-shadow: inset 0 1px 0 rgba(240,212,168,.3);
+}

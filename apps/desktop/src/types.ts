@@ -71,7 +71,7 @@ export type ThemeId =
   | "indigo"
   | "ember"
   | "mint";
-export type SurfaceMaterial = "soft" | "glass" | "acrylic" | "frost" | "clay";
+export type SurfaceMaterial = "soft" | "glass" | "acrylic" | "frost" | "clay" | "paper" | "prismatic" | "slate" | "walnut";
 export type AppearanceMode = "system" | "light" | "dark";
 export type VisualizerQuality = "efficient" | "balanced" | "high";
 export type SleepTimer =

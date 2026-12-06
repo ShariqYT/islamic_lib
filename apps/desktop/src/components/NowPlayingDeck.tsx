@@ -13,7 +13,7 @@ import {
   SkipBack,
   SkipForward,
   SlidersHorizontal,
-  Sparkles,
+  Feather,
   Trash2,
   Volume2,
   VolumeX,
@@ -147,7 +147,7 @@ export function ExpandedStage() {
                 </HintTooltip>
                 <HintTooltip label="Zen mode (Z)" side="bottom">
                   <button className="icon-btn zen-entry" onClick={toggleZenMode} aria-label="Enter zen mode">
-                    <Sparkles size={17} />
+                    <Feather size={17} strokeWidth={1.9} />
                   </button>
                 </HintTooltip>
                 <SleepTimer

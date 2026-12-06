@@ -16,6 +16,7 @@ import type {
   VisualizerQuality,
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
+import { themeAccent } from "../lib/themes";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 import {
   seedFavorites,
@@ -434,7 +435,7 @@ export const usePlayer = create<Store>()(
       },
       toggleSidebar: () =>
         set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) => set({ theme, accent: themeAccent(theme) }),
       setAccent: (accent) => set({ accent }),
       setSurfaceMaterial: (surfaceMaterial) => set({ surfaceMaterial }),
       setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
@@ -637,6 +638,12 @@ export const usePlayer = create<Store>()(
     {
       name: "nasheedlibrary-ui-v1",
       version: 5,
+      merge: (persistedState, currentState) => ({
+        ...currentState,
+        ...(persistedState as Partial<Store>),
+        // A countdown must not silently re-arm on the next launch.
+        sleepTimer: { kind: "off" },
+      }),
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
         if (version < 5) {
