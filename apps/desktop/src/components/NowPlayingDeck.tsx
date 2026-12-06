@@ -1,11 +1,10 @@
 import { type CSSProperties, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AudioLines,
+  BarChart3,
   Gauge,
   Heart,
-  ListMusic,
-  Maximize2,
   Minimize2,
   Pause,
   Play,
@@ -40,241 +39,6 @@ function RangeStyle(value: number, max: number): CSSProperties {
 const SPEEDS = [1, 1.1, 1.2, 0.8] as const;
 const speedLabel = (speed: number) => `${Number.isInteger(speed) ? speed : speed.toFixed(1)}×`;
 
-/** Right-hand Now Playing rail — artwork, live visualizer, transport, sound tools and tabs. */
-export function NowPlayingDeck() {
-  const currentId = usePlayer((s) => s.currentId),
-    playing = usePlayer((s) => s.playing),
-    elapsed = usePlayer((s) => s.elapsed),
-    volume = usePlayer((s) => s.volume),
-    queue = usePlayer((s) => s.queue),
-    queueOpen = usePlayer((s) => s.queueOpen),
-    setQueueOpen = usePlayer((s) => s.setQueueOpen),
-    favorites = usePlayer((s) => s.favorites),
-    toggleFavorite = usePlayer((s) => s.toggleFavorite),
-    shuffle = usePlayer((s) => s.shuffle),
-    toggleShuffle = usePlayer((s) => s.toggleShuffle),
-    repeatMode = usePlayer((s) => s.repeatMode),
-    cycleRepeat = usePlayer((s) => s.cycleRepeat),
-    viz = usePlayer((s) => s.viz),
-    visualizerQuality = usePlayer((s) => s.visualizerQuality),
-    clearQueue = usePlayer((s) => s.clearQueue);
-  const toggle = usePlayer((s) => s.toggle),
-    next = usePlayer((s) => s.next),
-    previous = usePlayer((s) => s.previous),
-    setVolume = usePlayer((s) => s.setVolume),
-    setExpanded = usePlayer((s) => s.setExpanded),
-    toggleZenMode = usePlayer((s) => s.toggleZenMode),
-    equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
-    setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
-
-  const allTracks = usePlayer((s) => s.tracks);
-  const track = allTracks.find((item) => item.id === currentId) ?? null;
-  const queued = queue
-    .map((id) => allTracks.find((t) => t.id === id))
-    .filter((t): t is Track => Boolean(t));
-
-  return (
-    <aside className="deck" aria-label="Now playing">
-      <div className="deck-head">
-        <span className="overline">NOW PLAYING</span>
-        {track && (
-          <div className="deck-head-actions">
-            <button
-              className="icon-btn"
-              onClick={toggleZenMode}
-              aria-label="Enter zen mode"
-              title="Zen mode (Z)"
-            >
-              <Sparkles size={16} />
-            </button>
-            <button
-              className="icon-btn"
-              onClick={() => setExpanded(true)}
-              aria-label="Open full-screen player"
-              title="Full screen"
-            >
-              <Maximize2 size={16} />
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="deck-body">
-        {!track ? (
-          <div className="deck-empty">
-            <AudioLines size={30} />
-            <p style={{ marginTop: 12 }}>
-              {isNativeDesktop
-                ? "Import a local folder to start listening."
-                : "Open the desktop player to scan local music."}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="deck-art-wrap">
-              <Artwork track={track} size="large" className="deck-art" />
-              <span className="deck-art-glow" aria-hidden />
-            </div>
-
-            <span className="deck-eyebrow">{track.album}</span>
-            <h2 className="deck-title">{track.title}</h2>
-            <p className="deck-subtitle">{track.reciter}</p>
-
-            <div className="transport">
-              <button
-                className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`}
-                onClick={toggleShuffle}
-                aria-label="Shuffle"
-                aria-pressed={shuffle}
-              >
-                <Shuffle size={17} />
-              </button>
-              <button className="transport-btn" onClick={previous} aria-label="Previous">
-                <SkipBack size={20} fill="currentColor" />
-              </button>
-              <MagneticButton className="transport-play" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
-                {playing ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" />}
-              </MagneticButton>
-              <button className="transport-btn" onClick={next} aria-label="Next">
-                <SkipForward size={20} fill="currentColor" />
-              </button>
-              <button
-                className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
-                onClick={cycleRepeat}
-                aria-label={`Repeat ${repeatMode}`}
-                title={`Repeat: ${repeatMode}`}
-                aria-pressed={repeatMode !== "off"}
-              >
-                <Repeat2 size={17} />
-                {repeatMode === "one" && <small style={{ fontSize: 9 }}>1</small>}
-              </button>
-            </div>
-
-            <div className="seek-bar">
-              <input
-                aria-label="Playback position"
-                type="range"
-                min={0}
-                max={track.duration || 1}
-                value={Math.min(elapsed, track.duration || 0)}
-                onChange={(e) => seek(Number(e.target.value))}
-                style={RangeStyle(elapsed, track.duration || 0)}
-              />
-              <div className="seek-times">
-                <span>{formatTime(elapsed)}</span>
-                <span>{formatTime(track.duration)}</span>
-              </div>
-            </div>
-
-            <div className="deck-viz">
-              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
-            </div>
-
-            <div className="deck-actions">
-              <button
-                className={`tool-btn ${favorites.includes(track.id) ? "is-favorite" : ""}`}
-                onClick={() => toggleFavorite(track.id)}
-                aria-label="Toggle favorite"
-                title="Favorite"
-                aria-pressed={favorites.includes(track.id)}
-              >
-                <Heart size={17} fill={favorites.includes(track.id) ? "currentColor" : "none"} />
-              </button>
-              <button
-                className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-                onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                aria-label="Toggle equalizer"
-                title="Equalizer on/off"
-                aria-pressed={equalizerEnabled}
-              >
-                <SlidersHorizontal size={17} />
-              </button>
-              <SleepTimer
-                onExpire={() => {
-                  if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
-                  usePlayer.setState({ playing: false });
-                }}
-              />
-              <button
-                className={`tool-btn ${queueOpen ? "active" : ""}`}
-                onClick={() => setQueueOpen(!queueOpen)}
-                aria-label="Toggle queue"
-                title="Queue"
-                aria-pressed={queueOpen}
-              >
-                <ListMusic size={17} />
-              </button>
-              <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" title="Zen mode (Z)">
-                <Sparkles size={17} />
-              </button>
-            </div>
-
-            <div className="deck-volume">
-              {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
-              <input
-                aria-label="Volume"
-                type="range"
-                min={0}
-                max={100}
-                value={volume}
-                onChange={(e) => setVolume(Number(e.target.value))}
-                style={RangeStyle(volume, 100)}
-              />
-              <span className="vol-value">{volume}</span>
-            </div>
-
-            <div className="deck-tabs">
-              <button className={`deck-tab ${!queueOpen ? "active" : ""}`} onClick={() => setQueueOpen(false)}>
-                Lyrics
-              </button>
-              <button className={`deck-tab ${queueOpen ? "active" : ""}`} onClick={() => setQueueOpen(true)}>
-                Queue ({queued.length})
-              </button>
-            </div>
-
-            {queueOpen ? (
-              <div className="deck-queue">
-                {queued.length === 0 ? (
-                  <div className="deck-empty">Your queue is empty.</div>
-                ) : (
-                  queued.map((t, i) => (
-                    <button
-                      key={`${t.id}-${i}`}
-                      className={`queue-row ${t.id === currentId ? "queue-active" : ""}`}
-                      onClick={() => usePlayer.getState().play(t.id)}
-                    >
-                      <div className="q-art">
-                        <Artwork track={t} />
-                      </div>
-                      <div className="q-meta">
-                        <b>{t.title}</b>
-                        <small>{t.reciter}</small>
-                      </div>
-                      <span className="q-time">{formatTime(t.duration)}</span>
-                    </button>
-                  ))
-                )}
-                {queued.length > 0 && (
-                  <button className="btn btn-ghost btn-sm" style={{ marginTop: 10, width: "100%" }} onClick={() => clearQueue()}>
-                    <Trash2 size={14} /> Clear queue
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="lyrics-panel">
-                <span className="overline">{track.lyrics?.trim() ? "LYRICS" : "NO LYRICS AVAILABLE"}</span>
-                {track.lyrics?.trim()
-                  ? track.lyrics
-                  : "No embedded or sidecar lyrics were found for this recording."}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </aside>
-  );
-}
-
 /**
  * Immersive full-screen player — ambient backdrop drawn from the accent,
  * large artwork, live visualizer, full transport, tabs for Lyrics / Queue /
@@ -301,11 +65,18 @@ export function ExpandedStage() {
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
+    setPage = usePlayer((s) => s.setPage),
     toggleZenMode = usePlayer((s) => s.toggleZenMode),
     equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
     setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const navigate = useNavigate();
+  const openStats = () => {
+    setExpanded(false);
+    setPage("stats");
+    navigate("/stats");
+  };
 
   // Esc closes the full-screen player (and Zen handles its own keys).
   useEffect(() => {
@@ -355,6 +126,9 @@ export function ExpandedStage() {
                   aria-pressed={equalizerEnabled}
                 >
                   <SlidersHorizontal size={17} />
+                </button>
+                <button className="icon-btn" onClick={openStats} aria-label="Listening insights" title="Listening insights">
+                  <BarChart3 size={17} />
                 </button>
                 <button className="icon-btn zen-entry" onClick={toggleZenMode} aria-label="Enter zen mode" title="Zen mode (Z)">
                   <Sparkles size={17} />

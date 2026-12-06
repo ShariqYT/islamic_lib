@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpen,
+  ChevronsLeft,
   Disc3,
   Download,
   Folder,
@@ -16,14 +17,13 @@ import {
   Search,
   Settings,
   Clock3,
-  Music4,
   User,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
-import { NowPlayingDeck } from "./NowPlayingDeck";
+import { BottomPlayer } from "./BottomPlayer";
 import type { PageId } from "../types";
 
 interface NavItem {
@@ -79,11 +79,12 @@ export function Stage({
   const playlists = usePlayer((s) => s.playlists);
   const folders = usePlayer((s) => s.folders);
   const recentIds = usePlayer((s) => s.recentIds);
-  const currentId = usePlayer((s) => s.currentId);
   const uiLanguage = usePlayer((s) => s.uiLanguage);
   const downloads = usePlayer((s) => s.downloads);
   const unreadNotifications = usePlayer((s) => s.unreadNotifications);
   const signedInEmail = usePlayer((s) => s.signedInEmail);
+  const collapsed = usePlayer((s) => s.sidebarCollapsed);
+  const toggleSidebar = usePlayer((s) => s.toggleSidebar);
   const navigate = useNavigate();
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
@@ -104,11 +105,6 @@ export function Stage({
       downloads: Object.keys(downloads).length,
     };
   }, [storeTracks, favorites, playlists, folders, recentIds, downloads]);
-
-  const currentTrack = useMemo(
-    () => (storeTracks.length ? storeTracks : allTracks).find((t) => t.id === currentId) ?? null,
-    [storeTracks, currentId],
-  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -179,7 +175,7 @@ export function Stage({
   );
 
   return (
-    <div className="app">
+    <div className={`app ${collapsed ? "app-collapsed" : ""}`}>
       <WindowChrome />
       <aside className="sidebar" aria-label="Primary navigation">
         <div className="sidebar-brand">
@@ -190,6 +186,15 @@ export function Stage({
             <b>IslamicLib</b>
             <small>Nasheed Player</small>
           </div>
+          <button
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+          >
+            <ChevronsLeft size={16} />
+          </button>
         </div>
 
         <button className="sidebar-search" onClick={onSearch}>
@@ -219,22 +224,6 @@ export function Stage({
             <span className="sidebar-item-label">{t("nav.stats", uiLanguage)}</span>
           </button>
         </div>
-
-        {currentTrack && (
-          <button
-            className="sidebar-now"
-            onClick={() => usePlayer.getState().setExpanded(true)}
-            title="Open full-screen player"
-          >
-            <span className="sidebar-now-art">
-              <Music4 size={14} />
-            </span>
-            <span className="sidebar-now-meta">
-              <b>{currentTrack.title}</b>
-              <small>{currentTrack.reciter}</small>
-            </span>
-          </button>
-        )}
 
         <button
           className={`sidebar-item sidebar-item-foot ${page === "account" ? "active" : ""}`}
@@ -280,7 +269,7 @@ export function Stage({
           </div>
         </div>
       </main>
-      <NowPlayingDeck />
+      <BottomPlayer />
     </div>
   );
 }

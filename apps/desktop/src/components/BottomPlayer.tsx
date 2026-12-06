@@ -1,0 +1,205 @@
+import { type CSSProperties } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  Heart,
+  ListMusic,
+  Maximize2,
+  Pause,
+  Play,
+  Repeat2,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { formatTime } from "../lib/format";
+import { isNativeDesktop } from "../services/adapters";
+import { usePlayer } from "../stores/player";
+import { Artwork } from "./Artwork";
+import { SleepTimer } from "./SleepTimer";
+
+function seek(seconds: number) {
+  if (isNativeDesktop)
+    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
+  else usePlayer.setState({ elapsed: seconds });
+}
+function RangeStyle(value: number, max: number): CSSProperties {
+  return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
+}
+
+/**
+ * Bottom mini player — always-visible transport bar.
+ * Artwork, meta and the expand button open the full immersive player;
+ * every sound tool (EQ, sleep, zen, queue, speed…) lives in the expanded
+ * stage and Zen mode.
+ */
+export function BottomPlayer() {
+  const currentId = usePlayer((s) => s.currentId),
+    playing = usePlayer((s) => s.playing),
+    elapsed = usePlayer((s) => s.elapsed),
+    volume = usePlayer((s) => s.volume),
+    favorites = usePlayer((s) => s.favorites),
+    toggleFavorite = usePlayer((s) => s.toggleFavorite),
+    shuffle = usePlayer((s) => s.shuffle),
+    toggleShuffle = usePlayer((s) => s.toggleShuffle),
+    repeatMode = usePlayer((s) => s.repeatMode),
+    cycleRepeat = usePlayer((s) => s.cycleRepeat),
+    equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
+    setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled),
+    setExpanded = usePlayer((s) => s.setExpanded),
+    setQueueOpen = usePlayer((s) => s.setQueueOpen),
+    toggleZenMode = usePlayer((s) => s.toggleZenMode);
+  const toggle = usePlayer((s) => s.toggle),
+    next = usePlayer((s) => s.next),
+    previous = usePlayer((s) => s.previous),
+    setVolume = usePlayer((s) => s.setVolume);
+  const setPage = usePlayer((s) => s.setPage);
+  const navigate = useNavigate();
+
+  const allTracks = usePlayer((s) => s.tracks);
+  const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const favorite = track ? favorites.includes(track.id) : false;
+  const duration = track?.duration ?? 0;
+
+  const openExpanded = () => setExpanded(true);
+  const openQueue = () => {
+    setQueueOpen(true);
+    setExpanded(true);
+  };
+  const openStats = () => {
+    setExpanded(false);
+    setPage("stats");
+    navigate("/stats");
+  };
+
+  return (
+    <footer className="bottom-player" aria-label="Now playing bar">
+      {/* razor-thin full-width seek across the top edge */}
+      <input
+        className="bp-seek"
+        type="range"
+        min={0}
+        max={duration || 1}
+        value={Math.min(elapsed, duration)}
+        onChange={(e) => seek(Number(e.target.value))}
+        style={RangeStyle(elapsed, duration)}
+        aria-label="Playback position"
+        tabIndex={track ? 0 : -1}
+      />
+
+      <div className="bp-side bp-left">
+        {track ? (
+          <button className="bp-track" onClick={openExpanded} title="Open full player" aria-label="Open full player">
+            <Artwork track={track} size="small" className="bp-art" />
+            <span className="bp-meta">
+              <b>{track.title}</b>
+              <small>{track.reciter}</small>
+            </span>
+          </button>
+        ) : (
+          <div className="bp-track bp-track-empty">
+            <span className="bp-meta">
+              <b>Nothing playing</b>
+              <small>Pick a recording to start</small>
+            </span>
+          </div>
+        )}
+        <button
+          className={`tool-btn bp-fav ${favorite ? "is-favorite" : ""}`}
+          onClick={() => track && toggleFavorite(track.id)}
+          aria-label="Toggle favorite"
+          aria-pressed={favorite}
+          title="Favorite"
+          disabled={!track}
+        >
+          <Heart size={16} fill={favorite ? "currentColor" : "none"} />
+        </button>
+      </div>
+
+      <div className="bp-center">
+        <span className="bp-time" aria-hidden>{formatTime(elapsed)}</span>
+        <div className="bp-transport">
+          <button
+            className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`}
+            onClick={toggleShuffle}
+            aria-label="Shuffle"
+            aria-pressed={shuffle}
+          >
+            <Shuffle size={16} />
+          </button>
+          <button className="transport-btn" onClick={previous} aria-label="Previous">
+            <SkipBack size={19} fill="currentColor" />
+          </button>
+          <button
+            className="bp-play"
+            onClick={toggle}
+            aria-label={playing ? "Pause" : "Play"}
+            aria-pressed={playing}
+          >
+            {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" className="bp-play-icon" />}
+          </button>
+          <button className="transport-btn" onClick={next} aria-label="Next">
+            <SkipForward size={19} fill="currentColor" />
+          </button>
+          <button
+            className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
+            onClick={cycleRepeat}
+            aria-label={`Repeat ${repeatMode}`}
+            aria-pressed={repeatMode !== "off"}
+            title={`Repeat: ${repeatMode}`}
+          >
+            <Repeat2 size={16} />
+            {repeatMode === "one" && <small className="bp-repeat-one">1</small>}
+          </button>
+        </div>
+        <span className="bp-time" aria-hidden>{formatTime(duration)}</span>
+      </div>
+
+      <div className="bp-side bp-right">
+        <button
+          className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
+          onClick={() => setEqualizerEnabled(!equalizerEnabled)}
+          aria-label="Toggle equalizer"
+          aria-pressed={equalizerEnabled}
+          title="Equalizer"
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+        <SleepTimer
+          onExpire={() => {
+            if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
+            usePlayer.setState({ playing: false });
+          }}
+        />
+        <button className="tool-btn" onClick={openQueue} aria-label="Queue" title="Queue">
+          <ListMusic size={16} />
+        </button>
+        <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" title="Zen mode (Z)">
+          <Sparkles size={16} />
+        </button>
+        <button className="tool-btn" onClick={openStats} aria-label="Listening insights" title="Listening insights">
+          <BarChart3 size={16} />
+        </button>
+        <div className="bp-volume">
+          {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          <input
+            aria-label="Volume"
+            type="range"
+            min={0}
+            max={100}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            style={RangeStyle(volume, 100)}
+          />
+        </div>
+        <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player" title="Full-screen player">
+          <Maximize2 size={16} />
+        </button>
+      </div>
+    </footer>
+  );
+}
