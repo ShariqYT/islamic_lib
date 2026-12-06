@@ -3390,8 +3390,11 @@ body {
 .settings-topbar {
   position: sticky; top: 0; z-index: 40;
   margin: 0 0 20px; padding: 12px 2px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--hairline);
+  /* No background/border of its own: with translucent material themes the
+     page must read as one continuous surface — a flat strip just paints a
+     visible band across the ambient canvas. The tab pill below carries its
+     own surface, so the bar stays functional without covering anything. */
+  background: transparent;
 }
 .settings-topbar-inner {
   display: flex; gap: 4px; align-items: center;
