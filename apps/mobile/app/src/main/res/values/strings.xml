@@ -14,11 +14,15 @@
     <string name="rescan">Rescan</string>
     <string name="scanning">Scanning your device library…</string>
     <string name="empty_library">No recordings found</string>
-    <string name="empty_library_desc">Grant media access and add audio files to your device.</string>
+    <string name="empty_library_desc">Grant media access, or tap + to add audio files or a whole folder.</string>
 
     <!-- Player -->
     <string name="now_playing">NOW PLAYING</string>
     <string name="nothing_playing">Nothing playing</string>
+    <string name="add_music">Add music</string>
+    <string name="add_files">Add audio files…</string>
+    <string name="add_folder">Add folder…</string>
+    <string name="import_started">Importing…</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="previous">Previous</string>

@@ -2,8 +2,10 @@ package app.islamiclib.player
 
 import android.content.ContentUris
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.MediaStore
+import java.io.File
 
 /** One audio file from the device media library. */
 data class Track(
@@ -74,6 +76,57 @@ object TrackLoader {
             }
         }
         return tracks
+    }
+
+    /**
+     * Everything playable: MediaStore music + imported copies in filesDir/imports.
+     * Imported entries carry negative ids (path hash) so they can never collide
+     * with MediaStore's positive ids, and stay stable across launches.
+     */
+    fun loadAll(context: Context): List<Track> =
+        (load(context) + loadImports(context)).sortedBy { it.title.lowercase() }
+
+    fun loadImports(context: Context): List<Track> {
+        val dir = File(context.filesDir, "imports")
+        if (!dir.isDirectory) return emptyList()
+        val files = dir.listFiles { f -> f.isFile && f.extension.lowercase() in AUDIO_EXT } ?: return emptyList()
+        return files.mapNotNull { file -> runCatching { importTrackFrom(file) }.getOrNull() }
+    }
+
+    private fun importTrackFrom(file: File): Track {
+        var title: String? = null
+        var artist: String? = null
+        var album: String? = null
+        var durationMs = 0L
+        runCatching {
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(file.absolutePath)
+            title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+            artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+            durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            retriever.release()
+        }
+        return Track(
+            id = -((file.absolutePath.hashCode().toLong() and 0x7fffffff) + 1),
+            title = title?.takeIf { it.isNotBlank() } ?: file.nameWithoutExtension,
+            artist = artist?.takeIf { it.isNotBlank() } ?: "Unknown artist",
+            album = album ?: "",
+            durationMs = durationMs,
+            uri = Uri.fromFile(file),
+        )
+    }
+
+    /** Remove every imported copy (leaves the MediaStore library untouched). */
+    fun clearImports(context: Context): Int {
+        val dir = File(context.filesDir, "imports")
+        if (!dir.isDirectory) return 0
+        var removed = 0
+        dir.listFiles()?.forEach { file ->
+            if (file.isFile && file.extension.lowercase() in AUDIO_EXT && file.delete()) removed++
+        }
+        return removed
     }
 
     /** Best-effort: read a `.lrc` or `.txt` sidecar next to the audio file. */

@@ -2,6 +2,8 @@ package app.islamiclib.player
 
 import android.Manifest
 import androidx.activity.ComponentActivity
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import android.util.Log
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -27,6 +29,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -112,6 +115,8 @@ class MainActivity : ComponentActivity() {
     private var digestUpdating: Boolean = false
     private val dhikrCounts = mutableMapOf<String, Int>()
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private lateinit var addFilesLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var addFolderLauncher: ActivityResultLauncher<Uri?>
 
     // Overlays
     private lateinit var statsView: ViewStatsBinding
@@ -178,6 +183,13 @@ class MainActivity : ComponentActivity() {
         }
         binding.bottomChrome.post { applyInsets() }
 
+        addFilesLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) importAudio { AudioImporter.importUris(this, uris) }
+        }
+        addFolderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+            if (treeUri != null) importAudio { AudioImporter.importTree(this, treeUri) }
+        }
+
         // Overlays
         statsView = ViewStatsBinding.inflate(layoutInflater, binding.rootLayout, true)
         statsView.root.visibility = View.GONE
@@ -211,12 +223,14 @@ class MainActivity : ComponentActivity() {
             requestPermissions(requiredPermissions(), PERMISSION_REQUEST)
             binding.summaryText.text = getString(R.string.empty_library_desc)
         }
+        handleIncomingAudio(intent)
     }
 
     // -- Wiring --------------------------------------------------------------
 
     private fun wireControls() {
         binding.refreshBtn.setOnClickListener { loadLibrary() }
+        binding.addMusicBtn.setOnClickListener { showAddMusicDialog() }
         binding.emptyLibraryRescan.setOnClickListener { loadLibrary() }
         wireComposePlayer()
         binding.statsBtn.setOnClickListener { openStats() }
@@ -2083,6 +2097,68 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    // -- Importing audio (files / whole folders / shared-via-app) ------------
+
+    private fun showAddMusicDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.add_music))
+            .setItems(arrayOf(getString(R.string.add_files), getString(R.string.add_folder))) { _, which ->
+                when (which) {
+                    0 -> addFilesLauncher.launch(arrayOf("audio/*"))
+                    1 -> addFolderLauncher.launch(null)
+                }
+            }
+            .show()
+    }
+
+    /** Run the copy on a background thread and refresh the library afterwards. */
+    private fun importAudio(doImport: () -> Int) {
+        binding.summaryText.text = getString(R.string.import_started)
+        Thread {
+            val count = runCatching { doImport() }.getOrDefault(0)
+            runOnUiThread {
+                Toast.makeText(
+                    this,
+                    if (count > 0) "Imported $count audio file${if (count == 1) "" else "s"}" else "Nothing was imported",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                loadLibrary()
+            }
+        }.start()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingAudio(intent)
+    }
+
+    /** ACTION_VIEW / ACTION_SEND(_MULTIPLE) — e.g. "Open with IslamicLib" or Share from a file manager. */
+    private fun handleIncomingAudio(intent: Intent?) {
+        if (intent == null) return
+        val uris: List<Uri> = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> {
+                val extra: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                listOfNotNull(extra)
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val extras: List<Uri>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION") intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+                }
+                extras ?: emptyList()
+            }
+            else -> emptyList()
+        }
+        if (uris.isEmpty()) return
+        importAudio { AudioImporter.importUris(this, uris) }
+    }
+
     // -- Permissions ---------------------------------------------------------
 
     private fun requiredPermissions(): Array<String> {
@@ -2122,7 +2198,7 @@ class MainActivity : ComponentActivity() {
         binding.summaryText.text = getString(R.string.scanning)
         Thread {
             val loaded = try {
-                TrackLoader.load(this)
+                TrackLoader.loadAll(this)
             } catch (e: Exception) {
                 emptyList()
             }

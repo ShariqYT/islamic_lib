@@ -134,12 +134,26 @@
                     android:textColorHint="@color/text_tertiary"
                     android:textSize="14sp" />
 
+                <ImageButton
+                    android:id="@+id/addMusicBtn"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_icon_chip"
+                    android:contentDescription="@string/add_music"
+                    android:padding="11dp"
+                    android:src="@drawable/ic_add"
+                    android:scaleType="centerInside" />
+
                 <Button
                     android:id="@+id/refreshBtn"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
+                    android:backgroundTint="@color/surface_elev"
+                    android:strokeColor="@color/line_strong"
+                    android:strokeWidth="1dp"
                     android:text="@string/rescan"
                     android:textAllCaps="false"
                     android:textColor="@color/text_secondary" />
