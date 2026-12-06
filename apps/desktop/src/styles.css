@@ -3615,12 +3615,6 @@ body {
   --ease-apple-spring: cubic-bezier(0.34, 1.32, 0.4, 1);
 }
 
-/* --- Pages: longer, softer rise --- */
-.page { animation: page-in .48s var(--ease-apple) both; }
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(16px); filter: blur(5px); }
-  to   { opacity: 1; transform: none;             filter: none; }
-}
 
 /* --- Universal control easing: Apple curve, unhurried durations --- */
 .btn, .icon-btn, .tool-btn, .mode-button, .transport-btn, .zen-tool, .zen-skip,
@@ -3914,4 +3908,35 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 
 @media (prefers-reduced-motion: reduce) {
   .app-modal-backdrop, .app-modal { animation: none !important; }
+}
+
+/* ============================================================
+   LUMEN v12 — MOTION CORRECTNESS (no flash; sidebar glides)
+   ============================================================ */
+/* the active indicator is a shared-layout pill that slides between items */
+.sidebar-item { position: relative; overflow: hidden; }
+.sidebar-item > *:not(.sidebar-active-pill) { position: relative; z-index: 1; }
+.sidebar-active-pill {
+  position: absolute; inset: 2px; z-index: 0; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sidebar-item.active { background: transparent; }
+.sidebar-item { transition: background .3s var(--ease-apple), color .3s var(--ease-apple), transform .34s var(--ease-apple-spring) !important; }
+.sidebar-item:hover { transform: translateX(3px); }
+.sidebar-item:active { transform: translateX(3px) scale(.985); }
+.sidebar-item-icon, .sidebar-item-count { transition: color .3s var(--ease-apple), background .3s var(--ease-apple) !important; }
+
+/* player panels: graceful mount instead of a hard swap */
+.expanded-tab-panel > * { animation: tab-in .38s var(--ease-apple) both; }
+@keyframes tab-in {
+  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expanded-tab-panel > * { animation: none !important; }
+  .sidebar-item:hover { transform: none; }
 }

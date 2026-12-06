@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -921,8 +921,9 @@ function SettingsPage() {
     return () => observer.disconnect();
   }, []);
 
-  // gsap stagger-in for the settings groups on mount.
-  useEffect(() => {
+  // gsap stagger-in for the settings groups on mount —
+  // layout effect so the hidden state is applied before first paint
+  useLayoutEffect(() => {
     if (!rootRef.current) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const ctx = gsap.context(() => {

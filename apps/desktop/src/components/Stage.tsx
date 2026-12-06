@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   BarChart3,
   BookOpen,
@@ -75,6 +76,7 @@ export function Stage({
   children: React.ReactNode;
   onSearch: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
   const page = usePlayer((s) => s.page);
   const setPage = usePlayer((s) => s.setPage);
   const storeTracks = usePlayer((s) => s.tracks);
@@ -235,6 +237,14 @@ export function Stage({
         aria-label={item.label}
         aria-current={page === item.id ? "page" : undefined}
       >
+        {page === item.id && (
+          <motion.span
+            layoutId="sidebar-active-pill"
+            className="sidebar-active-pill"
+            aria-hidden
+            transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 34, mass: 0.9 }}
+          />
+        )}
         <span className="sidebar-item-icon">
           <item.icon size={18} strokeWidth={1.9} />
         </span>
