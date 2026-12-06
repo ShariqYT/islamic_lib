@@ -162,20 +162,31 @@ export function AccountPage() {
               <a className="filter-chip" href={absoluteUrl("/forgot-password") ?? "#"} target="_blank" rel="noreferrer">Forgot password <ChevronRight size={12} /></a>
               <a className="filter-chip" href={absoluteUrl("/login") ?? "#"} target="_blank" rel="noreferrer">Open website <ChevronRight size={12} /></a>
             </div>
-            <label>
-              Website address
-              <Input value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} placeholder="https://islamiclib.vercel.app" aria-label="Website address" />
-            </label>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setApiBaseUrl(baseDraft.trim());
-                notify("Website address updated.");
-              }}
-            >
-              Save website address
-            </Button>
+            <details className="auth-advanced">
+              <summary>
+                <ChevronRight size={12} /> Advanced — website address
+              </summary>
+              <p>
+                This screen signs you in against the IslamicLib website, so it ships with the
+                official address prefilled. Only change it if you run a self-hosted or staging
+                copy of the site — saving points the app at a different website for your next
+                sign-in and for catalog playback.
+              </p>
+              <label>
+                Website address
+                <Input value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} placeholder="https://islamiclib.vercel.app" aria-label="Website address" />
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setApiBaseUrl(baseDraft.trim());
+                  notify("Website address updated.");
+                }}
+              >
+                Save website address
+              </Button>
+            </details>
           </div>
         </div>
       ) : (

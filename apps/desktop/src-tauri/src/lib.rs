@@ -168,6 +168,37 @@ async fn scan_folder(path: String) -> Result<Vec<Track>, String> {
         .map_err(|err| err.to_string())?
 }
 
+/// Scan an explicit list of file paths (used by drag & drop). Directories are
+/// skipped — dropping a folder goes through `scan_folder` instead. Missing or
+/// unreadable files are dropped silently so one bad path never sinks a drop.
+#[tauri::command]
+async fn scan_files(paths: Vec<String>) -> Vec<Track> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter_map(|path| {
+                let path = PathBuf::from(path);
+                let is_audio = path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .map(|ext| {
+                        AUDIO_EXTENSIONS
+                            .iter()
+                            .any(|known| known.eq_ignore_ascii_case(ext))
+                    })
+                    .unwrap_or(false);
+                if path.is_file() && is_audio {
+                    Some(track_from_path(&path))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// Native folder picker. Synchronous on purpose: Tauri runs sync commands
 /// on the main thread, which the platform file dialog requires.
 #[tauri::command]
@@ -797,6 +828,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             scan_folder,
+            scan_files,
             pick_folder,
             reveal_file,
             default_music_folder,

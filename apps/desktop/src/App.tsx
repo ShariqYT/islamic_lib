@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Bug,
+import {
+  Bug,
+  FolderDown,
   ArrowRight,
   BarChart3,
   BookOpen,
@@ -31,6 +33,7 @@ import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   apiTrackToTrack,
   configureApiBase,
@@ -287,6 +290,91 @@ export function App() {
     return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
   }, []);
 
+  const [dropActive, setDropActive] = useState(false);
+
+  const AUDIO_RE = useMemo(
+    () => /\.(mp3|wav|ogg|oga|opus|flac|m4a|aac|wma)$/i,
+    [],
+  );
+
+  const handleDropped = useCallback(
+    async (paths: string[]) => {
+      if (!isNativeDesktop || paths.length === 0) return;
+      const state = usePlayer.getState();
+      state.setLibraryLoading(true);
+      state.setLibraryError(null);
+      try {
+        const audioFiles: string[] = [];
+        const folderCandidates: string[] = [];
+        for (const path of paths) {
+          if (AUDIO_RE.test(path)) audioFiles.push(path);
+          else folderCandidates.push(path);
+        }
+        // Folder candidates are scanned as directories; non-directories
+        // (e.g. dropped .txt/.pdf) fail the scan and are ignored.
+        const folderResults = await Promise.all(
+          folderCandidates.map((folder) =>
+            nativeLibraryService.scanFolder(folder).catch(() => null),
+          ),
+        );
+        const addedFolders = folderCandidates.filter((_, i) => folderResults[i] !== null);
+        const folderTracks = folderResults.flat().filter((t): t is NonNullable<typeof t> => t !== null);
+        const fileTracks = audioFiles.length
+          ? await nativeLibraryService.scanFiles(audioFiles)
+          : [];
+        const merged = new Map(state.tracks.map((track) => [track.id, track]));
+        for (const track of folderTracks) merged.set(track.id, track);
+        for (const track of fileTracks) merged.set(track.id, track);
+        if (addedFolders.length) {
+          state.setFolders([...new Set([...state.folders, ...addedFolders])]);
+        }
+        if (fileTracks.length) {
+          state.addAddedFiles(fileTracks.map((track) => track.path!).filter(Boolean));
+        }
+        state.setTracks([...merged.values()]);
+        const pieces = [
+          addedFolders.length ? `${addedFolders.length} folder${addedFolders.length === 1 ? "" : "s"}` : null,
+          fileTracks.length ? `${fileTracks.length} file${fileTracks.length === 1 ? "" : "s"}` : null,
+        ].filter(Boolean);
+        const total = folderTracks.length + fileTracks.length;
+        setToast(
+          pieces.length === 0
+            ? "Nothing audio found in the drop."
+            : `Added ${total} recording${total === 1 ? "" : "s"} from ${pieces.join(" and ")}.`,
+        );
+      } catch (error) {
+        state.setLibraryError(
+          error instanceof Error ? error.message : String(error),
+        );
+      } finally {
+        usePlayer.getState().setLibraryLoading(false);
+      }
+    },
+    [AUDIO_RE],
+  );
+
+  useEffect(() => {
+    if (!isNativeDesktop) return;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const payload = event.payload;
+        if (payload.type === "enter" || payload.type === "over") {
+          setDropActive(true);
+        } else if (payload.type === "leave") {
+          setDropActive(false);
+        } else if (payload.type === "drop") {
+          setDropActive(false);
+          void handleDropped(payload.paths);
+        }
+      })
+      .then((stop) => {
+        unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => unlisten?.();
+  }, [handleDropped]);
+
   const importFolder = useCallback(async (path?: string) => {
     if (!isNativeDesktop) return;
     const setLoading = usePlayer.getState().setLibraryLoading;
@@ -326,10 +414,20 @@ export function App() {
         : [await nativeLibraryService.defaultMusicFolder()].filter(
             (path): path is string => !!path,
           );
+      const loose = state.addedFiles.length
+        ? await nativeLibraryService.scanFiles(state.addedFiles)
+        : [];
+      // Drop entries for files that went missing so the library heals itself.
+      const surviving = new Set(loose.map((t) => t.path));
+      if (surviving.size !== state.addedFiles.length) {
+        state.setAddedFiles(state.addedFiles.filter((p) => surviving.has(p)));
+      }
       const lists = await Promise.all(
         roots.map((path) => nativeLibraryService.scanFolder(path)),
       );
-      const unique = new Map(lists.flat().map((track) => [track.id, track]));
+      const unique = new Map(
+        [...lists.flat(), ...loose].map((track) => [track.id, track]),
+      );
       state.setFolders(roots);
       state.setTracks([...unique.values()]);
     } catch (error) {
@@ -347,6 +445,15 @@ export function App() {
   return (
     <>
       <NativeAudio />
+      {dropActive && (
+        <div className="drop-overlay" aria-hidden="true">
+          <div className="drop-card">
+            <FolderDown size={30} strokeWidth={1.6} />
+            <b>Drop to add to your library</b>
+            <span>Folders get scanned · audio files (mp3, flac, m4a, wav, ogg…) are added directly</span>
+          </div>
+        </div>
+      )}
       <Stage onSearch={openPalette}>
         <AnimatePresence mode="wait">
           <motion.div

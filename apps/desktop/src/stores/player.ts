@@ -32,6 +32,8 @@ type Store = {
   page: PageId;
   tracks: Track[];
   folders: string[];
+  /** Individual audio files added via drag & drop (persisted, re-scanned on launch). */
+  addedFiles: string[];
   libraryLoading: boolean;
   libraryError: string | null;
   currentId: string;
@@ -139,6 +141,8 @@ type Store = {
   removeLocalReminder: (id: string) => void;
   setTracks: (tracks: Track[]) => void;
   setFolders: (folders: string[]) => void;
+  addAddedFiles: (paths: string[]) => void;
+  setAddedFiles: (paths: string[]) => void;
   /** Remove an indexed folder from the library (files on disk stay).
    *  Favorites, playlists, recents, play counts and listening time are kept. */
   removeFolder: (path: string) => void;
@@ -196,6 +200,7 @@ export const usePlayer = create<Store>()(
       page: "home",
       tracks: initialTracks,
       folders: [],
+      addedFiles: [],
       libraryLoading: false,
       libraryError: null,
       currentId: initialTracks[0]?.id ?? "",
@@ -285,6 +290,11 @@ export const usePlayer = create<Store>()(
         });
       },
       setFolders: (folders) => set({ folders }),
+      addAddedFiles: (paths) =>
+        set((state) => ({
+          addedFiles: [...new Set([...state.addedFiles, ...paths])],
+        })),
+      setAddedFiles: (paths) => set({ addedFiles: [...new Set(paths)] }),
       removeFolder: (path) => {
         const normalize = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
         const esc = normalize(path);
@@ -650,6 +660,7 @@ export const usePlayer = create<Store>()(
           // v5 adds online catalog/account, downloads, Qur'an, prayer, dhikr
           // and reminder preferences. Defaults come from the initial state.
           if (state.apiBaseUrl === undefined) state.apiBaseUrl = DEFAULT_API_BASE;
+          if (state.addedFiles === undefined) state.addedFiles = [];
           if (state.signedInEmail === undefined) state.signedInEmail = null;
           if (state.accountName === undefined) state.accountName = "";
           if (state.accountAvatar === undefined) state.accountAvatar = null;
@@ -721,6 +732,7 @@ export const usePlayer = create<Store>()(
         listeningSeconds: state.listeningSeconds,
         positions: state.positions,
         folders: state.folders,
+        addedFiles: state.addedFiles,
         theme: state.theme,
         accent: state.accent,
         surfaceMaterial: state.surfaceMaterial,

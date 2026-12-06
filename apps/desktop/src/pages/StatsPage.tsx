@@ -15,6 +15,7 @@ import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Artwork } from "../components/Artwork";
 import { HintTooltip } from "../components/ui/tooltip";
 
 /** Listening-time and play-count insights derived from the local store. */
@@ -164,30 +165,36 @@ export function StatsPage() {
             {stats.top.map(([track, plays, secs, fav], i) => (
               <div className="top-track-row" key={track.id}>
                 <span className="top-rank">{String(i + 1).padStart(2, "0")}</span>
-                <HintTooltip label="Play now" side="left">
+                <div className="top-track-art">
+                  <Artwork track={track} size="small" className="top-art" />
                   <button
                     className="row-play"
                     onClick={() => play(track.id)}
                     aria-label={`Play ${track.title}`}
                   >
-                    <Play size={13} fill="currentColor" />
+                    <Play size={15} fill="currentColor" />
                   </button>
-                </HintTooltip>
+                </div>
                 <div className="top-track-meta">
-                  <div>
-                    <b>{track.title}</b>
-                    <small>{track.reciter}</small>
-                  </div>
+                  <b>{track.title}</b>
+                  <small>{track.reciter}</small>
                   <div className="top-track-bar">
                     <span style={{ width: `${Math.round((secs / maxBar) * 100)}%` }} />
                   </div>
                 </div>
-                <span className="top-track-time">{formatDuration(secs)}</span>
-                <span className="top-track-plays">
-                  <Play size={12} fill="currentColor" aria-hidden />
-                  {formatCompact(plays)}
-                </span>
-                {fav && <Heart size={13} style={{ color: "var(--accent)" }} fill="currentColor" aria-label="Favorite" />}
+                <div className="top-track-stats">
+                  <span className="top-track-plays">
+                    <Play size={10} fill="currentColor" aria-hidden />
+                    {formatCompact(plays)} plays
+                  </span>
+                  <b>{formatDuration(secs)}</b>
+                </div>
+                <Heart
+                  size={13}
+                  className={fav ? "top-track-fav" : "top-track-fav is-placeholder"}
+                  fill={fav ? "currentColor" : "none"}
+                  aria-hidden
+                />
               </div>
             ))}
           </div>

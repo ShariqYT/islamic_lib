@@ -22,6 +22,7 @@ import { useLiveProgress } from "../lib/liveProgress";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { SleepTimer } from "./SleepTimer";
+import { EqDialog } from "./EqDialog";
 import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
 
@@ -60,7 +61,7 @@ export function ZenMode() {
   const previous = usePlayer((s) => s.previous);
   const setQueueOpen = usePlayer((s) => s.setQueueOpen);
   const equalizerEnabled = usePlayer((s) => s.equalizerEnabled);
-  const setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
+  const [eqOpen, setEqOpen] = useState(false);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
 
@@ -248,11 +249,12 @@ export function ZenMode() {
                   <Heart size={17} fill={favorite ? "currentColor" : "none"} />
                 </button>
               </HintTooltip>
-              <HintTooltip label="Equalizer" side="top">
+              <HintTooltip label="Equalizer (E)" side="top">
                 <button
                   className={`zen-tool ${equalizerEnabled ? "is-on" : ""}`}
-                  onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                  aria-label="Toggle equalizer"
+                  onClick={() => setEqOpen(true)}
+                  aria-label="Open equalizer"
+                  aria-haspopup="dialog"
                   aria-pressed={equalizerEnabled}
                 >
                   <SlidersHorizontal size={17} />
@@ -287,6 +289,7 @@ export function ZenMode() {
           </div>
         </motion.div>
       )}
+      <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
     </AnimatePresence>
   );
 }
