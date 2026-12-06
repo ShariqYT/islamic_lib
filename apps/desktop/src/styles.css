@@ -1502,7 +1502,7 @@ input[type="range"]::-moz-range-thumb {
 
 
 /* equalizer */
-.eq-panel { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); margin-bottom: 14px; }
+.eq-panel { padding: 16px; border: 0; border-radius: 14px; background: var(--surface-2); margin-bottom: 14px; }
 .eq-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .eq-preset {
   padding: 6px 11px; border: 1px solid var(--line); border-radius: 9px;
@@ -2616,7 +2616,7 @@ body {
 }
 .expanded-tab-panel {
   min-height: 208px; max-height: clamp(215px, 32vh, 350px); overflow-y: auto;
-  border-radius: 16px; border: 1px solid var(--hairline);
+  border-radius: 16px; border: 0;
   background: color-mix(in srgb, var(--bg-elev) 55%, transparent); padding: 12px 14px;
 }
 .expanded-lyrics { max-height: none; }
