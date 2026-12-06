@@ -28,6 +28,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -154,6 +157,18 @@ class MainActivity : ComponentActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // Fit content around the system bars (Android 15 renders the app edge-to-edge):
+        // the scrollable column consumes the status-bar inset on top, the pinned bottom
+        // navigation consumes the navigation-bar inset, and the scroll column keeps
+        // enough bottom padding that its last content is never hidden behind the bar.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.contentScroll.setPadding(0, bars.top, 0, bars.bottom + dp(88))
+            binding.bottomNav.setPadding(0, 0, 0, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
 
         // Overlays
         statsView = ViewStatsBinding.inflate(layoutInflater, binding.rootLayout, true)
