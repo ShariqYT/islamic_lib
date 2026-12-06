@@ -2363,7 +2363,7 @@ class MainActivity : ComponentActivity() {
         nowPlayingState.title = title
         nowPlayingState.artist = item?.mediaMetadata?.artist?.toString()
             ?: track?.artist
-            ?: 
+            ?: ""
         nowPlayingState.album = item?.mediaMetadata?.albumTitle?.toString() ?: track?.album ?: ""
         nowPlayingState.letter = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "N"
         nowPlayingState.artHue = track?.let { abs((it.title + it.artist).hashCode() % 360) } ?: 215

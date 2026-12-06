@@ -196,7 +196,7 @@ private fun MainContent(
                     Icon(Icons.Filled.Tune, contentDescription = "Equalizer", tint = if (state.eqOpen) accent else muted)
                 }
                 IconButton(onClick = actions.onShowQueue) {
-                    Icon(Icons.Filled.QueueMusic, contentDescription = "Queue", tint = muted)
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue", tint = muted)
                 }
             }
         }
