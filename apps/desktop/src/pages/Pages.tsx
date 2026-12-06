@@ -957,18 +957,23 @@ function SettingsPage() {
     <>
       <Heading page="settings" />
       <div className="settings-shell" ref={rootRef}>
-        <aside className="settings-rail" aria-label="Settings sections">
-          {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              className={`settings-rail-item ${section === id ? "active" : ""}`}
-              aria-current={section === id ? "true" : undefined}
-              onClick={() => jumpTo(id)}
-            >
-              <Icon size={15} /> {label}
-            </button>
-          ))}
-        </aside>
+        <div className="settings-topbar" role="tablist" aria-label="Settings sections">
+          <div className="settings-topbar-inner">
+            {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={section === id}
+                className={`settings-tab ${section === id ? "active" : ""}`}
+                onClick={() => jumpTo(id)}
+              >
+                <Icon size={14} aria-hidden />
+                <span>{label}</span>
+                {section === id && <motion.span layoutId="settings-tab-underline" className="settings-tab-underline" />}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="settings-stack">
           {/* ---------- APPEARANCE ---------- */}
