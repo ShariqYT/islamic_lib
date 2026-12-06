@@ -24,6 +24,7 @@ import { usePlayer } from "../stores/player";
 import { isNativeDesktop } from "../services/adapters";
 import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
+import { offlineTracks } from "../lib/library";
 import { WindowChrome } from "./WindowChrome";
 import { BottomPlayer } from "./BottomPlayer";
 import { HintTooltip } from "./ui/tooltip";
@@ -100,14 +101,17 @@ export function Stage({
   // Dynamic counts for the sidebar — updated live as the library changes.
   const counts = useMemo<Counts>(() => {
     const list = storeTracks.length ? storeTracks : allTracks;
+    // Sidebar badges count local content; online streams stay on the catalog.
+    const local = offlineTracks(list);
+    const localIds = new Set(local.map((t) => t.id));
     return {
-      home: list.length,
-      library: list.length,
-      albums: new Set(list.map((t) => t.album)).size,
-      reciters: new Set(list.map((t) => t.reciter)).size,
+      home: local.length,
+      library: local.length,
+      albums: new Set(local.map((t) => t.album)).size,
+      reciters: new Set(local.map((t) => t.reciter)).size,
       playlists: playlists.length,
-      favorites: favorites.length,
-      recent: recentIds.length,
+      favorites: favorites.filter((id) => localIds.has(id)).length,
+      recent: recentIds.filter((id) => localIds.has(id)).length,
       folders: folders.length,
       downloads: Object.keys(downloads).length,
     };

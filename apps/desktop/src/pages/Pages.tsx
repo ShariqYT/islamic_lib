@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import gsap from "gsap";
-import { tracks } from "../data/tracks";
+import { isOfflineTrack, offlineTracks } from "../lib/library";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
 import type {
@@ -164,11 +164,12 @@ function Heading({
 function Home({ onImportFolder }: { onImportFolder: () => void }) {
   const play = usePlayer((s) => s.play),
     setPage = usePlayer((s) => s.setPage),
-    available = usePlayer((s) => s.tracks),
+    allAvailable = usePlayer((s) => s.tracks),
     loading = usePlayer((s) => s.libraryLoading),
     error = usePlayer((s) => s.libraryError),
     positions = usePlayer((s) => s.positions),
     restorePosition = usePlayer((s) => s.restorePosition);
+  const available = useMemo(() => offlineTracks(allAvailable), [allAvailable]);
   const inProgress = available
     .filter((t) => (positions[t.id] ?? 0) > 5 && (positions[t.id] ?? 0) < t.duration - 5)
     .sort((a, b) => (positions[b.id] ?? 0) - (positions[a.id] ?? 0))
@@ -403,9 +404,10 @@ function LibraryPage() {
   const query = usePlayer((s) => s.query),
     allTracks = usePlayer((s) => s.tracks),
     loading = usePlayer((s) => s.libraryLoading);
+  const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
   const items = useMemo(
     () =>
-      allTracks
+      tracks
         .filter((t) =>
           `${t.title} ${t.reciter} ${t.album}`.toLowerCase().includes(query.toLowerCase()),
         )
@@ -416,7 +418,7 @@ function LibraryPage() {
               ? a.duration - b.duration
               : a.title.localeCompare(b.title),
         ),
-    [sort, query, allTracks],
+    [sort, query, tracks],
   );
   return (
     <>
@@ -472,6 +474,8 @@ function LibraryPage() {
 
 function AlbumsPage() {
   const [selected, setSelected] = useState<string | null>(null);
+  const storeTracks = usePlayer((s) => s.tracks),
+    tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
   const albums = [...new Set(tracks.map((t) => t.album))];
   if (selected) {
     const items = tracks.filter((t) => t.album === selected);
@@ -550,6 +554,8 @@ function AlbumsPage() {
 
 function RecitersPage() {
   const [selected, setSelected] = useState<string | null>(null);
+  const storeTracks = usePlayer((s) => s.tracks),
+    tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
   const names = [...new Set(tracks.map((t) => t.reciter))];
   if (selected) {
     const items = tracks.filter((t) => t.reciter === selected);
@@ -626,6 +632,9 @@ function PlaylistsPage() {
     removeTrack = usePlayer((s) => s.removeFromPlaylist);
   const [name, setName] = useState("");
   const [active, setActive] = useState<string | null>(null);
+  const storeTracks = usePlayer((s) => s.tracks),
+    library = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  const tracks = storeTracks; // curated playlist contents may hold online ids
   const selected = playlists.find((p) => p.id === active);
   const activeTracks =
     selected?.ids
@@ -671,7 +680,7 @@ function PlaylistsPage() {
         ) : (
           <Empty title="A fresh playlist" text="Add recordings from your local library after scanning a folder." />
         )}
-        {tracks.length > 0 && (
+        {library.length > 0 && (
           <section className="section" style={{ marginTop: 26 }}>
             <div className="section-head">
               <div>
@@ -679,7 +688,7 @@ function PlaylistsPage() {
                 <h2>Library recordings</h2>
               </div>
             </div>
-            <TrackList items={tracks.filter((t) => !selected.ids.includes(t.id))} onAdd={(t) => add(selected.id, t.id)} />
+            <TrackList items={library.filter((t) => !selected.ids.includes(t.id))} onAdd={(t) => add(selected.id, t.id)} />
           </section>
         )}
       </>
@@ -722,7 +731,7 @@ function PlaylistsPage() {
           })}
         </div>
       )}
-      {tracks.length > 0 && (
+      {library.length > 0 && (
         <section className="section" style={{ marginTop: 26 }}>
           <div className="section-head">
             <div>
@@ -730,7 +739,7 @@ function PlaylistsPage() {
               <h2>Library recordings</h2>
             </div>
           </div>
-          <TrackList items={tracks.slice(0, 5)} onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined} />
+          <TrackList items={library.slice(0, 5)} onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined} />
         </section>
       )}
     </>
@@ -742,10 +751,11 @@ function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
     page === "favorites"
       ? usePlayer((s) => s.favorites)
       : usePlayer((s) => s.recentIds);
-  usePlayer((s) => s.tracks);
+  const storeTracks = usePlayer((s) => s.tracks);
   const items = ids
-    .map((id) => tracks.find((t) => t.id === id))
-    .filter((t): t is Track => !!t);
+    .map((id) => storeTracks.find((t) => t.id === id))
+    .filter((t): t is Track => !!t)
+    .filter(isOfflineTrack);
   return (
     <>
       <Heading page={page} />

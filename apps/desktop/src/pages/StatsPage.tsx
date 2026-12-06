@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
+import { offlineTracks } from "../lib/library";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Artwork } from "../components/Artwork";
@@ -20,7 +21,9 @@ import { Artwork } from "../components/Artwork";
 /** Listening-time and play-count insights derived from the local store. */
 export function StatsPage() {
   const navigate = useNavigate();
-  const tracks = usePlayer((s) => s.tracks);
+  const allTracks = usePlayer((s) => s.tracks);
+  // Insights stay offline-only; online streams are a catalog concern.
+  const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
   const playCounts = usePlayer((s) => s.playCounts);
   const listening = usePlayer((s) => s.listeningSeconds);
   const favorites = usePlayer((s) => s.favorites);
@@ -28,9 +31,15 @@ export function StatsPage() {
   const setPage = usePlayer((s) => s.setPage);
 
   const stats = useMemo(() => {
-    const totalPlays = Object.values(playCounts).reduce((a, b) => a + b, 0);
-    const totalSeconds = Object.values(listening).reduce((a, b) => a + b, 0);
-    const favoriteIds = new Set(favorites);
+    const offlineIds = new Set(tracks.map((t) => t.id));
+    const sumWhere = (record: Record<string, number>) =>
+      Object.entries(record).reduce(
+        (acc, [id, value]) => (offlineIds.has(id) ? acc + value : acc),
+        0,
+      );
+    const totalPlays = sumWhere(playCounts);
+    const totalSeconds = sumWhere(listening);
+    const favoriteIds = new Set(favorites.filter((id) => offlineIds.has(id)));
 
     const ranked = tracks
       .map((t): [Track, number, number, boolean] => [
@@ -77,7 +86,7 @@ export function StatsPage() {
       maxReciter,
       maxAlbum,
       librarySize: tracks.length,
-      favoriteCount: favorites.length,
+      favoriteCount: favoriteIds.size,
     };
   }, [tracks, playCounts, listening, favorites]);
 
