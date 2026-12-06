@@ -2,7 +2,7 @@
  * Worship — bundled du'as, Hisn al-Muslim chapters (fetched through the
  * website's allowlisted proxy), a dhikr counter, and prayer guides.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
