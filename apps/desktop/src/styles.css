@@ -4563,3 +4563,19 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
   box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.45);
 }
 .auth-action.primary:hover { filter: brightness(1.08); transform: translateX(3px); }
+
+/* ============================================================
+   LUMEN v19 — ICON+TEXT BASELINE AUDIT
+   ============================================================ */
+/* Eyebrows frequently carry an icon (Mic2, Info, BookOpen, HandHeart…);
+   inline-block left the SVG on the text baseline. Flex centers it. */
+.eyebrow {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.15;
+}
+.eyebrow svg { flex: 0 0 auto; position: relative; top: -0.5px; }
+
+/* accent CTA: dark ink on the accent keeps contrast on light accents */
+.btn-accent { color: #17130f !important; }
