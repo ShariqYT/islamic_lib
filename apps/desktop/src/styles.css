@@ -2582,8 +2582,6 @@ body {
 /* seek / volume ranges */
 .seek-bar { margin: 14px 2px 4px; }
 .seek-times { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--text-3); font-variant-numeric: tabular-nums; font-weight: 550; letter-spacing: .05em; margin-top: 5px; padding: 0 2px; }
-.seek-bar input[type="range"],
-.zen-seek,
 .deck-volume input[type="range"],
 .expanded-volume input[type="range"] {
   -webkit-appearance: none; appearance: none;
@@ -2591,8 +2589,6 @@ body {
   background: linear-gradient(90deg, var(--accent) var(--range-fill, 0%), color-mix(in srgb, var(--text) 12%, transparent) var(--range-fill, 0%));
   outline-offset: 4px; cursor: pointer;
 }
-.seek-bar input[type="range"]::-webkit-slider-thumb,
-.zen-seek::-webkit-slider-thumb,
 .deck-volume input[type="range"]::-webkit-slider-thumb,
 .expanded-volume input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
@@ -2600,8 +2596,7 @@ body {
   box-shadow: 0 1px 4px rgba(0,0,0,.5), 0 0 0 4px color-mix(in srgb, var(--accent) 26%, transparent);
   transition: transform .15s var(--ease-spring);
 }
-.seek-bar input[type="range"]:hover::-webkit-slider-thumb,
-.zen-seek:hover::-webkit-slider-thumb { transform: scale(1.22); }
+.deck-volume input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.22); }
 
 /* visualizer bed */
 .deck-viz {
@@ -2758,8 +2753,9 @@ body {
 .expanded-viz .audio-visualizer { height: 74px; }
 
 .expanded-seek { margin: 0 2px 16px; }
-.expanded-seek input[type="range"] { height: 6px; }
-.expanded-seek input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; }
+.seekbar--expanded { height: 24px; }
+.seekbar--expanded .seekbar-track { height: 6px; }
+.seekbar--expanded .seekbar-thumb { width: 15px; height: 15px; }
 .expanded-transport { margin: 0 0 14px; gap: 18px; justify-content: flex-start; }
 .expanded-transport .transport-btn { width: 46px; height: 46px; }
 
@@ -2866,7 +2862,6 @@ body {
 
 
 .zen-progress { width: min(660px, 94vw); }
-.zen-seek { height: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 90%, #fff 6%) var(--range-fill, 0%), rgba(255,255,255,.12) var(--range-fill, 0%)); }
 .zen-times { display: flex; justify-content: space-between; margin-top: 7px; font-size: 9.5px; color: rgba(235,240,246,.42); font-variant-numeric: tabular-nums; letter-spacing: .08em; font-weight: 600; padding: 0 2px; }
 
 .zen-controls { display: flex; align-items: center; gap: clamp(14px, 2.4vw, 30px); }
@@ -3841,21 +3836,16 @@ body {
 .settings-foot small { color: var(--text-3); font-size: 11px; max-width: 52ch; }
 .settings-foot b { font-size: 12px; }
 
-/* --- Now playing: bigger, touch-friendly timeline --- */
+/* --- Now playing: bigger, touch-friendly timeline (overlay seekbar) --- */
 .expanded-seek { margin: 2px 2px 18px !important; }
-.expanded-seek input[type="range"] {
-  height: 10px !important;
-  border-radius: 99px !important;
-  background: linear-gradient(90deg, var(--accent) var(--range-fill, 0%), color-mix(in srgb, var(--text) 12%, transparent) var(--range-fill, 0%)) !important;
-  box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+.seekbar--expanded { height: 30px; }
+.seekbar--expanded .seekbar-track {
+  height: 10px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent);
 }
-.expanded-seek input[type="range"]::-webkit-slider-thumb {
-  width: 20px !important;
-  height: 20px !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,.55), 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 18px var(--accent-glow) !important;
-  transition: transform .18s var(--ease-spring) !important;
-}
-.expanded-seek input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.18); }
+.seekbar--expanded:hover .seekbar-track, .seekbar--expanded .seekbar-hit:focus-visible ~ .seekbar-track { height: 13px; }
+.seekbar--expanded .seekbar-thumb { width: 19px; height: 19px; }
 .seek-times { font-size: 10.5px !important; margin-top: 7px !important; }
 
 /* compact speed select */
@@ -3943,23 +3933,7 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
    dimmer buffered window ahead of the playhead, thumb blooms on hover
    ============================================================ */
 
-/* buffered window on the native seeks (expanded deck + zen):
-   three-stop gradient = played accent / buffered ghost / track */
-.expanded-seek input[type="range"],
-.zen-seek {
-  background: linear-gradient(90deg,
-    var(--accent) var(--range-fill, 0%),
-    color-mix(in srgb, var(--text) 26%, transparent) var(--range-fill, 0%),
-    color-mix(in srgb, var(--text) 26%, transparent) var(--range-buffered, var(--range-fill, 0%)),
-    color-mix(in srgb, var(--text) 11%, transparent) var(--range-buffered, var(--range-fill, 0%))
-  ) !important;
-}
-
-/* YouTube grows the track under the cursor */
-.expanded-seek input[type="range"] { transition: height .26s var(--ease-apple), box-shadow .3s var(--ease-apple) !important; }
-.seek-bar.expanded-seek:hover input[type="range"] { height: 14px !important; }
-.zen-progress:hover .zen-seek { height: 6px; }
-.zen-seek { transition: height .26s var(--ease-apple) !important; }
+/* buffered window lives inside .seekbar (optimistic: real overlay layer) */
 
 /* timers and progress captions glide too */
 .seek-times, .zen-times, .bp-time { transition: opacity .3s var(--ease-apple); }
@@ -3975,6 +3949,77 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 }
 .bp-progress-fill { z-index: 1; }
 .bp-progress-thumb { z-index: 2; will-change: left, opacity, transform; }
+
+/* ============================================================
+   YOUTUBE SEEKBAR — shared overlay control (Now Playing + Zen).
+   Transparent native input carries interaction (drag/keyboard/ARIA);
+   visible layers are divs positioned with sub-pixel precision from
+   the rAF playhead loop. The thumb never snaps to whole pixels.
+   ============================================================ */
+.seekbar {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+.seekbar-hit {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer;
+  background: transparent; border: 0;
+  -webkit-appearance: none; appearance: none;
+  z-index: 2;
+}
+.seekbar-track {
+  position: absolute; left: 0; right: 0; top: 50%;
+  height: 4px; transform: translateY(-50%);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  transition: height .22s var(--ease-apple);
+  z-index: 1;
+}
+.seekbar:hover .seekbar-track, .seekbar-hit:focus-visible ~ .seekbar-track { height: 7px; }
+.seekbar-buffered, .seekbar-fill {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  border-radius: 99px; width: 0;
+}
+.seekbar-buffered { background: color-mix(in srgb, var(--text) 24%, transparent); z-index: 0; }
+.seekbar-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 78%, #fff 6%), var(--accent));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 48%, transparent);
+  z-index: 1;
+  will-change: width;
+}
+.seekbar-thumb {
+  position: absolute; top: 50%; left: 0;
+  width: 13px; height: 13px; border-radius: 50%;
+  background: #fff; border: none;
+  transform: translate(-50%, -50%) scale(.6);
+  opacity: 0;
+  transition: opacity .16s ease, transform .22s var(--ease-spring);
+  box-shadow: 0 1px 5px rgba(0,0,0,.5), 0 0 0 4px color-mix(in srgb, var(--accent) 26%, transparent), 0 0 16px var(--accent-glow);
+  pointer-events: none;
+  will-change: left, transform;
+  z-index: 2;
+}
+.seekbar:hover .seekbar-thumb,
+.seekbar-hit:focus-visible ~ .seekbar-track .seekbar-thumb,
+.seekbar-hit:active ~ .seekbar-track .seekbar-thumb {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.seekbar-hit:focus-visible ~ .seekbar-track { box-shadow: 0 0 0 2px var(--accent); }
+.seekbar-hit:active { cursor: grabbing; }
+
+/* Zen: translucent white track tuned for the ambient backdrop */
+.seekbar--zen .seekbar-track {
+  background: rgba(255,255,255,.14);
+  box-shadow: 0 1px 8px rgba(0,0,0,.35);
+}
+.seekbar--zen:hover .seekbar-track, .seekbar--zen .seekbar-hit:focus-visible ~ .seekbar-track { height: 6px; }
+.seekbar--zen .seekbar-buffered { background: rgba(255,255,255,.28); }
 
 /* --- Misc residue: slower utility animations --- */
 .dhikr-count { animation: nl-dhikr-pop .36s var(--ease-apple-spring) !important; }
@@ -4018,13 +4063,16 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 
 /* timeline inside the player group — full column width, proud but contextual */
 .expanded-seek { margin: 14px 0 20px !important; width: 100%; }
-.expanded-seek input[type="range"] {
-  height: 12px !important;
+.seekbar--expanded .seekbar-track {
+  height: 10px !important;
   box-shadow: inset 0 2px 6px rgba(0,0,0,.4), 0 0 24px color-mix(in srgb, var(--accent) 26%, transparent) !important;
 }
-.expanded-seek input[type="range"]::-webkit-slider-thumb {
-  width: 22px !important;
-  height: 22px !important;
+.seekbar--expanded:hover .seekbar-track, .seekbar--expanded .seekbar-hit:focus-visible ~ .seekbar-track {
+  height: 13px !important;
+}
+.seekbar--expanded .seekbar-thumb {
+  width: 21px !important;
+  height: 21px !important;
   box-shadow: 0 2px 10px rgba(0,0,0,.6), 0 0 0 6px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 22px var(--accent-glow) !important;
 }
 .seek-times { font-size: 11px !important; margin-top: 8px !important; letter-spacing: .08em !important; }

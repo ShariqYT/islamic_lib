@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -28,17 +28,12 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
 import { Particles } from "./Particles";
-import { useLiveProgress } from "../lib/liveProgress";
+import { SeekBar } from "./SeekBar";
 import { VISUALIZER_OPTIONS } from "../lib/visualizer";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
 
-function seek(seconds: number) {
-  if (isNativeDesktop)
-    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
-}
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
 }
@@ -76,18 +71,6 @@ export function ExpandedStage() {
     setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
-  const duration = track?.duration ?? 0;
-  const expandedSeekRef = useRef<HTMLInputElement | null>(null);
-  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
-    const input = expandedSeekRef.current;
-    if (!input) return;
-    input.style.setProperty("--range-fill", `${pct}%`);
-    const bufferedSecs = usePlayer.getState().buffered;
-    input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
-    if (document.activeElement !== input) {
-      input.value = String(Math.min((pct / 100) * duration, duration));
-    }
-  });
   const navigate = useNavigate();
   const openStats = () => {
     setExpanded(false);
@@ -181,20 +164,7 @@ export function ExpandedStage() {
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
                 <div className="seek-bar expanded-seek">
-                  <input
-                    ref={expandedSeekRef}
-                    aria-label="Playback position"
-                    type="range"
-                    min={0} step={0.01}
-                    max={track.duration || 1}
-                    defaultValue={Math.min(elapsed, track.duration || 0)}
-                    onChange={(e) => {
-                      const seconds = Number(e.target.value);
-                      scrubTo(seconds);
-                      seek(seconds);
-                    }}
-                    style={{ "--range-fill": "0%" } as CSSProperties}
-                  />
+                  <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" defaultValue={elapsed} />
                   <div className="seek-times">
                     <span>{formatTime(elapsed)}</span>
                     <span>{formatTime(track.duration)}</span>

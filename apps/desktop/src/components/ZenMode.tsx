@@ -18,7 +18,7 @@ import {
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
-import { useLiveProgress } from "../lib/liveProgress";
+import { SeekBar } from "./SeekBar";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { VISUALIZER_MODES } from "../lib/visualizer";
@@ -27,11 +27,6 @@ import { EqDialog } from "./EqDialog";
 import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
 
-function seek(seconds: number) {
-  if (isNativeDesktop)
-    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
-}
 
 /**
  * Zen Mode — immersive, distraction-free listening.
@@ -94,17 +89,6 @@ export function ZenMode() {
   }, [zenMode, poke, toggleZenMode]);
 
   const duration = track?.duration ?? 0;
-  const seekRef = useRef<HTMLInputElement | null>(null);
-  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
-    const input = seekRef.current;
-    if (!input) return;
-    input.style.setProperty("--range-fill", `${pct}%`);
-    const bufferedSecs = usePlayer.getState().buffered;
-    input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
-    if (document.activeElement !== input) {
-      input.value = String(Math.min((pct / 100) * duration, duration));
-    }
-  });
   const favorite = track ? favorites.includes(track.id) : false;
   const cycleViz = () => {
     const index = VISUALIZER_MODES.indexOf(viz as (typeof VISUALIZER_MODES)[number]);
@@ -174,21 +158,7 @@ export function ZenMode() {
             </div>
 
             <div className="zen-progress">
-              <input
-                ref={seekRef}
-                className="zen-seek"
-                type="range"
-                min={0} step={0.01}
-                max={duration || 1}
-                defaultValue={Math.min(elapsed, duration)}
-                onChange={(e) => {
-                  const seconds = Number(e.target.value);
-                  scrubTo(seconds);
-                  seek(seconds);
-                }}
-                aria-label="Seek"
-                style={{ "--range-fill": "0%" } as React.CSSProperties}
-              />
+              <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" defaultValue={elapsed} />
               <div className="zen-times">
                 <span>{formatTime(elapsed)}</span>
                 <span>{formatTime(duration)}</span>

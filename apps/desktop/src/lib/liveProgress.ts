@@ -15,13 +15,35 @@ import { usePlayer } from "../stores/player";
 let anchorSecond = 0;
 let anchorAt = 0;
 let seeded = false;
+/** Last value handed out by liveSeconds — back-jumps smaller than 50 ms are clamped. */
+let lastOutput = 0;
 
 usePlayer.subscribe((state) => {
   const precise = state.elapsedFloat ?? state.elapsed;
-  if (precise !== anchorSecond) {
+  if (!seeded) {
     anchorSecond = precise;
     anchorAt = performance.now();
+    seeded = true;
+    lastOutput = precise;
+    return;
   }
+  const speed = state.speed || 1;
+  const predicted = state.playing
+    ? anchorSecond + ((performance.now() - anchorAt) / 1000) * speed
+    : anchorSecond;
+  const delta = precise - predicted;
+  if (Math.abs(delta) > 0.6) {
+    // Real seek, track change or repeat wrap: re-anchor hard.
+    anchorSecond = precise;
+    anchorAt = performance.now();
+    lastOutput = precise;
+    return;
+  }
+  // Normal timeupdate tick (~4 Hz): fold 35% of the residual into the
+  // anchor so the playhead converges onto the audio clock gently instead
+  // of snapping backwards at 4 Hz (the old behaviour — visible jitter).
+  anchorSecond = predicted + delta * 0.35;
+  anchorAt = performance.now();
 });
 
 function liveSeconds(duration: number): number {
@@ -31,12 +53,20 @@ function liveSeconds(duration: number): number {
     anchorSecond = precise;
     anchorAt = performance.now();
     seeded = true;
+    lastOutput = precise;
   }
   if (!state.playing || duration <= 0) {
-    return Math.min(Math.max(precise, 0), Math.max(duration, 0));
+    lastOutput = Math.min(Math.max(precise, 0), Math.max(duration, 0));
+    return lastOutput;
   }
   const advanced = ((performance.now() - anchorAt) / 1000) * (state.speed || 1);
-  return Math.min(Math.max(anchorSecond + advanced, 0), duration);
+  const out = Math.min(Math.max(anchorSecond + advanced, 0), duration);
+  if (out < lastOutput && lastOutput - out < 0.05) {
+    // Micro-regression between ticks: hold frame-perfect monotonicity.
+    return lastOutput;
+  }
+  lastOutput = out;
+  return out;
 }
 
 export function liveProgressPercent(duration: number): number {
@@ -76,6 +106,7 @@ export function useLiveProgress(duration: number, apply: (seconds: number, pct: 
       // Re-anchor so the loop agrees with the scrub instead of fighting it.
       anchorSecond = clamped;
       anchorAt = performance.now();
+      lastOutput = clamped;
       applyRef.current(clamped, (clamped / d) * 100);
     },
   };
