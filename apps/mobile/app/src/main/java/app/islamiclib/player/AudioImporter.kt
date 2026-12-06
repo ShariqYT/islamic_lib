@@ -75,8 +75,8 @@ object AudioImporter {
 
     private fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? {
         return runCatching {
-            resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?
-                .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+            val cursor = resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+            cursor?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull()
     }
 
