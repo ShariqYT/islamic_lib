@@ -15,6 +15,7 @@ export function Select({
   className,
   ariaLabel,
   disabled,
+  compact = false,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -23,13 +24,15 @@ export function Select({
   className?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  /** Small trigger for toolbars (min-width 0, tighter padding). */
+  compact?: boolean;
 }) {
   const items = options.map((o) =>
     typeof o === "string" ? { value: o, label: o } : o,
   );
   return (
     <SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
-      <SelectPrimitive.Trigger className={cn("app-select", className)} aria-label={ariaLabel ?? placeholder}>
+      <SelectPrimitive.Trigger className={cn("app-select", compact && "app-select-compact", className)} aria-label={ariaLabel ?? placeholder}>
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon asChild>
           <ChevronDown size={14} className="app-select-chevron" />

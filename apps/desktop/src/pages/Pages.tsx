@@ -23,6 +23,7 @@ import {
   Music2,
   Heart,
   Library,
+  RotateCcw,
   Sun,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -894,6 +895,8 @@ function SettingsPage() {
     setVolume = usePlayer((s) => s.setVolume),
     crossfade = usePlayer((s) => s.crossfade),
     setCrossfade = usePlayer((s) => s.setCrossfade);
+  const setEqualizerPreset = usePlayer((s) => s.setEqualizerPreset);
+  const setEqualizerDefault = () => setEqualizerPreset("Flat", [0, 0, 0, 0, 0]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<SettingsSectionId>("appearance");
 
@@ -936,6 +939,19 @@ function SettingsPage() {
     document
       .querySelector(`[data-settings-section="${id}"]`)
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const resetAppearanceAndSound = () => {
+    setTheme("watermelon");
+    setAppearanceMode("system");
+    setAccent("#ff7182");
+    setSurfaceMaterial("acrylic");
+    setVisualizerQuality("balanced");
+    setViz("Spectrum");
+    setSpeed(1);
+    setVolume(72);
+    setCrossfade({ enabled: false, seconds: 4 });
+    setEqualizerDefault();
+  };
 
   return (
     <>
@@ -1118,6 +1134,17 @@ function SettingsPage() {
               <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
             </div>
           </section>
+
+          <div className="settings-foot">
+            <span>
+              <b>Restore IslamicLib defaults</b>
+              <br />
+              <small>Atmosphere, accent, material, visualizer, speed, volume, EQ and crossfade return to shipped defaults. Your library, favorites, downloads and account are untouched.</small>
+            </span>
+            <Button variant="ghost" size="sm" onClick={resetAppearanceAndSound}>
+              <RotateCcw size={14} /> Reset defaults
+            </Button>
+          </div>
         </div>
       </div>
     </>

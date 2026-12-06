@@ -28,6 +28,7 @@ import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
 import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
+import { Select } from "./ui/select";
 import type { Track } from "../types";
 
 function seek(seconds: number) {
@@ -38,9 +39,6 @@ function seek(seconds: number) {
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
 }
-const SPEEDS = [1, 1.1, 1.2, 0.8] as const;
-const speedLabel = (speed: number) => `${Number.isInteger(speed) ? speed : speed.toFixed(1)}×`;
-
 /**
  * Immersive full-screen player — ambient backdrop drawn from the accent,
  * large artwork, live visualizer, full transport, tabs for Lyrics / Queue /
@@ -90,10 +88,6 @@ export function ExpandedStage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [expanded, setExpanded]);
 
-  const cycleSpeed = () => {
-    const index = SPEEDS.indexOf(speed as (typeof SPEEDS)[number]);
-    setSpeed(SPEEDS[(index + 1) % SPEEDS.length]!);
-  };
   const favorite = track ? favorites.includes(track.id) : false;
 
   return (
@@ -229,11 +223,21 @@ export function ExpandedStage() {
                       <Heart size={18} fill={favorite ? "currentColor" : "none"} />
                     </button>
                   </HintTooltip>
-                  <HintTooltip label="Cycle playback speed" side="top">
-                    <button className="tool-btn tool-btn-wide" onClick={cycleSpeed} aria-label="Cycle playback speed">
-                      <Gauge size={17} /> {speedLabel(speed)}
-                    </button>
-                  </HintTooltip>
+                  <span className="speed-wrap" title="Playback speed">
+                    <Gauge size={16} aria-hidden />
+                    <Select
+                      compact
+                      ariaLabel="Playback speed"
+                      value={String(speed)}
+                      onValueChange={(v) => setSpeed(Number(v))}
+                      options={[
+                        { value: "0.8", label: "0.8×" },
+                        { value: "1", label: "1.0×" },
+                        { value: "1.1", label: "1.1×" },
+                        { value: "1.2", label: "1.2×" },
+                      ]}
+                    />
+                  </span>
                   <div className="expanded-volume" aria-hidden={false}>
                     {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
                     <input

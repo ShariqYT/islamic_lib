@@ -3421,3 +3421,169 @@ body {
 
 /* --- Mini player: prevent overflow of the overlay thumb on the edges --- */
 .bp-progress-thumb, .bp-progress-fill { will-change: left; }
+
+/* ============================================================
+   LUMEN v6 — REAL SURFACE MATERIALS + FULL-WIDTH LAYOUT
+   (data-material on <html> actually changes the finish now)
+   ============================================================ */
+
+/* ambient scene behind translucent materials */
+[data-material="glass"] body,
+[data-material="acrylic"] body,
+[data-material="frost"] body {
+  background:
+    radial-gradient(1100px 750px at 74% -12%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%),
+    radial-gradient(900px 700px at -12% 112%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 58%),
+    var(--bg);
+}
+[data-material="frost"] body {
+  background:
+    radial-gradient(1100px 750px at 74% -12%, color-mix(in srgb, #8fb4dc 12%, transparent), transparent 62%),
+    radial-gradient(900px 700px at -12% 112%, color-mix(in srgb, #8fb4dc 9%, transparent), transparent 58%),
+    var(--bg);
+}
+[data-material="glass"] .canvas,
+[data-material="acrylic"] .canvas,
+[data-material="frost"] .canvas { background: transparent; }
+[data-material="glass"] .sidebar,
+[data-material="acrylic"] .sidebar,
+[data-material="frost"] .sidebar { background: color-mix(in srgb, var(--bg-elev) 34%, transparent); border-right-color: color-mix(in srgb, var(--text) 12%, transparent); }
+[data-material="acrylic"] .sidebar { background: color-mix(in srgb, var(--accent) 5%, color-mix(in srgb, var(--bg-elev) 30%, transparent)); }
+[data-material="glass"] .window-chrome,
+[data-material="acrylic"] .window-chrome,
+[data-material="frost"] .window-chrome { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+
+/* glass: whisper-light translucency over the ambient scene */
+[data-material="glass"] {
+  --surface: color-mix(in srgb, var(--text) 4.5%, transparent);
+  --surface-2: color-mix(in srgb, var(--text) 7%, transparent);
+  --surface-3: color-mix(in srgb, var(--text) 10.5%, transparent);
+}
+/* acrylic: accent-tinted, stronger blur */
+[data-material="acrylic"] {
+  --surface: color-mix(in srgb, var(--accent) 5%, color-mix(in srgb, var(--text) 5%, transparent));
+  --surface-2: color-mix(in srgb, var(--accent) 6.5%, color-mix(in srgb, var(--text) 7.5%, transparent));
+  --surface-3: color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--text) 11%, transparent));
+}
+/* frost: cool, diffuse haze */
+[data-material="frost"] {
+  --surface: color-mix(in srgb, #9db8d8 6.5%, transparent);
+  --surface-2: color-mix(in srgb, #9db8d8 9.5%, transparent);
+  --surface-3: color-mix(in srgb, #9db8d8 13%, transparent);
+}
+[data-material="glass"] .settings-group,
+[data-material="glass"] .account-card,
+[data-material="glass"] .auth-card,
+[data-material="glass"] .stats-panel,
+[data-material="glass"] .verse-card,
+[data-material="glass"] .hisn-entry,
+[data-material="glass"] .online-track-row,
+[data-material="glass"] .card-tile,
+[data-material="glass"] .empty-state,
+[data-material="glass"] .settings-rail,
+[data-material="glass"] .profile-identity,
+[data-material="glass"] .lyrics-panel,
+[data-material="glass"] .palette,
+[data-material="acrylic"] .settings-group,
+[data-material="acrylic"] .account-card,
+[data-material="acrylic"] .auth-card,
+[data-material="acrylic"] .stats-panel,
+[data-material="acrylic"] .verse-card,
+[data-material="acrylic"] .hisn-entry,
+[data-material="acrylic"] .online-track-row,
+[data-material="acrylic"] .card-tile,
+[data-material="acrylic"] .empty-state,
+[data-material="acrylic"] .settings-rail,
+[data-material="acrylic"] .profile-identity,
+[data-material="acrylic"] .lyrics-panel,
+[data-material="acrylic"] .palette {
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+[data-material="acrylic"] .settings-group,
+[data-material="acrylic"] .account-card,
+[data-material="acrylic"] .auth-card,
+[data-material="acrylic"] .palette {
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+}
+[data-material="frost"] .settings-group,
+[data-material="frost"] .account-card,
+[data-material="frost"] .auth-card,
+[data-material="frost"] .stats-panel,
+[data-material="frost"] .verse-card,
+[data-material="frost"] .hisn-entry,
+[data-material="frost"] .online-track-row,
+[data-material="frost"] .card-tile,
+[data-material="frost"] .empty-state,
+[data-material="frost"] .settings-rail,
+[data-material="frost"] .profile-identity,
+[data-material="frost"] .lyrics-panel,
+[data-material="frost"] .palette {
+  backdrop-filter: blur(14px) saturate(125%) brightness(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(125%) brightness(1.05);
+}
+/* clay: soft, raised, zero blur (solid surfaces, dual inner shadows) */
+[data-material="clay"] .settings-group,
+[data-material="clay"] .account-card,
+[data-material="clay"] .auth-card,
+[data-material="clay"] .stats-panel,
+[data-material="clay"] .verse-card,
+[data-material="clay"] .hisn-entry,
+[data-material="clay"] .online-track-row,
+[data-material="clay"] .card-tile,
+[data-material="clay"] .empty-state,
+[data-material="clay"] .settings-rail,
+[data-material="clay"] .lyrics-panel,
+[data-material="clay"] .palette {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.08),
+    inset 0 -4px 10px rgba(0,0,0,.28),
+    0 12px 30px rgba(0,0,0,.32);
+  border-color: color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+/* --- Full-width application: the page canvas uses the whole window --- */
+.canvas-inner {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 26px clamp(18px, 3vw, 48px) 64px !important;
+}
+.settings-shell { grid-template-columns: 196px minmax(0, 1fr) !important; gap: 30px !important; }
+.settings-group {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--surface) 82%, transparent), var(--surface));
+  transition: border-color .2s var(--ease-out), box-shadow .2s var(--ease-out);
+}
+.settings-group:hover { border-color: var(--hairline-strong); box-shadow: 0 14px 44px rgba(0,0,0,.28); }
+.settings-rail-item { font-size: 12px; height: 38px; }
+
+/* settings footer with reset action */
+.settings-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  margin-top: 4px; padding: 14px 16px; border-radius: 16px;
+  border: 1px dashed var(--hairline-strong);
+  background: color-mix(in srgb, var(--surface) 45%, transparent);
+}
+.settings-foot small { color: var(--text-3); font-size: 11px; max-width: 52ch; }
+.settings-foot b { font-size: 12px; }
+
+/* --- Now playing: bigger, touch-friendly timeline --- */
+.expanded-seek { margin: 2px 2px 18px !important; }
+.expanded-seek input[type="range"] {
+  height: 10px !important;
+  border-radius: 99px !important;
+  background: linear-gradient(90deg, var(--accent) var(--range-fill, 0%), color-mix(in srgb, var(--text) 12%, transparent) var(--range-fill, 0%)) !important;
+  box-shadow: inset 0 2px 5px rgba(0,0,0,.35), 0 0 18px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+}
+.expanded-seek input[type="range"]::-webkit-slider-thumb {
+  width: 20px !important;
+  height: 20px !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.55), 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 18px var(--accent-glow) !important;
+  transition: transform .18s var(--ease-spring) !important;
+}
+.expanded-seek input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.18); }
+.seek-times { font-size: 10.5px !important; margin-top: 7px !important; }
+
+/* compact speed select */
+.app-select-compact { min-width: 0 !important; padding: 0 8px 0 10px !important; gap: 6px !important; }
+.speed-wrap { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); }
