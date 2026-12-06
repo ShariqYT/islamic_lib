@@ -65,7 +65,9 @@ object ApiClient {
     }
 
     private fun storeCookies(connection: HttpURLConnection) {
-        val setCookies = connection.headerFields["Set-Cookie"] ?: return
+        val setCookies = connection.headerFields.entries
+            .filter { it.key != null && it.key.equals("set-cookie", ignoreCase = true) }
+            .flatMap { it.value ?: emptyList() }
         if (setCookies.isEmpty()) return
         val jar = LinkedHashMap<String, String>()
         prefs().getString(COOKIE_PREF, "")?.split(";")
@@ -96,6 +98,7 @@ object ApiClient {
         body: String? = null,
         contentType: String? = null,
         timeoutMs: Int = 30_000,
+        headers: Map<String, String>? = null,
     ): Pair<Int, String> {
         val url = URL(if (path.startsWith("http")) path else BASE + path)
         val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -107,6 +110,7 @@ object ApiClient {
             setRequestProperty("Origin", BASE)
             cookieHeader()?.let { setRequestProperty("Cookie", it) }
             if (contentType != null) setRequestProperty("Content-Type", contentType)
+            headers?.forEach { (k, v) -> setRequestProperty(k, v) }
             if (body != null) {
                 doOutput = true
                 outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -174,9 +178,17 @@ object ApiClient {
             append("&callbackUrl=").append(URLEncoder.encode("/", "UTF-8"))
         }
         val (callbackStatus, callbackBody) = rawRequest(
-            "POST", "/api/auth/callback/credentials?json=true",
+            "POST", "/api/auth/callback/credentials",
             body = form, contentType = "application/x-www-form-urlencoded",
+            headers = mapOf("X-Auth-Return-Redirect" to "1", "Accept" to "application/json"),
         )
+        if (callbackStatus >= 400) {
+            throw ApiException(callbackStatus, "Sign in failed. Check your email and password — the account must be email-verified.")
+        }
+        runCatching { JSONObject(callbackBody).optString("url") }
+            .getOrNull()?.takeIf { Regex("[?&]error(=|&|$)").containsMatchIn(it) }?.let {
+                throw ApiException(401, "Sign in failed. Check your email and password — the account must be email-verified.")
+            }
         runCatching { JSONObject(callbackBody).optString("error") }
             .getOrNull()?.takeIf { it.isNotBlank() && it != "null" }?.let {
                 throw ApiException(401, "Sign in failed. Check your email and password — the account must be email-verified.")
@@ -195,8 +207,12 @@ object ApiClient {
             val (csrfStatus, csrfBody) = rawRequest("GET", "/api/auth/csrf")
             if (csrfStatus == 200) {
                 val csrfToken = JSONObject(csrfBody).optString("csrfToken")
-                val form = "csrfToken=${URLEncoder.encode(csrfToken, "UTF-8")}&callbackUrl=%2F&json=true"
-                rawRequest("POST", "/api/auth/signout", body = form, contentType = "application/x-www-form-urlencoded")
+                val form = "csrfToken=${URLEncoder.encode(csrfToken, "UTF-8")}&callbackUrl=%2F"
+                rawRequest(
+                    "POST", "/api/auth/signout", body = form,
+                    contentType = "application/x-www-form-urlencoded",
+                    headers = mapOf("X-Auth-Return-Redirect" to "1", "Accept" to "application/json"),
+                )
             }
         }
         clearCookies()
