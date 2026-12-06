@@ -2316,6 +2316,12 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-size: 13px;
+  /* Base page backdrop. The inline `#0d1128` that used to live on <body> in
+     index.html defeated every [data-material] ambient scene (inline styles
+     beat author CSS), so translucent surfaces sat on flat navy. A low-layer
+     base keeps themes/materials in charge; ambient scene rules win by
+     specificity, this only backstops materials without their own rule. */
+  background: var(--bg);
 }
 
 /* ---- Focus, selection, scrollbars ---- */
