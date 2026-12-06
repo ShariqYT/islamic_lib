@@ -170,7 +170,7 @@ export function ExpandedStage() {
 
               <div className="expanded-detail">
                 <span className="eyebrow">{track.album}</span>
-                <h1>{track.title}</h1>
+                <h1 title={track.title}>{track.title}</h1>
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
                 <div className="expanded-viz">

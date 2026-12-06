@@ -1847,6 +1847,12 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 640;
   letter-spacing: -0.035em;
   margin: 8px 0 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .expanded-detail > p {
   color: var(--text-2);
@@ -2575,12 +2581,24 @@ body {
 @keyframes halo-breathe { 0%,100% { opacity: .5; transform: scale(.96) } 50% { opacity: .85; transform: scale(1.05) } }
 
 .expanded-detail { min-width: 0; display: flex; flex-direction: column; gap: 0; justify-content: center; }
-.expanded-detail .eyebrow { font-size: 10px; letter-spacing: .28em; color: var(--accent); margin-bottom: 10px; }
+.expanded-detail .eyebrow {
+  font-size: 10px; letter-spacing: .28em; color: var(--accent); margin-bottom: 10px;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .expanded-detail h1 {
   font-size: clamp(30px, 3.6vw, 52px); line-height: 1.02; font-weight: 750;
   letter-spacing: -0.035em; text-wrap: balance; margin-bottom: 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.expanded-reciter { font-size: 15px; color: var(--text-2); font-weight: 500; margin-bottom: 16px; }
+.expanded-reciter {
+  font-size: 15px; color: var(--text-2); font-weight: 500; margin-bottom: 16px;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .expanded-reciter span { color: var(--text-3); padding: 0 2px; }
 
 .expanded-viz {
@@ -2685,9 +2703,17 @@ body {
 }
 .zen-title {
   font-size: clamp(24px, 3.2vw, 38px); font-weight: 720; letter-spacing: -0.03em;
-  color: #f5f7fa; max-width: 760px; line-height: 1.12; text-wrap: balance;
+  color: #f5f7fa; max-width: min(760px, 100%); line-height: 1.12; text-wrap: balance;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
-.zen-artist { font-size: 12.5px; color: rgba(240,244,248,.66); font-weight: 500; letter-spacing: .04em; }
+.zen-artist {
+  font-size: 12.5px; color: rgba(240,244,248,.66); font-weight: 500; letter-spacing: .04em;
+  max-width: min(760px, 100%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 .zen-viz { width: min(660px, 94vw); border-radius: 18px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); padding: 6px; backdrop-filter: blur(6px); }
 .zen-viz .audio-visualizer { height: 76px; }
@@ -3339,6 +3365,8 @@ body {
 }
 .sleep-timer-down {
   top: calc(100% + 8px);
+  left: auto !important;
+  right: 0;
   z-index: 90 !important;
 }
 
@@ -3449,7 +3477,7 @@ body {
   width: clamp(240px, 27vw, 385px) !important;
   height: clamp(240px, 27vw, 385px) !important;
 }
-.expanded-detail h1 { font-size: clamp(32px, 4.2vw, 58px) !important; line-height: .98 !important; }
+.expanded-detail h1 { font-size: clamp(32px, 4.2vw, 58px) !important; line-height: .98 !important; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .expanded-viz { margin-bottom: 20px !important; }
 .expanded-viz .audio-visualizer { height: 88px !important; }
 .expanded-tab-panel {
