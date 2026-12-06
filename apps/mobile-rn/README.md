@@ -43,16 +43,25 @@ npx tsc --noEmit          # strict typecheck — must stay clean
 npx expo export --platform android   # full Metro bundle; catches import/resolution errors
 ```
 
-### Building the APK
+### Building the APK (Windows)
 
-From a machine with the Android SDK (or EAS):
+One-click from `apps/mobile-rn/`:
 
-```bash
-npx expo prebuild --platform android
-cd android && ./gradlew assembleRelease
+```powershell
+.\build-android.bat
 ```
 
-or `npx eas build -p android --profile preview` if EAS is configured.
+it stops stale Gradle daemons (a daemon without node on PATH fails with
+`Cannot convert '' to File` during `:app` evaluation), checks Node and the
+Android SDK, writes `android/local.properties`, rebuilds, and prints the
+debug-APK path. Install on MuMu with
+`adb connect 127.0.0.1:7555 && adb install -r android\app\build\outputs\apk\debug\app-debug.apk`.
+
+Manual equivalent: `npx expo prebuild --platform android --no-install`, then
+`cd android && .\gradlew.bat assembleDebug`.
+
+Cloud build instead: `npx eas-cli@latest build -p android --profile preview`
+(free Expo account; emits an APK).
 
 ## What's implemented
 
