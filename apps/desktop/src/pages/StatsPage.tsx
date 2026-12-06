@@ -16,7 +16,6 @@ import type { Track } from "../types";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Artwork } from "../components/Artwork";
-import { HintTooltip } from "../components/ui/tooltip";
 
 /** Listening-time and play-count insights derived from the local store. */
 export function StatsPage() {
@@ -216,12 +215,14 @@ export function StatsPage() {
           ) : (
             <div className="reciter-bar-list">
               {stats.reciterStats.map((r) => (
-                <div className="reciter-bar-row" key={r.name}>
-                  <span className="reciter-bar-name" title={r.name}>{r.name}</span>
+                <div className="bar-row" key={r.name}>
+                  <div className="bar-row-head">
+                    <span className="reciter-bar-name" title={r.name}>{r.name}</span>
+                    <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
+                  </div>
                   <div className="reciter-bar-track">
                     <span style={{ width: `${Math.round((r.secs / stats.maxReciter) * 100)}%` }} />
                   </div>
-                  <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
                 </div>
               ))}
             </div>
@@ -240,12 +241,14 @@ export function StatsPage() {
           ) : (
             <div className="reciter-bar-list">
               {stats.albumStats.map((r) => (
-                <div className="reciter-bar-row" key={r.name}>
-                  <span className="reciter-bar-name" title={r.name}>{r.name}</span>
+                <div className="bar-row" key={r.name}>
+                  <div className="bar-row-head">
+                    <span className="reciter-bar-name" title={r.name}>{r.name}</span>
+                    <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
+                  </div>
                   <div className="reciter-bar-track">
                     <span style={{ width: `${Math.round((r.secs / stats.maxAlbum) * 100)}%` }} />
                   </div>
-                  <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
                 </div>
               ))}
             </div>
@@ -265,16 +268,17 @@ export function StatsPage() {
             <div className="recent-list">
               {recent.map(([track, plays, secs]) => (
                 <div className="recent-row" key={track.id}>
-                  <HintTooltip label="Play again" side="left">
+                  <div className="top-track-art recent-art">
+                    <Artwork track={track} size="small" />
                     <button className="row-play" onClick={() => play(track.id)} aria-label={`Play ${track.title}`}>
-                      <Play size={12} fill="currentColor" />
+                      <Play size={14} fill="currentColor" />
                     </button>
-                  </HintTooltip>
-                  <div>
+                  </div>
+                  <div className="recent-meta">
                     <b>{track.title}</b>
                     <small>{track.reciter} · {formatTime(secs)}</small>
                   </div>
-                  <span className="plays">{formatCompact(plays)} plays</span>
+                  <span className="recent-plays">{formatCompact(plays)} plays</span>
                 </div>
               ))}
             </div>

@@ -1438,28 +1438,37 @@ input[type="range"]::-moz-range-thumb {
 .top-track-fav { color: var(--accent); justify-self: center; }
 .top-track-fav.is-placeholder { visibility: hidden; }
 
-.reciter-bar-list { display: flex; flex-direction: column; gap: 12px; }
-.reciter-bar-row {
-  display: grid;
-  grid-template-columns: 1fr 2fr auto;
-  gap: 12px;
-  align-items: center;
-}
-.reciter-bar-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* stacked bar rows: name + time on line 1, full-width track on line 2 -
+   survives the narrow triptych panels without truncating labels */
+.reciter-bar-list { display: flex; flex-direction: column; gap: 16px; }
+.bar-row { display: flex; flex-direction: column; gap: 7px; }
+.bar-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.reciter-bar-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reciter-bar-time { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
 .reciter-bar-track { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
-.reciter-bar-track span { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
-.reciter-bar-time { font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.reciter-bar-track span { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, transparent), var(--accent)); border-radius: 6px; }
 
-.recent-list { display: flex; flex-direction: column; gap: 4px; }
+.recent-list { display: flex; flex-direction: column; gap: 2px; }
 .recent-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 11px;
+  padding: 8px 10px; border-radius: 14px;
+  transition: background .25s var(--ease-apple);
 }
-.recent-row:last-child { border-bottom: 0; }
-.recent-row b { font-size: 13px; font-weight: 600; }
-.recent-row small { font-size: 11px; color: var(--text-2); }
-.recent-row .plays { font-size: 11px; color: var(--text-3); }
+.recent-row:hover { background: color-mix(in srgb, var(--surface) 62%, transparent); }
+.recent-art { width: 44px; height: 44px; border-radius: 10px; }
+.recent-meta { flex: 1; min-width: 0; }
+.recent-meta b {
+  display: block; font-size: 13px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.recent-meta small {
+  display: block; font-size: 11px; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
+}
+.recent-plays {
+  flex: 0 0 auto; white-space: nowrap;
+  font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
 
 /* ---- Settings ---- */
 .settings-stack { display: flex; flex-direction: column; gap: 18px; }
