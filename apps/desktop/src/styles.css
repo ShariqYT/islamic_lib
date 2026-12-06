@@ -3587,3 +3587,131 @@ body {
 /* compact speed select */
 .app-select-compact { min-width: 0 !important; padding: 0 8px 0 10px !important; gap: 6px !important; }
 .speed-wrap { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); }
+
+/* ============================================================
+   LUMEN v7 — APPLE-GLIDE MOTION + YOUTUBE TIMELINE
+   Slower, decelerated cubic-bezier(0.32,0.72,0,1) everywhere;
+   timeline = continuously gliding playhead + buffered window.
+   ============================================================ */
+:root {
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-apple-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-apple-spring: cubic-bezier(0.34, 1.32, 0.4, 1);
+}
+
+/* --- Pages: longer, softer rise --- */
+.page { animation: page-in .48s var(--ease-apple) both; }
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(16px); filter: blur(5px); }
+  to   { opacity: 1; transform: none;             filter: none; }
+}
+
+/* --- Universal control easing: Apple curve, unhurried durations --- */
+.btn, .icon-btn, .tool-btn, .mode-button, .transport-btn, .zen-tool, .zen-skip,
+.chip, .settings-rail-item, .sidebar-item, .nav-item, .filter-chip,
+.palette-result, .empty-state, .hisn-entry, .verse-card, .online-track-row,
+.card-tile, .stat-card, .library-card, .setting-row, .switch-button,
+.app-select-item, .sleep-timer-option, .theme-choice, .account-card,
+.pill-btn, .icon-chip, .tab-btn, .segment-btn {
+  transition-duration: .38s !important;
+  transition-timing-function: var(--ease-apple) !important;
+}
+/* transform work stays springy but calmer */
+.transport-btn, .zen-play, .bp-play, .zen-skip, .btn, .card-tile {
+  transition-property: background, color, border-color, box-shadow, transform, opacity, filter;
+  transition-duration: .38s, .38s, .38s, .5s, .46s, .38s, .5s !important;
+  transition-timing-function: var(--ease-apple), var(--ease-apple), var(--ease-apple), var(--ease-apple), var(--ease-apple-spring), var(--ease-apple), var(--ease-apple) !important;
+}
+
+/* --- Hover lifts: float gently, settle slowly --- */
+.card-tile:hover, .online-track-row:hover, .verse-card:hover, .hisn-entry:hover, .stat-card:hover { transition: transform .5s var(--ease-apple-spring), box-shadow .5s var(--ease-apple) !important; }
+
+/* --- Popovers, menus, palettes, toasts: material-style entrance --- */
+.app-select-content, .app-select-pop {
+  animation: select-pop .42s var(--ease-apple-spring) both !important;
+}
+@keyframes select-pop {
+  from { opacity: 0; transform: translateY(-9px) scale(.955); filter: blur(3px); }
+  to   { opacity: 1; transform: none;                          filter: none; }
+}
+@keyframes app-select-in {
+  from { opacity: 0; transform: translateY(-9px) scale(.955); filter: blur(3px); }
+  to   { opacity: 1; transform: none;                          filter: none; }
+}
+.app-select-content { animation: app-select-in .42s var(--ease-apple-spring) both !important; }
+
+.sleep-timer-popover { animation: popover-pop .42s var(--ease-apple-spring) both; transform-origin: bottom center; }
+.sleep-timer-down { transform-origin: top center; }
+@keyframes popover-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.94); filter: blur(4px); }
+  60%  { opacity: 1; }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+.palette-backdrop { animation: backdrop-in .32s var(--ease-apple) both; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.palette { animation: palette-rise .46s var(--ease-apple-spring) both; }
+@keyframes palette-rise {
+  from { opacity: 0; transform: translateY(-14px) scale(.97); filter: blur(6px); }
+  to   { opacity: 1; transform: none; filter: none; }
+}
+
+.toast { animation: toast-in .45s var(--ease-apple-spring) both; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 18px) scale(.96); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* --- Icon buttons / tooltips / small reveals --- */
+.icon-btn:hover, .tool-btn:hover, .mode-button:hover { transition: all .34s var(--ease-apple) !important; }
+.hint-tooltip { transition: opacity .3s var(--ease-apple), transform .34s var(--ease-apple-spring) !important; }
+
+/* --- Sliders / toggles: heavier glide --- */
+input[type="range"] { transition: none; } /* playheads move via rAF, not transitions */
+.switch-track, .switch-thumb { transition: background .34s var(--ease-apple), transform .38s var(--ease-apple-spring) !important; }
+
+/* ============================================================
+   YOUTUBE TIMELINE — glides continuously (rAF playhead), shows a
+   dimmer buffered window ahead of the playhead, thumb blooms on hover
+   ============================================================ */
+
+/* buffered window on the native seeks (expanded deck + zen):
+   three-stop gradient = played accent / buffered ghost / track */
+.expanded-seek input[type="range"],
+.zen-seek {
+  background: linear-gradient(90deg,
+    var(--accent) var(--range-fill, 0%),
+    color-mix(in srgb, var(--text) 26%, transparent) var(--range-fill, 0%),
+    color-mix(in srgb, var(--text) 26%, transparent) var(--range-buffered, var(--range-fill, 0%)),
+    color-mix(in srgb, var(--text) 11%, transparent) var(--range-buffered, var(--range-fill, 0%))
+  ) !important;
+}
+
+/* YouTube grows the track under the cursor */
+.expanded-seek input[type="range"] { transition: height .26s var(--ease-apple), box-shadow .3s var(--ease-apple) !important; }
+.seek-bar.expanded-seek:hover input[type="range"] { height: 14px !important; }
+.zen-progress:hover .zen-seek { height: 6px; }
+.zen-seek { transition: height .26s var(--ease-apple) !important; }
+
+/* timers and progress captions glide too */
+.seek-times, .zen-times, .bp-time { transition: opacity .3s var(--ease-apple); }
+
+/* --- Mini player: real YouTube-style buffered sliver --- */
+.bp-progress-buffered {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: 0 2px 2px 0;
+  z-index: 0;
+}
+.bp-progress-fill { z-index: 1; }
+.bp-progress-thumb { z-index: 2; will-change: left, opacity, transform; }
+
+/* --- Misc residue: slower utility animations --- */
+.dhikr-count { animation: nl-dhikr-pop .36s var(--ease-apple-spring) !important; }
+.skeleton-card { animation: nl-shimmer 1.8s var(--ease-apple-soft) infinite !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page, .toast, .sleep-timer-popover, .app-select-content { animation: none !important; }
+}

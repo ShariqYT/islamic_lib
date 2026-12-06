@@ -56,6 +56,16 @@ export function NativeAudio() {
   const repeatMode = usePlayer((s) => s.repeatMode);
   const signedInEmail = usePlayer((s) => s.signedInEmail);
   const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed });
+  const publishBuffered = () => {
+    try {
+      const ranges = audioRef.current?.buffered;
+      if (!ranges || ranges.length === 0) return;
+      const end = ranges.end(ranges.length - 1);
+      if (Number.isFinite(end)) usePlayer.setState({ buffered: Math.floor(end) });
+    } catch {
+      /* buffered ranges unavailable (remote media) — ignore */
+    }
+  };
   const setPlaying = (playing: boolean) => usePlayer.setState({ playing });
 
   useEffect(() => {
@@ -63,7 +73,11 @@ export function NativeAudio() {
     audio.preload = "auto";
     audio.crossOrigin = "anonymous";
     audioRef.current = audio;
-    const onTime = () => setElapsed(Math.floor(audio.currentTime || 0));
+    const onTime = () => {
+      setElapsed(Math.floor(audio.currentTime || 0));
+      publishBuffered();
+    };
+    const onProgress = () => publishBuffered();
     const onEnded = () => {
       const state = usePlayer.getState();
       const track = currentTrack();
@@ -118,6 +132,7 @@ export function NativeAudio() {
       notify(`${reason}${code ? ` (media error ${code})` : ""}`);
     };
     audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("progress", onProgress);
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("error", onError);
     const onSeek = (event: Event) => {
@@ -133,6 +148,7 @@ export function NativeAudio() {
       audio.removeAttribute("src");
       audio.load();
       audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("progress", onProgress);
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
       window.removeEventListener("nasheed-seek", onSeek);
@@ -268,6 +284,7 @@ export function NativeAudio() {
         }
         audio.src = src;
         audio.dataset.trackId = currentId;
+        usePlayer.setState({ buffered: 0 });
         audio.load();
         if (usePlayer.getState().playing) {
           const start = () =>

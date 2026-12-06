@@ -18,6 +18,7 @@ import {
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
+import { useLiveProgress } from "../lib/liveProgress";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { SleepTimer } from "./SleepTimer";
@@ -92,7 +93,17 @@ export function ZenMode() {
   }, [zenMode, poke, toggleZenMode]);
 
   const duration = track?.duration ?? 0;
-  const progress = duration > 0 ? Math.min(1, elapsed / duration) : 0;
+  const seekRef = useRef<HTMLInputElement | null>(null);
+  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
+    const input = seekRef.current;
+    if (!input) return;
+    input.style.setProperty("--range-fill", `${pct}%`);
+    const bufferedSecs = usePlayer.getState().buffered;
+    input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
+    if (document.activeElement !== input) {
+      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+    }
+  });
   const favorite = track ? favorites.includes(track.id) : false;
   const cycleViz = () => {
     const index = VIZ_CYCLE.indexOf(viz as (typeof VIZ_CYCLE)[number]);
@@ -113,7 +124,7 @@ export function ZenMode() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.45 }}
+          transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
           onMouseMove={poke}
           onTouchStart={poke}
         >
@@ -163,14 +174,19 @@ export function ZenMode() {
 
             <div className="zen-progress">
               <input
+                ref={seekRef}
                 className="zen-seek"
                 type="range"
                 min={0}
                 max={duration || 1}
-                value={Math.min(elapsed, duration)}
-                onChange={(e) => seek(Number(e.target.value))}
+                defaultValue={Math.min(elapsed, duration)}
+                onChange={(e) => {
+                  const seconds = Number(e.target.value);
+                  scrubTo(seconds);
+                  seek(seconds);
+                }}
                 aria-label="Seek"
-                style={{ "--range-fill": `${progress * 100}%` } as React.CSSProperties}
+                style={{ "--range-fill": "0%" } as React.CSSProperties}
               />
               <div className="zen-times">
                 <span>{formatTime(elapsed)}</span>

@@ -36,6 +36,8 @@ type Store = {
   currentId: string;
   playing: boolean;
   elapsed: number;
+  /** Seconds of media buffered ahead (for the YouTube-style timeline). */
+  buffered: number;
   queue: string[];
   favorites: string[];
   recentIds: string[];
@@ -193,6 +195,7 @@ export const usePlayer = create<Store>()(
       currentId: initialTracks[0]?.id ?? "",
       playing: false,
       elapsed: 0,
+      buffered: 0,
       queue: initialQueue,
       favorites: [...seedFavorites],
       recentIds: [...seedRecentIds],
@@ -317,7 +320,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         if (i >= q.length - 1 && state.repeatMode === "off") {
-          set({ playing: false, elapsed: 0 });
+          set({ playing: false, elapsed: 0, buffered: 0 });
           return;
         }
         const nextIndex =
@@ -350,7 +353,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         const id = q[i < 0 ? q.length - 1 : (i - 1 + q.length) % q.length]!;
-        set({ currentId: id, elapsed: 0, playing: true });
+        set({ currentId: id, elapsed: 0, buffered: 0, playing: true });
       },
       tick: () => {
         const state = get();
@@ -366,6 +369,8 @@ export const usePlayer = create<Store>()(
         const nextElapsed = state.elapsed + 1;
         set((s) => ({
           elapsed: nextElapsed,
+          // simulate a buffered window ~25s ahead of the playhead (preview only)
+          buffered: Math.min(current.duration, nextElapsed + 25),
           listeningSeconds: {
             ...s.listeningSeconds,
             [state.currentId]: (s.listeningSeconds[state.currentId] ?? 0) + 1,

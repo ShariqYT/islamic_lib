@@ -353,7 +353,7 @@ export function App() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
           >
             <Pages onImportFolder={() => void importFolder()} />
           </motion.div>

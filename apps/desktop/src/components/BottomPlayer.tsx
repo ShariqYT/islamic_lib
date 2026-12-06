@@ -1,4 +1,4 @@
-import { type CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -19,6 +19,7 @@ import {
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
+import { useLiveProgress } from "../lib/liveProgress";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
 import { HintTooltip } from "./ui/tooltip";
@@ -60,11 +61,31 @@ export function BottomPlayer() {
     setVolume = usePlayer((s) => s.setVolume);
   const setPage = usePlayer((s) => s.setPage);
   const navigate = useNavigate();
+  const seekRef = useRef<HTMLInputElement | null>(null);
+  const fillRef = useRef<HTMLSpanElement | null>(null);
+  const bufferedRef = useRef<HTMLSpanElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
 
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
   const favorite = track ? favorites.includes(track.id) : false;
   const duration = track?.duration ?? 0;
+  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
+    const fill = fillRef.current;
+    if (fill) fill.style.width = `${pct}%`;
+    const buffered = bufferedRef.current;
+    if (buffered) {
+      const bufferedSecs = usePlayer.getState().buffered;
+      buffered.style.width = `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`;
+    }
+    const thumb = thumbRef.current;
+    if (thumb) thumb.style.left = `${pct}%`;
+    const input = seekRef.current;
+    if (input && document.activeElement !== input) {
+      // keep the invisible range roughly in sync for keyboard a11y
+      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+    }
+  });
 
   const openExpanded = () => setExpanded(true);
   const openQueue = () => {
@@ -82,22 +103,24 @@ export function BottomPlayer() {
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
           the input above it is a fully transparent, wide hit area) */}
       <input
+        ref={seekRef}
         className="bp-seek"
         type="range"
         min={0}
         max={duration || 1}
-        value={Math.min(elapsed, duration)}
-        onChange={(e) => seek(Number(e.target.value))}
+        defaultValue={Math.min(elapsed, duration)}
+        onChange={(e) => {
+          const seconds = Number(e.target.value);
+          scrubTo(seconds);
+          seek(seconds);
+        }}
         aria-label="Playback position"
         tabIndex={track ? 0 : -1}
       />
-      <div
-        className="bp-progress"
-        style={{ "--range-fill": `${duration > 0 ? (Math.min(elapsed, duration) / duration) * 100 : 0}%` } as CSSProperties}
-        aria-hidden="true"
-      >
-        <span className="bp-progress-fill" />
-        <span className="bp-progress-thumb" />
+      <div className="bp-progress" aria-hidden="true">
+        <span className="bp-progress-buffered" ref={bufferedRef} />
+        <span className="bp-progress-fill" ref={fillRef} />
+        <span className="bp-progress-thumb" ref={thumbRef} />
       </div>
 
       <div className="bp-side bp-left">

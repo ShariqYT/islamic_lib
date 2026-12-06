@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -27,6 +27,7 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
 import { Particles } from "./Particles";
+import { useLiveProgress } from "../lib/liveProgress";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
@@ -71,6 +72,18 @@ export function ExpandedStage() {
     setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const duration = track?.duration ?? 0;
+  const expandedSeekRef = useRef<HTMLInputElement | null>(null);
+  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
+    const input = expandedSeekRef.current;
+    if (!input) return;
+    input.style.setProperty("--range-fill", `${pct}%`);
+    const bufferedSecs = usePlayer.getState().buffered;
+    input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
+    if (document.activeElement !== input) {
+      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+    }
+  });
   const navigate = useNavigate();
   const openStats = () => {
     setExpanded(false);
@@ -100,7 +113,7 @@ export function ExpandedStage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
+            transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
           >
             <div className="expanded-ambient" aria-hidden />
             <Particles className="expanded-particles" density={56} />
@@ -166,13 +179,18 @@ export function ExpandedStage() {
 
                 <div className="seek-bar expanded-seek">
                   <input
+                    ref={expandedSeekRef}
                     aria-label="Playback position"
                     type="range"
                     min={0}
                     max={track.duration || 1}
-                    value={Math.min(elapsed, track.duration || 0)}
-                    onChange={(e) => seek(Number(e.target.value))}
-                    style={RangeStyle(elapsed, track.duration || 0)}
+                    defaultValue={Math.min(elapsed, track.duration || 0)}
+                    onChange={(e) => {
+                      const seconds = Number(e.target.value);
+                      scrubTo(seconds);
+                      seek(seconds);
+                    }}
+                    style={{ "--range-fill": "0%" } as CSSProperties}
                   />
                   <div className="seek-times">
                     <span>{formatTime(elapsed)}</span>
