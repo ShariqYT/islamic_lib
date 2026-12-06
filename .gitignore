@@ -62,3 +62,6 @@ apps/mobile/local.properties
 *.keystore
 *.jks
 apps/mobile/IslamicLib-debug.apk
+
+# Reference screenshots pulled during design research
+image-search/
