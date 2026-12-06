@@ -74,7 +74,7 @@ object ThemePalettes {
 
     val NAMES: List<String> = ALL.keys.sorted()
 
-    fun for(theme: String): ThemePalette =
+    fun forName(theme: String): ThemePalette =
         ALL[theme] ?: ALL.getValue("watermelon")
 
     /** Theme name -> Android theme style resource id. */

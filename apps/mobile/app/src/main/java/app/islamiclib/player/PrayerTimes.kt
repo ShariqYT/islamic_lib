@@ -1,5 +1,6 @@
 package app.islamiclib.player
 
+import android.content.Context
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.PI
@@ -417,12 +418,13 @@ object PrayerTimes {
         var dhuhr = utcMillisFromHours(solarTime.transit)
         var sunrise = utcMillisFromHours(solarTime.sunrise)
         var sunset = utcMillisFromHours(solarTime.sunset)
-        val polarDayNight = sunrise == Long.MIN_VALUE || sunset == Long.MIN_VALUE ||
-            tomorrowSolar.sunrise.isNaN()
 
         val tomorrow = date.clone() as Calendar
         tomorrow.add(Calendar.DAY_OF_MONTH, 1)
         var tomorrowSolar = SolarTime(tomorrow, latitude, longitude)
+
+        val polarDayNight = sunrise == Long.MIN_VALUE || sunset == Long.MIN_VALUE ||
+            tomorrowSolar.sunrise.isNaN()
 
         if (sunrise == Long.MIN_VALUE || sunset == Long.MIN_VALUE || tomorrowSolar.sunrise.isNaN()) {
             // Polar day/night fallback (adhan's Unresolved resolution): keep
@@ -430,9 +432,6 @@ object PrayerTimes {
             val transit = solarTime.transit
             if (sunrise == Long.MIN_VALUE) sunrise = utcMillisFromHours(transit - 6.0)
             if (sunset == Long.MIN_VALUE) sunset = utcMillisFromHours(transit + 6.0)
-            if (tomorrowSolar.sunrise.isNaN()) {
-                tomorrowSolar = SolarTime(tomorrow, latitude, longitude)
-            }
         }
 
         val shadowLength = if (params.hanafiMadhab) 2.0 else 1.0

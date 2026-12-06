@@ -119,9 +119,10 @@ class PlayerService : MediaSessionService() {
             val rate = Visualizer.getMaxCaptureRate() / 2
             vis.setDataCaptureListener(
                 object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCaptured(
-                        visualizer: Visualizer?,
-                        waveform: ByteArray?,
+                    override fun onWaveFormDataCapture(
+                        visualizer: Visualizer,
+                        waveform: ByteArray,
+                        samplingRate: Int,
                     ) {
                         if (waveform == null) return
                         val n = minOf(waveform.size, AudioLevels.waveform.size)
@@ -131,9 +132,10 @@ class PlayerService : MediaSessionService() {
                         }
                     }
 
-                    override fun onFftDataCaptured(
-                        visualizer: Visualizer?,
-                        fft: ByteArray?,
+                    override fun onFftDataCapture(
+                        visualizer: Visualizer,
+                        fft: ByteArray,
+                        samplingRate: Int,
                     ) {
                         if (fft == null || fft.size < 4) return
                         val bins = fft.size / 2 - 1

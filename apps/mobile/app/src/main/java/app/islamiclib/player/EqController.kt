@@ -11,18 +11,23 @@ import android.media.audiofx.Equalizer
  */
 object EqController {
     private var equalizer: Equalizer? = null
+    // AudioEffect exposes no audioSessionId accessor, so track the
+    // session we attached to ourselves.
+    private var attachedSessionId: Int = 0
 
     val isAttached: Boolean get() = equalizer != null
 
     fun attach(audioSessionId: Int) {
-        if (equalizer?.audioSessionId == audioSessionId && audioSessionId != 0) return
+        if (attachedSessionId == audioSessionId && equalizer != null && audioSessionId != 0) return
         release()
         if (audioSessionId <= 0) return
         runCatching {
-            equalizer = Equalizer(0, audioSessionId).apply {
+            val eq = Equalizer(0, audioSessionId).apply {
                 enabled = Prefs.eqEnabled
-                applyBands(Prefs.eqBands)
             }
+            equalizer = eq
+            attachedSessionId = audioSessionId
+            applyBands(Prefs.eqBands)
         }
     }
 
@@ -46,5 +51,6 @@ object EqController {
     fun release() {
         runCatching { equalizer?.release() }
         equalizer = null
+        attachedSessionId = 0
     }
 }

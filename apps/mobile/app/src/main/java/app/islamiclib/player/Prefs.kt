@@ -94,7 +94,7 @@ object Prefs {
     // -- Saved positions & stats (JSON-encoded maps) --------------------
     /** Map of track id (Long as string) -> position in ms. */
     fun positions(): Map<Long, Long> =
-        jsonMap("positions") { it.optLong(key) }
+        jsonLongMap("positions")
 
     fun savePosition(id: Long, positionMs: Long) {
         val map = positions().toMutableMap()
@@ -110,7 +110,7 @@ object Prefs {
 
     /** Map of track id (Long as string) -> listening ms. */
     fun listening(): Map<Long, Long> =
-        jsonMap("listening") { it.optLong(key) }
+        jsonLongMap("listening")
 
     fun addListening(id: Long, ms: Long) {
         val map = listening().toMutableMap()
@@ -120,7 +120,7 @@ object Prefs {
 
     /** Map of track id (Long as string) -> play count. */
     fun plays(): Map<Long, Int> =
-        jsonMap("plays") { it.optInt(key) }
+        jsonIntMap("plays")
 
     fun incrementPlays(id: Long) {
         val map = plays().toMutableMap()
@@ -189,16 +189,25 @@ object Prefs {
             }
         }.toString()
 
-    private fun <T> jsonMap(
-        key: String,
-        transform: (JSONObject) -> T,
-    ): Map<String, T> {
-        val raw = store.getString(key, null) ?: return emptyMap()
+    private fun jsonLongMap(name: String): Map<Long, Long> {
+        val raw = store.getString(name, null) ?: return emptyMap()
         return runCatching {
-            JSONObject(raw).let { obj ->
-                obj.keys().asSequence()
-                    .associateWith { transform(obj.get(it) as JSONObject) }
-            }
+            val obj = JSONObject(raw)
+            obj.keys().asSequence().mapNotNull { key ->
+                val id = key.toLongOrNull() ?: return@mapNotNull null
+                id to obj.optLong(key)
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun jsonIntMap(name: String): Map<Long, Int> {
+        val raw = store.getString(name, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            obj.keys().asSequence().mapNotNull { key ->
+                val id = key.toLongOrNull() ?: return@mapNotNull null
+                id to obj.optInt(key)
+            }.toMap()
         }.getOrDefault(emptyMap())
     }
 

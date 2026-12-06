@@ -6,6 +6,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -51,7 +52,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Date
 import java.util.Locale
-import java.util.SimpleDateFormat
+import java.text.SimpleDateFormat
 import java.util.UUID
 import java.util.Calendar
 import java.util.concurrent.Executor
@@ -140,7 +141,7 @@ class MainActivity : Activity() {
         }
         favOnly = Prefs.favoritesOnly
 
-        palette = ThemePalettes.for(themeName)
+        palette = ThemePalettes.forName(themeName)
         // Apply the palette's theme style before inflating the content view so
         // the window background, status bar and navigation bar match at first draw.
         val styleRes = ThemePalettes.styleRes(this, themeName)
@@ -268,7 +269,7 @@ class MainActivity : Activity() {
 
     private fun applyTheme(theme: String, persist: Boolean = true) {
         themeName = ThemePalettes.ALL.keys.firstOrNull { it == theme } ?: "watermelon"
-        palette = ThemePalettes.for(themeName)
+        palette = ThemePalettes.forName(themeName)
         if (persist) Prefs.theme = themeName
 
         // Re-apply the theme style so the window background matches the palette.
@@ -335,7 +336,7 @@ class MainActivity : Activity() {
         labels.forEachIndexed { i, label ->
             val btn = Button(this)
             btn.text = label
-            btn.textAllCaps = false
+            btn.setTransformationMethod(null)
             btn.textSize = 12f
             val lp = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -366,7 +367,7 @@ class MainActivity : Activity() {
         btn.backgroundTintList = null
         btn.background = content
         btn.setTextColor(if (filled) palette.onAccent else palette.text)
-        btn.textAllCaps = false
+        btn.setTransformationMethod(null)
         btn.elevation = dp(if (filled) 3 else 1).toFloat()
         btn.minHeight = dp(36)
         btn.setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -438,7 +439,7 @@ class MainActivity : Activity() {
         listOf(
             Triple(getString(R.string.stats_time_listening), formatDuration(totalSeconds), "$totalPlays plays"),
             Triple(getString(R.string.stats_library), "${tracks.size} recordings", "${favs.size} favorites"),
-            Triple(getString(R.string.stats_most_listened), tracks.maxOrNull { listening[it.id] ?: 0L }?.title ?: "—", "${plays.values.sum()} plays"),
+            Triple(getString(R.string.stats_most_listened), tracks.maxByOrNull { listening[it.id] ?: 0L }?.title ?: "—", "${plays.values.sum()} plays"),
         ).forEach { (eyebrow, value, sub) ->
             val card = ItemStatCardBinding.inflate(layoutInflater, statsView.statsCards, false)
             card.statEyebrow.text = eyebrow.uppercase()
@@ -450,9 +451,9 @@ class MainActivity : Activity() {
 
         // Ranked tracks
         val ranked = tracks
-            .map { it to (listening[it.id] ?: 0L) to (plays[it.id] ?: 0) }
-            .filter { it.second.first > 0 }
-            .sortedByDescending { it.second.first }
+            .map { Triple(it, listening[it.id] ?: 0L, plays[it.id] ?: 0) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
             .take(5)
 
         statsView.topRecordingsList.removeAllViews()
@@ -465,7 +466,7 @@ class MainActivity : Activity() {
             row.topTime.text = formatDuration(secs)
             row.topPlays.text = count.toString()
             row.topTrackRoot.setCardBackgroundColor(palette.surface)
-            val maxBar = ranked.maxOfOrNull { it.second.first }?.coerceAtLeast(1L) ?: 1L
+            val maxBar = ranked.maxOfOrNull { it.second }?.coerceAtLeast(1L) ?: 1L
             val pct = ((secs * 100) / maxBar).coerceIn(0, 100)
             // Weighted bar fill: set the fill's layout weight to the percentage.
             row.topBarFill.background = GradientDrawable().apply {
@@ -634,7 +635,7 @@ class MainActivity : Activity() {
         onClick: () -> Unit,
     ): Button = Button(this).apply {
         text = label
-        textAllCaps = false
+        setTransformationMethod(null)
         textSize = 13f
         styleButton(this, filled = chosen, accent = palette.accent)
         setOnClickListener {
@@ -786,7 +787,7 @@ class MainActivity : Activity() {
             }
             val label = Button(this).apply {
                 text = "${snap.name} (${snap.ids.size})"
-                textAllCaps = false
+                setTransformationMethod(null)
                 textSize = 13f
                 styleButton(this, filled = false, accent = palette.accent)
                 setOnClickListener {
@@ -804,7 +805,7 @@ class MainActivity : Activity() {
             row.addView(label)
             val del = Button(this).apply {
                 text = "✕"
-                textAllCaps = false
+                setTransformationMethod(null)
                 setTextColor(palette.muted)
                 setOnClickListener {
                     Prefs.deleteQueueSnapshot(snap.at)
@@ -979,7 +980,7 @@ class MainActivity : Activity() {
         listOf("Explore", "Trending").forEachIndexed { index, label ->
             val btn = UiButton(this).apply {
                 text = label
-                textAllCaps = false
+                setTransformationMethod(null)
                 textSize = 12f
                 styleButton(this, filled = index == onlineChipsSelected, accent = palette.accent)
                 setOnClickListener {
@@ -1724,7 +1725,7 @@ class MainActivity : Activity() {
                 val target = preset.target
                 fun label(value: Int) = "$value/$target"
                 text = label(dhikrCounts[preset.id] ?: 0)
-                textAllCaps = false
+                setTransformationMethod(null)
                 textSize = 13f
                 minWidth = dp(64)
                 styleButton(this, filled = (dhikrCounts[preset.id] ?: 0) >= target, accent = palette.accent)
@@ -1839,7 +1840,7 @@ class MainActivity : Activity() {
 
         // Prayer rows
         page.worshipTimesList.removeAllViews()
-        val schedule = PrayerTimes.compute(place.latitude, place.longitude, cal, params)
+        val schedule = PrayerTimes.compute(place.latitude, place.longitude, Calendar.getInstance(), params)
         val next = PrayerTimes.nextPrayer(place.latitude, place.longitude, now, params)
         val current = PrayerTimes.currentPrayer(schedule, now)
         val labels = PrayerTimes.labels
@@ -2540,24 +2541,11 @@ class MainActivity : Activity() {
             else "$m min"
         }
 
-        private fun parseColor(hex: String): Int = Color.parseColor(hex)
-
-        private fun mixColor(from: Int, to: Int, amount: Float): Int {
-            val t = amount.coerceIn(0f, 1f)
-            return Color.rgb(
-                (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
-                (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
-                (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt(),
-            )
-        }
-
-        private fun withAlpha(color: Int, alpha: Int): Int =
-            (color and 0x00ffffff) or (alpha.coerceIn(0, 255) shl 24)
     }
 }
 
 /** Receiver that fires a hard stop when the AlarmManager sleep timer elapses. */
-class SleepReceiver : android.app.BroadcastReceiver() {
+class SleepReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.getStringExtra("action") == "stop") {
             val serviceIntent = Intent(context, PlayerService::class.java).apply {
@@ -2566,9 +2554,17 @@ class SleepReceiver : android.app.BroadcastReceiver() {
             context.startService(serviceIntent)
             // Also pause via a controller request.
             val token = SessionToken(context, ComponentName(context, PlayerService::class.java))
-            MediaController.Builder(context, token).buildAsync().addListener({
-                it.pause()
-            }, Executor { r -> Handler(Looper.getMainLooper()).post(r) })
+            val future = MediaController.Builder(context, token).buildAsync()
+            future.addListener(
+                {
+                    runCatching {
+                        val controller = future.get()
+                        controller.pause()
+                        controller.release()
+                    }
+                },
+                Executor { r -> Handler(Looper.getMainLooper()).post(r) },
+            )
         }
     }
 }
@@ -2579,7 +2575,7 @@ class TrackAdapter(
     private val onFavToggle: (Track) -> Unit,
 ) : ListAdapter<Track, TrackAdapter.ViewHolder>(DIFF) {
     private var currentId: Long = -1L
-    private var palette: ThemePalette = ThemePalettes.for("watermelon")
+    private var palette: ThemePalette = ThemePalettes.forName("watermelon")
     private var favorites: Set<Long> = emptySet()
     private var bgNormal: android.graphics.drawable.Drawable? = null
     private var bgCurrent: android.graphics.drawable.Drawable? = null
@@ -2680,3 +2676,15 @@ class TrackAdapter(
         }
     }
 }
+/** File-private color helpers shared by MainActivity and TrackAdapter. */
+private fun mixColor(from: Int, to: Int, amount: Float): Int {
+    val t = amount.coerceIn(0f, 1f)
+    return Color.rgb(
+        (Color.red(from) + (Color.red(to) - Color.red(from)) * t).toInt(),
+        (Color.green(from) + (Color.green(to) - Color.green(from)) * t).toInt(),
+        (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * t).toInt(),
+    )
+}
+
+private fun withAlpha(color: Int, alpha: Int): Int =
+    (color and 0x00ffffff) or (alpha.coerceIn(0, 255) shl 24)
