@@ -1,0 +1,256 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ChevronDown,
+  Heart,
+  ListMusic,
+  MoonStar,
+  Pause,
+  Play,
+  Repeat2,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Waves,
+  X,
+} from "lucide-react";
+import { formatTime } from "../lib/format";
+import { isNativeDesktop } from "../services/adapters";
+import { usePlayer } from "../stores/player";
+import { Artwork } from "./Artwork";
+import { AudioVisualizer } from "./AudioVisualizer";
+import { SleepTimer } from "./SleepTimer";
+
+function seek(seconds: number) {
+  if (isNativeDesktop)
+    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
+  else usePlayer.setState({ elapsed: seconds });
+}
+
+const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo"] as const;
+
+/**
+ * Zen Mode — immersive, distraction-free listening.
+ * A full-screen canvas: breathing artwork, ambient light drawn from the
+ * accent colour, live visualizer, and nothing else. All chrome fades away
+ * after a few idle seconds; press Z / Esc or click the veil button to exit.
+ */
+export function ZenMode() {
+  const zenMode = usePlayer((s) => s.zenMode);
+  const toggleZenMode = usePlayer((s) => s.toggleZenMode);
+  const setExpanded = usePlayer((s) => s.setExpanded);
+  const currentId = usePlayer((s) => s.currentId);
+  const playing = usePlayer((s) => s.playing);
+  const elapsed = usePlayer((s) => s.elapsed);
+  const shuffle = usePlayer((s) => s.shuffle);
+  const toggleShuffle = usePlayer((s) => s.toggleShuffle);
+  const repeatMode = usePlayer((s) => s.repeatMode);
+  const cycleRepeat = usePlayer((s) => s.cycleRepeat);
+  const favorites = usePlayer((s) => s.favorites);
+  const toggleFavorite = usePlayer((s) => s.toggleFavorite);
+  const viz = usePlayer((s) => s.viz);
+  const setViz = usePlayer((s) => s.setViz);
+  const visualizerQuality = usePlayer((s) => s.visualizerQuality);
+  const toggle = usePlayer((s) => s.toggle);
+  const next = usePlayer((s) => s.next);
+  const previous = usePlayer((s) => s.previous);
+  const setQueueOpen = usePlayer((s) => s.setQueueOpen);
+  const equalizerEnabled = usePlayer((s) => s.equalizerEnabled);
+  const setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
+  const allTracks = usePlayer((s) => s.tracks);
+  const track = allTracks.find((item) => item.id === currentId) ?? null;
+
+  const [idle, setIdle] = useState(false);
+  const idleTimer = useRef<number | null>(null);
+  const poke = useCallback(() => {
+    setIdle(false);
+    if (idleTimer.current) window.clearTimeout(idleTimer.current);
+    idleTimer.current = window.setTimeout(() => setIdle(true), 2600);
+  }, []);
+
+  useEffect(() => {
+    if (!zenMode) {
+      setIdle(false);
+      if (idleTimer.current) window.clearTimeout(idleTimer.current);
+      return;
+    }
+    poke();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        toggleZenMode();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (idleTimer.current) window.clearTimeout(idleTimer.current);
+    };
+  }, [zenMode, poke, toggleZenMode]);
+
+  const duration = track?.duration ?? 0;
+  const progress = duration > 0 ? Math.min(1, elapsed / duration) : 0;
+  const favorite = track ? favorites.includes(track.id) : false;
+  const cycleViz = () => {
+    const index = VIZ_CYCLE.indexOf(viz as (typeof VIZ_CYCLE)[number]);
+    setViz(VIZ_CYCLE[(index + 1) % VIZ_CYCLE.length]!);
+  };
+  const openQueue = () => {
+    setExpanded(true);
+    setQueueOpen(true);
+    toggleZenMode();
+  };
+
+  return (
+    <AnimatePresence>
+      {zenMode && (
+        <motion.div
+          className={`zen ${idle ? "zen-idle" : ""}`}
+          key="zen"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.45 }}
+          onMouseMove={poke}
+          onTouchStart={poke}
+        >
+          <div className="zen-aura zen-aura-a" />
+          <div className="zen-aura zen-aura-b" />
+          <div className="zen-grain" />
+
+          <button
+            className="zen-exit"
+            onClick={toggleZenMode}
+            aria-label="Exit zen mode"
+            title="Exit zen mode (Z)"
+          >
+            <X size={18} />
+          </button>
+
+          <div className="zen-content">
+            <div className="zen-art-wrap">
+              {track ? (
+                <div className="zen-breathing">
+                  <Artwork track={track} size="large" className="zen-art" />
+                </div>
+              ) : (
+                <div className="zen-breathing">
+                  <MoonStar size={72} strokeWidth={1.1} className="zen-moon" />
+                </div>
+              )}
+              <div className="zen-halo" />
+            </div>
+
+            <div className="zen-meta">
+              <span className="zen-album">{track?.album ?? "IslamicLib"}</span>
+              <h1 className="zen-title">{track?.title ?? "Silence"}</h1>
+              <p className="zen-artist">{track?.reciter ?? "Choose a recording to begin"}</p>
+            </div>
+
+            <div className="zen-viz">
+              <AudioVisualizer
+                playing={playing}
+                mode={viz}
+                native={isNativeDesktop}
+                quality={visualizerQuality}
+              />
+            </div>
+
+            <div className="zen-progress">
+              <input
+                className="zen-seek"
+                type="range"
+                min={0}
+                max={duration || 1}
+                value={Math.min(elapsed, duration)}
+                onChange={(e) => seek(Number(e.target.value))}
+                aria-label="Seek"
+                style={{ "--range-fill": `${progress * 100}%` } as React.CSSProperties}
+              />
+              <div className="zen-times">
+                <span>{formatTime(elapsed)}</span>
+                <span>{formatTime(duration)}</span>
+              </div>
+            </div>
+
+            <div className="zen-controls">
+              <button
+                className={`zen-tool ${shuffle ? "is-on" : ""}`}
+                onClick={toggleShuffle}
+                aria-label="Shuffle"
+                aria-pressed={shuffle}
+              >
+                <Shuffle size={17} />
+              </button>
+              <button className="zen-skip" onClick={previous} aria-label="Previous">
+                <SkipBack size={24} fill="currentColor" />
+              </button>
+              <button
+                className="zen-play"
+                onClick={toggle}
+                aria-label={playing ? "Pause" : "Play"}
+              >
+                {playing ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="zen-play-icon" />}
+              </button>
+              <button className="zen-skip" onClick={next} aria-label="Next">
+                <SkipForward size={24} fill="currentColor" />
+              </button>
+              <button
+                className={`zen-tool ${repeatMode !== "off" ? "is-on" : ""}`}
+                onClick={cycleRepeat}
+                aria-label={`Repeat: ${repeatMode}`}
+                aria-pressed={repeatMode !== "off"}
+              >
+                <Repeat2 size={17} />
+                {repeatMode === "one" && <em className="zen-repeat-one">1</em>}
+              </button>
+            </div>
+
+            <div className="zen-tools">
+              <button
+                className={`zen-tool ${favorite ? "is-love" : ""}`}
+                onClick={() => track && toggleFavorite(track.id)}
+                aria-label="Toggle favorite"
+                aria-pressed={favorite}
+              >
+                <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+              </button>
+              <button
+                className={`zen-tool ${equalizerEnabled ? "is-on" : ""}`}
+                onClick={() => setEqualizerEnabled(!equalizerEnabled)}
+                aria-label="Toggle equalizer"
+                aria-pressed={equalizerEnabled}
+                title="Equalizer"
+              >
+                <SlidersHorizontal size={17} />
+              </button>
+              <button
+                className="zen-tool"
+                onClick={cycleViz}
+                aria-label="Change visualizer"
+                title={`Visualizer: ${viz}`}
+              >
+                <Waves size={17} />
+              </button>
+              <button className="zen-tool" onClick={openQueue} aria-label="Open full player and queue" title="Full player & queue">
+                <ListMusic size={17} />
+              </button>
+              <SleepTimer
+                onExpire={() => {
+                  if (isNativeDesktop)
+                    window.dispatchEvent(new CustomEvent("nasheed-stop"));
+                  usePlayer.setState({ playing: false });
+                }}
+              />
+            </div>
+
+            <div className="zen-hint">
+              <ChevronDown size={13} /> Z or Esc to exit
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

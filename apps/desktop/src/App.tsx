@@ -26,6 +26,7 @@ import {
 import { Stage } from "./components/Stage";
 import { NativeAudio } from "./components/NativeAudio";
 import { ExpandedStage } from "./components/NowPlayingDeck";
+import { ZenMode } from "./components/ZenMode";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
@@ -352,6 +353,7 @@ export function App() {
         </AnimatePresence>
       </Stage>
       <ExpandedStage />
+      <ZenMode />
       <CommandPalette
         open={paletteOpen}
         close={() => setPaletteOpen(false)}

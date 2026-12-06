@@ -126,6 +126,13 @@ export function Stage({
       ) {
         return;
       }
+      if (e.key.toLowerCase() === "z" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const state = usePlayer.getState();
+        if (state.zenMode) return; // ZenMode registers its own exit keys
+        e.preventDefault();
+        state.toggleZenMode();
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         toggle();

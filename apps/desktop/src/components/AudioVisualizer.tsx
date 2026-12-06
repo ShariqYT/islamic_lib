@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
 
+/**
+ * Canvas visualizer for the loopback audio analyser.
+ * Modes: Spectrum, Waveform, Mirror (symmetric bars), Halo (radial ring).
+ */
 export function AudioVisualizer({
   playing,
   mode,
@@ -29,6 +33,11 @@ export function AudioVisualizer({
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    const normalized = mode.toLowerCase();
+    const wantsWave = normalized.includes("wave");
+    const wantsMirror = normalized.includes("mirror");
+    const wantsHalo = normalized.includes("halo");
+
     const resize = () => {
       const box = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -37,48 +46,130 @@ export function AudioVisualizer({
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       draw();
     };
+
+    const accentRgb = () => {
+      const style = getComputedStyle(document.documentElement);
+      const accent =
+        style.getPropertyValue("--accent").trim() || "#b8a6ff";
+      const hex = accent.replace("#", "");
+      if (hex.length === 3) {
+        const r = parseInt(hex[0]! + hex[0]!, 16);
+        const g = parseInt(hex[1]! + hex[1]!, 16);
+        const b = parseInt(hex[2]! + hex[2]!, 16);
+        return { r, g, b };
+      }
+      const num = Number.parseInt(hex.slice(0, 6), 16);
+      return Number.isFinite(num)
+        ? { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 }
+        : { r: 184, g: 166, b: 255 };
+    };
+
     const draw = () => {
       const box = canvas.getBoundingClientRect();
       const width = box.width;
       const height = box.height;
       context.clearRect(0, 0, width, height);
-      const style = getComputedStyle(document.documentElement);
-      const accent = style.getPropertyValue("--accent").trim() || "#b8a6ff";
-      context.strokeStyle = accent;
-      context.fillStyle = accent;
+      const accent = accentRgb();
+      context.fillStyle = `rgb(${accent.r}, ${accent.g}, ${accent.b})`;
+      context.strokeStyle = `rgb(${accent.r}, ${accent.g}, ${accent.b})`;
       context.globalAlpha = native ? (playing ? 0.78 : 0.2) : 0.4;
+
       if (analyser && playing && native) {
-        const length = mode.toLowerCase().includes("wave")
-          ? analyser.fftSize
-          : analyser.frequencyBinCount;
+        const length = wantsWave ? analyser.fftSize : analyser.frequencyBinCount;
         const data = new Uint8Array(length);
-        if (mode.toLowerCase().includes("wave"))
-          analyser.getByteTimeDomainData(data);
+        if (wantsWave) analyser.getByteTimeDomainData(data);
         else analyser.getByteFrequencyData(data);
-        if (mode.toLowerCase().includes("wave")) {
+
+        if (wantsWave) {
+          const denominator = data.length - 1;
+          const gradient = context.createLinearGradient(0, 0, width, 0);
+          gradient.addColorStop(0, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.05)`);
+          gradient.addColorStop(0.18, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
+          gradient.addColorStop(0.82, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
+          gradient.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.05)`);
+          context.strokeStyle = gradient;
           context.beginPath();
           data.forEach((value, index) => {
-            const x = (index / (data.length - 1)) * width;
+            const x = (index / denominator) * width;
             const y = (value / 255) * height;
             if (index === 0) context.moveTo(x, y);
             else context.lineTo(x, y);
           });
-          context.lineWidth = 1.5;
+          context.lineWidth = 1.75;
           context.stroke();
-        } else {
+          // soft glow pass
+          context.globalAlpha = 0.22;
+          context.lineWidth = 6;
+          context.stroke();
+          return;
+        }
+
+        if (wantsMirror) {
           const barLimit =
-            quality === "efficient" ? 24 : quality === "balanced" ? 40 : 52;
-          const count = Math.min(barLimit, data.length);
+            quality === "efficient" ? 28 : quality === "balanced" ? 44 : 56;
+          const count = Math.min(barLimit, Math.floor(data.length / 2));
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
+          const mid = height / 2;
           for (let i = 0; i < count; i++) {
-            const sample = data[Math.floor((i * data.length) / count)] ?? 0;
-            const h = Math.max(2, (sample / 255) * height * 0.9);
-            context.globalAlpha = 0.25 + (sample / 255) * 0.65;
+            const sample = data[Math.floor((i * data.length) / count / 1.6)] ?? 0;
+            const h = Math.max(2, (sample / 255) * mid * 0.92);
+            context.globalAlpha = 0.3 + (sample / 255) * 0.6;
             context.beginPath();
-            context.roundRect(i * (bar + gap), height - h, bar, h, 2);
+            context.roundRect(i * (bar + gap), mid - h, bar, h * 2, 2);
             context.fill();
           }
+          return;
+        }
+
+        if (wantsHalo) {
+          const cx = width / 2;
+          const cy = height / 2;
+          const radius = Math.min(width, height) * 0.31;
+          const barCount =
+            quality === "efficient" ? 48 : quality === "balanced" ? 72 : 96;
+          const step = (Math.PI * 2) / barCount;
+          const bass = data.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+          context.beginPath();
+          context.arc(cx, cy, radius * (0.92 + (bass / 255) * 0.14), 0, Math.PI * 2);
+          context.globalAlpha = 0.16;
+          context.lineWidth = 1.2;
+          context.stroke();
+          for (let i = 0; i < barCount; i++) {
+            const bin = Math.floor(Math.pow(i / barCount, 1.55) * data.length);
+            const sample = data[Math.min(bin, data.length - 1)] ?? 0;
+            const len = Math.max(2, (sample / 255) * radius * 0.85);
+            const angle = i * step - Math.PI / 2;
+            const inner = radius;
+            const outer = radius + len;
+            context.globalAlpha = 0.28 + (sample / 255) * 0.62;
+            context.beginPath();
+            context.lineWidth = Math.max(2, (Math.PI * radius) / barCount / 2.1);
+            context.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+            context.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+            context.stroke();
+          }
+          // core disc
+          context.globalAlpha = 0.2;
+          context.beginPath();
+          context.arc(cx, cy, radius * 0.66, 0, Math.PI * 2);
+          context.fill();
+          return;
+        }
+
+        // Spectrum (default)
+        const barLimit =
+          quality === "efficient" ? 24 : quality === "balanced" ? 40 : 52;
+        const count = Math.min(barLimit, data.length);
+        const gap = 3;
+        const bar = Math.max(2, (width - gap * (count - 1)) / count);
+        for (let i = 0; i < count; i++) {
+          const sample = data[Math.floor((i * data.length) / count)] ?? 0;
+          const h = Math.max(2, (sample / 255) * height * 0.9);
+          context.globalAlpha = 0.25 + (sample / 255) * 0.65;
+          context.beginPath();
+          context.roundRect(i * (bar + gap), height - h, bar, h, 2);
+          context.fill();
         }
       } else {
         context.globalAlpha = 0.25;
@@ -90,6 +181,7 @@ export function AudioVisualizer({
       }
       context.globalAlpha = 1;
     };
+
     const start = () => {
       analyser = currentAudioAnalyser();
       cancelAnimationFrame(frame);

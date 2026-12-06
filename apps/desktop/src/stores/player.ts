@@ -46,6 +46,7 @@ type Store = {
   appearanceMode: AppearanceMode;
   equalizer: number[];
   equalizerPreset: string;
+  equalizerEnabled: boolean;
   visualizerQuality: VisualizerQuality;
   zenMode: boolean;
   sidebarCollapsed: boolean;
@@ -146,6 +147,7 @@ type Store = {
   setAppearanceMode: (mode: AppearanceMode) => void;
   setEqualizer: (bands: number[]) => void;
   setEqualizerPreset: (name: string, bands: number[]) => void;
+  setEqualizerEnabled: (enabled: boolean) => void;
   setVisualizerQuality: (quality: VisualizerQuality) => void;
   toggleZenMode: () => void;
   setExpanded: (open: boolean) => void;
@@ -199,6 +201,7 @@ export const usePlayer = create<Store>()(
       appearanceMode: "system",
       equalizer: [0, 0, 0, 0, 0],
       equalizerPreset: "Flat",
+      equalizerEnabled: true,
       visualizerQuality: "balanced",
       zenMode: false,
       sidebarCollapsed: false,
@@ -393,6 +396,7 @@ export const usePlayer = create<Store>()(
         set({ equalizer, equalizerPreset: "Custom" }),
       setEqualizerPreset: (equalizerPreset, equalizer) =>
         set({ equalizerPreset, equalizer }),
+      setEqualizerEnabled: (equalizerEnabled) => set({ equalizerEnabled }),
       setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
       toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
       setExpanded: (expanded) => set({ expanded }),
@@ -664,6 +668,7 @@ export const usePlayer = create<Store>()(
         appearanceMode: state.appearanceMode,
         equalizer: state.equalizer,
         equalizerPreset: state.equalizerPreset,
+        equalizerEnabled: state.equalizerEnabled,
         visualizerQuality: state.visualizerQuality,
         zenMode: state.zenMode,
         sidebarCollapsed: state.sidebarCollapsed,

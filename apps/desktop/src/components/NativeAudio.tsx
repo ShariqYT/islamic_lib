@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { isNativeDesktop, nativeMediaUrl } from "../services/adapters";
 import {
   closeAudioAnalysis,
@@ -46,6 +46,11 @@ export function NativeAudio() {
   const volume = usePlayer((s) => s.volume);
   const speed = usePlayer((s) => s.speed);
   const equalizer = usePlayer((s) => s.equalizer);
+  const equalizerEnabled = usePlayer((s) => s.equalizerEnabled);
+  const effectiveEqualizer = useMemo(
+    () => (equalizerEnabled ? equalizer : [0, 0, 0, 0, 0]),
+    [equalizer, equalizerEnabled],
+  );
   const queue = usePlayer((s) => s.queue);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeatMode = usePlayer((s) => s.repeatMode);
@@ -143,7 +148,7 @@ export function NativeAudio() {
   useEffect(() => {
     if (audioRef.current) audioRef.current.playbackRate = speed;
   }, [speed]);
-  useEffect(() => setAudioEqualizer(equalizer), [equalizer]);
+  useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
 
   // Listening-history session for signed-in online playback.
   useEffect(() => {
@@ -217,14 +222,14 @@ export function NativeAudio() {
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
       if (isNativeDesktop && !remote) {
-        void connectAudioAnalysis(audio, equalizer).then((activeAnalyser) => {
+        void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
       } else start();
     }
-  }, [playing, currentId, equalizer]);
+  }, [playing, currentId, effectiveEqualizer]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -273,7 +278,10 @@ export function NativeAudio() {
               );
             });
           if (!remote) {
-            void connectAudioAnalysis(audio, usePlayer.getState().equalizer).then(start);
+            void connectAudioAnalysis(
+              audio,
+              usePlayer.getState().equalizerEnabled ? usePlayer.getState().equalizer : [0, 0, 0, 0, 0],
+            ).then(start);
           } else {
             start();
           }

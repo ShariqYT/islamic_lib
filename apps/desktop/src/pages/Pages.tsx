@@ -34,6 +34,7 @@ import { BackgroundBeams } from "../components/ui/background-beams";
 import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
+import { EqPanel } from "../components/EqPanel";
 import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
 import { isNativeDesktop } from "../services/adapters";
@@ -822,18 +823,6 @@ const surfaceMaterials: { id: SurfaceMaterial; name: string; detail: string }[] 
   { id: "frost", name: "Frost", detail: "Diffused, cool panels" },
   { id: "clay", name: "Clay", detail: "Soft raised surfaces" },
 ];
-const equalizerPresets = [
-  { name: "Flat", detail: "No tonal adjustment", bands: [0, 0, 0, 0, 0] },
-  { name: "Nasheed", detail: "Presence for lead vocals with restrained lows", bands: [-2, -1, 2, 2, -1] },
-  { name: "Duff", detail: "Gentle frame-drum weight without harsh highs", bands: [2, 1, 0, -1, -2] },
-  { name: "Vocal", detail: "Forward midrange for spoken or sung voices", bands: [-2, 0, 3, 3, 1] },
-  { name: "Warm", detail: "Fuller low end and softened top end", bands: [3, 2, 0, -1, -2] },
-  { name: "Bass", detail: "More low-frequency impact", bands: [5, 3, 0, -1, -1] },
-  { name: "Presence", detail: "Extra definition in upper mids", bands: [-1, -1, 1, 3, 2] },
-  { name: "Soft", detail: "Smooth, relaxed treble", bands: [1, 1, -1, -1, -2] },
-];
-const equalizerBands = ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"];
-
 
 function AccountSettingsRow() {
   const signedInEmail = usePlayer((s) => s.signedInEmail);
@@ -897,10 +886,6 @@ function SettingsPage() {
     setSurfaceMaterial = usePlayer((s) => s.setSurfaceMaterial),
     appearanceMode = usePlayer((s) => s.appearanceMode),
     setAppearanceMode = usePlayer((s) => s.setAppearanceMode),
-    equalizer = usePlayer((s) => s.equalizer),
-    equalizerPreset = usePlayer((s) => s.equalizerPreset),
-    setEqualizer = usePlayer((s) => s.setEqualizer),
-    setEqualizerPreset = usePlayer((s) => s.setEqualizerPreset),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     setVisualizerQuality = usePlayer((s) => s.setVisualizerQuality),
     speed = usePlayer((s) => s.speed),
@@ -982,29 +967,8 @@ function SettingsPage() {
             <h2>Playback &amp; sound</h2>
             <p>Personalize local playback, sound shaping, and the live visualizer.</p>
           </div>
-          <div className="eq-panel">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <div><b style={{ fontSize: 13 }}>Five-band equalizer</b><small style={{ display: "block", fontSize: 11, color: "var(--text-3)" }}>Tailor the tone of your local recordings</small></div>
-              <span className="eyebrow">{equalizerPreset.toUpperCase()}</span>
-            </div>
-            <div className="eq-presets">
-              {equalizerPresets.map((p) => (
-                <button key={p.name} className={`eq-preset ${equalizerPreset === p.name ? "selected" : ""}`} title={p.detail} onClick={() => setEqualizerPreset(p.name, p.bands)}>
-                  {p.name}
-                </button>
-              ))}
-            </div>
-            <div className="eq-bands">
-              {equalizerBands.map((band, index) => (
-                <label className="eq-band" key={band}>
-                  <b>{band}</b>
-                  <input type="range" min={-6} max={6} step={1} value={equalizer[index] ?? 0} aria-label={`${band} equalizer gain`} onChange={(e) => { const next = [...equalizer]; next[index] = Number(e.target.value); setEqualizer(next); }} />
-                  <small>{equalizer[index] ?? 0} dB</small>
-                </label>
-              ))}
-            </div>
-          </div>
-          <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Waveform"]} onChange={setViz} />
+          <EqPanel idSuffix="settings" />
+          <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo"]} onChange={setViz} />
           <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
           <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
           <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
