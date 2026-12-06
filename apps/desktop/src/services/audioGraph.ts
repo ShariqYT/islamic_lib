@@ -106,13 +106,77 @@ export async function connectStreamAnalysis(
   }
 }
 
+// --- Remote probe path --------------------------------------------------
+// Signed catalog URLs are cross-origin and may not carry CORS headers, so
+// the playback element can't be captured (the tap would go silent). The
+// element keeps its no-CORS playback path; a hidden CORS-clean probe
+// element streams the same URL into an EQ-free analyser. When the signed
+// URL is CORS-permissive the visualizer goes live; when it isn't, the probe
+// fails silently and nothing changes for playback.
+let probeContext: AudioContext | null = null;
+let probeAnalyser: AnalyserNode | null = null;
+let probeElement: HTMLAudioElement | null = null;
+let probeUrl: string | null = null;
+
+/** Attach (or reuse) the hidden CORS probe for a signed remote URL. */
+export async function connectRemoteProbe(
+  url: string,
+): Promise<AnalyserNode | null> {
+  const AudioContextCtor = window.AudioContext;
+  if (!AudioContextCtor || !url) return null;
+  try {
+    if (probeElement && probeUrl === url && probeAnalyser) {
+      if (probeContext && probeContext.state === "suspended") await probeContext.resume();
+      await probeElement.play().catch(() => undefined);
+      return probeAnalyser;
+    }
+    if (probeElement) {
+      probeElement.pause();
+      probeElement.removeAttribute("src");
+    }
+    if (probeContext && probeContext.state !== "closed") {
+      await probeContext.close().catch(() => undefined);
+    }
+    const element = new Audio();
+    element.crossOrigin = "anonymous";
+    element.preload = "auto";
+    element.src = url;
+    const active = new AudioContextCtor();
+    const created = active.createAnalyser();
+    created.fftSize = FFT_SIZE;
+    created.smoothingTimeConstant = SMOOTHING;
+    const source = active.createMediaElementSource(element);
+    source.connect(created); // dead-end graph: nobody hears the probe
+    probeContext = active;
+    probeAnalyser = created;
+    probeElement = element;
+    probeUrl = url;
+    if (active.state === "suspended") await active.resume();
+    await element.play().catch(() => undefined);
+    return probeAnalyser;
+  } catch {
+    return null;
+  }
+}
+
+/** Stop the probe element (network + decode) but keep the graph alive. */
+export function pauseRemoteProbe() {
+  probeElement?.pause();
+}
+
 export function currentAudioAnalyser(): AnalyserNode | null {
-  return analyser ?? tapAnalyser;
+  return analyser ?? tapAnalyser ?? probeAnalyser;
 }
 
 export async function closeAudioAnalysis() {
   const old = context;
   const oldTap = tapContext;
+  const oldProbe = probeContext;
+  probeElement?.pause();
+  probeElement = null;
+  probeAnalyser = null;
+  probeContext = null;
+  probeUrl = null;
   context = null;
   analyser = null;
   connectedAudio = null;
@@ -122,4 +186,5 @@ export async function closeAudioAnalysis() {
   tapAudio = null;
   if (old && old.state !== "closed") await old.close().catch(() => undefined);
   if (oldTap && oldTap.state !== "closed") await oldTap.close().catch(() => undefined);
+  if (oldProbe && oldProbe.state !== "closed") await oldProbe.close().catch(() => undefined);
 }

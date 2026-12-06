@@ -4,6 +4,8 @@ import {
   closeAudioAnalysis,
   connectAudioAnalysis,
   connectStreamAnalysis,
+  connectRemoteProbe,
+  pauseRemoteProbe,
   setAudioEqualizer,
 } from "../services/audioGraph";
 import {
@@ -236,6 +238,7 @@ export function NativeAudio() {
     if (!audio) return;
     if (!playing) {
       audio.pause();
+      pauseRemoteProbe();
       return;
     }
     if (audio.dataset.trackId === currentId && audio.src) {
@@ -254,9 +257,15 @@ export function NativeAudio() {
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
+      } else if (track?.source === "online") {
+        // Signed remote streams: reuse the CORS probe (falls back to the tap).
+        void connectRemoteProbe(audio.src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
+          if (activeAnalyser)
+            window.dispatchEvent(new Event("nasheed-analyser-ready"));
+          start();
+        });
       } else {
-        // Browser preview / signed remote streams: tap the element's
-        // output (no CORS needed) so beats are still visualized.
+        // Browser preview / generic remote media: tap the element's output.
         void connectStreamAnalysis(audio).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
@@ -272,6 +281,7 @@ export function NativeAudio() {
     if (!audio) return;
     if (!track || (!track.path && !(isNativeDesktop && track.source === "online" && track.slug))) {
       audio.pause();
+      pauseRemoteProbe();
       audio.removeAttribute("src");
       audio.dataset.trackId = "";
       return;
@@ -319,7 +329,7 @@ export function NativeAudio() {
               usePlayer.getState().equalizerEnabled ? usePlayer.getState().equalizer : [0, 0, 0, 0, 0],
             ).then(start);
           } else {
-            void connectStreamAnalysis(audio).then((activeAnalyser) => {
+            void connectRemoteProbe(src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
               if (activeAnalyser)
                 window.dispatchEvent(new Event("nasheed-analyser-ready"));
               start();
