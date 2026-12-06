@@ -301,24 +301,18 @@ object ApiClient {
 
     fun isFavorite(trackId: String): Boolean {
         return runCatching {
-            val (status, text) = rawRequest("GET", "/api/library/favorites?limit=50&page=1")
+            val (status, text) = rawRequest("GET", "/api/library/favorites?trackId=${URLEncoder.encode(trackId, "UTF-8")}")
             if (status !in 200..299) return false
-            val obj = JSONObject(text)
-            val items = obj.optJSONArray("items") ?: return false
-            (0 until items.length()).any { i ->
-                items.optJSONObject(i)?.optJSONObject("track")?.optString("id") == trackId
-            }
+            JSONObject(text).optBoolean("favorited", false)
         }.getOrDefault(false)
     }
 
     fun setFavorite(trackId: String, favorite: Boolean) {
-        val method = if (favorite) "POST" else "DELETE"
-        val path = if (favorite) "/api/library/favorites" else "/api/library/favorites?trackId=$trackId"
-        if (favorite) {
-            apiJsonObject("POST", path, JSONObject().put("trackId", trackId))
-        } else {
-            rawRequest("DELETE", path)
-        }
+        apiJsonObject(
+            if (favorite) "POST" else "DELETE",
+            "/api/library/favorites",
+            JSONObject().put("trackId", trackId),
+        )
     }
 
     fun startHistorySession(trackId: String, sessionId: String) {
@@ -330,14 +324,14 @@ object ApiClient {
     /** Unread notification count, or -1 if unavailable (signed out / offline). */
     fun unreadNotificationCount(): Int {
         return runCatching {
-            val (status, text) = rawRequest("GET", "/api/library/notifications?limit=1")
+            val (status, text) = rawRequest("GET", "/api/notifications?limit=1")
             if (status !in 200..299) return -1
             JSONObject(text).optInt("unread", 0)
         }.getOrDefault(-1)
     }
 
     fun listNotifications(limit: Int = 20): List<ServerNotification> {
-        val (status, text) = rawRequest("GET", "/api/library/notifications?limit=$limit")
+        val (status, text) = rawRequest("GET", "/api/notifications?limit=$limit")
         if (status !in 200..299) throw ApiException(status, errorMessage(text, "Could not load notifications."))
         val obj = JSONObject(text)
         val items = obj.optJSONArray("items") ?: return emptyList()
@@ -355,7 +349,7 @@ object ApiClient {
     }
 
     fun markAllNotificationsRead() {
-        rawRequest("PATCH", "/api/library/notifications", body = JSONObject().put("all", true).toString(), contentType = "application/json")
+        rawRequest("PATCH", "/api/notifications", body = JSONObject().put("all", true).toString(), contentType = "application/json")
     }
 
     // ---------------------------------------------------------- Downloads
