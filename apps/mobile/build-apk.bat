@@ -7,7 +7,7 @@ echo ============================================================
 echo  IslamicLib Player - Build Android APK (native Kotlin app)
 echo  Needs: Android Studio (free) + Android SDK "Android 15 (API 35)"
 echo  https://developer.android.com/studio
-echo  Java: 17-23 (Gradle 8.11.1 + Kotlin do NOT support JDK 25)
+echo  Java: 17-23 ONLY (Gradle 8.11.1 + Kotlin cannot run on JDK 24+)
 echo ============================================================
 echo.
 
@@ -70,13 +70,37 @@ if not defined FOUND_JDK if exist "%ProgramFiles%\Android\Android Studio" (
   )
 )
 
+rem Report-only: list any newer JDKs (24+) that exist but cannot run this
+rem build, so the rejection reason is visible instead of a silent miss.
+if not defined FOUND_JDK for %%D in ("%ProgramFiles%\Eclipse Adoptium" "%ProgramFiles%\Microsoft" "%ProgramFiles%\Java" "%ProgramFiles%\Zulu" "%LOCALAPPDATA%\Programs\Eclipse Adoptium") do (
+  if exist "%%~D" for /d %%V in ("%%~D\jdk-24*" "%%~D\jdk-25*" "%%~D\jdk-26*" "%%~D\jdk-27*" "%%~D\jdk-28*" "%%~D\jdk-29*") do (
+    if exist "%%~V\bin\java.exe" call :checkjdk "%%~V"
+  )
+)
+
 if not defined FOUND_JDK (
-  echo ERROR: no compatible JDK ^(17-23^) found.
-  echo Your Android Studio bundles OpenJDK 25, which Kotlin cannot parse.
-  echo Install Eclipse Temurin JDK 17, e.g. with:
+  echo.
+  echo ERROR: no JDK 17-23 found on this PC. See ^"skip:^" lines above for
+  echo the JDKs that were found but rejected.
+  echo.
+  echo Why: the build runs on Gradle 8.11.1 + Kotlin 2.0.21, which do NOT
+  echo support JDK 24 or newer. Your Android Studio bundles JBR 25 (or
+  echo newer) and any ^"latest Java^" you install ^(JDK 25/27^) is rejected
+  echo for the same reason - that is expected, not a detection bug.
+  echo.
+  echo NOTE: Android SDK platforms ^(API 34/35/36, i.e. Android 14/15/16^)
+  echo and Android 17 are NOT a JDK - installing more of them does not
+  echo provide one. You need a separate JDK installation.
+  echo.
+  echo FIX - install Temurin JDK 21 ^(LTS, recommended^) with:
+  echo   winget install EclipseAdoptium.Temurin.21.JDK
+  echo or JDK 17 instead:
   echo   winget install EclipseAdoptium.Temurin.17.JDK
-  echo or download from https://adoptium.net/temurin/releases/?version=17
-  echo Then re-run this script, or set ISLAMICLIB_JDK to the JDK home.
+  echo or download from https://adoptium.net/temurin/releases/?version=21
+  echo.
+  echo Then just re-run this script - it finds the new JDK automatically.
+  echo To point at a specific install instead, set ISLAMICLIB_JDK first:
+  echo   set ISLAMICLIB_JDK=C:\Program Files\Eclipse Adoptium\jdk-21.0.x-hotspot
   pause
   exit /b 1
 )
@@ -122,4 +146,5 @@ set "JV="
 for /f "tokens=3 delims= " %%v in ('""%~1\bin\java.exe" -version 2>&1 ^| findstr /i "version""') do set "JV=%%v"
 set "JV=%JV:"=%"
 echo %JV% | findstr /R /B /C:"17." /C:"18." /C:"19." /C:"20." /C:"21." /C:"22." /C:"23." >nul
+if errorlevel 1 if not "%JV%"=="" echo   skip: v%JV% at "%~1" ^(too new/old for this build^)
 exit /b %errorlevel%
