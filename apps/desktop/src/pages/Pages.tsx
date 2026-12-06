@@ -1087,7 +1087,7 @@ function SettingsPage() {
             <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo", "Nebula"]} onChange={setViz} />
             <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
             <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
-            <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
+            <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
             <div className="setting-row" style={{ borderBottom: 0 }}>
               <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
               <Switch

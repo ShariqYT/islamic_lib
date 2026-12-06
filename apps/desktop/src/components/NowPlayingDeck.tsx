@@ -177,27 +177,6 @@ export function ExpandedStage() {
                   <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
                 </div>
 
-                <div className="seek-bar expanded-seek">
-                  <input
-                    ref={expandedSeekRef}
-                    aria-label="Playback position"
-                    type="range"
-                    min={0}
-                    max={track.duration || 1}
-                    defaultValue={Math.min(elapsed, track.duration || 0)}
-                    onChange={(e) => {
-                      const seconds = Number(e.target.value);
-                      scrubTo(seconds);
-                      seek(seconds);
-                    }}
-                    style={{ "--range-fill": "0%" } as CSSProperties}
-                  />
-                  <div className="seek-times">
-                    <span>{formatTime(elapsed)}</span>
-                    <span>{formatTime(track.duration)}</span>
-                  </div>
-                </div>
-
                 <div className="transport expanded-transport">
                   <HintTooltip label="Shuffle" side="top">
                     <button className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`} onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}>
@@ -249,10 +228,16 @@ export function ExpandedStage() {
                       value={String(speed)}
                       onValueChange={(v) => setSpeed(Number(v))}
                       options={[
+                        { value: "0.25", label: "0.25×" },
+                        { value: "0.5", label: "0.5×" },
+                        { value: "0.75", label: "0.75×" },
                         { value: "0.8", label: "0.8×" },
-                        { value: "1", label: "1.0×" },
+                        { value: "1", label: "1×" },
                         { value: "1.1", label: "1.1×" },
-                        { value: "1.2", label: "1.2×" },
+                        { value: "1.25", label: "1.25×" },
+                        { value: "1.5", label: "1.5×" },
+                        { value: "1.75", label: "1.75×" },
+                        { value: "2", label: "2×" },
                       ]}
                     />
                   </span>
@@ -271,6 +256,30 @@ export function ExpandedStage() {
                 </div>
 
                 <ExpandedTabs />
+              </div>
+            </div>
+
+            {/* Full-width transport timeline — spans the whole stage like YouTube */}
+            <div className="expanded-footer">
+              <div className="seek-bar expanded-seek">
+                <input
+                  ref={expandedSeekRef}
+                  aria-label="Playback position"
+                  type="range"
+                  min={0}
+                  max={track.duration || 1}
+                  defaultValue={Math.min(elapsed, track.duration || 0)}
+                  onChange={(e) => {
+                    const seconds = Number(e.target.value);
+                    scrubTo(seconds);
+                    seek(seconds);
+                  }}
+                  style={{ "--range-fill": "0%" } as CSSProperties}
+                />
+                <div className="seek-times">
+                  <span>{formatTime(elapsed)}</span>
+                  <span>{formatTime(track.duration)}</span>
+                </div>
               </div>
             </div>
           </motion.div>

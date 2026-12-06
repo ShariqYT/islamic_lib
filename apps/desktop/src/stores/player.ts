@@ -366,7 +366,8 @@ export const usePlayer = create<Store>()(
           else get().next();
           return;
         }
-        const nextElapsed = state.elapsed + 1;
+        // advance by playback rate so the preview respects 0.25x–2x speeds
+        const nextElapsed = state.elapsed + (state.speed || 1);
         set((s) => ({
           elapsed: nextElapsed,
           // simulate a buffered window ~25s ahead of the playhead (preview only)

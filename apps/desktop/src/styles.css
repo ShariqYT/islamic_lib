@@ -3731,3 +3731,25 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 @media (prefers-reduced-motion: reduce) {
   .page, .toast, .sleep-timer-popover, .app-select-content { animation: none !important; }
 }
+
+/* ============================================================
+   LUMEN v8 — FULL-WIDTH NOW-PLAYING TIMELINE
+   Timeline spans the entire stage (YouTube-wide), not the column
+   ============================================================ */
+.expanded-footer {
+  position: relative; z-index: 2;
+  padding: 0 clamp(26px, 4.5vw, 82px) 20px;
+}
+.expanded-footer .expanded-seek {
+  margin: 0 !important;
+  width: 100%;
+}
+/* keep the detail column self-contained while the timeline breathes below it */
+.expanded-body { padding-bottom: 4px !important; align-items: center !important; }
+.expanded-detail { align-items: flex-start; }
+@media (max-width: 1100px) {
+  .expanded-footer { padding: 0 clamp(18px, 3vw, 44px) 16px; }
+}
+@media (max-width: 900px) {
+  .expanded-footer { padding: 0 16px 14px; }
+}
