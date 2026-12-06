@@ -124,7 +124,6 @@ class PlayerService : MediaSessionService() {
                         waveform: ByteArray,
                         samplingRate: Int,
                     ) {
-                        if (waveform == null) return
                         val n = minOf(waveform.size, AudioLevels.waveform.size)
                         for (i in 0 until n) {
                             AudioLevels.waveform[i] =
