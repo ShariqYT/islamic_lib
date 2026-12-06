@@ -82,4 +82,11 @@
         <item name="android:navigationBarColor">@color/theme_mint_surface</item>
     </style>
 
+
+    <!-- Compact label used by the floating capsule bottom navigation. -->
+    <style name="NavCapsuleLabel" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">10sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
 </resources>

@@ -10,17 +10,25 @@
     android:orientation="horizontal"
     android:padding="10dp">
 
-    <TextView
-        android:id="@+id/rowIndicator"
-        android:layout_width="36dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#9aa3c7"
-        android:textSize="14sp" />
+    <FrameLayout
+        android:id="@+id/rowArtworkWrap"
+        android:layout_width="48dp"
+        android:layout_height="48dp">
+
+        <TextView
+            android:id="@+id/rowArtwork"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="#F5F2F4" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -31,16 +39,18 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#eef1ff"
-            android:textSize="16sp" />
+            android:textSize="15.5sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/rowArtist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="#9aa3c7"
-            android:textSize="13sp" />
+            android:textSize="12.5sp" />
     </LinearLayout>
 
     <TextView
@@ -49,11 +59,11 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="10dp"
         android:textColor="#9aa3c7"
-        android:textSize="13sp" />
+        android:textSize="12.5sp" />
 
     <TextView
         android:id="@+id/rowStar"
-        android:layout_width="40dp"
+        android:layout_width="38dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="☆"

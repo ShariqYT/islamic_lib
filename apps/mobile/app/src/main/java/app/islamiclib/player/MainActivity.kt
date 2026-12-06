@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
@@ -171,7 +172,7 @@ class MainActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             topBar = bars.top
-            binding.bottomNav.setPadding(0, 0, 0, bars.bottom)
+            binding.bottomChrome.setPadding(0, 0, 0, bars.bottom)
             applyInsets()
             WindowInsetsCompat.CONSUMED
         }
@@ -216,6 +217,7 @@ class MainActivity : ComponentActivity() {
 
     private fun wireControls() {
         binding.refreshBtn.setOnClickListener { loadLibrary() }
+        binding.emptyLibraryRescan.setOnClickListener { loadLibrary() }
         wireComposePlayer()
         binding.statsBtn.setOnClickListener { openStats() }
 
@@ -287,6 +289,16 @@ class MainActivity : ComponentActivity() {
 
         nowPlayingState.vizMode = vizMode
         syncComposePalette(nowPlayingState)
+        binding.logoMark.backgroundTintList = ColorStateList.valueOf(palette.accent)
+        binding.emptyLibraryGlow.backgroundTintList = ColorStateList.valueOf(palette.accent)
+        // Bottom nav: accent-selected, muted-inactive — follows the live palette
+        val navChecked = android.R.attr.state_checked
+        val navTint = ColorStateList(
+            arrayOf(intArrayOf(navChecked), intArrayOf()),
+            intArrayOf(palette.accent, palette.muted),
+        )
+        binding.bottomNav.itemIconTintList = navTint
+        binding.bottomNav.itemTextColor = navTint
 
         // Text colors
         binding.brandText.setTextColor(palette.text)
@@ -2119,8 +2131,7 @@ class MainActivity : ComponentActivity() {
                 applyFilter(binding.searchInput.text.toString())
                 renderContinueListening()
                 if (loaded.isEmpty()) {
-                    binding.summaryText.text =
-                        "No music files found on this device yet. Download or copy nasheeds here, then tap Rescan."
+                    binding.summaryText.text = "Your offline library is empty"
                 }
                 updateNowPlaying()
             }
@@ -2144,6 +2155,7 @@ class MainActivity : ComponentActivity() {
             2 -> filtered.sortedBy { it.durationMs }
             else -> filtered
         }
+        binding.emptyLibrary.visibility = if (tracks.isEmpty()) View.VISIBLE else View.GONE
         adapter.submitList(filtered)
         if (tracks.isNotEmpty()) {
             binding.summaryText.text = if (favOnly) {
@@ -2508,7 +2520,7 @@ class SleepReceiver : BroadcastReceiver() {
     }
 }
 
-/** Track list rows: indicator, title/artist, duration, favorite. */
+/** Track list rows: hue-seeded artwork, title/artist, duration, favorite. */
 class TrackAdapter(
     private val onClick: (Track) -> Unit,
     private val onFavToggle: (Track) -> Unit,
@@ -2569,7 +2581,7 @@ class TrackAdapter(
     }
 
     inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        private val indicator: TextView = view.findViewById(R.id.rowIndicator)
+        private val artwork: TextView = view.findViewById(R.id.rowArtwork)
         private val title: TextView = view.findViewById(R.id.rowTitle)
         private val artist: TextView = view.findViewById(R.id.rowArtist)
         private val duration: TextView = view.findViewById(R.id.rowDuration)
@@ -2587,6 +2599,21 @@ class TrackAdapter(
         ) {
             itemView.background = background
             itemView.elevation = if (isCurrent) 3f else 1f
+            val density = itemView.context.resources.displayMetrics.density
+            val hue = abs((track.title + track.artist).hashCode() % 360).toFloat()
+            val hueBase = Color.HSVToColor(floatArrayOf(hue, 0.26f, 0.42f))
+            artwork.background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    mixColor(hueBase, Color.WHITE, 0.12f),
+                    mixColor(hueBase, palette.base, 0.06f),
+                ),
+            ).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 13f * density
+                setStroke((1f * density).toInt(), withAlpha(Color.WHITE, 64))
+            }
+            artwork.text = track.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"
             title.text = track.title
             title.setTextColor(if (isCurrent) palette.accent else palette.text)
             title.setTypeface(Typeface.DEFAULT, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
@@ -2596,9 +2623,7 @@ class TrackAdapter(
             artist.setTextColor(palette.muted)
             duration.text = MainActivity.formatTime(track.durationMs)
             duration.setTextColor(palette.muted)
-            indicator.text = if (isCurrent) "Now" else (position + 1).toString()
-            indicator.setTextColor(if (isCurrent) palette.accent else palette.muted)
-            star.text = if (isFav) "Saved" else "Save"
+            star.text = if (isFav) "★" else "☆"
             star.setTextColor(if (isFav) palette.accent else palette.muted)
             star.setOnClickListener { onFavToggle(track) }
             itemView.setOnClickListener { onClick(track) }
