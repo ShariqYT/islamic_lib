@@ -1,6 +1,6 @@
 [package]
 name = "islamiclib-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "IslamicLib — nasheed media player for Windows (online streaming, offline playback)"
 authors = ["IslamicLib contributors"]
 edition = "2021"
