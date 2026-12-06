@@ -9,8 +9,8 @@ echo  Needs: Android Studio, free, plus Android SDK "Android 15, API 35"
 echo  https://developer.android.com/studio
 echo  Java: 17-23 ONLY, Gradle 8.11.1 + Kotlin cannot run on JDK 24+
 echo ============================================================
-echo   Tip: "build-apk.bat clean" wipes stale build outputs + stops
-echo   all Gradle daemons first - use it after any strange failure.
+echo   Tip: "build-apk.bat clean" wipes stale outputs + stops daemons first.
+echo         "build-apk.bat nodeamon" runs in-process to expose JVM crashes.
 echo ============================================================
 echo.
 
@@ -121,7 +121,12 @@ if not exist "%ANDROID_HOME%\platforms\android-35" (
 )
 
 echo.
-if /i "%~1"=="clean" (
+set "RUNCLEAN=0"
+set "GRADLE_FLAGS=--stacktrace"
+echo %* | findstr /i /c:"clean" >nul && set "RUNCLEAN=1"
+echo %* | findstr /i /c:"nodeamon" >nul && set "GRADLE_FLAGS=--stacktrace --no-daemon"
+
+if "%RUNCLEAN%"=="1" (
   echo.
   echo Cleaning stale build outputs and stopping all Gradle daemons...
   call gradlew.bat --stop >nul 2>&1
@@ -130,10 +135,14 @@ if /i "%~1"=="clean" (
   echo Clean done - full rebuild from scratch.
 )
 
+if "%GRADLE_FLAGS%"=="--stacktrace --no-daemon" (
+  echo Running with --no-daemon so a JVM crash prints its real error inline.
+)
+
 echo.
 echo Building the APK, first build downloads Gradle + Media3...
 call "%JAVA_HOME%\bin\java.exe" -version 2>&1 | findstr /i version
-call gradlew.bat assembleDebug --stacktrace
+call gradlew.bat assembleDebug %GRADLE_FLAGS%
 if errorlevel 1 (
   echo.
   echo ERROR: Gradle build failed - see the stacktrace above.
