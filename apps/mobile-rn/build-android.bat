@@ -32,13 +32,13 @@ echo sdk.dir=%ANDROID_HOME:\=/%>android\local.properties
 rem Gradle's native file watcher dies with std::bad_alloc on big trees
 rem (node_modules) — disable VFS watching; bump the daemon heap.
 rem Later lines win in gradle.properties, so these override the template.
-(echo.)>>android\gradle.properties
-(echo # Local build overrides (build-android.bat))>>android\gradle.properties
-(echo org.gradle.vfs.watch=false)>>android\gradle.properties
-(echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m)>>android\gradle.properties
-rem MuMu Player 12 is x86_64 — build only that ABI to skip 3x native compile.
+echo.>>android\gradle.properties
+echo Local build overrides from build-android.bat>>android\gradle.properties
+echo org.gradle.vfs.watch=false>>android\gradle.properties
+echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
+rem MuMu Player 12 is x86_64 - build only that ABI to skip 3x native compile.
 rem For a physical phone, change to: reactNativeArchitectures=arm64-v8a
-(echo reactNativeArchitectures=x86_64)>>android\gradle.properties
+echo reactNativeArchitectures=x86_64>>android\gradle.properties
 echo     patched android\gradle.properties (vfs.watch=false, 4 GB heap, x86_64 only)
 cd android
 call gradlew.bat assembleDebug || exit /b 1
