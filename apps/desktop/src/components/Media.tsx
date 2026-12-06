@@ -1,4 +1,4 @@
-import { Check, Download, Heart, Loader2, Play, Plus, X } from "lucide-react";
+import { Check, Download, Heart, Loader2, Minus, Play, Plus, X } from "lucide-react";
 import { downloadTrackToDevice } from "../services/downloads";
 import { notify } from "../services/api";
 import { formatTime } from "../data/tracks";
@@ -7,6 +7,50 @@ import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
 import { HintTooltip } from "./ui/tooltip";
+
+/** Modifier-click selection routing shared by cards and rows.
+ *  Ctrl/Cmd+click toggles a track; Shift+click extends a range from the
+ *  anchor across the given visible order. Returns true when handled so the
+ *  caller can stop the default (play / open) behaviour. */
+function selectionModifiedClick(
+  e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; preventDefault: () => void; stopPropagation: () => void },
+  orderedIds: string[],
+  trackId: string,
+  actions: { toggleSelect: (id: string) => void; selectRangeTo: (ids: string[], id: string) => void },
+) {
+  if (e.shiftKey) {
+    e.preventDefault();
+    e.stopPropagation();
+    actions.selectRangeTo(orderedIds, trackId);
+    return true;
+  }
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    e.stopPropagation();
+    actions.toggleSelect(trackId);
+    return true;
+  }
+  return false;
+}
+
+/** Round check chip used to toggle multi-selection on cards and rows. */
+function SelectCheck({ selected, onToggle, label }: { selected: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      className={`select-check ${selected ? "is-on" : ""}`}
+      role="checkbox"
+      aria-checked={selected}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+    >
+      <Check size={12} strokeWidth={3.5} />
+    </button>
+  );
+}
 
 export function SourceBadge({ track }: { track: Track }) {
   if (track.source === "download") return <span className="source-badge source-downloaded">Downloaded</span>;
@@ -39,13 +83,28 @@ export function DownloadButton({ track, small = false }: { track: Track; small?:
   );
 }
 
-export function TrackCard({ track }: { track: Track }) {
+export function TrackCard({ track, order }: { track: Track; order?: string[] }) {
   const play = usePlayer((s) => s.play);
   const fav = usePlayer((s) => s.favorites.includes(track.id));
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
+  const isSelected = usePlayer((s) => s.selection.includes(track.id));
+  const toggleSelect = usePlayer((s) => s.toggleSelect);
+  const selectRangeTo = usePlayer((s) => s.selectRangeTo);
+  const ids = order && order.length ? order : [track.id];
   return (
-    <TrackContextMenu track={track}>
-      <article className="card-tile group" style={{ cursor: "default" }}>
+    <TrackContextMenu track={track} selectAllIds={order}>
+      <article
+        className={`card-tile group ${isSelected ? "is-selected" : ""}`}
+        style={{ cursor: "default" }}
+        onClickCapture={(e) => {
+          selectionModifiedClick(e, ids, track.id, { toggleSelect, selectRangeTo });
+        }}
+      >
+        <SelectCheck
+          selected={isSelected}
+          onToggle={() => toggleSelect(track.id)}
+          label={isSelected ? `Deselect ${track.title}` : `Select ${track.title}`}
+        />
         <button
           className="card-art"
           onClick={(e) => { e.stopPropagation(); play(track.id); }}
@@ -92,10 +151,34 @@ export function TrackList({
 }) {
   const currentId = usePlayer((s) => s.currentId);
   const play = usePlayer((s) => s.play);
+  const selection = usePlayer((s) => s.selection);
+  const toggleSelect = usePlayer((s) => s.toggleSelect);
+  const selectRangeTo = usePlayer((s) => s.selectRangeTo);
+  const selectAllIds = usePlayer((s) => s.selectAllIds);
+  const clearSelection = usePlayer((s) => s.clearSelection);
+  const ids = items.map((t) => t.id);
+  const selectedCount = items.reduce((n, t) => (selection.includes(t.id) ? n + 1 : n), 0);
+  const allSelected = ids.length > 0 && selectedCount === ids.length;
+  const someSelected = selectedCount > 0 && !allSelected;
   return (
     <div className="list">
       <div className="list-head">
-        <span>#</span>
+        <button
+          type="button"
+          className="select-all-toggle"
+          aria-label={allSelected ? "Clear selection" : `Select all ${ids.length} tracks`}
+          aria-pressed={allSelected}
+          title={allSelected ? "Clear selection" : `Select all ${ids.length} tracks`}
+          onClick={() => (allSelected ? clearSelection() : selectAllIds(ids))}
+        >
+          {allSelected ? (
+            <Check size={13} strokeWidth={3.5} />
+          ) : someSelected ? (
+            <Minus size={13} strokeWidth={3.5} />
+          ) : (
+            <span className="select-all-hash">#</span>
+          )}
+        </button>
         <span>Title</span>
         <span>Album</span>
         <span>Year</span>
@@ -114,27 +197,39 @@ export function TrackList({
           }
           play(track.id);
         };
+        const rowSelected = selection.includes(track.id);
         return (
-        <TrackContextMenu key={track.id} track={track}>
+        <TrackContextMenu key={track.id} track={track} selectAllIds={ids}>
           <div
-            className={`list-row ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""}`}
+            className={`list-row ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""} ${rowSelected ? "is-selected" : ""}`}
             role="button"
             tabIndex={0}
             title={hint}
+            onClickCapture={(e) => {
+              selectionModifiedClick(e, ids, track.id, { toggleSelect, selectRangeTo });
+            }}
             onClick={attemptPlay}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 attemptPlay();
               }
+              if (e.key === "Escape") clearSelection();
             }}
           >
             <span className="row-index">
-              <button className="row-play" aria-label={missing ? hint : `Play ${track.title}`} onClick={(e) => { e.stopPropagation(); attemptPlay(); }}>
-                {currentId === track.id ? (
+              <button
+                className={`row-check ${rowSelected ? "is-on" : ""}`}
+                aria-pressed={rowSelected}
+                aria-label={rowSelected ? `Deselect ${track.title}` : `Select ${track.title}`}
+                onClick={(e) => { e.stopPropagation(); toggleSelect(track.id); }}
+              >
+                {rowSelected ? (
+                  <Check size={13} strokeWidth={3.5} />
+                ) : currentId === track.id ? (
                   <span className="playing-bars"><i /><i /><i /></span>
                 ) : (
-                  String(index + 1).padStart(2, "0")
+                  <span className="row-number">{String(index + 1).padStart(2, "0")}</span>
                 )}
               </button>
             </span>

@@ -355,7 +355,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         <div className="card-grid">
           {available.slice(0, 4).map((t) => (
             <Card3D key={t.id} className="h-full">
-              <TrackCard track={t} />
+              <TrackCard track={t} order={available.slice(0, 4).map((x) => x.id)} />
             </Card3D>
           ))}
         </div>
@@ -456,7 +456,7 @@ function LibraryPage() {
       ) : (
         <div className="card-grid">
           {items.map((t) => (
-            <TrackCard key={t.id} track={t} />
+            <TrackCard key={t.id} track={t} order={items.map((x) => x.id)} />
           ))}
         </div>
       )}
@@ -474,6 +474,15 @@ function AlbumsPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const storeTracks = usePlayer((s) => s.tracks),
     tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  // Deep-link: "Go to album" from the track context menu lands here.
+  useEffect(() => {
+    const intent = usePlayer.getState().pageIntent;
+    if (intent?.kind === "album" && intent.value) {
+      setSelected(intent.value);
+    }
+    if (intent) usePlayer.getState().setPageIntent(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const albums = [...new Set(tracks.map((t) => t.album))];
   if (selected) {
     const items = tracks.filter((t) => t.album === selected);
@@ -554,6 +563,15 @@ function RecitersPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const storeTracks = usePlayer((s) => s.tracks),
     tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  // Deep-link: "Go to reciter" from the track context menu lands here.
+  useEffect(() => {
+    const intent = usePlayer.getState().pageIntent;
+    if (intent?.kind === "reciter" && intent.value) {
+      setSelected(intent.value);
+    }
+    if (intent) usePlayer.getState().setPageIntent(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const names = [...new Set(tracks.map((t) => t.reciter))];
   if (selected) {
     const items = tracks.filter((t) => t.reciter === selected);

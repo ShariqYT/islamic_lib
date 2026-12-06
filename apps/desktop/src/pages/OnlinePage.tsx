@@ -304,7 +304,7 @@ export function OnlinePage() {
               <div className="card-grid">
                 {items.map((track) => (
                   <button key={track.id} className="card-open" onClick={() => setDetailSlug(track.slug!)} title={`Open ${track.title}`}>
-                    <TrackCard track={track} />
+                    <TrackCard track={track} order={items.map((x) => x.id)} />
                   </button>
                 ))}
               </div>
@@ -365,7 +365,7 @@ function TrendingSection({ onOpen }: { onOpen: (slug: string) => void }) {
       <div className="card-grid">
         {tracks.map((track) => (
           <button key={track.id} className="card-open" onClick={() => onOpen(track.slug!)} title={`Open ${track.title}`}>
-            <TrackCard track={track} />
+            <TrackCard track={track} order={tracks.map((x) => x.id)} />
           </button>
         ))}
       </div>
@@ -777,7 +777,7 @@ function TrackDetailView({
           <div className="card-grid">
             {related.map((t) => (
               <button key={t.id} className="card-open" onClick={() => onOpenTrack(t.slug!)} title={`Open ${t.title}`}>
-                <TrackCard track={t} />
+                <TrackCard track={t} order={related.map((x) => x.id)} />
               </button>
             ))}
           </div>

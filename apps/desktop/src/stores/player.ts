@@ -67,6 +67,11 @@ type Store = {
   expanded: boolean;
   queueOpen: boolean;
   lyricsOpen: boolean;
+  /** Multi-track selection (session only — never persisted). */
+  selection: string[];
+  selectionAnchor: string | null;
+  /** Pending deep-link consumed by the albums/reciters pages on mount. */
+  pageIntent: { kind: "album" | "reciter"; value: string } | null;
   query: string;
   volume: number;
   speed: number;
@@ -183,6 +188,15 @@ type Store = {
   cycleRepeat: () => void;
   setViz: (viz: string) => void;
   enqueue: (id: string) => void;
+  /** Insert after the current track in the queue (like "Add next"). */
+  playNext: (id: string) => void;
+  /** Bulk favourite/unfavourite for the multi-selection. */
+  setFavoriteMany: (ids: string[], favorite: boolean) => void;
+  toggleSelect: (id: string) => void;
+  selectRangeTo: (orderedIds: string[], id: string) => void;
+  selectAllIds: (ids: string[]) => void;
+  clearSelection: () => void;
+  setPageIntent: (intent: { kind: "album" | "reciter"; value: string } | null) => void;
   removeQueued: (id: string) => void;
   clearQueue: () => void;
   createPlaylist: (name: string) => void;
@@ -317,6 +331,9 @@ export const usePlayer = create<Store>()(
       query: "",
       volume: 72,
       speed: 1,
+      selection: [],
+      selectionAnchor: null,
+      pageIntent: null,
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
@@ -352,7 +369,7 @@ export const usePlayer = create<Store>()(
       dhikrPresetId: "subhanallah",
       dhikrTarget: 33,
       localReminders: [],
-      setPage: (page) => set({ page, query: "" }),
+      setPage: (page) => set({ page, query: "", selection: [], selectionAnchor: null }),
       setTracks: (next) => {
         // Local scans replace local/demo tracks but keep online and
         // downloaded recordings the listener has pulled into the library.
@@ -590,6 +607,42 @@ export const usePlayer = create<Store>()(
           queue: state.queue.includes(id) ? state.queue : [...state.queue, id],
         }));
       },
+      playNext: (id) =>
+        set((state) => {
+          if (!state.tracks.some((item) => item.id === id)) return state;
+          const q = state.queue.filter((item) => item !== id);
+          const cur = q.indexOf(state.currentId);
+          const insertAt = cur < 0 ? 0 : cur + 1;
+          q.splice(insertAt, 0, id);
+          return { queue: q };
+        }),
+      setFavoriteMany: (ids, favorite) =>
+        set((state) => ({
+          favorites: favorite
+            ? [...new Set([...state.favorites, ...ids])]
+            : state.favorites.filter((id) => !ids.includes(id)),
+        })),
+      toggleSelect: (id) =>
+        set((state) => ({
+          selection: state.selection.includes(id)
+            ? state.selection.filter((item) => item !== id)
+            : [...state.selection, id],
+          selectionAnchor: id,
+        })),
+      selectRangeTo: (orderedIds, id) =>
+        set((state) => {
+          const anchor =
+            state.selectionAnchor && orderedIds.includes(state.selectionAnchor)
+              ? state.selectionAnchor
+              : orderedIds[0];
+          const a = orderedIds.indexOf(anchor);
+          const b = orderedIds.indexOf(id);
+          const [from, to] = a <= b ? [a, b] : [b, a];
+          return { selection: orderedIds.slice(from, to + 1) };
+        }),
+      selectAllIds: (ids) => set({ selection: [...new Set(ids)] }),
+      clearSelection: () => set({ selection: [], selectionAnchor: null }),
+      setPageIntent: (pageIntent) => set({ pageIntent }),
       removeQueued: (id) =>
         set((state) => ({ queue: state.queue.filter((item) => item !== id) })),
       clearQueue: () => set({ queue: [] }),
