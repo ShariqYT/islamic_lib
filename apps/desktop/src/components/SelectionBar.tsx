@@ -29,14 +29,30 @@ export function SelectionBar() {
   const addToPlaylist = usePlayer((s) => s.addToPlaylist);
   const [playlistOpen, setPlaylistOpen] = useState(false);
 
+  // Prune ids that no longer resolve to a track (library re-scan removed
+  // their folder) so the count and the batch actions never lie.
+  useEffect(() => {
+    const state = usePlayer.getState();
+    const valid = state.selection.filter((id) =>
+      state.tracks.some((track) => track.id === id),
+    );
+    if (valid.length !== state.selection.length) {
+      if (valid.length) state.selectAllIds(valid);
+      else state.clearSelection();
+    }
+  }, [tracks, selection]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        const state = usePlayer.getState();
-        if (state.selection.length) {
-          event.preventDefault();
-          state.clearSelection();
-        }
+      if (event.key !== "Escape") return;
+      // Let open menus / dialogs handle Escape themselves.
+      if (document.querySelector('.track-context-menu, [role="dialog"], [role="menu"]')) {
+        return;
+      }
+      const state = usePlayer.getState();
+      if (state.selection.length) {
+        event.preventDefault();
+        state.clearSelection();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -48,11 +64,11 @@ export function SelectionBar() {
     [tracks, selection],
   );
 
-  if (selection.length === 0) return null;
-
   const orderedIds = tracks
     .filter((track) => selection.includes(track.id))
     .map((track) => track.id);
+
+  if (orderedIds.length === 0) return null;
 
   const allFavorites = orderedIds.length > 0 && orderedIds.every((id) => favorites.includes(id));
   const downloadable = selectedTracks.filter(
@@ -106,7 +122,7 @@ export function SelectionBar() {
   };
 
   return (
-    <div className="selection-bar-wrap" role="toolbar" aria-label={`${selection.length} tracks selected`}>
+    <div className="selection-bar-wrap" role="toolbar" aria-label={`${orderedIds.length} tracks selected`}>
       {playlistOpen && (
         <>
           <button
@@ -136,7 +152,7 @@ export function SelectionBar() {
       <div className="selection-bar">
         <span className="selection-bar-count">
           <ListChecks size={15} aria-hidden />
-          <b>{selection.length}</b> selected
+          <b>{orderedIds.length}</b> selected
         </span>
         <span className="selection-bar-divider" aria-hidden />
         <button className="selection-bar-btn" onClick={playSelection} title="Play selection">

@@ -1626,6 +1626,13 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 13px;
   background: var(--bg-elev);
   box-shadow: var(--shadow);
+  /* The menu portal is fixed-position and otherwise paints under the
+     mini player / full-screen stages (both positioned with z-index).
+     Menus are transient chrome: they must sit above all app layers. */
+  z-index: 100;
+  max-height: min(560px, calc(100vh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .track-context-heading {
   padding: 7px 10px 6px;

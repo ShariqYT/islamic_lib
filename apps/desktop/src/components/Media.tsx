@@ -42,6 +42,10 @@ function SelectCheck({ selected, onToggle, label }: { selected: boolean; onToggl
       role="checkbox"
       aria-checked={selected}
       aria-label={label}
+      onKeyDownCapture={(e) => {
+        // keep the app-wide Space = play/pause shortcut from firing while focused here
+        if (e.key === " " || e.key === "Enter") e.stopPropagation();
+      }}
       onClick={(e) => {
         e.stopPropagation();
         onToggle();
@@ -169,6 +173,9 @@ export function TrackList({
           aria-label={allSelected ? "Clear selection" : `Select all ${ids.length} tracks`}
           aria-pressed={allSelected}
           title={allSelected ? "Clear selection" : `Select all ${ids.length} tracks`}
+          onKeyDownCapture={(e) => {
+            if (e.key === " " || e.key === "Enter") e.stopPropagation();
+          }}
           onClick={() => (allSelected ? clearSelection() : selectAllIds(ids))}
         >
           {allSelected ? (
@@ -222,6 +229,9 @@ export function TrackList({
                 className={`row-check ${rowSelected ? "is-on" : ""}`}
                 aria-pressed={rowSelected}
                 aria-label={rowSelected ? `Deselect ${track.title}` : `Select ${track.title}`}
+                onKeyDownCapture={(e) => {
+                  if (e.key === " " || e.key === "Enter") e.stopPropagation();
+                }}
                 onClick={(e) => { e.stopPropagation(); toggleSelect(track.id); }}
               >
                 {rowSelected ? (

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
   ChevronRight,
@@ -52,8 +52,16 @@ export function TrackContextMenu({
   const favorites = usePlayer((state) => state.favorites);
   const downloads = usePlayer((state) => state.downloads);
 
-  const selectionSet = new Set(selection);
-  const batchMode = selectionSet.has(track.id) && selection.length > 1;
+  // Resolve against tracks that still exist (a re-scan may have removed some),
+  // so batch labels and counts stay truthful.
+  const existingTrackIds = usePlayer((state) => state.tracks);
+  const resolvedSelection = useMemo(
+    () => selection.filter((id) => existingTrackIds.some((item) => item.id === id)),
+    [selection, existingTrackIds],
+  );
+
+  const selectionSet = new Set(resolvedSelection);
+  const batchMode = selectionSet.has(track.id) && resolvedSelection.length > 1;
 
   const openChange = (open: boolean) => {
     // Right-clicking a track outside the current selection drops it, matching
@@ -124,8 +132,8 @@ export function TrackContextMenu({
       ).length
     : 0;
 
-  const selectionAllFavorite = batchMode && selection.length > 0
-    ? selection.every((id) => favorites.includes(id))
+  const selectionAllFavorite = batchMode && resolvedSelection.length > 0
+    ? resolvedSelection.every((id) => favorites.includes(id))
     : false;
 
   const copySelectionTitles = () => {
@@ -172,7 +180,7 @@ export function TrackContextMenu({
 
   const addSelectionToPlaylist = (playlistId: string) => {
     for (const id of orderedSelection()) addToPlaylist(playlistId, id);
-    notify(`Added ${usePlayer.getState().selection.length} to the playlist`);
+    notify(`Added ${resolvedSelection.length} to the playlist`);
   };
 
   return (
@@ -185,7 +193,7 @@ export function TrackContextMenu({
         >
           {batchMode ? (
             <>
-              <div className="track-context-heading">{selection.length} SELECTED</div>
+              <div className="track-context-heading">{resolvedSelection.length} SELECTED</div>
               <ContextMenu.Item className="track-context-item" onSelect={playSelection}>
                 <Play size={14} /> Play selection
               </ContextMenu.Item>
@@ -367,9 +375,9 @@ export function TrackContextMenu({
                   <ListChecks size={15} /> Select all ({selectAllIds.length})
                 </ContextMenu.Item>
               )}
-              {selection.length > 0 && (
+              {resolvedSelection.length > 0 && (
                 <ContextMenu.Item className="track-context-item" onSelect={clearSelection}>
-                  <ListX size={15} /> Clear selection ({selection.length})
+                  <ListX size={15} /> Clear selection ({resolvedSelection.length})
                 </ContextMenu.Item>
               )}
             </>
