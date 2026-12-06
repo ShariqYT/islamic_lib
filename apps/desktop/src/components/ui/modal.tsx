@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /**
@@ -30,10 +31,21 @@ export function Modal({
       }
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    // Lock body scroll so nothing behind the modal moves.
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [onClose]);
 
-  return (
+  // Portals are load-bearing here: a fixed-positioned backdrop renders
+  // inside any ancestor that has transform/filter/backdrop-filter — inside
+  // .window-chrome (backdrop-filter) the modal would be clipped to the
+  // header bar, off-center, and unable to swallow clicks. Portaling to
+  // <body> makes the overlay truly viewport-anchored.
+  return createPortal(
     <div className="app-modal-backdrop" onPointerDown={onClose}>
       <div
         className="app-modal"
@@ -57,6 +69,7 @@ export function Modal({
         </div>
         <div className="app-modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
