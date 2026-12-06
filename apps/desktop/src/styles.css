@@ -3388,9 +3388,7 @@ body {
 .settings-topbar {
   position: sticky; top: 0; z-index: 40;
   margin: 0 0 20px; padding: 12px 2px;
-  background: color-mix(in srgb, var(--bg) 74%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(1.15);
-  backdrop-filter: blur(22px) saturate(1.15);
+  background: var(--bg);
   border-bottom: 1px solid var(--hairline);
 }
 .settings-topbar-inner {
@@ -3398,9 +3396,7 @@ body {
   padding: 5px; border-radius: 15px; width: max-content; max-width: 100%;
   overflow-x: auto; scrollbar-width: none;
   border: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  backdrop-filter: blur(18px) saturate(1.2);
+  background: var(--surface);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
 }
 .settings-topbar-inner::-webkit-scrollbar { display: none; }
@@ -3751,7 +3747,6 @@ body {
 [data-material="glass"] .online-track-row,
 [data-material="glass"] .card-tile,
 [data-material="glass"] .empty-state,
-[data-material="glass"] .settings-topbar-inner,
 [data-material="glass"] .profile-identity,
 [data-material="glass"] .lyrics-panel,
 [data-material="glass"] .palette,
@@ -3764,7 +3759,6 @@ body {
 [data-material="acrylic"] .online-track-row,
 [data-material="acrylic"] .card-tile,
 [data-material="acrylic"] .empty-state,
-[data-material="acrylic"] .settings-topbar-inner,
 [data-material="acrylic"] .profile-identity,
 [data-material="acrylic"] .lyrics-panel,
 [data-material="acrylic"] .palette {
@@ -3787,7 +3781,6 @@ body {
 [data-material="frost"] .online-track-row,
 [data-material="frost"] .card-tile,
 [data-material="frost"] .empty-state,
-[data-material="frost"] .settings-topbar-inner,
 [data-material="frost"] .profile-identity,
 [data-material="frost"] .lyrics-panel,
 [data-material="frost"] .palette {
@@ -4453,7 +4446,6 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 [data-material="prismatic"] .online-track-row,
 [data-material="prismatic"] .card-tile,
 [data-material="prismatic"] .empty-state,
-[data-material="prismatic"] .settings-topbar-inner,
 [data-material="prismatic"] .profile-identity,
 [data-material="prismatic"] .lyrics-panel,
 [data-material="prismatic"] .palette,
@@ -4541,7 +4533,6 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 [data-material="prismatic"] .online-track-row,
 [data-material="prismatic"] .card-tile,
 [data-material="prismatic"] .empty-state,
-[data-material="prismatic"] .settings-topbar-inner,
 [data-material="prismatic"] .profile-identity,
 [data-material="prismatic"] .lyrics-panel,
 [data-material="prismatic"] .palette {
@@ -4869,3 +4860,10 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
    settings nav — and repeated per-row dividers stay; ornamental
    rules directly above labels are gone)
    ============================================================ */
+
+/* Settings top bar never blurs: sticky chrome stays solid (user request) */
+.settings-topbar,
+.settings-topbar-inner {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
