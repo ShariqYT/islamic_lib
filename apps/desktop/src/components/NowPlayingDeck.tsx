@@ -55,6 +55,7 @@ export function ExpandedStage() {
     elapsed = usePlayer((s) => s.elapsed),
     viz = usePlayer((s) => s.viz),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
+    visualizerFps = usePlayer((s) => s.visualizerFps),
     setViz = usePlayer((s) => s.setViz),
     favorites = usePlayer((s) => s.favorites),
     toggleFavorite = usePlayer((s) => s.toggleFavorite),
@@ -120,7 +121,7 @@ export function ExpandedStage() {
           >
             <div className="expanded-ambient" aria-hidden />
             <div className="expanded-viz-bg" aria-hidden>
-              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
+              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
             </div>
             <Particles className="expanded-particles" density={56} />
             <div className="expanded-grain" aria-hidden />

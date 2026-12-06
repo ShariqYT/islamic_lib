@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
+import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
+import type { VisualizerFps } from "../types";
 
 /**
  * Canvas visualizer for the loopback audio analyser.
@@ -22,14 +24,17 @@ export function AudioVisualizer({
   mode,
   native,
   quality,
+  fps,
 }: {
   playing: boolean;
   mode: string;
   native: boolean;
   quality: "efficient" | "balanced" | "high";
+  /** "auto" matches the monitor's refresh rate; a number caps at that fps. */
+  fps: VisualizerFps;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const paramsRef = useRef({ playing, mode, native, quality });
+  const paramsRef = useRef({ playing, mode, native, quality, fps });
   const envelopeRef = useRef({ mode });
   const handleRef = useRef<{
     canvas: HTMLCanvasElement;
@@ -45,7 +50,7 @@ export function AudioVisualizer({
       handleRef.current.snapshot();
     }
     envelopeRef.current.mode = mode;
-    paramsRef.current = { playing, mode, native, quality };
+    paramsRef.current = { playing, mode, native, quality, fps };
     handleRef.current?.wake();
   });
 
@@ -92,6 +97,7 @@ export function AudioVisualizer({
     };
 
     let analyser = currentAudioAnalyser();
+    if (paramsRef.current.fps === "auto") detectRefreshRate();
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -499,12 +505,22 @@ export function AudioVisualizer({
       context.globalAlpha = 1;
     };
 
-    const intervalFor = (q: typeof paramsRef.current.quality) =>
-      q === "efficient" ? 1000 / 15 : q === "balanced" ? 1000 / 30 : 1000 / 60;
+    // Effective fps: explicit cap, or the detected monitor rate when "auto".
+    const fpsCap = (): number => {
+      const cap = paramsRef.current.fps;
+      if (cap === "auto") {
+        const detectedRate = getRefreshRate();
+        if (detectedRate !== null) return detectedRate;
+        detectRefreshRate();
+        return 60; // until the measurement resolves
+      }
+      return cap;
+    };
+    const intervalFor = () => 1000 / fpsCap();
 
     const frameStep = (timestamp: number) => {
       frame = 0;
-      if (timestamp - lastFrame >= intervalFor(paramsRef.current.quality)) {
+      if (timestamp - lastFrame >= intervalFor()) {
         drawFrame();
         lastFrame = timestamp;
       }

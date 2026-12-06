@@ -35,7 +35,8 @@ import type {
   Track,
 } from "../types";
 import { themes, surfaceMaterials } from "../lib/themes";
-import { VISUALIZER_MODES } from "../lib/visualizer";
+import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
+import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
 import { Card3D } from "../components/ui/3d-card";
@@ -950,6 +951,8 @@ function SettingsPage() {
     setAppearanceMode = usePlayer((s) => s.setAppearanceMode),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     setVisualizerQuality = usePlayer((s) => s.setVisualizerQuality),
+    visualizerFps = usePlayer((s) => s.visualizerFps),
+    setVisualizerFps = usePlayer((s) => s.setVisualizerFps),
     speed = usePlayer((s) => s.speed),
     setSpeed = usePlayer((s) => s.setSpeed),
     viz = usePlayer((s) => s.viz),
@@ -1010,6 +1013,7 @@ function SettingsPage() {
     setAccent("#ff7182");
     setSurfaceMaterial("acrylic");
     setVisualizerQuality("balanced");
+    setVisualizerFps("auto");
     setViz("Spectrum");
     setSpeed(1);
     setVolume(72);
@@ -1150,6 +1154,18 @@ function SettingsPage() {
             <EqPanel idSuffix="settings" />
             <SettingSelect title="Visualizer style" value={viz} options={[...VISUALIZER_MODES]} onChange={setViz} />
             <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
+            <div className="setting-row">
+              <div className="label"><b>Refresh rate</b><small><DetectedFpsHint /></small></div>
+              <Select
+                ariaLabel="Refresh rate"
+                value={String(visualizerFps)}
+                onValueChange={(v) => setVisualizerFps(v === "auto" ? "auto" : (Number(v) as typeof visualizerFps))}
+                options={[
+                  { value: "auto", label: "Auto — monitor Hz" },
+                  ...VISUALIZER_FPS.map((rate) => ({ value: String(rate), label: `${rate} fps` })),
+                ]}
+              />
+            </div>
             <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
             <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
             <div className="setting-row" style={{ borderBottom: 0 }}>
@@ -1216,6 +1232,28 @@ function SettingsPage() {
           </div>
         </div>
       </div>
+    </>
+  );
+}
+
+function DetectedFpsHint() {
+  const [rate, setRate] = useState<number | null>(() => getRefreshRate());
+  useEffect(() => {
+    detectRefreshRate();
+    const id = window.setInterval(() => {
+      const current = getRefreshRate();
+      if (current !== null) {
+        setRate(current);
+        window.clearInterval(id);
+      }
+    }, 400);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <>
+      {rate
+        ? `Auto follows your monitor (${rate} Hz detected). Pick a fixed rate to cap it.`
+        : "Auto follows your monitor. Pick a fixed rate to cap it."}
     </>
   );
 }

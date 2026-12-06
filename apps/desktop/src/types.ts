@@ -74,6 +74,7 @@ export type ThemeId =
 export type SurfaceMaterial = "soft" | "glass" | "acrylic" | "frost" | "clay" | "paper" | "prismatic" | "slate" | "walnut";
 export type AppearanceMode = "system" | "light" | "dark";
 export type VisualizerQuality = "efficient" | "balanced" | "high";
+export type VisualizerFps = "auto" | 15 | 30 | 60 | 75 | 90 | 120 | 144 | 200 | 240 | 360;
 export type SleepTimer =
   | { kind: "off" }
   | { kind: "minutes"; value: number }

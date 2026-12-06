@@ -14,6 +14,7 @@ import type {
   Track,
   UiLanguage,
   VisualizerQuality,
+  VisualizerFps,
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { themeAccent } from "../lib/themes";
@@ -55,6 +56,7 @@ type Store = {
   equalizerPreset: string;
   equalizerEnabled: boolean;
   visualizerQuality: VisualizerQuality;
+  visualizerFps: VisualizerFps;
   zenMode: boolean;
   sidebarCollapsed: boolean;
   expanded: boolean;
@@ -163,6 +165,7 @@ type Store = {
   setEqualizerPreset: (name: string, bands: number[]) => void;
   setEqualizerEnabled: (enabled: boolean) => void;
   setVisualizerQuality: (quality: VisualizerQuality) => void;
+  setVisualizerFps: (fps: VisualizerFps) => void;
   toggleZenMode: () => void;
   setExpanded: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
@@ -283,6 +286,7 @@ export const usePlayer = create<Store>()(
       equalizerPreset: "Flat",
       equalizerEnabled: true,
       visualizerQuality: "balanced",
+      visualizerFps: "auto",
       zenMode: false,
       sidebarCollapsed: false,
       expanded: false,
@@ -518,6 +522,7 @@ export const usePlayer = create<Store>()(
         set({ equalizerPreset, equalizer }),
       setEqualizerEnabled: (equalizerEnabled) => set({ equalizerEnabled }),
       setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
+      setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
       toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
       setExpanded: (expanded) => set({ expanded }),
       setQueueOpen: (queueOpen) => set({ queueOpen }),
@@ -710,7 +715,7 @@ export const usePlayer = create<Store>()(
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => debouncedStorage),
       merge: (persistedState, currentState) => ({
         ...currentState,
@@ -720,6 +725,10 @@ export const usePlayer = create<Store>()(
       }),
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 6) {
+          // v6 adds visualizerFps ("auto" matches the monitor refresh rate).
+          if (state.visualizerFps === undefined) state.visualizerFps = "auto";
+        }
         if (version < 5) {
           // v5 adds online catalog/account, downloads, Qur'an, prayer, dhikr
           // and reminder preferences. Defaults come from the initial state.
@@ -805,6 +814,7 @@ export const usePlayer = create<Store>()(
         equalizerPreset: state.equalizerPreset,
         equalizerEnabled: state.equalizerEnabled,
         visualizerQuality: state.visualizerQuality,
+        visualizerFps: state.visualizerFps,
         zenMode: state.zenMode,
         sidebarCollapsed: state.sidebarCollapsed,
         volume: state.volume,

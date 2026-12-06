@@ -55,6 +55,7 @@ export function ZenMode() {
   const viz = usePlayer((s) => s.viz);
   const setViz = usePlayer((s) => s.setViz);
   const visualizerQuality = usePlayer((s) => s.visualizerQuality);
+  const visualizerFps = usePlayer((s) => s.visualizerFps);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
@@ -136,6 +137,7 @@ export function ZenMode() {
               mode={viz}
               native={isNativeDesktop}
               quality={visualizerQuality}
+              fps={visualizerFps}
             />
           </div>
           <Particles className="zen-particles" density={72} />
