@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+/* Shadcn UI theme tokens, mapped to the Aurora Stage design system so the
+   base primitives blend seamlessly with the custom-CSS chrome. Defaults match
+   the "watermelon" dark theme; light mode overrides live below. */
+
+@custom-variant dark (&:is([data-mode="dark"] *));
+
+:root {
+  --radius: 0.85rem;
+
+  /* Surfaces & text — aligned with the Aurora Stage tokens */
+  --background: #160f14;
+  --foreground: #f3e9ec;
+  --card: #1f161c;
+  --card-foreground: #f3e9ec;
+  --popover: #1f161c;
+  --popover-foreground: #f3e9ec;
+
+  /* Brand / accent */
+  --primary: #ff7182;
+  --primary-foreground: #1a0d12;
+  --secondary: #261a22;
+  --secondary-foreground: #f3e9ec;
+  --muted: #261a22;
+  --muted-foreground: #a99aa3;
+  --accent: #ff7182;
+  --accent-foreground: #1a0d12;
+  --destructive: #ef4444;
+  --destructive-foreground: #fff;
+  --border: #2e2028;
+  --input: #2e2028;
+  --ring: #ff7182;
+
+  /* Sidebar tokens (unused by current layout but part of the standard set) */
+  --sidebar: #1f161c;
+  --sidebar-foreground: #f3e9ec;
+  --sidebar-primary: #ff7182;
+  --sidebar-primary-foreground: #1a0d12;
+  --sidebar-accent: #261a22;
+  --sidebar-accent-foreground: #f3e9ec;
+  --sidebar-border: #2e2028;
+  --sidebar-ring: #ff7182;
+}
+
+/* Light-mode overrides — mirror the Aurora Stage light palettes */
+:root[data-mode="light"] {
+  --background: #fbf7f4;
+  --foreground: #1d1619;
+  --card: #ffffff;
+  --card-foreground: #1d1619;
+  --popover: #ffffff;
+  --popover-foreground: #1d1619;
+  --primary: #ff7182;
+  --primary-foreground: #ffffff;
+  --secondary: #f1e6e9;
+  --secondary-foreground: #1d1619;
+  --muted: #f1e6e9;
+  --muted-foreground: #6b5d63;
+  --accent: #ff7182;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #fff;
+  --border: #e6d9dd;
+  --input: #e6d9dd;
+  --ring: #ff7182;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1d1619;
+  --sidebar-primary: #ff7182;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1e6e9;
+  --sidebar-accent-foreground: #1d1619;
+  --sidebar-border: #e6d9dd;
+  --sidebar-ring: #ff7182;
+}
+
+/* Expose the shadcn tokens to Tailwind utilities (bg-background, text-foreground…) */
+@theme inline {
+  --animate-spotlight: spotlight 2s ease 0.75s 1 forwards;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+/* Base layer: let shadcn primitives sit cleanly inside the Aurora Stage */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+}
+
+@keyframes spotlight {
+  0% {
+    opacity: 0;
+    transform: translate(-72%, -62%) scale(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1);
+  }
+}

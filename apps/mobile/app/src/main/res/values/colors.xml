@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Surfaces (dark base) -->
+    <color name="bg_base">#0A0A0B</color>
+    <color name="surface">#121214</color>
+    <color name="surface_2">#1A1A1E</color>
+    <color name="surface_3">#26262E</color>
+    <color name="surface_elev">#1E1E22</color>
+
+    <!-- Lines & dividers -->
+    <color name="line">#1F1F25</color>
+    <color name="line_strong">#2C2C34</color>
+
+    <!-- Text -->
+    <color name="text_primary">#F1F7F3</color>
+    <color name="text_secondary">#A8B8B0</color>
+    <color name="text_tertiary">#72867A</color>
+    <color name="text_muted">#5A6B62</color>
+
+    <!-- Default accent (watermelon) -->
+    <color name="accent">#FF7182</color>
+    <color name="accent_soft">#FF718222</color>
+    <color name="accent_strong">#FF8A9A</color>
+
+    <!-- Visualizer / glass -->
+    <color name="viz_glow">#FFFFFF14</color>
+
+    <!-- Theme palettes (mirroring the desktop app) -->
+    <color name="theme_watermelon_bg">#101A17</color>
+    <color name="theme_watermelon_surface">#17231F</color>
+    <color name="theme_watermelon_accent">#FF7182</color>
+
+    <color name="theme_midnight_bg">#101013</color>
+    <color name="theme_midnight_surface">#16161A</color>
+    <color name="theme_midnight_accent">#B8A6FF</color>
+
+    <color name="theme_aurora_bg">#0B1214</color>
+    <color name="theme_aurora_surface">#172426</color>
+    <color name="theme_aurora_accent">#8DD6C7</color>
+
+    <color name="theme_dune_bg">#211C17</color>
+    <color name="theme_dune_surface">#352C23</color>
+    <color name="theme_dune_accent">#D4AD78</color>
+
+    <color name="theme_rose_bg">#1A1117</color>
+    <color name="theme_rose_surface">#34202A</color>
+    <color name="theme_rose_accent">#FA8BAF</color>
+
+    <color name="theme_ocean_bg">#0C1722</color>
+    <color name="theme_ocean_surface">#1D3346</color>
+    <color name="theme_ocean_accent">#79C8EE</color>
+
+    <color name="theme_amethyst_bg">#100E1B</color>
+    <color name="theme_amethyst_surface">#211C34</color>
+    <color name="theme_amethyst_accent">#BD9AFF</color>
+
+    <color name="theme_forest_bg">#0C1712</color>
+    <color name="theme_forest_surface">#1F3328</color>
+    <color name="theme_forest_accent">#90CDA7</color>
+
+    <color name="theme_indigo_bg">#0D1020</color>
+    <color name="theme_indigo_surface">#1D2240</color>
+    <color name="theme_indigo_accent">#8EA2FF</color>
+
+    <color name="theme_ember_bg">#1A1010</color>
+    <color name="theme_ember_surface">#33201C</color>
+    <color name="theme_ember_accent">#FF9A5A</color>
+
+    <color name="theme_mint_bg">#0C1715</color>
+    <color name="theme_mint_surface">#1D3530</color>
+    <color name="theme_mint_accent">#6FE0C0</color>
+
+    <!-- Misc -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="scrim">#99060914</color>
+</resources>

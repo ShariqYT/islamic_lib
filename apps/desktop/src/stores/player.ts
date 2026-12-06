@@ -2,13 +2,25 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type {
   AppearanceMode,
+  Crossfade,
   PageId,
+  QueueSnapshot,
+  SleepTimer,
   SurfaceMaterial,
   ThemeId,
   Track,
   VisualizerQuality,
 } from "../types";
-import { replaceTracks } from "../data/tracks";
+import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
+import {
+  seedFavorites,
+  seedListeningSeconds,
+  seedPlayCounts,
+  seedPlaylists,
+  seedPositions,
+  seedRecentIds,
+  seedTracks,
+} from "../data/seed";
 
 type Store = {
   page: PageId;
@@ -42,6 +54,16 @@ type Store = {
   repeatMode: "off" | "all" | "one";
   viz: string;
   playlists: { id: string; name: string; ids: string[] }[];
+  // Listening-time statistics (seconds accumulated per track).
+  listeningSeconds: Record<string, number>;
+  // Saved playback positions, keyed by track id (seconds).
+  positions: Record<string, number>;
+  // Sleep timer state.
+  sleepTimer: SleepTimer;
+  // Crossfade between consecutive tracks.
+  crossfade: Crossfade;
+  // Saved queue snapshots the user can restore.
+  queueSnapshots: QueueSnapshot[];
   setPage: (page: PageId) => void;
   setTracks: (tracks: Track[]) => void;
   setFolders: (folders: string[]) => void;
@@ -79,8 +101,17 @@ type Store = {
   renamePlaylist: (playlistId: string, name: string) => void;
   removePlaylist: (playlistId: string) => void;
   removeFromPlaylist: (playlistId: string, trackId: string) => void;
+  setSleepTimer: (timer: SleepTimer) => void;
+  clearSleepTimer: () => void;
+  setCrossfade: (crossfade: Crossfade) => void;
+  savePosition: (id: string, seconds: number) => void;
+  restorePosition: (id: string) => void;
+  clearPosition: (id: string) => void;
+  saveQueueSnapshot: (name: string) => void;
+  loadQueueSnapshot: (at: number) => void;
+  deleteQueueSnapshot: (at: number) => void;
 };
-const initialTracks: Track[] = [];
+const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
 export const usePlayer = create<Store>()(
@@ -95,9 +126,9 @@ export const usePlayer = create<Store>()(
       playing: false,
       elapsed: 0,
       queue: initialQueue,
-      favorites: [],
-      recentIds: [],
-      playCounts: {},
+      favorites: [...seedFavorites],
+      recentIds: [...seedRecentIds],
+      playCounts: { ...seedPlayCounts },
       theme: "watermelon",
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
@@ -116,7 +147,12 @@ export const usePlayer = create<Store>()(
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
-      playlists: [],
+      playlists: seedPlaylists.map((p) => ({ ...p, ids: [...p.ids] })),
+      listeningSeconds: { ...seedListeningSeconds },
+      positions: { ...seedPositions },
+      sleepTimer: { kind: "off" },
+      crossfade: { enabled: false, seconds: 4 },
+      queueSnapshots: [],
       setPage: (page) => set({ page, query: "" }),
       setTracks: (next) => {
         replaceTracks(next);
@@ -142,10 +178,11 @@ export const usePlayer = create<Store>()(
       play: (id) => {
         const state = get();
         if (!state.tracks.some((item) => item.id === id)) return;
+        const resume = state.positions[id] ?? 0;
         set({
           currentId: id,
           playing: true,
-          elapsed: 0,
+          elapsed: resume,
           queue: [id, ...state.queue.filter((item) => item !== id)],
           recentIds: [
             id,
@@ -213,14 +250,28 @@ export const usePlayer = create<Store>()(
         set({ currentId: id, elapsed: 0, playing: true });
       },
       tick: () => {
-        const current = get().tracks.find(
-          (item) => item.id === get().currentId,
+        const state = get();
+        const current = state.tracks.find(
+          (item) => item.id === state.currentId,
         );
-        if (!current || !get().playing) return;
-        if (get().elapsed >= current.duration) {
-          if (get().repeatMode === "one") set({ elapsed: 0 });
+        if (!current || !state.playing) return;
+        if (state.elapsed >= current.duration) {
+          if (state.repeatMode === "one") set({ elapsed: 0 });
           else get().next();
-        } else set((state) => ({ elapsed: state.elapsed + 1 }));
+          return;
+        }
+        const nextElapsed = state.elapsed + 1;
+        set((s) => ({
+          elapsed: nextElapsed,
+          listeningSeconds: {
+            ...s.listeningSeconds,
+            [state.currentId]: (s.listeningSeconds[state.currentId] ?? 0) + 1,
+          },
+          positions: {
+            ...s.positions,
+            [state.currentId]: nextElapsed,
+          },
+        }));
       },
       toggleFavorite: (id) =>
         set((state) => ({
@@ -297,12 +348,56 @@ export const usePlayer = create<Store>()(
               : p,
           ),
         })),
+      setSleepTimer: (sleepTimer) => set({ sleepTimer }),
+      clearSleepTimer: () => set({ sleepTimer: { kind: "off" } }),
+      setCrossfade: (crossfade) => set({ crossfade }),
+      savePosition: (id, seconds) =>
+        set((state) => ({
+          positions: { ...state.positions, [id]: seconds },
+        })),
+      restorePosition: (id) =>
+        set((state) => {
+          const pos = state.positions[id] ?? 0;
+          return { currentId: id, playing: true, elapsed: pos };
+        }),
+      clearPosition: (id) =>
+        set((state) => {
+          const positions = { ...state.positions };
+          delete positions[id];
+          return { positions };
+        }),
+      saveQueueSnapshot: (name) =>
+        set((state) => ({
+          queueSnapshots: [
+            ...state.queueSnapshots,
+            { name, ids: [...state.queue], at: Date.now() },
+          ],
+        })),
+      loadQueueSnapshot: (at) =>
+        set((state) => ({
+          queue:
+            state.queueSnapshots.find((s) => s.at === at)?.ids ??
+            state.queue,
+        })),
+      deleteQueueSnapshot: (at) =>
+        set((state) => ({
+          queueSnapshots: state.queueSnapshots.filter((s) => s.at !== at),
+        })),
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 3,
+      version: 4,
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 4) {
+          // v4 adds positions, listeningSeconds, sleepTimer, crossfade,
+          // queueSnapshots. Default any missing fields.
+          if (!state.positions) state.positions = {};
+          if (!state.listeningSeconds) state.listeningSeconds = {};
+          if (!state.sleepTimer) state.sleepTimer = { kind: "off" };
+          if (!state.crossfade) state.crossfade = { enabled: false, seconds: 4 };
+          if (!state.queueSnapshots) state.queueSnapshots = [];
+        }
         if (version < 1 && state.theme === "midnight") {
           state.theme = "watermelon";
           if (state.accent === "#b8a6ff") state.accent = "#ff7182";
@@ -337,6 +432,8 @@ export const usePlayer = create<Store>()(
         favorites: state.favorites,
         recentIds: state.recentIds,
         playCounts: state.playCounts,
+        listeningSeconds: state.listeningSeconds,
+        positions: state.positions,
         folders: state.folders,
         theme: state.theme,
         accent: state.accent,
@@ -353,6 +450,9 @@ export const usePlayer = create<Store>()(
         repeatMode: state.repeatMode,
         viz: state.viz,
         playlists: state.playlists,
+        sleepTimer: state.sleepTimer,
+        crossfade: state.crossfade,
+        queueSnapshots: state.queueSnapshots,
       }),
     },
   ),

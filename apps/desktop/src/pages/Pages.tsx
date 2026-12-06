@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -9,7 +9,6 @@ import {
   Grid2X2,
   List,
   Plus,
-  SlidersHorizontal,
   Sparkles,
   Play,
   Shuffle,
@@ -27,9 +26,19 @@ import type {
   ThemeId,
   Track,
 } from "../types";
-import { TrackCard, TrackShelf, TrackTable } from "../components/Media";
+import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
+import { Card3D } from "../components/ui/3d-card";
+import { Spotlight } from "../components/ui/spotlight";
+import { BackgroundBeams } from "../components/ui/background-beams";
+import { MagneticButton } from "../components/ui/magnetic-button";
+import { Button } from "../components/ui/button";
+import { Switch } from "../components/ui/switch";
+import { Slider } from "../components/ui/slider";
+import { Input } from "../components/ui/input";
 import { isNativeDesktop } from "../services/adapters";
+import { StatsPage } from "./StatsPage";
+import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
   PageId,
@@ -75,6 +84,11 @@ const pageInfo: Record<
     title: "Folders",
     sub: "Manage folders indexed by this desktop library.",
   },
+  stats: {
+    eyebrow: "YOUR LISTENING",
+    title: "Insights",
+    sub: "A quiet record of how you listen, kept on this device.",
+  },
   settings: {
     eyebrow: "MAKE IT YOURS",
     title: "Settings",
@@ -90,13 +104,13 @@ function Heading({
 }) {
   const d = pageInfo[page];
   return (
-    <div className="page-heading">
+    <div className="page-head">
       <div>
-        <span className="overline">{d.eyebrow}</span>
+        <span className="eyebrow">{d.eyebrow}</span>
         <h1>{d.title}</h1>
         <p>{d.sub}</p>
       </div>
-      {children}
+      {children && <div className="page-head-actions">{children}</div>}
     </div>
   );
 }
@@ -105,28 +119,30 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     setPage = usePlayer((s) => s.setPage),
     available = usePlayer((s) => s.tracks),
     loading = usePlayer((s) => s.libraryLoading),
-    error = usePlayer((s) => s.libraryError);
+    error = usePlayer((s) => s.libraryError),
+    positions = usePlayer((s) => s.positions),
+    restorePosition = usePlayer((s) => s.restorePosition);
+  const inProgress = available
+    .filter((t) => (positions[t.id] ?? 0) > 5 && (positions[t.id] ?? 0) < t.duration - 5)
+    .sort((a, b) => (positions[b.id] ?? 0) - (positions[a.id] ?? 0))
+    .slice(0, 4);
   if (!available.length)
     return (
       <>
         <Heading page="home" />
-        <section className={`empty-room-hero ${loading ? "is-loading" : ""}`}>
-          <div className="empty-room-copy">
-            <span className="overline">
+        <div className="hero-empty">
+          <div className="hero-empty-copy">
+            <span className="eyebrow">
               <Sparkles size={13} /> YOUR MUSIC, YOUR SPACE
             </span>
             <h2>
               {loading ? (
                 <>
-                  Gathering your
-                  <br />
-                  <em>recordings.</em>
+                  Gathering your <em>recordings.</em>
                 </>
               ) : (
                 <>
-                  A quieter place
-                  <br />
-                  for <em>what moves you.</em>
+                  A quieter place for <em>what moves you.</em>
                 </>
               )}
             </h2>
@@ -139,7 +155,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
                     : "Connect a local music folder in the installed IslamicLib desktop player. Your files stay on this device.")}
             </p>
             <button
-              className="primary-button empty-room-action"
+              className="btn btn-primary"
               disabled={loading || !isNativeDesktop}
               onClick={onImportFolder}
               title={
@@ -149,39 +165,44 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
               }
             >
               <FolderPlus size={16} />
-              {isNativeDesktop
-                ? "Choose your music folder"
-                : "Desktop app required"}
+              {isNativeDesktop ? "Choose your music folder" : "Desktop app required"}
             </button>
-            <div className="empty-room-promise">
-              <span>
-                <i /> Private by design
-              </span>
+            <div className="hero-empty-promise">
+              <span>Private by design</span>
               <span>Local files · no uploads</span>
             </div>
           </div>
-          <div className="empty-room-art" aria-hidden="true">
-            <div className="empty-room-disc">
-              <span className="disc-label">
-                <img src="/brand/islamiclib-mark.svg" alt="" />
-              </span>
-            </div>
-            <div className="empty-room-glint" />
-            <div className="empty-room-art-caption">
-              <span>ISLAMICLIB</span>
-              <small>A LISTENING ROOM OF YOUR OWN</small>
+          <div className="hero-empty-art">
+            <Disc3 size={48} />
+          </div>
+        </div>
+        <div className="section">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">QUICK ACCESS</span>
+              <h2>Get started</h2>
             </div>
           </div>
-          <div className="empty-room-number">
-            01 <i>/</i> YOUR LIBRARY
+          <div className="card-grid">
+            <button className="card-tile" onClick={() => setPage("favorites")}>
+              <div className="card-body">
+                <div className="card-title"><Heart size={16} /> Favorites</div>
+                <div className="card-sub">The recordings you keep close</div>
+              </div>
+            </button>
+            <button className="card-tile" onClick={() => setPage("reciters")}>
+              <div className="card-body">
+                <div className="card-title"><Mic2 size={16} /> Reciters</div>
+                <div className="card-sub">Browse by voice</div>
+              </div>
+            </button>
+            <button className="card-tile" onClick={() => setPage("playlists")}>
+              <div className="card-body">
+                <div className="card-title"><Music2 size={16} /> Playlists</div>
+                <div className="card-sub">Gather recordings around a moment</div>
+              </div>
+            </button>
           </div>
-        </section>
-        <div className="empty-room-footnote">
-          <span>MADE FOR YOUR LOCAL COLLECTION</span>
-          <p>
-            IslamicLib organizes recordings already on your device. It does not
-            provide an online catalog.
-          </p>
         </div>
       </>
     );
@@ -189,74 +210,122 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   return (
     <>
       <Heading page="home">
-        <button className="soft-button" onClick={() => setPage("library")}>
+        <Button variant="ghost" onClick={() => setPage("library")}>
           <Library size={15} /> Browse library
-        </button>
+        </Button>
       </Heading>
-      <section className="hero-feature">
-        <div className="hero-text">
-          <span className="overline">
+      <section className="hero-now">
+        <Spotlight fill="var(--accent)" />
+        <BackgroundBeams />
+        <div className="hero-now-text">
+          <span className="eyebrow">
             <Sparkles size={13} /> YOUR MUSIC LIBRARY
           </span>
           <h2>
-            Made for
-            <br />
-            <em>stillness.</em>
+            Made for <em>stillness.</em>
           </h2>
           <p>Your recordings, ready when you are.</p>
-          <div className="hero-actions">
-            <button
-              className="primary-button"
-              onClick={() => play(spotlight.id)}
-            >
+          <div className="hero-now-actions">
+            <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)} title="Play recording">
               <Play size={15} fill="currentColor" /> Play recording
-            </button>
-            <span>{available.length} recordings</span>
+            </MagneticButton>
+            <span className="hero-now-count">{available.length} recordings</span>
           </div>
         </div>
-        <div className="hero-art-stack">
+        <div className="hero-now-art">
           <Artwork track={spotlight} size="large" />
-          <span className="hero-art-label">
-            {spotlight.album}
-            <br />
-            <i>ON THIS DEVICE</i>
-          </span>
-        </div>
-        <div className="hero-index">
-          01 <i>/</i> {String(Math.max(available.length, 1)).padStart(2, "0")}
         </div>
       </section>
-      <TrackShelf
-        title="Your collection"
-        items={available.slice(0, 4)}
-        action={() => setPage("library")}
-      />
-      <div className="home-bottom-grid">
-        <section className="listening-note">
-          <span className="overline">LOCAL-FIRST AUDIO</span>
-          <h3>Your files remain in their original folders.</h3>
-          <p>
+      {inProgress.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">
+                <Play size={12} fill="currentColor" /> CONTINUE LISTENING
+              </span>
+              <h2>Pick up where you left off</h2>
+            </div>
+          </div>
+          <div className="card-grid">
+            {inProgress.map((t) => {
+              const pos = positions[t.id] ?? 0;
+              const pct = Math.round((pos / Math.max(t.duration, 1)) * 100);
+              return (
+                <button
+                  className="card-tile"
+                  key={t.id}
+                  onClick={() => restorePosition(t.id)}
+                >
+                  <div className="card-art">
+                    <Artwork track={t} />
+                    <div className="card-cover-play">
+                      <span><Play size={18} fill="currentColor" /></span>
+                    </div>
+                  </div>
+                  <div className="card-body">
+                    <div className="card-title">{t.title}</div>
+                    <div className="card-sub">{t.reciter}</div>
+                    <div className="top-track-bar" style={{ marginTop: 8 }}>
+                      <span style={{ width: `${pct}%` }} />
+                    </div>
+                    <div className="card-sub" style={{ marginTop: 6 }}>
+                      {formatTime(pos)} of {formatTime(t.duration)}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">YOUR COLLECTION</span>
+            <h2>Recent recordings</h2>
+          </div>
+          <button className="btn btn-ghost btn-sm" onClick={() => setPage("library")}>
+            View all <ArrowUpRight size={14} />
+          </button>
+        </div>
+        <div className="card-grid">
+          {available.slice(0, 4).map((t) => (
+            <Card3D key={t.id} className="h-full">
+              <TrackCard track={t} />
+            </Card3D>
+          ))}
+        </div>
+      </section>
+      <div className="stats-two-col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginTop: 8 }}>
+        <section className="stats-panel">
+          <span className="eyebrow">LOCAL-FIRST AUDIO</span>
+          <h3 style={{ fontSize: 15, fontWeight: 620, margin: "8px 0 6px" }}>
+            Your files remain in their original folders.
+          </h3>
+          <p style={{ fontSize: 12, color: "var(--text-2)" }}>
             This player reads supported metadata and streams files locally.
             Importing a folder does not move or modify your audio files.
           </p>
-          <button className="text-button" onClick={() => setPage("settings")}>
+          <button className="btn btn-ghost btn-sm" style={{ marginTop: 12 }} onClick={() => setPage("settings")}>
             Explore settings <ArrowUpRight size={14} />
           </button>
         </section>
-        <section className="quick-links">
-          <span className="overline">QUICK ACCESS</span>
-          <button onClick={() => setPage("favorites")}>
-            <Heart size={17} /> Your favorites{" "}
-            <span>{usePlayer.getState().favorites.length} saved</span>
-          </button>
-          <button onClick={() => setPage("reciters")}>
-            <Mic2 size={17} /> Reciters{" "}
-            <span>{new Set(available.map((t) => t.reciter)).size} voices</span>
-          </button>
-          <button onClick={() => setPage("playlists")}>
-            <Music2 size={17} /> Your playlists{" "}
-            <span>{usePlayer.getState().playlists.length} collections</span>
-          </button>
+        <section className="stats-panel">
+          <span className="eyebrow">QUICK ACCESS</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("favorites")}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Heart size={15} /> Your favorites</span>
+              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{usePlayer.getState().favorites.length} saved</span>
+            </button>
+            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("reciters")}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Mic2 size={15} /> Reciters</span>
+              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{new Set(available.map((t) => t.reciter)).size} voices</span>
+            </button>
+            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("playlists")}>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Music2 size={15} /> Playlists</span>
+              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{usePlayer.getState().playlists.length} collections</span>
+            </button>
+          </div>
         </section>
       </div>
     </>
@@ -266,7 +335,6 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
 function LibraryPage() {
   const [view, setView] = useState<"list" | "grid">("list");
   const [sort, setSort] = useState("title");
-  const [selection, setSelection] = useState(false);
   const query = usePlayer((s) => s.query),
     allTracks = usePlayer((s) => s.tracks),
     loading = usePlayer((s) => s.libraryLoading);
@@ -274,9 +342,7 @@ function LibraryPage() {
     () =>
       allTracks
         .filter((t) =>
-          `${t.title} ${t.reciter} ${t.album}`
-            .toLowerCase()
-            .includes(query.toLowerCase()),
+          `${t.title} ${t.reciter} ${t.album}`.toLowerCase().includes(query.toLowerCase()),
         )
         .sort((a, b) =>
           sort === "reciter"
@@ -290,39 +356,30 @@ function LibraryPage() {
   return (
     <>
       <Heading page="library">
-        <div className="heading-actions">
+        <div style={{ display: "flex", gap: 6 }}>
           <button
-            className={`soft-button ${selection ? "selected" : ""}`}
-            onClick={() => setSelection(!selection)}
-          >
-            {selection ? <Check size={15} /> : <SlidersHorizontal size={15} />}{" "}
-            {selection ? "Done" : "Select"}
-          </button>
-          <button
-            className="icon-button view-button"
-            aria-label="List view"
+            className={`icon-btn ${view === "list" ? "" : ""}`}
+            style={view === "list" ? { background: "var(--surface-2)", color: "var(--text)" } : {}}
             onClick={() => setView("list")}
+            aria-label="List view"
           >
             <List size={16} />
           </button>
           <button
-            className="icon-button view-button"
-            aria-label="Grid view"
+            className="icon-btn"
+            style={view === "grid" ? { background: "var(--surface-2)", color: "var(--text)" } : {}}
             onClick={() => setView("grid")}
+            aria-label="Grid view"
           >
             <Grid2X2 size={16} />
           </button>
         </div>
       </Heading>
-      <div className="collection-toolbar">
-        <span>{items.length} recordings</span>
-        <label>
+      <div className="toolbar">
+        <span className="count">{items.length} recordings</span>
+        <label className="sort">
           <ArrowDownWideNarrow size={14} />
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            aria-label="Sort recordings"
-          >
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort recordings">
             <option value="title">Title</option>
             <option value="reciter">Reciter</option>
             <option value="length">Duration</option>
@@ -330,11 +387,11 @@ function LibraryPage() {
         </label>
       </div>
       {loading ? (
-        <div className="empty-state">Reading your library…</div>
+        <div className="empty-state"><p>Reading your library…</p></div>
       ) : view === "list" ? (
-        <TrackTable items={items} selection={selection} />
+        <TrackList items={items} />
       ) : (
-        <div className="card-grid library-grid">
+        <div className="card-grid">
           {items.map((t) => (
             <TrackCard key={t.id} track={t} />
           ))}
@@ -343,11 +400,7 @@ function LibraryPage() {
       {items.length === 0 && !loading && (
         <Empty
           title={query ? "Nothing found" : "Your library is empty"}
-          text={
-            query
-              ? "Try a different title, reciter, or album."
-              : "Add a local folder to index your audio files."
-          }
+          text={query ? "Try a different title, reciter, or album." : "Add a local folder to index your audio files."}
         />
       )}
     </>
@@ -363,52 +416,45 @@ function AlbumsPage() {
     if (!first) {
       return (
         <>
-          <Heading page="albums" />
-          <Empty
-            title="No recordings in this album"
-            text="Add a local music folder to refresh your album list."
-          />
+          <Heading page="albums">
+            <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
+              <ArrowLeft size={14} /> All albums
+            </button>
+          </Heading>
+          <Empty title="No recordings in this album" text="Add a local music folder to refresh your album list." />
         </>
       );
     }
     return (
       <>
         <Heading page="albums">
-          <button className="soft-button" onClick={() => setSelected(null)}>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
             <ArrowLeft size={14} /> All albums
           </button>
         </Heading>
-        <div className="detail-hero">
-          <Artwork track={first} />
-          <div>
-            <span className="overline">
-              ALBUM · {first.year || "YEAR NOT TAGGED"}
-            </span>
-            <h2>{selected}</h2>
-            <p>
-              {first.reciter} · {items.length} recordings
-            </p>
-            <div className="hero-actions">
-              <button
-                className="primary-button"
-                onClick={() => usePlayer.getState().play(first.id)}
-              >
+        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
+          <div className="hero-now-art" style={{ width: 120, height: 120 }}>
+            <Artwork track={first} />
+          </div>
+          <div className="hero-now-text">
+            <span className="eyebrow">ALBUM · {first.year || "YEAR NOT TAGGED"}</span>
+            <h2 style={{ fontSize: 26 }}>{selected}</h2>
+            <p>{first.reciter} · {items.length} recordings</p>
+            <div className="hero-now-actions">
+              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(first.id)}>
                 <Play size={15} fill="currentColor" /> Play album
               </button>
-              <button
-                className="soft-button"
-                onClick={() => {
-                  const ordered = [...items].sort(() => Math.random() - 0.5);
-                  usePlayer.setState({ queue: ordered.map((t) => t.id) });
-                  usePlayer.getState().play(ordered[0]!.id);
-                }}
-              >
+              <button className="btn btn-ghost" onClick={() => {
+                const ordered = [...items].sort(() => Math.random() - 0.5);
+                usePlayer.setState({ queue: ordered.map((t) => t.id) });
+                usePlayer.getState().play(ordered[0]!.id);
+              }}>
                 <Shuffle size={15} /> Shuffle
               </button>
             </div>
           </div>
         </div>
-        <TrackTable items={items} />
+        <TrackList items={items} />
       </>
     );
   }
@@ -416,34 +462,20 @@ function AlbumsPage() {
     <>
       <Heading page="albums" />
       {albums.length === 0 ? (
-        <Empty
-          title="No albums yet"
-          text="Add a local music folder to discover album tags."
-        />
+        <Empty title="No albums yet" text="Add a local music folder to discover album tags." />
       ) : (
-        <div className="album-grid">
+        <div className="tile-grid">
           {albums.map((album) => {
             const list = tracks.filter((t) => t.album === album),
               t = list[0]!;
             return (
-              <button
-                className="album-tile"
-                key={album}
-                onClick={() => setSelected(album)}
-              >
-                <div className="album-cover">
+              <button className="tile" key={album} onClick={() => setSelected(album)}>
+                <div className="tile-cover">
                   <Artwork track={t} />
-                  <span className="album-play">
-                    <ArrowUpRight size={17} />
-                  </span>
+                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
                 </div>
-                <b>{album}</b>
-                <small>
-                  {t.reciter} <i /> {list.length} tracks
-                </small>
-                <span className="album-year">
-                  {t.year || "Year not tagged"}
-                </span>
+                <div className="tile-name">{album}</div>
+                <div className="tile-sub">{t.reciter} · {list.length} tracks</div>
               </button>
             );
           })}
@@ -452,6 +484,7 @@ function AlbumsPage() {
     </>
   );
 }
+
 function RecitersPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const names = [...new Set(tracks.map((t) => t.reciter))];
@@ -460,40 +493,38 @@ function RecitersPage() {
     if (items.length === 0) {
       return (
         <>
-          <Heading page="reciters" />
-          <Empty
-            title="No recordings for this artist"
-            text="Rescan your music folders to refresh artist tags."
-          />
+          <Heading page="reciters">
+            <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
+              <ArrowLeft size={14} /> All reciters
+            </button>
+          </Heading>
+          <Empty title="No recordings for this artist" text="Rescan your music folders to refresh artist tags." />
         </>
       );
     }
     return (
       <>
         <Heading page="reciters">
-          <button className="soft-button" onClick={() => setSelected(null)}>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
             <ArrowLeft size={14} /> All reciters
           </button>
         </Heading>
-        <div className="reciter-detail">
-          <div className="reciter-large">
-            <Mic2 size={34} />
+        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
+          <div className="hero-now-art" style={{ width: 110, height: 110, background: "var(--surface-2)", display: "grid", placeItems: "center", borderRadius: 22, color: "var(--accent)" }}>
+            <Mic2 size={40} />
           </div>
-          <div>
-            <span className="overline">ARTIST TAG FROM YOUR FILES</span>
-            <h2>{selected}</h2>
-            <p>
-              Recordings grouped by the artist metadata in your local library.
-            </p>
-            <button
-              className="primary-button"
-              onClick={() => usePlayer.getState().play(items[0]!.id)}
-            >
-              <Play size={15} fill="currentColor" /> Play collection
-            </button>
+          <div className="hero-now-text">
+            <span className="eyebrow">ARTIST TAG FROM YOUR FILES</span>
+            <h2 style={{ fontSize: 26 }}>{selected}</h2>
+            <p>Recordings grouped by the artist metadata in your local library.</p>
+            <div className="hero-now-actions">
+              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(items[0]!.id)}>
+                <Play size={15} fill="currentColor" /> Play collection
+              </button>
+            </div>
           </div>
         </div>
-        <TrackTable items={items} />
+        <TrackList items={items} />
       </>
     );
   }
@@ -501,32 +532,19 @@ function RecitersPage() {
     <>
       <Heading page="reciters" />
       {names.length === 0 ? (
-        <Empty
-          title="No artists yet"
-          text="Add a local music folder to discover artist tags."
-        />
+        <Empty title="No artists yet" text="Add a local music folder to discover artist tags." />
       ) : (
-        <div className="reciter-grid">
+        <div className="tile-grid">
           {names.map((name, i) => {
             const list = tracks.filter((t) => t.reciter === name);
             return (
-              <button
-                className="reciter-tile"
-                key={name}
-                onClick={() => setSelected(name)}
-              >
-                <div className={`reciter-portrait portrait-${i}`}>
+              <button className="tile" key={name} onClick={() => setSelected(name)}>
+                <div className={`reciter-portrait portrait-${i % 8}`}>
                   <span>{name.split(" ").at(-1)?.[0]}</span>
                   <i />
                 </div>
-                <div>
-                  <b>{name}</b>
-                  <small>{list.length} recordings</small>
-                  <span>
-                    {[...new Set(list.map((t) => t.album))].length} albums
-                  </span>
-                </div>
-                <ArrowUpRight size={15} />
+                <div className="tile-name">{name}</div>
+                <div className="tile-sub">{list.length} recordings · {[...new Set(list.map((t) => t.album))].length} albums</div>
               </button>
             );
           })}
@@ -535,6 +553,7 @@ function RecitersPage() {
     </>
   );
 }
+
 function PlaylistsPage() {
   const playlists = usePlayer((s) => s.playlists),
     create = usePlayer((s) => s.createPlaylist),
@@ -554,78 +573,50 @@ function PlaylistsPage() {
     return (
       <>
         <Heading page="playlists">
-          <div className="heading-actions">
-            <button className="soft-button" onClick={() => setActive(null)}>
+          <div className="page-head-actions">
+            <button className="btn btn-ghost btn-sm" onClick={() => setActive(null)}>
               <ArrowLeft size={14} /> Playlists
             </button>
-            <button
-              className="soft-button"
-              onClick={() => {
-                const renamed = window.prompt("Rename playlist", selected.name);
-                if (renamed?.trim()) rename(selected.id, renamed.trim());
-              }}
-            >
-              Rename
-            </button>
-            <button
-              className="soft-button"
-              onClick={() => {
-                if (window.confirm(`Delete “${selected.name}”?`)) {
-                  remove(selected.id);
-                  setActive(null);
-                }
-              }}
-            >
-              Delete
-            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => {
+              const renamed = window.prompt("Rename playlist", selected.name);
+              if (renamed?.trim()) rename(selected.id, renamed.trim());
+            }}>Rename</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => {
+              if (window.confirm(`Delete “${selected.name}”?`)) { remove(selected.id); setActive(null); }
+            }}>Delete</button>
           </div>
         </Heading>
-        <div className="playlist-detail">
-          {activeTracks[0] ? (
-            <Artwork track={activeTracks[0]} />
-          ) : (
-            <ArtworkPlaceholder className="playlist-detail-art-empty" />
-          )}
-          <div>
-            <span className="overline">
-              YOUR COLLECTION · {activeTracks.length} RECORDINGS
-            </span>
-            <h2>{selected.name}</h2>
+        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
+          <div className="hero-now-art" style={{ width: 110, height: 110 }}>
+            {activeTracks[0] ? <Artwork track={activeTracks[0]} /> : <ArtworkPlaceholder />}
+          </div>
+          <div className="hero-now-text">
+            <span className="eyebrow">YOUR COLLECTION · {activeTracks.length} RECORDINGS</span>
+            <h2 style={{ fontSize: 26 }}>{selected.name}</h2>
             <p>Saved locally on this device.</p>
-            <button
-              className="primary-button"
-              disabled={!activeTracks.length}
-              onClick={() =>
+            <div className="hero-now-actions">
+              <button className="btn btn-primary" disabled={!activeTracks.length} onClick={() =>
                 activeTracks[0] && usePlayer.getState().play(activeTracks[0].id)
-              }
-            >
-              <Play size={15} fill="currentColor" /> Play playlist
-            </button>
+              }>
+                <Play size={15} fill="currentColor" /> Play playlist
+              </button>
+            </div>
           </div>
         </div>
         {activeTracks.length ? (
-          <TrackTable
-            items={activeTracks}
-            onRemove={(t) => removeTrack(selected.id, t.id)}
-          />
+          <TrackList items={activeTracks} onRemove={(t) => removeTrack(selected.id, t.id)} />
         ) : (
-          <Empty
-            title="A fresh playlist"
-            text="Add recordings from your local library after scanning a folder."
-          />
+          <Empty title="A fresh playlist" text="Add recordings from your local library after scanning a folder." />
         )}
         {tracks.length > 0 && (
-          <section className="shelf">
-            <div className="section-heading">
+          <section className="section" style={{ marginTop: 26 }}>
+            <div className="section-head">
               <div>
-                <span className="overline">ADD TO THIS PLAYLIST</span>
+                <span className="eyebrow">ADD TO THIS PLAYLIST</span>
                 <h2>Library recordings</h2>
               </div>
             </div>
-            <TrackTable
-              items={tracks.filter((t) => !selected.ids.includes(t.id))}
-              onAdd={(t) => add(selected.id, t.id)}
-            />
+            <TrackList items={tracks.filter((t) => !selected.ids.includes(t.id))} onAdd={(t) => add(selected.id, t.id)} />
           </section>
         )}
       </>
@@ -633,87 +624,56 @@ function PlaylistsPage() {
   return (
     <>
       <Heading page="playlists">
-        <form
-          className="new-playlist"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) {
-              create(name.trim());
-              setName("");
-            }
-          }}
-        >
-          <input
+        <form className="new-playlist" style={{ display: "flex", gap: 8 }} onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) { create(name.trim()); setName(""); }
+        }}>
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name a new playlist"
             aria-label="New playlist name"
+            className="min-w-[200px]"
           />
-          <button className="primary-button" type="submit">
+          <button className="btn btn-primary" type="submit">
             <Plus size={15} /> Create
           </button>
         </form>
       </Heading>
       {playlists.length === 0 ? (
-        <Empty
-          title="Create your first playlist"
-          text="Playlists are saved on this device. Add recordings after scanning a music folder."
-        />
+        <Empty title="Create your first playlist" text="Playlists are saved on this device. Add recordings after scanning a music folder." />
       ) : (
-        <div className="playlist-grid">
+        <div className="tile-grid">
           {playlists.map((p) => {
             const track = tracks.find((item) => item.id === p.ids[0]);
             return (
-              <article className="playlist-card" key={p.id}>
-                <button
-                  className="playlist-art"
-                  onClick={() => setActive(p.id)}
-                >
+              <article className="tile" key={p.id} style={{ cursor: "pointer" }}>
+                <div className="tile-cover" onClick={() => setActive(p.id)} role="button">
                   {track ? <Artwork track={track} /> : <ArtworkPlaceholder />}
-                  <span>
-                    <ArrowUpRight size={16} />
-                  </span>
-                </button>
-                <div>
-                  <button
-                    className="playlist-title"
-                    onClick={() => setActive(p.id)}
-                  >
-                    {p.name}
-                  </button>
-                  <small>
-                    {p.ids.length} recordings <i /> YOUR COLLECTION
-                  </small>
-                  <button
-                    className="text-button"
-                    onClick={() => setActive(p.id)}
-                  >
-                    Open collection <ArrowUpRight size={13} />
-                  </button>
+                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
                 </div>
+                <div className="tile-name" onClick={() => setActive(p.id)} role="button">{p.name}</div>
+                <div className="tile-sub">{p.ids.length} recordings · YOUR COLLECTION</div>
               </article>
             );
           })}
         </div>
       )}
       {tracks.length > 0 && (
-        <section className="shelf">
-          <div className="section-heading">
+        <section className="section" style={{ marginTop: 26 }}>
+          <div className="section-head">
             <div>
-              <span className="overline">ADD SOMETHING TO A COLLECTION</span>
+              <span className="eyebrow">ADD SOMETHING TO A COLLECTION</span>
               <h2>Library recordings</h2>
             </div>
-            <span className="muted-small">Choose a playlist to add tracks</span>
           </div>
-          <TrackTable
-            items={tracks.slice(0, 5)}
-            onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined}
-          />
+          <TrackList items={tracks.slice(0, 5)} onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined} />
         </section>
       )}
     </>
   );
 }
+
 function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
   const ids =
     page === "favorites"
@@ -727,24 +687,17 @@ function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
     <>
       <Heading page={page} />
       {items.length ? (
-        <TrackTable items={items} />
+        <TrackList items={items} />
       ) : (
         <Empty
-          title={
-            page === "favorites"
-              ? "Nothing saved here yet"
-              : "No listening history yet"
-          }
-          text={
-            page === "favorites"
-              ? "Tap the heart beside a track to keep it close."
-              : "Tracks you start playing will appear here."
-          }
+          title={page === "favorites" ? "Nothing saved here yet" : "No listening history yet"}
+          text={page === "favorites" ? "Tap the heart beside a track to keep it close." : "Tracks you start playing will appear here."}
         />
       )}
     </>
   );
 }
+
 function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   const folders = usePlayer((s) => s.folders),
     loading = usePlayer((s) => s.libraryLoading),
@@ -753,139 +706,67 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   return (
     <>
       <Heading page="folders">
-        <button
-          className="soft-button"
-          disabled={loading || !isNativeDesktop}
-          onClick={onImportFolder}
-        >
-          <FolderPlus size={15} />{" "}
-          {isNativeDesktop ? "Add folder" : "Desktop app required"}
+        <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
+          <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
         </button>
       </Heading>
-      {error && <div className="notice-line">{error}</div>}
-      <div className="folder-preview">
-        <div className="folder-icon">
-          <Music2 size={22} />
+      {error && <div style={{ color: "var(--accent)", fontSize: 12, marginBottom: 12 }}>{error}</div>}
+      <div className="stats-panel" style={{ display: "flex", gap: 16, alignItems: "center" }}>
+        <div style={{ width: 48, height: 48, borderRadius: 14, display: "grid", placeItems: "center", background: "var(--surface-2)", color: "var(--accent)" }}>
+          <Music2 size={24} />
         </div>
         <div>
-          <b>{isNativeDesktop ? "Local audio folders" : "Local folders"}</b>
-          <p>
+          <b style={{ fontSize: 14 }}>{isNativeDesktop ? "Local audio folders" : "Local folders"}</b>
+          <p style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
             {isNativeDesktop
               ? "Folders are indexed locally. Audio files remain where they are; removing a folder from the list does not delete files."
               : "Folder scanning is available in the installed IslamicLib desktop player. This browser view does not access your files."}
           </p>
-          <span className="adapter-tag">
-            {isNativeDesktop
-              ? `${allTracks.length} TRACKS INDEXED`
-              : "DESKTOP APP REQUIRED"}
+          <span className="eyebrow" style={{ marginTop: 6 }}>
+            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : "DESKTOP APP REQUIRED"}
           </span>
         </div>
       </div>
       {folders.length > 0 && (
-        <div className="folder-list-view">
+        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
           {folders.map((folder) => (
-            <div className="folder-entry" key={folder}>
-              <FolderPlus size={15} />
-              <span title={folder}>{folder}</span>
-              <small>INDEXED</small>
+            <div key={folder} className="stats-panel" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px" }}>
+              <FolderPlus size={16} />
+              <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={folder}>{folder}</span>
+              <span className="eyebrow" style={{ marginLeft: "auto" }}>INDEXED</span>
             </div>
           ))}
         </div>
       )}
-      {loading && <div className="notice-line">Scanning folder metadata…</div>}
+      {loading && <p style={{ color: "var(--text-3)", fontSize: 12, marginTop: 12 }}>Scanning folder metadata…</p>}
     </>
   );
 }
+
 const themes: {
   id: ThemeId;
   name: string;
   mode: "dark" | "light";
   swatches: string[];
 }[] = [
-  {
-    id: "watermelon",
-    name: "Watermelon",
-    mode: "dark",
-    swatches: ["#101a17", "#20302a", "#ff7182"],
-  },
-  {
-    id: "midnight",
-    name: "Midnight",
-    mode: "dark",
-    swatches: ["#101013", "#1c1c22", "#b8a6ff"],
-  },
-  {
-    id: "obsidian",
-    name: "Obsidian",
-    mode: "dark",
-    swatches: ["#0b0c0e", "#191c20", "#c3c9cf"],
-  },
-  {
-    id: "aurora",
-    name: "Aurora",
-    mode: "dark",
-    swatches: ["#0b1214", "#172426", "#8dd6c7"],
-  },
-  {
-    id: "dune",
-    name: "Dune",
-    mode: "dark",
-    swatches: ["#211c17", "#352c23", "#d4ad78"],
-  },
-  {
-    id: "rose",
-    name: "Rosewood",
-    mode: "dark",
-    swatches: ["#1a1117", "#34202a", "#fa8baf"],
-  },
-  {
-    id: "ocean",
-    name: "Ocean",
-    mode: "dark",
-    swatches: ["#0c1722", "#1d3346", "#79c8ee"],
-  },
-  {
-    id: "amethyst",
-    name: "Amethyst",
-    mode: "dark",
-    swatches: ["#100e1b", "#211c34", "#bd9aff"],
-  },
-  {
-    id: "forest",
-    name: "Forest",
-    mode: "dark",
-    swatches: ["#0c1712", "#1f3328", "#90cda7"],
-  },
-  {
-    id: "paper",
-    name: "Paper",
-    mode: "light",
-    swatches: ["#f1eee8", "#ebe7df", "#7563a8"],
-  },
-  {
-    id: "mist",
-    name: "Mist",
-    mode: "light",
-    swatches: ["#eef3f6", "#dfe9ef", "#587b9b"],
-  },
-  {
-    id: "ivory",
-    name: "Ivory",
-    mode: "light",
-    swatches: ["#f6f1e7", "#eee5d5", "#a07b39"],
-  },
-  {
-    id: "rose-light",
-    name: "Rose Silk",
-    mode: "light",
-    swatches: ["#fbf0f3", "#f3dfe5", "#b85d78"],
-  },
+  { id: "watermelon", name: "Watermelon", mode: "dark", swatches: ["#160f14", "#261a22", "#ff7182"] },
+  { id: "midnight", name: "Midnight", mode: "dark", swatches: ["#0d0f16", "#1a1e2b", "#b8a6ff"] },
+  { id: "obsidian", name: "Obsidian", mode: "dark", swatches: ["#0a0b0d", "#171a1f", "#c3c9cf"] },
+  { id: "aurora", name: "Aurora", mode: "dark", swatches: ["#081314", "#12282a", "#8dd6c7"] },
+  { id: "dune", name: "Dune", mode: "dark", swatches: ["#17120c", "#292117", "#d4ad78"] },
+  { id: "rose", name: "Rosewood", mode: "dark", swatches: ["#150d12", "#271720", "#fa8baf"] },
+  { id: "ocean", name: "Ocean", mode: "dark", swatches: ["#07101a", "#112534", "#79c8ee"] },
+  { id: "amethyst", name: "Amethyst", mode: "dark", swatches: ["#0d0b17", "#1c1830", "#bd9aff"] },
+  { id: "forest", name: "Forest", mode: "dark", swatches: ["#08130e", "#12291f", "#90cda7"] },
+  { id: "paper", name: "Paper", mode: "light", swatches: ["#f3f0ea", "#ffffff", "#7563a8"] },
+  { id: "mist", name: "Mist", mode: "light", swatches: ["#eef2f6", "#ffffff", "#587b9b"] },
+  { id: "ivory", name: "Ivory", mode: "light", swatches: ["#f6f1e7", "#ffffff", "#a07b39"] },
+  { id: "rose-light", name: "Rose Silk", mode: "light", swatches: ["#fbf0f3", "#ffffff", "#b85d78"] },
+  { id: "indigo", name: "Indigo", mode: "dark", swatches: ["#0a0d1c", "#161c36", "#8ea2ff"] },
+  { id: "ember", name: "Ember", mode: "dark", swatches: ["#150c0a", "#281915", "#ff9a5a"] },
+  { id: "mint", name: "Mint", mode: "dark", swatches: ["#07140f", "#112b22", "#6fe0c0"] },
 ];
-const surfaceMaterials: {
-  id: SurfaceMaterial;
-  name: string;
-  detail: string;
-}[] = [
+const surfaceMaterials: { id: SurfaceMaterial; name: string; detail: string }[] = [
   { id: "soft", name: "Soft", detail: "Quiet solid surfaces" },
   { id: "glass", name: "Glass", detail: "Transparent layers" },
   { id: "acrylic", name: "Acrylic", detail: "Tinted blur" },
@@ -894,39 +775,16 @@ const surfaceMaterials: {
 ];
 const equalizerPresets = [
   { name: "Flat", detail: "No tonal adjustment", bands: [0, 0, 0, 0, 0] },
-  {
-    name: "Nasheed",
-    detail: "Presence for lead vocals with restrained lows",
-    bands: [-2, -1, 2, 2, -1],
-  },
-  {
-    name: "Duff",
-    detail: "Gentle frame-drum weight without harsh highs",
-    bands: [2, 1, 0, -1, -2],
-  },
-  {
-    name: "Vocal",
-    detail: "Forward midrange for spoken or sung voices",
-    bands: [-2, 0, 3, 3, 1],
-  },
-  {
-    name: "Warm",
-    detail: "Fuller low end and softened top end",
-    bands: [3, 2, 0, -1, -2],
-  },
-  {
-    name: "Bass",
-    detail: "More low-frequency impact",
-    bands: [5, 3, 0, -1, -1],
-  },
-  {
-    name: "Presence",
-    detail: "Extra definition in upper mids",
-    bands: [-1, -1, 1, 3, 2],
-  },
+  { name: "Nasheed", detail: "Presence for lead vocals with restrained lows", bands: [-2, -1, 2, 2, -1] },
+  { name: "Duff", detail: "Gentle frame-drum weight without harsh highs", bands: [2, 1, 0, -1, -2] },
+  { name: "Vocal", detail: "Forward midrange for spoken or sung voices", bands: [-2, 0, 3, 3, 1] },
+  { name: "Warm", detail: "Fuller low end and softened top end", bands: [3, 2, 0, -1, -2] },
+  { name: "Bass", detail: "More low-frequency impact", bands: [5, 3, 0, -1, -1] },
+  { name: "Presence", detail: "Extra definition in upper mids", bands: [-1, -1, 1, 3, 2] },
   { name: "Soft", detail: "Smooth, relaxed treble", bands: [1, 1, -1, -1, -2] },
 ];
 const equalizerBands = ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"];
+
 function SettingsPage() {
   const theme = usePlayer((s) => s.theme),
     setTheme = usePlayer((s) => s.setTheme),
@@ -947,314 +805,170 @@ function SettingsPage() {
     viz = usePlayer((s) => s.viz),
     setViz = usePlayer((s) => s.setViz),
     volume = usePlayer((s) => s.volume),
-    setVolume = usePlayer((s) => s.setVolume);
+    setVolume = usePlayer((s) => s.setVolume),
+    crossfade = usePlayer((s) => s.crossfade),
+    setCrossfade = usePlayer((s) => s.setCrossfade);
   const accents = ["#ff7182", "#f39c6b", "#a7d78f", "#8dd6c7", "#b8a6ff"];
   return (
     <>
       <Heading page="settings" />
-      <div className="settings-layout">
+      <div className="settings-stack">
         <section className="settings-group">
-          <div className="settings-title">
-            <span className="overline">THE ROOM</span>
+          <div className="settings-group-title">
+            <span className="eyebrow">THE ROOM</span>
             <h2>Appearance</h2>
-            <p>
-              Choose a color atmosphere. Your selection is saved on this device.
-            </p>
+            <p>Choose a color atmosphere. Your selection is saved on this device.</p>
           </div>
-          <div className="appearance-mode-row">
-            <div>
-              <b>Interface appearance</b>
-              <small>Follow your system or choose a fixed mode</small>
-            </div>
-            <div
-              className="appearance-mode-switch"
-              role="group"
-              aria-label="Interface appearance"
-            >
+          <div className="setting-row">
+            <div className="label"><b>Interface appearance</b><small>Follow your system or choose a fixed mode</small></div>
+            <div className="switch-group">
               {(["system", "light", "dark"] as AppearanceMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  className={appearanceMode === mode ? "selected" : ""}
-                  aria-pressed={appearanceMode === mode}
-                  onClick={() => setAppearanceMode(mode)}
-                >
-                  {mode === "system"
-                    ? "System"
-                    : mode === "light"
-                      ? "Light"
-                      : "Dark"}
+                <button key={mode} className={appearanceMode === mode ? "selected" : ""} onClick={() => setAppearanceMode(mode)}>
+                  {mode === "system" ? "System" : mode === "light" ? "Light" : "Dark"}
                 </button>
               ))}
             </div>
           </div>
           {(["dark", "light"] as const).map((paletteMode) => (
-            <section className="theme-palette-group" key={paletteMode}>
-              <div className="theme-palette-heading">
-                <span>
-                  {paletteMode === "dark" ? "DARK PALETTES" : "LIGHT PALETTES"}
-                </span>
-                <small>
-                  {paletteMode === "dark"
-                    ? "Deep, low-glare tones"
-                    : "Bright, high-clarity surfaces"}
-                </small>
+            <div key={paletteMode} style={{ marginTop: 18 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                <span className="eyebrow">{paletteMode === "dark" ? "DARK PALETTES" : "LIGHT PALETTES"}</span>
+                <small style={{ color: "var(--text-3)", fontSize: 10 }}>{paletteMode === "dark" ? "Deep, low-glare tones" : "Bright, high-clarity surfaces"}</small>
               </div>
               <div className="theme-options">
-                {themes
-                  .filter((candidate) => candidate.mode === paletteMode)
-                  .map((t) => (
-                    <button
-                      key={t.id}
-                      className={`theme-choice ${theme === t.id ? "chosen" : ""}`}
-                      onClick={() => {
-                        setTheme(t.id);
-                        setAppearanceMode(t.mode);
-                      }}
-                      aria-pressed={theme === t.id}
-                      title={`${t.name} ${t.mode} palette`}
-                    >
-                      <span
-                        className="theme-preview"
-                        style={{ background: t.swatches[0] }}
-                      >
-                        <i style={{ background: t.swatches[1] }} />
-                        <b style={{ background: t.swatches[2] }} />
-                      </span>
-                      <span>{t.name}</span>
-                      {theme === t.id && <Check size={14} />}
-                    </button>
-                  ))}
+                {themes.filter((c) => c.mode === paletteMode).map((t) => (
+                  <button key={t.id} className={`theme-choice ${theme === t.id ? "chosen" : ""}`} onClick={() => { setTheme(t.id); setAppearanceMode(t.mode); }}>
+                    <span className="theme-preview" style={{ background: t.swatches[0] }}>
+                      <i style={{ background: t.swatches[1] }} />
+                      <b style={{ background: t.swatches[2] }} />
+                    </span>
+                    <span>{t.name}</span>
+                    {theme === t.id && <Check size={14} style={{ position: "absolute", top: 8, right: 8 }} />}
+                  </button>
+                ))}
               </div>
-            </section>
-          ))}
-          <div className="settings-row">
-            <div>
-              <b>Accent color</b>
-              <small>Used for the active track and primary actions</small>
             </div>
-            <div className="accent-options">
+          ))}
+          <div className="setting-row">
+            <div className="label"><b>Accent color</b><small>Used for the active track and primary actions</small></div>
+            <div style={{ display: "flex", gap: 8 }}>
               {accents.map((c) => (
-                <button
-                  key={c}
-                  aria-label={`Choose accent ${c}`}
-                  className={`accent-dot ${accent === c ? "chosen" : ""}`}
-                  style={{ background: c }}
-                  aria-pressed={accent === c}
-                  onClick={() => setAccent(c)}
-                />
+                <button key={c} aria-label={`Choose accent ${c}`} className={`theme-choice ${accent === c ? "chosen" : ""}`} style={{ width: 40, height: 40, padding: 0, justifyContent: "center" }} onClick={() => setAccent(c)}>
+                  <span style={{ width: 24, height: 24, borderRadius: 8, background: c, display: "block" }} />
+                </button>
               ))}
             </div>
           </div>
-          <div className="surface-material-block">
-            <div className="settings-row-label">
-              <b>Surface material</b>
-              <small>Choose the finish used across panels and cards</small>
-            </div>
-            <div className="surface-material-options">
-              {surfaceMaterials.map((material) => (
-                <button
-                  key={material.id}
-                  className={`material-choice material-${material.id} ${surfaceMaterial === material.id ? "chosen" : ""}`}
-                  onClick={() => setSurfaceMaterial(material.id)}
-                  aria-pressed={surfaceMaterial === material.id}
-                >
-                  <span className="material-swatch" />
-                  <b>{material.name}</b>
-                  <small>{material.detail}</small>
-                  {surfaceMaterial === material.id && <Check size={14} />}
+          <div style={{ marginTop: 18 }}>
+            <div style={{ marginBottom: 12 }} className="label"><b>Surface material</b><small>Choose the finish used across panels and cards</small></div>
+            <div className="theme-options" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
+              {surfaceMaterials.map((m) => (
+                <button key={m.id} className={`theme-choice ${surfaceMaterial === m.id ? "chosen" : ""}`} onClick={() => setSurfaceMaterial(m.id)}>
+                  <span style={{ height: 28, borderRadius: 8, background: "var(--surface-3)", display: "block", marginBottom: 4 }} />
+                  <span>{m.name}</span>
+                  <small style={{ fontSize: 10, color: "var(--text-3)" }}>{m.detail}</small>
                 </button>
               ))}
             </div>
           </div>
         </section>
+
         <section className="settings-group">
-          <div className="settings-title">
-            <span className="overline">LISTENING</span>
+          <div className="settings-group-title">
+            <span className="eyebrow">LISTENING</span>
             <h2>Playback &amp; sound</h2>
-            <p>
-              Personalize local playback, sound shaping, and the live
-              visualizer.
-            </p>
+            <p>Personalize local playback, sound shaping, and the live visualizer.</p>
           </div>
-          <div className="equalizer-panel">
-            <div className="equalizer-title">
-              <div>
-                <b>Five-band equalizer</b>
-                <small>Tailor the tone of your local recordings</small>
-              </div>
-              <span>{equalizerPreset.toUpperCase()}</span>
+          <div className="eq-panel">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <div><b style={{ fontSize: 13 }}>Five-band equalizer</b><small style={{ display: "block", fontSize: 11, color: "var(--text-3)" }}>Tailor the tone of your local recordings</small></div>
+              <span className="eyebrow">{equalizerPreset.toUpperCase()}</span>
             </div>
-            <div className="equalizer-presets" aria-label="Equalizer presets">
-              {equalizerPresets.map((preset) => (
-                <button
-                  key={preset.name}
-                  className={equalizerPreset === preset.name ? "selected" : ""}
-                  title={preset.detail}
-                  aria-pressed={equalizerPreset === preset.name}
-                  onClick={() => setEqualizerPreset(preset.name, preset.bands)}
-                >
-                  {preset.name}
+            <div className="eq-presets">
+              {equalizerPresets.map((p) => (
+                <button key={p.name} className={`eq-preset ${equalizerPreset === p.name ? "selected" : ""}`} title={p.detail} onClick={() => setEqualizerPreset(p.name, p.bands)}>
+                  {p.name}
                 </button>
               ))}
             </div>
-            <div className="equalizer-bands">
+            <div className="eq-bands">
               {equalizerBands.map((band, index) => (
-                <label className="equalizer-band" key={band}>
+                <label className="eq-band" key={band}>
                   <b>{band}</b>
-                  <input
-                    type="range"
-                    min={-6}
-                    max={6}
-                    step={1}
-                    value={equalizer[index] ?? 0}
-                    aria-label={`${band} equalizer gain`}
-                    onChange={(event) => {
-                      const next = [...equalizer];
-                      next[index] = Number(event.target.value);
-                      setEqualizer(next);
-                    }}
-                  />
+                  <input type="range" min={-6} max={6} step={1} value={equalizer[index] ?? 0} aria-label={`${band} equalizer gain`} onChange={(e) => { const next = [...equalizer]; next[index] = Number(e.target.value); setEqualizer(next); }} />
                   <small>{equalizer[index] ?? 0} dB</small>
                 </label>
               ))}
             </div>
-            <p className="equalizer-note">
-              EQ is applied to audio in the installed desktop player. Browser
-              preview controls do not produce audio.
-            </p>
           </div>
-          <SettingSelect
-            title="Visualizer style"
-            value={viz}
-            options={["Spectrum", "Waveform"]}
-            onChange={setViz}
-          />
-          <SettingSelect
-            title="Visualizer quality"
-            value={visualizerQuality}
-            options={["efficient", "balanced", "high"]}
-            onChange={(value) =>
-              setVisualizerQuality(value as "efficient" | "balanced" | "high")
-            }
-          />
-          <SettingRange
-            title="Default volume"
-            value={volume}
-            min={0}
-            max={100}
-            onChange={setVolume}
-            suffix="%"
-          />
-          <SettingSelect
-            title="Playback speed"
-            value={`${speed}×`}
-            options={["0.8×", "1×", "1.1×", "1.2×"]}
-            onChange={(value) => setSpeed(Number(value.replace("×", "")))}
-          />
+          <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Waveform"]} onChange={setViz} />
+          <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
+          <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
+          <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.8×", "1×", "1.1×", "1.2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
+          <div className="setting-row" style={{ borderBottom: 0 }}>
+            <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
+            <Switch
+              checked={crossfade.enabled}
+              onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
+            />
+          </div>
+          {crossfade.enabled && (
+            <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: v })} suffix="s" />
+          )}
         </section>
+
         <section className="settings-group">
-          <div className="settings-title">
-            <span className="overline">PRIVATE BY DESIGN</span>
+          <div className="settings-group-title">
+            <span className="eyebrow">PRIVATE BY DESIGN</span>
             <h2>Local library</h2>
-            <p>
-              IslamicLib is designed around recordings already on this device.
-              It has no online music catalog.
-            </p>
+            <p>IslamicLib is designed around recordings already on this device. It has no online music catalog.</p>
           </div>
-          <div className="adapter-status">
-            <span className="status-dot" />
+          <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
+            <span className="stat-dot" />
             <div>
-              <b>
-                {isNativeDesktop
-                  ? "Desktop audio ready"
-                  : "Desktop playback required"}
-              </b>
-              <small>
-                {isNativeDesktop
-                  ? "Folder scanning and audio playback stay on this device."
-                  : "The browser preview does not access local folders or output audio."}
+              <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Desktop audio ready" : "Desktop playback required"}</b>
+              <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
+                {isNativeDesktop ? "Folder scanning and audio playback stay on this device." : "The browser preview does not access local folders or output audio."}
               </small>
             </div>
-            <span className="adapter-tag">
-              {isNativeDesktop ? "ON DEVICE" : "PREVIEW"}
-            </span>
+            <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
           </div>
         </section>
       </div>
     </>
   );
 }
-function SettingSelect({
-  title,
-  value,
-  options,
-  onChange,
-}: {
-  title: string;
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-}) {
+function SettingSelect({ title, value, options, onChange }: { title: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
-    <label className="settings-row">
-      <span>
-        <b>{title}</b>
-        <small>Saved on this device</small>
-      </span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
+    <div className="setting-row">
+      <div className="label"><b>{title}</b><small>Saved on this device</small></div>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o}>{o}</option>)}
       </select>
-    </label>
+    </div>
   );
 }
-function SettingRange({
-  title,
-  value,
-  min,
-  max,
-  onChange,
-  suffix,
-}: {
-  title: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (value: number) => void;
-  suffix: string;
-}) {
+function SettingRange({ title, value, min, max, onChange, suffix }: { title: string; value: number; min: number; max: number; onChange: (v: number) => void; suffix: string }) {
   return (
-    <label className="settings-row">
-      <span>
-        <b>{title}</b>
-        <small>Saved locally in player preferences</small>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        style={
-          {
-            "--range-fill": `${((value - min) / (max - min)) * 100}%`,
-          } as CSSProperties
-        }
-      />
-      <b className="range-value">
-        {value}
-        {suffix}
-      </b>
-    </label>
+    <div className="setting-row">
+      <div className="label"><b>{title}</b><small>Saved locally in player preferences</small></div>
+      <div className="range-wrap">
+        <Slider
+          value={[value]}
+          min={min}
+          max={max}
+          onValueChange={(v) => onChange(v[0]!)}
+          className="w-36"
+        />
+        <b className="range-value">{value}{suffix}</b>
+      </div>
+    </div>
   );
 }
 function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="empty-state">
-      <div className="empty-glyph">
-        <Disc3 size={24} />
-      </div>
+      <div className="empty-glyph"><Disc3 size={24} /></div>
       <h2>{title}</h2>
       <p>{text}</p>
     </div>
@@ -1262,9 +976,8 @@ function Empty({ title, text }: { title: string; text: string }) {
 }
 export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
   const page = usePlayer((state) => state.page);
-  const libraryCount = usePlayer((state) => state.tracks.length);
   return (
-    <div data-library-count={libraryCount}>
+    <div>
       {page === "home" ? (
         <Home onImportFolder={onImportFolder} />
       ) : page === "library" ? (
@@ -1281,6 +994,8 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
         <SimpleCollection page="recent" />
       ) : page === "folders" ? (
         <FoldersPage onImportFolder={onImportFolder} />
+      ) : page === "stats" ? (
+        <StatsPage />
       ) : (
         <SettingsPage />
       )}

@@ -489,6 +489,44 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
+        .setup(|app| {
+            // Native OS-level backdrop blur. CSS backdrop-filter cannot blur
+            // what is behind a transparent window on Windows/Linux (it only
+            // affects DOM inside the WebView), so the desktop/apps behind the
+            // window stay sharp. The window-vibrancy crate applies the real
+            // OS blur: Acrylic on Windows live-blurs everything behind the
+            // window (desktop, other apps, text) — the Windows 11 equivalent
+            // of iOS liquid glass. Mica only samples the wallpaper, so Acrylic
+            // is preferred; fall back to Mica (Win11 22H2+), then to no-op.
+            // On macOS use the native NSVisualEffect (HudWindow).
+            let window = app
+                .get_webview_window("main")
+                .expect("main window is missing");
+
+            #[cfg(target_os = "windows")]
+            {
+                use window_vibrancy::{apply_acrylic, apply_mica};
+                // Keep the acrylic tint light/translucent so the blurred
+                // desktop behind the window stays visible (liquid-glass feel).
+                let _ = apply_acrylic(&window, Some((20, 24, 32, 110)))
+                    .or_else(|_| apply_mica(&window, Some(true)));
+            }
+
+            #[cfg(target_os = "macos")]
+            {
+                use window_vibrancy::{
+                    apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState,
+                };
+                let _ = apply_vibrancy(
+                    &window,
+                    NSVisualEffectMaterial::HudWindow,
+                    Some(NSVisualEffectState::Active),
+                    Some(16.0),
+                );
+            }
+
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running the IslamicLib desktop app");
 }
