@@ -177,6 +177,27 @@ export function ExpandedStage() {
                   <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} />
                 </div>
 
+                <div className="seek-bar expanded-seek">
+                  <input
+                    ref={expandedSeekRef}
+                    aria-label="Playback position"
+                    type="range"
+                    min={0}
+                    max={track.duration || 1}
+                    defaultValue={Math.min(elapsed, track.duration || 0)}
+                    onChange={(e) => {
+                      const seconds = Number(e.target.value);
+                      scrubTo(seconds);
+                      seek(seconds);
+                    }}
+                    style={{ "--range-fill": "0%" } as CSSProperties}
+                  />
+                  <div className="seek-times">
+                    <span>{formatTime(elapsed)}</span>
+                    <span>{formatTime(track.duration)}</span>
+                  </div>
+                </div>
+
                 <div className="transport expanded-transport">
                   <HintTooltip label="Shuffle" side="top">
                     <button className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`} onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}>
@@ -256,30 +277,6 @@ export function ExpandedStage() {
                 </div>
 
                 <ExpandedTabs />
-              </div>
-            </div>
-
-            {/* Full-width transport timeline — spans the whole stage like YouTube */}
-            <div className="expanded-footer">
-              <div className="seek-bar expanded-seek">
-                <input
-                  ref={expandedSeekRef}
-                  aria-label="Playback position"
-                  type="range"
-                  min={0}
-                  max={track.duration || 1}
-                  defaultValue={Math.min(elapsed, track.duration || 0)}
-                  onChange={(e) => {
-                    const seconds = Number(e.target.value);
-                    scrubTo(seconds);
-                    seek(seconds);
-                  }}
-                  style={{ "--range-fill": "0%" } as CSSProperties}
-                />
-                <div className="seek-times">
-                  <span>{formatTime(elapsed)}</span>
-                  <span>{formatTime(track.duration)}</span>
-                </div>
               </div>
             </div>
           </motion.div>

@@ -75,13 +75,61 @@ export function AudioVisualizer({
       const accent = accentRgb();
       context.fillStyle = `rgb(${accent.r}, ${accent.g}, ${accent.b})`;
       context.strokeStyle = `rgb(${accent.r}, ${accent.g}, ${accent.b})`;
-      context.globalAlpha = native ? (playing ? 0.78 : 0.2) : 0.4;
+      context.globalAlpha = native ? (playing ? 0.78 : 0.2) : 0.85;
 
-      if (analyser && playing && native) {
-        const length = wantsWave ? analyser.fftSize : analyser.frequencyBinCount;
-        const data = new Uint8Array(length);
-        if (wantsWave) analyser.getByteTimeDomainData(data);
-        else analyser.getByteFrequencyData(data);
+      // Browser preview has no loopback analyser — synthesize a musical
+      // pseudo-spectrum so the visualizer is alive everywhere.
+      const t = performance.now() / 1000;
+      const synth = (count: number) => {
+        const arr = new Uint8Array(count);
+        for (let i = 0; i < count; i++) {
+          const p = i / count;
+          if (playing) {
+            const envelope = Math.max(0.3, 1 - Math.abs(p - 0.42) * 1.25);
+            const wave =
+              Math.sin(t * 2.4 + i * 0.38) * 0.55 +
+              Math.sin(t * 3.9 + i * 0.15 + 1.7) * 0.3 +
+              Math.sin(t * 1.2 + i * 1.02 + 4.2) * 0.18;
+            arr[i] = Math.max(10, Math.min(255, (118 + wave * 138) * envelope));
+          } else {
+            arr[i] = 15 + Math.sin(t * 1.5 + i * 0.22) * 6;
+          }
+        }
+        return arr;
+      };
+      const synthWave = (count: number) => {
+        const arr = new Uint8Array(count);
+        for (let i = 0; i < count; i++) {
+          const p = i / count;
+          if (playing) {
+            const amp = 84 * (0.6 + 0.4 * Math.sin(t * 1.9 + 0.6));
+            arr[i] = Math.max(0, Math.min(255, 128 + Math.sin(p * 24 + t * 5.4) * amp * Math.sin(p * Math.PI + t * 0.7)));
+          } else {
+            arr[i] = 128 + Math.sin(p * 5 + t * 1.25) * 3.5;
+          }
+        }
+        return arr;
+      };
+
+      const live = Boolean(analyser) && playing && native;
+      const data = (() => {
+        if (wantsWave) {
+          if (live && analyser) {
+            const d = new Uint8Array(analyser.fftSize);
+            analyser.getByteTimeDomainData(d);
+            return d;
+          }
+          return synthWave(1024);
+        }
+        if (live && analyser) {
+          const d = new Uint8Array(analyser.frequencyBinCount);
+          analyser.getByteFrequencyData(d);
+          return d;
+        }
+        return synth(96);
+      })();
+
+      {
 
         if (wantsWave) {
           const denominator = data.length - 1;
@@ -209,13 +257,6 @@ export function AudioVisualizer({
           context.roundRect(i * (bar + gap), height - h, bar, h, 2);
           context.fill();
         }
-      } else {
-        context.globalAlpha = 0.25;
-        context.lineWidth = 1;
-        context.beginPath();
-        context.moveTo(0, height / 2);
-        context.lineTo(width, height / 2);
-        context.stroke();
       }
       context.globalAlpha = 1;
     };
