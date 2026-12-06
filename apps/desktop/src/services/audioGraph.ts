@@ -4,6 +4,10 @@ let connectedAudio: HTMLAudioElement | null = null;
 let equalizerFilters: BiquadFilterNode[] = [];
 let equalizerValues = [0, 0, 0, 0, 0];
 const EQUALIZER_FREQUENCIES = [60, 250, 1000, 4000, 12000];
+// 1024-point FFT -> 512 bins, ~47 Hz/bin at 48 kHz, so kick and bass land in
+// the first bins where they were invisible at 128 (375 Hz/bin).
+const FFT_SIZE = 1024;
+const SMOOTHING = 0.78;
 
 /** Connects only the actual local playback element; no synthetic source is generated. */
 export async function connectAudioAnalysis(
@@ -19,8 +23,8 @@ export async function connectAudioAnalysis(
       context = new AudioContextCtor();
       const active = context;
       analyser = active.createAnalyser();
-      analyser.fftSize = 128;
-      analyser.smoothingTimeConstant = 0.82;
+      analyser.fftSize = FFT_SIZE;
+      analyser.smoothingTimeConstant = SMOOTHING;
       const source = active.createMediaElementSource(audio);
       equalizerFilters = EQUALIZER_FREQUENCIES.map((frequency, index) => {
         const filter = active.createBiquadFilter();
@@ -59,15 +63,63 @@ export function setAudioEqualizer(bands: number[]) {
   });
 }
 
+// --- Tap path -----------------------------------------------------------
+// Remote streams (and the browser preview) cannot route the <audio> element
+// through a MediaElementSource without CORS, so the element's output is
+// tapped via captureStream() instead: the element keeps playing directly to
+// the speakers, and the graph only reads the tap for analysis.
+let tapContext: AudioContext | null = null;
+let tapAnalyser: AnalyserNode | null = null;
+let tapAudio: HTMLAudioElement | null = null;
+
+type CaptureCapable = HTMLAudioElement & {
+  captureStream?: () => MediaStream;
+  mozCaptureStream?: () => MediaStream;
+};
+
+/** Analysis-only analyser for media that cannot use connectAudioAnalysis. */
+export async function connectStreamAnalysis(
+  audio: HTMLAudioElement,
+): Promise<AnalyserNode | null> {
+  const target = audio as CaptureCapable;
+  const capture = target.captureStream?.bind(target) ?? target.mozCaptureStream?.bind(target);
+  if (!capture) return null;
+  try {
+    if (tapAudio !== audio || !tapContext || !tapAnalyser) {
+      if (tapContext) await tapContext.close().catch(() => undefined);
+      const active = new AudioContext();
+      const created = active.createAnalyser();
+      created.fftSize = FFT_SIZE;
+      created.smoothingTimeConstant = SMOOTHING;
+      const stream = capture();
+      const source = active.createMediaStreamSource(stream);
+      source.connect(created); // analysis only — never to destination
+      tapContext = active;
+      tapAnalyser = created;
+      tapAudio = audio;
+    }
+    const active = tapContext;
+    if (active.state === "suspended") await active.resume();
+    return tapAnalyser;
+  } catch {
+    return null;
+  }
+}
+
 export function currentAudioAnalyser(): AnalyserNode | null {
-  return analyser;
+  return analyser ?? tapAnalyser;
 }
 
 export async function closeAudioAnalysis() {
   const old = context;
+  const oldTap = tapContext;
   context = null;
   analyser = null;
   connectedAudio = null;
   equalizerFilters = [];
+  tapContext = null;
+  tapAnalyser = null;
+  tapAudio = null;
   if (old && old.state !== "closed") await old.close().catch(() => undefined);
+  if (oldTap && oldTap.state !== "closed") await oldTap.close().catch(() => undefined);
 }

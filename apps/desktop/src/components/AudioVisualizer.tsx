@@ -103,6 +103,25 @@ export function AudioVisualizer({
     ).matches;
     let nebulaAngle = 0;
     let ncsAngle = 0;
+    // Beat envelope: instantaneous bass vs its rolling average — pumps the
+    // spectrum on kicks instead of merely shadowing the smoothed FFT.
+    let beatEnv = 0;
+    let bassAvg = 0.25;
+    const dtBeat = (dtSeconds: number) => {
+      beatEnv *= Math.exp(-dtSeconds * 5.2);
+    };
+    const updateBeat = (bass: number, dtSeconds: number) => {
+      bassAvg += (bass - bassAvg) * 0.045;
+      const reference = Math.max(0.06, bassAvg * 1.28);
+      const kick = Math.max(0, bass - reference);
+      beatEnv = Math.max(beatEnv * Math.exp(-dtSeconds * 5.2), Math.min(1, kick * 2.4));
+    };
+    const bassOf = (buf: Uint8Array) => {
+      const end = Math.min(10, buf.length);
+      let sum = 0;
+      for (let i = 1; i < end; i++) sum += buf[i] ?? 0;
+      return sum / ((end - 1) * 255);
+    };
 
     const accentRgb = () => {
       const now = performance.now();
@@ -235,27 +254,37 @@ export function AudioVisualizer({
       const wantsNebula = normalized.includes("nebula");
       const wantsNcs = normalized.includes("ncs");
 
-      const live = Boolean(analyser) && p.native;
+      const live = Boolean(analyser);
       const data = (() => {
         if (wantsWave) {
           if (live && analyser) {
             if (!timeBuf || timeBuf.length !== analyser.fftSize)
               timeBuf = new Uint8Array(analyser.fftSize);
             analyser.getByteTimeDomainData(timeBuf);
+            // beat reference still comes from the frequency bins
+            if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
+              freqBuf = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(freqBuf);
+            updateBeat(bassOf(freqBuf), dt);
+            const mix = energy * (1 + beatEnv * 0.45);
             for (let i = 0; i < timeBuf.length; i++)
-              timeBuf[i] = Math.round(128 + (timeBuf[i] - 128) * energy);
+              timeBuf[i] = Math.round(128 + (timeBuf[i] - 128) * mix);
             return timeBuf;
           }
+          dtBeat(dt);
           return synthWave(1024);
         }
         if (live && analyser) {
           if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
             freqBuf = new Uint8Array(analyser.frequencyBinCount);
           analyser.getByteFrequencyData(freqBuf);
+          updateBeat(bassOf(freqBuf), dt);
+          const gain = energy * (1 + beatEnv * 0.65);
           for (let i = 0; i < freqBuf.length; i++)
-            freqBuf[i] = Math.round(freqBuf[i] * energy);
+            freqBuf[i] = Math.min(255, Math.round(freqBuf[i] * gain));
           return freqBuf;
         }
+        dtBeat(dt);
         return synth(96);
       })();
 
@@ -308,7 +337,7 @@ export function AudioVisualizer({
           let bass = 0;
           for (let i = 0; i < 8; i++) bass += data[i] ?? 0;
           bass /= 8 * 255;
-          nebulaAngle += (0.004 + bass * 0.028) * (0.25 + energy);
+          nebulaAngle += (0.004 + bass * 0.028 + beatEnv * 0.012) * (0.25 + energy);
           const sprite = glowSprite(accent.r, accent.g, accent.b);
           context.globalAlpha = 0.1 + bass * 0.12;
           context.beginPath();
@@ -342,7 +371,7 @@ export function AudioVisualizer({
           let bass = 0;
           for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
           bass /= 2550;
-          ncsAngle += (0.0012 + bass * 0.004) * (0.25 + energy);
+          ncsAngle += (0.0012 + bass * 0.004 + beatEnv * 0.0018) * (0.25 + energy);
           const discR = minDim * 0.2 * (1 + bass * 0.16);
           const accentCss = `${accent.r}, ${accent.g}, ${accent.b}`;
           const sprite = glowSprite(accent.r, accent.g, accent.b);
@@ -520,7 +549,11 @@ export function AudioVisualizer({
 
     const frameStep = (timestamp: number) => {
       frame = 0;
-      if (timestamp - lastFrame >= intervalFor()) {
+      const interval = intervalFor();
+      // rAF timestamps jitter by a millisecond or two on a steady vsync —
+      // a bare >= threshold would skip every other beat and halve the fps.
+      const tolerance = Math.min(4, interval / 3);
+      if (timestamp - lastFrame >= interval - tolerance) {
         drawFrame();
         lastFrame = timestamp;
       }

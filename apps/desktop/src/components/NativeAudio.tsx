@@ -3,6 +3,7 @@ import { isNativeDesktop, nativeMediaUrl } from "../services/adapters";
 import {
   closeAudioAnalysis,
   connectAudioAnalysis,
+  connectStreamAnalysis,
   setAudioEqualizer,
 } from "../services/audioGraph";
 import {
@@ -253,7 +254,15 @@ export function NativeAudio() {
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
-      } else start();
+      } else {
+        // Browser preview / signed remote streams: tap the element's
+        // output (no CORS needed) so beats are still visualized.
+        void connectStreamAnalysis(audio).then((activeAnalyser) => {
+          if (activeAnalyser)
+            window.dispatchEvent(new Event("nasheed-analyser-ready"));
+          start();
+        });
+      }
     }
   }, [playing, currentId, effectiveEqualizer]);
 
@@ -310,7 +319,11 @@ export function NativeAudio() {
               usePlayer.getState().equalizerEnabled ? usePlayer.getState().equalizer : [0, 0, 0, 0, 0],
             ).then(start);
           } else {
-            start();
+            void connectStreamAnalysis(audio).then((activeAnalyser) => {
+              if (activeAnalyser)
+                window.dispatchEvent(new Event("nasheed-analyser-ready"));
+              start();
+            });
           }
         }
       })
