@@ -19,7 +19,11 @@ export function Artwork({
   const src = track.artworkUrl && track.artworkUrl !== failedSrc ? track.artworkUrl : undefined;
   return (
     <motion.div
-      layout
+      // layout="position" only: framer-motion's default `layout` also projects
+      // SIZE (non-uniform scale/translate from the measured rect to the new
+      // one). On the full-screen stage that projection can strand the image
+      // zoomed and off-centre; position-only keeps the morph, never mis-scales.
+      layout="position"
       className={`art art-photo art-${size} ${className}`}
       aria-label={src ? `Artwork for ${track.album}` : `Universal IslamicLib artwork (no cover art found)`}
     >
