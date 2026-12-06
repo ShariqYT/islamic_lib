@@ -36,6 +36,8 @@ type Store = {
   currentId: string;
   playing: boolean;
   elapsed: number;
+  /** Fractional playhead seconds — used for silky extrapolation. */
+  elapsedFloat: number;
   /** Seconds of media buffered ahead (for the YouTube-style timeline). */
   buffered: number;
   queue: string[];
@@ -195,6 +197,7 @@ export const usePlayer = create<Store>()(
       currentId: initialTracks[0]?.id ?? "",
       playing: false,
       elapsed: 0,
+      elapsedFloat: 0,
       buffered: 0,
       queue: initialQueue,
       favorites: [...seedFavorites],
@@ -289,6 +292,7 @@ export const usePlayer = create<Store>()(
           currentId: id,
           playing: true,
           elapsed: resume,
+          elapsedFloat: resume,
           queue: [id, ...state.queue.filter((item) => item !== id)],
           recentIds: [
             id,
@@ -320,7 +324,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         if (i >= q.length - 1 && state.repeatMode === "off") {
-          set({ playing: false, elapsed: 0, buffered: 0 });
+          set({ playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 });
           return;
         }
         const nextIndex =
@@ -331,6 +335,7 @@ export const usePlayer = create<Store>()(
         set({
           currentId: nextId,
           elapsed: 0,
+          elapsedFloat: 0,
           playing: true,
           recentIds: [
             nextId,
@@ -353,7 +358,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         const id = q[i < 0 ? q.length - 1 : (i - 1 + q.length) % q.length]!;
-        set({ currentId: id, elapsed: 0, buffered: 0, playing: true });
+        set({ currentId: id, elapsed: 0, elapsedFloat: 0, buffered: 0, playing: true });
       },
       tick: () => {
         const state = get();
@@ -362,7 +367,7 @@ export const usePlayer = create<Store>()(
         );
         if (!current || !state.playing) return;
         if (state.elapsed >= current.duration) {
-          if (state.repeatMode === "one") set({ elapsed: 0 });
+          if (state.repeatMode === "one") set({ elapsed: 0, elapsedFloat: 0 });
           else get().next();
           return;
         }
@@ -370,6 +375,7 @@ export const usePlayer = create<Store>()(
         const nextElapsed = state.elapsed + (state.speed || 1);
         set((s) => ({
           elapsed: nextElapsed,
+          elapsedFloat: nextElapsed,
           // simulate a buffered window ~25s ahead of the playhead (preview only)
           buffered: Math.min(current.duration, nextElapsed + 25),
           listeningSeconds: {
@@ -475,7 +481,7 @@ export const usePlayer = create<Store>()(
       restorePosition: (id) =>
         set((state) => {
           const pos = state.positions[id] ?? 0;
-          return { currentId: id, playing: true, elapsed: pos };
+          return { currentId: id, playing: true, elapsed: pos, elapsedFloat: pos };
         }),
       clearPosition: (id) =>
         set((state) => {

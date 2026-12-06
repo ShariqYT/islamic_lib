@@ -55,7 +55,7 @@ export function NativeAudio() {
   const shuffle = usePlayer((s) => s.shuffle);
   const repeatMode = usePlayer((s) => s.repeatMode);
   const signedInEmail = usePlayer((s) => s.signedInEmail);
-  const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed });
+  const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed: Math.floor(elapsed), elapsedFloat: elapsed });
   const publishBuffered = () => {
     try {
       const ranges = audioRef.current?.buffered;
@@ -74,7 +74,7 @@ export function NativeAudio() {
     audio.crossOrigin = "anonymous";
     audioRef.current = audio;
     const onTime = () => {
-      setElapsed(Math.floor(audio.currentTime || 0));
+      setElapsed(audio.currentTime || 0);
       publishBuffered();
     };
     const onProgress = () => publishBuffered();
@@ -139,7 +139,7 @@ export function NativeAudio() {
       const value = (event as CustomEvent<number>).detail;
       if (Number.isFinite(value) && audio.duration) {
         audio.currentTime = Math.min(Math.max(value, 0), audio.duration);
-        setElapsed(Math.floor(audio.currentTime));
+        setElapsed(audio.currentTime);
       }
     };
     window.addEventListener("nasheed-seek", onSeek);

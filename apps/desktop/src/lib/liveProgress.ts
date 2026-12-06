@@ -17,21 +17,23 @@ let anchorAt = 0;
 let seeded = false;
 
 usePlayer.subscribe((state) => {
-  if (state.elapsed !== anchorSecond) {
-    anchorSecond = state.elapsed;
+  const precise = state.elapsedFloat ?? state.elapsed;
+  if (precise !== anchorSecond) {
+    anchorSecond = precise;
     anchorAt = performance.now();
   }
 });
 
 function liveSeconds(duration: number): number {
   const state = usePlayer.getState();
+  const precise = state.elapsedFloat ?? state.elapsed;
   if (!seeded) {
-    anchorSecond = state.elapsed;
+    anchorSecond = precise;
     anchorAt = performance.now();
     seeded = true;
   }
   if (!state.playing || duration <= 0) {
-    return Math.min(Math.max(state.elapsed, 0), Math.max(duration, 0));
+    return Math.min(Math.max(precise, 0), Math.max(duration, 0));
   }
   const advanced = ((performance.now() - anchorAt) / 1000) * (state.speed || 1);
   return Math.min(Math.max(anchorSecond + advanced, 0), duration);

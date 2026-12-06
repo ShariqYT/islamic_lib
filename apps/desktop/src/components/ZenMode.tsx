@@ -28,7 +28,7 @@ import { HintTooltip } from "./ui/tooltip";
 function seek(seconds: number) {
   if (isNativeDesktop)
     window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds });
+  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
 
 const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo", "Nebula"] as const;

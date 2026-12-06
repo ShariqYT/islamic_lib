@@ -35,7 +35,7 @@ import type { Track } from "../types";
 function seek(seconds: number) {
   if (isNativeDesktop)
     window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds });
+  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;

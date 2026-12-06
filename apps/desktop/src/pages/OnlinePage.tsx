@@ -603,7 +603,7 @@ function TrackDetailView({
     if (isNativeDesktop) {
       window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
     }
-    usePlayer.setState({ elapsed: seconds });
+    usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
   };
 
   if (error) {
