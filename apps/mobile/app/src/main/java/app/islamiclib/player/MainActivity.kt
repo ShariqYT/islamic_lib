@@ -852,6 +852,8 @@ class MainActivity : Activity() {
     // -- Bottom navigation & pages -----------------------------------------
 
     private fun setupPages() {
+        // material 1.12: no XML attr for the active indicator — code only.
+        binding.bottomNav.setItemActiveIndicatorEnabled(false)
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_online -> selectPage(1)
