@@ -79,7 +79,8 @@ export function BottomPlayer() {
 
   return (
     <footer className="bottom-player" aria-label="Now playing bar">
-      {/* razor-thin full-width seek across the top edge */}
+      {/* razor-thin seek line flush with the bar's top edge (custom overlay;
+          the input above it is a fully transparent, wide hit area) */}
       <input
         className="bp-seek"
         type="range"
@@ -87,10 +88,17 @@ export function BottomPlayer() {
         max={duration || 1}
         value={Math.min(elapsed, duration)}
         onChange={(e) => seek(Number(e.target.value))}
-        style={RangeStyle(elapsed, duration)}
         aria-label="Playback position"
         tabIndex={track ? 0 : -1}
       />
+      <div
+        className="bp-progress"
+        style={{ "--range-fill": `${duration > 0 ? (Math.min(elapsed, duration) / duration) * 100 : 0}%` } as CSSProperties}
+        aria-hidden="true"
+      >
+        <span className="bp-progress-fill" />
+        <span className="bp-progress-thumb" />
+      </div>
 
       <div className="bp-side bp-left">
         {track ? (

@@ -13,8 +13,11 @@ function formatRemaining(ms: number): string {
   return `${min}:${String(sec).padStart(2, "0")} left`;
 }
 
-/** Sleep timer — fades the player to silence after a chosen duration. */
-export function SleepTimer({ onExpire }: { onExpire: () => void }) {
+/** Sleep timer — fades the player to silence after a chosen duration.
+ *  `direction="up"` (default) opens the popover above the trigger, which is
+ *  what the bottom player and Zen tools need; the full-screen header
+ *  passes direction="down". */
+export function SleepTimer({ onExpire, direction = "up" }: { onExpire: () => void; direction?: "up" | "down" }) {
   const sleepTimer = usePlayer((s) => s.sleepTimer);
   const setSleepTimer = usePlayer((s) => s.setSleepTimer);
   const clearSleepTimer = usePlayer((s) => s.clearSleepTimer);
@@ -97,7 +100,7 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
         </button>
       </HintTooltip>
       {open && (
-        <div className="sleep-timer-popover" role="menu">
+        <div className={`sleep-timer-popover sleep-timer-${direction}`} role="menu">
           <div className="sleep-timer-head">
             <span className="sleep-timer-title">
               <Timer size={15} /> Sleep timer

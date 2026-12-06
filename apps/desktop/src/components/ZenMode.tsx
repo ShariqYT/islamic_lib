@@ -21,6 +21,7 @@ import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { SleepTimer } from "./SleepTimer";
+import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
 
 function seek(seconds: number) {
@@ -29,7 +30,7 @@ function seek(seconds: number) {
   else usePlayer.setState({ elapsed: seconds });
 }
 
-const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo"] as const;
+const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo", "Nebula"] as const;
 
 /**
  * Zen Mode — immersive, distraction-free listening.
@@ -118,6 +119,7 @@ export function ZenMode() {
         >
           <div className="zen-aura zen-aura-a" />
           <div className="zen-aura zen-aura-b" />
+          <Particles className="zen-particles" density={88} />
           <div className="zen-grain" />
 
           <HintTooltip label="Exit zen mode (Z)" side="left">

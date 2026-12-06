@@ -26,6 +26,7 @@ import { MagneticButton } from "@/components/ui/magnetic-button";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
+import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
 import type { Track } from "../types";
 
@@ -108,6 +109,7 @@ export function ExpandedStage() {
             transition={{ duration: 0.35 }}
           >
             <div className="expanded-ambient" aria-hidden />
+            <Particles className="expanded-particles" density={56} />
             <div className="expanded-grain" aria-hidden />
 
             <header className="expanded-top">
@@ -142,6 +144,7 @@ export function ExpandedStage() {
                   </button>
                 </HintTooltip>
                 <SleepTimer
+                  direction="down"
                   onExpire={() => {
                     if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
                     usePlayer.setState({ playing: false });

@@ -3,7 +3,8 @@ import { currentAudioAnalyser } from "../services/audioGraph";
 
 /**
  * Canvas visualizer for the loopback audio analyser.
- * Modes: Spectrum, Waveform, Mirror (symmetric bars), Halo (radial ring).
+ * Modes: Spectrum, Waveform, Mirror (symmetric bars), Halo (radial ring),
+ *        Nebula (golden-angle orbit of frequency-reactive light motes).
  */
 export function AudioVisualizer({
   playing,
@@ -37,6 +38,8 @@ export function AudioVisualizer({
     const wantsWave = normalized.includes("wave");
     const wantsMirror = normalized.includes("mirror");
     const wantsHalo = normalized.includes("halo");
+    const wantsNebula = normalized.includes("nebula");
+    let nebulaAngle = 0;
 
     const resize = () => {
       const box = canvas.getBoundingClientRect();
@@ -119,6 +122,41 @@ export function AudioVisualizer({
             context.roundRect(i * (bar + gap), mid - h, bar, h * 2, 2);
             context.fill();
           }
+          return;
+        }
+
+        if (wantsNebula) {
+          const cx = width / 2;
+          const cy = height / 2;
+          const reach = Math.min(width, height) * 0.46;
+          const points =
+            quality === "efficient" ? 40 : quality === "balanced" ? 64 : 88;
+          const bass = data.slice(0, 8).reduce((a, b) => a + b, 0) / 8 / 255;
+          nebulaAngle += 0.012 + bass * 0.03;
+          context.globalAlpha = 0.1 + bass * 0.12;
+          context.beginPath();
+          context.arc(cx, cy, reach * (0.5 + bass * 0.3), 0, Math.PI * 2);
+          context.fill();
+          for (let i = 0; i < points; i++) {
+            const t = i / points;
+            const bin = Math.min(
+              data.length - 1,
+              Math.floor(Math.pow(t, 1.5) * data.length * 0.72),
+            );
+            const sample = (data[bin] ?? 0) / 255;
+            const angle = i * 2.399963 + nebulaAngle;
+            const orbit = (0.16 + t * 0.84) * reach * (1 + sample * 0.28 + bass * 0.12);
+            const x = cx + Math.cos(angle) * orbit;
+            const y = cy + Math.sin(angle) * orbit;
+            const radius = 0.7 + sample * 2.6;
+            context.globalAlpha = 0.3 + sample * 0.7;
+            context.shadowBlur = 6 + sample * 16;
+            context.shadowColor = `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`;
+            context.beginPath();
+            context.arc(x, y, radius, 0, Math.PI * 2);
+            context.fill();
+          }
+          context.shadowBlur = 0;
           return;
         }
 
