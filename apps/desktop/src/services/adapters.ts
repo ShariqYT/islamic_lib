@@ -102,3 +102,19 @@ export async function nativeMediaUrl(track: Track): Promise<string> {
   const base = await getMediaBase();
   return `${base}&path=${encodeURIComponent(track.path)}`;
 }
+
+/**
+ * Turn a signed remote https URL into a loopback URL the local media server
+ * proxies (with range support and CORS echo). The WebView then sees a
+ * CORS-clean source, which is what allows the audio analyser, EQ and the
+ * visualizer to react to online catalog audio. Returns null when the
+ * loopback server is unavailable so callers can fall back to the raw URL.
+ */
+export async function loopbackRemoteMediaUrl(remoteUrl: string): Promise<string | null> {
+  try {
+    const base = await getMediaBase();
+    return `${base}&url=${encodeURIComponent(remoteUrl)}`;
+  } catch {
+    return null;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { isNativeDesktop, nativeMediaUrl } from "../services/adapters";
+import { isNativeDesktop, loopbackRemoteMediaUrl, nativeMediaUrl } from "../services/adapters";
 import {
   closeAudioAnalysis,
   connectAudioAnalysis,
@@ -33,8 +33,10 @@ function currentTrack(): Track | undefined {
  * - Local files and downloaded recordings play through the token-protected
  *   loopback media server (WebAudio analyser + equalizer attached).
  * - Online catalog recordings resolve a short-lived signed audio URL from
- *   the website (sign-in required, exactly like the website player) and
- *   stream directly; the analyser stays detached for remote media.
+ *   the website (sign-in required, exactly like the website player) and, on
+ *   the native build, stream through the loopback media server's remote
+ *   proxy: the WebView gets a CORS-clean, range-capable source so the
+ *   analyser, equalizer and visualizer work for online audio too.
  * - When a queue of online recordings ends, the website's autoplay continues
  *   with similar recordings. Listening sessions and player state sync to the
  *   signed-in account.
@@ -251,14 +253,16 @@ export function NativeAudio() {
         });
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
-      if (isNativeDesktop && !remote) {
+      const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
+      if (isNativeDesktop && (!remote || proxiedRemote)) {
         void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
-      } else if (track?.source === "online") {
-        // Signed remote streams: reuse the CORS probe (falls back to the tap).
+      } else if (track?.source === "online" && !/127\.0\.0\.1|localhost/.test(audio.src)) {
+        // Signed remote stream played straight from storage (loopback proxy
+        // unavailable): reuse the CORS probe (falls back to the tap).
         void connectRemoteProbe(audio.src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
@@ -289,24 +293,30 @@ export function NativeAudio() {
     let cancelled = false;
     audio.pause();
     audio.dataset.trackId = "";
-    const resolve = async (): Promise<{ src: string; remote: boolean }> => {
-      if (track.path) return { src: await nativeMediaUrl(track), remote: false };
+    const resolve = async (): Promise<{ src: string; remote: boolean; viaLoopbackProxy: boolean }> => {
+      if (track.path) return { src: await nativeMediaUrl(track), remote: false, viaLoopbackProxy: false };
       const media = await getMediaUrl(track.slug!);
-      return { src: media.audioUrl, remote: true };
+      // Native desktop: stream the signed URL through the loopback media
+      // server so the WebView gets a CORS-clean, range-capable source and
+      // the analyser/EQ work for online audio too.
+      const proxied = isNativeDesktop ? await loopbackRemoteMediaUrl(media.audioUrl) : null;
+      if (proxied) return { src: proxied, remote: true, viaLoopbackProxy: true };
+      return { src: media.audioUrl, remote: true, viaLoopbackProxy: false };
     };
     resolve()
-      .then(({ src, remote }) => {
+      .then(({ src, remote, viaLoopbackProxy }) => {
         if (
           cancelled ||
           audioRef.current !== audio ||
           usePlayer.getState().currentId !== currentId
         )
           return;
-        if (remote) {
-          // Remote media must not carry crossOrigin=anonymous: the signed
-          // storage URL may not send CORS headers, and the element itself
-          // can play cross-origin media without them. The WebAudio analyser
-          // (which would need CORS) stays detached for remote tracks.
+        if (remote && !viaLoopbackProxy) {
+          // Remote media played straight from signed storage must not carry
+          // crossOrigin=anonymous: the URL may not send CORS headers, and the
+          // element itself can play cross-origin media without them. The
+          // WebAudio analyser (which would need CORS) stays detached. The
+          // loopback proxy above is CORS-clean, so it keeps the attribute.
           audio.removeAttribute("crossorigin");
         } else {
           audio.crossOrigin = "anonymous";
@@ -323,7 +333,7 @@ export function NativeAudio() {
                 `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
               );
             });
-          if (!remote) {
+          if (!remote || viaLoopbackProxy) {
             void connectAudioAnalysis(
               audio,
               usePlayer.getState().equalizerEnabled ? usePlayer.getState().equalizer : [0, 0, 0, 0, 0],

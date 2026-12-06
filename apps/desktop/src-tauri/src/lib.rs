@@ -482,10 +482,12 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     let query = target.split_once('?').map(|(_, query)| query).unwrap_or("");
     let mut requested_path = None;
     let mut request_token = None;
+    let mut requested_url = None;
     for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
         match key.as_ref() {
             "path" => requested_path = Some(value.into_owned()),
             "token" => request_token = Some(value.into_owned()),
+            "url" => requested_url = Some(value.into_owned()),
             _ => {}
         }
     }
@@ -511,6 +513,13 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     }
     if method != "GET" && method != "HEAD" {
         write_plain_response(&mut stream, 405, "Method Not Allowed", b"method not allowed", &origin);
+        return;
+    }
+    if let Some(remote_url) = requested_url {
+        // Remote proxy: stream a signed https URL through the loopback so
+        // the WebView sees a CORS-clean, range-capable media source (which
+        // is what lets the analyser/EQ react to online catalog audio).
+        serve_remote_request(&mut stream, &remote_url, method, &range_header, &cors_headers, &origin);
         return;
     }
     let Some(path_value) = requested_path else {
@@ -562,6 +571,95 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     }
     // Bounded streaming: at most 64 KiB in flight, whatever the file size.
     let mut limited = (&file).take(content_length);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match limited.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if stream.write_all(&buf[..n]).is_err() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Proxy a signed remote media URL through the loopback server, preserving
+/// single-range semantics and replying with the limiter's own CORS headers.
+/// Bodies stream in bounded 64 KiB chunks, exactly like local files.
+fn serve_remote_request(
+    stream: &mut TcpStream,
+    remote_url: &str,
+    method: &str,
+    range_header: &str,
+    cors_headers: &str,
+    origin: &str,
+) {
+    let trimmed = remote_url.trim();
+    if trimmed.len() > 4096 || !trimmed.to_ascii_lowercase().starts_with("https://") {
+        write_plain_response(stream, 400, "Bad Request", b"only https remote media can be proxied", origin);
+        return;
+    }
+    // No overall timeout: a listened-to stream stays open for as long as the
+    // user keeps it open. Only connect is bounded.
+    let client = match reqwest::blocking::Client::builder()
+        .user_agent("IslamicLibDesktop/0.2 (Tauri; Windows)")
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => {
+            write_plain_response(stream, 502, "Bad Gateway", b"remote audio unavailable", origin);
+            return;
+        }
+    };
+    let mut request = if method == "HEAD" { client.head(trimmed) } else { client.get(trimmed) };
+    if !range_header.is_empty() {
+        request = request.header(reqwest::header::RANGE, range_header);
+    }
+    let response = match request.send() {
+        Ok(response) => response,
+        Err(_) => {
+            write_plain_response(stream, 502, "Bad Gateway", b"remote audio unavailable", origin);
+            return;
+        }
+    };
+    let status_code = response.status().as_u16();
+    if !response.status().is_success() {
+        // Typically an expired signature (403) or a missing object (404).
+        write_plain_response(stream, status_code, "Upstream Error", b"remote audio unavailable", origin);
+        return;
+    }
+    let upstream_headers = response.headers().clone();
+    let content_length = upstream_headers
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let content_range = upstream_headers
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let content_type = upstream_headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("audio/mpeg")
+        .to_string();
+    let reason = if status_code == 206 { "Partial Content" } else { "OK" };
+    let mut head = format!(
+        "HTTP/1.1 {status_code} {reason}\r\n{cors_headers}Content-Type: {content_type}\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n"
+    );
+    if let Some(length) = &content_length {
+        head.push_str(&format!("Content-Length: {length}\r\n"));
+    }
+    if let Some(range) = &content_range {
+        head.push_str(&format!("Content-Range: {range}\r\n"));
+    }
+    head.push_str("\r\n");
+    if stream.write_all(head.as_bytes()).is_err() || method == "HEAD" {
+        return;
+    }
+    let limit = content_length.as_deref().and_then(|value| value.parse::<u64>().ok()).unwrap_or(u64::MAX);
+    let mut limited = response.take(limit);
     let mut buf = [0u8; 64 * 1024];
     loop {
         match limited.read(&mut buf) {
