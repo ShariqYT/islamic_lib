@@ -1,9 +1,10 @@
 //! IslamicLib desktop player (Tauri 2).
 //!
-//! Offline-first local nasheed player. The bundled React interface scans
-//! user-selected folders, reads local tags, and plays local media through a
-//! token-protected loopback HTTP server with range support. No online catalog,
-//! website webview, network account, or remote audio mode is included.
+//! IslamicLib desktop player (Tauri 2): a local-folder player that also
+//! streams the IslamicLib website catalog. Local media plays through a
+//! token-protected loopback HTTP server with range support; online features
+//! (catalog, account library, downloads) go through the reqwest bridge
+//! above against the website's JSON APIs — there is no embedded webview.
 
 use std::fs::File;
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
@@ -454,6 +455,325 @@ fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body:
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Online catalog bridge: HTTP client with a persisted session-cookie jar,
+// offline downloads, native file picking and presigned uploads.
+//
+// The website (islamiclib.vercel.app) is the account/catalog backend. The
+// desktop app talks to its JSON APIs from here (reqwest) so requests are
+// not subject to WebView CORS, and the Auth.js session cookie is kept in a
+// small JSON file inside the app-data folder so sign-in survives restarts
+// (the website session itself lives up to 7 days).
+// ---------------------------------------------------------------------------
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+struct CookieJar {
+    map: Mutex<HashMap<String, String>>,
+    file: PathBuf,
+}
+
+static COOKIE_JAR: OnceLock<CookieJar> = OnceLock::new();
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+#[derive(serde::Serialize)]
+pub struct HttpResult {
+    pub status: u16,
+    pub body: String,
+}
+
+#[derive(serde::Serialize)]
+pub struct DownloadedFileInfo {
+    pub filename: String,
+    pub path: String,
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct PickedFileInfo {
+    pub path: String,
+    pub name: String,
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: u64,
+}
+
+fn app_data_dir(app: &tauri::AppHandle) -> PathBuf {
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("islamiclib-desktop"))
+}
+
+fn downloads_dir(app: &tauri::AppHandle) -> PathBuf {
+    let dir = app_data_dir(app).join("downloads");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn http_client() -> &'static reqwest::Client {
+    HTTP_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent("IslamicLibDesktop/0.2 (Tauri; Windows)")
+            .timeout(Duration::from_secs(120))
+            .build()
+            .expect("could not build HTTP client")
+    })
+}
+
+fn cookie_jar(app: &tauri::AppHandle) -> &'static CookieJar {
+    COOKIE_JAR.get_or_init(|| {
+        let file = app_data_dir(app).join("session-cookies.json");
+        let mut map: HashMap<String, String> = HashMap::new();
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            if let Ok(parsed) = serde_json::from_str::<HashMap<String, String>>(&text) {
+                map = parsed;
+            }
+        }
+        CookieJar {
+            map: Mutex::new(map),
+            file,
+        }
+    })
+}
+
+impl CookieJar {
+    fn header(&self) -> String {
+        let jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+        jar.iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    fn store_set_cookie(&self, header_value: &str) {
+        // Keep only the name=value pair; attributes (Path, HttpOnly, ...)
+        // are re-sent by us on every request to the same backend.
+        let pair = header_value.split(';').next().unwrap_or("").trim();
+        let Some((name, value)) = pair.split_once('=') else {
+            return;
+        };
+        let name = name.trim().to_string();
+        let value = value.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let mut jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+        if value.is_empty() {
+            jar.remove(&name);
+        } else {
+            jar.insert(name, value);
+        }
+        if let Ok(text) = serde_json::to_string(&*jar) {
+            if let Some(parent) = self.file.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&self.file, text);
+        }
+    }
+
+    fn clear(&self) {
+        {
+            let mut jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+            jar.clear();
+        }
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+#[tauri::command]
+async fn http_request(
+    app: tauri::AppHandle,
+    method: String,
+    url: String,
+    body: Option<String>,
+    content_type: Option<String>,
+    extra_headers: Option<HashMap<String, String>>,
+) -> Result<HttpResult, String> {
+    let jar = cookie_jar(&app);
+    let client = http_client().clone();
+    let mut request = match method.to_ascii_uppercase().as_str() {
+        "GET" => client.get(&url),
+        "POST" => client.post(&url),
+        "PUT" => client.put(&url),
+        "PATCH" => client.patch(&url),
+        "DELETE" => client.delete(&url),
+        other => {
+            return Err(format!("unsupported HTTP method {other}"));
+        }
+    };
+    let cookie = jar.header();
+    if !cookie.is_empty() {
+        request = request.header("Cookie", cookie);
+    }
+    if let Some(headers) = extra_headers {
+        for (name, value) in headers {
+            request = request.header(&name, &value);
+        }
+    }
+    if let Some(content_type) = content_type {
+        request = request.header("Content-Type", content_type);
+    }
+    request = request.header("Accept", "application/json");
+    if let Some(body) = body {
+        request = request.body(body);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|err| format!("network request failed: {err}"))?;
+    let status = response.status().as_u16();
+    for value in response.headers().get_all(reqwest::header::SET_COOKIE).iter() {
+        if let Ok(text) = value.to_str() {
+            jar.store_set_cookie(text);
+        }
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|err| format!("could not read response: {err}"))?;
+    Ok(HttpResult {
+        status,
+        body: text,
+    })
+}
+
+#[tauri::command]
+fn http_clear_cookies(app: tauri::AppHandle) {
+    cookie_jar(&app).clear();
+}
+
+#[tauri::command]
+async fn download_file(
+    app: tauri::AppHandle,
+    url: String,
+    filename: String,
+) -> Result<DownloadedFileInfo, String> {
+    let safe_name: String = filename
+        .chars()
+        .map(|ch| {
+            if matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                ' '
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let safe_name = safe_name.trim().to_string();
+    if safe_name.is_empty() {
+        return Err("invalid download filename".to_string());
+    }
+    let dir = downloads_dir(&app);
+    let target = dir.join(&safe_name);
+    let mut request = http_client().get(&url);
+    let cookie = cookie_jar(&app).header();
+    if !cookie.is_empty() {
+        request = request.header("Cookie", cookie);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|err| format!("download request failed: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("download failed with status {}", response.status()));
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| format!("download failed: {err}"))?;
+    std::fs::write(&target, &bytes).map_err(|err| format!("could not save download: {err}"))?;
+    Ok(DownloadedFileInfo {
+        filename: safe_name,
+        path: target.to_string_lossy().into_owned(),
+        size_bytes: bytes.len() as u64,
+    })
+}
+
+#[tauri::command]
+fn list_downloads(app: tauri::AppHandle) -> Result<Vec<DownloadedFileInfo>, String> {
+    let dir = downloads_dir(&app);
+    let mut out = Vec::new();
+    let entries = std::fs::read_dir(&dir).map_err(|err| err.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let size_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
+        out.push(DownloadedFileInfo {
+            filename: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            path: path.to_string_lossy().into_owned(),
+            size_bytes,
+        });
+    }
+    out.sort_by(|a, b| a.filename.cmp(&b.filename));
+    Ok(out)
+}
+
+#[tauri::command]
+fn delete_download(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let dir = downloads_dir(&app);
+    let dir_canonical = dir
+        .canonicalize()
+        .map_err(|err| format!("downloads folder unavailable: {err}"))?;
+    let target = PathBuf::from(&path);
+    let target_canonical = target
+        .canonicalize()
+        .map_err(|err| format!("file not found: {err}"))?;
+    if !target_canonical.starts_with(&dir_canonical) {
+        return Err("refusing to delete a file outside the downloads folder".to_string());
+    }
+    std::fs::remove_file(&target_canonical).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn pick_file(kind: String) -> Option<PickedFileInfo> {
+    let dialog = rfd::FileDialog::new();
+    let dialog = if kind == "artwork" {
+        dialog
+            .set_title("Choose artwork")
+            .add_filter("Images", &["jpg", "jpeg", "png", "webp"])
+    } else {
+        dialog
+            .set_title("Choose an audio recording")
+            .add_filter("Audio", &["mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "webm"])
+    };
+    let path = dialog.pick_file()?;
+    let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    Some(PickedFileInfo {
+        name: path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        path: path.to_string_lossy().into_owned(),
+        size_bytes,
+    })
+}
+
+#[tauri::command]
+async fn upload_file(
+    url: String,
+    path: String,
+    content_type: String,
+) -> Result<(), String> {
+    let bytes = std::fs::read(&path).map_err(|err| format!("could not read file: {err}"))?;
+    let response = http_client()
+        .put(&url)
+        .header("Content-Type", &content_type)
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|err| format!("upload failed: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("upload failed with status {}", response.status()));
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // App entry point
 // ---------------------------------------------------------------------------
@@ -474,12 +794,20 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             pick_folder,
             reveal_file,
             default_music_folder,
-            media_server_base
+            media_server_base,
+            http_request,
+            http_clear_cookies,
+            download_file,
+            list_downloads,
+            delete_download,
+            pick_file,
+            upload_file
         ])
         .on_window_event(|window, event| {
             // Exit the whole process when the user closes the player window.

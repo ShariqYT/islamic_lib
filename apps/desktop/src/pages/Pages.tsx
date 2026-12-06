@@ -38,6 +38,12 @@ import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
 import { isNativeDesktop } from "../services/adapters";
 import { StatsPage } from "./StatsPage";
+import { OnlinePage } from "./OnlinePage";
+import { QuranPage } from "./QuranPage";
+import { WorshipPage } from "./WorshipPage";
+import { DownloadsPage } from "./DownloadsPage";
+import { AccountPage } from "./AccountPage";
+import { BookOpen, Globe, MoonStar, User } from "lucide-react";
 import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
@@ -93,6 +99,31 @@ const pageInfo: Record<
     eyebrow: "MAKE IT YOURS",
     title: "Settings",
     sub: "Appearance and playback preferences.",
+  },
+  online: {
+    eyebrow: "ISLAMICLIB CATALOG",
+    title: "Online catalog",
+    sub: "Stream nasheeds and naats from the IslamicLib catalog.",
+  },
+  quran: {
+    eyebrow: "THE NOBLE QUR'AN",
+    title: "Read & listen",
+    sub: "All 114 surahs with translations, recitation and tafsir.",
+  },
+  worship: {
+    eyebrow: "WORSHIP",
+    title: "Prayer, dhikr & remembrance",
+    sub: "Prayer times, Qibla, Hisn al-Muslim, du'as and guides.",
+  },
+  downloads: {
+    eyebrow: "OFFLINE LIBRARY",
+    title: "Downloads",
+    sub: "Recordings saved on this device for offline listening.",
+  },
+  account: {
+    eyebrow: "YOUR ACCOUNT",
+    title: "Account",
+    sub: "Sign in to sync favorites, playlists, history and reminders.",
   },
 };
 function Heading({
@@ -200,6 +231,24 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
               <div className="card-body">
                 <div className="card-title"><Music2 size={16} /> Playlists</div>
                 <div className="card-sub">Gather recordings around a moment</div>
+              </div>
+            </button>
+            <button className="card-tile" onClick={() => setPage("online")}>
+              <div className="card-body">
+                <div className="card-title"><Globe size={16} /> Online catalog</div>
+                <div className="card-sub">Stream from islamiclib.vercel.app</div>
+              </div>
+            </button>
+            <button className="card-tile" onClick={() => setPage("quran")}>
+              <div className="card-body">
+                <div className="card-title"><BookOpen size={16} /> Qur'an</div>
+                <div className="card-sub">Read, listen and memorise</div>
+              </div>
+            </button>
+            <button className="card-tile" onClick={() => setPage("worship")}>
+              <div className="card-body">
+                <div className="card-title"><MoonStar size={16} /> Worship</div>
+                <div className="card-sub">Prayer times, Hisn and du'as</div>
               </div>
             </button>
           </div>
@@ -785,6 +834,60 @@ const equalizerPresets = [
 ];
 const equalizerBands = ["60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"];
 
+
+function AccountSettingsRow() {
+  const signedInEmail = usePlayer((s) => s.signedInEmail);
+  const accountName = usePlayer((s) => s.accountName);
+  const unread = usePlayer((s) => s.unreadNotifications);
+  const setPage = usePlayer((s) => s.setPage);
+  return (
+    <div className="setting-row">
+      <div className="label">
+        <b>{signedInEmail ? (accountName || signedInEmail) : "Not signed in"}</b>
+        <small>{signedInEmail ? `Signed in${unread ? ` · ${unread} unread notification${unread === 1 ? "" : "s"}` : ""}` : "Streaming and downloads need an account"}</small>
+      </div>
+      <Button size="sm" variant="ghost" onClick={() => setPage("account")}>
+        <User size={14} /> {signedInEmail ? "Manage account" : "Sign in"}
+      </Button>
+    </div>
+  );
+}
+
+function LanguageSettingsRow() {
+  const uiLanguage = usePlayer((s) => s.uiLanguage);
+  const setUiLanguage = usePlayer((s) => s.setUiLanguage);
+  return (
+    <div className="setting-row">
+      <div className="label"><b>App language</b><small>Interface language — Urdu and Arabic switch the layout to RTL</small></div>
+      <div className="switch-group">
+        {([["en", "English"], ["ur", "اردو"], ["ar", "العربية"]] as const).map(([id, label]) => (
+          <button key={id} className={uiLanguage === id ? "selected" : ""} onClick={() => setUiLanguage(id)}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PrayerAlertRow() {
+  const prayerAlerts = usePlayer((s) => s.prayerAlerts);
+  const setPrayerAlerts = usePlayer((s) => s.setPrayerAlerts);
+  const setPage = usePlayer((s) => s.setPage);
+  return (
+    <>
+      <div className="setting-row">
+        <div className="label"><b>Prayer-time alerts</b><small>Notify when Fajr, Dhuhr, Asr, Maghrib or Isha enters</small></div>
+        <Switch checked={prayerAlerts} onCheckedChange={(v) => setPrayerAlerts(v)} />
+      </div>
+      <div className="setting-row" style={{ borderBottom: 0 }}>
+        <div className="label"><b>Place &amp; method</b><small>Choose your city, calculation method and Asr madhab</small></div>
+        <Button size="sm" variant="ghost" onClick={() => setPage("worship")}>
+          <MoonStar size={14} /> Open Worship
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function SettingsPage() {
   const theme = usePlayer((s) => s.theme),
     setTheme = usePlayer((s) => s.setTheme),
@@ -919,9 +1022,28 @@ function SettingsPage() {
 
         <section className="settings-group">
           <div className="settings-group-title">
+            <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
+            <h2>Your IslamicLib account</h2>
+            <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
+          </div>
+          <AccountSettingsRow />
+          <LanguageSettingsRow />
+        </section>
+
+        <section className="settings-group">
+          <div className="settings-group-title">
+            <span className="eyebrow">WORSHIP</span>
+            <h2>Prayer alerts</h2>
+            <p>Be notified on this device when each prayer enters. Place, calculation method and madhab are set in the Worship tab.</p>
+          </div>
+          <PrayerAlertRow />
+        </section>
+
+        <section className="settings-group">
+          <div className="settings-group-title">
             <span className="eyebrow">PRIVATE BY DESIGN</span>
             <h2>Local library</h2>
-            <p>IslamicLib is designed around recordings already on this device. It has no online music catalog.</p>
+            <p>Your own files stay on this device. Online streaming, downloads and sync only happen through your IslamicLib account.</p>
           </div>
           <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
             <span className="stat-dot" />
@@ -996,6 +1118,16 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
         <FoldersPage onImportFolder={onImportFolder} />
       ) : page === "stats" ? (
         <StatsPage />
+      ) : page === "online" ? (
+        <OnlinePage />
+      ) : page === "quran" ? (
+        <QuranPage />
+      ) : page === "worship" ? (
+        <WorshipPage />
+      ) : page === "downloads" ? (
+        <DownloadsPage />
+      ) : page === "account" ? (
+        <AccountPage />
       ) : (
         <SettingsPage />
       )}

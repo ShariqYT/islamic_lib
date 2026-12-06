@@ -1,0 +1,595 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookOpen,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  ChevronLeft,
+  Copy,
+  Eye,
+  Link2,
+  Pause,
+  Play,
+  Search,
+  Sparkles,
+} from "lucide-react";
+import { usePlayer } from "../stores/player";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Slider } from "../components/ui/slider";
+import { absoluteUrl, notify } from "../services/api";
+import { juzOfVerse, pageOfVerse } from "../data/quranMeta";
+import {
+  BASMALAH,
+  duaOfTheDay,
+  getSurah,
+  getSurahIndex,
+  getTafsir,
+  getVerse,
+  globalVerseNumber,
+  isTranslationCode,
+  khatamDayOptions,
+  khatamStatus,
+  localDateKey,
+  parseVerseRange,
+  quranReciter,
+  quranReciters,
+  quranTranslationLanguages,
+  recitationUrl,
+  showsBasmalahHeader,
+  tafsirEditions,
+  tafsirFor,
+  tafsirParagraphs,
+  toggleKhatamDay,
+  translationDirection,
+  verseOfTheDayReference,
+  type QuranTranslationCode,
+  type Surah,
+  type SurahSummary,
+} from "../services/quran";
+
+export function QuranPage() {
+  const storedTranslation = usePlayer((s) => s.quranTranslation);
+  const translationCode: QuranTranslationCode = isTranslationCode(storedTranslation) ? storedTranslation : "en";
+  const setTranslation = usePlayer((s) => s.setQuranTranslation);
+  const [openSurah, setOpenSurah] = useState<number | null>(null);
+  const [pendingVerse, setPendingVerse] = useState<number | null>(null);
+
+  if (openSurah !== null) {
+    return (
+      <QuranReader
+        surahId={openSurah}
+        translation={translationCode}
+        initialVerse={pendingVerse}
+        onBack={() => { setOpenSurah(null); setPendingVerse(null); }}
+        onOpenSurah={(id) => setOpenSurah(id)}
+      />
+    );
+  }
+
+  return (
+    <QuranIndex
+      translation={translationCode}
+      onTranslation={(code) => setTranslation(code)}
+      onOpenSurah={(id, verse) => { setPendingVerse(verse ?? null); setOpenSurah(id); }}
+    />
+  );
+}
+
+function QuranIndex({
+  translation,
+  onTranslation,
+  onOpenSurah,
+}: {
+  translation: QuranTranslationCode;
+  onTranslation: (code: QuranTranslationCode) => void;
+  onOpenSurah: (surah: number, verse?: number) => void;
+}) {
+  const bookmarks = usePlayer((s) => s.quranBookmarks);
+  const lastRead = usePlayer((s) => s.quranLastRead);
+  const khatamPlan = usePlayer((s) => s.khatamPlan);
+  const setKhatamPlan = usePlayer((s) => s.setKhatamPlan);
+  const [index, setIndex] = useState<SurahSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [dailyVerse, setDailyVerse] = useState<{ arabic: string; translation: string; reference: string; surah: number; verse: number } | null>(null);
+  const [dailyDua, setDailyDua] = useState<{ theme: string; reference: string; arabic: string; translation: string; surah: number; verse: number } | null>(null);
+  const [planDays, setPlanDays] = useState(30);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        const result = await getSurahIndex(translation);
+        if (!cancelled) setIndex(result);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Surah list could not be loaded.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [translation]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const today = localDateKey(new Date());
+        const verseRef = verseOfTheDayReference(today);
+        const [vs, vv] = verseRef.split(":").map(Number);
+        const verse = await getVerse(vs!, vv!, translation);
+        if (!cancelled) setDailyVerse({ arabic: verse.text, translation: verse.translation, reference: verseRef, surah: vs!, verse: vv! });
+        const dua = duaOfTheDay(today);
+        const range = parseVerseRange(dua.reference);
+        const surah = await getSurah(range.surah, translation);
+        const slice = surah.verses.filter((v) => v.id >= range.from && v.id <= range.to);
+        if (!cancelled && slice.length) {
+          setDailyDua({
+            theme: dua.theme,
+            reference: dua.reference,
+            arabic: slice.map((v) => v.text).join(" "),
+            translation: slice.map((v) => v.translation).join(" "),
+            surah: range.surah,
+            verse: range.from,
+          });
+        }
+      } catch {
+        /* daily picks are optional chrome */
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [translation]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return index;
+    return index.filter((s) =>
+      `${s.id} ${s.name} ${s.transliteration} ${s.translation}`.toLowerCase().includes(q),
+    );
+  }, [index, search]);
+
+  const lastReadParts = lastRead ? lastRead.split(":").map(Number) : null;
+  const lastReadSummary = lastReadParts ? index.find((s) => s.id === lastReadParts[0]) : null;
+  const todayKey = localDateKey(new Date());
+  const khatam = khatamPlan ? khatamStatus(khatamPlan, todayKey) : null;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <span className="eyebrow">THE NOBLE QUR'AN</span>
+          <h1>Read &amp; listen</h1>
+          <p>All 114 surahs in Uthmani script with transliteration, ten translations and verse-by-verse recitation.</p>
+        </div>
+        <div className="page-head-actions">
+          <select aria-label="Translation language" value={translation} onChange={(e) => onTranslation(e.target.value as QuranTranslationCode)} className="head-select">
+            {quranTranslationLanguages.map((l) => (
+              <option key={l.code} value={l.code}>{l.label} · {l.native}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {lastReadParts && lastReadSummary && (
+        <button className="continue-card" onClick={() => onOpenSurah(lastReadParts[0]!, lastReadParts[1])}>
+          <BookOpen size={20} />
+          <span>
+            <b>Continue reading</b>
+            <small>{lastReadSummary.transliteration} · verse {lastReadParts[1]}</small>
+          </span>
+        </button>
+      )}
+
+      <div className="quran-daily-grid">
+        {dailyVerse && (
+          <button className="quran-daily-card" onClick={() => onOpenSurah(dailyVerse.surah, dailyVerse.verse)}>
+            <span className="eyebrow"><Sparkles size={12} /> VERSE OF THE DAY · {dailyVerse.reference}</span>
+            <p className="quran-arabic-preview" dir="rtl">{dailyVerse.arabic}</p>
+            <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyVerse.translation}</p>
+          </button>
+        )}
+        {dailyDua && (
+          <button className="quran-daily-card" onClick={() => onOpenSurah(dailyDua.surah, dailyDua.verse)}>
+            <span className="eyebrow"><Sparkles size={12} /> DU'A OF THE DAY · {dailyDua.theme} ({dailyDua.reference})</span>
+            <p className="quran-arabic-preview" dir="rtl">{dailyDua.arabic}</p>
+            <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyDua.translation}</p>
+          </button>
+        )}
+      </div>
+
+      <section className="section">
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">COMPLETE THE QUR'AN</span>
+            <h2>Khatam planner</h2>
+          </div>
+        </div>
+        {!khatamPlan || !khatam ? (
+          <div className="khatam-start">
+            <p>Choose a pace — the plan splits the 604 pages into daily portions starting on page boundaries.</p>
+            <div className="chip-row">
+              {khatamDayOptions.map((d) => (
+                <button key={d} className={`filter-chip ${planDays === d ? "selected" : ""}`} onClick={() => setPlanDays(d)}>
+                  {d} days
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => setKhatamPlan({ days: planDays, startDate: todayKey, done: [], createdAt: Date.now() })}>
+              Start a {planDays}-day khatam
+            </Button>
+          </div>
+        ) : (
+          <div className="khatam-card">
+            <div className="khatam-progress">
+              <span style={{ width: `${khatam.percent}%` }} />
+            </div>
+            <p className="online-count">
+              Day {khatam.scheduledDay} of {khatamPlan.days} · {khatam.completed} done · {khatam.pagesPerDay} pages/day · finishes {khatam.finishDate}
+              {khatam.behind > 0 ? ` · ${khatam.behind} day${khatam.behind === 1 ? "" : "s"} behind` : ""}
+              {khatam.ahead > 0 ? ` · ${khatam.ahead} day${khatam.ahead === 1 ? "" : "s"} ahead` : ""}
+            </p>
+            {khatam.nextPortion && (
+              <Button onClick={() => onOpenSurah(khatam.nextPortion!.start.surah, khatam.nextPortion!.start.verse)}>
+                Read day {khatam.nextPortion.day}: pages {khatam.nextPortion.fromPage}–{khatam.nextPortion.toPage}
+              </Button>
+            )}
+            <div className="khatam-days">
+              {khatam.portions.map((portion) => {
+                const done = khatamPlan.done.includes(portion.day);
+                return (
+                  <button
+                    key={portion.day}
+                    className={`khatam-day ${done ? "done" : ""}`}
+                    onClick={() => setKhatamPlan(toggleKhatamDay(khatamPlan, portion.day))}
+                    title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} → ${portion.end.surah}:${portion.end.verse})`}
+                  >
+                    {done ? <Check size={13} /> : portion.day}
+                  </button>
+                );
+              })}
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setKhatamPlan(null)}>Cancel plan</Button>
+          </div>
+        )}
+      </section>
+
+      {bookmarks.length > 0 && (
+        <section className="section">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">SAVED</span>
+              <h2>Bookmarks</h2>
+            </div>
+          </div>
+          <div className="chip-row">
+            {bookmarks.map((ref) => {
+              const [s, v] = ref.split(":").map(Number);
+              const summary = index.find((x) => x.id === s);
+              return (
+                <button key={ref} className="filter-chip" onClick={() => onOpenSurah(s!, v)}>
+                  <Bookmark size={12} /> {summary?.transliteration ?? `Surah ${s}`} · {ref}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className="online-search" style={{ marginTop: 18 }}>
+        <Search size={16} />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search surahs by number, name or transliteration…" aria-label="Search surahs" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+      </div>
+
+      {loading ? (
+        <div className="loading-grid" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
+      ) : error ? (
+        <div className="empty-state"><h2>Surah list unavailable</h2><p>{error}</p></div>
+      ) : (
+        <div className="surah-grid">
+          {filtered.map((surah) => (
+            <button key={surah.id} className="surah-card" onClick={() => onOpenSurah(surah.id)}>
+              <span className="surah-number">{surah.id}</span>
+              <span className="surah-meta">
+                <b>{surah.transliteration}</b>
+                <small>{surah.translation} · {surah.totalVerses} verses · {surah.type === "meccan" ? "Makki" : "Madani"}</small>
+              </span>
+              <span className="surah-arabic" dir="rtl">{surah.name}</span>
+            </button>
+          ))}
+          {filtered.length === 0 && <p className="online-count">No surahs match “{search}”.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function QuranReader({
+  surahId,
+  translation,
+  initialVerse,
+  onBack,
+  onOpenSurah,
+}: {
+  surahId: number;
+  translation: QuranTranslationCode;
+  initialVerse: number | null;
+  onBack: () => void;
+  onOpenSurah: (surah: number, verse?: number) => void;
+}) {
+  const reciterId = usePlayer((s) => s.quranReciter);
+  const setReciter = usePlayer((s) => s.setQuranReciter);
+  const fontSize = usePlayer((s) => s.quranFontSize);
+  const setFontSize = usePlayer((s) => s.setQuranFontSize);
+  const bookmarks = usePlayer((s) => s.quranBookmarks);
+  const toggleBookmark = usePlayer((s) => s.toggleQuranBookmark);
+  const setLastRead = usePlayer((s) => s.setQuranLastRead);
+  const memorise = usePlayer((s) => s.quranMemorise);
+  const setMemorise = usePlayer((s) => s.setQuranMemorise);
+  const tafsirSlugPref = usePlayer((s) => s.tafsirSlug);
+  const setTafsirSlug = usePlayer((s) => s.setTafsirSlug);
+
+  const [surah, setSurah] = useState<Surah | null>(null);
+  const [error, setError] = useState("");
+  const [playingVerse, setPlayingVerse] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const [tafsirOpen, setTafsirOpen] = useState<number | null>(null);
+  const [tafsirText, setTafsirText] = useState("");
+  const [tafsirLoading, setTafsirLoading] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const playAllRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await getSurah(surahId, translation);
+        if (!cancelled) setSurah(result);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : "This surah could not be loaded.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [surahId, translation]);
+
+  useEffect(() => {
+    if (!surah) return;
+    const target = initialVerse ?? null;
+    if (target) {
+      requestAnimationFrame(() => {
+        document.getElementById(`qverse-${target}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      });
+    }
+  }, [surah, initialVerse]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onEnded = () => {
+      if (!playAllRef.current || playingVerse === null || !surah) {
+        setPlayingVerse(null);
+        return;
+      }
+      const next = surah.verses.find((v) => v.id === playingVerse + 1);
+      if (next) void playVerse(next.id, true);
+      else {
+        playAllRef.current = false;
+        setPlayingVerse(null);
+      }
+    };
+    audio.addEventListener("ended", onEnded);
+    return () => audio.removeEventListener("ended", onEnded);
+    // playVerse is stable enough via refs/state below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playingVerse, surah]);
+
+  const playVerse = useCallback(async (verse: number, continueAll = false) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const reciter = quranReciter(reciterId);
+    playAllRef.current = continueAll;
+    audio.src = recitationUrl(surahId, verse, reciter.id as typeof reciter.id);
+    setPlayingVerse(verse);
+    setLastRead(`${surahId}:${verse}`);
+    try {
+      await audio.play();
+    } catch {
+      notify("Recitation audio could not be played. Check your connection and retry.");
+      setPlayingVerse(null);
+    }
+    requestAnimationFrame(() => {
+      document.getElementById(`qverse-${verse}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }, [reciterId, setLastRead, surahId]);
+
+  const stopAudio = () => {
+    playAllRef.current = false;
+    audioRef.current?.pause();
+    setPlayingVerse(null);
+  };
+
+  useEffect(() => () => { audioRef.current?.pause(); }, []);
+
+  const openTafsir = async (verse: number) => {
+    if (tafsirOpen === verse) {
+      setTafsirOpen(null);
+      return;
+    }
+    setTafsirOpen(verse);
+    setTafsirLoading(true);
+    setTafsirText("");
+    const edition = tafsirFor(tafsirSlugPref ?? undefined, translation);
+    try {
+      const text = await getTafsir(edition.slug, surahId, verse);
+      setTafsirText(text);
+    } catch {
+      setTafsirText("This commentary could not be loaded. Check your connection and retry.");
+    } finally {
+      setTafsirLoading(false);
+    }
+  };
+
+  if (error) {
+    return (
+      <>
+        <Button variant="ghost" size="sm" onClick={onBack}><ChevronLeft size={15} /> All surahs</Button>
+        <div className="empty-state"><h2>Surah unavailable</h2><p>{error}</p></div>
+      </>
+    );
+  }
+  if (!surah) {
+    return <div className="loading-grid" aria-busy="true"><div className="skeleton-card" /><div className="skeleton-card" /></div>;
+  }
+
+  const edition = tafsirFor(tafsirSlugPref ?? undefined, translation);
+  const firstGlobal = globalVerseNumber(surahId, 1);
+  const dir = translationDirection(translation);
+
+  return (
+    <>
+      <audio ref={audioRef} preload="none" />
+      <div className="reader-toolbar">
+        <Button variant="ghost" size="sm" onClick={onBack}><ChevronLeft size={15} /> All surahs</Button>
+        <div className="reader-toolbar-actions">
+          <select aria-label="Reciter" value={reciterId} onChange={(e) => setReciter(e.target.value)} className="head-select">
+            {quranReciters.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+          <select
+            aria-label="Tafsir edition"
+            value={edition.slug}
+            onChange={(e) => { setTafsirSlug(e.target.value); setTafsirOpen(null); }}
+            className="head-select"
+          >
+            {tafsirEditions.map((e) => <option key={e.slug} value={e.slug}>{e.language} · {e.name}</option>)}
+          </select>
+          <label className="reader-fontsize">
+            <span>Text</span>
+            <Slider value={[fontSize]} min={20} max={44} step={1} onValueChange={(v) => setFontSize(v[0]!)} className="w-24" />
+          </label>
+          <button className={`filter-chip ${memorise ? "selected" : ""}`} onClick={() => setMemorise(!memorise)} title="Memorisation mode: Arabic stays hidden until you tap a verse">
+            <Eye size={13} /> Memorise
+          </button>
+        </div>
+      </div>
+
+      <header className="reader-head">
+        <span className="eyebrow">{surah.type === "meccan" ? "MAKKI" : "MADANI"} · {surah.totalVerses} VERSES</span>
+        <h1>{surah.transliteration}</h1>
+        <p className="reader-arabic-name" dir="rtl">{surah.name} · {surah.translation}</p>
+        <p className="online-count">
+          Mushaf page {pageOfVerse(firstGlobal)} · Juz {juzOfVerse(firstGlobal)}
+          {" · "}
+          {playingVerse !== null ? (
+            <button className="linklike" onClick={stopAudio}><Pause size={13} /> Stop recitation</button>
+          ) : (
+            <button className="linklike" onClick={() => void playVerse(1, true)}><Play size={13} /> Play from the start</button>
+          )}
+        </p>
+      </header>
+
+      {showsBasmalahHeader(surahId) && (
+        <p className="reader-basmalah" dir="rtl" style={{ fontSize: Math.max(20, fontSize - 4) }}>{BASMALAH}</p>
+      )}
+
+      <div className="reader-verses" ref={scrollRef}>
+        {surah.verses.map((verse) => {
+          const reference = `${surahId}:${verse.id}`;
+          const bookmarked = bookmarks.includes(reference);
+          const active = playingVerse === verse.id;
+          const hidden = memorise && !revealed.has(verse.id) && !active;
+          return (
+            <article key={verse.id} id={`qverse-${verse.id}`} className={`verse-card ${active ? "active" : ""}`}>
+              <div className="verse-head">
+                <span className="verse-number">{verse.id}</span>
+                <span className="verse-actions">
+                  <button
+                    className="tool-btn"
+                    title={active ? "Stop" : "Listen to this verse"}
+                    aria-label={`${active ? "Stop" : "Play"} verse ${verse.id}`}
+                    onClick={() => (active ? stopAudio() : void playVerse(verse.id))}
+                  >
+                    {active ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+                  </button>
+                  <button
+                    className={`tool-btn ${bookmarked ? "is-favorite" : ""}`}
+                    title={bookmarked ? "Remove bookmark" : "Bookmark this verse"}
+                    aria-label={`Bookmark verse ${verse.id}`}
+                    onClick={() => toggleBookmark(reference)}
+                  >
+                    {bookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                  </button>
+                  <button
+                    className="tool-btn"
+                    title="Copy verse"
+                    aria-label={`Copy verse ${verse.id}`}
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(`${verse.text}\n${verse.translation}\n— Qur'an ${reference}`)
+                        .then(() => notify("Verse copied."), () => notify("Could not copy the verse."));
+                    }}
+                  >
+                    <Copy size={14} />
+                  </button>
+                  <button
+                    className="tool-btn"
+                    title="Copy link to this verse"
+                    aria-label={`Copy link to verse ${verse.id}`}
+                    onClick={() => {
+                      const link = absoluteUrl(`/quran/${surahId}/${verse.id}`) ?? "";
+                      void navigator.clipboard?.writeText(link).then(() => notify("Verse link copied."), () => notify("Could not copy the link."));
+                    }}
+                  >
+                    <Link2 size={14} />
+                  </button>
+                  <button className="filter-chip" onClick={() => void openTafsir(verse.id)} title={`Tafsir: ${edition.name}`}>
+                    Tafsir
+                  </button>
+                </span>
+              </div>
+              <button
+                className="verse-body"
+                onClick={() => {
+                  setLastRead(reference);
+                  if (memorise) setRevealed((prev) => { const next = new Set(prev); next.add(verse.id); return next; });
+                }}
+                title={memorise ? "Tap to reveal the Arabic" : undefined}
+              >
+                <p className={`verse-arabic ${hidden ? "verse-hidden" : ""}`} dir="rtl" style={{ fontSize }}>{verse.text}</p>
+                {verse.transliteration && <p className="verse-transliteration" dir="ltr">{verse.transliteration}</p>}
+                <p className="verse-translation" dir={dir}>{verse.translation}</p>
+              </button>
+              {tafsirOpen === verse.id && (
+                <div className="tafsir-panel">
+                  <span className="eyebrow">TAFSIR · {edition.name} — {edition.author}</span>
+                  {tafsirLoading ? (
+                    <p className="online-count">Loading commentary…</p>
+                  ) : (
+                    tafsirParagraphs(tafsirText).map((paragraph, i) => (
+                      <p key={i} dir={edition.direction}>{paragraph}</p>
+                    ))
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="reader-nav">
+        {surahId > 1 && (
+          <Button variant="ghost" onClick={() => onOpenSurah(surahId - 1)}>
+            ← {surahId - 1}. Previous surah
+          </Button>
+        )}
+        <span className="online-count">Surah {surahId} of 114</span>
+        {surahId < 114 && (
+          <Button variant="ghost" onClick={() => onOpenSurah(surahId + 1)}>
+            Next surah →
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}

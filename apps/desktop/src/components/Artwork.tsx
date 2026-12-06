@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { AudioLines } from "lucide-react";
 import type { Track } from "../types";
@@ -11,6 +12,26 @@ export function Artwork({
   size?: "small" | "normal" | "large";
   className?: string;
 }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const src = track.artworkUrl || undefined;
+  if (src && !imageFailed) {
+    return (
+      <motion.div
+        layout
+        className={`art art-photo art-${size} ${className}`}
+        aria-label={`Artwork for ${track.album}`}
+      >
+        <img
+          key={`${track.id}:${src}`}
+          src={src}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          onError={() => setImageFailed(true)}
+        />
+      </motion.div>
+    );
+  }
   return (
     <motion.div
       layout

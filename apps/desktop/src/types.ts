@@ -1,3 +1,5 @@
+export type TrackSource = "local" | "online" | "download";
+
 export type Track = {
   id: string;
   title: string;
@@ -15,7 +17,43 @@ export type Track = {
   mood?: string;
   /** Seconds into the track where the listener last left it. */
   position?: number;
+  /** Where this recording comes from. Undefined means a local/demo track. */
+  source?: TrackSource;
+  /** Website catalog identifier (Mongo ObjectId) for online/downloaded tracks. */
+  onlineId?: string;
+  /** Website catalog slug for online/downloaded tracks. */
+  slug?: string;
+  artistSlug?: string;
+  artistId?: string;
+  albumSlug?: string | null;
+  albumId?: string | null;
+  /** Absolute artwork URL (online catalog) or embedded-art data URL (local files). */
+  artworkUrl?: string | null;
+  language?: string;
+  transliteration?: string;
+  recordingType?: string;
+  instrumentation?: string | null;
+  moods?: string[];
+  offlineAllowed?: boolean;
+  downloadAllowed?: boolean;
+  releaseDate?: string | null;
 };
+
+export type DownloadedTrack = {
+  slug: string;
+  onlineId: string;
+  title: string;
+  reciter: string;
+  album: string;
+  duration: number;
+  filename: string;
+  path: string;
+  sizeBytes: number;
+  at: number;
+};
+
+export type UiLanguage = "en" | "ur" | "ar";
+
 export type ThemeId =
   | "watermelon"
   | "midnight"
@@ -52,5 +90,31 @@ export type PageId =
   | "recent"
   | "folders"
   | "stats"
-  | "settings";
+  | "settings"
+  | "online"
+  | "quran"
+  | "worship"
+  | "downloads"
+  | "account";
 export type QueueSnapshot = { name: string; ids: string[]; at: number };
+
+/** A personal reminder kept on this device (and synced to the account when signed in). */
+export type LocalReminder = {
+  id: string;
+  title: string;
+  kind: string;
+  time: string;
+  /** JS weekday numbers (0=Sun..6=Sat); empty means every day. */
+  days: number[];
+  note: string;
+  enabled: boolean;
+  /** Server reminder id when synced to the signed-in account. */
+  serverId?: string;
+};
+
+export type KhatamPlan = {
+  days: number;
+  startDate: string;
+  done: number[];
+  createdAt: number;
+};

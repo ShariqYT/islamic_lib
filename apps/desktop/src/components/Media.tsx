@@ -1,9 +1,37 @@
-import { Heart, Play, Plus, X } from "lucide-react";
+import { Check, Download, Heart, Loader2, Play, Plus, X } from "lucide-react";
+import { downloadTrackToDevice } from "../services/downloads";
 import { formatTime } from "../data/tracks";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
+
+export function SourceBadge({ track }: { track: Track }) {
+  if (track.source === "download") return <span className="source-badge source-downloaded">Downloaded</span>;
+  if (track.source === "online") return <span className="source-badge">Online</span>;
+  return null;
+}
+
+export function DownloadButton({ track, small = false }: { track: Track; small?: boolean }) {
+  const downloaded = usePlayer((s) => (track.slug ? Boolean(s.downloads[track.slug]) : false));
+  const downloading = usePlayer((s) => (track.slug ? s.downloadingSlugs.includes(track.slug) : false));
+  if (track.source !== "online" || !(track.offlineAllowed || track.downloadAllowed)) return null;
+  return (
+    <button
+      className={`tool-btn ${downloaded ? "is-favorite" : ""}`}
+      style={small ? { width: 28, height: 28, flex: "0 0 28px" } : undefined}
+      aria-label={downloaded ? "Downloaded for offline listening" : `Download ${track.title} for offline listening`}
+      title={downloaded ? "Downloaded — available offline" : "Download for offline listening"}
+      disabled={downloading || downloaded}
+      onClick={(e) => {
+        e.stopPropagation();
+        void downloadTrackToDevice(track);
+      }}
+    >
+      {downloading ? <Loader2 size={14} className="spin" /> : downloaded ? <Check size={14} /> : <Download size={14} />}
+    </button>
+  );
+}
 
 export function TrackCard({ track }: { track: Track }) {
   const play = usePlayer((s) => s.play);
@@ -14,7 +42,7 @@ export function TrackCard({ track }: { track: Track }) {
       <article className="card-tile group" style={{ cursor: "default" }}>
         <button
           className="card-art"
-          onClick={() => play(track.id)}
+          onClick={(e) => { e.stopPropagation(); play(track.id); }}
           aria-label={`Play ${track.title}`}
           style={{ border: 0, padding: 0, background: "transparent" }}
         >
@@ -30,12 +58,17 @@ export function TrackCard({ track }: { track: Track }) {
               className={`tool-btn ${fav ? "is-favorite" : ""}`}
               style={{ width: 28, height: 28, flex: "0 0 28px" }}
               aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-              onClick={() => toggleFavorite(track.id)}
+              onClick={(e) => { e.stopPropagation(); toggleFavorite(track.id); }}
             >
               <Heart size={14} fill={fav ? "currentColor" : "none"} />
             </button>
           </div>
           <div className="card-sub">{track.reciter}</div>
+          <div className="card-meta-row">
+            <SourceBadge track={track} />
+            <DownloadButton track={track} small />
+            <span className="card-open-link" aria-hidden="true" />
+          </div>
         </div>
       </article>
     </TrackContextMenu>
@@ -84,13 +117,14 @@ export function TrackList({
               </div>
               <div className="meta">
                 <b>{track.title}</b>
-                <small>{track.reciter}</small>
+                <small>{track.reciter} · <SourceBadge track={track} /></small>
               </div>
             </div>
             <span className="row-album">{track.album}</span>
             <span className="row-year">{track.year ?? "—"}</span>
             <span className="row-time">{formatTime(track.duration)}</span>
             <span className="row-actions">
+              <DownloadButton track={track} small />
               {onAdd && (
                 <button
                   className="tool-btn"

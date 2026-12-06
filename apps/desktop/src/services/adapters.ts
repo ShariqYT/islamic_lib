@@ -36,6 +36,10 @@ export const nativeLibraryService: LibraryService = {
       mark: (item.title || "ن").trim().slice(0, 1),
       path: item.path,
       lyrics: item.lyrics || "",
+      artworkUrl: item.artwork || null,
+      genre: item.genre || undefined,
+      year: item.year && item.year > 0 ? item.year : undefined,
+      source: "local",
     }));
   },
 };
@@ -48,6 +52,9 @@ type NativeTrack = {
   duration_secs: number;
   path: string;
   lyrics: string;
+  artwork?: string | null;
+  genre?: string;
+  year?: number;
 };
 function fileTitle(path: string) {
   return (

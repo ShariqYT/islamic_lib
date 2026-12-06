@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capability set for the bundled offline player window. No remote website origin or online webview is part of this application.",
+  "description": "IslamicLib desktop player: local playback plus the website catalog API bridge (no embedded webview).",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -12,6 +12,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-close",
     "core:event:allow-listen",
-    "core:event:allow-unlisten"
+    "core:event:allow-unlisten",
+    "notification:default"
   ]
 }

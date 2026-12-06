@@ -2,19 +2,25 @@ import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  BookOpen,
   Disc3,
+  Download,
   Folder,
+  Globe,
   Heart,
   Home,
   Library,
   ListMusic,
   Mic2,
+  MoonStar,
   Search,
   Settings,
   Clock3,
   Music4,
+  User,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
 import { NowPlayingDeck } from "./NowPlayingDeck";
@@ -35,11 +41,17 @@ interface Counts {
   favorites: number;
   recent: number;
   folders: number;
+  downloads: number;
 }
 
 const browse: NavItem[] = [
   { id: "home", label: "Listening room", icon: Home, countKey: "home" },
+  { id: "online", label: "Online catalog", icon: Globe },
   { id: "library", label: "All recordings", icon: Library, countKey: "library" },
+];
+const worshipNav: NavItem[] = [
+  { id: "quran", label: "Qur'an", icon: BookOpen },
+  { id: "worship", label: "Prayer & dhikr", icon: MoonStar },
 ];
 const collections: NavItem[] = [
   { id: "albums", label: "Albums", icon: Disc3, countKey: "albums" },
@@ -49,6 +61,7 @@ const collections: NavItem[] = [
 const saved: NavItem[] = [
   { id: "favorites", label: "Favorites", icon: Heart, countKey: "favorites" },
   { id: "recent", label: "Recently played", icon: Clock3, countKey: "recent" },
+  { id: "downloads", label: "Downloads", icon: Download, countKey: "downloads" },
 ];
 const device: NavItem[] = [{ id: "folders", label: "Folders", icon: Folder, countKey: "folders" }];
 
@@ -67,6 +80,10 @@ export function Stage({
   const folders = usePlayer((s) => s.folders);
   const recentIds = usePlayer((s) => s.recentIds);
   const currentId = usePlayer((s) => s.currentId);
+  const uiLanguage = usePlayer((s) => s.uiLanguage);
+  const downloads = usePlayer((s) => s.downloads);
+  const unreadNotifications = usePlayer((s) => s.unreadNotifications);
+  const signedInEmail = usePlayer((s) => s.signedInEmail);
   const navigate = useNavigate();
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
@@ -84,8 +101,9 @@ export function Stage({
       favorites: favorites.length,
       recent: recentIds.length,
       folders: folders.length,
+      downloads: Object.keys(downloads).length,
     };
-  }, [storeTracks, favorites, playlists, folders, recentIds]);
+  }, [storeTracks, favorites, playlists, folders, recentIds, downloads]);
 
   const currentTrack = useMemo(
     () => (storeTracks.length ? storeTracks : allTracks).find((t) => t.id === currentId) ?? null,
@@ -139,7 +157,7 @@ export function Stage({
       <span className="sidebar-item-icon">
         <item.icon size={18} strokeWidth={1.9} />
       </span>
-      <span className="sidebar-item-label">{item.label}</span>
+      <span className="sidebar-item-label">{t(navLabelKey[item.id], uiLanguage)}</span>
       {item.countKey !== undefined && counts[item.countKey] > 0 && (
         <span className="sidebar-item-count">{counts[item.countKey]}</span>
       )}
@@ -175,6 +193,7 @@ export function Stage({
 
         <nav className="sidebar-nav">
           {renderSection("Browse", browse)}
+          {renderSection("Worship", worshipNav)}
           {renderSection("Collections", collections)}
           {renderSection("Saved", saved)}
           {renderSection("Device", device)}
@@ -190,7 +209,7 @@ export function Stage({
             <span className="sidebar-item-icon">
               <BarChart3 size={18} strokeWidth={1.9} />
             </span>
-            <span className="sidebar-item-label">Insights</span>
+            <span className="sidebar-item-label">{t("nav.stats", uiLanguage)}</span>
           </button>
         </div>
 
@@ -211,6 +230,21 @@ export function Stage({
         )}
 
         <button
+          className={`sidebar-item sidebar-item-foot ${page === "account" ? "active" : ""}`}
+          onClick={() => go("account")}
+          aria-label={signedInEmail ? "Your account" : "Sign in to IslamicLib"}
+          aria-current={page === "account" ? "page" : undefined}
+        >
+          <span className="sidebar-item-icon">
+            <User size={18} strokeWidth={1.9} />
+          </span>
+          <span className="sidebar-item-label">{signedInEmail ? "Account" : "Sign in"}</span>
+          {unreadNotifications > 0 && (
+            <span className="sidebar-item-count" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications}</span>
+          )}
+        </button>
+
+        <button
           className={`sidebar-item sidebar-item-foot ${page === "settings" ? "active" : ""}`}
           onClick={() => go("settings")}
           aria-label="Settings"
@@ -219,7 +253,7 @@ export function Stage({
           <span className="sidebar-item-icon">
             <Settings size={18} strokeWidth={1.9} />
           </span>
-          <span className="sidebar-item-label">Settings</span>
+          <span className="sidebar-item-label">{t("nav.settings", uiLanguage)}</span>
         </button>
       </aside>
 

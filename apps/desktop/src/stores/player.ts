@@ -3,14 +3,19 @@ import { persist } from "zustand/middleware";
 import type {
   AppearanceMode,
   Crossfade,
+  DownloadedTrack,
+  KhatamPlan,
+  LocalReminder,
   PageId,
   QueueSnapshot,
   SleepTimer,
   SurfaceMaterial,
   ThemeId,
   Track,
+  UiLanguage,
   VisualizerQuality,
 } from "../types";
+import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 import {
   seedFavorites,
@@ -64,7 +69,66 @@ type Store = {
   crossfade: Crossfade;
   // Saved queue snapshots the user can restore.
   queueSnapshots: QueueSnapshot[];
+  // Online catalog + account (website) state
+  apiBaseUrl: string;
+  signedInEmail: string | null;
+  accountName: string;
+  unreadNotifications: number;
+  downloads: Record<string, DownloadedTrack>;
+  downloadingSlugs: string[];
+  lastPlayerSyncAt: number;
+  uiLanguage: UiLanguage;
+  // Qur'an reader preferences
+  quranTranslation: string;
+  quranReciter: string;
+  quranFontSize: number;
+  quranBookmarks: string[];
+  quranLastRead: string | null;
+  quranMemorise: boolean;
+  tafsirSlug: string | null;
+  khatamPlan: KhatamPlan | null;
+  // Prayer preferences
+  prayerPlaceId: string;
+  prayerMethod: string;
+  prayerMadhab: string;
+  prayerCustom: { latitude: number; longitude: number; label: string } | null;
+  prayerAlerts: boolean;
+  // Dhikr counter
+  dhikrCounts: Record<string, number>;
+  dhikrPresetId: string;
+  dhikrTarget: number;
+  // Personal reminders kept on this device
+  localReminders: LocalReminder[];
   setPage: (page: PageId) => void;
+  setApiBaseUrl: (url: string) => void;
+  setSignedIn: (email: string | null) => void;
+  setAccountName: (name: string) => void;
+  setUnreadNotifications: (count: number) => void;
+  addOnlineTracks: (tracks: Track[]) => void;
+  setDownloaded: (download: DownloadedTrack) => void;
+  removeDownload: (slug: string) => void;
+  setDownloading: (slug: string, active: boolean) => void;
+  setLastPlayerSyncAt: (at: number) => void;
+  setUiLanguage: (language: UiLanguage) => void;
+  setQuranTranslation: (code: string) => void;
+  setQuranReciter: (id: string) => void;
+  setQuranFontSize: (size: number) => void;
+  toggleQuranBookmark: (reference: string) => void;
+  setQuranLastRead: (reference: string | null) => void;
+  setQuranMemorise: (enabled: boolean) => void;
+  setTafsirSlug: (slug: string | null) => void;
+  setKhatamPlan: (plan: KhatamPlan | null) => void;
+  setPrayerPlaceId: (id: string) => void;
+  setPrayerMethod: (method: string) => void;
+  setPrayerMadhab: (madhab: string) => void;
+  setPrayerCustom: (custom: { latitude: number; longitude: number; label: string } | null) => void;
+  setPrayerAlerts: (enabled: boolean) => void;
+  setDhikrPreset: (id: string, target: number) => void;
+  incrementDhikr: () => void;
+  resetDhikr: () => void;
+  addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
+  updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
+  removeLocalReminder: (id: string) => void;
   setTracks: (tracks: Track[]) => void;
   setFolders: (folders: string[]) => void;
   setLibraryLoading: (loading: boolean) => void;
@@ -153,20 +217,53 @@ export const usePlayer = create<Store>()(
       sleepTimer: { kind: "off" },
       crossfade: { enabled: false, seconds: 4 },
       queueSnapshots: [],
+      apiBaseUrl: DEFAULT_API_BASE,
+      signedInEmail: null,
+      accountName: "",
+      unreadNotifications: 0,
+      downloads: {},
+      downloadingSlugs: [],
+      lastPlayerSyncAt: 0,
+      uiLanguage: "en",
+      quranTranslation: "en",
+      quranReciter: "ar.alafasy",
+      quranFontSize: 30,
+      quranBookmarks: [],
+      quranLastRead: null,
+      quranMemorise: false,
+      tafsirSlug: null,
+      khatamPlan: null,
+      prayerPlaceId: "kanpur",
+      prayerMethod: "Karachi",
+      prayerMadhab: "hanafi",
+      prayerCustom: null,
+      prayerAlerts: true,
+      dhikrCounts: {},
+      dhikrPresetId: "subhanallah",
+      dhikrTarget: 33,
+      localReminders: [],
       setPage: (page) => set({ page, query: "" }),
       setTracks: (next) => {
-        replaceTracks(next);
+        // Local scans replace local/demo tracks but keep online and
+        // downloaded recordings the listener has pulled into the library.
+        const extras = get().tracks.filter(
+          (track) =>
+            (track.source === "online" || track.source === "download") &&
+            !next.some((item) => item.id === track.id),
+        );
+        const merged = [...next, ...extras];
+        replaceTracks(merged);
         const existingQueue = get().queue.filter((id) =>
-          next.some((track) => track.id === id),
+          merged.some((track) => track.id === id),
         );
         set({
-          tracks: next,
+          tracks: merged,
           libraryLoading: false,
           libraryError: null,
           queue: existingQueue.length
             ? existingQueue
-            : next.map((track) => track.id),
-          currentId: next.some((track) => track.id === get().currentId)
+            : merged.map((track) => track.id),
+          currentId: merged.some((track) => track.id === get().currentId)
             ? get().currentId
             : "",
         });
@@ -273,12 +370,19 @@ export const usePlayer = create<Store>()(
           },
         }));
       },
-      toggleFavorite: (id) =>
-        set((state) => ({
-          favorites: state.favorites.includes(id)
-            ? state.favorites.filter((item) => item !== id)
-            : [...state.favorites, id],
-        })),
+      toggleFavorite: (id) => {
+        const state = get();
+        const track = state.tracks.find((item) => item.id === id);
+        const favorite = !state.favorites.includes(id);
+        set({
+          favorites: favorite
+            ? [...state.favorites, id]
+            : state.favorites.filter((item) => item !== id),
+        });
+        if (track?.onlineId && state.signedInEmail) {
+          void setServerFavorite(track.onlineId, favorite).catch(() => undefined);
+        }
+      },
       toggleSidebar: () =>
         set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setTheme: (theme) => set({ theme }),
@@ -383,12 +487,131 @@ export const usePlayer = create<Store>()(
         set((state) => ({
           queueSnapshots: state.queueSnapshots.filter((s) => s.at !== at),
         })),
+      setApiBaseUrl: (apiBaseUrl) => {
+        configureApiBase(apiBaseUrl);
+        set({ apiBaseUrl });
+      },
+      setSignedIn: (signedInEmail) =>
+        set(signedInEmail ? { signedInEmail } : { signedInEmail: null, unreadNotifications: 0 }),
+      setAccountName: (accountName) => set({ accountName }),
+      setUnreadNotifications: (unreadNotifications) => set({ unreadNotifications }),
+      addOnlineTracks: (incoming) => {
+        if (!incoming.length) return;
+        const state = get();
+        const byId = new Map(state.tracks.map((track) => [track.id, track]));
+        let changed = false;
+        for (const track of incoming) {
+          const existing = byId.get(track.id);
+          // A downloaded copy wins over the streaming entry for the same id.
+          if (existing?.source === "download" && track.source === "online") continue;
+          byId.set(track.id, { ...existing, ...track });
+          changed = true;
+        }
+        if (!changed) return;
+        const merged = [...byId.values()];
+        replaceTracks(merged);
+        set({ tracks: merged });
+      },
+      setDownloaded: (download) =>
+        set((state) => ({
+          downloads: { ...state.downloads, [download.slug]: download },
+          downloadingSlugs: state.downloadingSlugs.filter((s) => s !== download.slug),
+        })),
+      removeDownload: (slug) =>
+        set((state) => {
+          const downloads = { ...state.downloads };
+          delete downloads[slug];
+          return { downloads };
+        }),
+      setDownloading: (slug, active) =>
+        set((state) => ({
+          downloadingSlugs: active
+            ? state.downloadingSlugs.includes(slug)
+              ? state.downloadingSlugs
+              : [...state.downloadingSlugs, slug]
+            : state.downloadingSlugs.filter((s) => s !== slug),
+        })),
+      setLastPlayerSyncAt: (lastPlayerSyncAt) => set({ lastPlayerSyncAt }),
+      setUiLanguage: (uiLanguage) => set({ uiLanguage }),
+      setQuranTranslation: (quranTranslation) => set({ quranTranslation }),
+      setQuranReciter: (quranReciter) => set({ quranReciter }),
+      setQuranFontSize: (quranFontSize) => set({ quranFontSize }),
+      toggleQuranBookmark: (reference) =>
+        set((state) => ({
+          quranBookmarks: state.quranBookmarks.includes(reference)
+            ? state.quranBookmarks.filter((r) => r !== reference)
+            : [...state.quranBookmarks, reference],
+        })),
+      setQuranLastRead: (quranLastRead) => set({ quranLastRead }),
+      setQuranMemorise: (quranMemorise) => set({ quranMemorise }),
+      setTafsirSlug: (tafsirSlug) => set({ tafsirSlug }),
+      setKhatamPlan: (khatamPlan) => set({ khatamPlan }),
+      setPrayerPlaceId: (prayerPlaceId) => set({ prayerPlaceId, prayerCustom: null }),
+      setPrayerMethod: (prayerMethod) => set({ prayerMethod }),
+      setPrayerMadhab: (prayerMadhab) => set({ prayerMadhab }),
+      setPrayerCustom: (prayerCustom) => set({ prayerCustom }),
+      setPrayerAlerts: (prayerAlerts) => set({ prayerAlerts }),
+      setDhikrPreset: (dhikrPresetId, dhikrTarget) => set({ dhikrPresetId, dhikrTarget }),
+      incrementDhikr: () =>
+        set((state) => ({
+          dhikrCounts: {
+            ...state.dhikrCounts,
+            [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
+          },
+        })),
+      resetDhikr: () =>
+        set((state) => ({
+          dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 },
+        })),
+      addLocalReminder: (reminder) =>
+        set((state) => ({
+          localReminders: [
+            ...state.localReminders,
+            { ...reminder, id: crypto.randomUUID() },
+          ],
+        })),
+      updateLocalReminder: (id, patch) =>
+        set((state) => ({
+          localReminders: state.localReminders.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        })),
+      removeLocalReminder: (id) =>
+        set((state) => ({
+          localReminders: state.localReminders.filter((r) => r.id !== id),
+        })),
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 4,
+      version: 5,
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 5) {
+          // v5 adds online catalog/account, downloads, Qur'an, prayer, dhikr
+          // and reminder preferences. Defaults come from the initial state.
+          if (state.apiBaseUrl === undefined) state.apiBaseUrl = DEFAULT_API_BASE;
+          if (state.signedInEmail === undefined) state.signedInEmail = null;
+          if (state.accountName === undefined) state.accountName = "";
+          if (state.unreadNotifications === undefined) state.unreadNotifications = 0;
+          if (state.downloads === undefined) state.downloads = {};
+          if (state.lastPlayerSyncAt === undefined) state.lastPlayerSyncAt = 0;
+          if (state.uiLanguage === undefined) state.uiLanguage = "en";
+          if (state.quranTranslation === undefined) state.quranTranslation = "en";
+          if (state.quranReciter === undefined) state.quranReciter = "ar.alafasy";
+          if (state.quranFontSize === undefined) state.quranFontSize = 30;
+          if (state.quranBookmarks === undefined) state.quranBookmarks = [];
+          if (state.quranLastRead === undefined) state.quranLastRead = null;
+          if (state.quranMemorise === undefined) state.quranMemorise = false;
+          if (state.tafsirSlug === undefined) state.tafsirSlug = null;
+          if (state.khatamPlan === undefined) state.khatamPlan = null;
+          if (state.prayerPlaceId === undefined) state.prayerPlaceId = "kanpur";
+          if (state.prayerMethod === undefined) state.prayerMethod = "Karachi";
+          if (state.prayerMadhab === undefined) state.prayerMadhab = "hanafi";
+          if (state.prayerAlerts === undefined) state.prayerAlerts = true;
+          if (state.prayerCustom === undefined) state.prayerCustom = null;
+          if (state.dhikrCounts === undefined) state.dhikrCounts = {};
+          if (state.dhikrPresetId === undefined) state.dhikrPresetId = "subhanallah";
+          if (state.dhikrTarget === undefined) state.dhikrTarget = 33;
+          if (state.localReminders === undefined) state.localReminders = [];
+        }
         if (version < 4) {
           // v4 adds positions, listeningSeconds, sleepTimer, crossfade,
           // queueSnapshots. Default any missing fields.
@@ -453,6 +676,30 @@ export const usePlayer = create<Store>()(
         sleepTimer: state.sleepTimer,
         crossfade: state.crossfade,
         queueSnapshots: state.queueSnapshots,
+        apiBaseUrl: state.apiBaseUrl,
+        signedInEmail: state.signedInEmail,
+        accountName: state.accountName,
+        unreadNotifications: state.unreadNotifications,
+        downloads: state.downloads,
+        lastPlayerSyncAt: state.lastPlayerSyncAt,
+        uiLanguage: state.uiLanguage,
+        quranTranslation: state.quranTranslation,
+        quranReciter: state.quranReciter,
+        quranFontSize: state.quranFontSize,
+        quranBookmarks: state.quranBookmarks,
+        quranLastRead: state.quranLastRead,
+        quranMemorise: state.quranMemorise,
+        tafsirSlug: state.tafsirSlug,
+        khatamPlan: state.khatamPlan,
+        prayerPlaceId: state.prayerPlaceId,
+        prayerMethod: state.prayerMethod,
+        prayerMadhab: state.prayerMadhab,
+        prayerCustom: state.prayerCustom,
+        prayerAlerts: state.prayerAlerts,
+        dhikrCounts: state.dhikrCounts,
+        dhikrPresetId: state.dhikrPresetId,
+        dhikrTarget: state.dhikrTarget,
+        localReminders: state.localReminders,
       }),
     },
   ),

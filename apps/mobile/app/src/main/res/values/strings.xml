@@ -84,4 +84,73 @@
     <string name="queue_saved">Queue saved</string>
     <string name="queue_restored">Queue restored</string>
     <string name="position_saved">Position saved</string>
+    <!-- Bottom navigation -->
+    <string name="nav_player">Player</string>
+    <string name="nav_online">Online</string>
+    <string name="nav_quran">Qur&#8217;an</string>
+    <string name="nav_worship">Worship</string>
+    <string name="nav_account">Account</string>
+
+    <!-- Online catalog -->
+    <string name="online_title">Online catalog</string>
+    <string name="online_subtitle">Stream from IslamicLib — sign in with your website account.</string>
+    <string name="online_search_hint">Search nasheeds, artists, albums…</string>
+    <string name="online_search">Search</string>
+    <string name="online_explore">Explore</string>
+    <string name="online_trending">Trending</string>
+    <string name="online_downloads">Downloads</string>
+    <string name="online_show_search">Search catalog</string>
+    <string name="online_signin_cta">Sign in with your IslamicLib account to stream</string>
+    <string name="online_loading">Loading…</string>
+    <string name="online_empty">No results yet. Try another search.</string>
+    <string name="online_downloaded">Saved to downloads</string>
+    <string name="online_download_failed">Download failed — check sign-in and connection.</string>
+    <string name="online_play_failed">This recording could not be played. Sign in first.</string>
+
+    <!-- Qur'an -->
+    <string name="quran_title">The Qur&#8217;an</string>
+    <string name="quran_subtitle">Read with translation, listen verse by verse.</string>
+    <string name="quran_search">Search surah…</string>
+    <string name="quran_loading">Loading surah…</string>
+    <string name="quran_recite_surah">Recite surah</string>
+    <string name="quran_stop">Stop</string>
+    <string name="quran_back">All surahs</string>
+
+    <!-- Worship -->
+    <string name="worship_title">Worship</string>
+    <string name="worship_subtitle">Prayer times, the Qibla, Hisn al-Muslim, du&#8217;as, the Salah guide, dhikr and reminders.</string>
+    <string name="worship_prayer_times">PRAYER TIMES</string>
+    <string name="worship_qibla">QIBLA</string>
+    <string name="worship_calendar">HIJRI CALENDAR</string>
+    <string name="worship_hisn">Hisn al-Muslim</string>
+    <string name="worship_duas">Du&#8217;as</string>
+    <string name="worship_guide">Salah guide</string>
+    <string name="worship_dhikr">Dhikr counters</string>
+    <string name="worship_reminders">REMINDERS</string>
+    <string name="reminder_add">Add reminder</string>
+    <string name="reminder_title_hint">Title</string>
+    <string name="reminder_time_hint">Time, 24h (e.g. 06:30)</string>
+    <string name="reminder_note_hint">Note (optional)</string>
+    <string name="reminder_daily">Repeats daily</string>
+    <string name="prayer_alerts">Prayer alerts</string>
+    <string name="prayer_alerts_on">Prayer alerts on — you&#8217;ll be notified at each prayer time.</string>
+    <string name="prayer_alerts_off">Prayer alerts off.</string>
+
+    <!-- Account -->
+    <string name="account_title">Account</string>
+    <string name="account_signed_out">Not signed in</string>
+    <string name="account_signin_hint">Sign in with the same IslamicLib website account to stream, sync favorites and get your weekly digest.</string>
+    <string name="account_email">Email</string>
+    <string name="account_password">Password</string>
+    <string name="account_signin">Sign in</string>
+    <string name="account_signout">Sign out</string>
+    <string name="account_name">Display name</string>
+    <string name="account_name_save">Save name</string>
+    <string name="account_weekly_digest">Weekly digest email</string>
+    <string name="account_unread">Unread notifications</string>
+    <string name="account_mark_read">Mark all read</string>
+    <string name="account_new_password">New password (min 12 characters)</string>
+    <string name="account_change_password">Change password</string>
+    <string name="account_about">IslamicLib — nasheeds, Qur&#8217;an, worship and a weekly digest. islamiclib.vercel.app</string>
+
 </resources>

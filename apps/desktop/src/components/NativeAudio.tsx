@@ -5,21 +5,51 @@ import {
   connectAudioAnalysis,
   setAudioEqualizer,
 } from "../services/audioGraph";
-import { tracks } from "../data/tracks";
+import {
+  absoluteUrl,
+  apiTrackToTrack,
+  ApiError,
+  getAutoplay,
+  getMediaUrl,
+  notify,
+  savePlayerState,
+  startHistorySession,
+  updateHistorySession,
+} from "../services/api";
 import { usePlayer } from "../stores/player";
+import type { Track } from "../types";
 
-function notify(message: string) {
-  window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: message }));
+function currentTrack(): Track | undefined {
+  const state = usePlayer.getState();
+  return state.tracks.find((item) => item.id === state.currentId);
 }
 
-/** Real local-file playback for the Tauri desktop build; browser preview remains UI-only. */
+/**
+ * Playback engine for the Tauri desktop build.
+ *
+ * - Local files and downloaded recordings play through the token-protected
+ *   loopback media server (WebAudio analyser + equalizer attached).
+ * - Online catalog recordings resolve a short-lived signed audio URL from
+ *   the website (sign-in required, exactly like the website player) and
+ *   stream directly; the analyser stays detached for remote media.
+ * - When a queue of online recordings ends, the website's autoplay continues
+ *   with similar recordings. Listening sessions and player state sync to the
+ *   signed-in account.
+ * The browser preview remains UI-only (the store tick simulates progress).
+ */
 export function NativeAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const sessionRef = useRef<{ sessionId: string; onlineId: string } | null>(null);
+  const lastSyncPayload = useRef<string>("");
   const currentId = usePlayer((s) => s.currentId);
   const playing = usePlayer((s) => s.playing);
   const volume = usePlayer((s) => s.volume);
   const speed = usePlayer((s) => s.speed);
   const equalizer = usePlayer((s) => s.equalizer);
+  const queue = usePlayer((s) => s.queue);
+  const shuffle = usePlayer((s) => s.shuffle);
+  const repeatMode = usePlayer((s) => s.repeatMode);
+  const signedInEmail = usePlayer((s) => s.signedInEmail);
   const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed });
   const setPlaying = (playing: boolean) => usePlayer.setState({ playing });
 
@@ -30,20 +60,55 @@ export function NativeAudio() {
     audioRef.current = audio;
     const onTime = () => setElapsed(Math.floor(audio.currentTime || 0));
     const onEnded = () => {
-      if (usePlayer.getState().repeatMode === "one") {
+      const state = usePlayer.getState();
+      const track = currentTrack();
+      const session = sessionRef.current;
+      if (session && track?.onlineId === session.onlineId) {
+        void updateHistorySession(session.sessionId, Math.min(Math.floor(audio.duration || state.elapsed), 7200), true).catch(() => undefined);
+      }
+      if (state.repeatMode === "one") {
         audio.currentTime = 0;
         void audio.play();
-      } else usePlayer.getState().next();
+        return;
+      }
+      // Autoplay: continue with similar online recordings when an online
+      // queue runs out (mirrors the website player's behaviour).
+      const queued = state.queue.filter((id) => state.tracks.some((t) => t.id === id));
+      const index = queued.indexOf(state.currentId);
+      const atEnd = index >= queued.length - 1;
+      if (atEnd && state.repeatMode === "off" && track?.onlineId && state.signedInEmail && isNativeDesktop) {
+        void (async () => {
+          try {
+            const exclude = queued
+              .map((id) => state.tracks.find((t) => t.id === id)?.onlineId)
+              .filter((id): id is string => Boolean(id));
+            const { items } = await getAutoplay(track.onlineId!, exclude);
+            if (items.length) {
+              const fresh = items.map(apiTrackToTrack);
+              usePlayer.getState().addOnlineTracks(fresh);
+              const freshIds = fresh.map((t) => t.id).filter((id) => !usePlayer.getState().queue.includes(id));
+              if (freshIds.length) {
+                usePlayer.setState((s) => ({ queue: [...s.queue, ...freshIds] }));
+              }
+            }
+          } catch {
+            /* autoplay is best-effort */
+          }
+          usePlayer.getState().next();
+        })();
+        return;
+      }
+      state.next();
     };
     const onError = () => {
       if (!audio.src) return;
       const code = audio.error?.code;
       const reason =
         code === MediaError.MEDIA_ERR_DECODE
-          ? "WebView2 could not decode this file. It may use an unsupported codec."
+          ? "The player could not decode this file. It may use an unsupported codec."
           : code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-            ? "WebView2 does not support this file type or codec."
-            : "The local audio stream could not be read.";
+            ? "This file type or codec is not supported by the player."
+            : "The audio stream could not be read.";
       setPlaying(false);
       notify(`${reason}${code ? ` (media error ${code})` : ""}`);
     };
@@ -80,6 +145,60 @@ export function NativeAudio() {
   }, [speed]);
   useEffect(() => setAudioEqualizer(equalizer), [equalizer]);
 
+  // Listening-history session for signed-in online playback.
+  useEffect(() => {
+    const state = usePlayer.getState();
+    const track = state.tracks.find((item) => item.id === currentId);
+    if (!track?.onlineId || !state.signedInEmail || !isNativeDesktop) {
+      sessionRef.current = null;
+      return;
+    }
+    const sessionId = crypto.randomUUID();
+    sessionRef.current = { sessionId, onlineId: track.onlineId };
+    void startHistorySession(track.onlineId, sessionId).catch(() => undefined);
+    const patch = () => {
+      const s = usePlayer.getState();
+      if (s.currentId !== track.id) return;
+      void updateHistorySession(sessionId, Math.min(Math.floor(s.elapsed), 7200)).catch(() => undefined);
+    };
+    const timer = window.setInterval(patch, 15000);
+    return () => {
+      window.clearInterval(timer);
+      patch();
+    };
+  }, [currentId]);
+
+  // Player-state sync (debounced) when the whole queue is catalog recordings.
+  useEffect(() => {
+    if (!signedInEmail || !isNativeDesktop) return;
+    const state = usePlayer.getState();
+    const queuedTracks = state.queue
+      .map((id) => state.tracks.find((t) => t.id === id))
+      .filter((t): t is Track => Boolean(t));
+    if (queuedTracks.some((t) => !t.onlineId)) return;
+    const trackIds = queuedTracks.map((t) => t.onlineId!);
+    const current = queuedTracks.find((t) => t.id === state.currentId);
+    const payload = {
+      trackIds,
+      currentIndex: current ? Math.max(0, trackIds.indexOf(current.onlineId!)) : 0,
+      positionSeconds: Math.min(Math.floor(state.elapsed), 7200),
+      volume: state.volume / 100,
+      shuffle: state.shuffle,
+      repeat: state.repeatMode,
+    };
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastSyncPayload.current) return;
+    const timer = window.setTimeout(() => {
+      lastSyncPayload.current = serialized;
+      void savePlayerState(payload)
+        .then(() => usePlayer.getState().setLastPlayerSyncAt(Date.now()))
+        .catch(() => {
+          lastSyncPayload.current = "";
+        });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [queue, currentId, shuffle, repeatMode, signedInEmail]);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -92,10 +211,12 @@ export function NativeAudio() {
         audio.play().catch((error) => {
           setPlaying(false);
           notify(
-            `Could not start local playback: ${error instanceof Error ? error.message : "media error"}`,
+            `Could not start playback: ${error instanceof Error ? error.message : "media error"}`,
           );
         });
-      if (isNativeDesktop) {
+      const track = currentTrack();
+      const remote = track?.source === "online" && !track.path;
+      if (isNativeDesktop && !remote) {
         void connectAudioAnalysis(audio, equalizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
@@ -107,9 +228,9 @@ export function NativeAudio() {
 
   useEffect(() => {
     const audio = audioRef.current;
-    const track = tracks.find((item) => item.id === currentId);
+    const track = currentTrack();
     if (!audio) return;
-    if (!track?.path) {
+    if (!track || (!track.path && !(isNativeDesktop && track.source === "online" && track.slug))) {
       audio.pause();
       audio.removeAttribute("src");
       audio.dataset.trackId = "";
@@ -118,34 +239,55 @@ export function NativeAudio() {
     let cancelled = false;
     audio.pause();
     audio.dataset.trackId = "";
-    nativeMediaUrl(track)
-      .then((url) => {
+    const resolve = async (): Promise<{ src: string; remote: boolean }> => {
+      if (track.path) return { src: await nativeMediaUrl(track), remote: false };
+      const media = await getMediaUrl(track.slug!);
+      return { src: media.audioUrl, remote: true };
+    };
+    resolve()
+      .then(({ src, remote }) => {
         if (
           cancelled ||
           audioRef.current !== audio ||
           usePlayer.getState().currentId !== currentId
         )
           return;
-        audio.src = url;
+        if (remote) {
+          // Remote media must not carry crossOrigin=anonymous: the signed
+          // storage URL may not send CORS headers, and the element itself
+          // can play cross-origin media without them. The WebAudio analyser
+          // (which would need CORS) stays detached for remote tracks.
+          audio.removeAttribute("crossorigin");
+        } else {
+          audio.crossOrigin = "anonymous";
+        }
+        audio.src = src;
         audio.dataset.trackId = currentId;
         audio.load();
         if (usePlayer.getState().playing) {
-          void connectAudioAnalysis(audio, usePlayer.getState().equalizer).then(
-            () =>
-              audio.play().catch((error) => {
-                setPlaying(false);
-                notify(
-                  `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
-                );
-              }),
-          );
+          const start = () =>
+            audio.play().catch((error) => {
+              setPlaying(false);
+              notify(
+                `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
+              );
+            });
+          if (!remote) {
+            void connectAudioAnalysis(audio, usePlayer.getState().equalizer).then(start);
+          } else {
+            start();
+          }
         }
       })
       .catch((error) => {
-        if (!cancelled) {
-          setPlaying(false);
+        if (cancelled) return;
+        setPlaying(false);
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          notify("Sign in with your IslamicLib account to listen to online recordings.");
+          usePlayer.getState().setPage("account");
+        } else {
           notify(
-            `Could not open the local audio stream: ${error instanceof Error ? error.message : "unknown error"}`,
+            `Could not open the audio stream: ${error instanceof Error ? error.message : "unknown error"}`,
           );
         }
       });
@@ -157,13 +299,20 @@ export function NativeAudio() {
   useEffect(() => {
     if (!isNativeDesktop || !("mediaSession" in navigator)) return;
     const session = navigator.mediaSession;
-    const track = tracks.find((item) => item.id === currentId);
+    const track = currentTrack();
     if (track) {
       try {
+        const artwork = absoluteUrl(track.artworkUrl ?? null);
         session.metadata = new MediaMetadata({
           title: track.title,
           artist: track.reciter,
           album: track.album,
+          ...(artwork ? { artwork: [{ src: artwork, sizes: "512x512", type: "image/png" }] } : {}),
+        });
+        session.setPositionState?.({
+          duration: track.duration || 0,
+          position: Math.min(usePlayer.getState().elapsed, track.duration || 0),
+          playbackRate: usePlayer.getState().speed,
         });
       } catch {
         /* Metadata is optional on older WebView2 builds. */

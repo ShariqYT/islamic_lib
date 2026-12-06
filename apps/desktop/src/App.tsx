@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   Command,
   CornerDownLeft,
   Disc3,
+  Download,
+  Globe,
   Headphones,
   Heart,
   Home,
   ListMusic,
+  MoonStar,
   Pause,
   Play,
   Search,
   Settings,
   Sparkles,
+  User,
   X,
 } from "lucide-react";
 import { Stage } from "./components/Stage";
@@ -25,6 +30,24 @@ import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
+import {
+  apiTrackToTrack,
+  configureApiBase,
+  getPlayerState,
+  listNotifications,
+  listServerFavorites,
+  nativeNotify,
+  notify,
+  searchCatalog,
+} from "./services/api";
+import {
+  computePrayerTimes,
+  isPrayerMethod,
+  prayerLabels,
+  prayerPlaces,
+  reminderIsDue,
+} from "./services/worship";
+import { uiDirection } from "./lib/i18n";
 import { usePlayer } from "./stores/player";
 import type { PageId, ThemeId } from "./types";
 
@@ -39,9 +62,19 @@ const routePages: PageId[] = [
   "stats",
   "folders",
   "settings",
+  "online",
+  "quran",
+  "worship",
+  "downloads",
+  "account",
 ];
 const pageCommands: { id: PageId; title: string; icon: typeof Home }[] = [
   { id: "home", title: "Go to listening room", icon: Home },
+  { id: "online", title: "Online catalog — stream from IslamicLib", icon: Globe },
+  { id: "quran", title: "Qur'an — read & listen", icon: BookOpen },
+  { id: "worship", title: "Worship — prayer times, Hisn, du'as", icon: MoonStar },
+  { id: "downloads", title: "Downloads — offline listening", icon: Download },
+  { id: "account", title: "Account — sign in & sync", icon: User },
   { id: "library", title: "Browse all nasheeds", icon: Disc3 },
   { id: "albums", title: "Browse albums", icon: Disc3 },
   { id: "reciters", title: "Browse reciters", icon: Headphones },
@@ -128,6 +161,116 @@ export function App() {
     window.addEventListener("nasheed-toast", listener);
     return () => window.removeEventListener("nasheed-toast", listener);
   }, []);
+  // Restore the saved website address + UI direction/language.
+  const apiBaseUrl = usePlayer((s) => s.apiBaseUrl);
+  const uiLanguage = usePlayer((s) => s.uiLanguage);
+  const signedInEmail = usePlayer((s) => s.signedInEmail);
+  useEffect(() => {
+    configureApiBase(apiBaseUrl);
+  }, [apiBaseUrl]);
+  useEffect(() => {
+    document.documentElement.dir = uiDirection(uiLanguage);
+    document.documentElement.lang = uiLanguage === "ur" ? "ur" : uiLanguage === "ar" ? "ar" : "en";
+  }, [uiLanguage]);
+
+  // Prayer-time alerts (while the app is open).
+  const prayerAlerts = usePlayer((s) => s.prayerAlerts);
+  const prayerAlertsFired = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!usePlayer.getState().prayerAlerts) return;
+    const check = () => {
+      const state = usePlayer.getState();
+      if (!state.prayerAlerts) return;
+      const place =
+        state.prayerCustom != null
+          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const }
+          : (() => {
+              const preset = prayerPlaces.find((x) => x.id === state.prayerPlaceId) ?? prayerPlaces[0]!;
+              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab };
+            })();
+      const method = isPrayerMethod(state.prayerMethod) ? state.prayerMethod : place.method;
+      const madhab = state.prayerMadhab === "shafi" ? "shafi" : "hanafi";
+      const now = new Date();
+      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now });
+      for (const name of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
+        const at = schedule[name];
+        const key = `${now.toDateString()}-${name}`;
+        if (now.getTime() >= at.getTime() && now.getTime() < at.getTime() + 60_000 && !prayerAlertsFired.current.has(key)) {
+          prayerAlertsFired.current.add(key);
+          void nativeNotify("IslamicLib — prayer time", `It is time for ${prayerLabels[name].label}.`);
+        }
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 20000);
+    return () => window.clearInterval(timer);
+  }, [prayerAlerts]);
+
+  // Device reminder alerts (while the app is open).
+  const remindersFired = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      for (const reminder of usePlayer.getState().localReminders) {
+        if (!reminderIsDue(reminder, now)) continue;
+        const key = `${reminder.id}-${now.toDateString()}-${reminder.time}`;
+        if (remindersFired.current.has(key)) continue;
+        remindersFired.current.add(key);
+        void nativeNotify(reminder.title, reminder.note || reminder.kind);
+      }
+    };
+    const timer = window.setInterval(check, 20000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Sync server favorites + restore the saved queue into the library, and
+  // poll account notifications, whenever the user is signed in.
+  useEffect(() => {
+    if (!signedInEmail || !isNativeDesktop) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const favs = await listServerFavorites(1, 50);
+        if (cancelled) return;
+        const tracks = favs.items.map((item) => apiTrackToTrack(item.track));
+        const state = usePlayer.getState();
+        state.addOnlineTracks(tracks);
+        const favIds = tracks.map((t) => t.id);
+        usePlayer.setState((s) => ({
+          favorites: [...new Set([...s.favorites, ...favIds])],
+        }));
+      } catch {
+        /* offline or expired session: local library keeps working */
+      }
+      try {
+        const { state: saved } = await getPlayerState();
+        if (!cancelled && saved?.queue?.length) {
+          usePlayer.getState().addOnlineTracks(saved.queue.map(apiTrackToTrack));
+        }
+      } catch {
+        /* best-effort restore */
+      }
+    })();
+    const poll = async () => {
+      try {
+        const result = await listNotifications(1, 1);
+        const previous = usePlayer.getState().unreadNotifications;
+        usePlayer.getState().setUnreadNotifications(result.unread);
+        if (result.unread > previous) {
+          notify(`You have ${result.unread} unread notification${result.unread === 1 ? "" : "s"}.`);
+        }
+      } catch {
+        /* best-effort */
+      }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 5 * 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [signedInEmail]);
+
   useEffect(() => {
     const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", suppressBrowserMenu);
@@ -256,6 +399,28 @@ function CommandPalette({
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
   const favs = usePlayer((s) => s.favorites);
+  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string }[]>([]);
+  useEffect(() => {
+    if (!open || !isNativeDesktop || query.trim().length < 2) {
+      setOnlineResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void searchCatalog({ q: query.trim(), limit: 6 })
+        .then((result) => {
+          if (!cancelled) {
+            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "" })));
+          }
+        })
+        .catch(() => { if (!cancelled) setOnlineResults([]); });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, query]);
+
   const commands = useMemo(() => {
     const q = query.toLowerCase().trim();
     const pages = pageCommands
@@ -310,8 +475,24 @@ function CommandPalette({
           },
         ].filter((x) => !q || x.title.toLowerCase().includes(q))
       : [];
-    return [...found, ...pages, ...themes, ...actions];
-  }, [query, current, favs, allTracks, playing]);
+    const online = onlineResults.map((t) => ({
+      kind: "online" as const,
+      title: t.title,
+      detail: t.artist ? `${t.artist} · Online catalog` : "Online catalog",
+      icon: Globe,
+      id: t.slug,
+    }));
+    const onlineSearch = query.trim().length >= 2
+      ? [{
+          kind: "online-search" as const,
+          title: `Search online catalog for “${query.trim()}”`,
+          detail: "IslamicLib catalog",
+          icon: Search,
+          id: query.trim(),
+        }]
+      : [];
+    return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions];
+  }, [query, current, favs, allTracks, playing, onlineResults]);
   useEffect(() => {
     setQuery("");
     setActive(0);
@@ -321,6 +502,14 @@ function CommandPalette({
     if (command.kind === "page") onNavigate(command.id as PageId);
     if (command.kind === "theme") onTheme(command.id as ThemeId);
     if (command.kind === "track") play(command.id);
+    if (command.kind === "online") {
+      onNavigate("online");
+      window.dispatchEvent(new CustomEvent("nl-open-track", { detail: command.id }));
+    }
+    if (command.kind === "online-search") {
+      onNavigate("online");
+      window.dispatchEvent(new CustomEvent("nl-catalog-search", { detail: command.id }));
+    }
     if (command.kind === "action") {
       if (command.id === "play") toggle();
       else toggleFavorite(current);
@@ -422,7 +611,7 @@ function CommandPalette({
               <span>
                 <Command size={12} /> K <i>to search from anywhere</i>
               </span>
-              <span>SEARCH STAYS ON THIS DEVICE</span>
+              <span>LOCAL FILES + ONLINE CATALOG</span>
             </div>
           </motion.div>
         </motion.div>

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { ChevronRight, Heart, ListMusic, Play, Plus } from "lucide-react";
+import { ChevronRight, Download, ExternalLink, Heart, Link2, ListMusic, Play, Plus } from "lucide-react";
+import { absoluteUrl, notify } from "../services/api";
+import { downloadTrackToDevice } from "../services/downloads";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 
@@ -40,6 +42,39 @@ export function TrackContextMenu({
           >
             <Plus size={15} /> Add to queue
           </ContextMenu.Item>
+          {track.source === "online" && track.slug && (
+            <>
+              <ContextMenu.Item
+                className="track-context-item"
+                onSelect={() => {
+                  usePlayer.getState().setPage("online");
+                  window.dispatchEvent(new CustomEvent("nl-open-track", { detail: track.slug }));
+                }}
+              >
+                <ExternalLink size={15} /> View online details
+              </ContextMenu.Item>
+              {(track.offlineAllowed || track.downloadAllowed) && (
+                <ContextMenu.Item
+                  className="track-context-item"
+                  onSelect={() => void downloadTrackToDevice(track)}
+                >
+                  <Download size={15} /> Download for offline listening
+                </ContextMenu.Item>
+              )}
+              <ContextMenu.Item
+                className="track-context-item"
+                onSelect={() => {
+                  const link = absoluteUrl(`/tracks/${track.slug}`) ?? "";
+                  void navigator.clipboard?.writeText(link).then(
+                    () => notify("Track link copied."),
+                    () => notify("Could not copy the link."),
+                  );
+                }}
+              >
+                <Link2 size={15} /> Copy website link
+              </ContextMenu.Item>
+            </>
+          )}
           <ContextMenu.Item
             className="track-context-item"
             onSelect={() => toggleFavorite(track.id)}

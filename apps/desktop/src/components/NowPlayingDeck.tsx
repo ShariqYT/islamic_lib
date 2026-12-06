@@ -16,7 +16,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { tracks, formatTime } from "../data/tracks";
+import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
@@ -61,9 +61,10 @@ export function NowPlayingDeck() {
     setVolume = usePlayer((s) => s.setVolume),
     setExpanded = usePlayer((s) => s.setExpanded);
 
-  const track = tracks.find((item) => item.id === currentId) ?? null;
+  const allTracks = usePlayer((s) => s.tracks);
+  const track = allTracks.find((item) => item.id === currentId) ?? null;
   const queued = queue
-    .map((id) => tracks.find((t) => t.id === id))
+    .map((id) => allTracks.find((t) => t.id === id))
     .filter((t): t is Track => Boolean(t));
 
   return (
@@ -315,7 +316,8 @@ export function ExpandedStage() {
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous);
-  const track = tracks.find((item) => item.id === currentId) ?? null;
+  const allTracks = usePlayer((s) => s.tracks);
+  const track = allTracks.find((item) => item.id === currentId) ?? null;
 
   return (
     <AnimatePresence>
