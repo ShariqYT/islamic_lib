@@ -220,7 +220,7 @@ export function BottomPlayer() {
             usePlayer.setState({ playing: false });
           }}
         />
-        <HintTooltip label="Queue" side="top">
+        <HintTooltip label="Queue (Q)" side="top">
           <button className="tool-btn" onClick={openQueue} aria-label="Queue">
             <ListMusic size={16} />
           </button>
@@ -230,6 +230,7 @@ export function BottomPlayer() {
             <Sparkles size={16} />
           </button>
         </HintTooltip>
+        <span className="bp-divider" aria-hidden="true" />
         <HintTooltip label={`Volume ${volume}%`} side="top">
           <div className="bp-volume">
           {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
@@ -244,6 +245,7 @@ export function BottomPlayer() {
           />
           </div>
         </HintTooltip>
+        <span className="bp-divider" aria-hidden="true" />
         <HintTooltip label="Full-screen player" side="top">
           <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player">
             <ChevronUp size={18} />
