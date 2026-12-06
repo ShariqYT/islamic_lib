@@ -3100,3 +3100,15 @@ body {
   .bp-time { display: none; }
   .bp-right .tool-btn:nth-child(5) { display: none; } /* insights */
 }
+
+/* LUMEN v3.1 — definite viewport height so long canvas content can never
+   stretch the app shell; the sidebar stays glued to the viewport and its
+   bottom items stay pinned. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  overflow: hidden;
+}
