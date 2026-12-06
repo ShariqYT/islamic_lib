@@ -554,7 +554,6 @@
   align-items: center;
   justify-content: space-between;
   padding: 18px 20px 12px;
-  border-bottom: 1px solid var(--line);
 }
 .deck-head .overline {
   font-size: 9px;
@@ -1602,7 +1601,7 @@ input[type="range"]::-moz-range-thumb {
 .palette-empty { padding: 28px; text-align: center; color: var(--text-3); font-size: 13px; }
 .palette-foot {
   display: flex; justify-content: space-between;
-  padding: 10px 16px; border-top: 1px solid var(--line);
+  padding: 10px 16px;
   font-size: 10px; color: var(--text-3);
 }
 
@@ -1709,8 +1708,6 @@ input[type="range"]::-moz-range-thumb {
 .sleep-timer-option.chosen { background: var(--accent-soft); color: var(--accent); }
 .sleep-timer-note {
   margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
   font-size: 10px;
   color: var(--text-3);
 }
@@ -1861,7 +1858,6 @@ input[type="range"]::-moz-range-thumb {
   gap: 6px;
   width: 100%;
   margin: 18px 0 14px;
-  border-bottom: 1px solid var(--line);
 }
 .expanded-tabs button {
   padding: 9px 4px;
@@ -2362,7 +2358,7 @@ body {
 }
 .deck-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 2px 2px 12px; border-bottom: 1px solid var(--hairline); margin-bottom: 14px;
+  padding: 2px 2px 12px; margin-bottom: 14px;
 }
 .deck-head .overline {
   display: inline-flex; align-items: center; gap: 7px;
@@ -4579,3 +4575,19 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
 
 /* accent CTA: dark ink on the accent keeps contrast on light accents */
 .btn-accent { color: #17130f !important; }
+
+/* ============================================================
+   LUMEN v20 — NO DECORATIVE LINE ABOVE TEXT
+   (app chrome boundaries — window bar, mini player, sticky
+   settings nav — and repeated per-row dividers stay; ornamental
+   rules directly above labels are gone)
+   ============================================================ */
+.expanded-tabs { margin-bottom: 10px; }
+.deck-head .overline { letter-spacing: 0.22em; }
+
+/* ============================================================
+   LUMEN v20 — NO DECORATIVE LINE ABOVE TEXT
+   (app chrome boundaries — window bar, mini player, sticky
+   settings nav — and repeated per-row dividers stay; ornamental
+   rules directly above labels are gone)
+   ============================================================ */
