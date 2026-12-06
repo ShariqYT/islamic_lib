@@ -316,10 +316,16 @@ class MainActivity : ComponentActivity() {
         binding.continueLabel.setTextColor(palette.muted)
 
         // Surfaces
-        binding.headerLayout.background = glassBackground(0)
+        binding.headerLayout.background = null
         binding.settingsPanel.background = glassBackground(18)
         binding.queuePanel.setCardBackgroundColor(palette.surface)
         binding.headerDivider.setBackgroundColor(palette.surface2)
+        binding.navHairline.setBackgroundColor(palette.surface2)
+        binding.summaryTitle.setTextColor(palette.text)
+        binding.statsBtn.imageTintList = ColorStateList.valueOf(palette.muted)
+        binding.settingsBtn.imageTintList = ColorStateList.valueOf(palette.muted)
+        binding.refreshBtn.imageTintList = ColorStateList.valueOf(palette.muted)
+        binding.addMusicBtn.imageTintList = ColorStateList.valueOf(palette.accent)
 
         buildThemeChips()
         buildVizChips()
@@ -356,25 +362,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun styleButton(btn: Button, filled: Boolean, accent: Int) {
-        val fill = if (filled) accent else palette.surface
-        val content = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                withAlpha(mixColor(fill, Color.WHITE, if (filled) 0.12f else 0.065f), 248),
-                withAlpha(mixColor(fill, palette.base, 0.035f), 236),
-            ),
-        ).apply {
+        val content = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
-            setStroke(dp(1), withAlpha(if (filled) accent else palette.surface2, 230))
+            cornerRadius = dp(17).toFloat()
+            setColor(if (filled) accent else palette.surface3)
         }
         btn.backgroundTintList = null
         btn.background = content
         btn.setTextColor(if (filled) palette.onAccent else palette.text)
         btn.setTransformationMethod(null)
-        btn.elevation = dp(if (filled) 3 else 1).toFloat()
-        btn.minHeight = dp(36)
-        btn.setPadding(dp(12), dp(6), dp(12), dp(6))
+        btn.elevation = 0f
+        btn.minHeight = dp(34)
+        btn.setPadding(dp(14), dp(5), dp(14), dp(5))
     }
 
     private fun buildThemeChips() {
@@ -870,18 +869,19 @@ class MainActivity : ComponentActivity() {
     /** Repaints the dock for [currentPage]: jade icon/label + glow when selected. */
     private fun applyDockSelection() {
         val items = listOf(
-            Triple(binding.navPlayer, binding.navPlayerIcon, binding.navPlayerLabel),
-            Triple(binding.navOnline, binding.navOnlineIcon, binding.navOnlineLabel),
-            Triple(binding.navQuran, binding.navQuranIcon, binding.navQuranLabel),
-            Triple(binding.navWorship, binding.navWorshipIcon, binding.navWorshipLabel),
-            Triple(binding.navAccount, binding.navAccountIcon, binding.navAccountLabel),
+            Triple(binding.navPlayerPill, binding.navPlayerIcon, binding.navPlayerLabel),
+            Triple(binding.navOnlinePill, binding.navOnlineIcon, binding.navOnlineLabel),
+            Triple(binding.navQuranPill, binding.navQuranIcon, binding.navQuranLabel),
+            Triple(binding.navWorshipPill, binding.navWorshipIcon, binding.navWorshipLabel),
+            Triple(binding.navAccountPill, binding.navAccountIcon, binding.navAccountLabel),
         )
-        items.forEachIndexed { page, (item, icon, label) ->
+        val activePill = ContextCompat.getDrawable(this, R.drawable.bg_nav_active)
+        items.forEachIndexed { page, (pill, icon, label) ->
             val selected = page == currentPage
-            item.background = if (selected) ContextCompat.getDrawable(this, R.drawable.bg_dock_item_glow) else null
+            pill.background = if (selected) activePill else null
             icon.imageTintList = ColorStateList.valueOf(if (selected) palette.accent else palette.muted)
-            label.setTextColor(if (selected) palette.accent else palette.muted)
-            val scale = if (selected) 1.08f else 1.0f
+            label.setTextColor(if (selected) palette.text else palette.muted)
+            val scale = if (selected) 1.06f else 1.0f
             icon.animate().scaleX(scale).scaleY(scale).setDuration(140).start()
         }
     }
@@ -2634,10 +2634,10 @@ class TrackAdapter(
     fun setPalette(palette: ThemePalette, favorites: Set<Long>, density: Float) {
         this.palette = palette
         this.favorites = favorites
-        bgNormal = rounded(withAlpha(palette.surface, 218), withAlpha(palette.surface2, 185), 1f, density)
+        bgNormal = null
         bgCurrent = rounded(
-            withAlpha(mixColor(palette.surface, palette.accent, 0.1f), 236),
-            palette.accent, 1f, density
+            withAlpha(mixColor(palette.surface, palette.accent, 0.16f), 235),
+            withAlpha(palette.accent, 96), 1f, density
         )
         notifyDataSetChanged()
     }
@@ -2693,7 +2693,7 @@ class TrackAdapter(
             onFavToggle: (Track) -> Unit,
         ) {
             itemView.background = background
-            itemView.elevation = if (isCurrent) 3f else 1f
+            itemView.elevation = 0f
             // Generated khatam artwork — deterministic per track, cached.
             val letter = track.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "♪"
             artwork.setImageBitmap(Artwork.bitmap("${track.id}|${track.title}", letter))
