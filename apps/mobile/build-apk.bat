@@ -141,14 +141,16 @@ pause
 exit /b 0
 
 :checkjdk
-rem %1 = candidate JDK home; exit 0 iff java reports 17.x - 23.x
-rem Only the line holding the quoted version is matched ("version ");
-rem the JVM line, e.g. "OpenJDK 64-Bit Server VM", has no such token and
-rem would otherwise poison the field split.
+rem %1 = candidate JDK home; exit 0 iff java reports 17.x - 23.x.
+rem Capture java -version to a temp file and read the line that names the
+rem version, no pipe inside the for command (quote-safe on every cmd).
 set "JV="
-for /f "tokens=3" %%v in ('""%~1\bin\java.exe" -version 2>&1 ^| findstr /i /c:"version "') do set "JV=%%v"
+set "TMPF=%TEMP%\islamiclib_jdkver_%RANDOM%.tmp"
+"%~1\bin\java.exe" -version >"%TMPF%" 2>&1
+for /f "tokens=3" %%v in ('findstr /i /c:version "%TMPF%"') do set "JV=%%v"
+del /q "%TMPF%" >nul 2>&1
 if "%JV%"=="" (
-  echo   skip: "%~1" ^("java -version" did not report a version^)
+  echo   skip: "%~1" ^(java -version did not report a version^)
   exit /b 1
 )
 set "JV=%JV:"=%"
