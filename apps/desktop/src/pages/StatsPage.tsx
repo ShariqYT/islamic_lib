@@ -1,10 +1,13 @@
 import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
   Clock,
+  Disc3,
   Heart,
-  Music,
+  Library,
   Play,
+  Sparkles,
   TrendingUp,
   Trophy,
 } from "lucide-react";
@@ -12,13 +15,17 @@ import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { HintTooltip } from "../components/ui/tooltip";
 
 /** Listening-time and play-count insights derived from the local store. */
 export function StatsPage() {
+  const navigate = useNavigate();
   const tracks = usePlayer((s) => s.tracks);
   const playCounts = usePlayer((s) => s.playCounts);
   const listening = usePlayer((s) => s.listeningSeconds);
   const favorites = usePlayer((s) => s.favorites);
+  const play = usePlayer((s) => s.play);
+  const setPage = usePlayer((s) => s.setPage);
 
   const stats = useMemo(() => {
     const totalPlays = Object.values(playCounts).reduce((a, b) => a + b, 0);
@@ -40,26 +47,35 @@ export function StatsPage() {
       totalDuration > 0
         ? Math.min(100, Math.round((totalSeconds / totalDuration) * 100))
         : 0;
+    const avgSession = totalPlays > 0 ? Math.round(totalSeconds / totalPlays) : 0;
 
-    const byReciter = new Map<string, number>();
-    ranked.forEach(([track, , secs]) => {
-      byReciter.set(track.reciter, (byReciter.get(track.reciter) ?? 0) + secs);
-    });
-    const reciterStats = [...byReciter.entries()]
-      .map(([reciter, secs]) => ({ reciter, secs }))
-      .sort((a, b) => b.secs - a.secs)
-      .slice(0, 5);
+    const groupBy = (key: (t: Track) => string) => {
+      const map = new Map<string, number>();
+      ranked.forEach(([track, , secs]) => {
+        if (!secs) return;
+        map.set(key(track), (map.get(key(track)) ?? 0) + secs);
+      });
+      return [...map.entries()]
+        .map(([name, secs]) => ({ name, secs }))
+        .sort((a, b) => b.secs - a.secs)
+        .slice(0, 5);
+    };
+    const reciterStats = groupBy((t) => t.reciter);
+    const albumStats = groupBy((t) => t.album);
     const maxReciter = reciterStats[0]?.secs ?? 1;
+    const maxAlbum = albumStats[0]?.secs ?? 1;
 
     return {
       totalPlays,
       totalSeconds,
       ranked,
       top,
-      totalDuration,
       completion,
+      avgSession,
       reciterStats,
+      albumStats,
       maxReciter,
+      maxAlbum,
       librarySize: tracks.length,
       favoriteCount: favorites.length,
     };
@@ -67,6 +83,9 @@ export function StatsPage() {
 
   const recent = stats.ranked.filter(([, , secs]) => secs > 0).slice(0, 8);
   const maxBar = Math.max(1, ...stats.top.map(([, , secs]) => secs));
+  const circumference = 2 * Math.PI * 52;
+  const dashOffset = circumference * (1 - stats.completion / 100);
+  const isEmpty = stats.totalPlays === 0;
 
   return (
     <>
@@ -78,38 +97,59 @@ export function StatsPage() {
         </div>
       </div>
 
-      <div className="stat-grid">
-        <div className="stat-tile">
-          <span className="stat-icon"><Clock size={18} /></span>
-          <span className="eyebrow">TIME LISTENING</span>
-          <h3>{formatDuration(stats.totalSeconds)}</h3>
-          <p>{formatCompact(stats.totalPlays)} total plays</p>
+      {/* hero: total time + exploration ring */}
+      <div className="stats-hero">
+        <div className="stats-hero-copy">
+          <span className="eyebrow"><Clock size={12} aria-hidden /> TIME LISTENING</span>
+          <h2 className="stats-hero-number">{formatDuration(stats.totalSeconds)}</h2>
+          <p className="stats-hero-sub">
+            {formatCompact(stats.totalPlays)} plays across {stats.librarySize} recordings
+            {stats.favoriteCount > 0 ? <> · <b>{stats.favoriteCount}</b> favorited</> : null}
+          </p>
+          <div className="stats-hero-chips">
+            <span><TrendingUp size={12} aria-hidden /> Avg session {formatTime(stats.avgSession)}</span>
+            <span><Sparkles size={12} aria-hidden /> {stats.reciterStats[0]?.name ?? "No favorite voice yet"}</span>
+          </div>
+          {isEmpty && (
+            <button className="btn btn-accent stats-hero-cta" onClick={() => { setPage("library"); navigate("/library"); }}>
+              <Library size={15} aria-hidden /> Start listening
+            </button>
+          )}
         </div>
-        <div className="stat-tile">
-          <span className="stat-icon"><Music size={18} /></span>
-          <span className="eyebrow">LIBRARY</span>
-          <h3>{stats.librarySize}</h3>
-          <p>{stats.favoriteCount} saved to favorites</p>
-        </div>
-        <div className="stat-tile">
-          <span className="stat-icon"><TrendingUp size={18} /></span>
-          <span className="eyebrow">COMPLETED</span>
-          <h3>{stats.completion}%</h3>
-          <p>of library length reached</p>
-        </div>
-        <div className="stat-tile">
-          <span className="stat-icon"><Heart size={18} /></span>
-          <span className="eyebrow">MOST PLAYED</span>
-          <h3 style={{ fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {stats.top[0] ? stats.top[0][0].title : "—"}
-          </h3>
-          <p>{stats.top[0] ? `${formatCompact(stats.top[0][1])} plays` : "Nothing yet"}</p>
+        <div
+          className="stats-ring-wrap"
+          role="img"
+          aria-label={`Library explored ${stats.completion} percent`}
+        >
+          <svg viewBox="0 0 132 132" width="148" height="148" aria-hidden>
+            <defs>
+              <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="var(--accent)" />
+              </linearGradient>
+            </defs>
+            <circle cx="66" cy="66" r="52" fill="none" stroke="var(--surface-3)" strokeWidth="11" />
+            <circle
+              cx="66" cy="66" r="52" fill="none"
+              stroke="url(#ring-grad)"
+              strokeWidth="11" strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+              transform="rotate(-90 66 66)"
+              className="stats-ring-bar"
+            />
+          </svg>
+          <div className="stats-ring-center">
+            <b>{stats.completion}%</b>
+            <span>explored</span>
+          </div>
         </div>
       </div>
 
+      {/* top recordings */}
       <Card className="overflow-hidden">
         <CardHeader className="pb-3">
-          <span className="eyebrow"><Trophy size={12} /> YOUR TOP RECORDINGS</span>
+          <span className="eyebrow"><Trophy size={12} aria-hidden /> YOUR TOP RECORDINGS</span>
           <CardTitle className="text-lg">Most listened</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
@@ -124,6 +164,15 @@ export function StatsPage() {
             {stats.top.map(([track, plays, secs, fav], i) => (
               <div className="top-track-row" key={track.id}>
                 <span className="top-rank">{String(i + 1).padStart(2, "0")}</span>
+                <HintTooltip label="Play now" side="left">
+                  <button
+                    className="row-play"
+                    onClick={() => play(track.id)}
+                    aria-label={`Play ${track.title}`}
+                  >
+                    <Play size={13} fill="currentColor" />
+                  </button>
+                </HintTooltip>
                 <div className="top-track-meta">
                   <div>
                     <b>{track.title}</b>
@@ -135,10 +184,10 @@ export function StatsPage() {
                 </div>
                 <span className="top-track-time">{formatDuration(secs)}</span>
                 <span className="top-track-plays">
-                  <Play size={12} fill="currentColor" />
+                  <Play size={12} fill="currentColor" aria-hidden />
                   {formatCompact(plays)}
                 </span>
-                {fav && <Heart size={13} style={{ color: "var(--accent)" }} fill="currentColor" />}
+                {fav && <Heart size={13} style={{ color: "var(--accent)" }} fill="currentColor" aria-label="Favorite" />}
               </div>
             ))}
           </div>
@@ -146,11 +195,12 @@ export function StatsPage() {
         </CardContent>
       </Card>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+      {/* three lenses: voice / album / recent */}
+      <div className="stats-triptych">
         <section className="stats-panel">
           <div className="section-head">
             <div>
-              <span className="eyebrow"><BarChart3 size={12} /> BY VOICE</span>
+              <span className="eyebrow"><BarChart3 size={12} aria-hidden /> BY VOICE</span>
               <h2>Time per reciter</h2>
             </div>
           </div>
@@ -159,8 +209,8 @@ export function StatsPage() {
           ) : (
             <div className="reciter-bar-list">
               {stats.reciterStats.map((r) => (
-                <div className="reciter-bar-row" key={r.reciter}>
-                  <span className="reciter-bar-name" title={r.reciter}>{r.reciter}</span>
+                <div className="reciter-bar-row" key={r.name}>
+                  <span className="reciter-bar-name" title={r.name}>{r.name}</span>
                   <div className="reciter-bar-track">
                     <span style={{ width: `${Math.round((r.secs / stats.maxReciter) * 100)}%` }} />
                   </div>
@@ -174,7 +224,31 @@ export function StatsPage() {
         <section className="stats-panel">
           <div className="section-head">
             <div>
-              <span className="eyebrow"><Clock size={12} /> SNAPSHOT</span>
+              <span className="eyebrow"><Disc3 size={12} aria-hidden /> BY ALBUM</span>
+              <h2>Albums you live in</h2>
+            </div>
+          </div>
+          {stats.albumStats.length === 0 ? (
+            <p style={{ color: "var(--text-3)", fontSize: 12 }}>Your album mix will appear here.</p>
+          ) : (
+            <div className="reciter-bar-list">
+              {stats.albumStats.map((r) => (
+                <div className="reciter-bar-row" key={r.name}>
+                  <span className="reciter-bar-name" title={r.name}>{r.name}</span>
+                  <div className="reciter-bar-track">
+                    <span style={{ width: `${Math.round((r.secs / stats.maxAlbum) * 100)}%` }} />
+                  </div>
+                  <span className="reciter-bar-time">{formatDuration(r.secs)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="stats-panel">
+          <div className="section-head">
+            <div>
+              <span className="eyebrow"><Clock size={12} aria-hidden /> SNAPSHOT</span>
               <h2>Recent activity</h2>
             </div>
           </div>
@@ -184,6 +258,11 @@ export function StatsPage() {
             <div className="recent-list">
               {recent.map(([track, plays, secs]) => (
                 <div className="recent-row" key={track.id}>
+                  <HintTooltip label="Play again" side="left">
+                    <button className="row-play" onClick={() => play(track.id)} aria-label={`Play ${track.title}`}>
+                      <Play size={12} fill="currentColor" />
+                    </button>
+                  </HintTooltip>
                   <div>
                     <b>{track.title}</b>
                     <small>{track.reciter} · {formatTime(secs)}</small>

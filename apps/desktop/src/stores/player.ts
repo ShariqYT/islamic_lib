@@ -138,6 +138,9 @@ type Store = {
   removeLocalReminder: (id: string) => void;
   setTracks: (tracks: Track[]) => void;
   setFolders: (folders: string[]) => void;
+  /** Remove an indexed folder from the library (files on disk stay).
+   *  Favorites, playlists, recents, play counts and listening time are kept. */
+  removeFolder: (path: string) => void;
   setLibraryLoading: (loading: boolean) => void;
   setLibraryError: (error: string | null) => void;
   play: (id: string) => void;
@@ -281,6 +284,34 @@ export const usePlayer = create<Store>()(
         });
       },
       setFolders: (folders) => set({ folders }),
+      removeFolder: (path) => {
+        const normalize = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
+        const esc = normalize(path);
+        const windows = /^[a-zA-Z]:/i.test(esc);
+        const belongs = (file?: string) => {
+          if (!file) return false;
+          const candidate = normalize(file);
+          if (windows) return candidate.toLowerCase().startsWith(`${esc.toLowerCase()}/`);
+          return candidate.startsWith(`${esc}/`);
+        };
+        set((state) => {
+          const removedIds = new Set(
+            state.tracks.filter((track) => belongs(track.path)).map((track) => track.id),
+          );
+          const wasCurrent = removedIds.has(state.currentId);
+          return {
+            folders: state.folders.filter((folder) => folder !== path),
+            tracks: state.tracks.filter((track) => !removedIds.has(track.id)),
+            queue: state.queue.filter((id) => !removedIds.has(id)),
+            // Deliberately untouched: favorites, playlists, recentIds,
+            // playCounts, listeningSeconds, positions — they persist across
+            // folder removal and come back to life if the folder returns.
+            ...(wasCurrent
+              ? { currentId: "", playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 }
+              : {}),
+          };
+        });
+      },
       setLibraryLoading: (libraryLoading) => set({ libraryLoading }),
       setLibraryError: (libraryError) =>
         set({ libraryError, libraryLoading: false }),

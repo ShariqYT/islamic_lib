@@ -25,11 +25,13 @@ import {
   Library,
   RotateCcw,
   Sun,
+  Trash2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { tracks } from "../data/tracks";
 import { usePlayer } from "../stores/player";
+import { Modal } from "../components/ui/modal";
 import type {
   PageId,
   Track,
@@ -758,13 +760,58 @@ function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
   );
 }
 
+const normalizePath = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
+const isPathInside = (root: string, candidate?: string) => {
+  if (!candidate) return false;
+  const esc = normalizePath(root);
+  const file = normalizePath(candidate);
+  if (/^[a-zA-Z]:/i.test(esc)) return file.toLowerCase().startsWith(`${esc.toLowerCase()}/`);
+  return file.startsWith(`${esc}/`);
+};
+
 function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   const folders = usePlayer((s) => s.folders),
     loading = usePlayer((s) => s.libraryLoading),
     error = usePlayer((s) => s.libraryError),
-    allTracks = usePlayer((s) => s.tracks);
+    allTracks = usePlayer((s) => s.tracks),
+    removeFolder = usePlayer((s) => s.removeFolder);
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const pendingCount = pendingRemove
+    ? allTracks.filter((t) => isPathInside(pendingRemove, t.path)).length
+    : 0;
   return (
     <>
+      {pendingRemove && (
+        <Modal
+          title="Remove folder"
+          label="Remove folder from library"
+          icon={<Trash2 size={16} />}
+          onClose={() => setPendingRemove(null)}
+          width={480}
+        >
+          <div className="remove-folder-body">
+            <p className="remove-folder-path" title={pendingRemove}>{pendingRemove}</p>
+            <p className="remove-folder-copy">
+              <b>{pendingCount} recording{pendingCount === 1 ? "" : "s"}</b> will leave your
+              library — the queue and album/artist listings will no longer show them.{" "}
+              <b>Files on disk are never deleted.</b> Favorites, playlists and recent
+              listening are kept and will reappear if you add the folder again.
+            </p>
+            <div className="remove-folder-actions">
+              <button className="btn btn-ghost" onClick={() => setPendingRemove(null)}>Keep folder</button>
+              <button
+                className="btn btn-danger"
+                onClick={() => {
+                  removeFolder(pendingRemove);
+                  setPendingRemove(null);
+                }}
+              >
+                <Trash2 size={14} /> Remove from library
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       <Heading page="folders">
         <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
           <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
@@ -789,13 +836,24 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
       </div>
       {folders.length > 0 && (
         <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-          {folders.map((folder) => (
-            <div key={folder} className="stats-panel" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 16px" }}>
-              <FolderPlus size={16} />
-              <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={folder}>{folder}</span>
-              <span className="eyebrow" style={{ marginLeft: "auto" }}>INDEXED</span>
-            </div>
-          ))}
+          {folders.map((folder) => {
+            const count = allTracks.filter((t) => isPathInside(folder, t.path)).length;
+            return (
+              <div key={folder} className="stats-panel folder-row">
+                <span className="folder-icon"><FolderPlus size={16} /></span>
+                <span className="folder-path" title={folder}>{folder}</span>
+                <span className="eyebrow">{count} TRACKS</span>
+                <button
+                  className="icon-btn folder-remove"
+                  onClick={() => setPendingRemove(folder)}
+                  aria-label={`Remove folder ${folder}`}
+                  title="Remove from library (files stay on disk)"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
       {loading && <p style={{ color: "var(--text-3)", fontSize: 12, marginTop: 12 }}>Scanning folder metadata…</p>}
