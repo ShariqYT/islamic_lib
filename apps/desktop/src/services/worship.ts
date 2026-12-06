@@ -47,14 +47,15 @@ export type PrayerPlace = {
 
 /** Starting points for people who prefer not to share their location (same list as the website). */
 export const prayerPlaces: PrayerPlace[] = [
-  { id: "kanpur", label: "Kanpur, India", latitude: 26.4499, longitude: 80.3319, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "lucknow", label: "Lucknow, India", latitude: 26.8467, longitude: 80.9462, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "delhi", label: "New Delhi, India", latitude: 28.6139, longitude: 77.209, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "mumbai", label: "Mumbai, India", latitude: 19.076, longitude: 72.8777, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "hyderabad", label: "Hyderabad, India", latitude: 17.385, longitude: 78.4867, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "kolkata", label: "Kolkata, India", latitude: 22.5726, longitude: 88.3639, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
-  { id: "karachi", label: "Karachi, Pakistan", latitude: 24.8607, longitude: 67.0011, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
-  { id: "lahore", label: "Lahore, Pakistan", latitude: 31.5204, longitude: 74.3587, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
+  { id: "kanpur", label: "Kanpur, Uttar Pradesh, India", latitude: 26.4499, longitude: 80.3319, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "lucknow", label: "Lucknow, Uttar Pradesh, India", latitude: 26.8467, longitude: 80.9462, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "varanasi", label: "Varanasi, Uttar Pradesh, India", latitude: 25.3176, longitude: 82.9739, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "delhi", label: "New Delhi, Delhi, India", latitude: 28.6139, longitude: 77.209, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "mumbai", label: "Mumbai, Maharashtra, India", latitude: 19.076, longitude: 72.8777, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "hyderabad", label: "Hyderabad, Telangana, India", latitude: 17.385, longitude: 78.4867, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "kolkata", label: "Kolkata, West Bengal, India", latitude: 22.5726, longitude: 88.3639, timeZone: "Asia/Kolkata", method: "Karachi", madhab: "hanafi" },
+  { id: "karachi", label: "Karachi, Sindh, Pakistan", latitude: 24.8607, longitude: 67.0011, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
+  { id: "lahore", label: "Lahore, Punjab, Pakistan", latitude: 31.5204, longitude: 74.3587, timeZone: "Asia/Karachi", method: "Karachi", madhab: "hanafi" },
   { id: "dhaka", label: "Dhaka, Bangladesh", latitude: 23.8103, longitude: 90.4125, timeZone: "Asia/Dhaka", method: "Karachi", madhab: "hanafi" },
   { id: "makkah", label: "Makkah, Saudi Arabia", latitude: 21.3891, longitude: 39.8579, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "hanafi" },
   { id: "madinah", label: "Madinah, Saudi Arabia", latitude: 24.5247, longitude: 39.5692, timeZone: "Asia/Riyadh", method: "UmmAlQura", madhab: "hanafi" },

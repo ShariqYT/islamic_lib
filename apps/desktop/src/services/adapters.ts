@@ -10,7 +10,22 @@ export interface LibraryService {
   scanFiles(paths: string[]): Promise<Track[]>;
 }
 export const isNativeDesktop = isTauri();
-let mediaBase: string | null = null;
+let mediaBasePromise: Promise<string> | null = null;
+/** Loopback media-server base URL, memoized; failures are retryable. */
+function getMediaBase(): Promise<string> {
+  if (!mediaBasePromise) {
+    mediaBasePromise = invoke<string>("media_server_base");
+    mediaBasePromise.catch(() => {
+      mediaBasePromise = null;
+    });
+  }
+  return mediaBasePromise;
+}
+/** Turn an extracted-artwork file path into a loopback URL for <img>. */
+function artworkUrlFor(base: string | null, artwork: string | null | undefined): string | null {
+  if (!base || !artwork) return null;
+  return `${base}&path=${encodeURIComponent(artwork)}`;
+}
 
 const PALETTES = [
   "sand",
@@ -23,7 +38,7 @@ const PALETTES = [
   "teal",
 ] as const;
 
-function nativeTrackToTrack(item: NativeTrack, index: number): Track {
+function nativeTrackToTrack(item: NativeTrack, index: number, mediaBase: string | null): Track {
   return {
     id: item.id,
     title: item.title || fileTitle(item.path),
@@ -34,7 +49,7 @@ function nativeTrackToTrack(item: NativeTrack, index: number): Track {
     mark: (item.title || "ن").trim().slice(0, 1),
     path: item.path,
     lyrics: item.lyrics || "",
-    artworkUrl: item.artwork || null,
+    artworkUrl: artworkUrlFor(mediaBase, item.artwork),
     genre: item.genre || undefined,
     year: item.year && item.year > 0 ? item.year : undefined,
     source: "local",
@@ -46,13 +61,19 @@ export const nativeLibraryService: LibraryService = {
   defaultMusicFolder: () => invoke<string | null>("default_music_folder"),
   pickFolder: () => invoke<string | null>("pick_folder"),
   async scanFolder(path) {
-    const native = await invoke<NativeTrack[]>("scan_folder", { path });
-    return native.map(nativeTrackToTrack);
+    const [native, base] = await Promise.all([
+      invoke<NativeTrack[]>("scan_folder", { path }),
+      getMediaBase().catch(() => null as string | null),
+    ]);
+    return native.map((item, index) => nativeTrackToTrack(item, index, base));
   },
   async scanFiles(paths) {
     if (!paths.length) return [];
-    const native = await invoke<NativeTrack[]>("scan_files", { paths });
-    return native.map(nativeTrackToTrack);
+    const [native, base] = await Promise.all([
+      invoke<NativeTrack[]>("scan_files", { paths }),
+      getMediaBase().catch(() => null as string | null),
+    ]);
+    return native.map((item, index) => nativeTrackToTrack(item, index, base));
   },
 };
 
@@ -78,6 +99,6 @@ function fileTitle(path: string) {
 }
 export async function nativeMediaUrl(track: Track): Promise<string> {
   if (!track.path) throw new Error("This recording has no local file.");
-  mediaBase ??= await invoke<string>("media_server_base");
-  return `${mediaBase}&path=${encodeURIComponent(track.path)}`;
+  const base = await getMediaBase();
+  return `${base}&path=${encodeURIComponent(track.path)}`;
 }

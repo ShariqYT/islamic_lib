@@ -1732,6 +1732,12 @@ input[type="range"]::-moz-range-thumb {
   display: grid;
   place-items: center;
 }
+.art img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+}
 .art-sand { background: linear-gradient(145deg, #a28e72, #564f45); }
 .art-indigo { background: linear-gradient(145deg, #676b8a, #343750); }
 .art-olive { background: linear-gradient(145deg, #85836b, #464b3f); }
@@ -2983,7 +2989,7 @@ body {
   position: relative;
   z-index: 30;
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) auto minmax(200px, 1fr);
+  grid-template-columns: minmax(264px, 1fr) auto minmax(216px, 1fr);
   align-items: center;
   gap: 10px;
   height: 78px;
@@ -3003,7 +3009,7 @@ body {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  max-width: 320px;
+  max-width: 440px;
   padding: 5px 9px 5px 5px;
   border-radius: 14px;
   border: 1px solid transparent;
@@ -3015,19 +3021,19 @@ body {
   border-color: var(--hairline);
 }
 .bp-art {
-  width: 46px !important;
-  height: 46px !important;
-  border-radius: 11px !important;
-  flex: 0 0 46px;
+  width: 50px !important;
+  height: 50px !important;
+  border-radius: 12px !important;
+  flex: 0 0 50px;
 }
 .bp-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .bp-meta b {
   font-size: 12.5px; font-weight: 650; letter-spacing: -0.012em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;
 }
 .bp-meta small {
   font-size: 10px; color: var(--text-3); font-weight: 500;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;
 }
 .bp-track-empty { opacity: .75; cursor: default; }
 .bp-fav:disabled { opacity: .35; cursor: default; }
@@ -3073,7 +3079,7 @@ body {
 
 @media (max-width: 1180px) {
   .bp-volume { display: none; }
-  .bp-meta b, .bp-meta small { max-width: 140px; }
+  .bp-meta b, .bp-meta small { max-width: 190px; }
 }
 @media (max-width: 980px) {
   .bp-time { display: none; }

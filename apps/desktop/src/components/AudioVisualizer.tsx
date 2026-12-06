@@ -18,6 +18,9 @@ import type { VisualizerFps } from "../types";
  *   under the new one) with a subtle canvas scale pulse.
  * - The accent colour is cached; analyser buffers and glow sprites are
  *   reused; rendering pauses while the page is hidden.
+ * - Bar-based modes spread bins logarithmically across the audible range
+ *   and run every bar through a fast-attack / slow-release envelope, so
+ *   the spectrum breathes instead of snapping frame-to-frame.
  */
 export function AudioVisualizer({
   playing,
@@ -107,14 +110,32 @@ export function AudioVisualizer({
     // spectrum on kicks instead of merely shadowing the smoothed FFT.
     let beatEnv = 0;
     let bassAvg = 0.25;
+    // Bar envelopes persist across frames: fast attack, slow release.
+    const smoothedBars = new Float32Array(256);
+    const smoothBar = (slot: number, target: number) => {
+      const previous = smoothedBars[slot] ?? 0;
+      const rate = target >= previous ? 0.5 : 0.13;
+      const next = previous + (target - previous) * rate;
+      smoothedBars[slot] = next;
+      return next;
+    };
+    // Logarithmic frequency map over the audible ~72% of the FFT — linear
+    // mapping crammed all the musical energy into the leftmost bars and
+    // left the right half flat.
+    const logBin = (index: number, count: number, length: number) =>
+      Math.min(
+        length - 1,
+        Math.floor(Math.pow(index / count, 2.1) * length * 0.72),
+      );
+    const BEAT_DECAY = 3.4;
     const dtBeat = (dtSeconds: number) => {
-      beatEnv *= Math.exp(-dtSeconds * 5.2);
+      beatEnv *= Math.exp(-dtSeconds * BEAT_DECAY);
     };
     const updateBeat = (bass: number, dtSeconds: number) => {
       bassAvg += (bass - bassAvg) * 0.045;
       const reference = Math.max(0.06, bassAvg * 1.28);
       const kick = Math.max(0, bass - reference);
-      beatEnv = Math.max(beatEnv * Math.exp(-dtSeconds * 5.2), Math.min(1, kick * 2.4));
+      beatEnv = Math.max(beatEnv * Math.exp(-dtSeconds * BEAT_DECAY), Math.min(1, kick * 2.4));
     };
     const bassOf = (buf: Uint8Array) => {
       const end = Math.min(10, buf.length);
@@ -266,7 +287,7 @@ export function AudioVisualizer({
               freqBuf = new Uint8Array(analyser.frequencyBinCount);
             analyser.getByteFrequencyData(freqBuf);
             updateBeat(bassOf(freqBuf), dt);
-            const mix = energy * (1 + beatEnv * 0.45);
+            const mix = energy * (1 + beatEnv * 0.28);
             for (let i = 0; i < timeBuf.length; i++)
               timeBuf[i] = Math.round(128 + (timeBuf[i] - 128) * mix);
             return timeBuf;
@@ -279,7 +300,7 @@ export function AudioVisualizer({
             freqBuf = new Uint8Array(analyser.frequencyBinCount);
           analyser.getByteFrequencyData(freqBuf);
           updateBeat(bassOf(freqBuf), dt);
-          const gain = energy * (1 + beatEnv * 0.65);
+          const gain = energy * (1 + beatEnv * 0.32);
           for (let i = 0; i < freqBuf.length; i++)
             freqBuf[i] = Math.min(255, Math.round(freqBuf[i] * gain));
           return freqBuf;
@@ -320,9 +341,10 @@ export function AudioVisualizer({
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           const mid = height / 2;
           for (let i = 0; i < count; i++) {
-            const sample = data[Math.floor((i * data.length) / count / 1.6)] ?? 0;
-            const h = Math.max(2, (sample / 255) * mid * 0.92);
-            context.globalAlpha = 0.3 + (sample / 255) * 0.6;
+            const raw = (data[logBin(i, count, data.length)] ?? 0) / 255;
+            const sample = smoothBar(i, raw);
+            const h = Math.max(2, sample * mid * 0.92);
+            context.globalAlpha = 0.3 + sample * 0.6;
             context.beginPath();
             context.roundRect(i * (bar + gap), mid - h, bar, h * 2, 2);
             context.fill();
@@ -508,9 +530,10 @@ export function AudioVisualizer({
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           for (let i = 0; i < count; i++) {
-            const sample = data[Math.floor((i * data.length) / count)] ?? 0;
-            const h = Math.max(2, (sample / 255) * height * 0.9);
-            context.globalAlpha = 0.25 + (sample / 255) * 0.65;
+            const raw = (data[logBin(i, count, data.length)] ?? 0) / 255;
+            const sample = smoothBar(i, raw);
+            const h = Math.max(2, sample * height * 0.9);
+            context.globalAlpha = 0.25 + sample * 0.65;
             context.beginPath();
             context.roundRect(i * (bar + gap), height - h, bar, h, 2);
             context.fill();

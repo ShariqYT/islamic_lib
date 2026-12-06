@@ -19,6 +19,9 @@ use tauri::Manager;
 const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
 ];
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif",
+];
 
 // ---------------------------------------------------------------------------
 // Local media library
@@ -33,9 +36,86 @@ pub struct Track {
     pub duration_secs: f64,
     pub path: String,
     pub lyrics: String,
+    /// Absolute path of the cached embedded cover, if the file had one.
+    /// The frontend turns this into a loopback-media URL.
+    pub artwork: Option<String>,
 }
 
-fn track_from_path(path: &Path) -> Track {
+/// Pick the best cover extension for a picture. Lofty maps known MIME
+/// types; anything else (WebP, RAW, odd APIC strings) falls back to a
+/// magic-byte sniff so the media server always gets a sane extension.
+fn image_extension(picture: &lofty::picture::Picture) -> String {
+    if let Some(ext) = picture.mime_type().and_then(|mime| mime.ext()) {
+        return ext.to_ascii_lowercase();
+    }
+    if let Some(mime) = picture.mime_type() {
+        let value = mime.as_str().to_ascii_lowercase();
+        if value.contains("webp") {
+            return "webp".to_string();
+        }
+        if value.contains("jpeg") || value.contains("jpg") {
+            return "jpg".to_string();
+        }
+        if value.contains("png") {
+            return "png".to_string();
+        }
+    }
+    let data = picture.data();
+    const SIGNATURES: &[(&[u8], &str)] = &[
+        (b"\xFF\xD8\xFF", "jpg"),
+        (b"\x89PNG\r\n\x1a\n", "png"),
+        (b"GIF8", "gif"),
+        (b"BM", "bmp"),
+        (b"II*\0", "tif"),
+        (b"MM\0*", "tif"),
+    ];
+    for (signature, ext) in SIGNATURES {
+        if data.starts_with(signature) {
+            return (*ext).to_string();
+        }
+    }
+    if data.len() >= 12 && data.starts_with(b"RIFF") && data[8..].starts_with(b"WEBP") {
+        return "webp".to_string();
+    }
+    // Embedded covers are overwhelmingly JPEGs — last resort.
+    "jpg".to_string()
+}
+
+/// Persist the embedded cover (if any) to the app artwork cache and return
+/// the cached absolute path. Covers are content-hashed, so identical art
+/// is stored once no matter how many files embed it.
+fn extract_artwork(
+    tagged: &lofty::file::TaggedFile,
+    cache_dir: &Path,
+) -> Option<String> {
+    use lofty::file::TaggedFileExt;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+    let pictures = tag.pictures();
+    if pictures.is_empty() {
+        return None;
+    }
+    let picture = pictures
+        .iter()
+        .find(|picture| picture.pic_type() == lofty::picture::PictureType::CoverFront)
+        .unwrap_or(&pictures[0]);
+    const MAX_ARTWORK_BYTES: usize = 4 * 1024 * 1024;
+    if picture.data().is_empty() || picture.data().len() > MAX_ARTWORK_BYTES {
+        return None;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    picture.data().hash(&mut hasher);
+    let hash = hasher.finish();
+    if std::fs::create_dir_all(cache_dir).is_err() {
+        return None;
+    }
+    let target = cache_dir.join(format!("art-{hash:016x}.{}", image_extension(picture)));
+    if !target.exists() && std::fs::write(&target, picture.data()).is_err() {
+        return None;
+    }
+    Some(target.to_string_lossy().into_owned())
+}
+
+fn track_from_path(path: &Path, artwork_cache: Option<&Path>) -> Track {
     let mut title = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -45,9 +125,13 @@ fn track_from_path(path: &Path) -> Track {
     let mut duration_secs = 0.0;
     let mut lyrics = String::new();
 
+    let mut artwork = None;
     if let Ok(tagged) = lofty::read_from_path(path) {
         use lofty::file::{AudioFile, TaggedFileExt};
         duration_secs = tagged.properties().duration().as_secs_f64();
+        if let Some(cache) = artwork_cache {
+            artwork = extract_artwork(&tagged, cache);
+        }
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
             use lofty::tag::Accessor;
             if let Some(value) = tag.title() {
@@ -91,10 +175,11 @@ fn track_from_path(path: &Path) -> Track {
         duration_secs,
         path: id,
         lyrics,
+        artwork,
     }
 }
 
-fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
+fn scan_folder_blocking(root: &str, artwork_cache: Option<&Path>) -> Result<Vec<Track>, String> {
     let root_path = PathBuf::from(root);
     if !root_path.is_dir() {
         return Err(format!("Folder not found: {root}"));
@@ -122,7 +207,7 @@ fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
                 })
                 .unwrap_or(false);
             if is_audio {
-                out.push(track_from_path(&path));
+                out.push(track_from_path(&path, artwork_cache));
             }
         }
     }
@@ -161,9 +246,14 @@ fn reveal_file(path: String) -> Result<(), String> {
     Ok(())
 }
 
+fn artwork_cache_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|dir| dir.join("artwork"))
+}
+
 #[tauri::command]
-async fn scan_folder(path: String) -> Result<Vec<Track>, String> {
-    tauri::async_runtime::spawn_blocking(move || scan_folder_blocking(&path))
+async fn scan_folder(app: tauri::AppHandle, path: String) -> Result<Vec<Track>, String> {
+    let cache = artwork_cache_dir(&app);
+    tauri::async_runtime::spawn_blocking(move || scan_folder_blocking(&path, cache.as_deref()))
         .await
         .map_err(|err| err.to_string())?
 }
@@ -172,7 +262,8 @@ async fn scan_folder(path: String) -> Result<Vec<Track>, String> {
 /// skipped — dropping a folder goes through `scan_folder` instead. Missing or
 /// unreadable files are dropped silently so one bad path never sinks a drop.
 #[tauri::command]
-async fn scan_files(paths: Vec<String>) -> Vec<Track> {
+async fn scan_files(app: tauri::AppHandle, paths: Vec<String>) -> Vec<Track> {
+    let cache = artwork_cache_dir(&app);
     tauri::async_runtime::spawn_blocking(move || {
         paths
             .into_iter()
@@ -188,7 +279,7 @@ async fn scan_files(paths: Vec<String>) -> Vec<Track> {
                     })
                     .unwrap_or(false);
                 if path.is_file() && is_audio {
-                    Some(track_from_path(&path))
+                    Some(track_from_path(&path, cache.as_deref()))
                 } else {
                     None
                 }
@@ -240,6 +331,12 @@ fn mime_for(ext: &str) -> &'static str {
         "m4a" => "audio/mp4",
         "aac" => "audio/aac",
         "wma" => "audio/x-ms-wma",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "tif" => "image/tiff",
         _ => "application/octet-stream",
     }
 }
@@ -422,7 +519,7 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     };
     let path = PathBuf::from(path_value);
     let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_lowercase();
-    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
         write_plain_response(&mut stream, 415, "Unsupported Media Type", b"unsupported media type", &origin);
         return;
     }

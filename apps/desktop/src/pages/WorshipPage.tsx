@@ -119,9 +119,29 @@ function useResolvedPlace() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCustom({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, label: "My location" });
+        const { latitude, longitude } = pos.coords;
         setGeoError("");
-        notify("Using your device location for prayer times and Qibla.");
+        // Show the place as "City, State/Region, Country", not coordinates.
+        void (async () => {
+          try {
+            const response = await fetch(
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
+            );
+            const info = (await response.json()) as {
+              city?: string;
+              locality?: string;
+              principalSubdivision?: string;
+              countryName?: string;
+            };
+            const place = [info.city || info.locality, info.principalSubdivision, info.countryName]
+              .map((part) => part?.trim())
+              .filter((part): part is string => Boolean(part));
+            setCustom({ latitude, longitude, label: place.length ? place.join(", ") : "My location" });
+          } catch {
+            setCustom({ latitude, longitude, label: "My location" });
+          }
+          notify("Using your device location for prayer times and Qibla.");
+        })();
       },
       () => setGeoError("Location permission was denied. Pick a preset place instead."),
       { timeout: 10000 },
@@ -174,7 +194,7 @@ function PrayerTimesTab() {
         <div className="prayer-settings">
           <label>
             Place
-            <Select ariaLabel="Prayer place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: `My location${custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}` }]} />
+            <Select ariaLabel="Prayer place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: custom ? custom.label : "My location" }]} />
           </label>
           <label>
             Calculation method
@@ -271,7 +291,7 @@ function QiblaTab() {
         <p className="online-count">from true north · ≈ {distanceKm.toLocaleString()} km to the Ka'bah</p>
         <label>
           Place
-          <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: `My location${custom ? ` (${custom.latitude.toFixed(3)}, ${custom.longitude.toFixed(3)})` : ""}` }]} />
+          <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: custom ? custom.label : "My location" }]} />
         </label>
         <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
         {geoError && <p className="form-error">{geoError}</p>}
