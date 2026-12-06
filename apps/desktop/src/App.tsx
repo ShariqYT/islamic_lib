@@ -8,6 +8,7 @@ import {
   BarChart3,
   BookOpen,
   Command,
+  Compass,
   CornerDownLeft,
   Disc3,
   Download,
@@ -31,6 +32,7 @@ import { NativeAudio } from "./components/NativeAudio";
 import { ExpandedStage } from "./components/NowPlayingDeck";
 import { ZenMode } from "./components/ZenMode";
 import { SelectionBar } from "./components/SelectionBar";
+import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
@@ -454,6 +456,7 @@ export function App() {
   return (
     <>
       <StartupSplash />
+      <AppTour />
       <NativeAudio />
       {dropActive && (
         <div className="drop-overlay" aria-hidden="true">
@@ -630,6 +633,13 @@ function CommandPalette({
         icon: Bug,
         id: "report",
       },
+      {
+        kind: "action" as const,
+        title: "Take the guided tour",
+        detail: "A spotlight walkthrough of the essentials",
+        icon: Compass,
+        id: "tour",
+      },
     ].filter((x) => !q || x.title.toLowerCase().includes(q));
     return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions, ...system];
   }, [query, current, favs, allTracks, playing, onlineResults]);
@@ -653,6 +663,7 @@ function CommandPalette({
     if (command.kind === "action") {
       if (command.id === "play") toggle();
       else if (command.id === "report") window.dispatchEvent(new CustomEvent("nasheed-open-report"));
+      else if (command.id === "tour") openTour();
       else toggleFavorite(current);
     }
     close();

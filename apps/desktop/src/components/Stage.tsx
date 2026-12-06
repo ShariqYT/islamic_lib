@@ -269,7 +269,7 @@ export function Stage({
   return (
     <div className={`app ${collapsed ? "app-collapsed" : ""}`}>
       <WindowChrome />
-      <aside className="sidebar" aria-label="Primary navigation">
+      <aside className="sidebar" aria-label="Primary navigation" data-tour="sidebar">
         <div className="sidebar-brand">
           <div className="sidebar-brand-mark">
             <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
@@ -292,7 +292,7 @@ export function Stage({
 
         {tip(
           "Search recordings (Ctrl K)",
-          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings">
+          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings" data-tour="search">
             <Search size={16} />
             <span>Search recordings…</span>
             <kbd>K</kbd>
@@ -362,7 +362,7 @@ export function Stage({
         )}
       </aside>
 
-      <main className="canvas">
+      <main className="canvas" data-tour="canvas">
         <div className="canvas-scroll">
           <div className="canvas-inner">
             {children}

@@ -157,7 +157,7 @@ export function BottomPlayer() {
 
       <div className="bp-center">
         <span className="bp-time" aria-hidden>{formatTime(elapsed)}</span>
-        <div className="bp-transport">
+        <div className="bp-transport" data-tour="transport">
           <HintTooltip label="Shuffle" side="top">
             <button
               className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`}
@@ -210,6 +210,7 @@ export function BottomPlayer() {
             onClick={() => setEqOpen(true)}
             aria-label="Open equalizer"
             aria-haspopup="dialog"
+            data-tour="eq"
           >
             <SlidersHorizontal size={16} strokeWidth={1.9} />
           </button>
@@ -221,12 +222,12 @@ export function BottomPlayer() {
           }}
         />
         <HintTooltip label="Queue (Q)" side="top">
-          <button className="tool-btn" onClick={openQueue} aria-label="Queue">
+          <button className="tool-btn" onClick={openQueue} aria-label="Queue" data-tour="queue">
             <ListMusic size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>
         <HintTooltip label="Zen mode (Z)" side="top">
-          <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode">
+          <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" data-tour="zen">
             <Feather size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Bug, Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
+import { Bug, Compass, Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
+import { openTour } from "./AppTour";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
 import { HintTooltip } from "./ui/tooltip";
@@ -95,12 +96,22 @@ export function WindowChrome() {
             <Bug size={16} strokeWidth={1.8} />
           </button>
         </HintTooltip>
+        <HintTooltip label="Guided tour" side="bottom">
+          <button
+            className="window-action window-tour"
+            onClick={openTour}
+            aria-label="Guided tour"
+          >
+            <Compass size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
         <HintTooltip label="Keyboard shortcuts (?)" side="bottom">
           <button
             className="window-action window-shortcuts"
             onClick={() => setShortcutsOpen(true)}
             aria-label="Keyboard shortcuts"
             aria-haspopup="dialog"
+            data-tour="shortcuts"
           >
             <Keyboard size={16} strokeWidth={1.8} />
           </button>
