@@ -21,6 +21,7 @@ import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
+import { HintTooltip } from "./ui/tooltip";
 
 function seek(seconds: number) {
   if (isNativeDesktop)
@@ -93,13 +94,15 @@ export function BottomPlayer() {
 
       <div className="bp-side bp-left">
         {track ? (
-          <button className="bp-track" onClick={openExpanded} title="Open full player" aria-label="Open full player">
+          <HintTooltip label="Open full player" side="top">
+            <button className="bp-track" onClick={openExpanded} aria-label="Open full player">
             <Artwork track={track} size="small" className="bp-art" />
             <span className="bp-meta">
               <b>{track.title}</b>
               <small>{track.reciter}</small>
             </span>
-          </button>
+            </button>
+          </HintTooltip>
         ) : (
           <div className="bp-track bp-track-empty">
             <span className="bp-meta">
@@ -108,83 +111,101 @@ export function BottomPlayer() {
             </span>
           </div>
         )}
-        <button
-          className={`tool-btn bp-fav ${favorite ? "is-favorite" : ""}`}
-          onClick={() => track && toggleFavorite(track.id)}
-          aria-label="Toggle favorite"
-          aria-pressed={favorite}
-          title="Favorite"
-          disabled={!track}
-        >
-          <Heart size={16} fill={favorite ? "currentColor" : "none"} />
-        </button>
+        <HintTooltip label="Favorite" side="top">
+          <button
+            className={`tool-btn bp-fav ${favorite ? "is-favorite" : ""}`}
+            onClick={() => track && toggleFavorite(track.id)}
+            aria-label="Toggle favorite"
+            aria-pressed={favorite}
+            disabled={!track}
+          >
+            <Heart size={16} fill={favorite ? "currentColor" : "none"} />
+          </button>
+        </HintTooltip>
       </div>
 
       <div className="bp-center">
         <span className="bp-time" aria-hidden>{formatTime(elapsed)}</span>
         <div className="bp-transport">
-          <button
-            className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`}
-            onClick={toggleShuffle}
-            aria-label="Shuffle"
-            aria-pressed={shuffle}
-          >
-            <Shuffle size={16} />
-          </button>
-          <button className="transport-btn" onClick={previous} aria-label="Previous">
-            <SkipBack size={19} fill="currentColor" />
-          </button>
-          <button
-            className="bp-play"
-            onClick={toggle}
-            aria-label={playing ? "Pause" : "Play"}
-            aria-pressed={playing}
-          >
-            {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" className="bp-play-icon" />}
-          </button>
-          <button className="transport-btn" onClick={next} aria-label="Next">
-            <SkipForward size={19} fill="currentColor" />
-          </button>
-          <button
-            className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
-            onClick={cycleRepeat}
-            aria-label={`Repeat ${repeatMode}`}
-            aria-pressed={repeatMode !== "off"}
-            title={`Repeat: ${repeatMode}`}
-          >
-            <Repeat2 size={16} />
-            {repeatMode === "one" && <small className="bp-repeat-one">1</small>}
-          </button>
+          <HintTooltip label="Shuffle" side="top">
+            <button
+              className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`}
+              onClick={toggleShuffle}
+              aria-label="Shuffle"
+              aria-pressed={shuffle}
+            >
+              <Shuffle size={16} />
+            </button>
+          </HintTooltip>
+          <HintTooltip label="Previous" side="top">
+            <button className="transport-btn" onClick={previous} aria-label="Previous">
+              <SkipBack size={19} fill="currentColor" />
+            </button>
+          </HintTooltip>
+          <HintTooltip label={playing ? "Pause (Space)" : "Play (Space)"} side="top">
+            <button
+              className="bp-play"
+              onClick={toggle}
+              aria-label={playing ? "Pause" : "Play"}
+              aria-pressed={playing}
+            >
+              {playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" className="bp-play-icon" />}
+            </button>
+          </HintTooltip>
+          <HintTooltip label="Next" side="top">
+            <button className="transport-btn" onClick={next} aria-label="Next">
+              <SkipForward size={19} fill="currentColor" />
+            </button>
+          </HintTooltip>
+          <HintTooltip label={`Repeat: ${repeatMode}`} side="top">
+            <button
+              className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
+              onClick={cycleRepeat}
+              aria-label={`Repeat ${repeatMode}`}
+              aria-pressed={repeatMode !== "off"}
+            >
+              <Repeat2 size={16} />
+              {repeatMode === "one" && <small className="bp-repeat-one">1</small>}
+            </button>
+          </HintTooltip>
         </div>
         <span className="bp-time" aria-hidden>{formatTime(duration)}</span>
       </div>
 
       <div className="bp-side bp-right">
-        <button
-          className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-          onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-          aria-label="Toggle equalizer"
-          aria-pressed={equalizerEnabled}
-          title="Equalizer"
-        >
-          <SlidersHorizontal size={16} />
-        </button>
+        <HintTooltip label="Equalizer" side="top">
+          <button
+            className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
+            onClick={() => setEqualizerEnabled(!equalizerEnabled)}
+            aria-label="Toggle equalizer"
+            aria-pressed={equalizerEnabled}
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+        </HintTooltip>
         <SleepTimer
           onExpire={() => {
             if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
             usePlayer.setState({ playing: false });
           }}
         />
-        <button className="tool-btn" onClick={openQueue} aria-label="Queue" title="Queue">
-          <ListMusic size={16} />
-        </button>
-        <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" title="Zen mode (Z)">
-          <Sparkles size={16} />
-        </button>
-        <button className="tool-btn" onClick={openStats} aria-label="Listening insights" title="Listening insights">
-          <BarChart3 size={16} />
-        </button>
-        <div className="bp-volume">
+        <HintTooltip label="Queue" side="top">
+          <button className="tool-btn" onClick={openQueue} aria-label="Queue">
+            <ListMusic size={16} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label="Zen mode (Z)" side="top">
+          <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode">
+            <Sparkles size={16} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label="Listening insights" side="top">
+          <button className="tool-btn" onClick={openStats} aria-label="Listening insights">
+            <BarChart3 size={16} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label={`Volume ${volume}%`} side="top">
+          <div className="bp-volume">
           {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
           <input
             aria-label="Volume"
@@ -195,10 +216,13 @@ export function BottomPlayer() {
             onChange={(e) => setVolume(Number(e.target.value))}
             style={RangeStyle(volume, 100)}
           />
-        </div>
-        <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player" title="Full-screen player">
-          <Maximize2 size={16} />
-        </button>
+          </div>
+        </HintTooltip>
+        <HintTooltip label="Full-screen player" side="top">
+          <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player">
+            <Maximize2 size={16} />
+          </button>
+        </HintTooltip>
       </div>
     </footer>
   );

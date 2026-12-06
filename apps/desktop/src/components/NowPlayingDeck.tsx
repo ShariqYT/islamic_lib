@@ -26,6 +26,7 @@ import { MagneticButton } from "@/components/ui/magnetic-button";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
+import { HintTooltip } from "./ui/tooltip";
 import type { Track } from "../types";
 
 function seek(seconds: number) {
@@ -110,29 +111,36 @@ export function ExpandedStage() {
             <div className="expanded-grain" aria-hidden />
 
             <header className="expanded-top">
-              <button className="icon-btn expanded-close" onClick={() => setExpanded(false)} aria-label="Close full-screen player" title="Close (Esc)">
-                <Minimize2 size={20} />
-              </button>
+              <HintTooltip label="Close (Esc)" side="bottom">
+                <button className="icon-btn expanded-close" onClick={() => setExpanded(false)} aria-label="Close full-screen player">
+                  <Minimize2 size={20} />
+                </button>
+              </HintTooltip>
               <div className="expanded-top-center">
                 <span className="eyebrow">NOW PLAYING · FULL SCREEN</span>
                 <small>{isNativeDesktop ? "Local audio · device file" : "Browser preview"}</small>
               </div>
               <div className="expanded-top-actions">
-                <button
-                  className={`icon-btn ${equalizerEnabled ? "icon-btn-active" : ""}`}
-                  onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                  aria-label="Toggle equalizer"
-                  title="Equalizer"
-                  aria-pressed={equalizerEnabled}
-                >
-                  <SlidersHorizontal size={17} />
-                </button>
-                <button className="icon-btn" onClick={openStats} aria-label="Listening insights" title="Listening insights">
-                  <BarChart3 size={17} />
-                </button>
-                <button className="icon-btn zen-entry" onClick={toggleZenMode} aria-label="Enter zen mode" title="Zen mode (Z)">
-                  <Sparkles size={17} />
-                </button>
+                <HintTooltip label="Equalizer" side="bottom">
+                  <button
+                    className={`icon-btn ${equalizerEnabled ? "icon-btn-active" : ""}`}
+                    onClick={() => setEqualizerEnabled(!equalizerEnabled)}
+                    aria-label="Toggle equalizer"
+                    aria-pressed={equalizerEnabled}
+                  >
+                    <SlidersHorizontal size={17} />
+                  </button>
+                </HintTooltip>
+                <HintTooltip label="Listening insights" side="bottom">
+                  <button className="icon-btn" onClick={openStats} aria-label="Listening insights">
+                    <BarChart3 size={17} />
+                  </button>
+                </HintTooltip>
+                <HintTooltip label="Zen mode (Z)" side="bottom">
+                  <button className="icon-btn zen-entry" onClick={toggleZenMode} aria-label="Enter zen mode">
+                    <Sparkles size={17} />
+                  </button>
+                </HintTooltip>
                 <SleepTimer
                   onExpire={() => {
                     if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
@@ -176,42 +184,53 @@ export function ExpandedStage() {
                 </div>
 
                 <div className="transport expanded-transport">
-                  <button className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`} onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}>
-                    <Shuffle size={19} />
-                  </button>
-                  <button className="transport-btn" onClick={previous} aria-label="Previous">
-                    <SkipBack size={24} fill="currentColor" />
-                  </button>
+                  <HintTooltip label="Shuffle" side="top">
+                    <button className={`transport-btn mode-button ${shuffle ? "mode-active" : ""}`} onClick={toggleShuffle} aria-label="Shuffle" aria-pressed={shuffle}>
+                      <Shuffle size={19} />
+                    </button>
+                  </HintTooltip>
+                  <HintTooltip label="Previous" side="top">
+                    <button className="transport-btn" onClick={previous} aria-label="Previous">
+                      <SkipBack size={24} fill="currentColor" />
+                    </button>
+                  </HintTooltip>
                   <MagneticButton className="transport-play transport-play-xl" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
                     {playing ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" />}
                   </MagneticButton>
-                  <button className="transport-btn" onClick={next} aria-label="Next">
-                    <SkipForward size={24} fill="currentColor" />
-                  </button>
-                  <button
-                    className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
-                    onClick={cycleRepeat}
-                    aria-label={`Repeat ${repeatMode}`}
-                    aria-pressed={repeatMode !== "off"}
-                  >
-                    <Repeat2 size={19} />
-                    {repeatMode === "one" && <small style={{ fontSize: 10 }}>1</small>}
-                  </button>
+                  <HintTooltip label="Next" side="top">
+                    <button className="transport-btn" onClick={next} aria-label="Next">
+                      <SkipForward size={24} fill="currentColor" />
+                    </button>
+                  </HintTooltip>
+                  <HintTooltip label={`Repeat: ${repeatMode}`} side="top">
+                    <button
+                      className={`transport-btn mode-button ${repeatMode !== "off" ? "mode-active" : ""}`}
+                      onClick={cycleRepeat}
+                      aria-label={`Repeat ${repeatMode}`}
+                      aria-pressed={repeatMode !== "off"}
+                    >
+                      <Repeat2 size={19} />
+                      {repeatMode === "one" && <small style={{ fontSize: 10 }}>1</small>}
+                    </button>
+                  </HintTooltip>
                 </div>
 
                 <div className="expanded-subactions">
-                  <button
-                    className={`tool-btn ${favorite ? "is-favorite" : ""}`}
-                    onClick={() => toggleFavorite(track.id)}
-                    aria-label="Toggle favorite"
-                    aria-pressed={favorite}
-                    title="Favorite"
-                  >
-                    <Heart size={18} fill={favorite ? "currentColor" : "none"} />
-                  </button>
-                  <button className="tool-btn tool-btn-wide" onClick={cycleSpeed} aria-label="Cycle playback speed" title="Playback speed">
-                    <Gauge size={17} /> {speedLabel(speed)}
-                  </button>
+                  <HintTooltip label="Favorite" side="top">
+                    <button
+                      className={`tool-btn ${favorite ? "is-favorite" : ""}`}
+                      onClick={() => toggleFavorite(track.id)}
+                      aria-label="Toggle favorite"
+                      aria-pressed={favorite}
+                    >
+                      <Heart size={18} fill={favorite ? "currentColor" : "none"} />
+                    </button>
+                  </HintTooltip>
+                  <HintTooltip label="Cycle playback speed" side="top">
+                    <button className="tool-btn tool-btn-wide" onClick={cycleSpeed} aria-label="Cycle playback speed">
+                      <Gauge size={17} /> {speedLabel(speed)}
+                    </button>
+                  </HintTooltip>
                   <div className="expanded-volume" aria-hidden={false}>
                     {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
                     <input

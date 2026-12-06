@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { HintTooltip } from "../components/ui/tooltip";
 import type { LocalReminder } from "../types";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -412,9 +413,11 @@ function HisnTab() {
                       <span className="verse-number">{i + 1}</span>
                       <b>Remembrance {i + 1}{entry.REPEAT > 1 ? ` · ×${entry.REPEAT}` : ""}</b>
                       {audio && (
-                        <button className="tool-btn" title={playingIndex === i ? "Stop" : "Listen"} aria-label={`Play audio for remembrance ${i + 1}`} onClick={() => playEntry(i, entry.AUDIO)}>
-                          {playingIndex === i ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
-                        </button>
+                        <HintTooltip label={playingIndex === i ? "Stop" : "Listen"} side="top">
+                          <button className="tool-btn" aria-label={`Play audio for remembrance ${i + 1}`} onClick={() => playEntry(i, entry.AUDIO)}>
+                            {playingIndex === i ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+                          </button>
+                        </HintTooltip>
                       )}
                     </div>
                     <p className="hisn-arabic" dir="rtl">{entry.ARABIC_TEXT}</p>

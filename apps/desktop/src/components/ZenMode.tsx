@@ -21,6 +21,7 @@ import { usePlayer } from "../stores/player";
 import { Artwork } from "./Artwork";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { SleepTimer } from "./SleepTimer";
+import { HintTooltip } from "./ui/tooltip";
 
 function seek(seconds: number) {
   if (isNativeDesktop)
@@ -119,14 +120,15 @@ export function ZenMode() {
           <div className="zen-aura zen-aura-b" />
           <div className="zen-grain" />
 
-          <button
-            className="zen-exit"
-            onClick={toggleZenMode}
-            aria-label="Exit zen mode"
-            title="Exit zen mode (Z)"
-          >
-            <X size={18} />
-          </button>
+          <HintTooltip label="Exit zen mode (Z)" side="left">
+            <button
+              className="zen-exit"
+              onClick={toggleZenMode}
+              aria-label="Exit zen mode"
+            >
+              <X size={18} />
+            </button>
+          </HintTooltip>
 
           <div className="zen-content">
             <div className="zen-art-wrap">
@@ -175,67 +177,83 @@ export function ZenMode() {
             </div>
 
             <div className="zen-controls">
-              <button
-                className={`zen-tool ${shuffle ? "is-on" : ""}`}
-                onClick={toggleShuffle}
-                aria-label="Shuffle"
-                aria-pressed={shuffle}
-              >
-                <Shuffle size={17} />
-              </button>
-              <button className="zen-skip" onClick={previous} aria-label="Previous">
-                <SkipBack size={24} fill="currentColor" />
-              </button>
-              <button
-                className="zen-play"
-                onClick={toggle}
-                aria-label={playing ? "Pause" : "Play"}
-              >
-                {playing ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="zen-play-icon" />}
-              </button>
-              <button className="zen-skip" onClick={next} aria-label="Next">
-                <SkipForward size={24} fill="currentColor" />
-              </button>
-              <button
-                className={`zen-tool ${repeatMode !== "off" ? "is-on" : ""}`}
-                onClick={cycleRepeat}
-                aria-label={`Repeat: ${repeatMode}`}
-                aria-pressed={repeatMode !== "off"}
-              >
-                <Repeat2 size={17} />
-                {repeatMode === "one" && <em className="zen-repeat-one">1</em>}
-              </button>
+              <HintTooltip label="Shuffle" side="top">
+                <button
+                  className={`zen-tool ${shuffle ? "is-on" : ""}`}
+                  onClick={toggleShuffle}
+                  aria-label="Shuffle"
+                  aria-pressed={shuffle}
+                >
+                  <Shuffle size={17} />
+                </button>
+              </HintTooltip>
+              <HintTooltip label="Previous" side="top">
+                <button className="zen-skip" onClick={previous} aria-label="Previous">
+                  <SkipBack size={24} fill="currentColor" />
+                </button>
+              </HintTooltip>
+              <HintTooltip label={playing ? "Pause (Space)" : "Play (Space)"} side="top">
+                <button
+                  className="zen-play"
+                  onClick={toggle}
+                  aria-label={playing ? "Pause" : "Play"}
+                >
+                  {playing ? <Pause size={30} fill="currentColor" /> : <Play size={30} fill="currentColor" className="zen-play-icon" />}
+                </button>
+              </HintTooltip>
+              <HintTooltip label="Next" side="top">
+                <button className="zen-skip" onClick={next} aria-label="Next">
+                  <SkipForward size={24} fill="currentColor" />
+                </button>
+              </HintTooltip>
+              <HintTooltip label={`Repeat: ${repeatMode}`} side="top">
+                <button
+                  className={`zen-tool ${repeatMode !== "off" ? "is-on" : ""}`}
+                  onClick={cycleRepeat}
+                  aria-label={`Repeat: ${repeatMode}`}
+                  aria-pressed={repeatMode !== "off"}
+                >
+                  <Repeat2 size={17} />
+                  {repeatMode === "one" && <em className="zen-repeat-one">1</em>}
+                </button>
+              </HintTooltip>
             </div>
 
             <div className="zen-tools">
-              <button
-                className={`zen-tool ${favorite ? "is-love" : ""}`}
-                onClick={() => track && toggleFavorite(track.id)}
-                aria-label="Toggle favorite"
-                aria-pressed={favorite}
-              >
-                <Heart size={17} fill={favorite ? "currentColor" : "none"} />
-              </button>
-              <button
-                className={`zen-tool ${equalizerEnabled ? "is-on" : ""}`}
-                onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                aria-label="Toggle equalizer"
-                aria-pressed={equalizerEnabled}
-                title="Equalizer"
-              >
-                <SlidersHorizontal size={17} />
-              </button>
-              <button
-                className="zen-tool"
-                onClick={cycleViz}
-                aria-label="Change visualizer"
-                title={`Visualizer: ${viz}`}
-              >
-                <Waves size={17} />
-              </button>
-              <button className="zen-tool" onClick={openQueue} aria-label="Open full player and queue" title="Full player & queue">
-                <ListMusic size={17} />
-              </button>
+              <HintTooltip label="Favorite" side="top">
+                <button
+                  className={`zen-tool ${favorite ? "is-love" : ""}`}
+                  onClick={() => track && toggleFavorite(track.id)}
+                  aria-label="Toggle favorite"
+                  aria-pressed={favorite}
+                >
+                  <Heart size={17} fill={favorite ? "currentColor" : "none"} />
+                </button>
+              </HintTooltip>
+              <HintTooltip label="Equalizer" side="top">
+                <button
+                  className={`zen-tool ${equalizerEnabled ? "is-on" : ""}`}
+                  onClick={() => setEqualizerEnabled(!equalizerEnabled)}
+                  aria-label="Toggle equalizer"
+                  aria-pressed={equalizerEnabled}
+                >
+                  <SlidersHorizontal size={17} />
+                </button>
+              </HintTooltip>
+              <HintTooltip label={`Visualizer: ${viz}`} side="top">
+                <button
+                  className="zen-tool"
+                  onClick={cycleViz}
+                  aria-label="Change visualizer"
+                >
+                  <Waves size={17} />
+                </button>
+              </HintTooltip>
+              <HintTooltip label="Full player & queue" side="top">
+                <button className="zen-tool" onClick={openQueue} aria-label="Open full player and queue">
+                  <ListMusic size={17} />
+                </button>
+              </HintTooltip>
               <SleepTimer
                 onExpire={() => {
                   if (isNativeDesktop)

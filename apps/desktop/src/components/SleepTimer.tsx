@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Moon, Timer, Check, X } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { HintTooltip } from "./ui/tooltip";
 import type { SleepTimer as SleepTimerState } from "../types";
 
 const DURATION_PRESETS = [5, 10, 15, 30, 45, 60];
@@ -79,19 +80,22 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
 
   return (
     <div className="sleep-timer-wrap" ref={wrapRef}>
-      <button
-        className={`icon-button ${active ? "is-active" : ""}`}
-        aria-label="Sleep timer"
-        title={
-          active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"
-        }
-        onClick={() => setOpen((v) => !v)}
+      <HintTooltip
+        label={active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"}
+        side="top"
       >
-        <Moon size={17} />
-        {active && remaining !== null && (
-          <span className="icon-button-badge">{formatRemaining(remaining)}</span>
-        )}
-      </button>
+        <button
+          className={`icon-button ${active ? "is-active" : ""}`}
+          aria-label="Sleep timer"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Moon size={17} />
+          {active && remaining !== null && (
+            <span className="icon-button-badge">{formatRemaining(remaining)}</span>
+          )}
+        </button>
+      </HintTooltip>
       {open && (
         <div className="sleep-timer-popover" role="menu">
           <div className="sleep-timer-head">

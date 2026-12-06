@@ -3140,3 +3140,32 @@ body {
 /* thin utility strips (EQ preset rail etc.) get a hairline horizontal bar */
 .eq-preset-strip::-webkit-scrollbar { height: 5px; }
 .bp-seek, .bp-transport { scrollbar-width: none; }
+
+/* LUMEN v3.3 — AVATARS + TOOLTIP LAYERING */
+.avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 auto;
+  color: #f4f6f8;
+  font-weight: 700;
+  letter-spacing: .02em;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.24), inset 0 -6px 14px rgba(0,0,0,.32), 0 2px 8px rgba(0,0,0,.35);
+}
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-initials { position: relative; z-index: 0; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.sidebar-avatar { width: 24px; height: 24px; font-size: 9px !important; }
+.profile-identity { display: flex; align-items: center; gap: 14px; margin: 4px 0 12px; }
+.profile-identity small { color: var(--text-3); font-size: 11px; }
+
+/* tooltips must float above the fixed expanded stage (z:60) and zen (z:80) */
+.ui-tooltip { z-index: 100; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -24,6 +24,8 @@ import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { WindowChrome } from "./WindowChrome";
 import { BottomPlayer } from "./BottomPlayer";
+import { HintTooltip } from "./ui/tooltip";
+import { Avatar } from "./Avatar";
 import type { PageId } from "../types";
 
 interface NavItem {
@@ -85,6 +87,8 @@ export function Stage({
   const signedInEmail = usePlayer((s) => s.signedInEmail);
   const collapsed = usePlayer((s) => s.sidebarCollapsed);
   const toggleSidebar = usePlayer((s) => s.toggleSidebar);
+  const accountAvatar = usePlayer((s) => s.accountAvatar);
+  const accountName = usePlayer((s) => s.accountName);
   const navigate = useNavigate();
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
@@ -144,28 +148,33 @@ export function Stage({
     return () => window.removeEventListener("keydown", onKey);
   }, [onSearch, toggle, next, previous]);
 
+  const tip = (label: string, node: ReactElement) =>
+    collapsed ? <HintTooltip label={label} side="right">{node}</HintTooltip> : node;
+
   const go = (id: PageId) => {
     setPage(id);
     navigate(`/${id}`);
   };
 
-  const renderItem = (item: NavItem) => (
-    <button
-      key={item.id}
-      className={`sidebar-item ${page === item.id ? "active" : ""}`}
-      onClick={() => go(item.id)}
-      aria-label={item.label}
-      aria-current={page === item.id ? "page" : undefined}
-    >
-      <span className="sidebar-item-icon">
-        <item.icon size={18} strokeWidth={1.9} />
-      </span>
-      <span className="sidebar-item-label">{t(navLabelKey[item.id], uiLanguage)}</span>
-      {item.countKey !== undefined && counts[item.countKey] > 0 && (
-        <span className="sidebar-item-count">{counts[item.countKey]}</span>
-      )}
-    </button>
-  );
+  const renderItem = (item: NavItem) =>
+    tip(
+      t(navLabelKey[item.id], uiLanguage),
+      <button
+        key={item.id}
+        className={`sidebar-item ${page === item.id ? "active" : ""}`}
+        onClick={() => go(item.id)}
+        aria-label={item.label}
+        aria-current={page === item.id ? "page" : undefined}
+      >
+        <span className="sidebar-item-icon">
+          <item.icon size={18} strokeWidth={1.9} />
+        </span>
+        <span className="sidebar-item-label">{t(navLabelKey[item.id], uiLanguage)}</span>
+        {item.countKey !== undefined && counts[item.countKey] > 0 && (
+          <span className="sidebar-item-count">{counts[item.countKey]}</span>
+        )}
+      </button>,
+    );
 
   const renderSection = (title: string, items: NavItem[]) => (
     <div className="sidebar-section">
@@ -186,22 +195,26 @@ export function Stage({
             <b>IslamicLib</b>
             <small>Nasheed Player</small>
           </div>
-          <button
-            className="sidebar-toggle"
-            onClick={toggleSidebar}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!collapsed}
-          >
-            <ChevronsLeft size={16} />
-          </button>
+          <HintTooltip label={collapsed ? "Expand sidebar" : "Collapse sidebar"} side="right">
+            <button
+              className="sidebar-toggle"
+              onClick={toggleSidebar}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+            >
+              <ChevronsLeft size={16} />
+            </button>
+          </HintTooltip>
         </div>
 
-        <button className="sidebar-search" onClick={onSearch}>
-          <Search size={16} />
-          <span>Search recordings…</span>
-          <kbd>K</kbd>
-        </button>
+        {tip(
+          "Search recordings (Ctrl K)",
+          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings">
+            <Search size={16} />
+            <span>Search recordings…</span>
+            <kbd>K</kbd>
+          </button>,
+        )}
 
         <nav className="sidebar-nav">
           {renderSection("Browse", browse)}
@@ -212,45 +225,58 @@ export function Stage({
         </nav>
 
         <div className="sidebar-insights">
-          <button
-            className={`sidebar-item ${page === "stats" ? "active" : ""}`}
-            onClick={() => go("stats")}
-            aria-label="Listening insights"
-            aria-current={page === "stats" ? "page" : undefined}
-          >
-            <span className="sidebar-item-icon">
-              <BarChart3 size={18} strokeWidth={1.9} />
-            </span>
-            <span className="sidebar-item-label">{t("nav.stats", uiLanguage)}</span>
-          </button>
+          {tip(
+            t("nav.stats", uiLanguage),
+            <button
+              className={`sidebar-item ${page === "stats" ? "active" : ""}`}
+              onClick={() => go("stats")}
+              aria-label="Listening insights"
+              aria-current={page === "stats" ? "page" : undefined}
+            >
+              <span className="sidebar-item-icon">
+                <BarChart3 size={18} strokeWidth={1.9} />
+              </span>
+              <span className="sidebar-item-label">{t("nav.stats", uiLanguage)}</span>
+            </button>,
+          )}
         </div>
 
-        <button
-          className={`sidebar-item sidebar-item-foot ${page === "account" ? "active" : ""}`}
-          onClick={() => go("account")}
-          aria-label={signedInEmail ? "Your account" : "Sign in to IslamicLib"}
-          aria-current={page === "account" ? "page" : undefined}
-        >
-          <span className="sidebar-item-icon">
-            <User size={18} strokeWidth={1.9} />
-          </span>
-          <span className="sidebar-item-label">{signedInEmail ? "Account" : "Sign in"}</span>
-          {unreadNotifications > 0 && (
-            <span className="sidebar-item-count" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications}</span>
-          )}
-        </button>
+        {tip(
+          signedInEmail ? `Account — ${accountName || signedInEmail}` : "Sign in to IslamicLib",
+          <button
+            className={`sidebar-item sidebar-item-foot ${page === "account" ? "active" : ""}`}
+            onClick={() => go("account")}
+            aria-label={signedInEmail ? "Your account" : "Sign in to IslamicLib"}
+            aria-current={page === "account" ? "page" : undefined}
+          >
+            <span className="sidebar-item-icon">
+              {signedInEmail ? (
+                <Avatar url={accountAvatar} name={accountName} email={signedInEmail} size={22} className="sidebar-avatar" />
+              ) : (
+                <User size={18} strokeWidth={1.9} />
+              )}
+            </span>
+            <span className="sidebar-item-label">{signedInEmail ? (accountName.trim() || "Account") : "Sign in"}</span>
+            {unreadNotifications > 0 && (
+              <span className="sidebar-item-count" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications}</span>
+            )}
+          </button>,
+        )}
 
-        <button
-          className={`sidebar-item sidebar-item-foot ${page === "settings" ? "active" : ""}`}
-          onClick={() => go("settings")}
-          aria-label="Settings"
-          aria-current={page === "settings" ? "page" : undefined}
-        >
-          <span className="sidebar-item-icon">
-            <Settings size={18} strokeWidth={1.9} />
-          </span>
-          <span className="sidebar-item-label">{t("nav.settings", uiLanguage)}</span>
-        </button>
+        {tip(
+          t("nav.settings", uiLanguage),
+          <button
+            className={`sidebar-item sidebar-item-foot ${page === "settings" ? "active" : ""}`}
+            onClick={() => go("settings")}
+            aria-label="Settings"
+            aria-current={page === "settings" ? "page" : undefined}
+          >
+            <span className="sidebar-item-icon">
+              <Settings size={18} strokeWidth={1.9} />
+            </span>
+            <span className="sidebar-item-label">{t("nav.settings", uiLanguage)}</span>
+          </button>,
+        )}
       </aside>
 
       <main className="canvas">

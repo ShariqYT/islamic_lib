@@ -119,7 +119,6 @@ export function DownloadsPage() {
                     addOnlineTracks([track]);
                     play(track.id);
                   }}
-                  title={`Play ${entry.title}`}
                 >
                   <span className="downloaded-thumb"><Play size={15} fill="currentColor" /></span>
                   <span>

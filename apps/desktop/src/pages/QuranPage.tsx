@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { HintTooltip } from "../components/ui/tooltip";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Slider } from "../components/ui/slider";
@@ -505,25 +506,27 @@ function QuranReader({
               <div className="verse-head">
                 <span className="verse-number">{verse.id}</span>
                 <span className="verse-actions">
+                  <HintTooltip label={active ? "Stop" : "Listen to this verse"} side="top">
+                    <button
+                      className="tool-btn"
+                      aria-label={`${active ? "Stop" : "Play"} verse ${verse.id}`}
+                      onClick={() => (active ? stopAudio() : void playVerse(verse.id))}
+                    >
+                      {active ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
+                    </button>
+                  </HintTooltip>
+                  <HintTooltip label={bookmarked ? "Remove bookmark" : "Bookmark this verse"} side="top">
+                    <button
+                      className={`tool-btn ${bookmarked ? "is-favorite" : ""}`}
+                      aria-label={`Bookmark verse ${verse.id}`}
+                      onClick={() => toggleBookmark(reference)}
+                    >
+                      {bookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                    </button>
+                  </HintTooltip>
+                  <HintTooltip label="Copy verse" side="top">
                   <button
                     className="tool-btn"
-                    title={active ? "Stop" : "Listen to this verse"}
-                    aria-label={`${active ? "Stop" : "Play"} verse ${verse.id}`}
-                    onClick={() => (active ? stopAudio() : void playVerse(verse.id))}
-                  >
-                    {active ? <Pause size={14} /> : <Play size={14} fill="currentColor" />}
-                  </button>
-                  <button
-                    className={`tool-btn ${bookmarked ? "is-favorite" : ""}`}
-                    title={bookmarked ? "Remove bookmark" : "Bookmark this verse"}
-                    aria-label={`Bookmark verse ${verse.id}`}
-                    onClick={() => toggleBookmark(reference)}
-                  >
-                    {bookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                  </button>
-                  <button
-                    className="tool-btn"
-                    title="Copy verse"
                     aria-label={`Copy verse ${verse.id}`}
                     onClick={() => {
                       void navigator.clipboard?.writeText(`${verse.text}\n${verse.translation}\n— Qur'an ${reference}`)
@@ -532,9 +535,10 @@ function QuranReader({
                   >
                     <Copy size={14} />
                   </button>
+                  </HintTooltip>
+                  <HintTooltip label="Copy link to this verse" side="top">
                   <button
                     className="tool-btn"
-                    title="Copy link to this verse"
                     aria-label={`Copy link to verse ${verse.id}`}
                     onClick={() => {
                       const link = absoluteUrl(`/quran/${surahId}/${verse.id}`) ?? "";
@@ -543,6 +547,7 @@ function QuranReader({
                   >
                     <Link2 size={14} />
                   </button>
+                  </HintTooltip>
                   <button className="filter-chip" onClick={() => void openTafsir(verse.id)} title={`Tafsir: ${edition.name}`}>
                     Tafsir
                   </button>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Copy, Minus, Square, X } from "lucide-react";
+import { Minus, Minimize2, Square, X } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
+import { HintTooltip } from "./ui/tooltip";
 
 export function WindowChrome() {
   const [maximized, setMaximized] = useState(false);
@@ -69,43 +70,49 @@ export function WindowChrome() {
         className="window-chrome-actions window-system-controls"
         aria-label="Window controls"
       >
-        <button
-          className="window-action"
-          onClick={() => void invokeWindow("minimize")}
-          aria-label="Minimize window"
-          title={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"}
-          disabled={!isNativeDesktop}
-        >
-          <Minus size={16} strokeWidth={1.8} />
-        </button>
-        <button
-          className="window-action"
-          onClick={() => void invokeWindow("toggleMaximize")}
-          aria-label={maximized ? "Restore window" : "Maximize window"}
-          title={
-            isNativeDesktop
-              ? maximized
+        <HintTooltip label={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"} side="bottom">
+          <button
+            className="window-action"
+            onClick={() => void invokeWindow("minimize")}
+            aria-label="Minimize window"
+            disabled={!isNativeDesktop}
+          >
+            <Minus size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
+        <HintTooltip
+          label={
+            !isNativeDesktop
+              ? "Maximize (desktop app only)"
+              : maximized
                 ? "Restore"
                 : "Maximize"
-              : "Maximize (desktop app only)"
           }
-          disabled={!isNativeDesktop}
+          side="bottom"
         >
-          {maximized ? (
-            <Copy size={13} strokeWidth={1.8} />
-          ) : (
-            <Square size={13} strokeWidth={1.8} />
-          )}
-        </button>
-        <button
-          className="window-action window-close"
-          onClick={() => void invokeWindow("close")}
-          aria-label="Close IslamicLib Player"
-          title={isNativeDesktop ? "Close" : "Close (desktop app only)"}
-          disabled={!isNativeDesktop}
-        >
-          <X size={16} strokeWidth={1.8} />
-        </button>
+          <button
+            className="window-action"
+            onClick={() => void invokeWindow("toggleMaximize")}
+            aria-label={maximized ? "Restore window" : "Maximize window"}
+            disabled={!isNativeDesktop}
+          >
+            {maximized ? (
+              <Minimize2 size={14} strokeWidth={1.8} />
+            ) : (
+              <Square size={13} strokeWidth={1.8} />
+            )}
+          </button>
+        </HintTooltip>
+        <HintTooltip label={isNativeDesktop ? "Close" : "Close (desktop app only)"} side="bottom">
+          <button
+            className="window-action window-close"
+            onClick={() => void invokeWindow("close")}
+            aria-label="Close IslamicLib Player"
+            disabled={!isNativeDesktop}
+          >
+            <X size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
       </div>
     </header>
   );

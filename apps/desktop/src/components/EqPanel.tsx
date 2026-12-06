@@ -3,6 +3,7 @@ import { Power, RotateCcw } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Switch } from "./ui/switch";
 import { EQUALIZER_BANDS, EQUALIZER_PRESETS } from "../lib/eq";
+import { HintTooltip } from "./ui/tooltip";
 
 const GAIN_MIN = -12;
 const GAIN_MAX = 12;
@@ -28,26 +29,28 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
           <span className="overline">FIVE-BAND EQUALIZER</span>
           <p className="eq-console-sub">Shapes local &amp; downloaded recordings</p>
         </div>
-        <label className="eq-power" title={equalizerEnabled ? "Bypass EQ" : "Engage EQ"}>
+        <HintTooltip label={equalizerEnabled ? "Bypass EQ" : "Engage EQ"} side="top">
+          <label className="eq-power">
           <Power size={14} strokeWidth={2.2} aria-hidden />
           <Switch
             checked={equalizerEnabled}
             onCheckedChange={setEqualizerEnabled}
             aria-label="Equalizer enabled"
           />
-        </label>
+          </label>
+        </HintTooltip>
       </div>
 
       <div className="eq-preset-strip" role="group" aria-label="EQ presets">
         {EQUALIZER_PRESETS.map((preset) => (
-          <button
-            key={preset.name}
-            className={`eq-chip ${equalizerPreset === preset.name ? "selected" : ""}`}
-            title={preset.detail}
-            onClick={() => setEqualizerPreset(preset.name, [...preset.bands])}
-          >
-            {preset.name}
-          </button>
+          <HintTooltip key={preset.name} label={preset.detail} side="top">
+            <button
+              className={`eq-chip ${equalizerPreset === preset.name ? "selected" : ""}`}
+              onClick={() => setEqualizerPreset(preset.name, [...preset.bands])}
+            >
+              {preset.name}
+            </button>
+          </HintTooltip>
         ))}
       </div>
 

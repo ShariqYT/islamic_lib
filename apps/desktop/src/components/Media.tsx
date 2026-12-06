@@ -5,6 +5,7 @@ import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
+import { HintTooltip } from "./ui/tooltip";
 
 export function SourceBadge({ track }: { track: Track }) {
   if (track.source === "download") return <span className="source-badge source-downloaded">Downloaded</span>;
@@ -17,19 +18,23 @@ export function DownloadButton({ track, small = false }: { track: Track; small?:
   const downloading = usePlayer((s) => (track.slug ? s.downloadingSlugs.includes(track.slug) : false));
   if (track.source !== "online" || !(track.offlineAllowed || track.downloadAllowed)) return null;
   return (
-    <button
-      className={`tool-btn ${downloaded ? "is-favorite" : ""}`}
-      style={small ? { width: 28, height: 28, flex: "0 0 28px" } : undefined}
-      aria-label={downloaded ? "Downloaded for offline listening" : `Download ${track.title} for offline listening`}
-      title={downloaded ? "Downloaded — available offline" : "Download for offline listening"}
-      disabled={downloading || downloaded}
-      onClick={(e) => {
-        e.stopPropagation();
-        void downloadTrackToDevice(track);
-      }}
+    <HintTooltip
+      label={downloaded ? "Downloaded — available offline" : "Download for offline listening"}
+      side="top"
     >
-      {downloading ? <Loader2 size={14} className="spin" /> : downloaded ? <Check size={14} /> : <Download size={14} />}
-    </button>
+      <button
+        className={`tool-btn ${downloaded ? "is-favorite" : ""}`}
+        style={small ? { width: 28, height: 28, flex: "0 0 28px" } : undefined}
+        aria-label={downloaded ? "Downloaded for offline listening" : `Download ${track.title} for offline listening`}
+        disabled={downloading || downloaded}
+        onClick={(e) => {
+          e.stopPropagation();
+          void downloadTrackToDevice(track);
+        }}
+      >
+        {downloading ? <Loader2 size={14} className="spin" /> : downloaded ? <Check size={14} /> : <Download size={14} />}
+      </button>
+    </HintTooltip>
   );
 }
 
@@ -126,30 +131,32 @@ export function TrackList({
             <span className="row-actions">
               <DownloadButton track={track} small />
               {onAdd && (
-                <button
-                  className="tool-btn"
-                  aria-label={`Add ${track.title} to this playlist`}
-                  title="Add to this playlist"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onAdd(track);
-                  }}
-                >
-                  <Plus size={15} />
-                </button>
+                <HintTooltip label="Add to this playlist" side="top">
+                  <button
+                    className="tool-btn"
+                    aria-label={`Add ${track.title} to this playlist`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAdd(track);
+                    }}
+                  >
+                    <Plus size={15} />
+                  </button>
+                </HintTooltip>
               )}
               {onRemove && (
-                <button
-                  className="tool-btn"
-                  aria-label={`Remove ${track.title} from this playlist`}
-                  title="Remove from this playlist"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemove(track);
-                  }}
-                >
-                  <X size={15} />
-                </button>
+                <HintTooltip label="Remove from this playlist" side="top">
+                  <button
+                    className="tool-btn"
+                    aria-label={`Remove ${track.title} from this playlist`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemove(track);
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
+                </HintTooltip>
               )}
             </span>
           </div>

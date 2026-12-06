@@ -276,7 +276,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           </h2>
           <p>Your recordings, ready when you are.</p>
           <div className="hero-now-actions">
-            <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)} title="Play recording">
+            <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)}>
               <Play size={15} fill="currentColor" /> Play recording
             </MagneticButton>
             <span className="hero-now-count">{available.length} recordings</span>

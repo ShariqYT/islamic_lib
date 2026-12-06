@@ -24,6 +24,7 @@ import {
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { TrackList } from "../components/Media";
+import { Avatar } from "../components/Avatar";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import {
@@ -205,6 +206,8 @@ export function AccountPage() {
 function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
   const signedInEmail = usePlayer((s) => s.signedInEmail)!;
   const accountName = usePlayer((s) => s.accountName);
+  const accountAvatar = usePlayer((s) => s.accountAvatar);
+  const setAccountAvatar = usePlayer((s) => s.setAccountAvatar);
   const setAccountName = usePlayer((s) => s.setAccountName);
   const setSignedIn = usePlayer((s) => s.setSignedIn);
   const [name, setName] = useState(accountName);
@@ -259,7 +262,8 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
     try {
       const prepared = await prepareAvatarUpload(file.type, file.size);
       await uploadBrowserFile(prepared.uploadUrl, file);
-      await completeAvatarUpload(prepared.objectKey, file.type, file.size);
+      const completed = await completeAvatarUpload(prepared.objectKey, file.type, file.size);
+      setAccountAvatar(absoluteUrl(completed.avatarUrl) ?? completed.avatarUrl ?? null);
       notify("Avatar updated on your IslamicLib profile.");
     } catch (err) {
       notify(err instanceof Error ? err.message : "Avatar upload failed.");
@@ -272,7 +276,14 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
     <div className="account-grid">
       <section className="account-card">
         <h3>Profile</h3>
-        <p className="online-count">{signedInEmail}</p>
+        <div className="profile-identity">
+          <Avatar url={accountAvatar} name={accountName || name} email={signedInEmail} size={64} />
+          <div>
+            <b>{accountName.trim() || signedInEmail.split("@")[0]}</b>
+            <br />
+            <small>{signedInEmail}</small>
+          </div>
+        </div>
         <label>
           Display name
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
@@ -280,7 +291,7 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
         <div className="chip-row">
           <Button size="sm" onClick={() => void saveName()} disabled={busy || name.trim().length < 2}>Save name</Button>
           <label className="filter-chip" style={{ cursor: "pointer" }}>
-            Upload avatar
+            <Upload size={12} /> Upload avatar
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0] ?? null)} />
           </label>
         </div>

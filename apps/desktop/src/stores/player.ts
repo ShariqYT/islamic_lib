@@ -74,6 +74,7 @@ type Store = {
   apiBaseUrl: string;
   signedInEmail: string | null;
   accountName: string;
+  accountAvatar: string | null;
   unreadNotifications: number;
   downloads: Record<string, DownloadedTrack>;
   downloadingSlugs: string[];
@@ -104,6 +105,7 @@ type Store = {
   setApiBaseUrl: (url: string) => void;
   setSignedIn: (email: string | null) => void;
   setAccountName: (name: string) => void;
+  setAccountAvatar: (url: string | null) => void;
   setUnreadNotifications: (count: number) => void;
   addOnlineTracks: (tracks: Track[]) => void;
   setDownloaded: (download: DownloadedTrack) => void;
@@ -223,6 +225,7 @@ export const usePlayer = create<Store>()(
       apiBaseUrl: DEFAULT_API_BASE,
       signedInEmail: null,
       accountName: "",
+      accountAvatar: null,
       unreadNotifications: 0,
       downloads: {},
       downloadingSlugs: [],
@@ -496,8 +499,13 @@ export const usePlayer = create<Store>()(
         set({ apiBaseUrl });
       },
       setSignedIn: (signedInEmail) =>
-        set(signedInEmail ? { signedInEmail } : { signedInEmail: null, unreadNotifications: 0 }),
+        set(
+          signedInEmail
+            ? { signedInEmail }
+            : { signedInEmail: null, unreadNotifications: 0, accountName: "", accountAvatar: null },
+        ),
       setAccountName: (accountName) => set({ accountName }),
+      setAccountAvatar: (accountAvatar) => set({ accountAvatar }),
       setUnreadNotifications: (unreadNotifications) => set({ unreadNotifications }),
       addOnlineTracks: (incoming) => {
         if (!incoming.length) return;
@@ -594,6 +602,7 @@ export const usePlayer = create<Store>()(
           if (state.apiBaseUrl === undefined) state.apiBaseUrl = DEFAULT_API_BASE;
           if (state.signedInEmail === undefined) state.signedInEmail = null;
           if (state.accountName === undefined) state.accountName = "";
+          if (state.accountAvatar === undefined) state.accountAvatar = null;
           if (state.unreadNotifications === undefined) state.unreadNotifications = 0;
           if (state.downloads === undefined) state.downloads = {};
           if (state.lastPlayerSyncAt === undefined) state.lastPlayerSyncAt = 0;
@@ -684,6 +693,7 @@ export const usePlayer = create<Store>()(
         apiBaseUrl: state.apiBaseUrl,
         signedInEmail: state.signedInEmail,
         accountName: state.accountName,
+        accountAvatar: state.accountAvatar,
         unreadNotifications: state.unreadNotifications,
         downloads: state.downloads,
         lastPlayerSyncAt: state.lastPlayerSyncAt,
