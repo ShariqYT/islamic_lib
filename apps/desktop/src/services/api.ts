@@ -64,10 +64,10 @@ type HttpResult = { status: number; body: string };
 async function rawRequest(
   method: string,
   path: string,
-  options: { body?: string; contentType?: string; absolute?: string } = {},
+  options: { body?: string; contentType?: string; absolute?: string; headers?: Record<string, string> } = {},
 ): Promise<HttpResult> {
   const url = options.absolute ?? `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const extraHeaders: Record<string, string> = { Origin: baseUrl };
+  const extraHeaders: Record<string, string> = { Origin: baseUrl, ...options.headers };
   if (isNativeDesktop) {
     return invoke<HttpResult>("http_request", {
       method,
@@ -82,6 +82,7 @@ async function rawRequest(
     credentials: "include",
     headers: {
       Accept: "application/json",
+      ...options.headers,
       ...(options.contentType ? { "Content-Type": options.contentType } : {}),
     },
     body: options.body,
@@ -138,6 +139,15 @@ async function fetchCsrfToken(): Promise<string> {
  * Signs in with email + password against the website and verifies the
  * session by calling an account-only endpoint. Throws ApiError with a
  * friendly message on failure (wrong credentials, unverified email, ...).
+ *
+ * Auth.js v5 answers POST /api/auth/callback/credentials with a 302 whose
+ * Location carries the redirect and whose headers carry the new session
+ * cookies. The desktop HTTP client follows redirects internally, so cookies
+ * set on the 302 hop would never reach the cookie jar. The official
+ * next-auth client solves this with an `X-Auth-Return-Redirect` header,
+ * which makes Auth.js answer 200 JSON ({ url }) with the cookies on the
+ * same response instead — we do the same. Both success (callbackUrl) and
+ * failure (the sign-in page with ?error=…) come back as { url }.
  */
 export async function signInWithPassword(email: string, password: string): Promise<void> {
   const csrfToken = await fetchCsrfToken();
@@ -147,20 +157,21 @@ export async function signInWithPassword(email: string, password: string): Promi
     password,
     callbackUrl: "/",
   });
-  const result = await rawRequest("POST", "/api/auth/callback/credentials?json=true", {
+  const result = await rawRequest("POST", "/api/auth/callback/credentials", {
     body: form.toString(),
     contentType: "application/x-www-form-urlencoded",
+    headers: { "X-Auth-Return-Redirect": "1" },
   });
-  // Auth.js answers JSON ({ error, url }) for ?json=true; a plain redirect
-  // follow also lands here. The verification call below is the real check.
   try {
-    const parsed = JSON.parse(result.body) as { error?: string | null };
-    if (parsed.error) {
+    const parsed = JSON.parse(result.body) as { url?: string | null };
+    // On failure Auth.js redirects to the sign-in page with ?error=… instead
+    // of the callback URL. Treat that as a rejected sign-in.
+    if (parsed?.url && /[?&]error(=|&|$)/.test(parsed.url)) {
       throw new ApiError(401, "Sign in failed. Check your email and password — the account must be email-verified.");
     }
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    /* HTML body: fall through to verification. */
+    /* Non-JSON body: fall through to the verification call below. */
   }
   const verify = await rawRequest("GET", "/api/library/player-state");
   if (verify.status === 401 || verify.status === 403) {
@@ -174,10 +185,13 @@ export async function signInWithPassword(email: string, password: string): Promi
 export async function signOut(): Promise<void> {
   try {
     const csrfToken = await fetchCsrfToken();
-    const form = new URLSearchParams({ csrfToken, callbackUrl: "/", json: "true" });
+    const form = new URLSearchParams({ csrfToken, callbackUrl: "/" });
+    // Same as sign-in: ask Auth.js for a JSON answer so the session-clearing
+    // cookies arrive on this response rather than on a followed 302.
     await rawRequest("POST", "/api/auth/signout", {
       body: form.toString(),
       contentType: "application/x-www-form-urlencoded",
+      headers: { "X-Auth-Return-Redirect": "1" },
     });
   } catch {
     /* Local sign-out below still applies. */
