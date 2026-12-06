@@ -32,7 +32,7 @@ function seek(seconds: number) {
   else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
 
-const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo", "Nebula"] as const;
+const VIZ_CYCLE = ["Spectrum", "Mirror", "Waveform", "Halo", "Nebula", "NCS"] as const;
 
 /**
  * Zen Mode — immersive, distraction-free listening.

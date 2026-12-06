@@ -1147,7 +1147,7 @@ function SettingsPage() {
               <p>Personalize local playback, sound shaping and the live visualizer.</p>
             </div>
             <EqPanel idSuffix="settings" />
-            <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo", "Nebula"]} onChange={setViz} />
+            <SettingSelect title="Visualizer style" value={viz} options={["Spectrum", "Mirror", "Waveform", "Halo", "Nebula", "NCS"]} onChange={setViz} />
             <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
             <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
             <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
