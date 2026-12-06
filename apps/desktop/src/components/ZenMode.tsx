@@ -131,7 +131,15 @@ export function ZenMode() {
         >
           <div className="zen-aura zen-aura-a" />
           <div className="zen-aura zen-aura-b" />
-          <Particles className="zen-particles" density={88} />
+          <div className="zen-viz-bg" aria-hidden="true">
+            <AudioVisualizer
+              playing={playing}
+              mode={viz}
+              native={isNativeDesktop}
+              quality={visualizerQuality}
+            />
+          </div>
+          <Particles className="zen-particles" density={72} />
           <div className="zen-grain" />
 
           <HintTooltip label="Exit zen mode (Z)" side="left">
@@ -162,15 +170,6 @@ export function ZenMode() {
               <span className="zen-album">{track?.album ?? "IslamicLib"}</span>
               <h1 className="zen-title" title={track?.title}>{track?.title ?? "Silence"}</h1>
               <p className="zen-artist">{track?.reciter ?? "Choose a recording to begin"}</p>
-            </div>
-
-            <div className="zen-viz">
-              <AudioVisualizer
-                playing={playing}
-                mode={viz}
-                native={isNativeDesktop}
-                quality={visualizerQuality}
-              />
             </div>
 
             <div className="zen-progress">
