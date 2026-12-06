@@ -86,11 +86,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
 
   useEffect(() => {
+    // doNotMix + lock screen active => sustained background playback on Android
+    // (OS limitation otherwise stops audio after ~3 minutes in background).
     setAudioModeAsync({
       playsInSilentMode: true,
+      interruptionMode: 'doNotMix',
+      allowsRecording: false,
       shouldPlayInBackground: true,
-    } as never).catch(() => {
-      /* mode flags vary across expo-audio versions — audio still plays */
+    }).catch((e) => {
+      console.warn('[IslamicLib] setAudioModeAsync failed', e);
     });
     return () => {
       playerRef.current?.remove();
@@ -144,6 +148,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setPositionSec(0);
         setDurationSec(track.durationMs / 1000);
         playerRef.current.play();
+        try {
+          playerRef.current?.setActiveForLockScreen?.(true, {
+            title: track.title,
+            artist: track.artist,
+            albumTitle: 'IslamicLib Player',
+          });
+        } catch {
+          /* lock screen controls are best-effort */
+        }
         AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
       } catch (e) {
         console.warn('[IslamicLib] player load failed', e);
@@ -230,7 +243,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const seekTo = useCallback((seconds: number) => {
     try {
-      (playerRef.current as any)?.seekTo?.(seconds);
+      Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
       setPositionSec(seconds);
     } catch {
       /* best effort */
