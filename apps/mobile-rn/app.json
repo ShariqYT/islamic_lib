@@ -56,6 +56,11 @@
           "imageWidth": 200
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f422070b-72d9-4296-8ad5-2cc6de85d490"
+      }
+    }
   }
 }
