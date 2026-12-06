@@ -61,6 +61,30 @@ object Prefs {
         get() = store.getInt("crossfade_secs", 4)
         set(value) = store.edit().putInt("crossfade_secs", value).apply()
 
+    // -- Equalizer --------------------------------------------------------
+    /** Master EQ switch — bypass keeps the saved curve intact. */
+    var eqEnabled: Boolean
+        get() = store.getBoolean("eq_enabled", true)
+        set(value) = store.edit().putBoolean("eq_enabled", value).apply()
+
+    /** Five band gains in dB (−12…+12): 60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz. */
+    var eqBands: List<Int>
+        get() {
+            val raw = store.getString("eq_bands", "0,0,0,0,0") ?: "0,0,0,0,0"
+            val parts = raw.split(",").mapNotNull { it.trim().toIntOrNull() }
+            return List(5) { index -> (parts.getOrElse(index) { 0 }).coerceIn(-12, 12) }
+        }
+        set(value) = store.edit()
+            .putString("eq_bands", List(5) { i -> value.getOrElse(i) { 0 }.coerceIn(-12, 12) }.joinToString(","))
+            .apply()
+
+    fun setEqBand(index: Int, db: Int) {
+        if (index !in 0..4) return
+        val next = eqBands.toMutableList()
+        next[index] = db.coerceIn(-12, 12)
+        eqBands = next
+    }
+
     // -- Sleep timer ------------------------------------------------------
     /** 0 = off, otherwise minutes; -1 = end of track. */
     var sleepTimer: Int

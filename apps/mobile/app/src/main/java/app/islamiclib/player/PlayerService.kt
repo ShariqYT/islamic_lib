@@ -48,7 +48,10 @@ class PlayerService : MediaSessionService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) attachVisualizer(player)
+                if (playbackState == Player.STATE_READY) {
+                    attachVisualizer(player)
+                    EqController.attach(player.audioSessionId)
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -61,6 +64,9 @@ class PlayerService : MediaSessionService() {
                 }
             }
         })
+        // Equalizer attaches to the same audio session; the curve/bypass is
+        // persisted in Prefs and driven from the Compose now-playing UI.
+        EqController.attach(player.audioSessionId)
         mediaSession = MediaSession.Builder(this, player).build()
     }
 
@@ -177,6 +183,7 @@ class PlayerService : MediaSessionService() {
         mediaSession
 
     override fun onDestroy() {
+        EqController.release()
         crossfadeRunnable?.let { crossfadeHandler?.removeCallbacks(it) }
         try {
             visualizer?.enabled = false

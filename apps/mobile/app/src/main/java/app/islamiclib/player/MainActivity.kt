@@ -44,6 +44,9 @@ import app.islamiclib.player.databinding.ItemStatCardBinding
 import app.islamiclib.player.databinding.ItemTopTrackBinding
 import app.islamiclib.player.databinding.ViewLyricsBinding
 import app.islamiclib.player.databinding.ViewStatsBinding
+import app.islamiclib.player.compose.NowPlayingActions
+import app.islamiclib.player.compose.NowPlayingScreen
+import app.islamiclib.player.compose.NowPlayingState
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Date
@@ -195,23 +198,7 @@ class MainActivity : Activity() {
         binding.artworkView.setOnClickListener { openExpanded() }
         binding.nowTitle.setOnClickListener { openExpanded() }
         binding.queueBtn.setOnClickListener { openQueue() }
-        binding.expandedCloseBtn.setOnClickListener { closeExpanded() }
-        binding.expandedQueueBtn.setOnClickListener { openQueue() }
-        binding.expandedPlay.setOnClickListener { togglePlay() }
-        binding.expandedPrev.setOnClickListener { controller?.seekToPreviousMediaItem() }
-        binding.expandedNext.setOnClickListener { controller?.seekToNextMediaItem() }
-        binding.expandedFav.setOnClickListener { toggleCurrentFavorite() }
-        binding.expandedVizCycle.setOnClickListener { cycleVizMode() }
-        binding.expandedSleep.setOnClickListener { showSleepTimerDialog() }
-        binding.expandedRepeat.setOnClickListener { cycleRepeat() }
-        binding.expandedShuffle.setOnClickListener {
-            val c = controller ?: return@setOnClickListener
-            c.shuffleModeEnabled = !c.shuffleModeEnabled
-            Prefs.shuffle = c.shuffleModeEnabled
-            updateModeButtons()
-        }
-        binding.expandedLyrics.setOnClickListener { toggleLyrics() }
-        binding.expandedStats.setOnClickListener { openStats() }
+        wireComposePlayer()
         binding.statsBtn.setOnClickListener { openStats() }
 
         binding.queueCloseBtn.setOnClickListener { binding.queueSheet.visibility = View.GONE }
@@ -219,7 +206,6 @@ class MainActivity : Activity() {
         binding.queueSaveBtn.setOnClickListener { saveCurrentQueue() }
         binding.queueClearBtn.setOnClickListener { clearQueue() }
 
-        binding.expandedSeek.setOnSeekBarChangeListener(seekListener(binding.expandedCur))
         binding.seekBar.setOnSeekBarChangeListener(seekListener(binding.curTimeText))
 
         binding.settingsBtn.setOnClickListener {
@@ -297,9 +283,7 @@ class MainActivity : Activity() {
         binding.vizView.accentColor = palette.accent
         binding.vizView.mode = vizMode
         binding.vizCycleBtn.text = VisualizerView.MODE_NAMES[vizMode]
-        binding.vizViewBig.accentColor = palette.accent
-        binding.vizViewBig.mode = vizMode
-        binding.expandedVizCycle.text = VisualizerView.MODE_NAMES[vizMode]
+        syncComposePalette(nowPlayingState)
 
         // Text colors
         binding.brandText.setTextColor(palette.text)
@@ -313,11 +297,6 @@ class MainActivity : Activity() {
         binding.nowAlbum.setTextColor(palette.muted)
         binding.curTimeText.setTextColor(palette.muted)
         binding.totalTimeText.setTextColor(palette.muted)
-        binding.expandedTitle.setTextColor(palette.text)
-        binding.expandedArtist.setTextColor(palette.muted)
-        binding.expandedAlbum.setTextColor(palette.muted)
-        binding.expandedCur.setTextColor(palette.muted)
-        binding.expandedTotal.setTextColor(palette.muted)
         binding.queueTitle.setTextColor(palette.text)
         binding.continueLabel.setTextColor(palette.muted)
 
@@ -336,9 +315,6 @@ class MainActivity : Activity() {
         binding.seekBar.progressTintList = accentList
         binding.seekBar.thumbTintList = accentList
         binding.seekBar.progressBackgroundTintList = surfaceList
-        binding.expandedSeek.progressTintList = accentList
-        binding.expandedSeek.thumbTintList = accentList
-        binding.expandedSeek.progressBackgroundTintList = surfaceList
 
         buildThemeChips()
         buildVizChips()
@@ -409,9 +385,8 @@ class MainActivity : Activity() {
     private fun setVizMode(mode: Int) {
         vizMode = mode.coerceIn(0, VisualizerView.MODE_NAMES.lastIndex)
         binding.vizView.mode = vizMode
-        binding.vizViewBig.mode = vizMode
         binding.vizCycleBtn.text = VisualizerView.MODE_NAMES[vizMode]
-        binding.expandedVizCycle.text = VisualizerView.MODE_NAMES[vizMode]
+        nowPlayingState.vizMode = vizMode
         Prefs.visualizerMode = vizMode
         buildVizChips()
     }
@@ -438,9 +413,7 @@ class MainActivity : Activity() {
         val repeatOn = c != null && c.repeatMode != Player.REPEAT_MODE_OFF
         binding.repeatBtn.text = if (c?.repeatMode == Player.REPEAT_MODE_ONE) "Repeat one" else getString(R.string.repeat)
         styleButton(binding.repeatBtn, filled = repeatOn, accent = palette.accent)
-        styleButton(binding.expandedShuffle, filled = c?.shuffleModeEnabled == true, accent = palette.accent)
-        binding.expandedRepeat.text = binding.repeatBtn.text
-        styleButton(binding.expandedRepeat, filled = repeatOn, accent = palette.accent)
+        syncModeState()
     }
 
     // -- Stats overlay -------------------------------------------------------
@@ -700,12 +673,10 @@ class MainActivity : Activity() {
         if (Prefs.sleepTimer <= 0) {
             binding.sleepBtn.text = getString(R.string.sleep_timer)
             styleButton(binding.sleepBtn, filled = false, accent = palette.accent)
-            styleButton(binding.expandedSleep, filled = false, accent = palette.accent)
             return
         }
         sleepRemainingMs = Prefs.sleepTimer * 60_000L
         styleButton(binding.sleepBtn, filled = true, accent = palette.accent)
-        styleButton(binding.expandedSleep, filled = true, accent = palette.accent)
         sleepRunnable = Runnable { updateSleepCountdown() }.also {
             sleepHandler.post(it)
         }
@@ -729,10 +700,9 @@ class MainActivity : Activity() {
         controller?.seekTo(0L)
         Toast.makeText(this, getString(R.string.sleep_expired), Toast.LENGTH_LONG).show()
         binding.playBtn.text = getString(R.string.play)
-        binding.expandedPlay.text = getString(R.string.play)
         binding.sleepBtn.text = getString(R.string.sleep_timer)
         styleButton(binding.sleepBtn, filled = false, accent = palette.accent)
-        styleButton(binding.expandedSleep, filled = false, accent = palette.accent)
+        nowPlayingState.playing = false
     }
 
     /** Schedule a hard stop via AlarmManager so it fires even if the UI closes. */
@@ -869,7 +839,8 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             binding.queueSheet.visibility == View.VISIBLE -> binding.queueSheet.visibility = View.GONE
-            binding.expandedPlayer.visibility == View.VISIBLE -> closeExpanded()
+            nowPlayingState.zen -> nowPlayingState.zen = false
+            binding.expandedCompose.visibility == View.VISIBLE -> closeExpanded()
             statsView.root.visibility == View.VISIBLE -> statsView.root.visibility = View.GONE
             lyricsVisible -> toggleLyrics()
             binding.quranPage.quranReaderPanel.visibility == View.VISIBLE -> closeSurahReader()
@@ -2233,9 +2204,8 @@ class MainActivity : Activity() {
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     binding.playBtn.text = if (isPlaying) getString(R.string.pause) else getString(R.string.play)
-                    binding.expandedPlay.text = if (isPlaying) getString(R.string.pause) else getString(R.string.play)
                     binding.vizView.playing = isPlaying
-                    binding.vizViewBig.playing = isPlaying
+                    nowPlayingState.playing = isPlaying
                     highlightCurrent()
                 }
 
@@ -2359,13 +2329,15 @@ class MainActivity : Activity() {
     }
 
     private fun openExpanded() {
-        binding.expandedPlayer.visibility = View.VISIBLE
-        updateNowPlaying()
+        binding.expandedCompose.visibility = View.VISIBLE
+        renderComposePlayer()
         updateSeek()
     }
 
     private fun closeExpanded() {
-        binding.expandedPlayer.visibility = View.GONE
+        binding.expandedCompose.visibility = View.GONE
+        nowPlayingState.zen = false
+        nowPlayingState.eqOpen = false
     }
 
     private fun updateNowPlaying() {
@@ -2382,15 +2354,7 @@ class MainActivity : Activity() {
             binding.favBtn.text = getString(R.string.favorite)
             styleButton(binding.favBtn, filled = false, accent = palette.accent)
             binding.vizView.playing = false
-            binding.expandedTitle.text = getString(R.string.nothing_playing)
-            binding.expandedArtist.text = binding.nowArtist.text
-            binding.expandedAlbum.text = ""
-            binding.expandedArtwork.background = artworkGradient(null)
-            binding.expandedArtwork.text = "N"
-            binding.expandedFav.text = getString(R.string.favorite)
-            styleButton(binding.expandedFav, filled = false, accent = palette.accent)
-            binding.expandedPlay.text = getString(R.string.play)
-            binding.vizViewBig.playing = false
+            renderComposePlayer()
             return
         }
         binding.nowTitle.text = item.mediaMetadata.title?.toString() ?: track?.title ?: "Unknown title"
@@ -2403,16 +2367,107 @@ class MainActivity : Activity() {
         binding.favBtn.text = if (isFav) "Saved" else getString(R.string.favorite)
         styleButton(binding.favBtn, filled = isFav, accent = palette.accent)
         binding.vizView.playing = c.isPlaying
-        binding.expandedTitle.text = binding.nowTitle.text
-        binding.expandedArtist.text = binding.nowArtist.text
-        binding.expandedAlbum.text = binding.nowAlbum.text
-        binding.expandedArtwork.background = artworkGradient(track)
-        binding.expandedArtwork.text = binding.artworkView.text
-        binding.expandedFav.text = if (isFav) "Saved" else getString(R.string.favorite)
-        styleButton(binding.expandedFav, filled = isFav, accent = palette.accent)
-        binding.expandedPlay.text = if (c.isPlaying) getString(R.string.pause) else getString(R.string.play)
-        binding.vizViewBig.playing = c.isPlaying
+        renderComposePlayer()
     }
+
+    // -- Compose immersive player -------------------------------------------
+
+    private val nowPlayingState = NowPlayingState()
+
+    private fun syncComposePalette(state: NowPlayingState) {
+        state.accent = palette.accent
+        state.base = palette.base
+        state.surface = palette.surface
+        state.surface2 = palette.surface2
+        state.text = palette.text
+        state.muted = palette.muted
+    }
+
+    private fun syncModeState() {
+        val c = controller
+        nowPlayingState.shuffle = c?.shuffleModeEnabled == true
+        nowPlayingState.repeatMode = when (c?.repeatMode) {
+            Player.REPEAT_MODE_ALL -> 1
+            Player.REPEAT_MODE_ONE -> 2
+            else -> 0
+        }
+    }
+
+    private fun wireComposePlayer() {
+        syncComposePalette(nowPlayingState)
+        nowPlayingState.eqEnabled = Prefs.eqEnabled
+        nowPlayingState.eqBands = Prefs.eqBands
+        nowPlayingState.vizMode = vizMode
+        syncModeState()
+        binding.expandedCompose.setContent {
+            NowPlayingScreen(nowPlayingState, composeActions)
+        }
+    }
+
+    private fun renderComposePlayer() {
+        val c = controller
+        val item = c?.currentMediaItem
+        val track = currentTrack()
+        val title = item?.mediaMetadata?.title?.toString()
+            ?: track?.title
+            ?: getString(R.string.nothing_playing)
+        nowPlayingState.title = title
+        nowPlayingState.artist = item?.mediaMetadata?.artist?.toString()
+            ?: track?.artist
+            ?: binding.nowArtist.text.toString()
+        nowPlayingState.album = item?.mediaMetadata?.albumTitle?.toString() ?: track?.album ?: ""
+        nowPlayingState.letter = title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "N"
+        nowPlayingState.artHue = track?.let { abs((it.title + it.artist).hashCode() % 360) } ?: 215
+        nowPlayingState.favorite = track != null && Prefs.isFavorite(track.id)
+        nowPlayingState.playing = c?.isPlaying == true
+        nowPlayingState.durationMs = c?.duration?.takeIf { it > 0 } ?: 0L
+        nowPlayingState.positionMs = c?.currentPosition ?: 0L
+        nowPlayingState.vizMode = vizMode
+        syncModeState()
+    }
+
+    private val composeActions = NowPlayingActions(
+        onClose = { closeExpanded() },
+        onTogglePlay = { togglePlay() },
+        onPrevious = { controller?.seekToPreviousMediaItem() },
+        onNext = { controller?.seekToNextMediaItem() },
+        onSeekTo = { positionMs -> controller?.seekTo(positionMs) },
+        onToggleFavorite = { toggleCurrentFavorite() },
+        onToggleShuffle = {
+            val c = controller ?: return@NowPlayingActions
+            c.shuffleModeEnabled = !c.shuffleModeEnabled
+            Prefs.shuffle = c.shuffleModeEnabled
+            updateModeButtons()
+        },
+        onRepeat = { cycleRepeat() },
+        onCycleViz = { cycleVizMode() },
+        onShowSleep = { showSleepTimerDialog() },
+        onShowLyrics = { toggleLyrics() },
+        onShowStats = { openStats() },
+        onShowQueue = { openQueue() },
+        onToggleEq = { enabled ->
+            Prefs.eqEnabled = enabled
+            nowPlayingState.eqEnabled = enabled
+            EqController.setEnabled(enabled)
+        },
+        onEqBand = { index, db ->
+            Prefs.setEqBand(index, db)
+            val bands = Prefs.eqBands
+            nowPlayingState.eqBands = bands
+            EqController.applyBands(bands)
+        },
+        onEqPreset = { bands ->
+            Prefs.eqBands = bands
+            nowPlayingState.eqBands = bands
+            EqController.applyBands(bands)
+        },
+        onEqReset = {
+            val flat = List(5) { 0 }
+            Prefs.eqBands = flat
+            nowPlayingState.eqBands = flat
+            EqController.applyBands(flat)
+        },
+    )
 
     private fun updateSeek() {
         val c = controller ?: return
@@ -2421,14 +2476,12 @@ class MainActivity : Activity() {
             binding.seekBar.max = (duration / 1000).toInt()
             binding.seekBar.progress = (c.currentPosition / 1000).toInt()
             binding.totalTimeText.text = formatTime(duration)
-            binding.expandedSeek.max = (duration / 1000).toInt()
-            binding.expandedSeek.progress = (c.currentPosition / 1000).toInt()
-            binding.expandedTotal.text = formatTime(duration)
         }
         binding.curTimeText.text = formatTime(c.currentPosition)
-        binding.expandedCur.text = formatTime(c.currentPosition)
         binding.vizView.playing = c.isPlaying
-        binding.vizViewBig.playing = c.isPlaying
+        nowPlayingState.positionMs = c.currentPosition
+        nowPlayingState.durationMs = if (duration > 0) duration else 0L
+        nowPlayingState.playing = c.isPlaying
         // Persist position + listening time for the current track.
         val id = c.currentMediaItem?.mediaId?.toLongOrNull()
         if (id != null && id >= 0) {
