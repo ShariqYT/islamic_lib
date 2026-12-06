@@ -79,7 +79,7 @@ export function BottomPlayer() {
     const input = seekRef.current;
     if (input && document.activeElement !== input) {
       // keep the invisible range roughly in sync for keyboard a11y
-      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+      input.value = String(Math.min((pct / 100) * duration, duration));
     }
   });
 
@@ -106,7 +106,7 @@ export function BottomPlayer() {
         ref={seekRef}
         className="bp-seek"
         type="range"
-        min={0}
+        min={0} step={0.01}
         max={duration || 1}
         defaultValue={Math.min(elapsed, duration)}
         onChange={(e) => {
@@ -237,7 +237,7 @@ export function BottomPlayer() {
           <input
             aria-label="Volume"
             type="range"
-            min={0}
+            min={0} step={0.01}
             max={100}
             value={volume}
             onChange={(e) => setVolume(Number(e.target.value))}

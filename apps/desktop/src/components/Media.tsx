@@ -1,5 +1,6 @@
 import { Check, Download, Heart, Loader2, Play, Plus, X } from "lucide-react";
 import { downloadTrackToDevice } from "../services/downloads";
+import { notify } from "../services/api";
 import { formatTime } from "../data/tracks";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
@@ -101,23 +102,35 @@ export function TrackList({
         <span>Length</span>
         <span />
       </div>
-      {items.map((track, index) => (
+      {items.map((track, index) => {
+        const missing = track.fileMissing === true;
+        const hint = missing
+          ? "Not in your library anymore — re-add its folder to play it."
+          : `Play ${track.title}`;
+        const attemptPlay = () => {
+          if (missing) {
+            notify(hint);
+            return;
+          }
+          play(track.id);
+        };
+        return (
         <TrackContextMenu key={track.id} track={track}>
           <div
-            className={`list-row ${currentId === track.id ? "row-current" : ""}`}
+            className={`list-row ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""}`}
             role="button"
             tabIndex={0}
-            title={`Play ${track.title}`}
-            onClick={() => play(track.id)}
+            title={hint}
+            onClick={attemptPlay}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                play(track.id);
+                attemptPlay();
               }
             }}
           >
             <span className="row-index">
-              <button className="row-play" aria-label={`Play ${track.title}`} onClick={(e) => { e.stopPropagation(); play(track.id); }}>
+              <button className="row-play" aria-label={missing ? hint : `Play ${track.title}`} onClick={(e) => { e.stopPropagation(); attemptPlay(); }}>
                 {currentId === track.id ? (
                   <span className="playing-bars"><i /><i /><i /></span>
                 ) : (
@@ -131,14 +144,21 @@ export function TrackList({
               </div>
               <div className="meta">
                 <b>{track.title}</b>
-                <small>{track.reciter} · <SourceBadge track={track} /></small>
+                <small>
+                  {track.reciter}
+                  {missing ? (
+                    <> · <span className="meta-chip">Not in library</span></>
+                  ) : (
+                    <> · <SourceBadge track={track} /></>
+                  )}
+                </small>
               </div>
             </div>
             <span className="row-album">{track.album}</span>
             <span className="row-year">{track.year ?? "—"}</span>
             <span className="row-time">{formatTime(track.duration)}</span>
             <span className="row-actions">
-              <DownloadButton track={track} small />
+              {!missing && <DownloadButton track={track} small />}
               {onAdd && (
                 <HintTooltip label="Add to this playlist" side="top">
                   <button
@@ -170,7 +190,8 @@ export function TrackList({
             </span>
           </div>
         </TrackContextMenu>
-      ))}
+        );
+      })}
     </div>
   );
 }

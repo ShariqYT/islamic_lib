@@ -30,15 +30,13 @@ import gsap from "gsap";
 import { isOfflineTrack, offlineTracks } from "../lib/library";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
-import type {
-  PageId,
-  Track,
-} from "../types";
+import type { PageId } from "../types";
 import { themes, surfaceMaterials } from "../lib/themes";
 import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
 import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
+import { resolveTrackRefs } from "../lib/library";
 import { Card3D } from "../components/ui/3d-card";
 import { Spotlight } from "../components/ui/spotlight";
 import { BackgroundBeams } from "../components/ui/background-beams";
@@ -634,12 +632,12 @@ function PlaylistsPage() {
   const [active, setActive] = useState<string | null>(null);
   const storeTracks = usePlayer((s) => s.tracks),
     library = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  const snapshots = usePlayer((s) => s.trackSnapshots);
   const tracks = storeTracks; // curated playlist contents may hold online ids
   const selected = playlists.find((p) => p.id === active);
-  const activeTracks =
-    selected?.ids
-      .map((id) => tracks.find((t) => t.id === id))
-      .filter((t): t is Track => !!t) ?? [];
+  const activeTracks = selected
+    ? resolveTrackRefs(selected.ids, tracks, snapshots)
+    : [];
   const addFirst = selected?.id ?? playlists[0]?.id;
   if (selected)
     return (
@@ -717,7 +715,9 @@ function PlaylistsPage() {
       ) : (
         <div className="tile-grid">
           {playlists.map((p) => {
-            const track = tracks.find((item) => item.id === p.ids[0]);
+            const track = p.ids[0]
+              ? resolveTrackRefs([p.ids[0]], tracks, snapshots)[0]
+              : undefined;
             return (
               <article className="tile" key={p.id} style={{ cursor: "pointer" }}>
                 <div className="tile-cover" onClick={() => setActive(p.id)} role="button">
@@ -752,10 +752,8 @@ function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
       ? usePlayer((s) => s.favorites)
       : usePlayer((s) => s.recentIds);
   const storeTracks = usePlayer((s) => s.tracks);
-  const items = ids
-    .map((id) => storeTracks.find((t) => t.id === id))
-    .filter((t): t is Track => !!t)
-    .filter(isOfflineTrack);
+  const snapshots = usePlayer((s) => s.trackSnapshots);
+  const items = resolveTrackRefs(ids, storeTracks, snapshots).filter(isOfflineTrack);
   return (
     <>
       <Heading page={page} />
@@ -805,8 +803,9 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
             <p className="remove-folder-copy">
               <b>{pendingCount} recording{pendingCount === 1 ? "" : "s"}</b> will leave your
               library — the queue and album/artist listings will no longer show them.{" "}
-              <b>Files on disk are never deleted.</b> Favorites, playlists and recent
-              listening are kept and will reappear if you add the folder again.
+              <b>Files on disk are never deleted.</b> Favorites, playlists, recent listening
+              and Insights are kept and will reappear if you add the folder again — downloads
+              live with your account and are never affected.
             </p>
             <div className="remove-folder-actions">
               <button className="btn btn-ghost" onClick={() => setPendingRemove(null)}>Keep folder</button>

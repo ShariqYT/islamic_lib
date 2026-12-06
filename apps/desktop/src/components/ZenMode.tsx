@@ -102,7 +102,7 @@ export function ZenMode() {
     const bufferedSecs = usePlayer.getState().buffered;
     input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
     if (document.activeElement !== input) {
-      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+      input.value = String(Math.min((pct / 100) * duration, duration));
     }
   });
   const favorite = track ? favorites.includes(track.id) : false;
@@ -178,7 +178,7 @@ export function ZenMode() {
                 ref={seekRef}
                 className="zen-seek"
                 type="range"
-                min={0}
+                min={0} step={0.01}
                 max={duration || 1}
                 defaultValue={Math.min(elapsed, duration)}
                 onChange={(e) => {

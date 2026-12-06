@@ -85,7 +85,7 @@ export function ExpandedStage() {
     const bufferedSecs = usePlayer.getState().buffered;
     input.style.setProperty("--range-buffered", `${duration > 0 ? Math.min(100, (bufferedSecs / duration) * 100) : 0}%`);
     if (document.activeElement !== input) {
-      input.value = String(Math.min(Math.floor((pct / 100) * duration), duration));
+      input.value = String(Math.min((pct / 100) * duration, duration));
     }
   });
   const navigate = useNavigate();
@@ -185,7 +185,7 @@ export function ExpandedStage() {
                     ref={expandedSeekRef}
                     aria-label="Playback position"
                     type="range"
-                    min={0}
+                    min={0} step={0.01}
                     max={track.duration || 1}
                     defaultValue={Math.min(elapsed, track.duration || 0)}
                     onChange={(e) => {
@@ -280,7 +280,7 @@ export function ExpandedStage() {
                     <input
                       aria-label="Volume"
                       type="range"
-                      min={0}
+                      min={0} step={0.01}
                       max={100}
                       value={volume}
                       onChange={(e) => setVolume(Number(e.target.value))}

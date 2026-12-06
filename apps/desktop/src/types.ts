@@ -19,6 +19,9 @@ export type Track = {
   position?: number;
   /** Where this recording comes from. Undefined means a local/demo track. */
   source?: TrackSource;
+  /** Resolved from the persisted snapshot: the recording itself is no
+   *  longer in the indexed library (its folder was removed). */
+  fileMissing?: boolean;
   /** Website catalog identifier (Mongo ObjectId) for online/downloaded tracks. */
   onlineId?: string;
   /** Website catalog slug for online/downloaded tracks. */
@@ -37,6 +40,23 @@ export type Track = {
   offlineAllowed?: boolean;
   downloadAllowed?: boolean;
   releaseDate?: string | null;
+};
+
+/** Minimal metadata kept for tracks no longer in the indexed library, so
+ *  favorites, recents, playlists and Insights survive a folder removal and
+ *  light back up when the folder is re-added. Deliberately lean: no lyrics. */
+export type TrackSnapshot = {
+  id: string;
+  title: string;
+  reciter: string;
+  album: string;
+  duration: number;
+  palette: string;
+  mark: string;
+  source?: TrackSource;
+  path?: string;
+  artworkUrl?: string | null;
+  year?: number;
 };
 
 export type DownloadedTrack = {

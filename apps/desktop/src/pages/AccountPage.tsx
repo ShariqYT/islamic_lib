@@ -36,10 +36,10 @@ import {
   absoluteUrl,
   ApiError,
   changeAccountPassword,
-  completeAvatarUpload,
   completeSubmission,
   createServerPlaylist,
   createServerReminder,
+  uploadBrowserFile,
   deleteAccount,
   deleteServerPlaylist,
   deleteServerReminder,
@@ -53,7 +53,6 @@ import {
   listServerReminders,
   markNotificationsRead,
   notify,
-  prepareAvatarUpload,
   removeTrackFromServerPlaylist,
   revokeAllSessions,
   sendCopyrightReport,
@@ -63,9 +62,7 @@ import {
   signInWithPassword,
   signOut,
   startSubmission,
-  updateProfileName,
   updateServerReminder,
-  uploadBrowserFile,
   uploadPickedFile,
   pickFile,
   apiTrackToTrack,
@@ -201,10 +198,8 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
   const signedInEmail = usePlayer((s) => s.signedInEmail)!;
   const accountName = usePlayer((s) => s.accountName);
   const accountAvatar = usePlayer((s) => s.accountAvatar);
-  const setAccountAvatar = usePlayer((s) => s.setAccountAvatar);
   const setAccountName = usePlayer((s) => s.setAccountName);
   const setSignedIn = usePlayer((s) => s.setSignedIn);
-  const [name, setName] = useState(accountName);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [weeklyDigest, setWeeklyDigest] = useState<boolean | null>(null);
@@ -218,19 +213,6 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
       .catch(() => undefined);
     return () => { cancelled = true; };
   }, []);
-
-  const saveName = async () => {
-    setBusy(true);
-    try {
-      const profile = await updateProfileName(name.trim());
-      setAccountName(profile.name);
-      notify("Profile name updated.");
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Could not update your name.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const savePassword = async () => {
     setBusy(true);
@@ -246,48 +228,31 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
     }
   };
 
-  const uploadAvatar = async (file: File | null) => {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      notify("Choose a JPEG, PNG or WebP photo (up to 3 MB).");
-      return;
-    }
-    setBusy(true);
-    try {
-      const prepared = await prepareAvatarUpload(file.type, file.size);
-      await uploadBrowserFile(prepared.uploadUrl, file);
-      const completed = await completeAvatarUpload(prepared.objectKey, file.type, file.size);
-      setAccountAvatar(absoluteUrl(completed.avatarUrl) ?? completed.avatarUrl ?? null);
-      notify("Avatar updated on your IslamicLib profile.");
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "Avatar upload failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="account-grid">
       <section className="account-card">
         <h3>Profile</h3>
         <div className="profile-identity">
-          <Avatar url={accountAvatar} name={accountName || name} email={signedInEmail} size={64} />
+          <Avatar url={accountAvatar} name={accountName || signedInEmail} email={signedInEmail} size={64} />
           <div>
             <b>{accountName.trim() || signedInEmail.split("@")[0]}</b>
             <br />
             <small>{signedInEmail}</small>
           </div>
         </div>
-        <label>
-          Display name
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
-        </label>
-        <div className="chip-row">
-          <Button size="sm" onClick={() => void saveName()} disabled={busy || name.trim().length < 2}>Save name</Button>
-          <label className="filter-chip" style={{ cursor: "pointer" }}>
-            <Upload size={12} /> Upload avatar
-            <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0] ?? null)} />
-          </label>
+        <div className="account-website-hint">
+          <Globe size={15} aria-hidden />
+          <span>
+            Display name and profile photo are managed on the IslamicLib website —
+            this app signs in with the same account.
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => openExternal(absoluteUrl("/account"))}
+          >
+            Edit profile on the website
+          </Button>
         </div>
         <div className="check-row">
           <Switch
@@ -300,6 +265,7 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
           />
           Weekly digest email
         </div>
+        <Button variant="ghost" size="sm" className="signout-button" onClick={onSignOut}><LogOut size={14} /> Sign out</Button>
       </section>
 
       <section className="account-card">
@@ -326,7 +292,6 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
             <ShieldAlert size={14} /> Sign out everywhere else
           </Button>
         </div>
-        <Button variant="ghost" size="sm" onClick={onSignOut}><LogOut size={14} /> Sign out</Button>
       </section>
 
       <section className="account-card danger-zone">

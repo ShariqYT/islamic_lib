@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
-import { offlineTracks } from "../lib/library";
+import { offlineSnapshots, offlineTracks, snapshotToTrack } from "../lib/library";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Artwork } from "../components/Artwork";
@@ -22,8 +22,18 @@ import { Artwork } from "../components/Artwork";
 export function StatsPage() {
   const navigate = useNavigate();
   const allTracks = usePlayer((s) => s.tracks);
+  const snapshots = usePlayer((s) => s.trackSnapshots);
   // Insights stay offline-only; online streams are a catalog concern.
   const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
+  // Recordings whose folder was removed still count toward your history —
+  // they are resolved from persisted snapshots and flagged fileMissing.
+  const offline = useMemo(() => {
+    const liveIds = new Set(tracks.map((track) => track.id));
+    const missing = offlineSnapshots(snapshots)
+      .filter((snap) => !liveIds.has(snap.id))
+      .map(snapshotToTrack);
+    return [...tracks, ...missing];
+  }, [tracks, snapshots]);
   const playCounts = usePlayer((s) => s.playCounts);
   const listening = usePlayer((s) => s.listeningSeconds);
   const favorites = usePlayer((s) => s.favorites);
@@ -31,7 +41,7 @@ export function StatsPage() {
   const setPage = usePlayer((s) => s.setPage);
 
   const stats = useMemo(() => {
-    const offlineIds = new Set(tracks.map((t) => t.id));
+    const offlineIds = new Set(offline.map((t) => t.id));
     const sumWhere = (record: Record<string, number>) =>
       Object.entries(record).reduce(
         (acc, [id, value]) => (offlineIds.has(id) ? acc + value : acc),
@@ -41,7 +51,7 @@ export function StatsPage() {
     const totalSeconds = sumWhere(listening);
     const favoriteIds = new Set(favorites.filter((id) => offlineIds.has(id)));
 
-    const ranked = tracks
+    const ranked = offline
       .map((t): [Track, number, number, boolean] => [
         t,
         playCounts[t.id] ?? 0,
@@ -51,7 +61,7 @@ export function StatsPage() {
       .sort((a, b) => b[2] - a[2] || b[1] - a[1]);
 
     const top = ranked.slice(0, 5);
-    const totalDuration = tracks.reduce((sum, t) => sum + (t.duration || 0), 0);
+    const totalDuration = offline.reduce((sum, t) => sum + (t.duration || 0), 0);
     const completion =
       totalDuration > 0
         ? Math.min(100, Math.round((totalSeconds / totalDuration) * 100))
@@ -88,7 +98,7 @@ export function StatsPage() {
       librarySize: tracks.length,
       favoriteCount: favoriteIds.size,
     };
-  }, [tracks, playCounts, listening, favorites]);
+  }, [offline, tracks.length, playCounts, listening, favorites]);
 
   const recent = stats.ranked.filter(([, , secs]) => secs > 0).slice(0, 8);
   const maxBar = Math.max(1, ...stats.top.map(([, , secs]) => secs));

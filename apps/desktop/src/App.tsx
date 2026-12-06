@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { Stage } from "./components/Stage";
+import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 import { ExpandedStage } from "./components/NowPlayingDeck";
 import { ZenMode } from "./components/ZenMode";
@@ -451,6 +452,7 @@ export function App() {
 
   return (
     <>
+      <StartupSplash />
       <NativeAudio />
       {dropActive && (
         <div className="drop-overlay" aria-hidden="true">

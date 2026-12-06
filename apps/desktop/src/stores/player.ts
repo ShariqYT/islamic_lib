@@ -12,12 +12,14 @@ import type {
   SurfaceMaterial,
   ThemeId,
   Track,
+  TrackSnapshot,
   UiLanguage,
   VisualizerQuality,
   VisualizerFps,
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { themeAccent } from "../lib/themes";
+import { snapshotOf } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 import {
   seedFavorites,
@@ -33,6 +35,9 @@ type Store = {
   page: PageId;
   tracks: Track[];
   folders: string[];
+  /** Snapshots of every track seen this session — persisted so favorites,
+   *  recents, playlists and Insights survive folder removal. */
+  trackSnapshots: Record<string, TrackSnapshot>;
   /** Individual audio files added via drag & drop (persisted, re-scanned on launch). */
   addedFiles: string[];
   libraryLoading: boolean;
@@ -146,7 +151,8 @@ type Store = {
   addAddedFiles: (paths: string[]) => void;
   setAddedFiles: (paths: string[]) => void;
   /** Remove an indexed folder from the library (files on disk stay).
-   *  Favorites, playlists, recents, play counts and listening time are kept. */
+   *  Favorites, playlists, recents, play counts and listening time are kept
+   *  via persisted track snapshots and reappear when the folder returns. */
   removeFolder: (path: string) => void;
   setLibraryLoading: (loading: boolean) => void;
   setLibraryError: (error: string | null) => void;
@@ -258,6 +264,21 @@ const debouncedStorage = (() => {
 })();
 
 const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
+const seedSnapshots = () => {
+  const out: Record<string, TrackSnapshot> = {};
+  for (const track of initialTracks) out[track.id] = snapshotOf(track);
+  return out;
+};
+/** Merge fresh snapshots in; existing keys are overwritten with newer data. */
+const withSnapshots = (
+  snapshots: Record<string, TrackSnapshot>,
+  list: Track[],
+): Record<string, TrackSnapshot> => {
+  if (!list.length) return snapshots;
+  const next = { ...snapshots };
+  for (const track of list) next[track.id] = snapshotOf(track);
+  return next;
+};
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
 export const usePlayer = create<Store>()(
@@ -265,6 +286,7 @@ export const usePlayer = create<Store>()(
     (set, get) => ({
       page: "home",
       tracks: initialTracks,
+      trackSnapshots: seedSnapshots(),
       folders: [],
       addedFiles: [],
       libraryLoading: false,
@@ -341,11 +363,13 @@ export const usePlayer = create<Store>()(
         );
         const merged = [...next, ...extras];
         replaceTracks(merged);
+        const snapshots = withSnapshots(get().trackSnapshots, merged);
         const existingQueue = get().queue.filter((id) =>
           merged.some((track) => track.id === id),
         );
         set({
           tracks: merged,
+          trackSnapshots: snapshots,
           libraryLoading: false,
           libraryError: null,
           queue: existingQueue.length
@@ -395,7 +419,16 @@ export const usePlayer = create<Store>()(
         set({ libraryError, libraryLoading: false }),
       play: (id) => {
         const state = get();
-        if (!state.tracks.some((item) => item.id === id)) return;
+        if (!state.tracks.some((item) => item.id === id)) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("nasheed-toast", {
+                detail: "That recording isn't in your library anymore — re-add its folder to play it.",
+              }),
+            );
+          }
+          return;
+        }
         const resume = state.positions[id] ?? 0;
         set({
           currentId: id,
@@ -541,10 +574,22 @@ export const usePlayer = create<Store>()(
                 : "off",
         })),
       setViz: (viz) => set({ viz }),
-      enqueue: (id) =>
+      enqueue: (id) => {
+        const state = get();
+        if (!state.tracks.some((item) => item.id === id)) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("nasheed-toast", {
+                detail: "That recording isn't in your library anymore — re-add its folder to play it.",
+              }),
+            );
+          }
+          return;
+        }
         set((state) => ({
           queue: state.queue.includes(id) ? state.queue : [...state.queue, id],
-        })),
+        }));
+      },
       removeQueued: (id) =>
         set((state) => ({ queue: state.queue.filter((item) => item !== id) })),
       clearQueue: () => set({ queue: [] }),
@@ -644,7 +689,8 @@ export const usePlayer = create<Store>()(
         if (!changed) return;
         const merged = [...byId.values()];
         replaceTracks(merged);
-        set({ tracks: merged });
+        const snapshots = withSnapshots(state.trackSnapshots, merged);
+        set({ tracks: merged, trackSnapshots: snapshots });
       },
       setDownloaded: (download) =>
         set((state) => ({
@@ -739,6 +785,7 @@ export const usePlayer = create<Store>()(
           if (state.accountAvatar === undefined) state.accountAvatar = null;
           if (state.unreadNotifications === undefined) state.unreadNotifications = 0;
           if (state.downloads === undefined) state.downloads = {};
+          if (state.trackSnapshots === undefined) state.trackSnapshots = {};
           if (state.lastPlayerSyncAt === undefined) state.lastPlayerSyncAt = 0;
           if (state.uiLanguage === undefined) state.uiLanguage = "en";
           if (state.quranTranslation === undefined) state.quranTranslation = "en";
@@ -805,6 +852,7 @@ export const usePlayer = create<Store>()(
         listeningSeconds: state.listeningSeconds,
         positions: state.positions,
         folders: state.folders,
+        trackSnapshots: state.trackSnapshots,
         addedFiles: state.addedFiles,
         theme: state.theme,
         accent: state.accent,
