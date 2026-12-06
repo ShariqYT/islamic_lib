@@ -57,6 +57,19 @@ if not defined FOUND_JDK if exist "%LOCALAPPDATA%\Programs\Eclipse Adoptium" (
   )
 )
 
+rem Gradle's auto-provisioned toolchains (downloaded earlier by any build)
+if not defined FOUND_JDK if exist "%USERPROFILE%\.gradle\jdks" (
+  for /d %%V in ("%USERPROFILE%\.gradle\jdks\*") do (
+    if not defined FOUND_JDK if exist "%%~V\bin\java.exe" call :checkjdk "%%~V" && set "FOUND_JDK=%%~V"
+  )
+)
+rem Android Studio's bundled "jbr-*" alongside jbr (some Studio builds ship both)
+if not defined FOUND_JDK if exist "%ProgramFiles%\Android\Android Studio" (
+  for /d %%V in ("%ProgramFiles%\Android\Android Studio\jbr-*") do (
+    if not defined FOUND_JDK if exist "%%~V\bin\java.exe" call :checkjdk "%%~V" && set "FOUND_JDK=%%~V"
+  )
+)
+
 if not defined FOUND_JDK (
   echo ERROR: no compatible JDK ^(17-23^) found.
   echo Your Android Studio bundles OpenJDK 25, which Kotlin cannot parse.
