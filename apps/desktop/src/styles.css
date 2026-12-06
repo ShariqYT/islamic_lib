@@ -3112,3 +3112,31 @@ body,
 body {
   overflow: hidden;
 }
+
+/* LUMEN v3.2 — GLOBAL CUSTOM SCROLLBARS (all scrollable regions)
+   The window chrome is frameless/transparent, so any native WebView2
+   scrollbar reads as a "Tauri window scrollbar". Style them all. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+/* thin utility strips (EQ preset rail etc.) get a hairline horizontal bar */
+.eq-preset-strip::-webkit-scrollbar { height: 5px; }
+.bp-seek, .bp-transport { scrollbar-width: none; }
