@@ -36,7 +36,7 @@ The first Tauri build downloads Rust crates and compiles the native app. Unsigne
 
 ## Android debug APK
 
-Prerequisites: Android Studio with JDK 17 and Android SDK Platform 35 (Android 15). No website URL is required.
+Prerequisites: Android Studio (free) and Android SDK Platform 35 (Android 15), plus a JDK 17-23 the build can run on. Note: current Android Studio may bundle OpenJDK 25, which Kotlin 2.0.21 cannot parse (`IllegalArgumentException: 25.0.4.1`); the `build-apk` scripts auto-detect a compatible Temurin/Microsoft/Zulu JDK 17/21/23, or you can set `ISLAMICLIB_JDK` (or `JAVA_HOME`) to one. Install Temurin 17 from https://adoptium.net/temurin/releases/?version=17. No website URL is required.
 
 From the repository root, run:
 

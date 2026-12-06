@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowLeft,
@@ -50,12 +50,14 @@ import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
-import { StatsPage } from "./StatsPage";
-import { OnlinePage } from "./OnlinePage";
-import { QuranPage } from "./QuranPage";
-import { WorshipPage } from "./WorshipPage";
-import { DownloadsPage } from "./DownloadsPage";
-import { AccountPage } from "./AccountPage";
+// Route-level pages are code-split: the core home/library experience ships in
+// the entry chunk, secondary pages load on demand.
+const StatsPage = lazy(() => import("./StatsPage").then((m) => ({ default: m.StatsPage })));
+const OnlinePage = lazy(() => import("./OnlinePage").then((m) => ({ default: m.OnlinePage })));
+const QuranPage = lazy(() => import("./QuranPage").then((m) => ({ default: m.QuranPage })));
+const WorshipPage = lazy(() => import("./WorshipPage").then((m) => ({ default: m.WorshipPage })));
+const DownloadsPage = lazy(() => import("./DownloadsPage").then((m) => ({ default: m.DownloadsPage })));
+const AccountPage = lazy(() => import("./AccountPage").then((m) => ({ default: m.AccountPage })));
 import { BookOpen, Globe } from "lucide-react";
 import { formatTime } from "../lib/format";
 
@@ -1274,17 +1276,29 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
       ) : page === "folders" ? (
         <FoldersPage onImportFolder={onImportFolder} />
       ) : page === "stats" ? (
-        <StatsPage />
+        <Suspense fallback={null}>
+          <StatsPage />
+        </Suspense>
       ) : page === "online" ? (
-        <OnlinePage />
+        <Suspense fallback={null}>
+          <OnlinePage />
+        </Suspense>
       ) : page === "quran" ? (
-        <QuranPage />
+        <Suspense fallback={null}>
+          <QuranPage />
+        </Suspense>
       ) : page === "worship" ? (
-        <WorshipPage />
+        <Suspense fallback={null}>
+          <WorshipPage />
+        </Suspense>
       ) : page === "downloads" ? (
-        <DownloadsPage />
+        <Suspense fallback={null}>
+          <DownloadsPage />
+        </Suspense>
       ) : page === "account" ? (
-        <AccountPage />
+        <Suspense fallback={null}>
+          <AccountPage />
+        </Suspense>
       ) : (
         <SettingsPage />
       )}

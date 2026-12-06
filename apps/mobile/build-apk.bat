@@ -1,43 +1,76 @@
 @echo off
+setlocal enabledelayedexpansion
 title Build IslamicLib Player APK (Android)
 cd /d %~dp0
 
 echo ============================================================
 echo  IslamicLib Player - Build Android APK (native Kotlin app)
-echo  Needs: Android Studio (free - includes the JDK and the
-echo  Android SDK): https://developer.android.com/studio
-echo  In Android Studio's SDK Manager install "Android 15 (API 35)".
+echo  Needs: Android Studio (free) + Android SDK "Android 15 (API 35)"
+echo  https://developer.android.com/studio
+echo  Java: 17-23 (Gradle 8.11.1 + Kotlin do NOT support JDK 25)
 echo ============================================================
 echo.
 
 rem --- Android SDK -------------------------------------------------------
 if "%ANDROID_HOME%"=="" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 
-rem --- Java: PREFER Android Studio's bundled JBR --------------------------
-rem Gradle 8.11.1 cannot run on the newest system JDKs (the failure you saw
-rem printed only "25.0.4.1" right after the daemon started). The JDK bundled
-rem with Android Studio is always compatible, so use it whenever present.
-set "JBR=%ProgramFiles%\Android\Android Studio\jbr"
-if exist "%JBR%\bin\java.exe" set "JAVA_HOME=%JBR%"
-if "%JAVA_HOME%"=="" (
-  if exist "%ProgramFiles(x86)%\Android\Android Studio\jbr\bin\java.exe" set "JAVA_HOME=%ProgramFiles(x86)%\Android\Android Studio\jbr"
+rem --- Java --------------------------------------------------------------
+rem Kotlin 2.0.21 cannot parse JDK 25 versions ("25.0.4.1" throws
+rem IllegalArgumentException during build-script compilation), so a
+rem compatible JDK 17/21 must be found. Escape hatch: ISLAMICLIB_JDK=C:\path\to\jdk
+
+set "FOUND_JDK="
+
+if defined ISLAMICLIB_JDK if exist "%ISLAMICLIB_JDK%\bin\java.exe" set "FOUND_JDK=%ISLAMICLIB_JDK%"
+
+if not defined FOUND_JDK if defined JAVA_HOME call :checkjdk "%JAVA_HOME%" && set "FOUND_JDK=%JAVA_HOME%"
+
+if not defined FOUND_JDK (
+  rem Well-known JDK 17 / 21 / 23 install locations (Eclipse Temurin, Microsoft, Oracle, Zulu)
+  for %%D in (
+    "%ProgramFiles%\Eclipse Adoptium"
+    "%ProgramFiles%\Microsoft"
+    "%ProgramFiles%\Temurin"
+    "%ProgramFiles%\Java"
+    "%ProgramFiles%\Zulu"
+    "%ProgramFiles%\Android\Android Studio\jbr"
+    "%ProgramFiles(x86)%\Android\Android Studio\jbr"
+  ) do (
+    if not defined FOUND_JDK if exist "%%~D" (
+      rem exact match (studio jbr / explicit dirs)
+      if exist "%%~D\bin\java.exe" (
+        call :checkjdk "%%~D" && set "FOUND_JDK=%%~D"
+      ) else (
+        for /d %%V in ("%%~D\jdk-17*" "%%~D\jdk-21*" "%%~D\jdk-23*" "%%~D\temurin-17*" "%%~D\temurin-21*" "%%~D\msopenjdk-17*" "%%~D\msopenjdk-21*") do (
+          if not defined FOUND_JDK if exist "%%~V\bin\java.exe" (
+            call :checkjdk "%%~V" && set "FOUND_JDK=%%~V"
+          )
+        )
+      )
+    )
+  )
 )
 
-if "%JAVA_HOME%"=="" (
-  where java >nul 2>&1
-  if errorlevel 1 (
-    echo ERROR: Java was not found. Install Android Studio - it includes the
-    echo JDK and the Android SDK - then run this again.
-    pause
-    exit /b 1
+if not defined FOUND_JDK if exist "%LOCALAPPDATA%\Programs\Eclipse Adoptium" (
+  for /d %%V in ("%LOCALAPPDATA%\Programs\Eclipse Adoptium\jdk-17*" "%LOCALAPPDATA%\Programs\Eclipse Adoptium\jdk-21*" "%LOCALAPPDATA%\Programs\Eclipse Adoptium\jdk-23*") do (
+    if not defined FOUND_JDK if exist "%%~V\bin\java.exe" call :checkjdk "%%~V" && set "FOUND_JDK=%%~V"
   )
-  echo WARNING: Android Studio's bundled JDK was not found; using java from PATH:
-  where java
-  echo If the build fails with a Java/Gradle version error, install Temurin JDK 17
-  echo and set JAVA_HOME to it before running this script.
-) else (
-  echo Using Android Studio JDK: %JAVA_HOME%
 )
+
+if not defined FOUND_JDK (
+  echo ERROR: no compatible JDK ^(17-23^) found.
+  echo Your Android Studio bundles OpenJDK 25, which Kotlin cannot parse.
+  echo Install Eclipse Temurin JDK 17, e.g. with:
+  echo   winget install EclipseAdoptium.Temurin.17.JDK
+  echo or download from https://adoptium.net/temurin/releases/?version=17
+  echo Then re-run this script, or set ISLAMICLIB_JDK to the JDK home.
+  pause
+  exit /b 1
+)
+
+set "JAVA_HOME=%FOUND_JDK%"
+set "PATH=%JAVA_HOME%\bin;%PATH%"
+echo Using JDK: %JAVA_HOME%
 
 if not exist "%ANDROID_HOME%\platforms\android-35" (
   echo ERROR: Android SDK platform 35 not found in %ANDROID_HOME%.
@@ -54,8 +87,6 @@ call gradlew.bat assembleDebug --stacktrace
 if errorlevel 1 (
   echo.
   echo ERROR: Gradle build failed - see the stacktrace above.
-  echo If the message mentions a Java version, point JAVA_HOME at JDK 17
-  echo (the JDK bundled with Android Studio is fine) and retry.
   pause
   exit /b 1
 )
@@ -70,3 +101,12 @@ echo  on your phone. The player only scans and plays local audio.
 echo ============================================================
 start "" "%~dp0"
 pause
+exit /b 0
+
+:checkjdk
+rem %1 = candidate JDK home; succeeds (exit 0) if java reports 17.x - 23.x
+set "JV="
+for /f "tokens=3 delims= " %%v in ('""%~1\bin\java.exe" -version 2>&1 ^| findstr /i "version""') do set "JV=%%v"
+set "JV=%JV:"=%"
+echo %JV% | findstr /R /B /C:"17." /C:"18." /C:"19." /C:"20." /C:"21." /C:"22." /C:"23." >nul
+exit /b %errorlevel%
