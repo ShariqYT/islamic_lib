@@ -11,7 +11,6 @@ import {
   Pause,
   Play,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Select } from "../components/ui/select";
@@ -456,7 +455,7 @@ function DuasTab() {
   return (
     <>
       <div className="quran-daily-card" style={{ marginBottom: 16 }}>
-        <span className="eyebrow"><Sparkles size={12} /> DU'A OF THE DAY</span>
+        <span className="eyebrow"><HandHeart size={12} /> DU'A OF THE DAY</span>
         <h2 style={{ margin: "6px 0 4px" }}>{daily.title}</h2>
         <p className="quran-arabic-preview" dir="rtl">{daily.arabic}</p>
         <p className="quran-translation-preview">{daily.meaning}</p>

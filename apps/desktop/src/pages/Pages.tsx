@@ -16,11 +16,10 @@ import {
   MoonStar,
   Palette,
   Plus,
-  Sparkles,
+  Music2,
   Play,
   Shuffle,
   Mic2,
-  Music2,
   Heart,
   Library,
   RotateCcw,
@@ -178,7 +177,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         <div className="hero-empty">
           <div className="hero-empty-copy">
             <span className="eyebrow">
-              <Sparkles size={13} /> YOUR MUSIC, YOUR SPACE
+              <Music2 size={13} /> YOUR MUSIC, YOUR SPACE
             </span>
             <h2>
               {loading ? (
@@ -282,7 +281,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         <BackgroundBeams />
         <div className="hero-now-text">
           <span className="eyebrow">
-            <Sparkles size={13} /> YOUR MUSIC LIBRARY
+            <Music2 size={13} /> YOUR MUSIC LIBRARY
           </span>
           <h2>
             Made for <em>stillness.</em>

@@ -17,9 +17,10 @@ import {
   Play,
   Plus,
   ShieldAlert,
-  Sparkles,
+  MessageCircle,
   Trash2,
   Upload,
+  UserPlus,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
@@ -74,13 +75,10 @@ import {
 
 export function AccountPage() {
   const signedInEmail = usePlayer((s) => s.signedInEmail);
-  const apiBaseUrl = usePlayer((s) => s.apiBaseUrl);
-  const setApiBaseUrl = usePlayer((s) => s.setApiBaseUrl);
   const accountName = usePlayer((s) => s.accountName);
   const setSignedIn = usePlayer((s) => s.setSignedIn);
   const setAccountName = usePlayer((s) => s.setAccountName);
   const setUnread = usePlayer((s) => s.setUnreadNotifications);
-  const [baseDraft, setBaseDraft] = useState(apiBaseUrl);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -155,38 +153,19 @@ export function AccountPage() {
             </p>
           </form>
           <div className="auth-side">
-            <h3><Globe size={16} /> Website</h3>
-            <p>Register, verify your email or reset a forgotten password on the website:</p>
-            <div className="chip-row">
-              <a className="filter-chip" href={absoluteUrl("/register") ?? "#"} target="_blank" rel="noreferrer">Create account <ChevronRight size={12} /></a>
-              <a className="filter-chip" href={absoluteUrl("/forgot-password") ?? "#"} target="_blank" rel="noreferrer">Forgot password <ChevronRight size={12} /></a>
-              <a className="filter-chip" href={absoluteUrl("/login") ?? "#"} target="_blank" rel="noreferrer">Open website <ChevronRight size={12} /></a>
+            <h3><Globe size={16} /> New to IslamicLib?</h3>
+            <p>One account works for the website, this app and Android — register, verify your email, then sign in with it here.</p>
+            <div className="auth-actions">
+              <a className="auth-action primary" href={absoluteUrl("/register") ?? "#"} target="_blank" rel="noreferrer">
+                <UserPlus size={16} /> Create account
+              </a>
+              <a className="auth-action" href={absoluteUrl("/forgot-password") ?? "#"} target="_blank" rel="noreferrer">
+                <KeyRound size={15} /> Forgot password
+              </a>
+              <a className="auth-action" href={absoluteUrl("/login") ?? "#"} target="_blank" rel="noreferrer">
+                <Globe size={15} /> Open website
+              </a>
             </div>
-            <details className="auth-advanced">
-              <summary>
-                <ChevronRight size={12} /> Advanced — website address
-              </summary>
-              <p>
-                This screen signs you in against the IslamicLib website, so it ships with the
-                official address prefilled. Only change it if you run a self-hosted or staging
-                copy of the site — saving points the app at a different website for your next
-                sign-in and for catalog playback.
-              </p>
-              <label>
-                Website address
-                <Input value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} placeholder="https://islamiclib.vercel.app" aria-label="Website address" />
-              </label>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setApiBaseUrl(baseDraft.trim());
-                  notify("Website address updated.");
-                }}
-              >
-                Save website address
-              </Button>
-            </details>
           </div>
         </div>
       ) : (
@@ -990,7 +969,7 @@ function SupportSection() {
   return (
     <div className="account-grid">
       <section className="account-card">
-        <h3><Sparkles size={16} /> Feedback</h3>
+        <h3><MessageCircle size={16} /> Feedback</h3>
         <p className="online-count">Report a Qur'an text issue, wrong lyrics, an audio problem — or just say salaam.</p>
         <Select ariaLabel="Feedback kind" value={feedbackKind} onValueChange={setFeedbackKind} options={[
           { value: "QURAN_TEXT", label: "Qur'an text" },

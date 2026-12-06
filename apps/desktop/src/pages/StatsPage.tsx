@@ -7,7 +7,7 @@ import {
   Heart,
   Library,
   Play,
-  Sparkles,
+  Mic2,
   TrendingUp,
   Trophy,
 } from "lucide-react";
@@ -109,7 +109,7 @@ export function StatsPage() {
           </p>
           <div className="stats-hero-chips">
             <span><TrendingUp size={12} aria-hidden /> Avg session {formatTime(stats.avgSession)}</span>
-            <span><Sparkles size={12} aria-hidden /> {stats.reciterStats[0]?.name ?? "No favorite voice yet"}</span>
+            <span><Mic2 size={12} aria-hidden /> {stats.reciterStats[0]?.name ?? "No favorite voice yet"}</span>
           </div>
           {isEmpty && (
             <button className="btn btn-accent stats-hero-cta" onClick={() => { setPage("library"); navigate("/library"); }}>

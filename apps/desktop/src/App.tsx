@@ -21,7 +21,7 @@ import {
   Play,
   Search,
   Settings,
-  Sparkles,
+  Palette,
   User,
   X,
 } from "lucide-react";
@@ -558,7 +558,7 @@ function CommandPalette({
         kind: "theme" as const,
         title: x.title,
         detail: "Appearance",
-        icon: Sparkles,
+        icon: Palette,
         id: x.id,
       }));
     const found = allTracks

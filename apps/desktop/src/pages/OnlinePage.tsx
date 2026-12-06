@@ -13,7 +13,7 @@ import {
   Play,
   Plus,
   Search,
-  Sparkles,
+  Info,
   X,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
@@ -678,7 +678,7 @@ function TrackDetailView({
           </div>
           {!signedInEmail && (
             <p className="track-detail-note">
-              <Sparkles size={13} /> Listening needs an account — sign in from the Account page (browsing and lyrics stay open).
+              <Info size={13} /> Listening needs an account — sign in from the Account page (browsing and lyrics stay open).
             </p>
           )}
           {signedInEmail && (

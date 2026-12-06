@@ -11,7 +11,7 @@ import {
   Pause,
   Play,
   Search,
-  Sparkles,
+  HandHeart,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Select } from "../components/ui/select";
@@ -184,14 +184,14 @@ function QuranIndex({
       <div className="quran-daily-grid">
         {dailyVerse && (
           <button className="quran-daily-card" onClick={() => onOpenSurah(dailyVerse.surah, dailyVerse.verse)}>
-            <span className="eyebrow"><Sparkles size={12} /> VERSE OF THE DAY · {dailyVerse.reference}</span>
+            <span className="eyebrow"><BookOpen size={12} /> VERSE OF THE DAY · {dailyVerse.reference}</span>
             <p className="quran-arabic-preview" dir="rtl">{dailyVerse.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyVerse.translation}</p>
           </button>
         )}
         {dailyDua && (
           <button className="quran-daily-card" onClick={() => onOpenSurah(dailyDua.surah, dailyDua.verse)}>
-            <span className="eyebrow"><Sparkles size={12} /> DU'A OF THE DAY · {dailyDua.theme} ({dailyDua.reference})</span>
+            <span className="eyebrow"><HandHeart size={12} /> DU'A OF THE DAY · {dailyDua.theme} ({dailyDua.reference})</span>
             <p className="quran-arabic-preview" dir="rtl">{dailyDua.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyDua.translation}</p>
           </button>
