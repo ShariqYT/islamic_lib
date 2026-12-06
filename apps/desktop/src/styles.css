@@ -4558,8 +4558,8 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
   background: var(--surface-2); transform: translateX(3px);
 }
 .auth-action.primary {
-  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 88%, #000), color-mix(in srgb, var(--accent) 60%, #000));
-  border-color: transparent; color: #fff;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.3);
+  background: linear-gradient(150deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #000));
+  border-color: transparent; color: #17130f;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.45);
 }
 .auth-action.primary:hover { filter: brightness(1.08); transform: translateX(3px); }
