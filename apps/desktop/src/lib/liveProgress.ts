@@ -4,65 +4,100 @@ import { usePlayer } from "../stores/player";
 /**
  * Frame-synced playback position.
  *
- * The store advances `elapsed` in whole seconds (simulated ticks in the
- * browser preview, `timeupdate` in the native engine). YouTube's timeline
- * glides continuously, so we keep a sub-second anchor — the last known whole
- * second and the moment it was set — and advance it by wall-clock time ×
- * playback rate while playing. Result: silky progress without re-rendering
- * React at 60fps; consumers patch styles imperatively.
+ * When the native `<audio>` element is active, `liveSeconds` reads
+ * `liveAudio.currentTime` directly from the browser's hardware audio clock
+ * on every animation frame — zero 4 Hz timeupdate stepping, zero dead-reckoning
+ * drift at non-1x speeds, and zero backward jumps when unrelated store fields
+ * update. In the browser preview (no `<audio>` element), it falls back to a
+ * monotonic wall-clock anchor driven by the 1 Hz simulated store tick.
  */
+
+let liveAudio: HTMLAudioElement | null = null;
+let scrubOverride: { seconds: number; until: number } | null = null;
+
+export function setLiveAudioElement(audio: HTMLAudioElement | null) {
+  liveAudio = audio;
+}
+
+export function getLiveAudioTime(): number | null {
+  if (liveAudio && liveAudio.src && Number.isFinite(liveAudio.currentTime)) {
+    return liveAudio.currentTime;
+  }
+  return null;
+}
 
 let anchorSecond = 0;
 let anchorAt = 0;
+let lastStoreTime = -1;
+let lastTrackId = "";
 let seeded = false;
-/** Last value handed out by liveSeconds — back-jumps smaller than 50 ms are clamped. */
 let lastOutput = 0;
 
 usePlayer.subscribe((state) => {
   const precise = state.elapsedFloat ?? state.elapsed;
-  if (!seeded) {
+  if (!seeded || state.currentId !== lastTrackId) {
     anchorSecond = precise;
     anchorAt = performance.now();
+    lastStoreTime = precise;
+    lastTrackId = state.currentId;
     seeded = true;
     lastOutput = precise;
     return;
   }
+  // Ignore store notifications where the playback position itself did not
+  // change (e.g. buffered range, volume, speed, favorite toggle). Re-anchoring
+  // on those stale values was pulling the playhead backwards at non-1x speeds.
+  if (Math.abs(precise - lastStoreTime) < 1e-4) {
+    return;
+  }
+  lastStoreTime = precise;
   const speed = state.speed || 1;
   const predicted = state.playing
     ? anchorSecond + ((performance.now() - anchorAt) / 1000) * speed
     : anchorSecond;
   const delta = precise - predicted;
   if (Math.abs(delta) > 0.6) {
-    // Real seek, track change or repeat wrap: re-anchor hard.
     anchorSecond = precise;
     anchorAt = performance.now();
     lastOutput = precise;
     return;
   }
-  // Normal timeupdate tick (~4 Hz): fold 35% of the residual into the
-  // anchor so the playhead converges onto the audio clock gently instead
-  // of snapping backwards at 4 Hz (the old behaviour — visible jitter).
   anchorSecond = predicted + delta * 0.35;
   anchorAt = performance.now();
 });
 
 function liveSeconds(duration: number): number {
+  if (duration <= 0) return 0;
+  if (scrubOverride && performance.now() < scrubOverride.until) {
+    return Math.min(Math.max(scrubOverride.seconds, 0), duration);
+  }
+  // Hardware audio clock path (native desktop): sub-millisecond smooth at
+  // every playback rate (0.25x–2x) with no dead-reckoning jitter.
+  if (liveAudio && liveAudio.src && liveAudio.readyState >= 1 && Number.isFinite(liveAudio.currentTime)) {
+    const t = liveAudio.currentTime;
+    if (t > 0 || !usePlayer.getState().playing) {
+      const clamped = Math.min(Math.max(t, 0), duration);
+      lastOutput = clamped;
+      return clamped;
+    }
+  }
   const state = usePlayer.getState();
   const precise = state.elapsedFloat ?? state.elapsed;
   if (!seeded) {
     anchorSecond = precise;
     anchorAt = performance.now();
+    lastStoreTime = precise;
+    lastTrackId = state.currentId;
     seeded = true;
     lastOutput = precise;
   }
-  if (!state.playing || duration <= 0) {
-    lastOutput = Math.min(Math.max(precise, 0), Math.max(duration, 0));
+  if (!state.playing) {
+    lastOutput = Math.min(Math.max(precise, 0), duration);
     return lastOutput;
   }
   const advanced = ((performance.now() - anchorAt) / 1000) * (state.speed || 1);
   const out = Math.min(Math.max(anchorSecond + advanced, 0), duration);
-  if (out < lastOutput && lastOutput - out < 0.05) {
-    // Micro-regression between ticks: hold frame-perfect monotonicity.
+  if (out < lastOutput && lastOutput - out < 0.15) {
     return lastOutput;
   }
   lastOutput = out;
@@ -103,7 +138,7 @@ export function useLiveProgress(duration: number, apply: (seconds: number, pct: 
       const d = durationRef.current;
       if (d <= 0) return;
       const clamped = Math.min(Math.max(seconds, 0), d);
-      // Re-anchor so the loop agrees with the scrub instead of fighting it.
+      scrubOverride = { seconds: clamped, until: performance.now() + 180 };
       anchorSecond = clamped;
       anchorAt = performance.now();
       lastOutput = clamped;

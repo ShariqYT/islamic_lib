@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -32,6 +33,9 @@ import {
 import { ReportDialog } from '../components/ReportDialog';
 import { Surface } from '../components/Surface';
 import { PrimaryButton, SectionHeader, Overline } from '../components/ui';
+import { EqPanel } from '../components/EqPanel';
+import { VISUALIZER_MODES } from '../components/AudioVisualizer';
+import { usePlayer } from '../player/PlayerContext';
 
 /* ================= Appearance (THE ROOM) ================= */
 
@@ -284,6 +288,174 @@ function AppearanceSection() {
   );
 }
 
+/* ================= Sound & Playback + About/Credits ================= */
+
+function SoundSection() {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
+  const player = usePlayer();
+  const speedSteps = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+
+  return (
+    <View style={{ marginTop: 22 }}>
+      <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>
+        LISTENING · SOUND & PLAYBACK
+      </Overline>
+      <EqPanel
+        snapshot={player.eq}
+        onSetBand={player.setEqBand}
+        onApplyPreset={player.applyEqPreset}
+        onSetEnabled={player.setEqEnabled}
+        onReset={player.resetEq}
+      />
+
+      <Surface radius={16} style={[styles.group, { marginTop: 12 }]} contentStyle={styles.rowCardInner}>
+        <Text style={styles.rowTitle}>Visualizer style</Text>
+        <Text style={styles.rowSub}>Live audio canvas in the expanded Now Playing screen.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
+          {VISUALIZER_MODES.map((mode) => {
+            const active = player.vizMode === mode;
+            return (
+              <Pressable
+                key={mode}
+                onPress={() => player.setVizMode(mode)}
+                style={[
+                  styles.chipPill,
+                  active && { backgroundColor: t.accent, borderColor: t.accent },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Ionicons
+                  name="pulse-outline"
+                  size={13}
+                  color={active ? '#101014' : t.accent}
+                />
+                <Text
+                  style={[
+                    styles.chipPillText,
+                    active && { color: '#101014', fontFamily: t.fonts.uiBold },
+                  ]}
+                >
+                  {mode}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={[styles.hairlineDivider, { marginVertical: 14 }]} />
+
+        <Text style={styles.rowTitle}>Playback speed</Text>
+        <Text style={styles.rowSub}>Pitch-preserved tempo across local and catalog recordings.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
+          {speedSteps.map((val) => {
+            const active = Math.abs(player.speed - val) < 0.01;
+            return (
+              <Pressable
+                key={val}
+                onPress={() => player.setSpeedValue(val)}
+                style={[
+                  styles.chipPill,
+                  active && { backgroundColor: t.accent, borderColor: t.accent },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text
+                  style={[
+                    styles.chipPillText,
+                    active && { color: '#101014', fontFamily: t.fonts.uiBold },
+                  ]}
+                >
+                  {val}×
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Surface>
+    </View>
+  );
+}
+
+function AboutSection() {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
+  const openUrl = useCallback((url: string) => {
+    Linking.openURL(url).catch(() => {});
+  }, []);
+
+  return (
+    <View style={{ marginTop: 22 }}>
+      <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>
+        ABOUT & CREDITS
+      </Overline>
+      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
+        <Text style={styles.rowTitle}>About IslamicLib</Text>
+        <Text style={[styles.rowSub, { marginTop: 4, lineHeight: 18 }]}>
+          IslamicLib brings the full website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together across Android, desktop and the web.
+        </Text>
+
+        <View style={styles.creditBox}>
+          <Text style={styles.creditOverline}>BUILT BY</Text>
+          <View style={styles.creditIdentity}>
+            <LinearGradient
+              colors={[t.accent, mix(t.accent, '#5b21b6', 0.45)]}
+              style={styles.creditAvatar}
+            >
+              <Text style={styles.creditAvatarText}>MS</Text>
+            </LinearGradient>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.creditName}>Mohammad Shariq</Text>
+              <Pressable onPress={() => openUrl('https://shariqmohmmad.vercel.app')}>
+                <Text style={[styles.creditSite, { color: t.accent }]} numberOfLines={1}>
+                  https://shariqmohmmad.vercel.app
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.creditLinks}>
+            <Pressable
+              onPress={() => openUrl('https://shariqmohmmad.vercel.app')}
+              style={styles.chipPill}
+              accessibilityRole="link"
+              accessibilityLabel="Mohammad Shariq website"
+            >
+              <Ionicons name="globe-outline" size={13} color={t.accent} />
+              <Text style={styles.chipPillText}>shariqmohmmad.vercel.app</Text>
+              <Ionicons name="open-outline" size={12} color={t.text3} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => openUrl('https://github.com/ShariqYT')}
+              style={styles.chipPill}
+              accessibilityRole="link"
+              accessibilityLabel="GitHub ShariqYT"
+            >
+              <Ionicons name="logo-github" size={13} color={t.accent} />
+              <Text style={styles.chipPillText}>github.com/ShariqYT</Text>
+              <Ionicons name="open-outline" size={12} color={t.text3} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => openUrl('https://www.linkedin.com/in/mohd-shariq-sheikh/')}
+              style={styles.chipPill}
+              accessibilityRole="link"
+              accessibilityLabel="LinkedIn Mohammad Shariq"
+            >
+              <Ionicons name="logo-linkedin" size={13} color={t.accent} />
+              <Text style={styles.chipPillText}>mohd-shariq-sheikh</Text>
+              <Ionicons name="open-outline" size={12} color={t.text3} />
+            </Pressable>
+          </View>
+        </View>
+      </Surface>
+    </View>
+  );
+}
+
 /* ================= Sign-in (signed-out) ================= */
 
 function SignInForm() {
@@ -389,7 +561,9 @@ function SignInForm() {
         </Pressable>
       </Surface>
 
+      <SoundSection />
       <AppearanceSection />
+      <AboutSection />
       <ReportDialog visible={reportVisible} onClose={() => setReportVisible(false)} page="/settings" />
       <View style={{ height: 30 }} />
     </ScrollView>
@@ -538,7 +712,9 @@ function SignedInPanel() {
         </Pressable>
       </Surface>
 
+      <SoundSection />
       <AppearanceSection />
+      <AboutSection />
 
       <Pressable style={styles.signOutButton} onPress={session.signOut} accessibilityRole="button">
         <Ionicons name="log-out-outline" size={17} color={t.danger} />
@@ -999,4 +1175,73 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       justifyContent: 'center',
     },
     footButtonText: { color: t.text2, fontSize: 12, fontFamily: t.fonts.uiSemiBold },
+    chipPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 30,
+      paddingHorizontal: 12,
+      borderRadius: 99,
+      borderWidth: 1,
+      borderColor: t.line,
+      backgroundColor: withAlpha(t.text, 0.04),
+    },
+    chipPillText: {
+      color: t.text2,
+      fontSize: 11.5,
+      fontFamily: t.fonts.uiMedium,
+    },
+    hairlineDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: t.line,
+    },
+    creditBox: {
+      marginTop: 14,
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.line,
+      backgroundColor: withAlpha(t.accent, 0.06),
+      gap: 10,
+    },
+    creditOverline: {
+      color: t.text3,
+      fontSize: 9,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.6,
+    },
+    creditIdentity: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    creditAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    creditAvatarText: {
+      color: '#ffffff',
+      fontSize: 15,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 0.6,
+    },
+    creditName: {
+      color: t.text,
+      fontSize: 14,
+      fontFamily: t.fonts.uiBold,
+    },
+    creditSite: {
+      fontSize: 11.5,
+      fontFamily: t.fonts.uiMedium,
+      marginTop: 2,
+    },
+    creditLinks: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 7,
+      marginTop: 2,
+    },
   });

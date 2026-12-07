@@ -30,6 +30,18 @@ import {
   startHistorySession,
   updateHistorySession,
 } from '../api';
+import {
+  clampGain,
+  EQ_PRESETS,
+  loadEq,
+  matchPreset,
+  saveEq,
+  type EqSnapshot,
+} from '../eq';
+import { VISUALIZER_MODES, type VisualizerMode } from '../components/AudioVisualizer';
+
+const LOCAL_SESSION_KEY = 'il.player_session.v1';
+const VIZ_KEY = 'il.viz.v1';
 
 /** RFC 4122 v4 id — Math.random is fine for opaque session ids. */
 function genUUID(): string {
@@ -84,9 +96,10 @@ interface PlayerContextValue {
   reorderQueue: (from: number, to: number) => void;
   /** Jump straight to a track in the loaded queue. */
   playAt: (index: number) => void;
-  /** Playback speed (1, 1.25, 1.5, 2). Persisted per session only. */
+  /** Playback speed (0.5–2). */
   speed: number;
   cycleSpeed: () => void;
+  setSpeedValue: (speed: number) => void;
   /** 0–1 playback volume applied to the engine. */
   volume: number;
   setVolume: (v: number) => void;
@@ -94,6 +107,16 @@ interface PlayerContextValue {
   sleepTimerSec: number | null;
   cycleSleepTimer: () => void;
   pause: () => void;
+  /** 5-band Equalizer state + actions (desktop parity). */
+  eq: EqSnapshot;
+  setEqBand: (index: number, gain: number) => void;
+  applyEqPreset: (name: string) => void;
+  setEqEnabled: (enabled: boolean) => void;
+  resetEq: () => void;
+  /** Visualizer style (Spectrum, Mirror, Waveform, Halo, Nebula, NCS). */
+  vizMode: VisualizerMode;
+  setVizMode: (mode: VisualizerMode) => void;
+  cycleVizMode: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -116,6 +139,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [speed, setSpeed] = useState(1);
   const [volume, setVolumeState] = useState(1);
   const [sleepTimerSec, setSleepTimerSec] = useState<number | null>(null);
+  const [eq, setEq] = useState<EqSnapshot>({
+    enabled: false,
+    preset: 'Flat',
+    bands: [0, 0, 0, 0, 0],
+  });
+  const [vizMode, setVizModeState] = useState<VisualizerMode>('Spectrum');
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const volumeRef = useRef(volume);
@@ -153,6 +182,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }).catch((e) => {
       console.warn('[IslamicLib] setAudioModeAsync failed', e);
     });
+    loadEq(false)
+      .then(setEq)
+      .catch(() => {});
+    AsyncStorage.getItem(VIZ_KEY)
+      .then((saved) => {
+        if (saved && (VISUALIZER_MODES as readonly string[]).includes(saved)) {
+          setVizModeState(saved as VisualizerMode);
+        }
+      })
+      .catch(() => {});
     return () => {
       playerRef.current?.remove();
       playerRef.current = null;
@@ -385,6 +424,51 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [attachListener],
   );
 
+  // Local device session restore — keeps the bottom mini player populated
+  // where the user left off across app restarts, even offline or signed out.
+  const localRestoredRef = useRef(false);
+  useEffect(() => {
+    if (localRestoredRef.current) return;
+    localRestoredRef.current = true;
+    AsyncStorage.getItem(LOCAL_SESSION_KEY)
+      .then((raw) => {
+        if (!raw || queueRef.current.length > 0) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed?.queue) || parsed.queue.length === 0) return;
+        const tracks: PlayerTrack[] = parsed.queue;
+        const idx = Math.min(Math.max(0, Number(parsed.currentIndex) || 0), tracks.length - 1);
+        setQueue(tracks);
+        setCurrentIndex(idx);
+        if (typeof parsed.volume === 'number') setVolumeState(Math.min(1, Math.max(0, parsed.volume)));
+        if (typeof parsed.speed === 'number') setSpeed(Math.min(2, Math.max(0.5, parsed.speed)));
+        if (typeof parsed.shuffle === 'boolean') setShuffle(parsed.shuffle);
+        if (parsed.repeatMode === 'all' || parsed.repeatMode === 'one' || parsed.repeatMode === 'off') {
+          setRepeatMode(parsed.repeatMode);
+        }
+        const pos = Math.max(0, Number(parsed.positionSec) || 0);
+        if (tracks[idx]) loadPaused(tracks[idx], pos);
+      })
+      .catch(() => {});
+  }, [loadPaused]);
+
+  // Persist local player session (debounced) so quitting never empties the mini player.
+  useEffect(() => {
+    if (queue.length === 0 || currentIndex < 0) return;
+    const timer = setTimeout(() => {
+      const payload = {
+        queue: queue.slice(0, 100),
+        currentIndex,
+        positionSec: Math.floor(positionSecRef.current),
+        volume,
+        speed,
+        shuffle,
+        repeatMode,
+      };
+      AsyncStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(payload)).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [queue, currentIndex, positionSec, volume, speed, shuffle, repeatMode]);
+
   // Cross-session player-state restore (desktop parity): when the signed-in
   // account carries a catalog queue from another device/session, bring it
   // back paused exactly where it left off. Runs at most once per sign-in.
@@ -603,9 +687,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const setSpeedValue = useCallback((nextSpeed: number) => {
+    const clamped = Math.min(2, Math.max(0.5, Number(nextSpeed) || 1));
+    setSpeed(clamped);
+    try {
+      playerRef.current?.setPlaybackRate(clamped, 'high');
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
   const cycleSpeed = useCallback(() => {
     setSpeed((current) => {
-      const steps = [1, 1.25, 1.5, 2];
+      const steps = [0.5, 0.75, 1, 1.25, 1.5, 2];
       const idx = steps.indexOf(current);
       const next = steps[(idx + 1) % steps.length];
       try {
@@ -613,6 +707,65 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       } catch {
         /* best effort */
       }
+      return next;
+    });
+  }, []);
+
+  const setEqBand = useCallback((index: number, gain: number) => {
+    setEq((current) => {
+      const bands = [...current.bands];
+      bands[index] = clampGain(gain);
+      const next: EqSnapshot = {
+        enabled: true,
+        bands,
+        preset: matchPreset(bands),
+      };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const applyEqPreset = useCallback((name: string) => {
+    setEq((current) => {
+      const found = EQ_PRESETS.find((p) => p.name === name);
+      const next: EqSnapshot = {
+        enabled: true,
+        preset: name,
+        bands: found ? [...found.bands] : [...current.bands],
+      };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const setEqEnabled = useCallback((enabled: boolean) => {
+    setEq((current) => {
+      const next: EqSnapshot = { ...current, enabled };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const resetEq = useCallback(() => {
+    const next: EqSnapshot = {
+      enabled: true,
+      preset: 'Flat',
+      bands: [0, 0, 0, 0, 0],
+    };
+    setEq(next);
+    void saveEq(next);
+  }, []);
+
+  const setVizMode = useCallback((mode: VisualizerMode) => {
+    setVizModeState(mode);
+    AsyncStorage.setItem(VIZ_KEY, mode).catch(() => {});
+  }, []);
+
+  const cycleVizMode = useCallback(() => {
+    setVizModeState((current) => {
+      const idx = VISUALIZER_MODES.indexOf(current);
+      const next = VISUALIZER_MODES[(idx + 1) % VISUALIZER_MODES.length]!;
+      AsyncStorage.setItem(VIZ_KEY, next).catch(() => {});
       return next;
     });
   }, []);
@@ -668,17 +821,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playAt,
       speed,
       cycleSpeed,
+      setSpeedValue,
       volume,
       setVolume,
       sleepTimerSec,
       cycleSleepTimer,
       pause,
+      eq,
+      setEqBand,
+      applyEqPreset,
+      setEqEnabled,
+      resetEq,
+      vizMode,
+      setVizMode,
+      cycleVizMode,
     }),
     [
       queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
       repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
       previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
-      speed, cycleSpeed, volume, setVolume, sleepTimerSec, cycleSleepTimer, pause,
+      speed, cycleSpeed, setSpeedValue, volume, setVolume, sleepTimerSec,
+      cycleSleepTimer, pause, eq, setEqBand, applyEqPreset, setEqEnabled,
+      resetEq, vizMode, setVizMode, cycleVizMode,
     ],
   );
 

@@ -57,7 +57,8 @@ const QuranPage = lazy(() => import("./QuranPage").then((m) => ({ default: m.Qur
 const WorshipPage = lazy(() => import("./WorshipPage").then((m) => ({ default: m.WorshipPage })));
 const DownloadsPage = lazy(() => import("./DownloadsPage").then((m) => ({ default: m.DownloadsPage })));
 const AccountPage = lazy(() => import("./AccountPage").then((m) => ({ default: m.AccountPage })));
-import { BookOpen, Globe } from "lucide-react";
+import { BookOpen, Briefcase, ChevronRight, Code2, Globe } from "lucide-react";
+import { openExternal } from "../lib/openExternal";
 import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
@@ -954,6 +955,7 @@ const SETTINGS_SECTIONS = [
   { id: "account", label: "Account & language", icon: CircleUserRound },
   { id: "worship", label: "Prayer alerts", icon: MoonStar },
   { id: "local", label: "Local library", icon: HardDrive },
+  { id: "about", label: "About & credits", icon: BookOpen },
 ] as const;
 type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
@@ -1244,6 +1246,66 @@ function SettingsPage() {
                 </small>
               </div>
               <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
+            </div>
+          </section>
+
+          {/* ---------- ABOUT & CREDITS ---------- */}
+          <section className="settings-group" data-settings-section="about">
+            <div className="settings-group-title">
+              <span className="eyebrow">CREDITS</span>
+              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; credits</h2>
+              <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
+            </div>
+            <div className="about-credit">
+              <span className="overline">Built by</span>
+              <div className="about-credit-row">
+                <div className="about-credit-avatar" aria-hidden="true">MS</div>
+                <div>
+                  <div className="about-credit-name">Mohammad Shariq</div>
+                  <a
+                    className="about-credit-site"
+                    href="https://shariqmohmmad.vercel.app"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openExternal("https://shariqmohmmad.vercel.app");
+                    }}
+                  >
+                    https://shariqmohmmad.vercel.app
+                  </a>
+                </div>
+              </div>
+              <div className="chip-row">
+                <a
+                  className="filter-chip"
+                  href="https://shariqmohmmad.vercel.app"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://shariqmohmmad.vercel.app");
+                  }}
+                >
+                  <Globe size={12} /> Website · shariqmohmmad.vercel.app <ChevronRight size={12} />
+                </a>
+                <a
+                  className="filter-chip"
+                  href="https://github.com/ShariqYT"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://github.com/ShariqYT");
+                  }}
+                >
+                  <Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} />
+                </a>
+                <a
+                  className="filter-chip"
+                  href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/");
+                  }}
+                >
+                  <Briefcase size={12} /> LinkedIn · mohd-shariq-sheikh <ChevronRight size={12} />
+                </a>
+              </div>
             </div>
           </section>
 

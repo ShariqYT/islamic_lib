@@ -19,7 +19,7 @@ import type {
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { themeAccent } from "../lib/themes";
-import { snapshotOf } from "../lib/library";
+import { snapshotOf, snapshotToTrack } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 import {
   seedFavorites,
@@ -225,9 +225,15 @@ type Store = {
  * within that window for practical purposes — and flushed synchronously on
  * pagehide/beforeunload so nothing is lost on quit.
  */
+let flushStorageNow: () => void = () => {};
+export function flushPersistedPlayerState() {
+  flushStorageNow();
+}
+
 const debouncedStorage = (() => {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pending: [string, string] | null = null;
+  let lastCurrentId = "";
   const flush = () => {
     if (timer) {
       clearTimeout(timer);
@@ -242,6 +248,7 @@ const debouncedStorage = (() => {
       /* storage full or unavailable — the in-memory state still works */
     }
   };
+  flushStorageNow = flush;
   if (typeof window !== "undefined") {
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
@@ -259,8 +266,17 @@ const debouncedStorage = (() => {
     },
     setItem: (name: string, value: string) => {
       pending = [name, value];
+      // If currentId changed, flush synchronously so quitting right after
+      // starting a track never loses the new track.
+      const m = /"currentId":"([^"]*)"/.exec(value);
+      const cid = m ? m[1]! : "";
+      if (cid !== lastCurrentId) {
+        lastCurrentId = cid;
+        flush();
+        return;
+      }
       if (timer) return;
-      timer = setTimeout(flush, 1500);
+      timer = setTimeout(flush, 1000);
     },
     removeItem: (name: string) => {
       pending = null;
@@ -371,11 +387,19 @@ export const usePlayer = create<Store>()(
       localReminders: [],
       setPage: (page) => set({ page, query: "", selection: [], selectionAnchor: null }),
       setTracks: (next) => {
-        // Local scans replace local/demo tracks but keep online and
-        // downloaded recordings the listener has pulled into the library.
-        const extras = get().tracks.filter(
+        // Local scans replace local/demo tracks but keep online, downloaded,
+        // and active/queued snapshot-revived recordings so the mini player
+        // never goes blank after a folder scan on startup.
+        const prev = get();
+        const keepIds = new Set([
+          ...(prev.currentId ? [prev.currentId] : []),
+          ...prev.queue,
+        ]);
+        const extras = prev.tracks.filter(
           (track) =>
-            (track.source === "online" || track.source === "download") &&
+            (track.source === "online" ||
+              track.source === "download" ||
+              keepIds.has(track.id)) &&
             !next.some((item) => item.id === track.id),
         );
         const merged = [...next, ...extras];
@@ -446,10 +470,19 @@ export const usePlayer = create<Store>()(
           }
           return;
         }
+        const trackObj = state.tracks.find((item) => item.id === id);
         const resume = state.positions[id] ?? 0;
         set({
           currentId: id,
           playing: true,
+          ...(trackObj
+            ? {
+                trackSnapshots: {
+                  ...state.trackSnapshots,
+                  [id]: snapshotOf(trackObj),
+                },
+              }
+            : {}),
           elapsed: resume,
           elapsedFloat: resume,
           queue: [id, ...state.queue.filter((item) => item !== id)],
@@ -816,12 +849,77 @@ export const usePlayer = create<Store>()(
       name: "nasheedlibrary-ui-v1",
       version: 6,
       storage: createJSONStorage(() => debouncedStorage),
-      merge: (persistedState, currentState) => ({
-        ...currentState,
-        ...(persistedState as Partial<Store>),
-        // A countdown must not silently re-arm on the next launch.
-        sleepTimer: { kind: "off" },
-      }),
+      merge: (persistedState, currentState) => {
+        const merged = {
+          ...currentState,
+          ...(persistedState as Partial<Store>),
+          // A countdown must not silently re-arm on the next launch.
+          sleepTimer: { kind: "off" as const },
+          // Relaunch is always a paused, restored session — never autoplay.
+          playing: false,
+        };
+        // Rebuild the queue/current track from persisted ids. Track metadata
+        // for anything not currently loaded (online catalog streams, added
+        // files whose folder was re-added, snapshots) is revived from the
+        // persisted snapshots, so the mini player shows exactly where the
+        // user left off instead of an empty shell.
+        const persisted = persistedState as Partial<Store> | undefined;
+        const existing = new Map(merged.tracks.map((track) => [track.id, track]));
+        // Revive any downloaded tracks into the track table at startup so they
+        // are available to the mini player before the Downloads page mounts.
+        for (const dl of Object.values(merged.downloads ?? {})) {
+          const dlId = `online:${dl.onlineId}`;
+          if (!existing.has(dlId)) {
+            const dlTrack: Track = {
+              id: dlId,
+              title: dl.title,
+              reciter: dl.reciter,
+              album: dl.album,
+              duration: dl.duration,
+              palette: "emerald",
+              mark: "DL",
+              source: "download",
+              path: dl.path,
+              onlineId: dl.onlineId,
+              slug: dl.slug,
+            };
+            existing.set(dlId, dlTrack);
+            merged.tracks = [...merged.tracks, dlTrack];
+          }
+        }
+        const rawQueue = Array.isArray(persisted?.queue) ? persisted!.queue! : [];
+        const savedCurrent = typeof persisted?.currentId === "string" ? persisted.currentId : "";
+        const candidateIds = Array.from(
+          new Set([...(savedCurrent ? [savedCurrent] : []), ...rawQueue]),
+        );
+        if (candidateIds.length > 0) {
+          const revived: Track[] = [];
+          for (const id of candidateIds) {
+            if (existing.has(id)) continue;
+            const snap = merged.trackSnapshots?.[id];
+            if (snap) {
+              const track = snapshotToTrack(snap);
+              existing.set(id, track);
+              revived.push(track);
+            }
+          }
+          if (revived.length) merged.tracks = [...merged.tracks, ...revived];
+          const queueIds = rawQueue.filter((id) => existing.has(id));
+          if (savedCurrent && existing.has(savedCurrent) && !queueIds.includes(savedCurrent)) {
+            queueIds.unshift(savedCurrent);
+          }
+          if (queueIds.length > 0) merged.queue = queueIds;
+          merged.currentId =
+            savedCurrent && existing.has(savedCurrent)
+              ? savedCurrent
+              : (queueIds[0] ?? currentState.currentId);
+          const posFallback = merged.currentId ? (merged.positions?.[merged.currentId] ?? 0) : 0;
+          const rawElapsed = Number(persisted?.elapsed ?? 0);
+          merged.elapsed = Math.max(0, Math.floor(rawElapsed > 0 ? rawElapsed : posFallback));
+          merged.elapsedFloat = merged.elapsed;
+        }
+        return merged;
+      },
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
         if (version < 6) {
@@ -900,6 +998,9 @@ export const usePlayer = create<Store>()(
       },
       partialize: (state) => ({
         favorites: state.favorites,
+        currentId: state.currentId,
+        queue: state.queue,
+        elapsed: state.elapsed,
         recentIds: state.recentIds,
         playCounts: state.playCounts,
         listeningSeconds: state.listeningSeconds,

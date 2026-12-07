@@ -17,15 +17,17 @@ export const snapshotOf = (track: Track): TrackSnapshot => ({
   mark: track.mark,
   source: track.source,
   path: track.path,
+  onlineId: track.onlineId,
+  slug: track.slug,
   artworkUrl: track.artworkUrl ?? null,
   year: track.year,
 });
 
-/** Snapshots fattened back into renderable tracks, flagged fileMissing. */
+/** Snapshots fattened back into renderable tracks. */
 export const snapshotToTrack = (snap: TrackSnapshot): Track => ({
   lyrics: "",
   ...snap,
-  fileMissing: true,
+  fileMissing: snap.source !== "online" && !snap.path,
 });
 
 /** Resolve id refs against the live library, falling back to snapshots.

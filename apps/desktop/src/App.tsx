@@ -269,7 +269,21 @@ export function App() {
       try {
         const { state: saved } = await getPlayerState();
         if (!cancelled && saved?.queue?.length) {
-          usePlayer.getState().addOnlineTracks(saved.queue.map(apiTrackToTrack));
+          const onlineTracks = saved.queue.map(apiTrackToTrack);
+          usePlayer.getState().addOnlineTracks(onlineTracks);
+          const s = usePlayer.getState();
+          if (!s.currentId && onlineTracks.length > 0) {
+            const idx = Math.min(Math.max(0, saved.currentIndex ?? 0), onlineTracks.length - 1);
+            const target = onlineTracks[idx] ?? onlineTracks[0]!;
+            const pos = Math.max(0, Math.floor(saved.positionSeconds ?? 0));
+            usePlayer.setState({
+              currentId: target.id,
+              queue: onlineTracks.map((t) => t.id),
+              elapsed: pos,
+              elapsedFloat: pos,
+              playing: false,
+            });
+          }
         }
       } catch {
         /* best-effort restore */

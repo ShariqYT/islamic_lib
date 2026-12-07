@@ -23,6 +23,8 @@ import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
+import { AudioVisualizer } from './AudioVisualizer';
+import { EqPanel } from './EqPanel';
 import { RadialGlow } from './ui';
 import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
 
@@ -38,6 +40,7 @@ export function NowPlayingModal() {
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = track ? isFavorite(track.id) : false;
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [eqOpen, setEqOpen] = useState(false);
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
@@ -85,9 +88,14 @@ export function NowPlayingModal() {
     if (!player.expanded) {
       setQueueOpen(false);
       setLyricsOpen(false);
+      setEqOpen(false);
       return;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (eqOpen) {
+        setEqOpen(false);
+        return true;
+      }
       if (queueOpen) {
         setQueueOpen(false);
         return true;
@@ -100,7 +108,7 @@ export function NowPlayingModal() {
       return true;
     });
     return () => sub.remove();
-  }, [player.expanded, player, queueOpen, lyricsOpen]);
+  }, [player.expanded, player, queueOpen, lyricsOpen, eqOpen]);
 
   // Lyrics — catalog tracks carry published lyrics on the website.
   const onlineSlug = track?.onlineSlug;
@@ -205,9 +213,9 @@ export function NowPlayingModal() {
 
       {/* artwork with accent halo */}
       <View style={styles.artWrap}>
-        <RadialGlow color={t.accentGlow} size={330} style={styles.artGlow} />
+        <RadialGlow color={t.accentGlow} size={300} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} size={208} radius={22} />
+          <Artwork seed={track.seed} label={track.title} size={184} radius={22} />
         </View>
       </View>
 
@@ -219,6 +227,20 @@ export function NowPlayingModal() {
       <Text style={styles.artist} numberOfLines={1}>
         {track.artist}
       </Text>
+
+      {/* desktop-parity live visualizer */}
+      <View style={{ marginBottom: 8 }}>
+        <AudioVisualizer
+          playing={player.isPlaying}
+          mode={player.vizMode}
+          seed={track.seed}
+          speed={player.speed}
+          eqBands={player.eq.bands}
+          eqEnabled={player.eq.enabled}
+          height={60}
+          onPressMode={player.cycleVizMode}
+        />
+      </View>
 
       {/* seek bar */}
       <Pressable
@@ -298,17 +320,39 @@ export function NowPlayingModal() {
         </Pressable>
       </View>
 
-      {/* subactions — desktop parity: favorite, speed, sleep timer */}
+      {/* subactions — desktop parity: favorite, EQ, visualizer, speed, sleep, share */}
       <View style={styles.subActions}>
         <Pressable
           onPress={() => track && toggleFavorite(track.id)}
-          hitSlop={12}
+          hitSlop={10}
           style={[styles.toolButton, favorite && styles.toolButtonActive]}
           accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
           accessibilityRole="button"
           accessibilityState={{ selected: favorite }}
         >
           <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={18} color={favorite ? t.accent : t.text2} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => setEqOpen((v) => !v)}
+          hitSlop={8}
+          style={[styles.speedPill, (player.eq.enabled || eqOpen) && styles.toolButtonActive]}
+          accessibilityLabel="Open five-band equalizer"
+          accessibilityRole="button"
+        >
+          <Ionicons name="options-outline" size={15} color={player.eq.enabled || eqOpen ? t.accent : t.text2} />
+          <Text style={[styles.speedText, (player.eq.enabled || eqOpen) && { color: t.accent }]}>EQ</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={player.cycleVizMode}
+          hitSlop={8}
+          style={styles.speedPill}
+          accessibilityLabel={`Visualizer style ${player.vizMode}`}
+          accessibilityRole="button"
+        >
+          <Ionicons name="pulse-outline" size={15} color={t.accent} />
+          <Text style={styles.speedText}>{player.vizMode}</Text>
         </Pressable>
 
         <Pressable
@@ -337,7 +381,7 @@ export function NowPlayingModal() {
 
         <Pressable
           onPress={shareTrack}
-          hitSlop={12}
+          hitSlop={10}
           style={styles.toolButton}
           accessibilityLabel="Share this recording"
           accessibilityRole="button"
@@ -367,7 +411,30 @@ export function NowPlayingModal() {
         <Text style={styles.volumePct}>{Math.round(player.volume * 100)}</Text>
       </View>
 
-      <Text style={styles.gestureHint}>Swipe down to close · swipe sides to skip</Text>
+      {eqOpen && (
+        <View style={styles.queueSheet} accessibilityViewIsModal>
+          <View style={styles.queueSheetHeader}>
+            <Text style={styles.queueSheetTitle}>EQUALIZER · 5 BANDS</Text>
+            <Pressable
+              onPress={() => setEqOpen(false)}
+              hitSlop={10}
+              style={styles.ghostButton}
+              accessibilityLabel="Close equalizer"
+            >
+              <Ionicons name="chevron-down" size={20} color={t.text2} />
+            </Pressable>
+          </View>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+            <EqPanel
+              snapshot={player.eq}
+              onSetBand={player.setEqBand}
+              onApplyPreset={player.applyEqPreset}
+              onSetEnabled={player.setEqEnabled}
+              onReset={player.resetEq}
+            />
+          </ScrollView>
+        </View>
+      )}
         {lyricsOpen && (
           <View style={styles.queueSheet} accessibilityViewIsModal>
             <View style={styles.queueSheetHeader}>

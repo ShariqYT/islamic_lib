@@ -55,6 +55,8 @@ export type TrackSnapshot = {
   mark: string;
   source?: TrackSource;
   path?: string;
+  onlineId?: string;
+  slug?: string;
   artworkUrl?: string | null;
   year?: number;
 };

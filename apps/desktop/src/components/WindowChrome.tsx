@@ -3,6 +3,7 @@ import { Bug, Compass, Expand, Keyboard, Minus, Minimize2, Shrink, Square, X } f
 import { openTour } from "./AppTour";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
+import { flushPersistedPlayerState } from "../stores/player";
 import {
   refreshWindowState,
   reapplyAfterResize,
@@ -36,6 +37,7 @@ export function WindowChrome() {
     const current = getCurrentWindow();
     let disposed = false;
     let unlisten: (() => void) | undefined;
+    let unlistenClose: (() => void) | undefined;
 
     const apply = ({ maximized: m, fullscreen: f }: { maximized: boolean; fullscreen: boolean }) => {
       const prev = stateRef.current;
@@ -58,9 +60,19 @@ export function WindowChrome() {
         if (disposed) stop();
         else unlisten = stop;
       });
+    void current
+      .onCloseRequested(() => {
+        flushPersistedPlayerState();
+      })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlistenClose = stop;
+      })
+      .catch(() => undefined);
     return () => {
       disposed = true;
       unlisten?.();
+      unlistenClose?.();
     };
   }, []);
 
@@ -79,7 +91,10 @@ export function WindowChrome() {
       // Windows silently stops painting it on maximize/restore.
       await reapplyAfterResize();
     }
-    if (action === "close") await current.close();
+    if (action === "close") {
+      flushPersistedPlayerState();
+      await current.close();
+    }
   };
 
   return (

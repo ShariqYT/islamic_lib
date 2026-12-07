@@ -9,7 +9,22 @@ const EQUALIZER_FREQUENCIES = [60, 250, 1000, 4000, 12000];
 const FFT_SIZE = 1024;
 const SMOOTHING = 0.78;
 
-/** Connects only the actual local playback element; no synthetic source is generated. */
+export function isElementCapturedByEq(audio: HTMLAudioElement | null): boolean {
+  return Boolean(audio && connectedAudio === audio);
+}
+
+export async function detachEqContext(): Promise<void> {
+  const old = context;
+  context = null;
+  analyser = null;
+  connectedAudio = null;
+  equalizerFilters = [];
+  if (old && old.state !== "closed") {
+    await old.close().catch(() => undefined);
+  }
+}
+
+/** Connects the playback element through the 5-band EQ + analyser graph. */
 export async function connectAudioAnalysis(
   audio: HTMLAudioElement,
   bands = equalizerValues,
@@ -19,8 +34,8 @@ export async function connectAudioAnalysis(
   if (!AudioContextCtor) return null;
   try {
     if (connectedAudio !== audio) {
-      if (context) await context.close();
-      context = new AudioContextCtor();
+      if (context) await context.close().catch(() => undefined);
+      context = new AudioContextCtor({ latencyHint: "playback" });
       const active = context;
       analyser = active.createAnalyser();
       analyser.fftSize = FFT_SIZE;
@@ -64,10 +79,10 @@ export function setAudioEqualizer(bands: number[]) {
 }
 
 // --- Tap path -----------------------------------------------------------
-// Remote streams (and the browser preview) cannot route the <audio> element
-// through a MediaElementSource without CORS, so the element's output is
-// tapped via captureStream() instead: the element keeps playing directly to
-// the speakers, and the graph only reads the tap for analysis.
+// Taps the <audio> element's output via captureStream() so the element keeps
+// playing directly through Chromium's native hardware AudioRendererSink (full
+// playback buffer, no 128-frame WebAudio pull starvation at non-1x speeds),
+// while the visualizer still receives a live 1024-point FFT analyser.
 let tapContext: AudioContext | null = null;
 let tapAnalyser: AnalyserNode | null = null;
 let tapAudio: HTMLAudioElement | null = null;
@@ -77,7 +92,7 @@ type CaptureCapable = HTMLAudioElement & {
   mozCaptureStream?: () => MediaStream;
 };
 
-/** Analysis-only analyser for media that cannot use connectAudioAnalysis. */
+/** Analysis-only analyser that leaves native element output untouched. */
 export async function connectStreamAnalysis(
   audio: HTMLAudioElement,
 ): Promise<AnalyserNode | null> {
@@ -87,7 +102,7 @@ export async function connectStreamAnalysis(
   try {
     if (tapAudio !== audio || !tapContext || !tapAnalyser) {
       if (tapContext) await tapContext.close().catch(() => undefined);
-      const active = new AudioContext();
+      const active = new AudioContext({ latencyHint: "playback" });
       const created = active.createAnalyser();
       created.fftSize = FFT_SIZE;
       created.smoothingTimeConstant = SMOOTHING;
@@ -107,12 +122,6 @@ export async function connectStreamAnalysis(
 }
 
 // --- Remote probe path --------------------------------------------------
-// Signed catalog URLs are cross-origin and may not carry CORS headers, so
-// the playback element can't be captured (the tap would go silent). The
-// element keeps its no-CORS playback path; a hidden CORS-clean probe
-// element streams the same URL into an EQ-free analyser. When the signed
-// URL is CORS-permissive the visualizer goes live; when it isn't, the probe
-// fails silently and nothing changes for playback.
 let probeContext: AudioContext | null = null;
 let probeAnalyser: AnalyserNode | null = null;
 let probeElement: HTMLAudioElement | null = null;
@@ -141,7 +150,7 @@ export async function connectRemoteProbe(
     element.crossOrigin = "anonymous";
     element.preload = "auto";
     element.src = url;
-    const active = new AudioContextCtor();
+    const active = new AudioContextCtor({ latencyHint: "playback" });
     const created = active.createAnalyser();
     created.fftSize = FFT_SIZE;
     created.smoothingTimeConstant = SMOOTHING;

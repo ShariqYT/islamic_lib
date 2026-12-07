@@ -5,6 +5,8 @@ import {
   connectAudioAnalysis,
   connectStreamAnalysis,
   connectRemoteProbe,
+  detachEqContext,
+  isElementCapturedByEq,
   pauseRemoteProbe,
   setAudioEqualizer,
 } from "../services/audioGraph";
@@ -19,6 +21,7 @@ import {
   startHistorySession,
   updateHistorySession,
 } from "../services/api";
+import { setLiveAudioElement } from "../lib/liveProgress";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 
@@ -27,23 +30,37 @@ function currentTrack(): Track | undefined {
   return state.tracks.find((item) => item.id === state.currentId);
 }
 
+const FLAT_EQ: number[] = [0, 0, 0, 0, 0];
+
+function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
+  const clamped = Math.min(2, Math.max(0.25, Number(rawSpeed) || 1));
+  const pitchPinned = audio as HTMLAudioElement & {
+    preservesPitch?: boolean;
+    webkitPreservesPitch?: boolean;
+    mozPreservesPitch?: boolean;
+  };
+  // At 0.5x–2x on the native hardware AudioRendererSink, pitch preservation
+  // runs on full hardware buffers cleanly; below 0.5x (0.25x), WSOLA would
+  // repeat 20ms grains 4x per window, so continuous resampling is cleaner.
+  const preserve = clamped >= 0.5;
+  pitchPinned.preservesPitch = preserve;
+  pitchPinned.webkitPreservesPitch = preserve;
+  pitchPinned.mozPreservesPitch = preserve;
+  audio.defaultPlaybackRate = clamped;
+  audio.playbackRate = clamped;
+}
+
 /**
  * Playback engine for the Tauri desktop build.
- *
- * - Local files and downloaded recordings play through the token-protected
- *   loopback media server (WebAudio analyser + equalizer attached).
- * - Online catalog recordings resolve a short-lived signed audio URL from
- *   the website (sign-in required, exactly like the website player) and, on
- *   the native build, stream through the loopback media server's remote
- *   proxy: the WebView gets a CORS-clean, range-capable source so the
- *   analyser, equalizer and visualizer work for online audio too.
- * - When a queue of online recordings ends, the website's autoplay continues
- *   with similar recordings. Listening sessions and player state sync to the
- *   signed-in account.
- * The browser preview remains UI-only (the store tick simulates progress).
  */
 export function NativeAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const listenersRef = useRef<{
+    onTime: () => void;
+    onProgress: () => void;
+    onEnded: () => void;
+    onError: () => void;
+  } | null>(null);
   const sessionRef = useRef<{ sessionId: string; onlineId: string } | null>(null);
   const lastSyncPayload = useRef<string>("");
   const currentId = usePlayer((s) => s.currentId);
@@ -53,20 +70,47 @@ export function NativeAudio() {
   const equalizer = usePlayer((s) => s.equalizer);
   const equalizerEnabled = usePlayer((s) => s.equalizerEnabled);
   const effectiveEqualizer = useMemo(
-    () => (equalizerEnabled ? equalizer : [0, 0, 0, 0, 0]),
+    () => (equalizerEnabled ? equalizer : FLAT_EQ),
     [equalizer, equalizerEnabled],
   );
+  const eqHasGain = useMemo(
+    () => equalizerEnabled && equalizer.some((b) => Math.abs(Number(b) || 0) > 0.01),
+    [equalizer, equalizerEnabled],
+  );
+  // Chromium's MediaElementAudioSourceNode pulls 128-frame (2.67 ms) slices
+  // per WebAudio render quantum, which starves WSOLA at non-1x rates. Only
+  // route through MediaElementAudioSourceNode when EQ has non-zero gain at 1x;
+  // at non-1x speeds (or flat EQ), keep the element on its native hardware
+  // AudioRendererSink and tap captureStream() for the visualizer.
+  const useEqNode = eqHasGain && Math.abs(speed - 1) < 0.001;
+
   const queue = usePlayer((s) => s.queue);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeatMode = usePlayer((s) => s.repeatMode);
   const signedInEmail = usePlayer((s) => s.signedInEmail);
-  const setElapsed = (elapsed: number) => usePlayer.setState({ elapsed: Math.floor(elapsed), elapsedFloat: elapsed });
+
+  const setElapsed = (elapsed: number, force = false) => {
+    const whole = Math.max(0, Math.floor(elapsed));
+    const s = usePlayer.getState();
+    if (!force && s.elapsed === whole) return;
+    const id = s.currentId;
+    usePlayer.setState({
+      elapsed: whole,
+      elapsedFloat: elapsed,
+      ...(id && whole > 0 ? { positions: { ...s.positions, [id]: whole } } : {}),
+    });
+  };
+
   const publishBuffered = () => {
     try {
       const ranges = audioRef.current?.buffered;
       if (!ranges || ranges.length === 0) return;
       const end = ranges.end(ranges.length - 1);
-      if (Number.isFinite(end)) usePlayer.setState({ buffered: Math.floor(end) });
+      if (!Number.isFinite(end)) return;
+      const nextBuf = Math.floor(end);
+      if (Math.abs(nextBuf - usePlayer.getState().buffered) >= 1) {
+        usePlayer.setState({ buffered: nextBuf });
+      }
     } catch {
       /* buffered ranges unavailable (remote media) — ignore */
     }
@@ -77,41 +121,36 @@ export function NativeAudio() {
     const audio = new Audio();
     audio.preload = "auto";
     audio.crossOrigin = "anonymous";
-    // Keep recitation/voice natural at non-1x rates. WebView2 defaults to
-    // preserving pitch, but pin it explicitly (old WebKit only honours the
-    // prefixed flag) before any src is attached, so the SOLA time-stretcher
-    // is engaged from the first frame of every track — no 1x blip, no grainy
-    // slow motion. defaultPlaybackRate keeps the rate sticky across loads;
-    // playbackRate applies it live.
-    const pitchPinned = audio as HTMLAudioElement & {
-      preservesPitch?: boolean;
-      webkitPreservesPitch?: boolean;
-      mozPreservesPitch?: boolean;
-    };
-    pitchPinned.preservesPitch = true;
-    pitchPinned.webkitPreservesPitch = true;
-    pitchPinned.mozPreservesPitch = true;
-    audio.defaultPlaybackRate = 1;
+    audio.volume = Math.max(0, Math.min(1, usePlayer.getState().volume / 100));
+    applyPlaybackRate(audio, usePlayer.getState().speed);
     audioRef.current = audio;
+    setLiveAudioElement(audio);
+
     const onTime = () => {
-      setElapsed(audio.currentTime || 0);
+      const active = audioRef.current;
+      if (!active) return;
+      setElapsed(active.currentTime || 0);
       publishBuffered();
     };
     const onProgress = () => publishBuffered();
     const onEnded = () => {
+      const active = audioRef.current;
       const state = usePlayer.getState();
       const track = currentTrack();
       const session = sessionRef.current;
       if (session && track?.onlineId === session.onlineId) {
-        void updateHistorySession(session.sessionId, Math.min(Math.floor(audio.duration || state.elapsed), 7200), true).catch(() => undefined);
+        void updateHistorySession(
+          session.sessionId,
+          Math.min(Math.floor(active?.duration || state.elapsed), 7200),
+          true,
+        ).catch(() => undefined);
       }
-      if (state.repeatMode === "one") {
-        audio.currentTime = 0;
-        void audio.play();
+      if (state.repeatMode === "one" && active) {
+        active.currentTime = 0;
+        setElapsed(0, true);
+        void active.play();
         return;
       }
-      // Autoplay: continue with similar online recordings when an online
-      // queue runs out (mirrors the website player's behaviour).
       const queued = state.queue.filter((id) => state.tracks.some((t) => t.id === id));
       const index = queued.indexOf(state.currentId);
       const atEnd = index >= queued.length - 1;
@@ -140,8 +179,9 @@ export function NativeAudio() {
       state.next();
     };
     const onError = () => {
-      if (!audio.src) return;
-      const code = audio.error?.code;
+      const active = audioRef.current;
+      if (!active || !active.src) return;
+      const code = active.error?.code;
       const reason =
         code === MediaError.MEDIA_ERR_DECODE
           ? "The player could not decode this file. It may use an unsupported codec."
@@ -151,28 +191,42 @@ export function NativeAudio() {
       setPlaying(false);
       notify(`${reason}${code ? ` (media error ${code})` : ""}`);
     };
+
+    listenersRef.current = { onTime, onProgress, onEnded, onError };
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("progress", onProgress);
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("error", onError);
+
     const onSeek = (event: Event) => {
+      const active = audioRef.current;
       const value = (event as CustomEvent<number>).detail;
-      if (Number.isFinite(value) && audio.duration) {
-        audio.currentTime = Math.min(Math.max(value, 0), audio.duration);
-        setElapsed(audio.currentTime);
+      if (!active || !Number.isFinite(value)) return;
+      const dur = active.duration;
+      const target = Number.isFinite(dur) && dur > 0 ? Math.min(Math.max(value, 0), dur) : Math.max(value, 0);
+      try {
+        active.currentTime = target;
+      } catch {
+        /* seek before metadata is applied by loadedmetadata */
       }
+      setElapsed(target, true);
     };
     window.addEventListener("nasheed-seek", onSeek);
+
     return () => {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      audio.removeEventListener("timeupdate", onTime);
-      audio.removeEventListener("progress", onProgress);
-      audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener("error", onError);
+      const active = audioRef.current;
+      if (active) {
+        active.pause();
+        active.removeAttribute("src");
+        active.load();
+        active.removeEventListener("timeupdate", onTime);
+        active.removeEventListener("progress", onProgress);
+        active.removeEventListener("ended", onEnded);
+        active.removeEventListener("error", onError);
+      }
       window.removeEventListener("nasheed-seek", onSeek);
       audioRef.current = null;
+      setLiveAudioElement(null);
       void closeAudioAnalysis();
     };
   }, []);
@@ -181,23 +235,72 @@ export function NativeAudio() {
     const audio = audioRef.current;
     if (audio) audio.volume = Math.max(0, Math.min(1, volume / 100));
   }, [volume]);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    // Pin pitch preservation on every rate change too (the media pipeline
-    // can re-settle its internal mode when the rate flips).
-    const pitchPinned = audio as HTMLAudioElement & {
-      preservesPitch?: boolean;
-      webkitPreservesPitch?: boolean;
-      mozPreservesPitch?: boolean;
-    };
-    pitchPinned.preservesPitch = true;
-    pitchPinned.webkitPreservesPitch = true;
-    pitchPinned.mozPreservesPitch = true;
-    const clamped = Math.min(2, Math.max(0.25, speed));
-    audio.defaultPlaybackRate = clamped;
-    audio.playbackRate = clamped;
+    // If this element was previously bound to createMediaElementSource (when
+    // EQ was active at 1x) and the user is now switching to a non-1x speed,
+    // swap to a fresh untainted element so playback returns to Chromium's
+    // native hardware AudioRendererSink instead of the 128-frame WebAudio pull.
+    if (Math.abs(speed - 1) >= 0.001 && isElementCapturedByEq(audio) && audio.src) {
+      const wasPlaying = !audio.paused && usePlayer.getState().playing;
+      const src = audio.src;
+      const trackId = audio.dataset.trackId ?? "";
+      const pos = audio.currentTime || usePlayer.getState().elapsed || 0;
+      const crossOrigin = audio.crossOrigin;
+      const listeners = listenersRef.current;
+      if (listeners) {
+        audio.removeEventListener("timeupdate", listeners.onTime);
+        audio.removeEventListener("progress", listeners.onProgress);
+        audio.removeEventListener("ended", listeners.onEnded);
+        audio.removeEventListener("error", listeners.onError);
+      }
+      audio.pause();
+      audio.removeAttribute("src");
+      void detachEqContext();
+
+      const fresh = new Audio();
+      fresh.preload = "auto";
+      if (crossOrigin) fresh.crossOrigin = crossOrigin;
+      fresh.volume = Math.max(0, Math.min(1, usePlayer.getState().volume / 100));
+      applyPlaybackRate(fresh, speed);
+      fresh.src = src;
+      fresh.dataset.trackId = trackId;
+      if (listeners) {
+        fresh.addEventListener("timeupdate", listeners.onTime);
+        fresh.addEventListener("progress", listeners.onProgress);
+        fresh.addEventListener("ended", listeners.onEnded);
+        fresh.addEventListener("error", listeners.onError);
+      }
+      audioRef.current = fresh;
+      setLiveAudioElement(fresh);
+      fresh.addEventListener(
+        "loadedmetadata",
+        () => {
+          applyPlaybackRate(fresh, usePlayer.getState().speed);
+          if (pos > 0) {
+            try {
+              fresh.currentTime = pos;
+            } catch {
+              /* ignore */
+            }
+          }
+          if (wasPlaying) {
+            void connectStreamAnalysis(fresh).then((activeAnalyser) => {
+              if (activeAnalyser) window.dispatchEvent(new Event("nasheed-analyser-ready"));
+              void fresh.play().catch(() => undefined);
+            });
+          }
+        },
+        { once: true },
+      );
+      fresh.load();
+      return;
+    }
+    applyPlaybackRate(audio, speed);
   }, [speed]);
+
   useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
 
   // Listening-history session for signed-in online playback.
@@ -263,6 +366,7 @@ export function NativeAudio() {
       return;
     }
     if (audio.dataset.trackId === currentId && audio.src) {
+      applyPlaybackRate(audio, usePlayer.getState().speed);
       const start = () =>
         audio.play().catch((error) => {
           setPlaying(false);
@@ -273,22 +377,19 @@ export function NativeAudio() {
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
       const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
-      if (isNativeDesktop && (!remote || proxiedRemote)) {
+      if (isNativeDesktop && (!remote || proxiedRemote) && (useEqNode || isElementCapturedByEq(audio))) {
         void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
       } else if (track?.source === "online" && !/127\.0\.0\.1|localhost/.test(audio.src)) {
-        // Signed remote stream played straight from storage (loopback proxy
-        // unavailable): reuse the CORS probe (falls back to the tap).
         void connectRemoteProbe(audio.src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
       } else {
-        // Browser preview / generic remote media: tap the element's output.
         void connectStreamAnalysis(audio).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
@@ -296,7 +397,7 @@ export function NativeAudio() {
         });
       }
     }
-  }, [playing, currentId, effectiveEqualizer]);
+  }, [playing, currentId, useEqNode, effectiveEqualizer]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -315,50 +416,76 @@ export function NativeAudio() {
     const resolve = async (): Promise<{ src: string; remote: boolean; viaLoopbackProxy: boolean }> => {
       if (track.path) return { src: await nativeMediaUrl(track), remote: false, viaLoopbackProxy: false };
       const media = await getMediaUrl(track.slug!);
-      // Native desktop: stream the signed URL through the loopback media
-      // server so the WebView gets a CORS-clean, range-capable source and
-      // the analyser/EQ work for online audio too.
       const proxied = isNativeDesktop ? await loopbackRemoteMediaUrl(media.audioUrl) : null;
       if (proxied) return { src: proxied, remote: true, viaLoopbackProxy: true };
       return { src: media.audioUrl, remote: true, viaLoopbackProxy: false };
     };
     resolve()
       .then(({ src, remote, viaLoopbackProxy }) => {
+        const active = audioRef.current;
         if (
           cancelled ||
-          audioRef.current !== audio ||
+          !active ||
           usePlayer.getState().currentId !== currentId
         )
           return;
         if (remote && !viaLoopbackProxy) {
-          // Remote media played straight from signed storage must not carry
-          // crossOrigin=anonymous: the URL may not send CORS headers, and the
-          // element itself can play cross-origin media without them. The
-          // WebAudio analyser (which would need CORS) stays detached. The
-          // loopback proxy above is CORS-clean, so it keeps the attribute.
-          audio.removeAttribute("crossorigin");
+          active.removeAttribute("crossorigin");
         } else {
-          audio.crossOrigin = "anonymous";
+          active.crossOrigin = "anonymous";
         }
-        audio.src = src;
-        audio.dataset.trackId = currentId;
+        active.src = src;
+        active.dataset.trackId = currentId;
+        applyPlaybackRate(active, usePlayer.getState().speed);
         usePlayer.setState({ buffered: 0 });
-        audio.load();
+        active.load();
+        applyPlaybackRate(active, usePlayer.getState().speed);
+
+        // Resume where the user left off — the store carries the position
+        // (persisted across quits, or from the positions map on replay).
+        const sNow = usePlayer.getState();
+        const resumeTo = Math.floor(sNow.elapsed > 0 ? sNow.elapsed : (sNow.positions[currentId] ?? 0));
+        const onMeta = () => {
+          applyPlaybackRate(active, usePlayer.getState().speed);
+          if (resumeTo > 1) {
+            const duration = active.duration;
+            const target = Number.isFinite(duration) && duration > 0 ? Math.min(resumeTo, Math.max(0, duration - 1)) : resumeTo;
+            try {
+              active.currentTime = target;
+              usePlayer.setState({ elapsed: target, elapsedFloat: target });
+            } catch {
+              /* seek before metadata is best-effort */
+            }
+          }
+          active.removeEventListener("loadedmetadata", onMeta);
+        };
+        active.addEventListener("loadedmetadata", onMeta);
+
         if (usePlayer.getState().playing) {
-          const start = () =>
-            audio.play().catch((error) => {
+          const start = () => {
+            applyPlaybackRate(active, usePlayer.getState().speed);
+            active.play().catch((error) => {
               setPlaying(false);
               notify(
                 `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,
               );
             });
-          if (!remote || viaLoopbackProxy) {
+          };
+          const s = usePlayer.getState();
+          const wantEq = s.equalizerEnabled && s.equalizer.some((b) => Math.abs(Number(b) || 0) > 0.01) && Math.abs((s.speed || 1) - 1) < 0.001;
+          if ((!remote || viaLoopbackProxy) && (wantEq || isElementCapturedByEq(active))) {
             void connectAudioAnalysis(
-              audio,
-              usePlayer.getState().equalizerEnabled ? usePlayer.getState().equalizer : [0, 0, 0, 0, 0],
+              active,
+              s.equalizerEnabled ? s.equalizer : FLAT_EQ,
             ).then(start);
+          } else if (remote && !viaLoopbackProxy) {
+            void connectRemoteProbe(src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(active)).then((activeAnalyser) => {
+              if (activeAnalyser)
+                window.dispatchEvent(new Event("nasheed-analyser-ready"));
+              start();
+            });
           } else {
-            void connectRemoteProbe(src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
+            void connectStreamAnalysis(active).then((activeAnalyser) => {
               if (activeAnalyser)
                 window.dispatchEvent(new Event("nasheed-analyser-ready"));
               start();
