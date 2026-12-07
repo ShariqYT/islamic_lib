@@ -83,6 +83,7 @@ export function WindowChrome() {
   };
 
   return (
+    <>
     <header
       className="window-chrome"
       data-tauri-drag-region
@@ -90,7 +91,7 @@ export function WindowChrome() {
         if (!isNativeDesktop || event.button !== 0) return;
         if (
           event.target instanceof Element &&
-          event.target.closest("button, a, input, select, [role='menu']")
+          event.target.closest("button, a, input, select, [role='menu'], [role='dialog']")
         )
           return;
         void getCurrentWindow().startDragging();
@@ -210,8 +211,11 @@ export function WindowChrome() {
           </button>
         </HintTooltip>
       </div>
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
     </header>
+    {/* Dialogs are siblings of the drag region, never children — the window
+        must not start dragging from inside them, even before their portals mount. */}
+    <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
+    </>
   );
 }

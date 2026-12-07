@@ -16,7 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PagerView from 'react-native-pager-view';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
-import { mix } from './src/theme/tokens';
+import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
 import { PlayerProvider } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
@@ -27,9 +27,9 @@ import { PlayerScreen } from './src/screens/PlayerScreen';
 import { OnlineScreen } from './src/screens/OnlineScreen';
 import { QuranScreen } from './src/screens/QuranScreen';
 import { WorshipScreen } from './src/screens/WorshipScreen';
-import { AccountScreen } from './src/screens/AccountScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
 
-const ROUTES = ['Player', 'Online', "Qur'an", 'Worship', 'Account'] as const;
+const ROUTES = ['Player', 'Online', "Qur'an", 'Worship', 'Settings'] as const;
 type RouteName = (typeof ROUTES)[number];
 
 const TAB_ICONS: Record<RouteName, keyof typeof Ionicons.glyphMap> = {
@@ -37,7 +37,7 @@ const TAB_ICONS: Record<RouteName, keyof typeof Ionicons.glyphMap> = {
   Online: 'compass',
   "Qur'an": 'book',
   Worship: 'heart',
-  Account: 'person',
+  Settings: 'settings',
 };
 
 const routeIndex = (name: string): number => {
@@ -127,17 +127,18 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={name}
-              style={styles.tabItem}
+              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.62 }]}
             >
               <View
                 style={[
                   styles.tabIconTile,
                   focused && {
                     overflow: 'hidden',
+                    borderColor: withAlpha(t.accent, 0.65),
                     shadowColor: t.accent,
-                    shadowOpacity: 0.45,
-                    shadowRadius: 10,
-                    elevation: 4,
+                    shadowOpacity: 0.55,
+                    shadowRadius: 12,
+                    elevation: 6,
                   },
                 ]}
               >
@@ -153,14 +154,14 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
                 )}
                 <Ionicons
                   name={TAB_ICONS[name]}
-                  size={15}
-                  color={focused ? '#0d0d10' : t.text3}
+                  size={17}
+                  color={focused ? '#0d0d10' : t.text2}
                 />
               </View>
               <Text
                 style={[
                   styles.tabLabel,
-                  { color: focused ? t.accent : t.text3, fontFamily: t.fonts.uiBold },
+                  { color: focused ? t.accent : t.text3 },
                 ]}
                 numberOfLines={1}
               >
@@ -191,10 +192,10 @@ function AppShell() {
   const tabs = useMemo(
     () => [
       <PlayerScreen key="Player" />,
-      <OnlineScreen key="Online" onRequestSignIn={() => goTo('Account')} />,
+      <OnlineScreen key="Online" onRequestSignIn={() => goTo('Settings')} />,
       <QuranScreen key="Qur'an" />,
       <WorshipScreen key="Worship" />,
-      <AccountScreen key="Account" />,
+      <SettingsScreen key="Settings" />,
     ],
     [goTo],
   );
@@ -308,14 +309,17 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   tabIconTile: {
-    width: 29,
-    height: 29,
-    borderRadius: 9,
+    width: 36,
+    height: 30,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent',
   },
   tabLabel: {
-    fontSize: 8,
-    letterSpacing: 1.1,
+    fontSize: 7.5,
+    letterSpacing: 1.3,
+    fontFamily: 'Inter-Bold',
   },
 });

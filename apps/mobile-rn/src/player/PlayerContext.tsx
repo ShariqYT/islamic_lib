@@ -61,6 +61,16 @@ interface PlayerContextValue {
   reorderQueue: (from: number, to: number) => void;
   /** Jump straight to a track in the loaded queue. */
   playAt: (index: number) => void;
+  /** Playback speed (1, 1.25, 1.5, 2). Persisted per session only. */
+  speed: number;
+  cycleSpeed: () => void;
+  /** 0–1 playback volume applied to the engine. */
+  volume: number;
+  setVolume: (v: number) => void;
+  /** Seconds left on the sleep timer, or null when off. */
+  sleepTimerSec: number | null;
+  cycleSleepTimer: () => void;
+  pause: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -80,9 +90,22 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [shuffle, setShuffle] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [volume, setVolumeState] = useState(1);
+  const [sleepTimerSec, setSleepTimerSec] = useState<number | null>(null);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
 
   const playerRef = useRef<AudioPlayer | null>(null);
   const shuffleOrder = useRef<number[]>([]);
+  const currentIndexRef = useRef(currentIndex);
+  currentIndexRef.current = currentIndex;
+  const repeatModeRef = useRef(repeatMode);
+  repeatModeRef.current = repeatMode;
+  const positionSecRef = useRef(positionSec);
+  positionSecRef.current = positionSec;
   const queueRef = useRef<PlayerTrack[]>([]);
   queueRef.current = queue;
   const shuffleRef = useRef(shuffle);
@@ -151,6 +174,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         setPositionSec(0);
         setDurationSec(track.durationMs / 1000);
+        try {
+          playerRef.current.setPlaybackRate(speedRef.current);
+          playerRef.current.volume = volumeRef.current;
+        } catch {
+          /* rate/volume are best-effort on every platform */
+        }
         playerRef.current.play();
         try {
           playerRef.current?.setActiveForLockScreen?.(true, {
@@ -207,31 +236,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const handleFinish = useCallback(() => {
-    setRepeatMode((mode) => {
-      if (mode === 'one') {
-        const tr = currentTrackRef.current;
-        if (tr) loadAndPlay(tr);
-        return mode;
-      }
-      setCurrentIndex((idx) => {
-        const len = queueRef.current.length;
-        if (len === 0) return -1;
-        if (mode === 'all') {
-          const nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
-          const tr = queueRef.current[nextIdx];
-          if (tr) loadAndPlay(tr);
-          return nextIdx;
-        }
-        const nextIdx = idx + 1;
-        if (nextIdx < len) {
-          const tr = queueRef.current[nextIdx];
-          if (tr) loadAndPlay(tr);
-          return nextIdx;
-        }
-        return idx; // end of queue — stay paused on the last track
-      });
-      return mode;
-    });
+    const mode = repeatModeRef.current;
+    if (mode === 'one') {
+      const tr = currentTrackRef.current;
+      if (tr) loadAndPlay(tr);
+      return;
+    }
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (len === 0) {
+      setCurrentIndex(-1);
+      return;
+    }
+    let nextIdx: number;
+    if (mode === 'all') {
+      nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
+    } else {
+      nextIdx = idx + 1;
+      if (nextIdx >= len) return; // end of queue — stay on the last track
+    }
+    const tr = queueRef.current[nextIdx];
+    setCurrentIndex(nextIdx);
+    if (tr) loadAndPlay(tr);
   }, [loadAndPlay, pickNextIndex]);
 
   const toggle = useCallback(() => {
@@ -255,33 +281,30 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const next = useCallback(() => {
-    setCurrentIndex((idx) => {
-      const len = queueRef.current.length;
-      if (idx < 0 || len === 0) return idx;
-      const nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
-      const tr = queueRef.current[nextIdx];
-      if (tr) loadAndPlay(tr);
-      return nextIdx;
-    });
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (idx < 0 || len === 0) return;
+    const nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
+    const tr = queueRef.current[nextIdx];
+    setCurrentIndex(nextIdx);
+    if (tr) loadAndPlay(tr);
   }, [loadAndPlay, pickNextIndex]);
 
   const previous = useCallback(() => {
-    setCurrentIndex((idx) => {
-      const len = queueRef.current.length;
-      if (idx < 0 || len === 0) return idx;
-      const pos = positionSec;
-      // Standard behavior: restart track if >3s in, else go to previous.
-      if (pos > 3) {
-        const tr = queueRef.current[idx];
-        if (tr) loadAndPlay(tr);
-        return idx;
-      }
-      const prevIdx = pickNextIndex(idx, -1, len, shuffleRef.current);
-      const tr = queueRef.current[prevIdx];
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (idx < 0 || len === 0) return;
+    // Standard behavior: restart track if >3s in, else go to previous.
+    if (positionSecRef.current > 3) {
+      const tr = queueRef.current[idx];
       if (tr) loadAndPlay(tr);
-      return prevIdx;
-    });
-  }, [loadAndPlay, pickNextIndex, positionSec]);
+      return;
+    }
+    const prevIdx = pickNextIndex(idx, -1, len, shuffleRef.current);
+    const tr = queueRef.current[prevIdx];
+    setCurrentIndex(prevIdx);
+    if (tr) loadAndPlay(tr);
+  }, [loadAndPlay, pickNextIndex]);
 
   const reorderQueue = useCallback((from: number, to: number) => {
     if (from === to) return;
@@ -315,6 +338,65 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [loadAndPlay],
   );
 
+  // Sleep timer — pauses playback when the countdown runs out.
+  useEffect(() => {
+    if (sleepTimerSec == null) return;
+    if (sleepTimerSec <= 0) {
+      try {
+        playerRef.current?.pause();
+      } catch {
+        /* best effort */
+      }
+      setSleepTimerSec(null);
+      return;
+    }
+    const timer = setInterval(() => setSleepTimerSec((s) => (s == null ? null : s - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [sleepTimerSec]);
+
+  const cycleSleepTimer = useCallback(() => {
+    setSleepTimerSec((current) => {
+      if (current == null) return 15 * 60;
+      const steps = [15 * 60, 30 * 60, 45 * 60, 60 * 60];
+      const idx = steps.indexOf(current);
+      if (idx === -1) return steps[0];
+      if (idx === steps.length - 1) return null;
+      return steps[idx + 1];
+    });
+  }, []);
+
+  const cycleSpeed = useCallback(() => {
+    setSpeed((current) => {
+      const steps = [1, 1.25, 1.5, 2];
+      const idx = steps.indexOf(current);
+      const next = steps[(idx + 1) % steps.length];
+      try {
+        playerRef.current?.setPlaybackRate(next);
+      } catch {
+        /* best effort */
+      }
+      return next;
+    });
+  }, []);
+
+  const setVolume = useCallback((v: number) => {
+    const clamped = Math.max(0, Math.min(1, v));
+    setVolumeState(clamped);
+    try {
+      if (playerRef.current) playerRef.current.volume = clamped;
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const pause = useCallback(() => {
+    try {
+      playerRef.current?.pause();
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
   const toggleShuffle = useCallback(() => {
     shuffleOrder.current = [];
     setShuffle((v) => !v);
@@ -346,11 +428,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       cycleRepeat,
       reorderQueue,
       playAt,
+      speed,
+      cycleSpeed,
+      volume,
+      setVolume,
+      sleepTimerSec,
+      cycleSleepTimer,
+      pause,
     }),
     [
       queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
       repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
       previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
+      speed, cycleSpeed, volume, setVolume, sleepTimerSec, cycleSleepTimer, pause,
     ],
   );
 

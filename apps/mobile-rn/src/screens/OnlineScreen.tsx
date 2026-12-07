@@ -88,7 +88,7 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
 
   useEffect(() => {
     if (session.status !== 'loading') loadTrending();
-    // refetch when the user signs in from the Account tab (screen stays mounted)
+    // refetch when the user signs in from the Settings tab (screen stays mounted)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.status, loadTrending]);
 
@@ -134,7 +134,7 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
       } catch (e: any) {
         setError(
           e?.status === 401 || e?.status === 403
-            ? 'Sign in from the Account tab to stream.'
+            ? 'Sign in from the Settings tab to stream.'
             : e?.message ?? 'This recording could not be played.',
         );
       } finally {

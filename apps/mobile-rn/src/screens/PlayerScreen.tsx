@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseFileName } from '../theme';
+import { useFavorites } from '../favorites';
 import { importAudioFiles, importAudioFolder, clearImported, loadImportedTracks } from '../imports';
 import { useTheme } from '../theme/ThemeContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
@@ -26,8 +27,6 @@ import { InsightsModal } from '../components/InsightsModal';
 import { Chip, GhostButton, IconBtn, PrimaryButton, SearchField, SectionHeader } from '../components/ui';
 import { Surface } from '../components/Surface';
 
-const FAVORITES_KEY = 'fl.favorites';
-
 export function PlayerScreen() {
   const t = useTheme();
   const player = usePlayer();
@@ -35,7 +34,7 @@ export function PlayerScreen() {
   const [artistOf, setArtistOf] = useState<Record<string, string>>({});
   const [sortMode, setSortMode] = useState<'title' | 'artist' | 'length'>('title');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const { favoriteIds, toggleFavorite } = useFavorites();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
@@ -47,13 +46,6 @@ export function PlayerScreen() {
   const styles = useMemo(() => createStyles(t), [t]);
 
   useEffect(() => {
-    AsyncStorage.getItem(FAVORITES_KEY).then((raw) => {
-      try {
-        setFavoriteIds(new Set(JSON.parse(raw ?? '[]')));
-      } catch {
-        setFavoriteIds(new Set());
-      }
-    });
     AsyncStorage.getItem('fl.sort').then((v) => {
       if (v === 'artist' || v === 'length' || v === 'title') setSortMode(v);
     });
@@ -176,16 +168,6 @@ export function PlayerScreen() {
         },
       ],
     );
-  }, []);
-
-  const toggleFavorite = useCallback((id: string) => {
-    setFavoriteIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify([...next])).catch(() => {});
-      return next;
-    });
   }, []);
 
   const allTracks = useMemo(() => [...tracks, ...importedTracks], [tracks, importedTracks]);

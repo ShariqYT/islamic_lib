@@ -14,12 +14,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
+import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { RadialGlow } from './ui';
 import { formatTime } from '../api';
@@ -30,10 +31,19 @@ export function NowPlayingModal() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(1);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [volumeWidth, setVolumeWidth] = useState(1);
   const insets = useSafeAreaInsets();
   const track = player.currentTrack;
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const favorite = track ? isFavorite(track.id) : false;
 
   // Swipe gestures: down = dismiss, left = next, right = previous.
+  // Gesture callbacks run on the UI thread (Reanimated worklets), so every
+  // JS/store call is marshalled back with runOnJS — calling player.next()
+  // directly from the UI thread crashes the app.
+  const dismiss = useCallback(() => player.setExpanded(false), [player]);
+  const goNext = useCallback(() => player.next(), [player]);
+  const goPrev = useCallback(() => player.previous(), [player]);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
   const pan = useMemo(
@@ -48,16 +58,16 @@ export function NowPlayingModal() {
         .onEnd((e) => {
           const vertical = Math.abs(e.translationY) >= Math.abs(e.translationX);
           if (vertical && e.translationY > 110) {
-            player.setExpanded(false);
+            runOnJS(dismiss)();
           } else if (!vertical && e.translationX < -80) {
-            player.next();
+            runOnJS(goNext)();
           } else if (!vertical && e.translationX > 80) {
-            player.previous();
+            runOnJS(goPrev)();
           }
           tx.value = withSpring(0, { damping: 22, stiffness: 260 });
           ty.value = withSpring(0, { damping: 22, stiffness: 260 });
         }),
-    [player, tx, ty],
+    [dismiss, goNext, goPrev, tx, ty],
   );
   const panStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: tx.value }, { translateY: ty.value }],
@@ -160,7 +170,7 @@ export function NowPlayingModal() {
       <View style={styles.artWrap}>
         <RadialGlow color={t.accentGlow} size={330} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} size={248} radius={22} />
+          <Artwork seed={track.seed} label={track.title} size={208} radius={22} />
         </View>
       </View>
 
@@ -250,6 +260,67 @@ export function NowPlayingModal() {
           {player.repeatMode === 'one' && <Text style={styles.repeatBadge}>1</Text>}
         </Pressable>
       </View>
+
+      {/* subactions — desktop parity: favorite, speed, sleep timer */}
+      <View style={styles.subActions}>
+        <Pressable
+          onPress={() => track && toggleFavorite(track.id)}
+          hitSlop={12}
+          style={[styles.toolButton, favorite && styles.toolButtonActive]}
+          accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
+          accessibilityRole="button"
+          accessibilityState={{ selected: favorite }}
+        >
+          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={18} color={favorite ? t.accent : t.text2} />
+        </Pressable>
+
+        <Pressable
+          onPress={player.cycleSpeed}
+          hitSlop={8}
+          style={[styles.speedPill, player.speed !== 1 && styles.toolButtonActive]}
+          accessibilityLabel={`Playback speed ${player.speed}x`}
+          accessibilityRole="button"
+        >
+          <Ionicons name="speedometer-outline" size={15} color={player.speed !== 1 ? t.accent : t.text2} />
+          <Text style={[styles.speedText, player.speed !== 1 && { color: t.accent }]}>{player.speed}×</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={player.cycleSleepTimer}
+          hitSlop={8}
+          style={[styles.speedPill, player.sleepTimerSec != null && styles.toolButtonActive]}
+          accessibilityLabel={player.sleepTimerSec != null ? `Sleep timer ${Math.ceil(player.sleepTimerSec / 60)} minutes` : 'Sleep timer off'}
+          accessibilityRole="button"
+        >
+          <Ionicons name={player.sleepTimerSec != null ? 'moon' : 'moon-outline'} size={15} color={player.sleepTimerSec != null ? t.accent : t.text2} />
+          <Text style={[styles.speedText, player.sleepTimerSec != null && { color: t.accent }]}>
+            {player.sleepTimerSec != null ? `${Math.ceil(player.sleepTimerSec / 60)}m` : 'Sleep'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* volume — desktop range slider idiom */}
+      <View style={styles.volumeRow}>
+        <Ionicons name={player.volume === 0 ? 'volume-mute' : 'volume-medium'} size={17} color={t.text3} />
+        <Pressable
+          style={styles.volumeTouch}
+          onLayout={(e) => setVolumeWidth(Math.max(1, e.nativeEvent.layout.width))}
+          onPress={(e) => {
+            const x = e.nativeEvent.locationX;
+            player.setVolume(Math.min(1, Math.max(0, x / volumeWidth)));
+          }}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Volume"
+        >
+          <View style={styles.volumeTrack}>
+            <View style={[styles.volumeFill, { width: `${player.volume * 100}%`, backgroundColor: t.accent }]} />
+          </View>
+          <View style={[styles.volumeThumb, { left: `${player.volume * 100}%` }]} />
+        </Pressable>
+        <Text style={styles.volumePct}>{Math.round(player.volume * 100)}</Text>
+      </View>
+
+      <Text style={styles.gestureHint}>Swipe down to close · swipe sides to skip</Text>
         {queueOpen && (
           <View style={styles.queueSheet}>
             <View style={styles.queueSheetHeader}>
@@ -316,9 +387,10 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     artWrap: {
       alignItems: 'center',
-      marginTop: 20,
-      marginBottom: 20,
-      height: 270,
+      marginTop: 8,
+      marginBottom: 8,
+      flex: 1,
+      minHeight: 180,
       justifyContent: 'center',
     },
     artGlow: {
@@ -406,8 +478,98 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginTop: 'auto',
+      marginTop: 10,
       paddingHorizontal: 6,
+    },
+    subActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 14,
+      marginTop: 14,
+    },
+    toolButton: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: 1,
+      borderColor: t.line,
+      backgroundColor: withAlpha(t.text, 0.04),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    toolButtonActive: {
+      borderColor: withAlpha(t.accent, 0.4),
+      backgroundColor: t.accentSoft12,
+    },
+    speedPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      height: 42,
+      borderRadius: 21,
+      borderWidth: 1,
+      borderColor: t.line,
+      backgroundColor: withAlpha(t.text, 0.04),
+      paddingHorizontal: 16,
+    },
+    speedText: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.uiBold,
+      fontVariant: ['tabular-nums'],
+    },
+    volumeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 16,
+      paddingHorizontal: 4,
+    },
+    volumeTouch: {
+      flex: 1,
+      height: 30,
+      justifyContent: 'center',
+    },
+    volumeTrack: {
+      height: 5,
+      borderRadius: 2.5,
+      backgroundColor: withAlpha(t.text, 0.14),
+      overflow: 'hidden',
+    },
+    volumeFill: {
+      height: 5,
+      borderRadius: 2.5,
+    },
+    volumeThumb: {
+      position: 'absolute',
+      top: 10.5,
+      width: 13,
+      height: 13,
+      marginLeft: -6.5,
+      borderRadius: 6.5,
+      backgroundColor: '#ffffff',
+      shadowColor: '#000',
+      shadowOpacity: 0.4,
+      shadowRadius: 3,
+      elevation: 2,
+    },
+    volumePct: {
+      color: t.text3,
+      fontSize: 9.5,
+      fontFamily: t.fonts.uiSemiBold,
+      fontVariant: ['tabular-nums'],
+      width: 26,
+      textAlign: 'right',
+    },
+    gestureHint: {
+      color: t.text3,
+      fontSize: 9,
+      fontFamily: t.fonts.uiMedium,
+      letterSpacing: 0.6,
+      textAlign: 'center',
+      marginTop: 12,
+      opacity: 0.75,
     },
     modeButton: {
       width: 42,

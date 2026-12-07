@@ -282,6 +282,61 @@ export async function getEmailPreferences(): Promise<boolean> {
   return Boolean(json?.weeklyDigest);
 }
 
+export interface SessionProfile {
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  role: string | null;
+}
+
+/** NextAuth session endpoint — the only public read of the account identity. */
+export async function getSessionProfile(): Promise<SessionProfile | null> {
+  const { status, text } = await rawRequest('GET', '/api/auth/session');
+  if (status < 200 || status > 299) return null;
+  try {
+    const json = JSON.parse(text);
+    const user = json?.user;
+    if (!user) return null;
+    return {
+      name: typeof user.name === 'string' ? user.name : null,
+      email: typeof user.email === 'string' ? user.email : null,
+      image: typeof user.image === 'string' ? user.image : null,
+      role: typeof user.role === 'string' ? user.role : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- feedback
+
+export type FeedbackKind = 'SITE' | 'OTHER';
+
+/** Public "report a problem" endpoint — same one the desktop app uses. */
+export async function submitFeedback(input: {
+  kind: FeedbackKind;
+  page: string;
+  label: string;
+  message: string;
+  email?: string;
+  diagnostics: string;
+}): Promise<void> {
+  const body = {
+    kind: input.kind,
+    target: { type: 'page', ref: input.page, label: input.label },
+    message: `${input.message.trim()}\n\n---\n${input.diagnostics}`,
+    email: input.email?.trim() || undefined,
+    pageUrl: `https://islamiclib.vercel.app${input.page}`,
+  };
+  const { status, text } = await rawRequest('POST', '/api/feedback', {
+    body: JSON.stringify(body),
+    contentType: 'application/json',
+  });
+  if (status < 200 || status > 299) {
+    throw new ApiException(status, errorMessage(text, 'Could not send your report.'));
+  }
+}
+
 // ---------------------------------------------------------------- catalog
 
 export async function searchCatalog(query: string, page = 1, limit = 24, sort = 'recent'): Promise<OnlinePage> {

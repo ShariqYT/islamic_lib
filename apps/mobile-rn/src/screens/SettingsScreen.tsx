@@ -1,8 +1,7 @@
 /**
- * Account — sign in with your IslamicLib website account, manage the
- * weekly digest, change your password, sign out — plus THE ROOM:
- * the desktop's full appearance system (mode, 16 atmospheres, accent
- * swatches, 9 surface materials, reset), saved on this device.
+ * Settings — SIGNED IN (identity, digest, password), ACCOUNT (report a
+ * problem, library sync) and THE ROOM (appearance, saved on this device).
+ * Signed-out state shows a compact sign-in panel plus appearance.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -30,6 +29,7 @@ import {
   unreadNotificationCount,
   markAllNotificationsRead,
 } from '../api';
+import { ReportDialog } from '../components/ReportDialog';
 import { Surface } from '../components/Surface';
 import { PrimaryButton, SectionHeader, Overline } from '../components/ui';
 
@@ -290,6 +290,7 @@ function SignInForm() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const session = useSession();
+  const [reportVisible, setReportVisible] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -374,7 +375,22 @@ function SignInForm() {
         </Text>
       </Surface>
 
+      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>ACCOUNT</Overline>
+      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
+        <Pressable style={styles.rowCard} onPress={() => setReportVisible(true)} accessibilityRole="button">
+          <View style={styles.rowIconWrap}>
+            <Ionicons name="bug-outline" size={17} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Report a problem</Text>
+            <Text style={styles.rowSub}>UI bugs, errors, crashes and suggestions — no account needed.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+      </Surface>
+
       <AppearanceSection />
+      <ReportDialog visible={reportVisible} onClose={() => setReportVisible(false)} page="/settings" />
       <View style={{ height: 30 }} />
     </ScrollView>
   );
@@ -386,7 +402,9 @@ function SignedInPanel() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const session = useSession();
+  const profile = session.profile;
   const [digest, setDigest] = useState<boolean | null>(null);
+  const [reportVisible, setReportVisible] = useState(false);
   const [unread, setUnread] = useState<number>(-1);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -397,6 +415,13 @@ function SignedInPanel() {
     getEmailPreferences().then(setDigest).catch(() => setDigest(null));
     unreadNotificationCount().then(setUnread).catch(() => setUnread(-1));
   }, []);
+
+  const displayName = profile?.name?.trim() || profile?.email?.split('@')[0] || 'Signed in';
+  const roleLabel = (profile?.role ?? 'USER')
+    .split('_')
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(' ');
+  const plan = profile?.role && profile.role !== 'USER' ? 'Premium' : 'Free';
 
   const toggleDigest = useCallback(async (value: boolean) => {
     setDigest(value);
@@ -431,11 +456,17 @@ function SignedInPanel() {
       {/* profile identity */}
       <Surface radius={16} style={styles.profileCard} contentStyle={styles.profileCardInner}>
         <View style={styles.profileAvatar}>
-          <Ionicons name="person" size={24} color={t.accent} />
+          <Text style={styles.profileInitial}>{displayName.charAt(0).toUpperCase()}</Text>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.profileTitle}>Signed in</Text>
-          <Text style={styles.profileSub}>Your favorites and listening history sync with the website.</Text>
+          <Text style={styles.profileTitle} numberOfLines={1}>{displayName}</Text>
+          {profile?.email ? <Text style={styles.profileEmail} numberOfLines={1}>{profile.email}</Text> : null}
+          <View style={styles.planRow}>
+            <View style={styles.planPill}>
+              <Text style={styles.planPillText}>{plan.toUpperCase()}</Text>
+            </View>
+            <Text style={styles.planRole}>{roleLabel}</Text>
+          </View>
         </View>
       </Surface>
 
@@ -493,25 +524,41 @@ function SignedInPanel() {
         </Pressable>
       </Surface>
 
+      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>ACCOUNT</Overline>
+      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
+        <Pressable style={styles.rowCard} onPress={() => setReportVisible(true)} accessibilityRole="button">
+          <View style={styles.rowIconWrap}>
+            <Ionicons name="bug-outline" size={17} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Report a problem</Text>
+            <Text style={styles.rowSub}>UI bugs, errors, crashes and suggestions — sent with diagnostics attached.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+      </Surface>
+
       <AppearanceSection />
 
       <Pressable style={styles.signOutButton} onPress={session.signOut} accessibilityRole="button">
         <Ionicons name="log-out-outline" size={17} color={t.danger} />
         <Text style={styles.signOutText}>Sign out</Text>
       </Pressable>
+
+      <ReportDialog visible={reportVisible} onClose={() => setReportVisible(false)} page="/settings" />
       <View style={{ height: 30 }} />
     </ScrollView>
   );
 }
 
-export function AccountScreen() {
+export function SettingsScreen() {
   const t = useTheme();
   const session = useSession();
   const styles = useMemo(() => createStyles(t), [t]);
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <SectionHeader overline="ACCOUNT" title={session.signedIn ? 'Your IslamicLib' : 'Sign in'} />
+        <SectionHeader overline="SETTINGS" title="Settings" />
         {session.status === 'loading' ? (
           <ActivityIndicator color={t.accent} style={{ marginTop: 60 }} />
         ) : session.signedIn ? (
@@ -700,16 +747,61 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       width: 54,
       height: 54,
       borderRadius: 27,
-      backgroundColor: t.accentSoft12,
-      borderWidth: 1,
-      borderColor: withAlpha(t.accent, 0.4),
+      backgroundColor: t.accent,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    profileInitial: {
+      color: '#101014',
+      fontSize: 22,
+      fontFamily: t.fonts.uiBold,
+    },
     profileTitle: {
       color: t.text,
-      fontSize: 15,
+      fontSize: 16,
       fontFamily: t.fonts.uiSemiBold,
+      letterSpacing: -0.2,
+    },
+    profileEmail: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.ui,
+      marginTop: 2,
+    },
+    planRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: 9,
+    },
+    planPill: {
+      paddingHorizontal: 9,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: withAlpha(t.accent, 0.16),
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(t.accent, 0.45),
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    planPillText: {
+      color: t.accent,
+      fontSize: 8.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.2,
+    },
+    planRole: {
+      color: t.text3,
+      fontSize: 10.5,
+      fontFamily: t.fonts.uiMedium,
+    },
+    rowIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 11,
+      backgroundColor: t.accentSoft12,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     profileSub: { color: t.text2, fontSize: 11.5, lineHeight: 17, marginTop: 3 },
     noticeCard: {
