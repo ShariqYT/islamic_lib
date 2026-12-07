@@ -238,6 +238,13 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
 
       {loading ? (
         <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
+      ) : items.length === 0 && error ? (
+        // The error banner above already explains what happened — don't
+        // double up with a "no results" illustration.
+        <View style={styles.errorFill}>
+          <Ionicons name="cloud-offline-outline" size={30} color={t.text3} />
+          <Text style={styles.errorHint}>The catalog is unreachable right now.</Text>
+        </View>
       ) : items.length === 0 ? (
         <View style={styles.empty}>
           <View style={styles.emptyArt}>
@@ -409,6 +416,17 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     trackSub: { color: t.text2, fontSize: 11, marginTop: 2 },
     star: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+    errorFill: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: 72,
+      gap: 12,
+    },
+    errorHint: {
+      color: t.text3,
+      fontSize: 12,
+      fontFamily: t.fonts.uiMedium,
+    },
     empty: { alignItems: 'center', paddingTop: 52, gap: 6, paddingHorizontal: 32 },
     emptyArt: {
       width: 62,

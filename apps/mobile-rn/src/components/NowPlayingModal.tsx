@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
@@ -29,6 +30,7 @@ export function NowPlayingModal() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(1);
   const [queueOpen, setQueueOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const track = player.currentTrack;
 
   // Swipe gestures: down = dismiss, left = next, right = previous.
@@ -123,7 +125,7 @@ export function NowPlayingModal() {
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.overlay, panStyle]} accessibilityViewIsModal>
+      <Animated.View style={[styles.overlay, panStyle, { paddingTop: Math.max(insets.top + 6, 20) }]} accessibilityViewIsModal>
       {/* backdrop: vertical gradient + deck radial accent glow */}
       <LinearGradient
         colors={[t.bgElev, t.bg]}
