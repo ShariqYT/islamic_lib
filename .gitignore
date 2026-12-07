@@ -75,3 +75,5 @@ dist-releases/
 apps/mobile-rn/android/
 apps/mobile-rn/dist-apk/
 apps/desktop/dist-win/
+apps/mobile-rn/modules/*/android/build/
+apps/mobile-rn/modules/*/android/.cxx/

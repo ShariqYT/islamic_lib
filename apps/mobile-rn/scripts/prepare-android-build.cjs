@@ -17,7 +17,6 @@ if (fs.existsSync(mv2) && fs.readFileSync(mv2, "utf8") !== factoryMv2) {
 const emBg = path.join(root, "node_modules/expo-modules-core/android/build.gradle");
 if (fs.existsSync(emBg)) {
   let s = fs.readFileSync(emBg, "utf8");
-<<<<<<< HEAD
   // Remove any top-of-file layout.buildDirectory line if present
   s = s
     .split(/\r?\n/)
@@ -43,34 +42,12 @@ if (fs.existsSync(emBg)) {
     if (cmakeFile.exists()) {
       cmakeFile.text = cmakeFile.text.replace("CONFIGURE_DEPENDS", "")
     }
-=======
-  // Repair earlier label syntax if present
-  s = s.replace("stripConfigureDependsV2:", "/* stripConfigureDependsV2 */");
-  const stripConfigureDepends = 'fileTree(expoModulesV2CppDir).matching { include "**/CMakeLists.txt" }.each { f -> f.text = f.text.replace("CONFIGURE_DEPENDS", "").replaceAll(/set\\(CMAKE_OBJECT_PATH_MAX \\d+\\)/, ""); f.text = "set(CMAKE_OBJECT_PATH_MAX 260)\\nset_property(GLOBAL PROPERTY JOB_POOLS compile_pool=1 link_pool=1)\\nset(CMAKE_JOB_POOL_COMPILE compile_pool)\\nset(CMAKE_JOB_POOL_LINK link_pool)\\n" + f.text }';
-  const lines = s.split(/\r?\n/);
-  const markerLine = lines.findIndex((line) => line.includes("stripConfigureDependsV2"));
-  if (markerLine >= 0) {
-    lines[markerLine] = `  it.doLast { /* stripConfigureDependsV2 */ ${stripConfigureDepends} }`;
-    s = lines.join("\n");
-  } else {
-    s = s.replace(
-      "it.into(expoModulesV2CppDir)",
-      `it.into(expoModulesV2CppDir)\n  it.doLast { /* stripConfigureDependsV2 */ ${stripConfigureDepends} }`
-    );
-  }
-  if (!s.includes("buildStagingDirectory = file(")) {
-    s = s.replace(
-      'path "CMakeLists.txt"',
-      `path "CMakeLists.txt"\n      buildStagingDirectory = file('${shortStage}/expo-modules-core')`
-    );
->>>>>>> d64d8a5 (Sync local changes from PC)
   }
 }`
   );
   fs.writeFileSync(emBg, s);
 }
 
-<<<<<<< HEAD
 // 2b. Ensure react-native-screens/android/build.gradle has no line before buildscript {}
 const rnsBg = path.join(root, "node_modules/react-native-screens/android/build.gradle");
 if (fs.existsSync(rnsBg)) {
@@ -153,62 +130,6 @@ subprojects { subproject ->
 }
 
 // 5. Repair android/app/build.gradle so it also has a clean buildStagingDirectory
-=======
-// 3. Inject CMAKE_OBJECT_PATH_MAX 260 and remove CONFIGURE_DEPENDS in RN / SafeArea / Screens CMake files
-const cmakeFiles = [
-  "node_modules/react-native/ReactAndroid/cmake-utils/ReactNative-application.cmake",
-  "node_modules/react-native-safe-area-context/android/src/main/jni/CMakeLists.txt",
-  "node_modules/react-native-screens/android/src/main/jni/CMakeLists.txt",
-  "node_modules/react-native-screens/android/build/generated/source/codegen/jni/CMakeLists.txt",
-];
-const cmakeJobPool = "set_property(GLOBAL PROPERTY JOB_POOLS compile_pool=1 link_pool=1)\nset(CMAKE_JOB_POOL_COMPILE compile_pool)\nset(CMAKE_JOB_POOL_LINK link_pool)\n";
-for (const rel of cmakeFiles) {
-  const cf = path.join(root, rel);
-  if (fs.existsSync(cf)) {
-    let s = fs.readFileSync(cf, "utf8");
-    s = s.replace(/CONFIGURE_DEPENDS/g, "");
-    s = s.replace(/set\(CMAKE_OBJECT_PATH_MAX \d+\)/g, "set(CMAKE_OBJECT_PATH_MAX 260)");
-    if (!s.includes("CMAKE_OBJECT_PATH_MAX")) {
-      s = "set(CMAKE_OBJECT_PATH_MAX 260)\n" + s;
-    }
-    if (!s.includes("CMAKE_JOB_POOL_COMPILE")) {
-      s = cmakeJobPool + s;
-    }
-    fs.writeFileSync(cf, s);
-  }
-}
-
-// Prevent react-native-codegen from re-emitting CONFIGURE_DEPENDS on each run.
-const screensCodegenTemplate = path.join(
-  root,
-  "node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js"
-);
-if (fs.existsSync(screensCodegenTemplate)) {
-  const s = fs.readFileSync(screensCodegenTemplate, "utf8");
-  fs.writeFileSync(screensCodegenTemplate, s.replace(/CONFIGURE_DEPENDS/g, ""));
-}
-
-// React Native generates this CMake file during Gradle's codegen task, after this
-// script normally runs. Patch it again after generation so Ninja does not keep
-// re-running CMake because of CONFIGURE_DEPENDS.
-const screensBg = path.join(root, "node_modules/react-native-screens/android/build.gradle");
-if (fs.existsSync(screensBg)) {
-  let s = fs.readFileSync(screensBg, "utf8");
-  if (!s.includes("buildStagingDirectory = file(")) {
-    s = s.replace(
-      'path "CMakeLists.txt"',
-      `path "CMakeLists.txt"\n            buildStagingDirectory = file('${shortStage}/react-native-screens')`
-    );
-  }
-  const marker = "/* codexPatchScreensCodegenCmake */";
-  if (!s.includes(marker)) {
-    s += `\n\n${marker}\ndef patchScreensCodegenCmake = {\n  def codegenCmake = file("$buildDir/generated/source/codegen/jni/CMakeLists.txt")\n  if (codegenCmake.exists()) {\n    def original = codegenCmake.text\n    def patched = original.replace("CONFIGURE_DEPENDS", "")\n    if (patched != original) codegenCmake.text = patched\n  }\n}\npatchScreensCodegenCmake()\ntasks.matching { it.name == "generateCodegenArtifactsFromSchema" }.configureEach {\n  doLast { patchScreensCodegenCmake() }\n}\n`;
-    fs.writeFileSync(screensBg, s);
-  }
-}
-
-// 4. Repair & configure android/app/build.gradle with short CMake staging directory
->>>>>>> d64d8a5 (Sync local changes from PC)
 const appBg = path.join(root, "android/app/build.gradle");
 if (fs.existsSync(appBg)) {
   let s = fs.readFileSync(appBg, "utf8");
@@ -247,8 +168,4 @@ for (const p of [
   }
 }
 
-<<<<<<< HEAD
 console.log(`    Configured short CMake staging at ${shortStageBase}/<module> & ${shortBuildBase}/<module> + cmakeObjectPathMax=170`);
-=======
-console.log(`    Configured CMake staging at ${shortStage} + CMAKE_OBJECT_PATH_MAX=260`);
->>>>>>> d64d8a5 (Sync local changes from PC)

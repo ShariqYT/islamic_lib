@@ -1,9 +1,0 @@
-expo.modules.audiofx-pngs-0 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\generated\res\pngs\release
-expo.modules.audiofx-updated_navigation_xml-1 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\generated\updated_navigation_xml\release
-expo.modules.audiofx-mergeReleaseResources-2 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
-expo.modules.audiofx-mergeReleaseResources-3 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
-expo.modules.audiofx-release-4 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\intermediates\merged_res\release\mergeReleaseResources
-expo.modules.audiofx-release-5 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\build\intermediates\packaged_res\release\packageReleaseResources
-expo.modules.audiofx-main-6 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\res
-expo.modules.audiofx-release-7 D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\release\res
-gradleHome-0 C:\Users\shari\.gradle
