@@ -20,6 +20,7 @@ import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
 import { PlayerProvider } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
+import { usePlayer } from './src/player/PlayerContext';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { CommandPalette } from './src/components/CommandPalette';
 import { RadialGlow } from './src/components/ui';
@@ -179,6 +180,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
 
 function AppShell() {
   const t = useTheme();
+  const player = usePlayer();
   const pagerRef = useRef<PagerView>(null);
   const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -204,11 +206,15 @@ function AppShell() {
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <AmbientScene />
       <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
+      {/* Swipe between tabs — locked while Now Playing is open so the two
+          gesture systems never fight (the stage owns swipes then). */}
       <PagerView
         ref={pagerRef}
         style={styles.pager}
         initialPage={0}
         onPageSelected={(e) => setIndex(e.nativeEvent.position)}
+        scrollEnabled={!player.expanded}
+        offscreenPageLimit={1}
         overdrag
       >
         {tabs.map((tab, i) => (

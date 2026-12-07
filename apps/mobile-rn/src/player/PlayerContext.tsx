@@ -21,10 +21,30 @@ import {
 } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addListenSeconds, addPlay } from '../stats';
+import { useSession } from '../auth/SessionContext';
+import {
+  getAutoplay,
+  getMediaUrl,
+  getPlayerState,
+  savePlayerState,
+  startHistorySession,
+  updateHistorySession,
+} from '../api';
+
+/** RFC 4122 v4 id — Math.random is fine for opaque session ids. */
+function genUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 export type PlayerSource =
   | { type: 'local'; uri: string }
-  | { type: 'remote'; url: string };
+  /** `url` may be omitted for catalog tracks — the engine resolves a fresh
+   *  signed streaming URL from `slug` at play time (autoplay chains). */
+  | { type: 'remote'; url?: string; slug?: string };
 
 export interface PlayerTrack {
   id: string;
@@ -34,6 +54,9 @@ export interface PlayerTrack {
   durationMs: number;
   source: PlayerSource;
   seed: string;
+  /** Catalog identity — set for online tracks (listening sync, autoplay). */
+  onlineId?: string;
+  onlineSlug?: string;
 }
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -98,7 +121,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
 
+  const session = useSession();
+  const signedIn = session.signedIn;
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
   const playerRef = useRef<AudioPlayer | null>(null);
+  const loadSeqRef = useRef(0);
+  const lastPositionWriteRef = useRef(0);
+  const historyRef = useRef<{ sessionId: string; onlineId: string } | null>(null);
   const shuffleOrder = useRef<number[]>([]);
   const currentIndexRef = useRef(currentIndex);
   currentIndexRef.current = currentIndex;
@@ -132,7 +162,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const attachListener = useCallback((player: AudioPlayer) => {
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (!status) return;
-      if (typeof status.currentTime === 'number') setPositionSec(status.currentTime);
+      if (typeof status.currentTime === 'number') {
+        // Throttle context churn — the player UI only shows whole seconds,
+        // so sub-quarter-second writes just re-render every consumer.
+        const next = status.currentTime;
+        const last = lastPositionWriteRef.current;
+        if (Math.abs(next - last) >= 0.25 || next === 0) {
+          lastPositionWriteRef.current = next;
+          setPositionSec(next);
+        }
+      }
       if (typeof status.duration === 'number' && status.duration > 0) setDurationSec(status.duration);
       if (typeof status.playing === 'boolean') setIsPlaying(status.playing);
       if (status.didJustFinish) {
@@ -140,6 +179,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (track) {
           addPlay(track).catch(() => {});
           addListenSeconds(track, status.duration ?? track.durationMs / 1000).catch(() => {});
+        }
+        const session = historyRef.current;
+        if (session) {
+          void updateHistorySession(session.sessionId, Math.floor(status.duration ?? 0), true).catch(() => {});
         }
         handleFinish();
       }
@@ -162,20 +205,86 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, currentTrack?.id]);
 
+  // Listening-history session for online catalog tracks (desktop parity).
+  useEffect(() => {
+    // Finalize any previous session before switching.
+    const prev = historyRef.current;
+    if (prev) {
+      void updateHistorySession(prev.sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+      historyRef.current = null;
+    }
+    const track = currentTrack;
+    if (!signedIn || !track?.onlineId) return;
+    const sessionId = genUUID();
+    historyRef.current = { sessionId, onlineId: track.onlineId };
+    void startHistorySession(track.onlineId, sessionId).catch(() => {});
+    const timer = setInterval(() => {
+      void updateHistorySession(sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      const current = historyRef.current;
+      if (current?.sessionId === sessionId) {
+        void updateHistorySession(sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+        historyRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrack?.id, signedIn]);
+
+  // Player-state sync (debounced) — all-catalog queues only, like desktop.
+  useEffect(() => {
+    if (!signedIn || queue.length === 0) return;
+    if (queue.some((track) => !track.onlineId)) return;
+    const payload = {
+      trackIds: queue.map((track) => track.onlineId!) as string[],
+      currentIndex: Math.max(0, Math.min(currentIndex, queue.length - 1)),
+      positionSeconds: Math.min(Math.floor(positionSecRef.current), 7200),
+      volume: Math.min(1, Math.max(0, volumeRef.current)),
+      shuffle,
+      repeat: repeatMode,
+    };
+    const timer = setTimeout(() => {
+      void savePlayerState(payload).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [queue, currentIndex, shuffle, repeatMode, signedIn]);
+
   const loadAndPlay = useCallback(
     (track: PlayerTrack) => {
-      const uri = track.source.type === 'local' ? track.source.uri : track.source.url;
+      const seq = ++loadSeqRef.current;
+      void (async () => {
+      let uri: string;
+      if (track.source.type === 'local') {
+        uri = track.source.uri;
+      } else if (track.source.url) {
+        uri = track.source.url;
+      } else if (track.source.slug) {
+        // Lazy resolution — used by autoplay, where signed URLs expire.
+        const resolved = await getMediaUrl(track.source.slug).catch(() => null);
+        if (seq !== loadSeqRef.current) return; // superseded by a newer tap
+        if (!resolved?.url) {
+          console.warn('[IslamicLib] could not resolve stream URL for', track.source.slug);
+          return;
+        }
+        uri = resolved.url;
+      } else {
+        console.warn('[IslamicLib] remote track without url/slug');
+        return;
+      }
       try {
+        if (seq !== loadSeqRef.current) return;
         if (!playerRef.current) {
           playerRef.current = createAudioPlayer({ uri });
           attachListener(playerRef.current);
         } else {
           (playerRef.current as any).replace({ uri });
         }
+        lastPositionWriteRef.current = 0;
         setPositionSec(0);
         setDurationSec(track.durationMs / 1000);
         try {
-          playerRef.current.setPlaybackRate(speedRef.current);
+          playerRef.current.setPlaybackRate(speedRef.current, 'high');
           playerRef.current.volume = volumeRef.current;
         } catch {
           /* rate/volume are best-effort on every platform */
@@ -194,6 +303,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {
         console.warn('[IslamicLib] player load failed', e);
       }
+      })().catch((e) => console.warn('[IslamicLib] player load failed', e));
     },
     [attachListener],
   );
@@ -235,6 +345,127 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [loadAndPlay],
   );
 
+  // Load a track paused at a given position (cross-device restore).
+  const loadPaused = useCallback(
+    (track: PlayerTrack, positionSeconds: number) => {
+      const seq = ++loadSeqRef.current;
+      void (async () => {
+        let uri: string | null = null;
+        if (track.source.type === 'local') uri = track.source.uri;
+        else if (track.source.url) uri = track.source.url;
+        else if (track.source.slug) {
+          const resolved = await getMediaUrl(track.source.slug).catch(() => null);
+          if (seq !== loadSeqRef.current) return;
+          uri = resolved?.url ?? null;
+        }
+        if (!uri) return;
+        try {
+          if (!playerRef.current) {
+            playerRef.current = createAudioPlayer({ uri });
+            attachListener(playerRef.current);
+          } else {
+            (playerRef.current as any).replace({ uri });
+          }
+          lastPositionWriteRef.current = positionSeconds;
+          setPositionSec(positionSeconds);
+          setDurationSec(track.durationMs / 1000);
+          try {
+            playerRef.current.volume = volumeRef.current;
+            playerRef.current.setPlaybackRate(speedRef.current, 'high');
+          } catch { /* best effort */ }
+          try {
+            await (playerRef.current as any)?.seekTo?.(positionSeconds);
+          } catch { /* best effort */ }
+          AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
+        } catch (e) {
+          console.warn('[IslamicLib] restore load failed', e);
+        }
+      })().catch((e) => console.warn('[IslamicLib] restore load failed', e));
+    },
+    [attachListener],
+  );
+
+  // Cross-session player-state restore (desktop parity): when the signed-in
+  // account carries a catalog queue from another device/session, bring it
+  // back paused exactly where it left off. Runs at most once per sign-in.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!signedIn) {
+      restoredRef.current = false; // allow the next sign-in to restore again
+      return;
+    }
+    if (restoredRef.current) return;
+    if (queueRef.current.length > 0) {
+      restoredRef.current = true;
+      return;
+    }
+    restoredRef.current = true;
+    let cancelled = false;
+    void getPlayerState()
+      .then((state) => {
+        if (cancelled || !state || state.queue.length === 0) return;
+        if (queueRef.current.length > 0) return; // user started local playback meanwhile
+        const tracks: PlayerTrack[] = state.queue.map((item) => ({
+          id: String(item.id),
+          title: String(item.title ?? 'Untitled'),
+          artist: String(item.primaryArtist?.name ?? 'Unknown artist'),
+          durationMs: Math.max(0, Math.round((item.durationSeconds ?? 0) * 1000)),
+          source: { type: 'remote', slug: item.slug },
+          seed: `${item.id}|${item.title}`,
+          onlineId: String(item.id),
+          onlineSlug: item.slug,
+        }));
+        const idx = Math.min(Math.max(0, state.currentIndex), tracks.length - 1);
+        setQueue(tracks);
+        setCurrentIndex(idx);
+        shuffleOrder.current = [];
+        if (typeof state.volume === 'number') setVolume(Math.min(1, Math.max(0, state.volume)));
+        setShuffle(Boolean(state.shuffle));
+        setRepeatMode(state.repeat === 'all' || state.repeat === 'one' ? state.repeat : 'off');
+        const position = Math.min(Math.max(0, state.positionSeconds ?? 0), 7200);
+        if (tracks[idx]) loadPaused(tracks[idx], position);
+      })
+      .catch(() => { /* sync is best-effort */ });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
+
+  // Autoplay (desktop parity): when a catalog queue ends, append similar
+  // recordings from the website's autoplay endpoint and keep the music on.
+  const autoplaySimilar = useCallback(async () => {
+    if (!signedInRef.current) return;
+    const queue = queueRef.current;
+    const lastOnline = [...queue].reverse().find((track) => track.onlineId);
+    if (!lastOnline?.onlineId) return;
+    try {
+      const items = await getAutoplay(
+        lastOnline.onlineId,
+        queue.map((track) => track.onlineId).filter((id): id is string => !!id),
+      );
+      if (items.length === 0) return;
+      const additions: PlayerTrack[] = items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        artist: item.artist,
+        durationMs: Math.round((item.durationSeconds ?? 0) * 1000),
+        source: { type: 'remote', slug: item.slug },
+        seed: `${item.id}|${item.title}`,
+        onlineId: item.id,
+        onlineSlug: item.slug,
+      }));
+      const insertAt = queueRef.current.length;
+      setQueue((prev) => [...prev, ...additions]);
+      setCurrentIndex(insertAt);
+      shuffleOrder.current = [];
+      if (additions[0]) loadAndPlay(additions[0]);
+    } catch (e) {
+      console.warn('[IslamicLib] autoplay failed', e);
+    }
+  }, [loadAndPlay]);
+
+
   const handleFinish = useCallback(() => {
     const mode = repeatModeRef.current;
     if (mode === 'one') {
@@ -253,12 +484,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
     } else {
       nextIdx = idx + 1;
-      if (nextIdx >= len) return; // end of queue — stay on the last track
+      if (nextIdx >= len) {
+        // End of the catalog queue — desktop autoplay: keep going with
+        // similar recordings, mirroring the website player.
+        void autoplaySimilar();
+        return;
+      }
     }
     const tr = queueRef.current[nextIdx];
     setCurrentIndex(nextIdx);
     if (tr) loadAndPlay(tr);
-  }, [loadAndPlay, pickNextIndex]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadAndPlay, pickNextIndex, autoplaySimilar]);
 
   const toggle = useCallback(() => {
     const player = playerRef.current;
@@ -274,6 +511,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const seekTo = useCallback((seconds: number) => {
     try {
       Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
+      lastPositionWriteRef.current = seconds;
       setPositionSec(seconds);
     } catch {
       /* best effort */
@@ -371,7 +609,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const idx = steps.indexOf(current);
       const next = steps[(idx + 1) % steps.length];
       try {
-        playerRef.current?.setPlaybackRate(next);
+        playerRef.current?.setPlaybackRate(next, 'high');
       } catch {
         /* best effort */
       }

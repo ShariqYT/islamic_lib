@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseFileName } from '../theme';
 import { useFavorites } from '../favorites';
 import { importAudioFiles, importAudioFolder, clearImported, loadImportedTracks } from '../imports';
+import { loadDownloadedTracks, onDownloadsChanged } from '../downloads';
 import { useTheme } from '../theme/ThemeContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
@@ -42,6 +43,7 @@ export function PlayerScreen() {
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [importedTracks, setImportedTracks] = useState<PlayerTrack[]>([]);
   const [importing, setImporting] = useState(false);
+  const [downloadedTracks, setDownloadedTracks] = useState<PlayerTrack[]>([]);
 
   const styles = useMemo(() => createStyles(t), [t]);
 
@@ -107,6 +109,11 @@ export function PlayerScreen() {
   useEffect(() => {
     loadLibrary();
     loadImportedTracks().then(setImportedTracks).catch(() => setImportedTracks([]));
+    loadDownloadedTracks().then(setDownloadedTracks).catch(() => setDownloadedTracks([]));
+    const unsubscribe = onDownloadsChanged(() => {
+      loadDownloadedTracks().then(setDownloadedTracks).catch(() => {});
+    });
+    return unsubscribe;
   }, [loadLibrary]);
 
   const handleImport = useCallback(async () => {
@@ -170,7 +177,10 @@ export function PlayerScreen() {
     );
   }, []);
 
-  const allTracks = useMemo(() => [...tracks, ...importedTracks], [tracks, importedTracks]);
+  const allTracks = useMemo(
+    () => [...tracks, ...importedTracks, ...downloadedTracks],
+    [tracks, importedTracks, downloadedTracks],
+  );
 
   const visibleTracks = useMemo(() => {
     let list = allTracks;
@@ -204,6 +214,13 @@ export function PlayerScreen() {
     [player, visibleTracks],
   );
 
+  const handleToggleFavorite = useCallback(
+    (id: string) => {
+      void toggleFavorite(id);
+    },
+    [toggleFavorite],
+  );
+
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       {/* canvas meta bar */}
@@ -235,7 +252,7 @@ export function PlayerScreen() {
         <Text style={styles.sectionCount} numberOfLines={1}>
           {loading
             ? 'Scanning your device…'
-            : `${allTracks.length} tracks${importedTracks.length ? ` · ${importedTracks.length} imported` : ''}`}
+            : `${allTracks.length} tracks${importedTracks.length ? ` · ${importedTracks.length} imported` : ''}${downloadedTracks.length ? ` · ${downloadedTracks.length} offline` : ''}`}
         </Text>
         <Chip
           label={`Sort: ${sortMode === 'title' ? 'Title' : sortMode === 'artist' ? 'Artist' : 'Length'}`}
@@ -309,14 +326,21 @@ export function PlayerScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          getItemLayout={(_, index) => ({ length: 64, offset: 64 * index, index })}
           renderItem={({ item, index }) => (
             <TrackRow
               track={item}
-              subtitle={`${artistOf[item.id] ?? item.artist}${item.id.startsWith('imp-') ? ' • Imported' : ' • Nasheeds'}`}
+              subtitle={`${artistOf[item.id] ?? item.artist}${item.id.startsWith('imp-') ? ' • Imported' : item.id.startsWith('dl:') ? ' • Offline' : ' • Nasheeds'}`}
               isCurrent={player.currentTrack?.id === item.id}
               isFavorite={favoriteIds.has(item.id)}
-              onPress={() => handlePlay(index)}
-              onToggleFavorite={() => toggleFavorite(item.id)}
+              index={index}
+              onPressIndex={handlePlay}
+              onToggleFavoriteId={handleToggleFavorite}
             />
           )}
         />

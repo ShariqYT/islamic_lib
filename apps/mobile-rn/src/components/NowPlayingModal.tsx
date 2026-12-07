@@ -3,18 +3,19 @@
  * accent glow, haloed 22px-radius artwork, deck eyebrow, glowing gradient
  * transport, 10px seek bar with bloom-on-drag thumb.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   BackHandler,
   Pressable,
+  ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -23,7 +24,7 @@ import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { RadialGlow } from './ui';
-import { formatTime } from '../api';
+import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
 
 export function NowPlayingModal() {
   const t = useTheme();
@@ -36,42 +37,10 @@ export function NowPlayingModal() {
   const track = player.currentTrack;
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = track ? isFavorite(track.id) : false;
-
-  // Swipe gestures: down = dismiss, left = next, right = previous.
-  // Gesture callbacks run on the UI thread (Reanimated worklets), so every
-  // JS/store call is marshalled back with runOnJS — calling player.next()
-  // directly from the UI thread crashes the app.
-  const dismiss = useCallback(() => player.setExpanded(false), [player]);
-  const goNext = useCallback(() => player.next(), [player]);
-  const goPrev = useCallback(() => player.previous(), [player]);
-  const tx = useSharedValue(0);
-  const ty = useSharedValue(0);
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetX([-10, 10])
-        .activeOffsetY([-10, 10])
-        .onUpdate((e) => {
-          tx.value = e.translationX;
-          ty.value = Math.max(0, e.translationY);
-        })
-        .onEnd((e) => {
-          const vertical = Math.abs(e.translationY) >= Math.abs(e.translationX);
-          if (vertical && e.translationY > 110) {
-            runOnJS(dismiss)();
-          } else if (!vertical && e.translationX < -80) {
-            runOnJS(goNext)();
-          } else if (!vertical && e.translationX > 80) {
-            runOnJS(goPrev)();
-          }
-          tx.value = withSpring(0, { damping: 22, stiffness: 260 });
-          ty.value = withSpring(0, { damping: 22, stiffness: 260 });
-        }),
-    [dismiss, goNext, goPrev, tx, ty],
-  );
-  const panStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }],
-  }));
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
 
   const renderQueueRow = useCallback(
     ({ item, drag, isActive, getIndex }: RenderItemParams<PlayerTrack>) => {
@@ -115,6 +84,7 @@ export function NowPlayingModal() {
   useEffect(() => {
     if (!player.expanded) {
       setQueueOpen(false);
+      setLyricsOpen(false);
       return;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -122,20 +92,76 @@ export function NowPlayingModal() {
         setQueueOpen(false);
         return true;
       }
+      if (lyricsOpen) {
+        setLyricsOpen(false);
+        return true;
+      }
       player.setExpanded(false);
       return true;
     });
     return () => sub.remove();
-  }, [player.expanded, player, queueOpen]);
+  }, [player.expanded, player, queueOpen, lyricsOpen]);
+
+  // Lyrics — catalog tracks carry published lyrics on the website.
+  const onlineSlug = track?.onlineSlug;
+  useEffect(() => {
+    if (!lyricsOpen) return;
+    if (!onlineSlug) {
+      setLyrics(null);
+      setLyricsLoading(false);
+      return;
+    }
+    const cache = lyricsCache.current;
+    if (cache.has(onlineSlug)) {
+      setLyrics(cache.get(onlineSlug) ?? null);
+      setLyricsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLyricsLoading(true);
+    getTrackLyrics(onlineSlug)
+      .then((result) => {
+        if (cancelled) return;
+        lyricsCache.current.set(onlineSlug, result);
+        setLyrics(result);
+        setLyricsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLyrics(null);
+        setLyricsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lyricsOpen, onlineSlug]);
+
+  // Reset lyrics view state when the track changes.
+  useEffect(() => {
+    setLyrics(null);
+    setLyricsLoading(false);
+  }, [onlineSlug]);
+
+  const shareTrack = useCallback(async () => {
+    if (!track) return;
+    const link = track.onlineSlug
+      ? ` ${BASE}/tracks/${encodeURIComponent(track.onlineSlug)}`
+      : '';
+    try {
+      await Share.share({ message: `${track.title} — ${track.artist}${link}` });
+    } catch {
+      /* user dismissed or share failed — ignore */
+    }
+  }, [track]);
 
   if (!player.expanded || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
   const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
 
+  // Now Playing is intentionally not swipeable — buttons/back key only.
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.overlay, panStyle, { paddingTop: Math.max(insets.top + 6, 20) }]} accessibilityViewIsModal>
+    <View style={[styles.overlay, { paddingTop: Math.max(insets.top + 6, 20) }]} accessibilityViewIsModal>
       {/* backdrop: vertical gradient + deck radial accent glow */}
       <LinearGradient
         colors={[t.bgElev, t.bg]}
@@ -155,15 +181,26 @@ export function NowPlayingModal() {
           <Ionicons name="chevron-down" size={24} color={t.text2} />
         </Pressable>
         <Text style={styles.overline}>NOW PLAYING</Text>
-        <Pressable
-          onPress={() => setQueueOpen((v) => !v)}
-          hitSlop={12}
-          style={styles.ghostButton}
-          accessibilityLabel={queueOpen ? 'Hide queue' : 'Show queue'}
-          accessibilityRole="button"
-        >
-          <Ionicons name="list" size={22} color={queueOpen ? t.accent : t.text2} />
-        </Pressable>
+        <View style={styles.topRowRight}>
+          <Pressable
+            onPress={() => setLyricsOpen((v) => !v)}
+            hitSlop={12}
+            style={styles.ghostButton}
+            accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
+            accessibilityRole="button"
+          >
+            <Ionicons name="mic-outline" size={21} color={lyricsOpen ? t.accent : t.text2} />
+          </Pressable>
+          <Pressable
+            onPress={() => setQueueOpen((v) => !v)}
+            hitSlop={12}
+            style={styles.ghostButton}
+            accessibilityLabel={queueOpen ? 'Hide queue' : 'Show queue'}
+            accessibilityRole="button"
+          >
+            <Ionicons name="list" size={22} color={queueOpen ? t.accent : t.text2} />
+          </Pressable>
+        </View>
       </View>
 
       {/* artwork with accent halo */}
@@ -297,6 +334,16 @@ export function NowPlayingModal() {
             {player.sleepTimerSec != null ? `${Math.ceil(player.sleepTimerSec / 60)}m` : 'Sleep'}
           </Text>
         </Pressable>
+
+        <Pressable
+          onPress={shareTrack}
+          hitSlop={12}
+          style={styles.toolButton}
+          accessibilityLabel="Share this recording"
+          accessibilityRole="button"
+        >
+          <Ionicons name="share-outline" size={18} color={t.text2} />
+        </Pressable>
       </View>
 
       {/* volume — desktop range slider idiom */}
@@ -321,6 +368,69 @@ export function NowPlayingModal() {
       </View>
 
       <Text style={styles.gestureHint}>Swipe down to close · swipe sides to skip</Text>
+        {lyricsOpen && (
+          <View style={styles.queueSheet} accessibilityViewIsModal>
+            <View style={styles.queueSheetHeader}>
+              <Text style={styles.queueSheetTitle}>
+                {lyrics && lyrics.lines.length > 0 ? 'LYRICS · TIMED' : 'LYRICS'}
+              </Text>
+              <Pressable
+                onPress={() => setLyricsOpen(false)}
+                hitSlop={10}
+                style={styles.ghostButton}
+                accessibilityLabel="Close lyrics"
+              >
+                <Ionicons name="chevron-down" size={20} color={t.text2} />
+              </Pressable>
+            </View>
+            {lyricsLoading ? (
+              <ActivityIndicator color={t.accent} style={{ marginTop: 36 }} />
+            ) : !lyrics ? (
+              <View style={styles.lyricsEmpty}>
+                <Ionicons name="mic-off-outline" size={26} color={t.text3} />
+                <Text style={styles.lyricsEmptyTitle}>NO LYRICS AVAILABLE</Text>
+                <Text style={styles.lyricsEmptyText}>
+                  {onlineSlug
+                    ? 'No published lyrics for this recording yet.'
+                    : 'Lyrics are shown for recordings from the IslamicLib catalog.'}
+                </Text>
+              </View>
+            ) : (
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.lyricsScroll}>
+                {lyrics.lines.length > 0
+                  ? lyrics.lines.map((line, index) => {
+                      const positionMs = player.positionSec * 1000;
+                      const next = lyrics.lines[index + 1];
+                      const active = positionMs >= line.startMs && (!next || positionMs < next.startMs);
+                      return (
+                        <View key={`${index}-${line.startMs}`} style={styles.lyricsLineWrap}>
+                          {line.transliteration ? (
+                            <Text style={[styles.lyricsTransliteration, active && styles.lyricsTransliterationActive]}>
+                              {line.transliteration}
+                            </Text>
+                          ) : null}
+                          <Text style={[styles.lyricsLine, active && styles.lyricsLineActive]}>
+                            {line.text}
+                          </Text>
+                          {line.translation ? (
+                            <Text style={[styles.lyricsTranslation, active && styles.lyricsTranslationActive]}>
+                              {line.translation}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })
+                  : lyrics.unsyncedText
+                    ? lyrics.unsyncedText.split(/\r?\n/).filter(Boolean).map((line, index) => (
+                        <Text key={index} style={styles.lyricsLine}>
+                          {line}
+                        </Text>
+                      ))
+                    : <Text style={styles.lyricsEmptyText}>No lyrics published for this recording yet.</Text>}
+              </ScrollView>
+            )}
+          </View>
+        )}
         {queueOpen && (
           <View style={styles.queueSheet}>
             <View style={styles.queueSheetHeader}>
@@ -345,8 +455,7 @@ export function NowPlayingModal() {
             />
           </View>
         )}
-      </Animated.View>
-    </GestureDetector>
+    </View>
   );
 }
 
@@ -652,6 +761,68 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     queueList: {
       flex: 1,
+    },
+    topRowRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+    },
+    lyricsScroll: {
+      paddingBottom: 26,
+      paddingTop: 4,
+    },
+    lyricsLineWrap: {
+      marginBottom: 14,
+    },
+    lyricsLine: {
+      color: t.text2,
+      fontSize: 15,
+      fontFamily: t.fonts.uiMedium,
+      lineHeight: 23,
+    },
+    lyricsLineActive: {
+      color: t.accent,
+      fontFamily: t.fonts.uiBold,
+    },
+    lyricsTransliteration: {
+      color: t.text3,
+      fontSize: 11,
+      fontFamily: t.fonts.ui,
+      fontStyle: 'italic',
+      lineHeight: 16,
+      marginBottom: 1,
+    },
+    lyricsTransliterationActive: {
+      color: withAlpha(t.accent, 0.8),
+    },
+    lyricsTranslation: {
+      color: t.text3,
+      fontSize: 11.5,
+      fontFamily: t.fonts.ui,
+      lineHeight: 17,
+      marginTop: 2,
+    },
+    lyricsTranslationActive: {
+      color: withAlpha(t.accent, 0.75),
+    },
+    lyricsEmpty: {
+      alignItems: 'center',
+      paddingTop: 44,
+      gap: 8,
+      paddingHorizontal: 32,
+    },
+    lyricsEmptyTitle: {
+      color: t.text3,
+      fontSize: 9,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 2.2,
+    },
+    lyricsEmptyText: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.ui,
+      textAlign: 'center',
+      lineHeight: 18,
     },
     queueRow: {
       flexDirection: 'row',

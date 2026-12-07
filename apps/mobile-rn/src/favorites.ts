@@ -4,7 +4,7 @@
  * same AsyncStorage key) anything else that hearts a local track. Online
  * tracks keep their own server-backed favorite state instead.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const KEY = 'fl.favorites';
@@ -53,6 +53,10 @@ export function useFavorites(): {
   isFavorite: (id: string) => boolean;
 } {
   const [ids, setIds] = useState<Set<string>>(() => cache ?? new Set());
+  const toggleFavorite = useCallback((id: string) => {
+    toggle(id).catch(() => {});
+  }, []);
+  const isFavorite = useCallback((id: string) => ids.has(id), [ids]);
 
   useEffect(() => {
     let alive = true;
@@ -69,9 +73,7 @@ export function useFavorites(): {
 
   return {
     favoriteIds: ids,
-    toggleFavorite: (id: string) => {
-      toggle(id).catch(() => {});
-    },
-    isFavorite: (id: string) => ids.has(id),
+    toggleFavorite,
+    isFavorite,
   };
 }

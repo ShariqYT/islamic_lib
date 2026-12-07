@@ -140,6 +140,11 @@ function HisnSegment() {
         keyExtractor={(c) => String(c.id)}
         contentContainerStyle={styles.segmentContent}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        updateCellsBatchingPeriod={50}
         ListHeaderComponent={<Text style={styles.segmentIntro}>Hisn al-Muslim — 132 chapters of fortified supplications.</Text>}
         renderItem={({ item }) => (
           <Pressable style={styles.hisnRow} onPress={() => { setOpenChapter(item); setEntries(null); }}>

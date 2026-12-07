@@ -192,6 +192,118 @@ function parsePage(text: string): OnlinePage {
   };
 }
 
+// ------------------------------------------------- history & playback sync
+// Same endpoints the desktop app uses — the website sees listening history
+// and a synced player state for the signed-in account.
+
+export async function startHistorySession(trackId: string, sessionId: string): Promise<void> {
+  await apiJsonObject('POST', '/api/library/history', { trackId, sessionId });
+}
+
+export async function updateHistorySession(
+  sessionId: string,
+  secondsPlayed: number,
+  completed?: boolean,
+): Promise<void> {
+  await apiJsonObject('PATCH', `/api/library/history/${encodeURIComponent(sessionId)}`, {
+    secondsPlayed: Math.min(Math.max(0, Math.floor(secondsPlayed)), 7200),
+    completed,
+  });
+}
+
+export interface PlayerStatePayload {
+  trackIds: string[];
+  currentIndex: number;
+  positionSeconds: number;
+  /** 0–1 */
+  volume: number;
+  shuffle: boolean;
+  repeat: 'off' | 'all' | 'one';
+}
+
+export async function savePlayerState(input: PlayerStatePayload): Promise<void> {
+  await apiJsonObject('PUT', '/api/library/player-state', input);
+}
+
+export interface RemotePlayerStateTrack {
+  id: string;
+  slug: string;
+  title: string;
+  primaryArtist: { name: string; slug?: string };
+  durationSeconds: number;
+  recordingType?: string;
+  language?: string;
+  artworkUrl?: string | null;
+}
+
+export interface RemotePlayerState {
+  queue: RemotePlayerStateTrack[];
+  currentIndex: number;
+  positionSeconds: number;
+  volume: number;
+  shuffle: boolean;
+  repeat: 'off' | 'all' | 'one';
+}
+
+export async function getPlayerState(): Promise<RemotePlayerState | null> {
+  const { json } = await apiJsonObject('GET', '/api/library/player-state');
+  const state = (json as any)?.state;
+  if (!state || !Array.isArray(state.queue)) return null;
+  return state as RemotePlayerState;
+}
+
+/** Similar-recordings continuation when the catalog queue ends. */
+export async function getAutoplay(afterId: string, excludeIds: string[] = []): Promise<OnlineTrack[]> {
+  let params = `after=${encodeURIComponent(afterId)}&limit=5`;
+  if (excludeIds.length) params += `&exclude=${excludeIds.slice(0, 50).map(encodeURIComponent).join(',')}`;
+  const { json } = await apiJsonObject('GET', `/api/catalog/autoplay?${params}`);
+  const items = Array.isArray(json?.items) ? json.items : [];
+  return items.map(parseTrack).filter((t: OnlineTrack | null): t is OnlineTrack => !!t);
+}
+
+// ---------------------------------------------------------------- lyrics
+
+export interface LyricsLine {
+  startMs: number;
+  text: string;
+  transliteration?: string;
+  translation?: string;
+}
+
+export interface TrackLyrics {
+  language?: string;
+  translationLanguage?: string;
+  lines: LyricsLine[];
+  unsyncedText?: string;
+  unsyncedTranslation?: string;
+}
+
+/** Public catalog lyrics — plain or timed (LRC-style startMs). */
+export async function getTrackLyrics(slug: string): Promise<TrackLyrics | null> {
+  const { status, text } = await rawRequest('GET', `/api/catalog/tracks/${encodeURIComponent(slug)}/lyrics`);
+  if (status < 200 || status > 299) return null;
+  try {
+    const l = JSON.parse(text)?.lyrics;
+    if (!l) return null;
+    return {
+      language: typeof l.language === 'string' ? l.language : undefined,
+      translationLanguage: typeof l.translationLanguage === 'string' ? l.translationLanguage : undefined,
+      lines: Array.isArray(l.lines)
+        ? l.lines.map((line: any) => ({
+            startMs: Number(line?.startMs ?? 0) || 0,
+            text: String(line?.text ?? ''),
+            transliteration: typeof line?.transliteration === 'string' ? line.transliteration : undefined,
+            translation: typeof line?.translation === 'string' ? line.translation : undefined,
+          }))
+        : [],
+      unsyncedText: typeof l.unsyncedText === 'string' ? l.unsyncedText : undefined,
+      unsyncedTranslation: typeof l.unsyncedTranslation === 'string' ? l.unsyncedTranslation : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ------------------------------------------------------------------- auth
 
 const SIGN_IN_ERROR =

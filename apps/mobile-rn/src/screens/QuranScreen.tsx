@@ -119,6 +119,11 @@ export function QuranScreen() {
         keyExtractor={(s) => String(s.id)}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        removeClippedSubviews
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        updateCellsBatchingPeriod={50}
         renderItem={({ item }) => (
           <Pressable style={styles.row} onPress={() => setOpenSurah(item.id)}>
             <View style={styles.numberBadge}>

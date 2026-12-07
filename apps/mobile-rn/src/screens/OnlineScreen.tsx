@@ -6,13 +6,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
-  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
@@ -29,6 +30,7 @@ import {
 } from '../api';
 import { useSession } from '../auth/SessionContext';
 import { usePlayer } from '../player/PlayerContext';
+import { downloadTrack, downloadedIds, removeDownload } from '../downloads';
 import { Artwork } from '../components/Artwork';
 import { SearchField, SectionHeader, IconBtn } from '../components/ui';
 
@@ -46,6 +48,51 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
   const [error, setError] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
+  const [downloading, setDownloading] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    downloadedIds().then(setDownloaded).catch(() => {});
+  }, []);
+
+  const toggleDownload = useCallback(
+    async (item: OnlineTrack) => {
+      if (!session.signedIn) {
+        onRequestSignIn();
+        return;
+      }
+      const target = item.id;
+      if (downloaded.has(target)) {
+        const ok = await removeDownload(target).catch(() => false);
+        if (ok) {
+          setDownloaded((prev) => {
+            const next = new Set(prev);
+            next.delete(target);
+            return next;
+          });
+        }
+        return;
+      }
+      if (downloading.has(target)) return;
+      setDownloading((prev) => new Set(prev).add(target));
+      try {
+        const result = await downloadTrack(item);
+        if (result !== 'exists') {
+          setDownloaded((prev) => new Set(prev).add(target));
+        }
+      } catch (e: any) {
+        const status = typeof e?.status === 'number' ? ` (HTTP ${e.status})` : '';
+        Alert.alert('Download failed', `${e?.message ?? 'Could not save this recording.'}${status}`);
+      } finally {
+        setDownloading((prev) => {
+          const next = new Set(prev);
+          next.delete(target);
+          return next;
+        });
+      }
+    },
+    [session.signedIn, onRequestSignIn, downloaded, downloading],
+  );
 
   const loadTrending = useCallback(async () => {
     setLoading(true);
@@ -128,8 +175,10 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
           title: track.title,
           artist: track.artist,
           durationMs: Math.round((track.durationSeconds ?? 0) * 1000),
-          source: { type: 'remote', url },
+          source: { type: 'remote', url, slug: track.slug },
           seed: `${track.id}|${track.title}`,
+          onlineId: track.id,
+          onlineSlug: track.slug,
         });
       } catch (e: any) {
         setError(
@@ -259,6 +308,12 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
+          getItemLayout={(_, index) => ({ length: 64, offset: 64 * index, index })}
           renderItem={({ item }) => {
             const art = artworkUrl(item);
             const fav = favoriteIds.has(item.id);
@@ -270,7 +325,13 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
                 accessibilityRole="button"
               >
                 {art ? (
-                  <Image source={{ uri: art }} style={styles.art} />
+                  <Image
+                    source={{ uri: art }}
+                    style={styles.art}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    transition={120}
+                  />
                 ) : (
                   <Artwork seed={`${item.id}|${item.title}`} label={item.title} size={50} radius={10} />
                 )}
@@ -284,6 +345,27 @@ export function OnlineScreen({ onRequestSignIn }: { onRequestSignIn: () => void 
                   </Text>
                 </View>
                 {playingSlug === item.slug && <ActivityIndicator color={t.accent} size="small" />}
+                {session.signedIn && item.downloadAllowed && (
+                  <Pressable
+                    onPress={() => void toggleDownload(item)}
+                    hitSlop={12}
+                    style={styles.star}
+                    accessibilityLabel={
+                      downloaded.has(item.id) ? 'Remove offline download' : 'Download for offline listening'
+                    }
+                    disabled={downloading.has(item.id)}
+                  >
+                    {downloading.has(item.id) ? (
+                      <ActivityIndicator color={t.accent} size="small" />
+                    ) : (
+                      <Ionicons
+                        name={downloaded.has(item.id) ? 'checkmark-circle' : 'cloud-download-outline'}
+                        size={19}
+                        color={downloaded.has(item.id) ? t.accent : t.text3}
+                      />
+                    )}
+                  </Pressable>
+                )}
                 <Pressable
                   onPress={() => toggleFavorite(item)}
                   hitSlop={12}

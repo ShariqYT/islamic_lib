@@ -3,7 +3,7 @@
  * title/sub, trailing duration + favorite. Current row gets the accent
  * soft fill + hairline accent border.
  */
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
@@ -12,27 +12,29 @@ import { formatTime } from '../api';
 import { Artwork } from './Artwork';
 import type { PlayerTrack } from '../player/PlayerContext';
 
-export function TrackRow({
+export const TrackRow = memo(function TrackRow({
   track,
+  index,
   subtitle,
   isCurrent,
   isFavorite,
-  onPress,
-  onToggleFavorite,
+  onPressIndex,
+  onToggleFavoriteId,
 }: {
   track: PlayerTrack;
+  index: number;
   subtitle: string;
   isCurrent: boolean;
   isFavorite: boolean;
-  onPress: () => void;
-  onToggleFavorite: () => void;
+  onPressIndex: (index: number) => void;
+  onToggleFavoriteId: (id: string) => void;
 }) {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => onPressIndex(index)}
       style={({ pressed }) => [
         styles.row,
         isCurrent && styles.currentRow,
@@ -54,7 +56,7 @@ export function TrackRow({
       </View>
       <Text style={styles.duration}>{formatTime(track.durationMs / 1000)}</Text>
       <Pressable
-        onPress={onToggleFavorite}
+        onPress={() => onToggleFavoriteId(track.id)}
         hitSlop={12}
         style={styles.star}
         accessibilityLabel={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
@@ -67,7 +69,7 @@ export function TrackRow({
       </Pressable>
     </Pressable>
   );
-}
+});
 
 const createStyles = (t: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
