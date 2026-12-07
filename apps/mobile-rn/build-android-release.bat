@@ -7,7 +7,7 @@ rem  Outputs: ..\..\dist-releases\IslamicLib-Android-latest.apk
 rem ============================================================
 cd /d "%~dp0"
 
-echo [1/5] Checking Node & JDK...
+echo [1/5] Checking Node and JDK...
 where node >nul 2>nul || (echo ERROR: node.exe not found on PATH.& exit /b 1)
 where java >nul 2>nul || (echo WARN: java not found on PATH — Gradle needs JDK 17+.)
 
@@ -20,16 +20,23 @@ if not defined ANDROID_HOME (
   exit /b 1
 )
 
-echo [3/5] Stopping stale Gradle daemons...
-if exist android\gradlew.bat call android\gradlew.bat --stop >nul 2>nul
+echo [3/5] Preparing native Android project...
+if not exist "android\gradlew.bat" (
+  echo     Running initial expo prebuild...
+  call npx expo prebuild --platform android --no-install || exit /b 1
+) else (
+  echo     Reusing existing android\ directory for fast incremental build...
+)
 
-echo [4/5] Prebuilding native Android project...
-call npx expo prebuild --platform android --no-install --clean || exit /b 1
+echo [4/5] Configuring local.properties and gradle.properties...
 echo sdk.dir=%ANDROID_HOME:\=/%>android\local.properties
-echo.>>android\gradle.properties
-echo org.gradle.vfs.watch=false>>android\gradle.properties
-echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
-echo reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64>>android\gradle.properties
+findstr /C:"org.gradle.vfs.watch=false" android\gradle.properties >nul 2>nul
+if errorlevel 1 (
+  echo.>>android\gradle.properties
+  echo org.gradle.vfs.watch=false>>android\gradle.properties
+  echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
+  echo reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64>>android\gradle.properties
+)
 
 echo [5/5] Assembling standalone Release APK...
 cd android
