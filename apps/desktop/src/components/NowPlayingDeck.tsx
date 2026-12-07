@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
+  Cast,
   Gauge,
   Heart,
   Minimize2,
@@ -117,9 +118,18 @@ export function ExpandedStage() {
               </HintTooltip>
               <div className="expanded-top-center">
                 <span className="eyebrow">NOW PLAYING · FULL SCREEN</span>
-                <small>{isNativeDesktop ? "Local audio · device file" : "Browser preview"}</small>
+                <small>{!isNativeDesktop ? "Browser preview" : track.path ? "Local audio · device file" : "Online catalog · streaming"}</small>
               </div>
               <div className="expanded-top-actions">
+                <HintTooltip label="Connect, Cast & Audio Output (C)" side="bottom">
+                  <button
+                    className="icon-btn"
+                    onClick={() => window.dispatchEvent(new CustomEvent("nasheed-toggle-connect"))}
+                    aria-label="Connect, Cast & Audio Output"
+                  >
+                    <Cast size={17} />
+                  </button>
+                </HintTooltip>
                 <HintTooltip label="Equalizer" side="bottom">
                   <button
                     className={`icon-btn ${equalizerEnabled ? "icon-btn-active" : ""}`}

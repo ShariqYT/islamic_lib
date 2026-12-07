@@ -81,26 +81,25 @@ export async function GET(
     return NextResponse.redirect(asset.browser_download_url, 302);
   }
 
-  // 3. Direct latest-release asset path fallback
+  // 3. Direct latest-release asset path fallback (verified via HEAD so a visitor
+  // never lands on an unauthenticated GitHub 404 screen).
   const repo = process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || "ShariqYT/islamic_lib";
-  if (key === "windows-exe") {
-    return NextResponse.redirect(
-      `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows-Setup.exe`,
-      302,
-    );
-  }
-  if (key === "windows-msi") {
-    return NextResponse.redirect(
-      `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows.msi`,
-      302,
-    );
-  }
-  if (key === "android-apk") {
-    return NextResponse.redirect(
-      `https://github.com/${repo}/releases/latest/download/IslamicLib-Android-latest.apk`,
-      302,
-    );
+  const candidateMap: Record<string, string> = {
+    "windows-exe": `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows-Setup.exe`,
+    "windows-msi": `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows.msi`,
+    "android-apk": `https://github.com/${repo}/releases/latest/download/IslamicLib-Android-latest.apk`,
+  };
+  const candidate = candidateMap[key];
+  if (candidate) {
+    try {
+      const probe = await fetch(candidate, { method: "HEAD", redirect: "manual" });
+      if (probe.status === 200 || probe.status === 301 || probe.status === 302) {
+        return NextResponse.redirect(candidate, 302);
+      }
+    } catch {
+      // Fall through to /app
+    }
   }
 
-  return NextResponse.redirect(rel?.html_url || GITHUB_LATEST_RELEASE_PAGE || GITHUB_RELEASES_PAGE, 302);
+  return NextResponse.redirect(new URL("/app#app-steps-title", _req.url), 302);
 }

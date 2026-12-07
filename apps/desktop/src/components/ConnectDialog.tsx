@@ -203,14 +203,16 @@ export function ConnectDialog({
       const targetTrack = tracks[idx]!;
       const pos = Math.max(0, Math.floor(res.state?.positionSeconds ?? 0));
       usePlayer.getState().addOnlineTracks(tracks);
+      const orderedIds = tracks.map((t) => t.id);
       usePlayer.setState({
-        queue: tracks.map((t) => t.id),
-        currentId: targetTrack.id,
-        elapsed: pos,
-        elapsedFloat: pos,
         positions: { ...usePlayer.getState().positions, [targetTrack.id]: pos },
       });
       usePlayer.getState().play(targetTrack.id);
+      usePlayer.setState({
+        queue: orderedIds,
+        elapsed: pos,
+        elapsedFloat: pos,
+      });
       if (pos > 0) {
         window.setTimeout(() => {
           window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: pos }));

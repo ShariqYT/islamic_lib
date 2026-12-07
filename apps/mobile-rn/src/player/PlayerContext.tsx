@@ -84,7 +84,7 @@ interface PlayerContextValue {
   shuffle: boolean;
   expanded: boolean;
   setExpanded: (v: boolean) => void;
-  playQueue: (tracks: PlayerTrack[], startIndex: number) => void;
+  playQueue: (tracks: PlayerTrack[], startIndex: number, initialPositionSec?: number) => void;
   playTrack: (track: PlayerTrack) => void;
   toggle: () => void;
   next: () => void;
@@ -290,7 +290,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [queue, currentIndex, shuffle, repeatMode, signedIn]);
 
   const loadAndPlay = useCallback(
-    (track: PlayerTrack) => {
+    (track: PlayerTrack, initialPositionSec = 0) => {
       const seq = ++loadSeqRef.current;
       void (async () => {
       let uri: string;
@@ -319,22 +319,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         } else {
           (playerRef.current as any).replace({ uri });
         }
-        lastPositionWriteRef.current = 0;
-        setPositionSec(0);
+        const startPos = Math.max(0, Number(initialPositionSec) || 0);
+        lastPositionWriteRef.current = startPos;
+        setPositionSec(startPos);
         setDurationSec(track.durationMs / 1000);
         try {
           playerRef.current.setPlaybackRate(speedRef.current, 'high');
           playerRef.current.volume = volumeRef.current;
+          if (startPos > 0.5) {
+            playerRef.current.seekTo(startPos);
+          }
         } catch {
-          /* rate/volume are best-effort on every platform */
+          /* rate/volume/seek are best-effort on every platform */
         }
         playerRef.current.play();
         try {
-          playerRef.current?.setActiveForLockScreen?.(true, {
-            title: track.title,
-            artist: track.artist,
-            albumTitle: 'IslamicLib Player',
-          });
+          playerRef.current?.setActiveForLockScreen?.(
+            true,
+            {
+              title: track.title,
+              artist: track.artist,
+              albumTitle: 'IslamicLib Player',
+            },
+            {
+              showSeekForward: true,
+              showSeekBackward: true,
+            },
+          );
         } catch {
           /* lock screen controls are best-effort */
         }
@@ -364,12 +375,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   );
 
   const playQueue = useCallback(
-    (tracks: PlayerTrack[], startIndex: number) => {
+    (tracks: PlayerTrack[], startIndex: number, initialPositionSec = 0) => {
       setQueue(tracks);
       const idx = Math.max(0, Math.min(startIndex, tracks.length - 1));
       setCurrentIndex(idx);
       shuffleOrder.current = [];
-      if (tracks[idx]) loadAndPlay(tracks[idx]);
+      if (tracks[idx]) loadAndPlay(tracks[idx], initialPositionSec);
     },
     [loadAndPlay],
   );

@@ -92,9 +92,19 @@ export function NowPlayingModal() {
       setQueueOpen(false);
       setLyricsOpen(false);
       setEqOpen(false);
+      setConnectOpen(false);
+      setCarModeOpen(false);
       return;
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (carModeOpen) {
+        setCarModeOpen(false);
+        return true;
+      }
+      if (connectOpen) {
+        setConnectOpen(false);
+        return true;
+      }
       if (eqOpen) {
         setEqOpen(false);
         return true;
@@ -111,7 +121,7 @@ export function NowPlayingModal() {
       return true;
     });
     return () => sub.remove();
-  }, [player.expanded, player, queueOpen, lyricsOpen, eqOpen]);
+  }, [player.expanded, player, queueOpen, lyricsOpen, eqOpen, connectOpen, carModeOpen]);
 
   // Lyrics — catalog tracks carry published lyrics on the website.
   const onlineSlug = track?.onlineSlug;
@@ -194,7 +204,7 @@ export function NowPlayingModal() {
         <Text style={styles.overline}>NOW PLAYING</Text>
         <View style={styles.topRowRight}>
           <Pressable
-            onPress={() => setConnectOpen((v) => !v)}
+            onPress={() => { setConnectOpen((v) => !v); setEqOpen(false); setQueueOpen(false); setLyricsOpen(false); }}
             hitSlop={12}
             style={styles.ghostButton}
             accessibilityLabel="Connect, Cast, Car Mode & Watch"
@@ -212,7 +222,7 @@ export function NowPlayingModal() {
             <Ionicons name="car-sport-outline" size={21} color={carModeOpen ? t.accent : t.text2} />
           </Pressable>
           <Pressable
-            onPress={() => setLyricsOpen((v) => !v)}
+            onPress={() => { setLyricsOpen((v) => !v); setConnectOpen(false); setEqOpen(false); setQueueOpen(false); }}
             hitSlop={12}
             style={styles.ghostButton}
             accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
@@ -221,7 +231,7 @@ export function NowPlayingModal() {
             <Ionicons name="mic-outline" size={21} color={lyricsOpen ? t.accent : t.text2} />
           </Pressable>
           <Pressable
-            onPress={() => setQueueOpen((v) => !v)}
+            onPress={() => { setQueueOpen((v) => !v); setConnectOpen(false); setEqOpen(false); setLyricsOpen(false); }}
             hitSlop={12}
             style={styles.ghostButton}
             accessibilityLabel={queueOpen ? 'Hide queue' : 'Show queue'}
@@ -355,7 +365,7 @@ export function NowPlayingModal() {
         </Pressable>
 
         <Pressable
-          onPress={() => setEqOpen((v) => !v)}
+          onPress={() => { setEqOpen((v) => !v); setConnectOpen(false); setQueueOpen(false); setLyricsOpen(false); }}
           hitSlop={8}
           style={[styles.speedPill, (player.eq.enabled || eqOpen) && styles.toolButtonActive]}
           accessibilityLabel="Open five-band equalizer"

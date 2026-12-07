@@ -211,6 +211,9 @@ export function Stage({
         case "f":
           if (state.currentId) state.toggleFavorite(state.currentId);
           return;
+        case "c":
+          window.dispatchEvent(new CustomEvent("nasheed-toggle-connect"));
+          return;
         case "e":
           window.dispatchEvent(new CustomEvent("nasheed-toggle-eq"));
           return;

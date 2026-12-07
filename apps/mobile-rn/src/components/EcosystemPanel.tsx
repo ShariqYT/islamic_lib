@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
+import { useFavorites } from '../favorites';
 import type { OnlineTrack } from '../api';
 
 function onlineToPlayerTrack(t: OnlineTrack): PlayerTrack {
@@ -100,12 +101,7 @@ export function EcosystemPanel({
       const playables = state.tracks.map(onlineToPlayerTrack);
       const idx = Math.min(Math.max(0, state.currentIndex), playables.length - 1);
       const target = playables[idx]!;
-      player.playQueue(playables, idx);
-      if (state.positionSeconds > 1) {
-        setTimeout(() => {
-          player.seekTo(state.positionSeconds);
-        }, 450);
-      }
+      player.playQueue(playables, idx, state.positionSeconds);
       setStatusMsg(
         `Resumed "${target.title}" at ${formatTime(state.positionSeconds)} from Desktop/Web.`,
       );
@@ -247,7 +243,9 @@ export function CarModeModal({
   const t = useTheme();
   const styles = useMemo(() => createCarStyles(t), [t]);
   const player = usePlayer();
+  const { isFavorite, toggleFavorite } = useFavorites();
   const track = player.currentTrack;
+  const favorite = track ? isFavorite(track.id) : false;
 
   if (!visible || !track) return null;
 
@@ -373,6 +371,17 @@ export function CarModeModal({
 
         {/* Bottom Giant Quick Row */}
         <View style={styles.bottomBar}>
+          <Pressable
+            onPress={() => toggleFavorite(track.id)}
+            style={[
+              styles.bottomPill,
+              favorite && { borderColor: t.accent, backgroundColor: t.accentSoft12 },
+            ]}
+            accessibilityLabel={favorite ? 'Remove from favorites' : 'Save to favorites'}
+          >
+            <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={20} color={t.accent} />
+            <Text style={styles.bottomPillText}>{favorite ? 'Saved' : 'Like'}</Text>
+          </Pressable>
           <Pressable onPress={player.cycleSpeed} style={styles.bottomPill}>
             <Ionicons name="speedometer-outline" size={20} color={t.accent} />
             <Text style={styles.bottomPillText}>Speed {player.speed}×</Text>
