@@ -5,8 +5,6 @@ import {
   GITHUB_RELEASES_PAGE,
 } from "@/lib/releases";
 
-export const dynamic = "force-dynamic";
-
 export async function GET(
   _req: Request,
   context: { params: Promise<{ platform: string }> },
