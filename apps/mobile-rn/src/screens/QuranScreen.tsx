@@ -92,6 +92,15 @@ export function QuranScreen() {
     );
   }, [openSurah, list, player]);
 
+  // The header button toggles pause/play when this surah's verses are the loaded queue.
+  const surahInPlayer =
+    openSurah != null && !!player.currentTrack && player.currentTrack.id.startsWith(`quran-${openSurah}-`);
+  const surahPlaying = surahInPlayer && player.isPlaying;
+  const onSurahPlayPress = useCallback(() => {
+    if (surahInPlayer) player.toggle();
+    else playReciter();
+  }, [surahInPlayer, player, playReciter]);
+
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <SectionHeader overline="WORSHIP · QUR'AN" title="The Qur'an" />
@@ -139,8 +148,20 @@ export function QuranScreen() {
                 {surah ? `${surah.summary.translation} • ${surah.summary.totalVerses} verses` : 'Loading…'}
               </Text>
             </View>
-            <Pressable onPress={playReciter} hitSlop={12} style={styles.playButton} accessibilityLabel="Play surah recitation">
-              <Ionicons name="play" size={20} color={'#0e0e11'} style={{ marginLeft: 2 }} />
+            <Pressable
+              onPress={onSurahPlayPress}
+              hitSlop={12}
+              style={styles.playButton}
+              accessibilityLabel={surahPlaying ? 'Pause surah recitation' : 'Play surah recitation'}
+              accessibilityRole="button"
+              accessibilityState={surahPlaying ? { selected: true } : {}}
+            >
+              <Ionicons
+                name={surahPlaying ? 'pause' : 'play'}
+                size={20}
+                color={'#0e0e11'}
+                style={surahPlaying ? undefined : { marginLeft: 2 }}
+              />
             </Pressable>
           </View>
 

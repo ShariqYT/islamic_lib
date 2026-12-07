@@ -1,27 +1,20 @@
 /**
  * IslamicLib Player — app shell, desktop-parity chrome:
- * 40px window-chrome bar (brand mark + search → command palette),
- * ambient material backdrop, 5-tab flush bottom bar re-skinned to the
- * desktop sidebar idiom, slim mini player above it, immersive Now
- * Playing stage. Screens read colors/materials from ThemeProvider.
+ * safe-area 40px window-chrome bar (brand mark + search → command palette),
+ * ambient material backdrop, swipeable pager between the five tabs
+ * (edge-to-edge horizontal swipe), sidebar-idiom bottom tab bar,
+ * slim mini player above it, immersive Now Playing stage.
+ * Screens read colors/materials from ThemeProvider.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  NavigationContainer,
-  DarkTheme,
-  DefaultTheme,
-  useNavigation,
-} from '@react-navigation/native';
-import {
-  createBottomTabNavigator,
-  type BottomTabBarProps,
-} from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
+import PagerView from 'react-native-pager-view';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { mix } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
@@ -36,14 +29,20 @@ import { QuranScreen } from './src/screens/QuranScreen';
 import { WorshipScreen } from './src/screens/WorshipScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
 
-const Tab = createBottomTabNavigator();
+const ROUTES = ['Player', 'Online', "Qur'an", 'Worship', 'Account'] as const;
+type RouteName = (typeof ROUTES)[number];
 
-const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+const TAB_ICONS: Record<RouteName, keyof typeof Ionicons.glyphMap> = {
   Player: 'musical-notes',
   Online: 'compass',
   "Qur'an": 'book',
   Worship: 'heart',
   Account: 'person',
+};
+
+const routeIndex = (name: string): number => {
+  const i = ROUTES.indexOf(name as RouteName);
+  return i === -1 ? 0 : i;
 };
 
 /* ---------------- Ambient material backdrop ---------------- */
@@ -75,12 +74,15 @@ function AmbientScene() {
 
 function ChromeBar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <View
       style={[
         styles.chrome,
         {
-          backgroundColor: t.mode === 'dark' ? 'rgba(10, 12, 18, 0.55)' : 'rgba(255,255,255,0.6)',
+          paddingTop: insets.top,
+          height: 40 + insets.top,
+          backgroundColor: t.mode === 'dark' ? 'rgba(10, 12, 18, 0.72)' : 'rgba(255,255,255,0.72)',
           borderBottomColor: t.line,
         },
       ]}
@@ -108,36 +110,23 @@ function ChromeBar({ onOpenPalette }: { onOpenPalette: () => void }) {
 
 /* ---------------- Tab bar (sidebar idiom) ---------------- */
 
-function CustomTabBar({ state, navigation }: BottomTabBarProps) {
+function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: t.bgElev }]}>
       <MiniPlayer />
-      <View
-        style={[
-          styles.tabBar,
-          { paddingBottom: Math.max(insets.bottom, 6) },
-        ]}
-      >
-        {state.routes.map((route, index) => {
-          const focused = state.index === index;
-          const iconName = TAB_ICONS[route.name] ?? 'ellipse';
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-          };
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+        {ROUTES.map((name, i) => {
+          const focused = index === i;
+          const onPress = () => onSelect(i);
           return (
             <Pressable
-              key={route.key}
+              key={name}
               onPress={onPress}
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
-              accessibilityLabel={route.name}
+              accessibilityLabel={name}
               style={styles.tabItem}
             >
               <View
@@ -163,7 +152,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                   <View style={[StyleSheet.absoluteFill, { backgroundColor: t.surface2 }]} />
                 )}
                 <Ionicons
-                  name={iconName}
+                  name={TAB_ICONS[name]}
                   size={15}
                   color={focused ? '#0d0d10' : t.text3}
                 />
@@ -175,7 +164,7 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                 ]}
                 numberOfLines={1}
               >
-                {route.name.toUpperCase()}
+                {name.toUpperCase()}
               </Text>
             </Pressable>
           );
@@ -185,68 +174,57 @@ function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-function OnlineTab() {
-  // "Sign in" CTA inside the Online tab jumps to Account.
-  const navigation = useNavigation<any>();
-  return <OnlineScreen onRequestSignIn={() => navigation.navigate('Account')} />;
-}
-
 /* ---------------- Shell ---------------- */
 
 function AppShell() {
   const t = useTheme();
-  const navigationRef = useRef<any>(null);
+  const pagerRef = useRef<PagerView>(null);
+  const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const navTheme = useMemo(() => {
-    const base = t.mode === 'dark' ? DarkTheme : DefaultTheme;
-    return {
-      ...base,
-      colors: {
-        ...base.colors,
-        background: t.bg,
-        card: t.bgElev,
-        text: t.text,
-        primary: t.accent,
-        border: t.line,
-        notification: t.accent,
-      },
-    };
-  }, [t]);
-
-  const onNavigate = useCallback((route: string) => {
-    navigationRef.current?.navigate(route);
+  const goTo = useCallback((route: string) => {
+    const i = routeIndex(route);
+    pagerRef.current?.setPage(i);
+    setIndex(i);
   }, []);
 
+  const tabs = useMemo(
+    () => [
+      <PlayerScreen key="Player" />,
+      <OnlineScreen key="Online" onRequestSignIn={() => goTo('Account')} />,
+      <QuranScreen key="Qur'an" />,
+      <WorshipScreen key="Worship" />,
+      <AccountScreen key="Account" />,
+    ],
+    [goTo],
+  );
+
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme}>
-      <View style={[styles.root, { backgroundColor: t.bg }]}>
-        <AmbientScene />
-        <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
-        <View style={styles.navigator}>
-          <Tab.Navigator
-            tabBar={(props) => <CustomTabBar {...props} />}
-            screenOptions={{
-              headerShown: false,
-              sceneStyle: { backgroundColor: 'transparent' },
-            }}
-          >
-            <Tab.Screen name="Player" component={PlayerScreen} />
-            <Tab.Screen name="Online" component={OnlineTab} />
-            <Tab.Screen name="Qur'an" component={QuranScreen} />
-            <Tab.Screen name="Worship" component={WorshipScreen} />
-            <Tab.Screen name="Account" component={AccountScreen} />
-          </Tab.Navigator>
-        </View>
-        <NowPlayingModal />
-        <CommandPalette
-          visible={paletteOpen}
-          onClose={() => setPaletteOpen(false)}
-          onNavigate={onNavigate}
-        />
-      </View>
+    <View style={[styles.root, { backgroundColor: t.bg }]}>
+      <AmbientScene />
+      <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
+      <PagerView
+        ref={pagerRef}
+        style={styles.pager}
+        initialPage={0}
+        onPageSelected={(e) => setIndex(e.nativeEvent.position)}
+        overdrag
+      >
+        {tabs.map((tab, i) => (
+          <View key={i} collapsable={false} style={styles.pagerPage}>
+            {tab}
+          </View>
+        ))}
+      </PagerView>
+      <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
+      <NowPlayingModal />
+      <CommandPalette
+        visible={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={goTo}
+      />
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />
-    </NavigationContainer>
+    </View>
   );
 }
 
@@ -265,15 +243,17 @@ export default function App() {
   }
 
   return (
-    <ThemeProvider>
-      <SafeAreaProvider>
-        <SessionProvider>
-          <PlayerProvider>
-            <AppShell />
-          </PlayerProvider>
-        </SessionProvider>
-      </SafeAreaProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <SafeAreaProvider>
+          <SessionProvider>
+            <PlayerProvider>
+              <AppShell />
+            </PlayerProvider>
+          </SessionProvider>
+        </SafeAreaProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -281,11 +261,13 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  navigator: {
+  pager: {
+    flex: 1,
+  },
+  pagerPage: {
     flex: 1,
   },
   chrome: {
-    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,

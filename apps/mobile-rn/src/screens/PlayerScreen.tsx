@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Linking,
   StyleSheet,
@@ -17,11 +18,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseFileName } from '../theme';
+import { importAudioFiles, clearImported, loadImportedTracks } from '../imports';
 import { useTheme } from '../theme/ThemeContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
 import { InsightsModal } from '../components/InsightsModal';
-import { Chip, IconBtn, PrimaryButton, SearchField, SectionHeader } from '../components/ui';
+import { Chip, GhostButton, IconBtn, PrimaryButton, SearchField, SectionHeader } from '../components/ui';
 import { Surface } from '../components/Surface';
 
 const FAVORITES_KEY = 'fl.favorites';
@@ -39,6 +41,8 @@ export function PlayerScreen() {
   const [permission, setPermission] = useState<'unknown' | 'granted' | 'denied'>('unknown');
   const [canAskAgain, setCanAskAgain] = useState(true);
   const [insightsOpen, setInsightsOpen] = useState(false);
+  const [importedTracks, setImportedTracks] = useState<PlayerTrack[]>([]);
+  const [importing, setImporting] = useState(false);
 
   const styles = useMemo(() => createStyles(t), [t]);
 
@@ -110,7 +114,45 @@ export function PlayerScreen() {
 
   useEffect(() => {
     loadLibrary();
+    loadImportedTracks().then(setImportedTracks).catch(() => setImportedTracks([]));
   }, [loadLibrary]);
+
+  const handleImport = useCallback(async () => {
+    setImporting(true);
+    try {
+      const result = await importAudioFiles();
+      if (!result) return; // cancelled
+      if (result.added === 0) {
+        Alert.alert('Nothing imported', 'Those files could not be read. Try different audio files.');
+        return;
+      }
+      setImportedTracks(result.tracks);
+    } catch (e) {
+      console.warn('[IslamicLib] import failed', e);
+      Alert.alert('Import failed', 'The selected audio files could not be imported.');
+    } finally {
+      setImporting(false);
+    }
+  }, []);
+
+  const handleClearImported = useCallback(() => {
+    Alert.alert(
+      'Remove imported files?',
+      'This deletes the copies this app keeps. Your original files are untouched.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            clearImported()
+              .then(() => setImportedTracks([]))
+              .catch(() => {});
+          },
+        },
+      ],
+    );
+  }, []);
 
   const toggleFavorite = useCallback((id: string) => {
     setFavoriteIds((prev) => {
@@ -122,8 +164,10 @@ export function PlayerScreen() {
     });
   }, []);
 
+  const allTracks = useMemo(() => [...tracks, ...importedTracks], [tracks, importedTracks]);
+
   const visibleTracks = useMemo(() => {
-    let list = tracks;
+    let list = allTracks;
     if (favoritesOnly) list = list.filter((tr) => favoriteIds.has(tr.id));
     const q = query.trim().toLowerCase();
     if (q) {
@@ -137,7 +181,7 @@ export function PlayerScreen() {
       sorted.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
     else sorted.sort((a, b) => b.durationMs - a.durationMs);
     return sorted;
-  }, [tracks, favoritesOnly, favoriteIds, query, sortMode]);
+  }, [allTracks, favoritesOnly, favoriteIds, query, sortMode]);
 
   const cycleSort = useCallback(() => {
     setSortMode((m) => {
@@ -162,6 +206,7 @@ export function PlayerScreen() {
         title="Your Nasheeds"
         action={
           <View style={styles.headerActions}>
+            <IconBtn name="folder-open-outline" onPress={handleImport} accessibilityLabel="Import audio files" />
             <IconBtn name="stats-chart" onPress={() => setInsightsOpen(true)} accessibilityLabel="Listening insights" />
             <IconBtn name="refresh" onPress={loadLibrary} accessibilityLabel="Rescan library" />
           </View>
@@ -181,7 +226,9 @@ export function PlayerScreen() {
       {/* section toolbar */}
       <View style={styles.sectionRow}>
         <Text style={styles.sectionCount} numberOfLines={1}>
-          {loading ? 'Scanning your device…' : `${tracks.length} tracks on this device`}
+          {loading
+            ? 'Scanning your device…'
+            : `${allTracks.length} tracks${importedTracks.length ? ` · ${importedTracks.length} imported` : ''}`}
         </Text>
         <Chip
           label={`Sort: ${sortMode === 'title' ? 'Title' : sortMode === 'artist' ? 'Artist' : 'Length'}`}
@@ -195,6 +242,16 @@ export function PlayerScreen() {
           onPress={() => setFavoritesOnly((v) => !v)}
           icon="star"
         />
+        {importedTracks.length > 0 && (
+          <>
+            <View style={{ width: 8 }} />
+            <Chip
+              label={`Imported ${importedTracks.length}`}
+              onPress={handleClearImported}
+              icon="trash-outline"
+            />
+          </>
+        )}
       </View>
 
       {/* content */}
@@ -230,9 +287,10 @@ export function PlayerScreen() {
             <Text style={styles.emptyDesc}>
               {favoritesOnly
                 ? 'Tap the star on any track to collect it here.'
-                : 'Copy audio files into your device Music folder, then rescan.'}
+                : 'Tap Add audio files to pick them from your storage, or copy them into Music and rescan.'}
             </Text>
-            <PrimaryButton label="Rescan" icon="refresh" onPress={loadLibrary} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+            <PrimaryButton label={importing ? 'Importing…' : 'Add audio files'} icon="folder-open-outline" onPress={handleImport} disabled={importing} style={{ marginTop: 14, alignSelf: 'stretch' }} />
+            <GhostButton label="Rescan device storage" onPress={loadLibrary} style={{ marginTop: 8, alignSelf: 'stretch' }} />
           </Surface>
         </View>
       ) : (
@@ -244,7 +302,7 @@ export function PlayerScreen() {
           renderItem={({ item, index }) => (
             <TrackRow
               track={item}
-              subtitle={`${artistOf[item.id] ?? item.artist} • Nasheeds`}
+              subtitle={`${artistOf[item.id] ?? item.artist}${item.id.startsWith('imp-') ? ' • Imported' : ' • Nasheeds'}`}
               isCurrent={player.currentTrack?.id === item.id}
               isFavorite={favoriteIds.has(item.id)}
               onPress={() => handlePlay(index)}
@@ -257,7 +315,7 @@ export function PlayerScreen() {
       <InsightsModal
         visible={insightsOpen}
         onClose={() => setInsightsOpen(false)}
-        trackCount={tracks.length}
+        trackCount={allTracks.length}
         favoriteCount={favoriteIds.size}
       />
     </SafeAreaView>
@@ -277,10 +335,15 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     searchRow: {
       paddingHorizontal: 16,
       paddingBottom: 4,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
     },
     sectionRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
+      rowGap: 6,
       paddingHorizontal: 16,
       paddingTop: 6,
       paddingBottom: 4,

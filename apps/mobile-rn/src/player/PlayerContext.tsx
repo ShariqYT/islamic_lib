@@ -57,6 +57,10 @@ interface PlayerContextValue {
   seekTo: (seconds: number) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  /** Drag-and-drop reorder from the queue view. */
+  reorderQueue: (from: number, to: number) => void;
+  /** Jump straight to a track in the loaded queue. */
+  playAt: (index: number) => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -279,6 +283,38 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     });
   }, [loadAndPlay, pickNextIndex, positionSec]);
 
+  const reorderQueue = useCallback((from: number, to: number) => {
+    if (from === to) return;
+    const len = queueRef.current.length;
+    if (from < 0 || to < 0 || from >= len || to >= len) return;
+    setQueue((prev) => {
+      const nextArr = [...prev];
+      const [moved] = nextArr.splice(from, 1);
+      nextArr.splice(to, 0, moved);
+      return nextArr;
+    });
+    // Keep the playing track pinned to its new position.
+    setCurrentIndex((idx) => {
+      if (idx === from) return to;
+      if (from < idx && to >= idx) return idx - 1;
+      if (from > idx && to <= idx) return idx + 1;
+      return idx;
+    });
+    shuffleOrder.current = [];
+  }, []);
+
+  const playAt = useCallback(
+    (index: number) => {
+      const len = queueRef.current.length;
+      if (index < 0 || index >= len) return;
+      const tr = queueRef.current[index];
+      setCurrentIndex(index);
+      shuffleOrder.current = [];
+      if (tr) loadAndPlay(tr);
+    },
+    [loadAndPlay],
+  );
+
   const toggleShuffle = useCallback(() => {
     shuffleOrder.current = [];
     setShuffle((v) => !v);
@@ -308,11 +344,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       seekTo,
       toggleShuffle,
       cycleRepeat,
+      reorderQueue,
+      playAt,
     }),
     [
       queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
       repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
-      previous, seekTo, toggleShuffle, cycleRepeat,
+      previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
     ],
   );
 

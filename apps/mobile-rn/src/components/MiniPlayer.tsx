@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
@@ -23,12 +24,27 @@ export function MiniPlayer() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(360);
   const track = player.currentTrack;
+
+  // Swipe up on the bar expands the now-playing stage (parity with the
+  // desktop deck's open gesture); tap still opens it too.
+  const swipeUp = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetY([-12, 12])
+        .onEnd((e) => {
+          if (e.translationY < -30 || e.velocityY < -500) player.setExpanded(true);
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   if (!track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
   const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
 
   return (
+    <GestureDetector gesture={swipeUp}>
     <Pressable
       style={styles.bar}
       onPress={() => player.setExpanded(true)}
@@ -97,6 +113,7 @@ export function MiniPlayer() {
         </Pressable>
       </View>
     </Pressable>
+    </GestureDetector>
   );
 }
 
