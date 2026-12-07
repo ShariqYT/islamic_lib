@@ -117,7 +117,7 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
         cache: "no-store",
       });
       if (res.ok) {
-        const data = (await res.json()) as {
+        const raw = (await res.json()) as {
           version?: string;
           tagName?: string;
           name?: string;
@@ -127,7 +127,19 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
           windowsExe?: { url: string } | null;
           windowsMsi?: { url: string } | null;
           androidApk?: { url: string } | null;
+          release?: {
+            version?: string;
+            tagName?: string;
+            name?: string;
+            publishedAt?: string | null;
+            notes?: string;
+            htmlUrl?: string;
+            windowsExe?: { url: string } | null;
+            windowsMsi?: { url: string } | null;
+            androidApk?: { url: string } | null;
+          };
         };
+        const data = raw.release ?? raw;
         const latestVersion = cleanSemver(data.version ?? data.tagName ?? APP_VERSION);
         cachedResult = {
           currentVersion: APP_VERSION,
