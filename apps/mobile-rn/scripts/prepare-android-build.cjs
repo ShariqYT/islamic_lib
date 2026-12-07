@@ -15,13 +15,15 @@ if (fs.existsSync(mv2)) {
 const emBg = path.join(root, "node_modules/expo-modules-core/android/build.gradle");
 if (fs.existsSync(emBg)) {
   let s = fs.readFileSync(emBg, "utf8");
+  // Repair earlier label syntax if present
+  s = s.replace("stripConfigureDependsV2:", "/* stripConfigureDependsV2 */");
   if (!s.includes("stripConfigureDependsV2")) {
     s = s.replace(
       "it.into(expoModulesV2CppDir)",
-      'it.into(expoModulesV2CppDir)\n  it.doLast { stripConfigureDependsV2: def f = new File(expoModulesV2CppDir, "CMakeLists.txt"); if (f.exists()) f.text = f.text.replace("CONFIGURE_DEPENDS", "") }'
+      'it.into(expoModulesV2CppDir)\n  it.doLast { /* stripConfigureDependsV2 */ def f = new File(expoModulesV2CppDir, "CMakeLists.txt"); if (f.exists()) f.text = f.text.replace("CONFIGURE_DEPENDS", "") }'
     );
-    fs.writeFileSync(emBg, s);
   }
+  fs.writeFileSync(emBg, s);
 }
 
 // 3. Inject CMAKE_OBJECT_PATH_MAX 170 and remove CONFIGURE_DEPENDS in RN / SafeArea / Screens CMake files
@@ -46,12 +48,10 @@ for (const rel of cmakeFiles) {
 const appBg = path.join(root, "android/app/build.gradle");
 if (fs.existsSync(appBg)) {
   let s = fs.readFileSync(appBg, "utf8");
-  // Remove any previous injected buildStagingDirectory line(s) or broken leftovers
   s = s
     .split(/\r?\n/)
     .filter((line) => !line.includes("buildStagingDirectory") && !line.includes("il-cxx") && !line.includes("X:/.c"))
     .join("\n");
-  // Also clean up any stray extra "} }" left behind on a line after android {
   s = s.replace(/android\s*\{\s*(\}\s*\}\s*)+/g, "android {\n");
   s = s.replace(
     /android\s*\{/,
