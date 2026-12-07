@@ -1,7 +1,7 @@
 {
-  "version": "1.0.1",
-  "tagName": "v1.0.1",
-  "name": "IslamicLib v1.0.1 — Official Production Release (Windows & Android)",
+  "version": "1.0.0",
+  "tagName": "v1.0.0",
+  "name": "IslamicLib v1.0.0 — Official Production Release (Windows & Android)",
   "publishedAt": "2026-12-07T19:39:10Z",
   "notes": "• Production v1.0.1 release for Windows Desktop (.exe / .msi) and Android (.apk)\n• 5-band Equalizer (8 vocal presets) & 6-mode live Visualizer on both Desktop and Android\n• Natural pitch-corrected playback speeds (0.25× – 2.0×) and exact mini-player session persistence\n• Built-in update checker in Settings and live GitHub Releases sync\n• Built by Mohammad Shariq (https://shariqmohammad.vercel.app)",
   "windowsExeName": "IslamicLib-Windows-Setup.exe",

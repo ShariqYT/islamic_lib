@@ -194,7 +194,7 @@ subprojects { subproject ->
   fs.writeFileSync(rootBg, s);
 }
 
-// 5. Repair android/app/build.gradle so it also has a clean buildStagingDirectory
+// 5. Repair android/app/build.gradle so it also has a clean buildStagingDirectory and synced versionName/versionCode
 const appBg = path.join(root, "android/app/build.gradle");
 if (fs.existsSync(appBg)) {
   let s = fs.readFileSync(appBg, "utf8");
@@ -207,6 +207,22 @@ if (fs.existsSync(appBg)) {
     /android\s*\{/,
     `android {\n    externalNativeBuild { cmake { buildStagingDirectory = file('${shortStageBase}/app') } }`
   );
+  const appJsonPath = path.join(root, "app.json");
+  if (fs.existsSync(appJsonPath)) {
+    try {
+      const appJson = JSON.parse(fs.readFileSync(appJsonPath, "utf8"));
+      const ver = appJson?.expo?.version;
+      const code = appJson?.expo?.android?.versionCode;
+      if (ver) {
+        s = s.replace(/versionName\s+["'][^"']+["']/, `versionName "${ver}"`);
+      }
+      if (code) {
+        s = s.replace(/versionCode\s+\d+/, `versionCode ${code}`);
+      }
+    } catch {
+      // Ignore JSON errors
+    }
+  }
   fs.writeFileSync(appBg, s);
 }
 
@@ -220,16 +236,18 @@ if (fs.existsSync(gradleProps)) {
   }
 }
 
-// 7. Clean stale CMake staging dirs
-for (const p of [
-  shortStageBase,
-  shortBuildBase,
-  path.join(root, "android/app/.cxx"),
-  path.join(root, "node_modules/expo-modules-core/android/build"),
-  path.join(root, "node_modules/react-native-screens/android/build"),
-]) {
-  if (fs.existsSync(p)) {
-    fs.rmSync(p, { recursive: true, force: true });
+// 7. Only wipe shortStageBase/shortBuildBase when CLEAN_CMAKE=1 is requested so incremental builds stay fast
+if (process.env.CLEAN_CMAKE === "1") {
+  for (const p of [
+    shortStageBase,
+    shortBuildBase,
+    path.join(root, "android/app/.cxx"),
+    path.join(root, "node_modules/expo-modules-core/android/build"),
+    path.join(root, "node_modules/react-native-screens/android/build"),
+  ]) {
+    if (fs.existsSync(p)) {
+      fs.rmSync(p, { recursive: true, force: true });
+    }
   }
 }
 
