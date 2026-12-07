@@ -28,14 +28,16 @@ if not exist "android\gradlew.bat" (
   echo     Reusing existing android\ directory for fast incremental build...
 )
 
-echo [4/5] Configuring local.properties and gradle.properties...
+echo [4/5] Applying Windows CMake/Ninja dirty-manifest fix and gradle.properties...
+node -e "const fs=require('fs'),path=require('path');function walk(d){if(!fs.existsSync(d))return;for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory()){if(e.name==='.cxx'){fs.rmSync(p,{recursive:true,force:true});continue;}walk(p);}else if(e.name==='CMakeLists.txt'||e.name.endsWith('.cmake')){const s=fs.readFileSync(p,'utf8');if(s.includes('CONFIGURE_DEPENDS'))fs.writeFileSync(p,s.replace(/CONFIGURE_DEPENDS/g,''));}}}walk('node_modules');const mv2='node_modules/expo-modules-core/android/cmake/modulesV2.cmake';if(fs.existsSync(mv2)){fs.writeFileSync(mv2,'if (EXISTS \"${EXPO_MODULES_V2_CPP_DIR}/CMakeLists.txt\")\n  file(READ \"${EXPO_MODULES_V2_CPP_DIR}/CMakeLists.txt\" _v2_cmake)\n  string(REPLACE \"CONFIGURE_DEPENDS\" \"\" _v2_cmake \"${_v2_cmake}\")\n  file(WRITE \"${EXPO_MODULES_V2_CPP_DIR}/CMakeLists.txt\" \"${_v2_cmake}\")\nendif ()\nadd_subdirectory(${EXPO_MODULES_V2_CPP_DIR} expo-modules-v2-build)\n');}"
+
 echo sdk.dir=%ANDROID_HOME:\=/%>android\local.properties
 findstr /C:"org.gradle.vfs.watch=false" android\gradle.properties >nul 2>nul
 if errorlevel 1 (
   echo.>>android\gradle.properties
   echo org.gradle.vfs.watch=false>>android\gradle.properties
   echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
-  echo reactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64>>android\gradle.properties
+  echo reactNativeArchitectures=arm64-v8a,x86_64>>android\gradle.properties
 )
 
 echo [5/5] Assembling standalone Release APK...
