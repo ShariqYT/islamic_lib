@@ -45,10 +45,16 @@ if (fs.existsSync(emBg)) {
   }
 }`
   );
+  const expoStage = `buildStagingDirectory = file('${shortStageBase}/em-core')`;
+  if (/buildStagingDirectory\s*=\s*file\(['"][^'"]*['"]\)/.test(s)) {
+    s = s.replace(/buildStagingDirectory\s*=\s*file\(['"][^'"]*['"]\)/, expoStage);
+  } else {
+    s = s.replace('path "CMakeLists.txt"', `path "CMakeLists.txt"\n      ${expoStage}`);
+  }
   fs.writeFileSync(emBg, s);
 }
 
-// 2b. Ensure react-native-screens/android/build.gradle has no line before buildscript {}
+// 2b. Configure react-native-screens with short CMake staging.
 const rnsBg = path.join(root, "node_modules/react-native-screens/android/build.gradle");
 if (fs.existsSync(rnsBg)) {
   let s = fs.readFileSync(rnsBg, "utf8");
@@ -57,8 +63,77 @@ if (fs.existsSync(rnsBg)) {
       .split(/\r?\n/)
       .filter((line) => !line.includes("il-b/rn-screens"))
       .join("\n");
-    fs.writeFileSync(rnsBg, s);
   }
+  const screensStage = `buildStagingDirectory = file('${shortStageBase}/rn-screens')`;
+  if (/buildStagingDirectory\s*=\s*file\(['"][^'"]*['"]\)/.test(s)) {
+    s = s.replace(/buildStagingDirectory\s*=\s*file\(['"][^'"]*['"]\)/, screensStage);
+  } else {
+    s = s.replace('path "CMakeLists.txt"', `path "CMakeLists.txt"\n            ${screensStage}`);
+  }
+  fs.writeFileSync(rnsBg, s);
+}
+
+// Set CMake staging in native modules' own Android DSL blocks, before AGP reads it.
+function setKotlinCmakeStage(relativePath, stageName) {
+  const filePath = path.join(root, relativePath);
+  if (!fs.existsSync(filePath)) return;
+  const before = fs.readFileSync(filePath, "utf8");
+  const lines = before.split(/\r?\n/);
+  const stageLine = `buildStagingDirectory = file("${shortStageBase}/${stageName}")`;
+  const stageIndex = lines.findIndex((line) => /\bbuildStagingDirectory\b/.test(line));
+  if (stageIndex >= 0) {
+    lines[stageIndex] = `${lines[stageIndex].match(/^\s*/)[0]}${stageLine}`;
+  } else {
+    const pathIndex = lines.findIndex((line) => /^\s*path\b/.test(line) && line.includes("CMakeLists.txt"));
+    if (pathIndex < 0) return;
+    const indent = lines[pathIndex].match(/^\s*/)[0];
+    lines.splice(pathIndex + 1, 0, `${indent}${stageLine}`);
+  }
+  const after = lines.join("\n");
+  if (after !== before) fs.writeFileSync(filePath, after);
+}
+
+function setGroovyCmakeStage(relativePath, stageName) {
+  const filePath = path.join(root, relativePath);
+  if (!fs.existsSync(filePath)) return;
+  const before = fs.readFileSync(filePath, "utf8");
+  const lines = before.split(/\r?\n/);
+  const stageLine = `buildStagingDirectory = file('${shortStageBase}/${stageName}')`;
+  const stageIndex = lines.findIndex((line) => /\bbuildStagingDirectory\b/.test(line));
+  if (stageIndex >= 0) {
+    lines[stageIndex] = `${lines[stageIndex].match(/^\s*/)[0]}${stageLine}`;
+  } else {
+    const pathIndex = lines.findIndex((line) => /^\s*path\b/.test(line) && line.includes("CMakeLists.txt"));
+    if (pathIndex < 0) return;
+    const indent = lines[pathIndex].match(/^\s*/)[0];
+    lines.splice(pathIndex + 1, 0, `${indent}${stageLine}`);
+  }
+  const after = lines.join("\n");
+  if (after !== before) fs.writeFileSync(filePath, after);
+}
+
+for (const [relativePath, stageName] of [
+  ["node_modules/react-native-worklets/android/build.gradle.kts", "rn-worklets"],
+  ["node_modules/react-native-reanimated/android/build.gradle.kts", "rn-reanimated"],
+  ["node_modules/react-native/ReactAndroid/build.gradle.kts", "react-android"],
+  ["node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts", "hermes-engine"],
+]) {
+  setKotlinCmakeStage(relativePath, stageName);
+}
+setGroovyCmakeStage(
+  "node_modules/react-native-gesture-handler/android/build.gradle",
+  "rn-gesture-handler"
+);
+
+// Keep generated JNI CMake files free of CONFIGURE_DEPENDS after codegen.
+const codegenCmakeTemplate = path.join(
+  root,
+  "node_modules/@react-native/codegen/lib/generators/modules/GenerateModuleJniH.js"
+);
+if (fs.existsSync(codegenCmakeTemplate)) {
+  const before = fs.readFileSync(codegenCmakeTemplate, "utf8");
+  const after = before.replace(/CONFIGURE_DEPENDS/g, "");
+  if (after !== before) fs.writeFileSync(codegenCmakeTemplate, after);
 }
 
 // 3. Walk node_modules (except expo-modules-core C++ source roots) to strip CONFIGURE_DEPENDS
@@ -98,10 +173,8 @@ function cleanNodeModulesCmake(dir) {
 }
 cleanNodeModulesCmake(path.join(root, "node_modules"));
 
-// 4. Configure root android/build.gradle so ALL subprojects (:app, :expo-modules-core,
-//    :react-native-screens, :react-native-worklets, :react-native-reanimated, etc.)
-//    place their CMake .cxx staging directory in D:/il-cxx/<shortName>
-//    and expo-modules-core / react-native-screens place their buildDir in D:/il-b/<shortName>
+// 4. Shorten Expo Core's build directory. React Native Screens' CMake files
+//    resolve generated headers under android/build, so keep that directory in place.
 const rootBg = path.join(root, "android/build.gradle");
 if (fs.existsSync(rootBg)) {
   let s = fs.readFileSync(rootBg, "utf8");
@@ -113,17 +186,9 @@ if (fs.existsSync(rootBg)) {
 ${marker}
 subprojects { subproject ->
   def shortName = subproject.name.replace("react-native-", "rn-").replace("expo-modules-", "em-")
-  if (subproject.name == "expo-modules-core" || subproject.name == "react-native-screens") {
+  if (subproject.name == "expo-modules-core") {
     subproject.layout.buildDirectory.set(file('${shortBuildBase}/' + shortName))
   }
-  def configureShortStaging = {
-    def androidExt = subproject.extensions.findByName("android")
-    if (androidExt != null) {
-      androidExt.externalNativeBuild.cmake.buildStagingDirectory = file('${shortStageBase}/' + shortName)
-    }
-  }
-  subproject.plugins.withId("com.android.application") { configureShortStaging() }
-  subproject.plugins.withId("com.android.library") { configureShortStaging() }
 }
 `;
   fs.writeFileSync(rootBg, s);

@@ -356,7 +356,7 @@ export async function updateAdminCatalogEntity(input: {
           if (!canChangeCatalogStatus("tracks", currentStatus, changes.status)) throw new CatalogAdminError(409, "Copyright takedowns cannot be reversed in catalog management.");
           if (changes.status === "PUBLISHED" && currentStatus !== "PUBLISHED") {
             if (!track.rightsDeclaration || !track.mediaObjectKey) throw new CatalogAdminError(409, "Verified audio and a rights declaration are required before publication.");
-            // Starter-catalog tracks (scripts/seed-catalog.mjs) carry a placeholder until a recording is uploaded.
+            // Placeholder-backed tracks remain drafts until a real recording is uploaded.
             if (track.mediaObjectKey.startsWith("pending-audio/")) throw new CatalogAdminError(409, "This track has no recording yet. Upload the audio with “Replace audio”, then publish.");
             const artist = await ArtistModel.findOne({ _id: nextArtistId, status: "PUBLISHED" }).select("_id").session(session).lean();
             if (!artist) throw new CatalogAdminError(409, "Publish the track's artist before publishing this track.");

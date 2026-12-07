@@ -21,15 +21,6 @@ import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../servic
 import { themeAccent } from "../lib/themes";
 import { snapshotOf, snapshotToTrack } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
-import {
-  seedFavorites,
-  seedListeningSeconds,
-  seedPlayCounts,
-  seedPlaylists,
-  seedPositions,
-  seedRecentIds,
-  seedTracks,
-} from "../data/seed";
 
 type Store = {
   page: PageId;
@@ -293,8 +284,8 @@ const debouncedStorage = (() => {
   };
 })();
 
-const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
-const seedSnapshots = () => {
+const initialTracks: Track[] = libraryTracks;
+const initialSnapshots = () => {
   const out: Record<string, TrackSnapshot> = {};
   for (const track of initialTracks) out[track.id] = snapshotOf(track);
   return out;
@@ -316,7 +307,7 @@ export const usePlayer = create<Store>()(
     (set, get) => ({
       page: "home",
       tracks: initialTracks,
-      trackSnapshots: seedSnapshots(),
+      trackSnapshots: initialSnapshots(),
       folders: [],
       addedFiles: [],
       libraryLoading: false,
@@ -327,9 +318,9 @@ export const usePlayer = create<Store>()(
       elapsedFloat: 0,
       buffered: 0,
       queue: initialQueue,
-      favorites: [...seedFavorites],
-      recentIds: [...seedRecentIds],
-      playCounts: { ...seedPlayCounts },
+      favorites: [],
+      recentIds: [],
+      playCounts: {},
       theme: "watermelon",
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
@@ -353,9 +344,9 @@ export const usePlayer = create<Store>()(
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
-      playlists: seedPlaylists.map((p) => ({ ...p, ids: [...p.ids] })),
-      listeningSeconds: { ...seedListeningSeconds },
-      positions: { ...seedPositions },
+      playlists: [],
+      listeningSeconds: {},
+      positions: {},
       sleepTimer: { kind: "off" },
       crossfade: { enabled: false, seconds: 4 },
       queueSnapshots: [],
@@ -847,7 +838,7 @@ export const usePlayer = create<Store>()(
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => debouncedStorage),
       merge: (persistedState, currentState) => {
         const merged = {
@@ -925,6 +916,56 @@ export const usePlayer = create<Store>()(
         if (version < 6) {
           // v6 adds visualizerFps ("auto" matches the monitor refresh rate).
           if (state.visualizerFps === undefined) state.visualizerFps = "auto";
+        }
+        if (version < 7) {
+          // Remove the built-in t1–t14 sample library and its demo listening
+          // state while preserving every real local or catalog track.
+          const isDefaultSampleId = (id: string) =>
+            /^t(?:[1-9]|1[0-4])$/.test(id);
+          const withoutSamples = (ids: string[]) =>
+            ids.filter((id) => !isDefaultSampleId(id));
+          if (state.tracks) {
+            state.tracks = state.tracks.filter(
+              (track) => !isDefaultSampleId(track.id),
+            );
+          }
+          if (state.trackSnapshots) {
+            state.trackSnapshots = Object.fromEntries(
+              Object.entries(state.trackSnapshots).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.queue) state.queue = withoutSamples(state.queue);
+          if (state.currentId && isDefaultSampleId(state.currentId)) {
+            state.currentId = "";
+            state.elapsed = 0;
+          }
+          if (state.favorites) state.favorites = withoutSamples(state.favorites);
+          if (state.recentIds) state.recentIds = withoutSamples(state.recentIds);
+          if (state.playCounts) {
+            state.playCounts = Object.fromEntries(
+              Object.entries(state.playCounts).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.listeningSeconds) {
+            state.listeningSeconds = Object.fromEntries(
+              Object.entries(state.listeningSeconds).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.positions) {
+            state.positions = Object.fromEntries(
+              Object.entries(state.positions).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.playlists) {
+            state.playlists = state.playlists
+              .filter((playlist) => playlist.id !== "p1" && playlist.id !== "p2")
+              .map((playlist) => ({ ...playlist, ids: withoutSamples(playlist.ids) }));
+          }
+          if (state.queueSnapshots) {
+            state.queueSnapshots = state.queueSnapshots
+              .map((snapshot) => ({ ...snapshot, ids: withoutSamples(snapshot.ids) }))
+              .filter((snapshot) => snapshot.ids.length > 0);
+          }
         }
         if (version < 5) {
           // v5 adds online catalog/account, downloads, Qur'an, prayer, dhikr
