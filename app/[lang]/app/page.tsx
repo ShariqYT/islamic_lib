@@ -20,8 +20,6 @@ import {
   GITHUB_RELEASES_PAGE,
 } from "@/lib/releases";
 
-export const revalidate = 300;
-
 export const metadata = {
   title: "Get the app — Windows Desktop & Android",
   description:
