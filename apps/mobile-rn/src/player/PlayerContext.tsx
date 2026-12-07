@@ -1,0 +1,861 @@
+/**
+ * Audio engine — thin wrapper around expo-audio (background playback on
+ * Android via setAudioModeAsync). The Kotlin app used Media3/ExoPlayer;
+ * here the heavy lifting is done by the platform player underneath
+ * expo-audio. Everything risky is isolated in this file so version drift
+ * is fixed in one place.
+ */
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  type AudioPlayer,
+} from 'expo-audio';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addListenSeconds, addPlay } from '../stats';
+import { useSession } from '../auth/SessionContext';
+import {
+  getAutoplay,
+  getMediaUrl,
+  getPlayerState,
+  savePlayerState,
+  startHistorySession,
+  updateHistorySession,
+} from '../api';
+import {
+  clampGain,
+  EQ_PRESETS,
+  loadEq,
+  matchPreset,
+  saveEq,
+  type EqSnapshot,
+} from '../eq';
+import { VISUALIZER_MODES, type VisualizerMode } from '../components/AudioVisualizer';
+
+const LOCAL_SESSION_KEY = 'il.player_session.v1';
+const VIZ_KEY = 'il.viz.v1';
+
+/** RFC 4122 v4 id — Math.random is fine for opaque session ids. */
+function genUUID(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export type PlayerSource =
+  | { type: 'local'; uri: string }
+  /** `url` may be omitted for catalog tracks — the engine resolves a fresh
+   *  signed streaming URL from `slug` at play time (autoplay chains). */
+  | { type: 'remote'; url?: string; slug?: string };
+
+export interface PlayerTrack {
+  id: string;
+  title: string;
+  artist: string;
+  /** ms */
+  durationMs: number;
+  source: PlayerSource;
+  seed: string;
+  /** Catalog identity — set for online tracks (listening sync, autoplay). */
+  onlineId?: string;
+  onlineSlug?: string;
+}
+
+export type RepeatMode = 'off' | 'all' | 'one';
+
+interface PlayerContextValue {
+  queue: PlayerTrack[];
+  currentIndex: number;
+  currentTrack: PlayerTrack | null;
+  isPlaying: boolean;
+  positionSec: number;
+  durationSec: number;
+  repeatMode: RepeatMode;
+  shuffle: boolean;
+  expanded: boolean;
+  setExpanded: (v: boolean) => void;
+  playQueue: (tracks: PlayerTrack[], startIndex: number, initialPositionSec?: number) => void;
+  playTrack: (track: PlayerTrack) => void;
+  toggle: () => void;
+  next: () => void;
+  previous: () => void;
+  seekTo: (seconds: number) => void;
+  toggleShuffle: () => void;
+  cycleRepeat: () => void;
+  /** Drag-and-drop reorder from the queue view. */
+  reorderQueue: (from: number, to: number) => void;
+  /** Jump straight to a track in the loaded queue. */
+  playAt: (index: number) => void;
+  /** Playback speed (0.5–2). */
+  speed: number;
+  cycleSpeed: () => void;
+  setSpeedValue: (speed: number) => void;
+  /** 0–1 playback volume applied to the engine. */
+  volume: number;
+  setVolume: (v: number) => void;
+  /** Seconds left on the sleep timer, or null when off. */
+  sleepTimerSec: number | null;
+  cycleSleepTimer: () => void;
+  pause: () => void;
+  /** 5-band Equalizer state + actions (desktop parity). */
+  eq: EqSnapshot;
+  setEqBand: (index: number, gain: number) => void;
+  applyEqPreset: (name: string) => void;
+  setEqEnabled: (enabled: boolean) => void;
+  resetEq: () => void;
+  /** Visualizer style (Spectrum, Mirror, Waveform, Halo, Nebula, NCS). */
+  vizMode: VisualizerMode;
+  setVizMode: (mode: VisualizerMode) => void;
+  cycleVizMode: () => void;
+}
+
+const PlayerContext = createContext<PlayerContextValue | null>(null);
+
+export function usePlayer(): PlayerContextValue {
+  const ctx = useContext(PlayerContext);
+  if (!ctx) throw new Error('usePlayer must be used inside <PlayerProvider>');
+  return ctx;
+}
+
+export function PlayerProvider({ children }: { children: React.ReactNode }) {
+  const [queue, setQueue] = useState<PlayerTrack[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(-1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [positionSec, setPositionSec] = useState(0);
+  const [durationSec, setDurationSec] = useState(0);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
+  const [shuffle, setShuffle] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [volume, setVolumeState] = useState(1);
+  const [sleepTimerSec, setSleepTimerSec] = useState<number | null>(null);
+  const [eq, setEq] = useState<EqSnapshot>({
+    enabled: false,
+    preset: 'Flat',
+    bands: [0, 0, 0, 0, 0],
+  });
+  const [vizMode, setVizModeState] = useState<VisualizerMode>('Spectrum');
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+
+  const session = useSession();
+  const signedIn = session.signedIn;
+  const signedInRef = useRef(signedIn);
+  signedInRef.current = signedIn;
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const loadSeqRef = useRef(0);
+  const lastPositionWriteRef = useRef(0);
+  const historyRef = useRef<{ sessionId: string; onlineId: string } | null>(null);
+  const shuffleOrder = useRef<number[]>([]);
+  const currentIndexRef = useRef(currentIndex);
+  currentIndexRef.current = currentIndex;
+  const repeatModeRef = useRef(repeatMode);
+  repeatModeRef.current = repeatMode;
+  const positionSecRef = useRef(positionSec);
+  positionSecRef.current = positionSec;
+  const queueRef = useRef<PlayerTrack[]>([]);
+  queueRef.current = queue;
+  const shuffleRef = useRef(shuffle);
+  shuffleRef.current = shuffle;
+  const currentTrack = currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
+
+  useEffect(() => {
+    // doNotMix + lock screen active => sustained background playback on Android
+    // (OS limitation otherwise stops audio after ~3 minutes in background).
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: 'doNotMix',
+      allowsRecording: false,
+      shouldPlayInBackground: true,
+    }).catch((e) => {
+      console.warn('[IslamicLib] setAudioModeAsync failed', e);
+    });
+    loadEq(false)
+      .then(setEq)
+      .catch(() => {});
+    AsyncStorage.getItem(VIZ_KEY)
+      .then((saved) => {
+        if (saved && (VISUALIZER_MODES as readonly string[]).includes(saved)) {
+          setVizModeState(saved as VisualizerMode);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      playerRef.current?.remove();
+      playerRef.current = null;
+    };
+  }, []);
+
+  const attachListener = useCallback((player: AudioPlayer) => {
+    player.addListener('playbackStatusUpdate', (status: any) => {
+      if (!status) return;
+      if (typeof status.currentTime === 'number') {
+        // Throttle context churn — the player UI only shows whole seconds,
+        // so sub-quarter-second writes just re-render every consumer.
+        const next = status.currentTime;
+        const last = lastPositionWriteRef.current;
+        if (Math.abs(next - last) >= 0.25 || next === 0) {
+          lastPositionWriteRef.current = next;
+          setPositionSec(next);
+        }
+      }
+      if (typeof status.duration === 'number' && status.duration > 0) setDurationSec(status.duration);
+      if (typeof status.playing === 'boolean') setIsPlaying(status.playing);
+      if (status.didJustFinish) {
+        const track = currentTrackRef.current;
+        if (track) {
+          addPlay(track).catch(() => {});
+          addListenSeconds(track, status.duration ?? track.durationMs / 1000).catch(() => {});
+        }
+        const session = historyRef.current;
+        if (session) {
+          void updateHistorySession(session.sessionId, Math.floor(status.duration ?? 0), true).catch(() => {});
+        }
+        handleFinish();
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentTrackRef = useRef(currentTrack);
+  currentTrackRef.current = currentTrack;
+
+  // Accumulate listening time in 15s ticks while playing.
+  useEffect(() => {
+    if (!isPlaying) return;
+    const track = currentTrackRef.current;
+    const t = setInterval(() => {
+      const tr = currentTrackRef.current;
+      if (tr) addListenSeconds(tr, 15).catch(() => {});
+    }, 15000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlaying, currentTrack?.id]);
+
+  // Listening-history session for online catalog tracks (desktop parity).
+  useEffect(() => {
+    // Finalize any previous session before switching.
+    const prev = historyRef.current;
+    if (prev) {
+      void updateHistorySession(prev.sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+      historyRef.current = null;
+    }
+    const track = currentTrack;
+    if (!signedIn || !track?.onlineId) return;
+    const sessionId = genUUID();
+    historyRef.current = { sessionId, onlineId: track.onlineId };
+    void startHistorySession(track.onlineId, sessionId).catch(() => {});
+    const timer = setInterval(() => {
+      void updateHistorySession(sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+    }, 15000);
+    return () => {
+      clearInterval(timer);
+      const current = historyRef.current;
+      if (current?.sessionId === sessionId) {
+        void updateHistorySession(sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
+        historyRef.current = null;
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrack?.id, signedIn]);
+
+  // Player-state sync (debounced) — all-catalog queues only, like desktop.
+  useEffect(() => {
+    if (!signedIn || queue.length === 0) return;
+    if (queue.some((track) => !track.onlineId)) return;
+    const payload = {
+      trackIds: queue.map((track) => track.onlineId!) as string[],
+      currentIndex: Math.max(0, Math.min(currentIndex, queue.length - 1)),
+      positionSeconds: Math.min(Math.floor(positionSecRef.current), 7200),
+      volume: Math.min(1, Math.max(0, volumeRef.current)),
+      shuffle,
+      repeat: repeatMode,
+    };
+    const timer = setTimeout(() => {
+      void savePlayerState(payload).catch(() => {});
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [queue, currentIndex, shuffle, repeatMode, signedIn]);
+
+  const loadAndPlay = useCallback(
+    (track: PlayerTrack, initialPositionSec = 0) => {
+      const seq = ++loadSeqRef.current;
+      void (async () => {
+      let uri: string;
+      if (track.source.type === 'local') {
+        uri = track.source.uri;
+      } else if (track.source.url) {
+        uri = track.source.url;
+      } else if (track.source.slug) {
+        // Lazy resolution — used by autoplay, where signed URLs expire.
+        const resolved = await getMediaUrl(track.source.slug).catch(() => null);
+        if (seq !== loadSeqRef.current) return; // superseded by a newer tap
+        if (!resolved?.url) {
+          console.warn('[IslamicLib] could not resolve stream URL for', track.source.slug);
+          return;
+        }
+        uri = resolved.url;
+      } else {
+        console.warn('[IslamicLib] remote track without url/slug');
+        return;
+      }
+      try {
+        if (seq !== loadSeqRef.current) return;
+        if (!playerRef.current) {
+          playerRef.current = createAudioPlayer({ uri });
+          attachListener(playerRef.current);
+        } else {
+          (playerRef.current as any).replace({ uri });
+        }
+        const startPos = Math.max(0, Number(initialPositionSec) || 0);
+        lastPositionWriteRef.current = startPos;
+        setPositionSec(startPos);
+        setDurationSec(track.durationMs / 1000);
+        try {
+          playerRef.current.setPlaybackRate(speedRef.current, 'high');
+          playerRef.current.volume = volumeRef.current;
+          if (startPos > 0.5) {
+            playerRef.current.seekTo(startPos);
+          }
+        } catch {
+          /* rate/volume/seek are best-effort on every platform */
+        }
+        playerRef.current.play();
+        try {
+          playerRef.current?.setActiveForLockScreen?.(
+            true,
+            {
+              title: track.title,
+              artist: track.artist,
+              albumTitle: 'IslamicLib Player',
+            },
+            {
+              showSeekForward: true,
+              showSeekBackward: true,
+            },
+          );
+        } catch {
+          /* lock screen controls are best-effort */
+        }
+        AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
+      } catch (e) {
+        console.warn('[IslamicLib] player load failed', e);
+      }
+      })().catch((e) => console.warn('[IslamicLib] player load failed', e));
+    },
+    [attachListener],
+  );
+
+  const pickNextIndex = useCallback(
+    (from: number, direction: 1 | -1, len: number, shuffled: boolean): number => {
+      if (len <= 0) return -1;
+      if (shuffled) {
+        if (shuffleOrder.current.length !== len) {
+          shuffleOrder.current = Array.from({ length: len }, (_, i) => i).sort(() => Math.random() - 0.5);
+        }
+        const pos = shuffleOrder.current.indexOf(from);
+        const nextPos = (pos + direction + len) % len;
+        return shuffleOrder.current[nextPos];
+      }
+      return (from + direction + len) % len;
+    },
+    [],
+  );
+
+  const playQueue = useCallback(
+    (tracks: PlayerTrack[], startIndex: number, initialPositionSec = 0) => {
+      setQueue(tracks);
+      const idx = Math.max(0, Math.min(startIndex, tracks.length - 1));
+      setCurrentIndex(idx);
+      shuffleOrder.current = [];
+      if (tracks[idx]) loadAndPlay(tracks[idx], initialPositionSec);
+    },
+    [loadAndPlay],
+  );
+
+  const playTrack = useCallback(
+    (track: PlayerTrack) => {
+      const insertAt = queueRef.current.length;
+      setQueue((prev) => [...prev, track]);
+      setCurrentIndex(insertAt);
+      loadAndPlay(track);
+    },
+    [loadAndPlay],
+  );
+
+  // Load a track paused at a given position (cross-device restore).
+  const loadPaused = useCallback(
+    (track: PlayerTrack, positionSeconds: number) => {
+      const seq = ++loadSeqRef.current;
+      void (async () => {
+        let uri: string | null = null;
+        if (track.source.type === 'local') uri = track.source.uri;
+        else if (track.source.url) uri = track.source.url;
+        else if (track.source.slug) {
+          const resolved = await getMediaUrl(track.source.slug).catch(() => null);
+          if (seq !== loadSeqRef.current) return;
+          uri = resolved?.url ?? null;
+        }
+        if (!uri) return;
+        try {
+          if (!playerRef.current) {
+            playerRef.current = createAudioPlayer({ uri });
+            attachListener(playerRef.current);
+          } else {
+            (playerRef.current as any).replace({ uri });
+          }
+          lastPositionWriteRef.current = positionSeconds;
+          setPositionSec(positionSeconds);
+          setDurationSec(track.durationMs / 1000);
+          try {
+            playerRef.current.volume = volumeRef.current;
+            playerRef.current.setPlaybackRate(speedRef.current, 'high');
+          } catch { /* best effort */ }
+          try {
+            await (playerRef.current as any)?.seekTo?.(positionSeconds);
+          } catch { /* best effort */ }
+          AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
+        } catch (e) {
+          console.warn('[IslamicLib] restore load failed', e);
+        }
+      })().catch((e) => console.warn('[IslamicLib] restore load failed', e));
+    },
+    [attachListener],
+  );
+
+  // Local device session restore — keeps the bottom mini player populated
+  // where the user left off across app restarts, even offline or signed out.
+  const localRestoredRef = useRef(false);
+  useEffect(() => {
+    if (localRestoredRef.current) return;
+    localRestoredRef.current = true;
+    AsyncStorage.getItem(LOCAL_SESSION_KEY)
+      .then((raw) => {
+        if (!raw || queueRef.current.length > 0) return;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed?.queue) || parsed.queue.length === 0) return;
+        const tracks: PlayerTrack[] = parsed.queue;
+        const idx = Math.min(Math.max(0, Number(parsed.currentIndex) || 0), tracks.length - 1);
+        setQueue(tracks);
+        setCurrentIndex(idx);
+        if (typeof parsed.volume === 'number') setVolumeState(Math.min(1, Math.max(0, parsed.volume)));
+        if (typeof parsed.speed === 'number') setSpeed(Math.min(2, Math.max(0.5, parsed.speed)));
+        if (typeof parsed.shuffle === 'boolean') setShuffle(parsed.shuffle);
+        if (parsed.repeatMode === 'all' || parsed.repeatMode === 'one' || parsed.repeatMode === 'off') {
+          setRepeatMode(parsed.repeatMode);
+        }
+        const pos = Math.max(0, Number(parsed.positionSec) || 0);
+        if (tracks[idx]) loadPaused(tracks[idx], pos);
+      })
+      .catch(() => {});
+  }, [loadPaused]);
+
+  // Persist local player session (debounced) so quitting never empties the mini player.
+  useEffect(() => {
+    if (queue.length === 0 || currentIndex < 0) return;
+    const timer = setTimeout(() => {
+      const payload = {
+        queue: queue.slice(0, 100),
+        currentIndex,
+        positionSec: Math.floor(positionSecRef.current),
+        volume,
+        speed,
+        shuffle,
+        repeatMode,
+      };
+      AsyncStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(payload)).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [queue, currentIndex, positionSec, volume, speed, shuffle, repeatMode]);
+
+  // Cross-session player-state restore (desktop parity): when the signed-in
+  // account carries a catalog queue from another device/session, bring it
+  // back paused exactly where it left off. Runs at most once per sign-in.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!signedIn) {
+      restoredRef.current = false; // allow the next sign-in to restore again
+      return;
+    }
+    if (restoredRef.current) return;
+    if (queueRef.current.length > 0) {
+      restoredRef.current = true;
+      return;
+    }
+    restoredRef.current = true;
+    let cancelled = false;
+    void getPlayerState()
+      .then((state) => {
+        if (cancelled || !state || state.queue.length === 0) return;
+        if (queueRef.current.length > 0) return; // user started local playback meanwhile
+        const tracks: PlayerTrack[] = state.queue.map((item) => ({
+          id: String(item.id),
+          title: String(item.title ?? 'Untitled'),
+          artist: String(item.primaryArtist?.name ?? 'Unknown artist'),
+          durationMs: Math.max(0, Math.round((item.durationSeconds ?? 0) * 1000)),
+          source: { type: 'remote', slug: item.slug },
+          seed: `${item.id}|${item.title}`,
+          onlineId: String(item.id),
+          onlineSlug: item.slug,
+        }));
+        const idx = Math.min(Math.max(0, state.currentIndex), tracks.length - 1);
+        setQueue(tracks);
+        setCurrentIndex(idx);
+        shuffleOrder.current = [];
+        if (typeof state.volume === 'number') setVolume(Math.min(1, Math.max(0, state.volume)));
+        setShuffle(Boolean(state.shuffle));
+        setRepeatMode(state.repeat === 'all' || state.repeat === 'one' ? state.repeat : 'off');
+        const position = Math.min(Math.max(0, state.positionSeconds ?? 0), 7200);
+        if (tracks[idx]) loadPaused(tracks[idx], position);
+      })
+      .catch(() => { /* sync is best-effort */ });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
+
+  // Autoplay (desktop parity): when a catalog queue ends, append similar
+  // recordings from the website's autoplay endpoint and keep the music on.
+  const autoplaySimilar = useCallback(async () => {
+    if (!signedInRef.current) return;
+    const queue = queueRef.current;
+    const lastOnline = [...queue].reverse().find((track) => track.onlineId);
+    if (!lastOnline?.onlineId) return;
+    try {
+      const items = await getAutoplay(
+        lastOnline.onlineId,
+        queue.map((track) => track.onlineId).filter((id): id is string => !!id),
+      );
+      if (items.length === 0) return;
+      const additions: PlayerTrack[] = items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        artist: item.artist,
+        durationMs: Math.round((item.durationSeconds ?? 0) * 1000),
+        source: { type: 'remote', slug: item.slug },
+        seed: `${item.id}|${item.title}`,
+        onlineId: item.id,
+        onlineSlug: item.slug,
+      }));
+      const insertAt = queueRef.current.length;
+      setQueue((prev) => [...prev, ...additions]);
+      setCurrentIndex(insertAt);
+      shuffleOrder.current = [];
+      if (additions[0]) loadAndPlay(additions[0]);
+    } catch (e) {
+      console.warn('[IslamicLib] autoplay failed', e);
+    }
+  }, [loadAndPlay]);
+
+
+  const handleFinish = useCallback(() => {
+    const mode = repeatModeRef.current;
+    if (mode === 'one') {
+      const tr = currentTrackRef.current;
+      if (tr) loadAndPlay(tr);
+      return;
+    }
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (len === 0) {
+      setCurrentIndex(-1);
+      return;
+    }
+    let nextIdx: number;
+    if (mode === 'all') {
+      nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
+    } else {
+      nextIdx = idx + 1;
+      if (nextIdx >= len) {
+        // End of the catalog queue — desktop autoplay: keep going with
+        // similar recordings, mirroring the website player.
+        void autoplaySimilar();
+        return;
+      }
+    }
+    const tr = queueRef.current[nextIdx];
+    setCurrentIndex(nextIdx);
+    if (tr) loadAndPlay(tr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadAndPlay, pickNextIndex, autoplaySimilar]);
+
+  const toggle = useCallback(() => {
+    const player = playerRef.current;
+    if (!player) return;
+    try {
+      if (isPlaying) player.pause();
+      else player.play();
+    } catch (e) {
+      console.warn('[IslamicLib] toggle failed', e);
+    }
+  }, [isPlaying]);
+
+  const seekTo = useCallback((seconds: number) => {
+    try {
+      Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
+      lastPositionWriteRef.current = seconds;
+      setPositionSec(seconds);
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const next = useCallback(() => {
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (idx < 0 || len === 0) return;
+    const nextIdx = pickNextIndex(idx, 1, len, shuffleRef.current);
+    const tr = queueRef.current[nextIdx];
+    setCurrentIndex(nextIdx);
+    if (tr) loadAndPlay(tr);
+  }, [loadAndPlay, pickNextIndex]);
+
+  const previous = useCallback(() => {
+    const idx = currentIndexRef.current;
+    const len = queueRef.current.length;
+    if (idx < 0 || len === 0) return;
+    // Standard behavior: restart track if >3s in, else go to previous.
+    if (positionSecRef.current > 3) {
+      const tr = queueRef.current[idx];
+      if (tr) loadAndPlay(tr);
+      return;
+    }
+    const prevIdx = pickNextIndex(idx, -1, len, shuffleRef.current);
+    const tr = queueRef.current[prevIdx];
+    setCurrentIndex(prevIdx);
+    if (tr) loadAndPlay(tr);
+  }, [loadAndPlay, pickNextIndex]);
+
+  const reorderQueue = useCallback((from: number, to: number) => {
+    if (from === to) return;
+    const len = queueRef.current.length;
+    if (from < 0 || to < 0 || from >= len || to >= len) return;
+    setQueue((prev) => {
+      const nextArr = [...prev];
+      const [moved] = nextArr.splice(from, 1);
+      nextArr.splice(to, 0, moved);
+      return nextArr;
+    });
+    // Keep the playing track pinned to its new position.
+    setCurrentIndex((idx) => {
+      if (idx === from) return to;
+      if (from < idx && to >= idx) return idx - 1;
+      if (from > idx && to <= idx) return idx + 1;
+      return idx;
+    });
+    shuffleOrder.current = [];
+  }, []);
+
+  const playAt = useCallback(
+    (index: number) => {
+      const len = queueRef.current.length;
+      if (index < 0 || index >= len) return;
+      const tr = queueRef.current[index];
+      setCurrentIndex(index);
+      shuffleOrder.current = [];
+      if (tr) loadAndPlay(tr);
+    },
+    [loadAndPlay],
+  );
+
+  // Sleep timer — pauses playback when the countdown runs out.
+  useEffect(() => {
+    if (sleepTimerSec == null) return;
+    if (sleepTimerSec <= 0) {
+      try {
+        playerRef.current?.pause();
+      } catch {
+        /* best effort */
+      }
+      setSleepTimerSec(null);
+      return;
+    }
+    const timer = setInterval(() => setSleepTimerSec((s) => (s == null ? null : s - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [sleepTimerSec]);
+
+  const cycleSleepTimer = useCallback(() => {
+    setSleepTimerSec((current) => {
+      if (current == null) return 15 * 60;
+      const steps = [15 * 60, 30 * 60, 45 * 60, 60 * 60];
+      const idx = steps.indexOf(current);
+      if (idx === -1) return steps[0];
+      if (idx === steps.length - 1) return null;
+      return steps[idx + 1];
+    });
+  }, []);
+
+  const setSpeedValue = useCallback((nextSpeed: number) => {
+    const clamped = Math.min(2, Math.max(0.5, Number(nextSpeed) || 1));
+    setSpeed(clamped);
+    try {
+      playerRef.current?.setPlaybackRate(clamped, 'high');
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const cycleSpeed = useCallback(() => {
+    setSpeed((current) => {
+      const steps = [0.5, 0.75, 1, 1.25, 1.5, 2];
+      const idx = steps.indexOf(current);
+      const next = steps[(idx + 1) % steps.length];
+      try {
+        playerRef.current?.setPlaybackRate(next, 'high');
+      } catch {
+        /* best effort */
+      }
+      return next;
+    });
+  }, []);
+
+  const setEqBand = useCallback((index: number, gain: number) => {
+    setEq((current) => {
+      const bands = [...current.bands];
+      bands[index] = clampGain(gain);
+      const next: EqSnapshot = {
+        enabled: true,
+        bands,
+        preset: matchPreset(bands),
+      };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const applyEqPreset = useCallback((name: string) => {
+    setEq((current) => {
+      const found = EQ_PRESETS.find((p) => p.name === name);
+      const next: EqSnapshot = {
+        enabled: true,
+        preset: name,
+        bands: found ? [...found.bands] : [...current.bands],
+      };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const setEqEnabled = useCallback((enabled: boolean) => {
+    setEq((current) => {
+      const next: EqSnapshot = { ...current, enabled };
+      void saveEq(next);
+      return next;
+    });
+  }, []);
+
+  const resetEq = useCallback(() => {
+    const next: EqSnapshot = {
+      enabled: true,
+      preset: 'Flat',
+      bands: [0, 0, 0, 0, 0],
+    };
+    setEq(next);
+    void saveEq(next);
+  }, []);
+
+  const setVizMode = useCallback((mode: VisualizerMode) => {
+    setVizModeState(mode);
+    AsyncStorage.setItem(VIZ_KEY, mode).catch(() => {});
+  }, []);
+
+  const cycleVizMode = useCallback(() => {
+    setVizModeState((current) => {
+      const idx = VISUALIZER_MODES.indexOf(current);
+      const next = VISUALIZER_MODES[(idx + 1) % VISUALIZER_MODES.length]!;
+      AsyncStorage.setItem(VIZ_KEY, next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const setVolume = useCallback((v: number) => {
+    const clamped = Math.max(0, Math.min(1, v));
+    setVolumeState(clamped);
+    try {
+      if (playerRef.current) playerRef.current.volume = clamped;
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const pause = useCallback(() => {
+    try {
+      playerRef.current?.pause();
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const toggleShuffle = useCallback(() => {
+    shuffleOrder.current = [];
+    setShuffle((v) => !v);
+  }, []);
+
+  const cycleRepeat = useCallback(() => {
+    setRepeatMode((m) => (m === 'off' ? 'all' : m === 'all' ? 'one' : 'off'));
+  }, []);
+
+  const value = useMemo<PlayerContextValue>(
+    () => ({
+      queue,
+      currentIndex,
+      currentTrack,
+      isPlaying,
+      positionSec,
+      durationSec,
+      repeatMode,
+      shuffle,
+      expanded,
+      setExpanded,
+      playQueue,
+      playTrack,
+      toggle,
+      next,
+      previous,
+      seekTo,
+      toggleShuffle,
+      cycleRepeat,
+      reorderQueue,
+      playAt,
+      speed,
+      cycleSpeed,
+      setSpeedValue,
+      volume,
+      setVolume,
+      sleepTimerSec,
+      cycleSleepTimer,
+      pause,
+      eq,
+      setEqBand,
+      applyEqPreset,
+      setEqEnabled,
+      resetEq,
+      vizMode,
+      setVizMode,
+      cycleVizMode,
+    }),
+    [
+      queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
+      repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
+      previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
+      speed, cycleSpeed, setSpeedValue, volume, setVolume, sleepTimerSec,
+      cycleSleepTimer, pause, eq, setEqBand, applyEqPreset, setEqEnabled,
+      resetEq, vizMode, setVizMode, cycleVizMode,
+    ],
+  );
+
+  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+}

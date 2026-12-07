@@ -21,7 +21,7 @@ npm run frontend:build
 npm run build
 ```
 
-Or from the repository root, run `apps\desktop\build-windows.bat`. The NSIS `.exe` and MSI are written below `apps/desktop/src-tauri/target/release/bundle/`.
+Or from the repository root, run `apps\desktop\build-windows.bat`. The MSI installer is written below `apps/desktop/src-tauri/target/release/bundle/msi/`.
 
 ## Limitations
 

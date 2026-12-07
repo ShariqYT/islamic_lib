@@ -1,36 +1,45 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   AppearanceMode,
   Crossfade,
+  DownloadedTrack,
+  KhatamPlan,
+  LocalReminder,
   PageId,
   QueueSnapshot,
   SleepTimer,
   SurfaceMaterial,
   ThemeId,
   Track,
+  TrackSnapshot,
+  UiLanguage,
   VisualizerQuality,
+  VisualizerFps,
 } from "../types";
+import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
+import { themeAccent } from "../lib/themes";
+import { snapshotOf, snapshotToTrack } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
-import {
-  seedFavorites,
-  seedListeningSeconds,
-  seedPlayCounts,
-  seedPlaylists,
-  seedPositions,
-  seedRecentIds,
-  seedTracks,
-} from "../data/seed";
 
 type Store = {
   page: PageId;
   tracks: Track[];
   folders: string[];
+  /** Snapshots of every track seen this session — persisted so favorites,
+   *  recents, playlists and Insights survive folder removal. */
+  trackSnapshots: Record<string, TrackSnapshot>;
+  /** Individual audio files added via drag & drop (persisted, re-scanned on launch). */
+  addedFiles: string[];
   libraryLoading: boolean;
   libraryError: string | null;
   currentId: string;
   playing: boolean;
   elapsed: number;
+  /** Fractional playhead seconds — used for silky extrapolation. */
+  elapsedFloat: number;
+  /** Seconds of media buffered ahead (for the YouTube-style timeline). */
+  buffered: number;
   queue: string[];
   favorites: string[];
   recentIds: string[];
@@ -41,12 +50,19 @@ type Store = {
   appearanceMode: AppearanceMode;
   equalizer: number[];
   equalizerPreset: string;
+  equalizerEnabled: boolean;
   visualizerQuality: VisualizerQuality;
+  visualizerFps: VisualizerFps;
   zenMode: boolean;
   sidebarCollapsed: boolean;
   expanded: boolean;
   queueOpen: boolean;
   lyricsOpen: boolean;
+  /** Multi-track selection (session only — never persisted). */
+  selection: string[];
+  selectionAnchor: string | null;
+  /** Pending deep-link consumed by the albums/reciters pages on mount. */
+  pageIntent: { kind: "album" | "reciter"; value: string } | null;
   query: string;
   volume: number;
   speed: number;
@@ -64,9 +80,76 @@ type Store = {
   crossfade: Crossfade;
   // Saved queue snapshots the user can restore.
   queueSnapshots: QueueSnapshot[];
+  // Online catalog + account (website) state
+  apiBaseUrl: string;
+  signedInEmail: string | null;
+  accountName: string;
+  accountAvatar: string | null;
+  unreadNotifications: number;
+  downloads: Record<string, DownloadedTrack>;
+  downloadingSlugs: string[];
+  lastPlayerSyncAt: number;
+  uiLanguage: UiLanguage;
+  // Qur'an reader preferences
+  quranTranslation: string;
+  quranReciter: string;
+  quranFontSize: number;
+  quranBookmarks: string[];
+  quranLastRead: string | null;
+  quranMemorise: boolean;
+  tafsirSlug: string | null;
+  khatamPlan: KhatamPlan | null;
+  // Prayer preferences
+  prayerPlaceId: string;
+  prayerMethod: string;
+  prayerMadhab: string;
+  prayerCustom: { latitude: number; longitude: number; label: string } | null;
+  prayerAlerts: boolean;
+  // Dhikr counter
+  dhikrCounts: Record<string, number>;
+  dhikrPresetId: string;
+  dhikrTarget: number;
+  // Personal reminders kept on this device
+  localReminders: LocalReminder[];
   setPage: (page: PageId) => void;
+  setApiBaseUrl: (url: string) => void;
+  setSignedIn: (email: string | null) => void;
+  setAccountName: (name: string) => void;
+  setAccountAvatar: (url: string | null) => void;
+  setUnreadNotifications: (count: number) => void;
+  addOnlineTracks: (tracks: Track[]) => void;
+  setDownloaded: (download: DownloadedTrack) => void;
+  removeDownload: (slug: string) => void;
+  setDownloading: (slug: string, active: boolean) => void;
+  setLastPlayerSyncAt: (at: number) => void;
+  setUiLanguage: (language: UiLanguage) => void;
+  setQuranTranslation: (code: string) => void;
+  setQuranReciter: (id: string) => void;
+  setQuranFontSize: (size: number) => void;
+  toggleQuranBookmark: (reference: string) => void;
+  setQuranLastRead: (reference: string | null) => void;
+  setQuranMemorise: (enabled: boolean) => void;
+  setTafsirSlug: (slug: string | null) => void;
+  setKhatamPlan: (plan: KhatamPlan | null) => void;
+  setPrayerPlaceId: (id: string) => void;
+  setPrayerMethod: (method: string) => void;
+  setPrayerMadhab: (madhab: string) => void;
+  setPrayerCustom: (custom: { latitude: number; longitude: number; label: string } | null) => void;
+  setPrayerAlerts: (enabled: boolean) => void;
+  setDhikrPreset: (id: string, target: number) => void;
+  incrementDhikr: () => void;
+  resetDhikr: () => void;
+  addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
+  updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
+  removeLocalReminder: (id: string) => void;
   setTracks: (tracks: Track[]) => void;
   setFolders: (folders: string[]) => void;
+  addAddedFiles: (paths: string[]) => void;
+  setAddedFiles: (paths: string[]) => void;
+  /** Remove an indexed folder from the library (files on disk stay).
+   *  Favorites, playlists, recents, play counts and listening time are kept
+   *  via persisted track snapshots and reappear when the folder returns. */
+  removeFolder: (path: string) => void;
   setLibraryLoading: (loading: boolean) => void;
   setLibraryError: (error: string | null) => void;
   play: (id: string) => void;
@@ -82,7 +165,9 @@ type Store = {
   setAppearanceMode: (mode: AppearanceMode) => void;
   setEqualizer: (bands: number[]) => void;
   setEqualizerPreset: (name: string, bands: number[]) => void;
+  setEqualizerEnabled: (enabled: boolean) => void;
   setVisualizerQuality: (quality: VisualizerQuality) => void;
+  setVisualizerFps: (fps: VisualizerFps) => void;
   toggleZenMode: () => void;
   setExpanded: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
@@ -94,6 +179,15 @@ type Store = {
   cycleRepeat: () => void;
   setViz: (viz: string) => void;
   enqueue: (id: string) => void;
+  /** Insert after the current track in the queue (like "Add next"). */
+  playNext: (id: string) => void;
+  /** Bulk favourite/unfavourite for the multi-selection. */
+  setFavoriteMany: (ids: string[], favorite: boolean) => void;
+  toggleSelect: (id: string) => void;
+  selectRangeTo: (orderedIds: string[], id: string) => void;
+  selectAllIds: (ids: string[]) => void;
+  clearSelection: () => void;
+  setPageIntent: (intent: { kind: "album" | "reciter"; value: string } | null) => void;
   removeQueued: (id: string) => void;
   clearQueue: () => void;
   createPlaylist: (name: string) => void;
@@ -111,7 +205,101 @@ type Store = {
   loadQueueSnapshot: (at: number) => void;
   deleteQueueSnapshot: (at: number) => void;
 };
-const initialTracks: Track[] = seedTracks.length ? seedTracks : libraryTracks;
+/**
+ * Write-coalescing localStorage for the persisted player store.
+ *
+ * The store `set()`s once per second during playback (elapsed, positions,
+ * listeningSeconds) and the partialized state includes larger collections
+ * (addedFiles, downloads, queueSnapshots...). Serializing and writing that
+ * on every set wastes CPU and disk on low-end machines. Writes are
+ * therefore debounced to at most one flush per 1.5s — state is identical
+ * within that window for practical purposes — and flushed synchronously on
+ * pagehide/beforeunload so nothing is lost on quit.
+ */
+let flushStorageNow: () => void = () => {};
+export function flushPersistedPlayerState() {
+  flushStorageNow();
+}
+
+const debouncedStorage = (() => {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let pending: [string, string] | null = null;
+  let lastCurrentId = "";
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (!pending) return;
+    const [name, value] = pending;
+    pending = null;
+    try {
+      window.localStorage.setItem(name, value);
+    } catch {
+      /* storage full or unavailable — the in-memory state still works */
+    }
+  };
+  flushStorageNow = flush;
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flush();
+    });
+  }
+  return {
+    getItem: (name: string) => {
+      try {
+        return window.localStorage.getItem(name);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name: string, value: string) => {
+      pending = [name, value];
+      // If currentId changed, flush synchronously so quitting right after
+      // starting a track never loses the new track.
+      const m = /"currentId":"([^"]*)"/.exec(value);
+      const cid = m ? m[1]! : "";
+      if (cid !== lastCurrentId) {
+        lastCurrentId = cid;
+        flush();
+        return;
+      }
+      if (timer) return;
+      timer = setTimeout(flush, 1000);
+    },
+    removeItem: (name: string) => {
+      pending = null;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try {
+        window.localStorage.removeItem(name);
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+})();
+
+const initialTracks: Track[] = libraryTracks;
+const initialSnapshots = () => {
+  const out: Record<string, TrackSnapshot> = {};
+  for (const track of initialTracks) out[track.id] = snapshotOf(track);
+  return out;
+};
+/** Merge fresh snapshots in; existing keys are overwritten with newer data. */
+const withSnapshots = (
+  snapshots: Record<string, TrackSnapshot>,
+  list: Track[],
+): Record<string, TrackSnapshot> => {
+  if (!list.length) return snapshots;
+  const next = { ...snapshots };
+  for (const track of list) next[track.id] = snapshotOf(track);
+  return next;
+};
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
 export const usePlayer = create<Store>()(
@@ -119,23 +307,29 @@ export const usePlayer = create<Store>()(
     (set, get) => ({
       page: "home",
       tracks: initialTracks,
+      trackSnapshots: initialSnapshots(),
       folders: [],
+      addedFiles: [],
       libraryLoading: false,
       libraryError: null,
       currentId: initialTracks[0]?.id ?? "",
       playing: false,
       elapsed: 0,
+      elapsedFloat: 0,
+      buffered: 0,
       queue: initialQueue,
-      favorites: [...seedFavorites],
-      recentIds: [...seedRecentIds],
-      playCounts: { ...seedPlayCounts },
+      favorites: [],
+      recentIds: [],
+      playCounts: {},
       theme: "watermelon",
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
       appearanceMode: "system",
       equalizer: [0, 0, 0, 0, 0],
       equalizerPreset: "Flat",
+      equalizerEnabled: true,
       visualizerQuality: "balanced",
+      visualizerFps: "auto",
       zenMode: false,
       sidebarCollapsed: false,
       expanded: false,
@@ -144,45 +338,144 @@ export const usePlayer = create<Store>()(
       query: "",
       volume: 72,
       speed: 1,
+      selection: [],
+      selectionAnchor: null,
+      pageIntent: null,
       shuffle: false,
       repeatMode: "off",
       viz: "Spectrum",
-      playlists: seedPlaylists.map((p) => ({ ...p, ids: [...p.ids] })),
-      listeningSeconds: { ...seedListeningSeconds },
-      positions: { ...seedPositions },
+      playlists: [],
+      listeningSeconds: {},
+      positions: {},
       sleepTimer: { kind: "off" },
       crossfade: { enabled: false, seconds: 4 },
       queueSnapshots: [],
-      setPage: (page) => set({ page, query: "" }),
+      apiBaseUrl: DEFAULT_API_BASE,
+      signedInEmail: null,
+      accountName: "",
+      accountAvatar: null,
+      unreadNotifications: 0,
+      downloads: {},
+      downloadingSlugs: [],
+      lastPlayerSyncAt: 0,
+      uiLanguage: "en",
+      quranTranslation: "en",
+      quranReciter: "ar.alafasy",
+      quranFontSize: 30,
+      quranBookmarks: [],
+      quranLastRead: null,
+      quranMemorise: false,
+      tafsirSlug: null,
+      khatamPlan: null,
+      prayerPlaceId: "kanpur",
+      prayerMethod: "Karachi",
+      prayerMadhab: "hanafi",
+      prayerCustom: null,
+      prayerAlerts: true,
+      dhikrCounts: {},
+      dhikrPresetId: "subhanallah",
+      dhikrTarget: 33,
+      localReminders: [],
+      setPage: (page) => set({ page, query: "", selection: [], selectionAnchor: null }),
       setTracks: (next) => {
-        replaceTracks(next);
+        // Local scans replace local/demo tracks but keep online, downloaded,
+        // and active/queued snapshot-revived recordings so the mini player
+        // never goes blank after a folder scan on startup.
+        const prev = get();
+        const keepIds = new Set([
+          ...(prev.currentId ? [prev.currentId] : []),
+          ...prev.queue,
+        ]);
+        const extras = prev.tracks.filter(
+          (track) =>
+            (track.source === "online" ||
+              track.source === "download" ||
+              keepIds.has(track.id)) &&
+            !next.some((item) => item.id === track.id),
+        );
+        const merged = [...next, ...extras];
+        replaceTracks(merged);
+        const snapshots = withSnapshots(get().trackSnapshots, merged);
         const existingQueue = get().queue.filter((id) =>
-          next.some((track) => track.id === id),
+          merged.some((track) => track.id === id),
         );
         set({
-          tracks: next,
+          tracks: merged,
+          trackSnapshots: snapshots,
           libraryLoading: false,
           libraryError: null,
           queue: existingQueue.length
             ? existingQueue
-            : next.map((track) => track.id),
-          currentId: next.some((track) => track.id === get().currentId)
+            : merged.map((track) => track.id),
+          currentId: merged.some((track) => track.id === get().currentId)
             ? get().currentId
             : "",
         });
       },
       setFolders: (folders) => set({ folders }),
+      addAddedFiles: (paths) =>
+        set((state) => ({
+          addedFiles: [...new Set([...state.addedFiles, ...paths])],
+        })),
+      setAddedFiles: (paths) => set({ addedFiles: [...new Set(paths)] }),
+      removeFolder: (path) => {
+        const normalize = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
+        const esc = normalize(path);
+        const windows = /^[a-zA-Z]:/i.test(esc);
+        const belongs = (file?: string) => {
+          if (!file) return false;
+          const candidate = normalize(file);
+          if (windows) return candidate.toLowerCase().startsWith(`${esc.toLowerCase()}/`);
+          return candidate.startsWith(`${esc}/`);
+        };
+        set((state) => {
+          const removedIds = new Set(
+            state.tracks.filter((track) => belongs(track.path)).map((track) => track.id),
+          );
+          const wasCurrent = removedIds.has(state.currentId);
+          return {
+            folders: state.folders.filter((folder) => folder !== path),
+            tracks: state.tracks.filter((track) => !removedIds.has(track.id)),
+            queue: state.queue.filter((id) => !removedIds.has(id)),
+            // Deliberately untouched: favorites, playlists, recentIds,
+            // playCounts, listeningSeconds, positions — they persist across
+            // folder removal and come back to life if the folder returns.
+            ...(wasCurrent
+              ? { currentId: "", playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 }
+              : {}),
+          };
+        });
+      },
       setLibraryLoading: (libraryLoading) => set({ libraryLoading }),
       setLibraryError: (libraryError) =>
         set({ libraryError, libraryLoading: false }),
       play: (id) => {
         const state = get();
-        if (!state.tracks.some((item) => item.id === id)) return;
+        if (!state.tracks.some((item) => item.id === id)) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("nasheed-toast", {
+                detail: "That recording isn't in your library anymore — re-add its folder to play it.",
+              }),
+            );
+          }
+          return;
+        }
+        const trackObj = state.tracks.find((item) => item.id === id);
         const resume = state.positions[id] ?? 0;
         set({
           currentId: id,
           playing: true,
+          ...(trackObj
+            ? {
+                trackSnapshots: {
+                  ...state.trackSnapshots,
+                  [id]: snapshotOf(trackObj),
+                },
+              }
+            : {}),
           elapsed: resume,
+          elapsedFloat: resume,
           queue: [id, ...state.queue.filter((item) => item !== id)],
           recentIds: [
             id,
@@ -214,7 +507,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         if (i >= q.length - 1 && state.repeatMode === "off") {
-          set({ playing: false, elapsed: 0 });
+          set({ playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 });
           return;
         }
         const nextIndex =
@@ -225,6 +518,7 @@ export const usePlayer = create<Store>()(
         set({
           currentId: nextId,
           elapsed: 0,
+          elapsedFloat: 0,
           playing: true,
           recentIds: [
             nextId,
@@ -247,7 +541,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         const id = q[i < 0 ? q.length - 1 : (i - 1 + q.length) % q.length]!;
-        set({ currentId: id, elapsed: 0, playing: true });
+        set({ currentId: id, elapsed: 0, elapsedFloat: 0, buffered: 0, playing: true });
       },
       tick: () => {
         const state = get();
@@ -256,13 +550,17 @@ export const usePlayer = create<Store>()(
         );
         if (!current || !state.playing) return;
         if (state.elapsed >= current.duration) {
-          if (state.repeatMode === "one") set({ elapsed: 0 });
+          if (state.repeatMode === "one") set({ elapsed: 0, elapsedFloat: 0 });
           else get().next();
           return;
         }
-        const nextElapsed = state.elapsed + 1;
+        // advance by playback rate so the preview respects 0.25x–2x speeds
+        const nextElapsed = state.elapsed + (state.speed || 1);
         set((s) => ({
           elapsed: nextElapsed,
+          elapsedFloat: nextElapsed,
+          // simulate a buffered window ~25s ahead of the playhead (preview only)
+          buffered: Math.min(current.duration, nextElapsed + 25),
           listeningSeconds: {
             ...s.listeningSeconds,
             [state.currentId]: (s.listeningSeconds[state.currentId] ?? 0) + 1,
@@ -273,15 +571,22 @@ export const usePlayer = create<Store>()(
           },
         }));
       },
-      toggleFavorite: (id) =>
-        set((state) => ({
-          favorites: state.favorites.includes(id)
-            ? state.favorites.filter((item) => item !== id)
-            : [...state.favorites, id],
-        })),
+      toggleFavorite: (id) => {
+        const state = get();
+        const track = state.tracks.find((item) => item.id === id);
+        const favorite = !state.favorites.includes(id);
+        set({
+          favorites: favorite
+            ? [...state.favorites, id]
+            : state.favorites.filter((item) => item !== id),
+        });
+        if (track?.onlineId && state.signedInEmail) {
+          void setServerFavorite(track.onlineId, favorite).catch(() => undefined);
+        }
+      },
       toggleSidebar: () =>
         set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) => set({ theme, accent: themeAccent(theme) }),
       setAccent: (accent) => set({ accent }),
       setSurfaceMaterial: (surfaceMaterial) => set({ surfaceMaterial }),
       setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
@@ -289,7 +594,9 @@ export const usePlayer = create<Store>()(
         set({ equalizer, equalizerPreset: "Custom" }),
       setEqualizerPreset: (equalizerPreset, equalizer) =>
         set({ equalizerPreset, equalizer }),
+      setEqualizerEnabled: (equalizerEnabled) => set({ equalizerEnabled }),
       setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
+      setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
       toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
       setExpanded: (expanded) => set({ expanded }),
       setQueueOpen: (queueOpen) => set({ queueOpen }),
@@ -308,10 +615,58 @@ export const usePlayer = create<Store>()(
                 : "off",
         })),
       setViz: (viz) => set({ viz }),
-      enqueue: (id) =>
+      enqueue: (id) => {
+        const state = get();
+        if (!state.tracks.some((item) => item.id === id)) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("nasheed-toast", {
+                detail: "That recording isn't in your library anymore — re-add its folder to play it.",
+              }),
+            );
+          }
+          return;
+        }
         set((state) => ({
           queue: state.queue.includes(id) ? state.queue : [...state.queue, id],
+        }));
+      },
+      playNext: (id) =>
+        set((state) => {
+          if (!state.tracks.some((item) => item.id === id)) return state;
+          const q = state.queue.filter((item) => item !== id);
+          const cur = q.indexOf(state.currentId);
+          const insertAt = cur < 0 ? 0 : cur + 1;
+          q.splice(insertAt, 0, id);
+          return { queue: q };
+        }),
+      setFavoriteMany: (ids, favorite) =>
+        set((state) => ({
+          favorites: favorite
+            ? [...new Set([...state.favorites, ...ids])]
+            : state.favorites.filter((id) => !ids.includes(id)),
         })),
+      toggleSelect: (id) =>
+        set((state) => ({
+          selection: state.selection.includes(id)
+            ? state.selection.filter((item) => item !== id)
+            : [...state.selection, id],
+          selectionAnchor: id,
+        })),
+      selectRangeTo: (orderedIds, id) =>
+        set((state) => {
+          const anchor =
+            state.selectionAnchor && orderedIds.includes(state.selectionAnchor)
+              ? state.selectionAnchor
+              : orderedIds[0];
+          const a = orderedIds.indexOf(anchor);
+          const b = orderedIds.indexOf(id);
+          const [from, to] = a <= b ? [a, b] : [b, a];
+          return { selection: orderedIds.slice(from, to + 1) };
+        }),
+      selectAllIds: (ids) => set({ selection: [...new Set(ids)] }),
+      clearSelection: () => set({ selection: [], selectionAnchor: null }),
+      setPageIntent: (pageIntent) => set({ pageIntent }),
       removeQueued: (id) =>
         set((state) => ({ queue: state.queue.filter((item) => item !== id) })),
       clearQueue: () => set({ queue: [] }),
@@ -358,7 +713,7 @@ export const usePlayer = create<Store>()(
       restorePosition: (id) =>
         set((state) => {
           const pos = state.positions[id] ?? 0;
-          return { currentId: id, playing: true, elapsed: pos };
+          return { currentId: id, playing: true, elapsed: pos, elapsedFloat: pos };
         }),
       clearPosition: (id) =>
         set((state) => {
@@ -383,12 +738,266 @@ export const usePlayer = create<Store>()(
         set((state) => ({
           queueSnapshots: state.queueSnapshots.filter((s) => s.at !== at),
         })),
+      setApiBaseUrl: (apiBaseUrl) => {
+        configureApiBase(apiBaseUrl);
+        set({ apiBaseUrl });
+      },
+      setSignedIn: (signedInEmail) =>
+        set(
+          signedInEmail
+            ? { signedInEmail }
+            : { signedInEmail: null, unreadNotifications: 0, accountName: "", accountAvatar: null },
+        ),
+      setAccountName: (accountName) => set({ accountName }),
+      setAccountAvatar: (accountAvatar) => set({ accountAvatar }),
+      setUnreadNotifications: (unreadNotifications) => set({ unreadNotifications }),
+      addOnlineTracks: (incoming) => {
+        if (!incoming.length) return;
+        const state = get();
+        const byId = new Map(state.tracks.map((track) => [track.id, track]));
+        let changed = false;
+        for (const track of incoming) {
+          const existing = byId.get(track.id);
+          // A downloaded copy wins over the streaming entry for the same id.
+          if (existing?.source === "download" && track.source === "online") continue;
+          byId.set(track.id, { ...existing, ...track });
+          changed = true;
+        }
+        if (!changed) return;
+        const merged = [...byId.values()];
+        replaceTracks(merged);
+        const snapshots = withSnapshots(state.trackSnapshots, merged);
+        set({ tracks: merged, trackSnapshots: snapshots });
+      },
+      setDownloaded: (download) =>
+        set((state) => ({
+          downloads: { ...state.downloads, [download.slug]: download },
+          downloadingSlugs: state.downloadingSlugs.filter((s) => s !== download.slug),
+        })),
+      removeDownload: (slug) =>
+        set((state) => {
+          const downloads = { ...state.downloads };
+          delete downloads[slug];
+          return { downloads };
+        }),
+      setDownloading: (slug, active) =>
+        set((state) => ({
+          downloadingSlugs: active
+            ? state.downloadingSlugs.includes(slug)
+              ? state.downloadingSlugs
+              : [...state.downloadingSlugs, slug]
+            : state.downloadingSlugs.filter((s) => s !== slug),
+        })),
+      setLastPlayerSyncAt: (lastPlayerSyncAt) => set({ lastPlayerSyncAt }),
+      setUiLanguage: (uiLanguage) => set({ uiLanguage }),
+      setQuranTranslation: (quranTranslation) => set({ quranTranslation }),
+      setQuranReciter: (quranReciter) => set({ quranReciter }),
+      setQuranFontSize: (quranFontSize) => set({ quranFontSize }),
+      toggleQuranBookmark: (reference) =>
+        set((state) => ({
+          quranBookmarks: state.quranBookmarks.includes(reference)
+            ? state.quranBookmarks.filter((r) => r !== reference)
+            : [...state.quranBookmarks, reference],
+        })),
+      setQuranLastRead: (quranLastRead) => set({ quranLastRead }),
+      setQuranMemorise: (quranMemorise) => set({ quranMemorise }),
+      setTafsirSlug: (tafsirSlug) => set({ tafsirSlug }),
+      setKhatamPlan: (khatamPlan) => set({ khatamPlan }),
+      setPrayerPlaceId: (prayerPlaceId) => set({ prayerPlaceId, prayerCustom: null }),
+      setPrayerMethod: (prayerMethod) => set({ prayerMethod }),
+      setPrayerMadhab: (prayerMadhab) => set({ prayerMadhab }),
+      setPrayerCustom: (prayerCustom) => set({ prayerCustom }),
+      setPrayerAlerts: (prayerAlerts) => set({ prayerAlerts }),
+      setDhikrPreset: (dhikrPresetId, dhikrTarget) => set({ dhikrPresetId, dhikrTarget }),
+      incrementDhikr: () =>
+        set((state) => ({
+          dhikrCounts: {
+            ...state.dhikrCounts,
+            [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
+          },
+        })),
+      resetDhikr: () =>
+        set((state) => ({
+          dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 },
+        })),
+      addLocalReminder: (reminder) =>
+        set((state) => ({
+          localReminders: [
+            ...state.localReminders,
+            { ...reminder, id: crypto.randomUUID() },
+          ],
+        })),
+      updateLocalReminder: (id, patch) =>
+        set((state) => ({
+          localReminders: state.localReminders.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        })),
+      removeLocalReminder: (id) =>
+        set((state) => ({
+          localReminders: state.localReminders.filter((r) => r.id !== id),
+        })),
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 4,
+      version: 7,
+      storage: createJSONStorage(() => debouncedStorage),
+      merge: (persistedState, currentState) => {
+        const merged = {
+          ...currentState,
+          ...(persistedState as Partial<Store>),
+          // A countdown must not silently re-arm on the next launch.
+          sleepTimer: { kind: "off" as const },
+          // Relaunch is always a paused, restored session — never autoplay.
+          playing: false,
+        };
+        // Rebuild the queue/current track from persisted ids. Track metadata
+        // for anything not currently loaded (online catalog streams, added
+        // files whose folder was re-added, snapshots) is revived from the
+        // persisted snapshots, so the mini player shows exactly where the
+        // user left off instead of an empty shell.
+        const persisted = persistedState as Partial<Store> | undefined;
+        const existing = new Map(merged.tracks.map((track) => [track.id, track]));
+        // Revive any downloaded tracks into the track table at startup so they
+        // are available to the mini player before the Downloads page mounts.
+        for (const dl of Object.values(merged.downloads ?? {})) {
+          const dlId = `online:${dl.onlineId}`;
+          if (!existing.has(dlId)) {
+            const dlTrack: Track = {
+              id: dlId,
+              title: dl.title,
+              reciter: dl.reciter,
+              album: dl.album,
+              duration: dl.duration,
+              palette: "emerald",
+              mark: "DL",
+              source: "download",
+              path: dl.path,
+              onlineId: dl.onlineId,
+              slug: dl.slug,
+            };
+            existing.set(dlId, dlTrack);
+            merged.tracks = [...merged.tracks, dlTrack];
+          }
+        }
+        const rawQueue = Array.isArray(persisted?.queue) ? persisted!.queue! : [];
+        const savedCurrent = typeof persisted?.currentId === "string" ? persisted.currentId : "";
+        const candidateIds = Array.from(
+          new Set([...(savedCurrent ? [savedCurrent] : []), ...rawQueue]),
+        );
+        if (candidateIds.length > 0) {
+          const revived: Track[] = [];
+          for (const id of candidateIds) {
+            if (existing.has(id)) continue;
+            const snap = merged.trackSnapshots?.[id];
+            if (snap) {
+              const track = snapshotToTrack(snap);
+              existing.set(id, track);
+              revived.push(track);
+            }
+          }
+          if (revived.length) merged.tracks = [...merged.tracks, ...revived];
+          const queueIds = rawQueue.filter((id) => existing.has(id));
+          if (savedCurrent && existing.has(savedCurrent) && !queueIds.includes(savedCurrent)) {
+            queueIds.unshift(savedCurrent);
+          }
+          if (queueIds.length > 0) merged.queue = queueIds;
+          merged.currentId =
+            savedCurrent && existing.has(savedCurrent)
+              ? savedCurrent
+              : (queueIds[0] ?? currentState.currentId);
+          const posFallback = merged.currentId ? (merged.positions?.[merged.currentId] ?? 0) : 0;
+          const rawElapsed = Number(persisted?.elapsed ?? 0);
+          merged.elapsed = Math.max(0, Math.floor(rawElapsed > 0 ? rawElapsed : posFallback));
+          merged.elapsedFloat = merged.elapsed;
+        }
+        return merged;
+      },
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 6) {
+          // v6 adds visualizerFps ("auto" matches the monitor refresh rate).
+          if (state.visualizerFps === undefined) state.visualizerFps = "auto";
+        }
+        if (version < 7) {
+          // Remove the built-in t1–t14 sample library and its demo listening
+          // state while preserving every real local or catalog track.
+          const isDefaultSampleId = (id: string) =>
+            /^t(?:[1-9]|1[0-4])$/.test(id);
+          const withoutSamples = (ids: string[]) =>
+            ids.filter((id) => !isDefaultSampleId(id));
+          if (state.tracks) {
+            state.tracks = state.tracks.filter(
+              (track) => !isDefaultSampleId(track.id),
+            );
+          }
+          if (state.trackSnapshots) {
+            state.trackSnapshots = Object.fromEntries(
+              Object.entries(state.trackSnapshots).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.queue) state.queue = withoutSamples(state.queue);
+          if (state.currentId && isDefaultSampleId(state.currentId)) {
+            state.currentId = "";
+            state.elapsed = 0;
+          }
+          if (state.favorites) state.favorites = withoutSamples(state.favorites);
+          if (state.recentIds) state.recentIds = withoutSamples(state.recentIds);
+          if (state.playCounts) {
+            state.playCounts = Object.fromEntries(
+              Object.entries(state.playCounts).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.listeningSeconds) {
+            state.listeningSeconds = Object.fromEntries(
+              Object.entries(state.listeningSeconds).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.positions) {
+            state.positions = Object.fromEntries(
+              Object.entries(state.positions).filter(([id]) => !isDefaultSampleId(id)),
+            );
+          }
+          if (state.playlists) {
+            state.playlists = state.playlists
+              .filter((playlist) => playlist.id !== "p1" && playlist.id !== "p2")
+              .map((playlist) => ({ ...playlist, ids: withoutSamples(playlist.ids) }));
+          }
+          if (state.queueSnapshots) {
+            state.queueSnapshots = state.queueSnapshots
+              .map((snapshot) => ({ ...snapshot, ids: withoutSamples(snapshot.ids) }))
+              .filter((snapshot) => snapshot.ids.length > 0);
+          }
+        }
+        if (version < 5) {
+          // v5 adds online catalog/account, downloads, Qur'an, prayer, dhikr
+          // and reminder preferences. Defaults come from the initial state.
+          if (state.apiBaseUrl === undefined) state.apiBaseUrl = DEFAULT_API_BASE;
+          if (state.addedFiles === undefined) state.addedFiles = [];
+          if (state.signedInEmail === undefined) state.signedInEmail = null;
+          if (state.accountName === undefined) state.accountName = "";
+          if (state.accountAvatar === undefined) state.accountAvatar = null;
+          if (state.unreadNotifications === undefined) state.unreadNotifications = 0;
+          if (state.downloads === undefined) state.downloads = {};
+          if (state.trackSnapshots === undefined) state.trackSnapshots = {};
+          if (state.lastPlayerSyncAt === undefined) state.lastPlayerSyncAt = 0;
+          if (state.uiLanguage === undefined) state.uiLanguage = "en";
+          if (state.quranTranslation === undefined) state.quranTranslation = "en";
+          if (state.quranReciter === undefined) state.quranReciter = "ar.alafasy";
+          if (state.quranFontSize === undefined) state.quranFontSize = 30;
+          if (state.quranBookmarks === undefined) state.quranBookmarks = [];
+          if (state.quranLastRead === undefined) state.quranLastRead = null;
+          if (state.quranMemorise === undefined) state.quranMemorise = false;
+          if (state.tafsirSlug === undefined) state.tafsirSlug = null;
+          if (state.khatamPlan === undefined) state.khatamPlan = null;
+          if (state.prayerPlaceId === undefined) state.prayerPlaceId = "kanpur";
+          if (state.prayerMethod === undefined) state.prayerMethod = "Karachi";
+          if (state.prayerMadhab === undefined) state.prayerMadhab = "hanafi";
+          if (state.prayerAlerts === undefined) state.prayerAlerts = true;
+          if (state.prayerCustom === undefined) state.prayerCustom = null;
+          if (state.dhikrCounts === undefined) state.dhikrCounts = {};
+          if (state.dhikrPresetId === undefined) state.dhikrPresetId = "subhanallah";
+          if (state.dhikrTarget === undefined) state.dhikrTarget = 33;
+          if (state.localReminders === undefined) state.localReminders = [];
+        }
         if (version < 4) {
           // v4 adds positions, listeningSeconds, sleepTimer, crossfade,
           // queueSnapshots. Default any missing fields.
@@ -430,18 +1039,25 @@ export const usePlayer = create<Store>()(
       },
       partialize: (state) => ({
         favorites: state.favorites,
+        currentId: state.currentId,
+        queue: state.queue,
+        elapsed: state.elapsed,
         recentIds: state.recentIds,
         playCounts: state.playCounts,
         listeningSeconds: state.listeningSeconds,
         positions: state.positions,
         folders: state.folders,
+        trackSnapshots: state.trackSnapshots,
+        addedFiles: state.addedFiles,
         theme: state.theme,
         accent: state.accent,
         surfaceMaterial: state.surfaceMaterial,
         appearanceMode: state.appearanceMode,
         equalizer: state.equalizer,
         equalizerPreset: state.equalizerPreset,
+        equalizerEnabled: state.equalizerEnabled,
         visualizerQuality: state.visualizerQuality,
+        visualizerFps: state.visualizerFps,
         zenMode: state.zenMode,
         sidebarCollapsed: state.sidebarCollapsed,
         volume: state.volume,
@@ -453,6 +1069,31 @@ export const usePlayer = create<Store>()(
         sleepTimer: state.sleepTimer,
         crossfade: state.crossfade,
         queueSnapshots: state.queueSnapshots,
+        apiBaseUrl: state.apiBaseUrl,
+        signedInEmail: state.signedInEmail,
+        accountName: state.accountName,
+        accountAvatar: state.accountAvatar,
+        unreadNotifications: state.unreadNotifications,
+        downloads: state.downloads,
+        lastPlayerSyncAt: state.lastPlayerSyncAt,
+        uiLanguage: state.uiLanguage,
+        quranTranslation: state.quranTranslation,
+        quranReciter: state.quranReciter,
+        quranFontSize: state.quranFontSize,
+        quranBookmarks: state.quranBookmarks,
+        quranLastRead: state.quranLastRead,
+        quranMemorise: state.quranMemorise,
+        tafsirSlug: state.tafsirSlug,
+        khatamPlan: state.khatamPlan,
+        prayerPlaceId: state.prayerPlaceId,
+        prayerMethod: state.prayerMethod,
+        prayerMadhab: state.prayerMadhab,
+        prayerCustom: state.prayerCustom,
+        prayerAlerts: state.prayerAlerts,
+        dhikrCounts: state.dhikrCounts,
+        dhikrPresetId: state.dhikrPresetId,
+        dhikrTarget: state.dhikrTarget,
+        localReminders: state.localReminders,
       }),
     },
   ),

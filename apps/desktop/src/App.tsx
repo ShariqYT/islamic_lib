@@ -1,31 +1,65 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  Bug,
+  FolderDown,
   ArrowRight,
   BarChart3,
+  BookOpen,
   Command,
+  Compass,
   CornerDownLeft,
   Disc3,
+  Download,
+  Globe,
   Headphones,
   Heart,
   Home,
   ListMusic,
+  MoonStar,
   Pause,
   Play,
   Search,
   Settings,
-  Sparkles,
+  Palette,
+  User,
   X,
 } from "lucide-react";
 import { Stage } from "./components/Stage";
+import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 import { ExpandedStage } from "./components/NowPlayingDeck";
+import { ZenMode } from "./components/ZenMode";
+import { SelectionBar } from "./components/SelectionBar";
+import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
 import { tracks } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import {
+  apiTrackToTrack,
+  configureApiBase,
+  getPlayerState,
+  listNotifications,
+  listServerFavorites,
+  nativeNotify,
+  notify,
+  searchCatalog,
+} from "./services/api";
+import {
+  computePrayerTimes,
+  isPrayerMethod,
+  prayerLabels,
+  prayerPlaces,
+  reminderIsDue,
+} from "./services/worship";
+import { uiDirection } from "./lib/i18n";
 import { usePlayer } from "./stores/player";
+import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeMode } from "./lib/themes";
+import { installErrorLog } from "./lib/errorLog";
+import { checkForAppUpdates } from "./services/updater";
 import type { PageId, ThemeId } from "./types";
 
 const routePages: PageId[] = [
@@ -39,9 +73,19 @@ const routePages: PageId[] = [
   "stats",
   "folders",
   "settings",
+  "online",
+  "quran",
+  "worship",
+  "downloads",
+  "account",
 ];
 const pageCommands: { id: PageId; title: string; icon: typeof Home }[] = [
   { id: "home", title: "Go to listening room", icon: Home },
+  { id: "online", title: "Online catalog — stream from IslamicLib", icon: Globe },
+  { id: "quran", title: "Qur'an — read & listen", icon: BookOpen },
+  { id: "worship", title: "Worship — prayer times, Hisn, du'as", icon: MoonStar },
+  { id: "downloads", title: "Downloads — offline listening", icon: Download },
+  { id: "account", title: "Account — sign in & sync", icon: User },
   { id: "library", title: "Browse all nasheeds", icon: Disc3 },
   { id: "albums", title: "Browse albums", icon: Disc3 },
   { id: "reciters", title: "Browse reciters", icon: Headphones },
@@ -74,7 +118,15 @@ const themeCommands: { id: ThemeId; title: string }[] = [
 
 export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToastState] = useState("");
+  const toastTimer = useRef<number | undefined>(undefined);
+  const setToast = (message: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToastState(message);
+    if (message) {
+      toastTimer.current = window.setTimeout(() => setToastState(""), 4500);
+    }
+  };
   const page = usePlayer((s) => s.page);
   const libraryTracks = usePlayer((s) => s.tracks);
   const accent = usePlayer((s) => s.accent);
@@ -87,9 +139,20 @@ export function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (isNativeDesktop) return;
+    installErrorLog();
+    const updateTimer = window.setTimeout(() => {
+      void checkForAppUpdates().then((res) => {
+        if (res.hasUpdate) {
+          notify(`New update ${res.tagName} is available — open Settings → About to download.`);
+        }
+      }).catch(() => {});
+    }, 3500);
+    if (isNativeDesktop) return () => window.clearTimeout(updateTimer);
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(updateTimer);
+      window.clearInterval(timer);
+    };
   }, [tick]);
   useEffect(() => {
     const id = location.pathname.split("/").filter(Boolean)[0] as
@@ -108,31 +171,245 @@ export function App() {
     const root = document.documentElement;
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
     const applyMode = () => {
-      root.dataset.mode =
+      const effective =
         appearanceMode === "system"
           ? preference.matches
             ? "dark"
             : "light"
           : appearanceMode;
+      root.dataset.mode = effective;
+      // The mode decides the palette family: if the persisted theme can't
+      // honour the effective mode, swap to a sensible default for it.
+      const current = usePlayer.getState().theme;
+      if (themeMode(current) !== effective)
+        usePlayer.getState().setTheme(effective === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME);
     };
     applyMode();
     if (appearanceMode === "system")
       preference.addEventListener("change", applyMode);
     return () => preference.removeEventListener("change", applyMode);
-  }, [appearanceMode]);
+  }, [appearanceMode, theme]);
   useEffect(() => {
     const listener = (event: Event) => {
       setToast((event as CustomEvent<string>).detail);
-      window.setTimeout(() => setToast(""), 4500);
     };
     window.addEventListener("nasheed-toast", listener);
     return () => window.removeEventListener("nasheed-toast", listener);
   }, []);
+  // Restore the saved website address + UI direction/language.
+  const apiBaseUrl = usePlayer((s) => s.apiBaseUrl);
+  const uiLanguage = usePlayer((s) => s.uiLanguage);
+  const signedInEmail = usePlayer((s) => s.signedInEmail);
+  useEffect(() => {
+    configureApiBase(apiBaseUrl);
+  }, [apiBaseUrl]);
+  useEffect(() => {
+    document.documentElement.dir = uiDirection(uiLanguage);
+    document.documentElement.lang = uiLanguage === "ur" ? "ur" : uiLanguage === "ar" ? "ar" : "en";
+  }, [uiLanguage]);
+
+  // Prayer-time alerts (while the app is open).
+  const prayerAlerts = usePlayer((s) => s.prayerAlerts);
+  const prayerAlertsFired = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!usePlayer.getState().prayerAlerts) return;
+    const check = () => {
+      const state = usePlayer.getState();
+      if (!state.prayerAlerts) return;
+      const place =
+        state.prayerCustom != null
+          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const }
+          : (() => {
+              const preset = prayerPlaces.find((x) => x.id === state.prayerPlaceId) ?? prayerPlaces[0]!;
+              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab };
+            })();
+      const method = isPrayerMethod(state.prayerMethod) ? state.prayerMethod : place.method;
+      const madhab = state.prayerMadhab === "shafi" ? "shafi" : "hanafi";
+      const now = new Date();
+      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now });
+      for (const name of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
+        const at = schedule[name];
+        const key = `${now.toDateString()}-${name}`;
+        if (now.getTime() >= at.getTime() && now.getTime() < at.getTime() + 60_000 && !prayerAlertsFired.current.has(key)) {
+          prayerAlertsFired.current.add(key);
+          void nativeNotify("IslamicLib — prayer time", `It is time for ${prayerLabels[name].label}.`);
+        }
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 20000);
+    return () => window.clearInterval(timer);
+  }, [prayerAlerts]);
+
+  // Device reminder alerts (while the app is open).
+  const remindersFired = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const check = () => {
+      const now = new Date();
+      for (const reminder of usePlayer.getState().localReminders) {
+        if (!reminderIsDue(reminder, now)) continue;
+        const key = `${reminder.id}-${now.toDateString()}-${reminder.time}`;
+        if (remindersFired.current.has(key)) continue;
+        remindersFired.current.add(key);
+        void nativeNotify(reminder.title, reminder.note || reminder.kind);
+      }
+    };
+    const timer = window.setInterval(check, 20000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Sync server favorites + restore the saved queue into the library, and
+  // poll account notifications, whenever the user is signed in.
+  useEffect(() => {
+    if (!signedInEmail || !isNativeDesktop) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const favs = await listServerFavorites(1, 50);
+        if (cancelled) return;
+        const tracks = favs.items.map((item) => apiTrackToTrack(item.track));
+        const state = usePlayer.getState();
+        state.addOnlineTracks(tracks);
+        const favIds = tracks.map((t) => t.id);
+        usePlayer.setState((s) => ({
+          favorites: [...new Set([...s.favorites, ...favIds])],
+        }));
+      } catch {
+        /* offline or expired session: local library keeps working */
+      }
+      try {
+        const { state: saved } = await getPlayerState();
+        if (!cancelled && saved?.queue?.length) {
+          const onlineTracks = saved.queue.map(apiTrackToTrack);
+          usePlayer.getState().addOnlineTracks(onlineTracks);
+          const s = usePlayer.getState();
+          if (!s.currentId && onlineTracks.length > 0) {
+            const idx = Math.min(Math.max(0, saved.currentIndex ?? 0), onlineTracks.length - 1);
+            const target = onlineTracks[idx] ?? onlineTracks[0]!;
+            const pos = Math.max(0, Math.floor(saved.positionSeconds ?? 0));
+            usePlayer.setState({
+              currentId: target.id,
+              queue: onlineTracks.map((t) => t.id),
+              elapsed: pos,
+              elapsedFloat: pos,
+              playing: false,
+            });
+          }
+        }
+      } catch {
+        /* best-effort restore */
+      }
+    })();
+    const poll = async () => {
+      try {
+        const result = await listNotifications(1, 1);
+        const previous = usePlayer.getState().unreadNotifications;
+        usePlayer.getState().setUnreadNotifications(result.unread);
+        if (result.unread > previous) {
+          notify(`You have ${result.unread} unread notification${result.unread === 1 ? "" : "s"}.`);
+        }
+      } catch {
+        /* best-effort */
+      }
+    };
+    void poll();
+    const timer = window.setInterval(poll, 5 * 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [signedInEmail]);
+
   useEffect(() => {
     const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", suppressBrowserMenu);
     return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
   }, []);
+
+  const [dropActive, setDropActive] = useState(false);
+
+  const AUDIO_RE = useMemo(
+    () => /\.(mp3|wav|ogg|oga|opus|flac|m4a|aac|wma)$/i,
+    [],
+  );
+
+  const handleDropped = useCallback(
+    async (paths: string[]) => {
+      if (!isNativeDesktop || paths.length === 0) return;
+      const state = usePlayer.getState();
+      state.setLibraryLoading(true);
+      state.setLibraryError(null);
+      try {
+        const audioFiles: string[] = [];
+        const folderCandidates: string[] = [];
+        for (const path of paths) {
+          if (AUDIO_RE.test(path)) audioFiles.push(path);
+          else folderCandidates.push(path);
+        }
+        // Folder candidates are scanned as directories; non-directories
+        // (e.g. dropped .txt/.pdf) fail the scan and are ignored.
+        const folderResults = await Promise.all(
+          folderCandidates.map((folder) =>
+            nativeLibraryService.scanFolder(folder).catch(() => null),
+          ),
+        );
+        const addedFolders = folderCandidates.filter((_, i) => folderResults[i] !== null);
+        const folderTracks = folderResults.flat().filter((t): t is NonNullable<typeof t> => t !== null);
+        const fileTracks = audioFiles.length
+          ? await nativeLibraryService.scanFiles(audioFiles)
+          : [];
+        const merged = new Map(state.tracks.map((track) => [track.id, track]));
+        for (const track of folderTracks) merged.set(track.id, track);
+        for (const track of fileTracks) merged.set(track.id, track);
+        if (addedFolders.length) {
+          state.setFolders([...new Set([...state.folders, ...addedFolders])]);
+        }
+        if (fileTracks.length) {
+          state.addAddedFiles(fileTracks.map((track) => track.path!).filter(Boolean));
+        }
+        state.setTracks([...merged.values()]);
+        const pieces = [
+          addedFolders.length ? `${addedFolders.length} folder${addedFolders.length === 1 ? "" : "s"}` : null,
+          fileTracks.length ? `${fileTracks.length} file${fileTracks.length === 1 ? "" : "s"}` : null,
+        ].filter(Boolean);
+        const total = folderTracks.length + fileTracks.length;
+        setToast(
+          pieces.length === 0
+            ? "Nothing audio found in the drop."
+            : `Added ${total} recording${total === 1 ? "" : "s"} from ${pieces.join(" and ")}.`,
+        );
+      } catch (error) {
+        state.setLibraryError(
+          error instanceof Error ? error.message : String(error),
+        );
+      } finally {
+        usePlayer.getState().setLibraryLoading(false);
+      }
+    },
+    [AUDIO_RE],
+  );
+
+  useEffect(() => {
+    if (!isNativeDesktop) return;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const payload = event.payload;
+        if (payload.type === "enter" || payload.type === "over") {
+          setDropActive(true);
+        } else if (payload.type === "leave") {
+          setDropActive(false);
+        } else if (payload.type === "drop") {
+          setDropActive(false);
+          void handleDropped(payload.paths);
+        }
+      })
+      .then((stop) => {
+        unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => unlisten?.();
+  }, [handleDropped]);
 
   const importFolder = useCallback(async (path?: string) => {
     if (!isNativeDesktop) return;
@@ -173,10 +450,20 @@ export function App() {
         : [await nativeLibraryService.defaultMusicFolder()].filter(
             (path): path is string => !!path,
           );
+      const loose = state.addedFiles.length
+        ? await nativeLibraryService.scanFiles(state.addedFiles)
+        : [];
+      // Drop entries for files that went missing so the library heals itself.
+      const surviving = new Set(loose.map((t) => t.path));
+      if (surviving.size !== state.addedFiles.length) {
+        state.setAddedFiles(state.addedFiles.filter((p) => surviving.has(p)));
+      }
       const lists = await Promise.all(
         roots.map((path) => nativeLibraryService.scanFolder(path)),
       );
-      const unique = new Map(lists.flat().map((track) => [track.id, track]));
+      const unique = new Map(
+        [...lists.flat(), ...loose].map((track) => [track.id, track]),
+      );
       state.setFolders(roots);
       state.setTracks([...unique.values()]);
     } catch (error) {
@@ -193,7 +480,18 @@ export function App() {
 
   return (
     <>
+      <StartupSplash />
+      <AppTour />
       <NativeAudio />
+      {dropActive && (
+        <div className="drop-overlay" aria-hidden="true">
+          <div className="drop-card">
+            <FolderDown size={30} strokeWidth={1.6} />
+            <b>Drop to add to your library</b>
+            <span>Folders get scanned · audio files (mp3, flac, m4a, wav, ogg…) are added directly</span>
+          </div>
+        </div>
+      )}
       <Stage onSearch={openPalette}>
         <AnimatePresence mode="wait">
           <motion.div
@@ -201,14 +499,16 @@ export function App() {
             className="page"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, y: -5, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
+            transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
           >
             <Pages onImportFolder={() => void importFolder()} />
           </motion.div>
         </AnimatePresence>
       </Stage>
       <ExpandedStage />
+      <ZenMode />
+      <SelectionBar />
       <CommandPalette
         open={paletteOpen}
         close={() => setPaletteOpen(false)}
@@ -223,6 +523,8 @@ export function App() {
         {toast && (
           <motion.div
             className="toast"
+            role="status"
+            onClick={() => setToast("")}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
@@ -256,6 +558,28 @@ function CommandPalette({
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
   const favs = usePlayer((s) => s.favorites);
+  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string }[]>([]);
+  useEffect(() => {
+    if (!open || !isNativeDesktop || query.trim().length < 2) {
+      setOnlineResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void searchCatalog({ q: query.trim(), limit: 6 })
+        .then((result) => {
+          if (!cancelled) {
+            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "" })));
+          }
+        })
+        .catch(() => { if (!cancelled) setOnlineResults([]); });
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, query]);
+
   const commands = useMemo(() => {
     const q = query.toLowerCase().trim();
     const pages = pageCommands
@@ -275,7 +599,7 @@ function CommandPalette({
         kind: "theme" as const,
         title: x.title,
         detail: "Appearance",
-        icon: Sparkles,
+        icon: Palette,
         id: x.id,
       }));
     const found = allTracks
@@ -310,8 +634,40 @@ function CommandPalette({
           },
         ].filter((x) => !q || x.title.toLowerCase().includes(q))
       : [];
-    return [...found, ...pages, ...themes, ...actions];
-  }, [query, current, favs, allTracks, playing]);
+    const online = onlineResults.map((t) => ({
+      kind: "online" as const,
+      title: t.title,
+      detail: t.artist ? `${t.artist} · Online catalog` : "Online catalog",
+      icon: Globe,
+      id: t.slug,
+    }));
+    const onlineSearch = query.trim().length >= 2
+      ? [{
+          kind: "online-search" as const,
+          title: `Search online catalog for “${query.trim()}”`,
+          detail: "IslamicLib catalog",
+          icon: Search,
+          id: query.trim(),
+        }]
+      : [];
+    const system = [
+      {
+        kind: "action" as const,
+        title: "Report a problem",
+        detail: "UI bug, error or suggestion",
+        icon: Bug,
+        id: "report",
+      },
+      {
+        kind: "action" as const,
+        title: "Take the guided tour",
+        detail: "A spotlight walkthrough of the essentials",
+        icon: Compass,
+        id: "tour",
+      },
+    ].filter((x) => !q || x.title.toLowerCase().includes(q));
+    return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions, ...system];
+  }, [query, current, favs, allTracks, playing, onlineResults]);
   useEffect(() => {
     setQuery("");
     setActive(0);
@@ -321,8 +677,18 @@ function CommandPalette({
     if (command.kind === "page") onNavigate(command.id as PageId);
     if (command.kind === "theme") onTheme(command.id as ThemeId);
     if (command.kind === "track") play(command.id);
+    if (command.kind === "online") {
+      onNavigate("online");
+      window.dispatchEvent(new CustomEvent("nl-open-track", { detail: command.id }));
+    }
+    if (command.kind === "online-search") {
+      onNavigate("online");
+      window.dispatchEvent(new CustomEvent("nl-catalog-search", { detail: command.id }));
+    }
     if (command.kind === "action") {
       if (command.id === "play") toggle();
+      else if (command.id === "report") window.dispatchEvent(new CustomEvent("nasheed-open-report"));
+      else if (command.id === "tour") openTour();
       else toggleFavorite(current);
     }
     close();
@@ -422,7 +788,7 @@ function CommandPalette({
               <span>
                 <Command size={12} /> K <i>to search from anywhere</i>
               </span>
-              <span>SEARCH STAYS ON THIS DEVICE</span>
+              <span>LOCAL FILES + ONLINE CATALOG</span>
             </div>
           </motion.div>
         </motion.div>

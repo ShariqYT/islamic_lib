@@ -1,0 +1,69 @@
+{
+  "expo": {
+    "name": "IslamicLib Player",
+    "slug": "islamiclib-player",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B1030",
+    "scheme": "islamiclib",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.islamiclib.player",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundImage": "./assets/brand/adaptive-background.png",
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "INTERNET",
+        "WAKE_LOCK",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "BLUETOOTH",
+        "BLUETOOTH_CONNECT"
+      ],
+      "blockedPermissions": [
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "granularPermissions": [
+            "audio"
+          ],
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/adaptive-foreground.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1030",
+          "imageWidth": 200
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f422070b-72d9-4296-8ad5-2cc6de85d490"
+      }
+    }
+  }
+}

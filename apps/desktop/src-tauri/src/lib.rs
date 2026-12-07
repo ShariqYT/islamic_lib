@@ -1,9 +1,10 @@
 //! IslamicLib desktop player (Tauri 2).
 //!
-//! Offline-first local nasheed player. The bundled React interface scans
-//! user-selected folders, reads local tags, and plays local media through a
-//! token-protected loopback HTTP server with range support. No online catalog,
-//! website webview, network account, or remote audio mode is included.
+//! IslamicLib desktop player (Tauri 2): a local-folder player that also
+//! streams the IslamicLib website catalog. Local media plays through a
+//! token-protected loopback HTTP server with range support; online features
+//! (catalog, account library, downloads) go through the reqwest bridge
+//! above against the website's JSON APIs — there is no embedded webview.
 
 use std::fs::File;
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
@@ -17,6 +18,9 @@ use tauri::Manager;
 
 const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
+];
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif",
 ];
 
 // ---------------------------------------------------------------------------
@@ -32,9 +36,86 @@ pub struct Track {
     pub duration_secs: f64,
     pub path: String,
     pub lyrics: String,
+    /// Absolute path of the cached embedded cover, if the file had one.
+    /// The frontend turns this into a loopback-media URL.
+    pub artwork: Option<String>,
 }
 
-fn track_from_path(path: &Path) -> Track {
+/// Pick the best cover extension for a picture. Lofty maps known MIME
+/// types; anything else (WebP, RAW, odd APIC strings) falls back to a
+/// magic-byte sniff so the media server always gets a sane extension.
+fn image_extension(picture: &lofty::picture::Picture) -> String {
+    if let Some(ext) = picture.mime_type().and_then(|mime| mime.ext()) {
+        return ext.to_ascii_lowercase();
+    }
+    if let Some(mime) = picture.mime_type() {
+        let value = mime.as_str().to_ascii_lowercase();
+        if value.contains("webp") {
+            return "webp".to_string();
+        }
+        if value.contains("jpeg") || value.contains("jpg") {
+            return "jpg".to_string();
+        }
+        if value.contains("png") {
+            return "png".to_string();
+        }
+    }
+    let data = picture.data();
+    const SIGNATURES: &[(&[u8], &str)] = &[
+        (b"\xFF\xD8\xFF", "jpg"),
+        (b"\x89PNG\r\n\x1a\n", "png"),
+        (b"GIF8", "gif"),
+        (b"BM", "bmp"),
+        (b"II*\0", "tif"),
+        (b"MM\0*", "tif"),
+    ];
+    for (signature, ext) in SIGNATURES {
+        if data.starts_with(signature) {
+            return (*ext).to_string();
+        }
+    }
+    if data.len() >= 12 && data.starts_with(b"RIFF") && data[8..].starts_with(b"WEBP") {
+        return "webp".to_string();
+    }
+    // Embedded covers are overwhelmingly JPEGs — last resort.
+    "jpg".to_string()
+}
+
+/// Persist the embedded cover (if any) to the app artwork cache and return
+/// the cached absolute path. Covers are content-hashed, so identical art
+/// is stored once no matter how many files embed it.
+fn extract_artwork(
+    tagged: &lofty::file::TaggedFile,
+    cache_dir: &Path,
+) -> Option<String> {
+    use lofty::file::TaggedFileExt;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+    let pictures = tag.pictures();
+    if pictures.is_empty() {
+        return None;
+    }
+    let picture = pictures
+        .iter()
+        .find(|picture| picture.pic_type() == lofty::picture::PictureType::CoverFront)
+        .unwrap_or(&pictures[0]);
+    const MAX_ARTWORK_BYTES: usize = 4 * 1024 * 1024;
+    if picture.data().is_empty() || picture.data().len() > MAX_ARTWORK_BYTES {
+        return None;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    picture.data().hash(&mut hasher);
+    let hash = hasher.finish();
+    if std::fs::create_dir_all(cache_dir).is_err() {
+        return None;
+    }
+    let target = cache_dir.join(format!("art-{hash:016x}.{}", image_extension(picture)));
+    if !target.exists() && std::fs::write(&target, picture.data()).is_err() {
+        return None;
+    }
+    Some(target.to_string_lossy().into_owned())
+}
+
+fn track_from_path(path: &Path, artwork_cache: Option<&Path>) -> Track {
     let mut title = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -44,9 +125,13 @@ fn track_from_path(path: &Path) -> Track {
     let mut duration_secs = 0.0;
     let mut lyrics = String::new();
 
+    let mut artwork = None;
     if let Ok(tagged) = lofty::read_from_path(path) {
         use lofty::file::{AudioFile, TaggedFileExt};
         duration_secs = tagged.properties().duration().as_secs_f64();
+        if let Some(cache) = artwork_cache {
+            artwork = extract_artwork(&tagged, cache);
+        }
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
             use lofty::tag::Accessor;
             if let Some(value) = tag.title() {
@@ -90,10 +175,11 @@ fn track_from_path(path: &Path) -> Track {
         duration_secs,
         path: id,
         lyrics,
+        artwork,
     }
 }
 
-fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
+fn scan_folder_blocking(root: &str, artwork_cache: Option<&Path>) -> Result<Vec<Track>, String> {
     let root_path = PathBuf::from(root);
     if !root_path.is_dir() {
         return Err(format!("Folder not found: {root}"));
@@ -121,7 +207,7 @@ fn scan_folder_blocking(root: &str) -> Result<Vec<Track>, String> {
                 })
                 .unwrap_or(false);
             if is_audio {
-                out.push(track_from_path(&path));
+                out.push(track_from_path(&path, artwork_cache));
             }
         }
     }
@@ -160,11 +246,48 @@ fn reveal_file(path: String) -> Result<(), String> {
     Ok(())
 }
 
+fn artwork_cache_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|dir| dir.join("artwork"))
+}
+
 #[tauri::command]
-async fn scan_folder(path: String) -> Result<Vec<Track>, String> {
-    tauri::async_runtime::spawn_blocking(move || scan_folder_blocking(&path))
+async fn scan_folder(app: tauri::AppHandle, path: String) -> Result<Vec<Track>, String> {
+    let cache = artwork_cache_dir(&app);
+    tauri::async_runtime::spawn_blocking(move || scan_folder_blocking(&path, cache.as_deref()))
         .await
         .map_err(|err| err.to_string())?
+}
+
+/// Scan an explicit list of file paths (used by drag & drop). Directories are
+/// skipped — dropping a folder goes through `scan_folder` instead. Missing or
+/// unreadable files are dropped silently so one bad path never sinks a drop.
+#[tauri::command]
+async fn scan_files(app: tauri::AppHandle, paths: Vec<String>) -> Vec<Track> {
+    let cache = artwork_cache_dir(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        paths
+            .into_iter()
+            .filter_map(|path| {
+                let path = PathBuf::from(path);
+                let is_audio = path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .map(|ext| {
+                        AUDIO_EXTENSIONS
+                            .iter()
+                            .any(|known| known.eq_ignore_ascii_case(ext))
+                    })
+                    .unwrap_or(false);
+                if path.is_file() && is_audio {
+                    Some(track_from_path(&path, cache.as_deref()))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// Native folder picker. Synchronous on purpose: Tauri runs sync commands
@@ -208,6 +331,12 @@ fn mime_for(ext: &str) -> &'static str {
         "m4a" => "audio/mp4",
         "aac" => "audio/aac",
         "wma" => "audio/x-ms-wma",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "tif" => "image/tiff",
         _ => "application/octet-stream",
     }
 }
@@ -353,10 +482,12 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     let query = target.split_once('?').map(|(_, query)| query).unwrap_or("");
     let mut requested_path = None;
     let mut request_token = None;
+    let mut requested_url = None;
     for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
         match key.as_ref() {
             "path" => requested_path = Some(value.into_owned()),
             "token" => request_token = Some(value.into_owned()),
+            "url" => requested_url = Some(value.into_owned()),
             _ => {}
         }
     }
@@ -384,13 +515,20 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
         write_plain_response(&mut stream, 405, "Method Not Allowed", b"method not allowed", &origin);
         return;
     }
+    if let Some(remote_url) = requested_url {
+        // Remote proxy: stream a signed https URL through the loopback so
+        // the WebView sees a CORS-clean, range-capable media source (which
+        // is what lets the analyser/EQ react to online catalog audio).
+        serve_remote_request(&mut stream, &remote_url, method, &range_header, &cors_headers, &origin);
+        return;
+    }
     let Some(path_value) = requested_path else {
         write_plain_response(&mut stream, 400, "Bad Request", b"missing path", &origin);
         return;
     };
     let path = PathBuf::from(path_value);
     let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_lowercase();
-    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) {
+    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
         write_plain_response(&mut stream, 415, "Unsupported Media Type", b"unsupported media type", &origin);
         return;
     }
@@ -411,14 +549,10 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     let is_head = method == "HEAD";
     let (status, start, end) = if is_head { (200, 0, 0) } else { parse_range(&range_header, total) };
     let content_length = if status == 206 { end + 1 - start } else { total };
-    let mut body = if !is_head && status == 206 {
-        vec![0u8; content_length as usize]
-    } else {
-        Vec::new()
-    };
-    if !body.is_empty()
-        && (file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut body).is_err())
-    {
+    // Seek instead of buffering: stream the requested span in bounded
+    // 64 KiB chunks below, so even full-file playback of a large FLAC
+    // never allocates more than 64 KiB for the body.
+    if file.seek(SeekFrom::Start(if status == 206 { start } else { 0 })).is_err() {
         write_plain_response(&mut stream, 500, "Internal Server Error", b"audio read failed", &origin);
         return;
     }
@@ -435,12 +569,107 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
     if stream.write_all(response.as_bytes()).is_err() || is_head {
         return;
     }
-    if status == 206 {
-        let _ = stream.write_all(&body);
-    } else if file.seek(SeekFrom::Start(0)).is_ok() {
-        // Stream full responses through a tiny std::io::copy buffer rather
-        // than allocating a Vec the size of a large audio file.
-        let _ = std::io::copy(&mut file, &mut stream);
+    // Bounded streaming: at most 64 KiB in flight, whatever the file size.
+    let mut limited = (&file).take(content_length);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match limited.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if stream.write_all(&buf[..n]).is_err() {
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// Proxy a signed remote media URL through the loopback server, preserving
+/// single-range semantics and replying with the limiter's own CORS headers.
+/// Bodies stream in bounded 64 KiB chunks, exactly like local files.
+fn serve_remote_request(
+    stream: &mut TcpStream,
+    remote_url: &str,
+    method: &str,
+    range_header: &str,
+    cors_headers: &str,
+    origin: &str,
+) {
+    let trimmed = remote_url.trim();
+    if trimmed.len() > 4096 || !trimmed.to_ascii_lowercase().starts_with("https://") {
+        write_plain_response(stream, 400, "Bad Request", b"only https remote media can be proxied", origin);
+        return;
+    }
+    // No overall timeout: a listened-to stream stays open for as long as the
+    // user keeps it open. Only connect is bounded.
+    let client = match reqwest::blocking::Client::builder()
+        .user_agent("IslamicLibDesktop/0.2 (Tauri; Windows)")
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => {
+            write_plain_response(stream, 502, "Bad Gateway", b"remote audio unavailable", origin);
+            return;
+        }
+    };
+    let mut request = if method == "HEAD" { client.head(trimmed) } else { client.get(trimmed) };
+    if !range_header.is_empty() {
+        request = request.header(reqwest::header::RANGE, range_header);
+    }
+    let response = match request.send() {
+        Ok(response) => response,
+        Err(_) => {
+            write_plain_response(stream, 502, "Bad Gateway", b"remote audio unavailable", origin);
+            return;
+        }
+    };
+    let status_code = response.status().as_u16();
+    if !response.status().is_success() {
+        // Typically an expired signature (403) or a missing object (404).
+        write_plain_response(stream, status_code, "Upstream Error", b"remote audio unavailable", origin);
+        return;
+    }
+    let upstream_headers = response.headers().clone();
+    let content_length = upstream_headers
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let content_range = upstream_headers
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let content_type = upstream_headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("audio/mpeg")
+        .to_string();
+    let reason = if status_code == 206 { "Partial Content" } else { "OK" };
+    let mut head = format!(
+        "HTTP/1.1 {status_code} {reason}\r\n{cors_headers}Content-Type: {content_type}\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n"
+    );
+    if let Some(length) = &content_length {
+        head.push_str(&format!("Content-Length: {length}\r\n"));
+    }
+    if let Some(range) = &content_range {
+        head.push_str(&format!("Content-Range: {range}\r\n"));
+    }
+    head.push_str("\r\n");
+    if stream.write_all(head.as_bytes()).is_err() || method == "HEAD" {
+        return;
+    }
+    let limit = content_length.as_deref().and_then(|value| value.parse::<u64>().ok()).unwrap_or(u64::MAX);
+    let mut limited = response.take(limit);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match limited.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if stream.write_all(&buf[..n]).is_err() {
+                    break;
+                }
+            }
+        }
     }
 }
 
@@ -454,9 +683,371 @@ fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body:
     }
 }
 
+
+// ---------------------------------------------------------------------------
+// Online catalog bridge: HTTP client with a persisted session-cookie jar,
+// offline downloads, native file picking and presigned uploads.
+//
+// The website (islamiclib.vercel.app) is the account/catalog backend. The
+// desktop app talks to its JSON APIs from here (reqwest) so requests are
+// not subject to WebView CORS, and the Auth.js session cookie is kept in a
+// small JSON file inside the app-data folder so sign-in survives restarts
+// (the website session itself lives up to 7 days).
+// ---------------------------------------------------------------------------
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+struct CookieJar {
+    map: Mutex<HashMap<String, String>>,
+    file: PathBuf,
+}
+
+static COOKIE_JAR: OnceLock<CookieJar> = OnceLock::new();
+static HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
+
+#[derive(serde::Serialize)]
+pub struct HttpResult {
+    pub status: u16,
+    pub body: String,
+}
+
+#[derive(serde::Serialize)]
+pub struct DownloadedFileInfo {
+    pub filename: String,
+    pub path: String,
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct PickedFileInfo {
+    pub path: String,
+    pub name: String,
+    #[serde(rename = "sizeBytes")]
+    pub size_bytes: u64,
+}
+
+fn app_data_dir(app: &tauri::AppHandle) -> PathBuf {
+    app.path()
+        .app_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("islamiclib-desktop"))
+}
+
+fn downloads_dir(app: &tauri::AppHandle) -> PathBuf {
+    let dir = app_data_dir(app).join("downloads");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+fn http_client() -> &'static reqwest::Client {
+    HTTP_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .user_agent("IslamicLibDesktop/0.2 (Tauri; Windows)")
+            .timeout(Duration::from_secs(120))
+            .build()
+            .expect("could not build HTTP client")
+    })
+}
+
+fn cookie_jar(app: &tauri::AppHandle) -> &'static CookieJar {
+    COOKIE_JAR.get_or_init(|| {
+        let file = app_data_dir(app).join("session-cookies.json");
+        let mut map: HashMap<String, String> = HashMap::new();
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            if let Ok(parsed) = serde_json::from_str::<HashMap<String, String>>(&text) {
+                map = parsed;
+            }
+        }
+        CookieJar {
+            map: Mutex::new(map),
+            file,
+        }
+    })
+}
+
+impl CookieJar {
+    fn header(&self) -> String {
+        let jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+        jar.iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    fn store_set_cookie(&self, header_value: &str) {
+        // Keep only the name=value pair; attributes (Path, HttpOnly, ...)
+        // are re-sent by us on every request to the same backend.
+        let pair = header_value.split(';').next().unwrap_or("").trim();
+        let Some((name, value)) = pair.split_once('=') else {
+            return;
+        };
+        let name = name.trim().to_string();
+        let value = value.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let mut jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+        if value.is_empty() {
+            jar.remove(&name);
+        } else {
+            jar.insert(name, value);
+        }
+        if let Ok(text) = serde_json::to_string(&*jar) {
+            if let Some(parent) = self.file.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(&self.file, text);
+        }
+    }
+
+    fn clear(&self) {
+        {
+            let mut jar = self.map.lock().unwrap_or_else(|poison| poison.into_inner());
+            jar.clear();
+        }
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+#[tauri::command]
+async fn http_request(
+    app: tauri::AppHandle,
+    method: String,
+    url: String,
+    body: Option<String>,
+    content_type: Option<String>,
+    extra_headers: Option<HashMap<String, String>>,
+) -> Result<HttpResult, String> {
+    let jar = cookie_jar(&app);
+    let client = http_client().clone();
+    let mut request = match method.to_ascii_uppercase().as_str() {
+        "GET" => client.get(&url),
+        "POST" => client.post(&url),
+        "PUT" => client.put(&url),
+        "PATCH" => client.patch(&url),
+        "DELETE" => client.delete(&url),
+        other => {
+            return Err(format!("unsupported HTTP method {other}"));
+        }
+    };
+    let cookie = jar.header();
+    if !cookie.is_empty() {
+        request = request.header("Cookie", cookie);
+    }
+    if let Some(headers) = extra_headers {
+        for (name, value) in headers {
+            request = request.header(&name, &value);
+        }
+    }
+    if let Some(content_type) = content_type {
+        request = request.header("Content-Type", content_type);
+    }
+    request = request.header("Accept", "application/json");
+    if let Some(body) = body {
+        request = request.body(body);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|err| format!("network request failed: {err}"))?;
+    let status = response.status().as_u16();
+    for value in response.headers().get_all(reqwest::header::SET_COOKIE).iter() {
+        if let Ok(text) = value.to_str() {
+            jar.store_set_cookie(text);
+        }
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|err| format!("could not read response: {err}"))?;
+    Ok(HttpResult {
+        status,
+        body: text,
+    })
+}
+
+#[tauri::command]
+fn http_clear_cookies(app: tauri::AppHandle) {
+    cookie_jar(&app).clear();
+}
+
+#[tauri::command]
+async fn download_file(
+    app: tauri::AppHandle,
+    url: String,
+    filename: String,
+) -> Result<DownloadedFileInfo, String> {
+    let safe_name: String = filename
+        .chars()
+        .map(|ch| {
+            if matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                ' '
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let safe_name = safe_name.trim().to_string();
+    if safe_name.is_empty() {
+        return Err("invalid download filename".to_string());
+    }
+    let dir = downloads_dir(&app);
+    let target = dir.join(&safe_name);
+    let mut request = http_client().get(&url);
+    let cookie = cookie_jar(&app).header();
+    if !cookie.is_empty() {
+        request = request.header("Cookie", cookie);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(|err| format!("download request failed: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("download failed with status {}", response.status()));
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|err| format!("download failed: {err}"))?;
+    std::fs::write(&target, &bytes).map_err(|err| format!("could not save download: {err}"))?;
+    Ok(DownloadedFileInfo {
+        filename: safe_name,
+        path: target.to_string_lossy().into_owned(),
+        size_bytes: bytes.len() as u64,
+    })
+}
+
+#[tauri::command]
+fn list_downloads(app: tauri::AppHandle) -> Result<Vec<DownloadedFileInfo>, String> {
+    let dir = downloads_dir(&app);
+    let mut out = Vec::new();
+    let entries = std::fs::read_dir(&dir).map_err(|err| err.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let size_bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
+        out.push(DownloadedFileInfo {
+            filename: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            path: path.to_string_lossy().into_owned(),
+            size_bytes,
+        });
+    }
+    out.sort_by(|a, b| a.filename.cmp(&b.filename));
+    Ok(out)
+}
+
+#[tauri::command]
+fn delete_download(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let dir = downloads_dir(&app);
+    let dir_canonical = dir
+        .canonicalize()
+        .map_err(|err| format!("downloads folder unavailable: {err}"))?;
+    let target = PathBuf::from(&path);
+    let target_canonical = target
+        .canonicalize()
+        .map_err(|err| format!("file not found: {err}"))?;
+    if !target_canonical.starts_with(&dir_canonical) {
+        return Err("refusing to delete a file outside the downloads folder".to_string());
+    }
+    std::fs::remove_file(&target_canonical).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn pick_file(kind: String) -> Option<PickedFileInfo> {
+    let dialog = rfd::FileDialog::new();
+    let dialog = if kind == "artwork" {
+        dialog
+            .set_title("Choose artwork")
+            .add_filter("Images", &["jpg", "jpeg", "png", "webp"])
+    } else {
+        dialog
+            .set_title("Choose an audio recording")
+            .add_filter("Audio", &["mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "webm"])
+    };
+    let path = dialog.pick_file()?;
+    let size_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    Some(PickedFileInfo {
+        name: path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        path: path.to_string_lossy().into_owned(),
+        size_bytes,
+    })
+}
+
+#[tauri::command]
+async fn upload_file(
+    url: String,
+    path: String,
+    content_type: String,
+) -> Result<(), String> {
+    let bytes = std::fs::read(&path).map_err(|err| format!("could not read file: {err}"))?;
+    let response = http_client()
+        .put(&url)
+        .header("Content-Type", &content_type)
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|err| format!("upload failed: {err}"))?;
+    if !response.status().is_success() {
+        return Err(format!("upload failed with status {}", response.status()));
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // App entry point
 // ---------------------------------------------------------------------------
+
+/// Native OS-level backdrop blur. CSS backdrop-filter cannot blur what is
+/// behind a transparent window on Windows/Linux (it only affects DOM inside
+/// the WebView), so the desktop/apps behind the window stay sharp. The
+/// window-vibrancy crate applies the real OS blur: Acrylic on Windows
+/// live-blurs everything behind the window (desktop, other apps, text) — the
+/// Windows 11 equivalent of iOS liquid glass. Mica only samples the
+/// wallpaper, so Acrylic is preferred; fall back to Mica (Win11 22H2+), then
+/// to no-op. On macOS use the native NSVisualEffect (HudWindow).
+#[cfg(target_os = "windows")]
+fn apply_native_effects(window: &tauri::WebviewWindow) {
+    use window_vibrancy::{apply_acrylic, apply_mica};
+    // Keep the acrylic tint light/translucent so the blurred desktop behind
+    // the window stays visible (liquid-glass feel).
+    let _ = apply_acrylic(window, Some((20, 24, 32, 110)))
+        .or_else(|_| apply_mica(window, Some(true)));
+}
+
+#[cfg(target_os = "macos")]
+fn apply_native_effects(window: &tauri::WebviewWindow) {
+    use window_vibrancy::{
+        apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState,
+    };
+    let _ = apply_vibrancy(
+        window,
+        NSVisualEffectMaterial::HudWindow,
+        Some(NSVisualEffectState::Active),
+        Some(16.0),
+    );
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn apply_native_effects(_window: &tauri::WebviewWindow) {}
+
+/// The DWM/acrylic composition can be dropped when a frameless transparent
+/// window toggles maximize/fullscreen (the backdrop silently stops painting
+/// and the window falls back to unblurred transparency until it is restored).
+/// The frontend calls this right after those transitions — and again on a
+/// short debounce after resize events settle — to re-apply the backdrop.
+#[tauri::command]
+fn reapply_window_effects(window: tauri::WebviewWindow) {
+    apply_native_effects(&window);
+}
 
 pub fn run() {
     // Keep the command name `media_server_base` unshadowed: Tauri's
@@ -474,12 +1065,23 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             scan_folder,
+            scan_files,
             pick_folder,
             reveal_file,
             default_music_folder,
-            media_server_base
+            media_server_base,
+            http_request,
+            http_clear_cookies,
+            download_file,
+            list_downloads,
+            delete_download,
+            pick_file,
+            upload_file,
+            reapply_window_effects
         ])
         .on_window_event(|window, event| {
             // Exit the whole process when the user closes the player window.
@@ -489,41 +1091,14 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
+
+
         .setup(|app| {
-            // Native OS-level backdrop blur. CSS backdrop-filter cannot blur
-            // what is behind a transparent window on Windows/Linux (it only
-            // affects DOM inside the WebView), so the desktop/apps behind the
-            // window stay sharp. The window-vibrancy crate applies the real
-            // OS blur: Acrylic on Windows live-blurs everything behind the
-            // window (desktop, other apps, text) — the Windows 11 equivalent
-            // of iOS liquid glass. Mica only samples the wallpaper, so Acrylic
-            // is preferred; fall back to Mica (Win11 22H2+), then to no-op.
-            // On macOS use the native NSVisualEffect (HudWindow).
             let window = app
                 .get_webview_window("main")
                 .expect("main window is missing");
 
-            #[cfg(target_os = "windows")]
-            {
-                use window_vibrancy::{apply_acrylic, apply_mica};
-                // Keep the acrylic tint light/translucent so the blurred
-                // desktop behind the window stays visible (liquid-glass feel).
-                let _ = apply_acrylic(&window, Some((20, 24, 32, 110)))
-                    .or_else(|_| apply_mica(&window, Some(true)));
-            }
-
-            #[cfg(target_os = "macos")]
-            {
-                use window_vibrancy::{
-                    apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState,
-                };
-                let _ = apply_vibrancy(
-                    &window,
-                    NSVisualEffectMaterial::HudWindow,
-                    Some(NSVisualEffectState::Active),
-                    Some(16.0),
-                );
-            }
+            apply_native_effects(&window);
 
             Ok(())
         })

@@ -1,28 +1,78 @@
-import { useEffect, useState } from "react";
-import { Copy, Minus, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bug, Compass, Expand, Keyboard, Minus, Minimize2, Shrink, Square, X } from "lucide-react";
+import { openTour } from "./AppTour";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
+import { flushPersistedPlayerState } from "../stores/player";
+import {
+  refreshWindowState,
+  reapplyAfterResize,
+  toggleFullscreen,
+} from "../services/windowState";
+import { HintTooltip } from "./ui/tooltip";
+import { ShortcutsDialog } from "./ShortcutsDialog";
+import { ReportDialog } from "./ReportDialog";
 
 export function WindowChrome() {
   const [maximized, setMaximized] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  useEffect(() => {
+    const toggle = () => setShortcutsOpen((v) => !v);
+    const openReport = () => setReportOpen(true);
+    window.addEventListener("nasheed-toggle-shortcuts", toggle);
+    window.addEventListener("nasheed-open-report", openReport);
+    return () => {
+      window.removeEventListener("nasheed-toggle-shortcuts", toggle);
+      window.removeEventListener("nasheed-open-report", openReport);
+    };
+  }, []);
+
+  const [fullscreen, setFullscreen] = useState(false);
+  const stateRef = useRef({ maximized: false, fullscreen: false });
 
   useEffect(() => {
     if (!isNativeDesktop) return;
     const current = getCurrentWindow();
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void current.isMaximized().then(setMaximized);
+    let unlistenClose: (() => void) | undefined;
+
+    const apply = ({ maximized: m, fullscreen: f }: { maximized: boolean; fullscreen: boolean }) => {
+      const prev = stateRef.current;
+      stateRef.current = { maximized: m, fullscreen: f };
+      setMaximized(m);
+      setFullscreen(f);
+      if (prev.maximized !== m || prev.fullscreen !== f) {
+        // Maximize/restore or fullscreen toggle: make sure the OS backdrop
+        // gets re-applied once the transition settles.
+        void reapplyAfterResize();
+      }
+    };
+
+    void refreshWindowState().then(apply);
     void current
       .onResized(() => {
-        void current.isMaximized().then(setMaximized);
+        void refreshWindowState().then(apply);
       })
       .then((stop) => {
         if (disposed) stop();
         else unlisten = stop;
       });
+    void current
+      .onCloseRequested(() => {
+        flushPersistedPlayerState();
+      })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlistenClose = stop;
+      })
+      .catch(() => undefined);
     return () => {
       disposed = true;
       unlisten?.();
+      unlistenClose?.();
     };
   }, []);
 
@@ -34,12 +84,21 @@ export function WindowChrome() {
     if (action === "minimize") await current.minimize();
     if (action === "toggleMaximize") {
       await current.toggleMaximize();
-      setMaximized(await current.isMaximized());
+      const { maximized: m, fullscreen: f } = await refreshWindowState();
+      setMaximized(m);
+      setFullscreen(f);
+      // Let the resize settle, then re-apply the DWM acrylic backdrop —
+      // Windows silently stops painting it on maximize/restore.
+      await reapplyAfterResize();
     }
-    if (action === "close") await current.close();
+    if (action === "close") {
+      flushPersistedPlayerState();
+      await current.close();
+    }
   };
 
   return (
+    <>
     <header
       className="window-chrome"
       data-tauri-drag-region
@@ -47,7 +106,7 @@ export function WindowChrome() {
         if (!isNativeDesktop || event.button !== 0) return;
         if (
           event.target instanceof Element &&
-          event.target.closest("button, a, input, select, [role='menu']")
+          event.target.closest("button, a, input, select, [role='menu'], [role='dialog']")
         )
           return;
         void getCurrentWindow().startDragging();
@@ -69,44 +128,109 @@ export function WindowChrome() {
         className="window-chrome-actions window-system-controls"
         aria-label="Window controls"
       >
-        <button
-          className="window-action"
-          onClick={() => void invokeWindow("minimize")}
-          aria-label="Minimize window"
-          title={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"}
-          disabled={!isNativeDesktop}
-        >
-          <Minus size={16} strokeWidth={1.8} />
-        </button>
-        <button
-          className="window-action"
-          onClick={() => void invokeWindow("toggleMaximize")}
-          aria-label={maximized ? "Restore window" : "Maximize window"}
-          title={
-            isNativeDesktop
-              ? maximized
+        <HintTooltip label="Report a problem" side="bottom">
+          <button
+            className="window-action"
+            onClick={() => setReportOpen(true)}
+            aria-label="Report a problem"
+            aria-haspopup="dialog"
+          >
+            <Bug size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label="Guided tour" side="bottom">
+          <button
+            className="window-action window-tour"
+            onClick={openTour}
+            aria-label="Guided tour"
+          >
+            <Compass size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label="Keyboard shortcuts (?)" side="bottom">
+          <button
+            className="window-action window-shortcuts"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts"
+            aria-haspopup="dialog"
+            data-tour="shortcuts"
+          >
+            <Keyboard size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
+        <HintTooltip label={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"} side="bottom">
+          <button
+            className="window-action"
+            onClick={() => void invokeWindow("minimize")}
+            aria-label="Minimize window"
+            disabled={!isNativeDesktop}
+          >
+            <Minus size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
+        <HintTooltip
+          label={
+            !isNativeDesktop
+              ? "Maximize (desktop app only)"
+              : maximized
                 ? "Restore"
                 : "Maximize"
-              : "Maximize (desktop app only)"
           }
-          disabled={!isNativeDesktop}
+          side="bottom"
         >
-          {maximized ? (
-            <Copy size={13} strokeWidth={1.8} />
-          ) : (
-            <Square size={13} strokeWidth={1.8} />
-          )}
-        </button>
-        <button
-          className="window-action window-close"
-          onClick={() => void invokeWindow("close")}
-          aria-label="Close IslamicLib Player"
-          title={isNativeDesktop ? "Close" : "Close (desktop app only)"}
-          disabled={!isNativeDesktop}
+          <button
+            className="window-action"
+            onClick={() => void invokeWindow("toggleMaximize")}
+            aria-label={maximized ? "Restore window" : "Maximize window"}
+            disabled={!isNativeDesktop}
+          >
+            {maximized ? (
+              <Minimize2 size={14} strokeWidth={1.8} />
+            ) : (
+              <Square size={13} strokeWidth={1.8} />
+            )}
+          </button>
+        </HintTooltip>
+        <HintTooltip
+          label={
+            !isNativeDesktop
+              ? "Full screen (desktop app only)"
+              : fullscreen
+                ? "Exit full screen (F12)"
+                : "Full screen (F12)"
+          }
+          side="bottom"
         >
-          <X size={16} strokeWidth={1.8} />
-        </button>
+          <button
+            className="window-action"
+            onClick={() => void toggleFullscreen().then(setFullscreen)}
+            aria-label={fullscreen ? "Exit full screen" : "Enter full screen"}
+            aria-pressed={fullscreen}
+            disabled={!isNativeDesktop}
+          >
+            {fullscreen ? (
+              <Shrink size={14} strokeWidth={1.8} />
+            ) : (
+              <Expand size={14} strokeWidth={1.8} />
+            )}
+          </button>
+        </HintTooltip>
+        <HintTooltip label={isNativeDesktop ? "Close" : "Close (desktop app only)"} side="bottom">
+          <button
+            className="window-action window-close"
+            onClick={() => void invokeWindow("close")}
+            aria-label="Close IslamicLib Player"
+            disabled={!isNativeDesktop}
+          >
+            <X size={16} strokeWidth={1.8} />
+          </button>
+        </HintTooltip>
       </div>
     </header>
+    {/* Dialogs are siblings of the drag region, never children — the window
+        must not start dragging from inside them, even before their portals mount. */}
+    <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+    <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
+    </>
   );
 }

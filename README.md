@@ -1,80 +1,180 @@
+<div align="center">
+
 # IslamicLib
 
-IslamicLib is a nasheed discovery and streaming platform built with Next.js 16.4, React 19, TypeScript, MongoDB Atlas, Auth.js, Cloudflare R2, and Gmail SMTP. It includes public catalog discovery and playback, Arabic-aware search with a bounded fuzzy fallback, private personal libraries, creator tools, direct private R2 uploads with artwork, mandatory administrator review, opt-in offline listening, copyright moderation, and auditable operations.
+**A Calm, Vocal-First Nasheed Library, 114-Surah Qur'an Reader & Daily Worship Companion**  
+Available on the **Web**, **Windows Desktop (10/11)**, and **Android (8.0+)**
 
-The public `/copyright/report` form accepts rights reports, can link one to a published track, and supports optional PDF, JPEG, or PNG evidence up to 10 MB. Uploads use short-lived private R2 links and are checked against their declared size, type, extension, and file signature before attachment. Reviewers with the `copyright:review` permission can triage reports in `/admin/copyright` and download attached evidence through a short-lived private link. A takedown requires a track-linked report, reviewer assignment, a reason, and an audit record; the track and report update in one database transaction. Claimant contact details, report text, and evidence keys stay private by default. Report receipts and final decisions are queued for email delivery with bounded retries; reviewers can process the queue or retry failed messages from `/admin/copyright`.
+[![Live Website](https://img.shields.io/badge/Website-islamiclib.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=white)](https://islamiclib.vercel.app)
+[![Download Apps](https://img.shields.io/badge/Download-Windows%20%26%20Android%20v1.0.0-6366f1?style=for-the-badge&logo=github&logoColor=white)](https://islamiclib.vercel.app/app)
+[![Version](https://img.shields.io/badge/Release-v1.0.0%20Production-f59e0b?style=for-the-badge)](https://github.com/ShariqYT/islamic_lib/releases)
+[![Built By](https://img.shields.io/badge/Built%20by-Mohammad%20Shariq-ec4899?style=for-the-badge)](https://shariqmohmmad.vercel.app)
 
-Users with the `catalog:manage` permission can create draft artists and albums, edit artist/album/track metadata, manage visibility, and delete eligible records in `/admin/catalog`. Permanent deletion is limited to draft or hidden records: artists and albums must have no dependent records, tracks linked to a copyright report are retained, and track deletion removes its lyrics, personal library references, playlist entries, and private media. Each deletion is audited. Track publication checks for a rights declaration, a stored audio object, and published linked artist and album records. Track records are created from reviewed audio submissions, and a copyright-taken-down track can only be restored through a separate rights review workflow. Users with `users:manage` can search and paginate account records, suspend or restore permitted accounts, and revoke their sessions through `/admin/users`; only a super administrator can assign roles or manage another administrator, and role/status changes are audited. Submissions can include optional JPEG, PNG, or WebP artwork up to 5 MB; it is signature-checked, stored privately during review, and published with the approved track.
+[**Listen on the Web →**](https://islamiclib.vercel.app) · [**Download Windows & Android Apps →**](https://islamiclib.vercel.app/app) · [**Read the Qur'an →**](https://islamiclib.vercel.app/quran) · [**Prayer & Worship Tools →**](https://islamiclib.vercel.app/reminders)
 
-In `/settings`, users can change their display name and password, revoke all sessions, request an email change, or permanently delete their account. Deletion requires the current password and typing `DELETE`; it removes private library data, playlists, creator profile, notifications, and unreviewed submissions, then revokes access and clears the local player queue. Published catalog contributions and rights or moderation records may be retained with identifying account details anonymized. An email change requires the current password and confirmation from the new address; the old address stays active until confirmation and receives a change-request alert. Confirmation revokes existing sessions. The confirmation page is `/settings/verify-email`.
+</div>
 
-From `/my-submissions`, uploaders can withdraw their own drafts, active uploads, or submissions still waiting for review. Withdrawal removes the private upload objects and queued submission notifications and writes an audit record. A reviewer-started or completed submission cannot be withdrawn.
+---
 
-The expanded player includes sleep timers for 15, 30, 45, or 60 minutes, or until the current track ends. Timers run only for the current browser session and reset when the queue is cleared.
+## Overview
 
-Authenticated player queues and playback position synchronize through the account between browser sessions. Only track identifiers and queue controls are persisted; expiring audio URLs are fetched again when a track is played. The interface supports light and dark themes, follows the system theme on first visit, and remembers the user's selection.
+**IslamicLib** is an end-to-end Islamic audio, Qur'an, and worship platform designed as a distraction-free listening room. Unlike generic streaming platforms cluttered with ads and unrelated recommendations, IslamicLib brings together:
 
-The interface is built from Radix UI primitives — Select, Dialog, Alert Dialog, Dropdown Menu, Accordion, Progress, and Tabs — styled by the project's own CSS design system in `app/styles/`, with Sonner for toast notifications and Recharts for administration charts. Shared building blocks live in `app/ui/` (`SelectField`, `confirmAction`, `showToast`, `TrackCard`/`TrackList`); native `<select>` elements and browser `alert`/`confirm` dialogs are not used. Signed-in visitors get a header profile menu with their library, notifications, submissions, settings, and sign out. Track lists across Explore, Trending, Search, Recommendations, History, and the library share one card layout with circular play controls and a track action menu (play next, add to queue, save to library, add to playlist, go to track or artist, copy link).
+1. **Curated Nasheed & Vocal Catalog** — Stream vocal-only, daff, and traditional recordings, mood stations (*Calm, Sleep, Focus, Kids, Ramadan, Eid*), and synced timed lyrics (`LRC`) in English, Urdu, and Arabic.
+2. **Complete 114-Surah Qur'an Reader** — Uthmani script, word-by-word meanings, 10 translations, 21 classical & contemporary Tafsirs, verse-by-verse recitation by Mishary Rashid Alafasy, memorization mode, and a Khatam planner.
+3. **Daily Worship & Remembrance Suite** — On-device Sunni/Hanafi prayer times, live Qibla compass, Hisn al-Muslim / Qur'anic du'as, interactive dhikr counter, Ramadan Suhoor/Iftar countdown, Zakat calculator, and background reminders.
+4. **Native Windows Desktop & Android Players** — Built-in **5-band Equalizer**, **6-mode real-time Audio Visualizer**, pitch-corrected playback speeds (`0.25×–2.0×`), offline downloads, **Car Mode (Driving UI)**, **WearOS / Watch media controls**, and **IslamicLib Connect** cross-device handoff.
 
-The `/admin` overview is a role-scoped analytics dashboard: KPIs with sparklines and changes against the previous 30 days, daily listening activity (plays, listeners, minutes), weekly community growth or review pipeline, catalog health and language breakdowns, top recordings, a needs-attention queue with live counts, and recent audit activity. Moderators only see the review sections their permissions allow. The administration sidebar shows only permitted areas, with live queue counts. Every administration screen uses the same page header, filter bar, and table or card patterns, and destructive actions ask for confirmation in an accessible dialog.
+---
 
-Listening requires an account: signed-out visitors can browse every page, but pressing play opens a sign-in dialog and the media routes return `401` without a session. Each list that can grow is paginated with shareable `?page=` links (Explore, Trending, Search, artist and creator pages, playlists, notifications, submissions, creator releases, and every administration table). With no query, `/search` becomes a browse page with shortcuts, what people are listening to now, language tiles, and verified creators.
+## Download & Listen Anywhere
 
-`/quran` is a separate Qur'an section: all 114 surahs in Uthmani script with transliteration and ten translations (English, Urdu, Bengali, Indonesian, Turkish, French, Spanish, Russian, Swedish and Chinese), verse-by-verse recitation by Mishary Alafasy that can follow along and auto-scroll, bookmarks, "continue reading", adjustable Arabic size, and copy/share links for single verses. Text comes from the `quran-json` package (CC BY-SA 4.0) and recitation audio from the cdn.islamic.network CDN; the reading pages are prerendered. `/reminders` adds a daily verse and Qur'anic du'a, prayer times worked out on the device with `adhan` (location or a preset city, calculation method and Asr school — Hanafi by default), a dhikr counter, and personal reminders (daily, weekdays or specific days) that ring as an in-app alert or system notification while the site is open and can be exported to any calendar as `.ics`. Arabic, Urdu (Nastaliq), Bengali and Devanagari each get a dedicated web font, and Qur'an text uses Amiri Quran.
+| Platform | Package / Access | Highlights | Link |
+| :--- | :--- | :--- | :--- |
+| **Web & PWA** | Browser / Installable Web App | Instant streaming, Qur'an reader, worship suite, offline IndexedDB vault, Chromecast & AirPlay | [**islamiclib.vercel.app**](https://islamiclib.vercel.app) |
+| **Windows Desktop** | `.exe` (NSIS Setup) & `.msi` (64-bit Windows 10/11) | Local folder scanner + cloud catalog, 5-band EQ, 60–360fps 6-mode Visualizer, Zen mode, Audio Output & Cast router | [**Download for Windows**](https://islamiclib.vercel.app/app) |
+| **Android App** | `.apk` (Android 8.0+ ARM64 / x86_64) | Sustained background playback, hardware 5-band Equalizer, 6-mode Visualizer, Car Mode, WearOS controls, offline downloads | [**Download Android APK**](https://islamiclib.vercel.app/app) |
 
-Administrators can edit every detail of a submission before or after publication — title, transliteration, artist, album, language, description, credits, lyrics, translations and timestamps — clear any optional field, and replace or remove the cover art or replace the audio, from the review queue in `/admin/submissions` or the track editor in `/admin/catalog`. Rejecting a submission or deleting a track removes its audio and artwork from R2 as well. When `TRANSCRIPTION_API_KEY` is set, a reviewer can generate timed lyrics from the recording with one click (any OpenAI-compatible speech-to-text endpoint); new submissions without lyrics are transcribed automatically in the background, and the draft is always shown for review before it is published.
+> **Automatic Updates:** Both the Windows Desktop app and Android app include a built-in **Check for updates** tool under **Settings → About & Updates** that queries the latest official release and downloads updates with one click.
 
-Listening tools: tracks carry a performance style (vocals only, with daff, with instruments) and moods (Calm, Sleep, Focus, Kids) or occasions (Ramadan, Eid). Explore and Search filter by them, `/stations` plays shuffled mood stations, and the player's autoplay continues with similar recordings when a queue ends. The now-playing sheet can cast to Chromecast or AirPlay. `/ramadan` shows the Umm al-Qura Hijri date, a live suhoor/iftar countdown, the year's Islamic dates and Ramadan/Eid playlists; `/reminders` adds a live Qibla compass. The Qur'an reader adds word-by-word meanings (`public/quran-words`, regenerate with `pnpm quran:words`), tafsir from the open Tafsir API (21 commentaries; set `NEXT_PUBLIC_TAFSIR_BASE_URL` to self-host), a memorisation mode and a khatam planner. Verses and lyric lines have their own share pages with link-preview images, and share cards are drawn in the browser for download or the system share sheet.
+---
 
-Background reminders use Web Push: set `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` and `WEB_PUSH_CONTACT` (generate keys with `pnpm push:keys`) and call `/api/cron/reminders` every few minutes with `Authorization: Bearer $CRON_SECRET` (the included GitHub Actions workflow does this once you set the `REMINDER_CRON_ENABLED` variable and `SITE_URL`/`CRON_SECRET` secrets). Listeners can opt in to a weekly email of new releases from artists they follow (Settings → Email updates; sent by the daily maintenance job, with one-click unsubscribe). Verified creators can add a sadaqah jar — donation links and a UPI ID with QR code — reviewed with their profile; payments go directly to them. `/app` explains installing the PWA; `docs/MOBILE_APP.md` covers wrapping it for Google Play (`ANDROID_TWA_PACKAGE_NAME`, `ANDROID_TWA_SHA256_FINGERPRINTS`) and the App Store.
+## 1. The IslamicLib Website (`islamiclib.vercel.app`)
 
-Uploaders choose whether listeners may save the audio file (“Allow downloads”, off by default); reviewers and the track editor can change it. When it is on, signed-in listeners get a Download button on the track page, served through a short-lived private R2 link named after the title and artist. Listeners can report a mistake from every verse in the Qur'an reader, the tafsir drawer, each verse page, each nasheed page, or the general `/feedback` page (guests may leave an optional email). Reports land in `/admin/feedback` for anyone with `submission:review` or `catalog:manage`: filter by status and type, open the reported verse or track, edit it in the catalog, mark it in review, corrected or dismissed with a note — each change is audited and signed-in reporters are notified.
+* **Explore, Trending & Mood Stations (`/explore`, `/trending`, `/stations`)** — Filter by performance style (*Vocals only, With daff*), mood (*Calm, Sleep, Focus, Kids*), language (*Arabic, Urdu, English, Turkish, Farsi, Bengali, Indonesian*), or occasion (*Ramadan, Eid*).
+* **Multilingual Interface (`/en`, `/ur`, `/ar`)** — Full right-to-left (RTL) layout and typography for Urdu (Nastaliq) and Arabic alongside English.
+* **Arabic & Diacritic-Aware Search (`/search`)** — Searches titles, transliterations, reciters, albums, and approved lyrics with normalized Arabic/Urdu fuzzy matching.
+* **114-Surah Qur'an Reader (`/quran`)**:
+  * Uthmani script with adjustable Arabic typography (`Amiri Quran`) and word-by-word glosses.
+  * **10 Translations**: English, Urdu, Bengali, Indonesian, Turkish, French, Spanish, Russian, Swedish, and Chinese.
+  * **21 Tafsirs**: Integrated classical and contemporary commentaries per ayah.
+  * **Audio Follow-Along**: Verse-by-verse recitation with automatic highlighting, auto-scroll, loop/memorization mode, bookmarks, and shareable verse cards.
+* **Worship, Ramadan & Reminders (`/reminders`, `/ramadan`)**:
+  * **Prayer Times**: Calculated on-device with Hanafi Asr default (switchable to Shafi'i/Maliki/Hanbali) and major Sunni calculation authorities.
+  * **Live Qibla Compass**, **Dhikr Counter**, **Umm al-Qura Hijri Calendar**, **Suhoor & Iftar Countdown**, and **Web Push / `.ics` Calendar Reminders**.
+* **Personal Library & Offline Vault (`/library`, `/offline`, `/history`)** — Save favorites, build public or private playlists, sync playback position across devices, and store offline-permitted recordings locally.
+* **Creator Studio & Sadaqah Jar (`/creator`, `/upload`)** — Verified creator profiles, direct presigned audio/artwork uploads, AI-assisted timed-lyric generation, listening analytics, and direct creator support (UPI QR & donation links).
 
-Performance tiers: an inline script in `<head>` marks iPhones and iPads, devices with 4 GB of memory or less or four CPU cores or fewer, Data Saver and 2G connections as “lite” (`lib/perf/tier.ts`). Lite devices never download GSAP, have no backdrop blur, blurred or blended backdrops, looping decorative animations or fixed backgrounds, switch theme instantly, and skip rendering off-screen Qur'an verses (`app/styles/performance.css`). On every device GSAP and the full-screen player load only when needed. Listeners can choose Automatic, Battery saver or Full effects in Settings → Performance.
+---
 
-Islamic defaults follow the Sunni Hanafi school: Asr uses the Hanafi time everywhere by default (switchable in prayer settings), only Sunni calculation authorities are offered, the Eid takbir uses the Hanafi wording, and the Islamic calendar includes the Mawlid, al-Isra' wal-Mi'raj and mid-Sha'ban alongside the Eids, Ramadan, Ashura and Arafah. `scripts/seed/islamic-catalog.json` is a starter catalog of 15 public-domain texts — Tala'al Badru, the Burda, Ya Nabi Salam 'Alayka, the Qasida Muhammadiyya, Mustafa Jaan-e-Rehmat (Imam Ahmad Raza Khan), Lab Pe Aati Hai Dua (Iqbal), traditional salawat, the Durood-e-Ibrahimi, the Kalimah, the Hanafi Eid takbir and authenticated du'as — each with Arabic or Urdu text, transliteration, English translation and a cited source (Qur'an verse, hadith number or poet). `pnpm seed:catalog -- --admin you@example.com` adds them as draft tracks awaiting audio (run with `--dry-run` to only validate the file); publishing stays blocked until an administrator uploads the recording with “Replace audio”. Copyrighted modern lyrics and recordings are deliberately not included, and the texts should be reviewed by a qualified scholar before publishing.
+## 2. IslamicLib for Windows Desktop (`apps/desktop`)
 
-The interface is available in English, Urdu and Arabic (right-to-left). Pages live under `app/[lang]`; `proxy.ts` rewrites clean URLs from the `nl-lang` cookie (visiting `/ur` or `/ar` switches language), and strings live in `lib/i18n/dictionaries`. The administration area stays in English.
+Built with **Tauri 2 (Rust)** + **React 19** + **Web Audio DSP**, the Windows app combines a lossless local music player with the full IslamicLib cloud ecosystem:
 
-The private `/history` page searches played tracks by title, transliteration, and artist. Its results follow the same current publication checks as the public catalog. `/search` filters by title, transliteration, artist, album, approved lyrics and translations, language, and release date. If exact substring search returns no results, it uses an explicitly bounded fuzzy fallback with Arabic letter and diacritic normalization; this is not semantic search. Search terms can be remembered on the current device only by opting in, then cleared or disabled on the search page. The public `/playlists` directory supports title and description search and lists only public playlists with recordings that remain available in the catalog. `/creator` provides submission and release summaries, creator profile editing, verification status, and permitted listening analytics. Verified, active creators appear in `/creators` and `/creators/[id]`; their approved recordings are filtered through current public-catalog visibility. Editing a verified profile sends changed details back for review and hides it from the directory until reverified. The administration area includes catalog tools, user and playlist management, creator verification, moderation and copyright queues, audit logs, aggregate notification status, and secret-presence checks. Sentry is integrated with request and credential scrubbing; configure `SENTRY_DSN` to enable event reporting.
+* **Hybrid Local + Cloud Library** — Point IslamicLib at any local folder on your PC (`FLAC`, `MP3`, `WAV`, `M4A`, `OGG`, `OPUS`) to index your personal nasheed collection alongside the online streaming catalog and offline account downloads.
+* **5-Band Parametric Equalizer** — `60 Hz`, `230 Hz`, `910 Hz`, `3.6 kHz`, and `14 kHz` biquad filters (`-12 dB` to `+12 dB`) with 8 vocal-tuned presets (*Flat, Nasheed, Warm Vocal, Clarity, Deep Bass, Soft Highs, Spoken Word, Night*) plus custom slider shaping.
+* **6-Mode 60–360fps Live Audio Visualizer** — Real-time *Spectrum*, *Waveform*, *Circular*, *Bars*, *Orb*, and *Ribbons* visualizers with automatic monitor refresh-rate detection (`60 Hz` up to `360 Hz`) and quality presets.
+* **16 Atmospheres & 4 Surface Materials** — Choose from 16 curated dark and light themes (*Watermelon, Midnight, Obsidian, Aurora, Dune, Paper, Rose, Ocean, Amethyst, Forest, Mist, Ivory, Indigo, Ember, Mint…*) and 4 surface finishes (*Acrylic, Mica, Velvet, Glass*).
+* **Centered Zen Mode (`Z`)** — Full-screen, distraction-free listening room with centered track typography, synced lyrics, and ambient visualizer.
+* **Natural Pitch-Corrected Speed (`0.25× – 2.0×`) & Session Persistence** — Hardware-clocked playback rates without robotic artifacts, and instant resume of your exact track, queue, and timestamp when reopening the app.
+* **IslamicLib Connect, Audio Output Router & OS Media Session** — Switch between Headphones, Speakers, Bluetooth, HDMI, or USB DACs inside the app, cast wirelessly, control playback via Windows System Media Transport Controls (SMTC) / keyboard media keys, and hand off playback to your Android phone or browser.
 
-## Native apps — Windows & Android (online + offline nasheed player)
+---
 
-Thin native shells around this website live in [`apps/`](./apps): a native **Android player** (Kotlin + Media3, `apps/mobile/`) and a Tauri **Windows installer** (`.exe`/`.msi`, `apps/desktop/`). They stream online and play saved recordings offline from on-device storage, with the website's Media Session controls (lock screen / Windows media overlay). Build them locally with the one-click scripts (`apps/desktop/build-windows.bat`, `apps/mobile/build-apk.bat`), via PWABuilder for Android, or with the GitHub Actions **Native apps** workflow when minutes are available; set `NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL` / `NEXT_PUBLIC_ANDROID_APK_URL` to show download buttons on `/app`. Full build, signing and configuration guide: [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
+## 3. IslamicLib Player for Android (`apps/mobile-rn`)
 
-## Local development
+Built with **React Native 0.81 (Expo 54)** + **Custom Native Kotlin AudioFx**, the Android player brings every desktop capability to your phone, car, and watch:
 
-Requirements: Node.js 22.12+ and pnpm 12 (the repository pins pnpm 12.11.2).
+* **Native 5-Band Hardware Equalizer (`AudioFx`)** — Binds directly to Android's hardware `android.media.audiofx.Equalizer` on the active audio session with all 8 desktop presets and interactive band sliders.
+* **6-Mode Live Visualizer on Mobile** — Smooth 60fps *Spectrum, Waveform, Circular, Bars, Orb,* and *Ribbons* visualizers right inside Now Playing.
+* **Sustained Background Playback, Lock-Screen & WearOS Controls** — Foreground media service with lock-screen artwork, +/-15s seek buttons, Bluetooth AVRCP metadata, and **WearOS / Smartwatch** wrist controls.
+* **Full-Screen Car Mode (Driving View)** — Dedicated high-contrast automotive interface with oversized touch targets (`Play/Pause`, `-15s`, `+15s`, `Prev`, `Next`, `Speed`, `Repeat`) for safe in-car listening alongside Android Auto & Bluetooth head-units.
+* **IslamicLib Connect (Phone ↔ Desktop ↔ Web Handoff)** — Push your current phone playback to your Windows PC or pull your active desktop session to your phone at the exact second.
+* **Offline Downloads, Timed Lyrics, Qur'an & Worship** — Save tracks for airplane/offline listening, follow auto-scrolling timed lyrics, read all 114 surahs, and track prayer times, Qibla, Zakat, and Hisn al-Muslim on the go.
+
+---
+
+## 4. Built By
+
+Designed, architected, and engineered by **Mohammad Shariq**:
+
+* **Portfolio & Website**: [https://shariqmohmmad.vercel.app](https://shariqmohmmad.vercel.app)
+* **GitHub**: [https://github.com/ShariqYT](https://github.com/ShariqYT)
+* **LinkedIn**: [https://www.linkedin.com/in/mohd-shariq-sheikh/](https://www.linkedin.com/in/mohd-shariq-sheikh/)
+
+---
+
+<details>
+<summary><strong>5. For Developers — Architecture, Local Setup & Release Pipeline (Click to Expand)</strong></summary>
+
+<br />
+
+### Tech Stack & Architecture
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Web Platform (`/app`, `/lib`)** | Next.js 16.4 (App Router, Turbopack), React 19, TypeScript, Radix UI, CSS Design System, MongoDB Atlas, Auth.js, Cloudflare R2 (presigned private media), Web Push (`VAPID`), Gmail SMTP, Vitest, Playwright |
+| **Windows Desktop (`/apps/desktop`)** | Tauri 2 (Rust), React 19, Vite 8, Zustand, Framer Motion, GSAP, Web Audio API (5-band Biquad EQ + AnalyserNode), Reqwest cookie-jar bridge, NSIS (`.exe`) & WiX (`.msi`) |
+| **Android App (`/apps/mobile-rn`)** | React Native 0.81, Expo 54, TypeScript, `expo-audio`, Custom Expo Native Module (`modules/audiofx` in Kotlin wrapping `android.media.audiofx.Equalizer`), `react-native-svg`, `AsyncStorage` |
+
+### Repository Layout
+
+```text
+islamic_lib/
+├── app/                        # Next.js 16 App Router (multilingual [lang] pages & REST API routes)
+│   ├── [lang]/                 # Public, Library, Qur'an, Reminders, Ramadan, Creator & Admin UI
+│   └── api/                    # Auth, catalog, media, player state, releases & moderation APIs
+├── apps/
+│   ├── desktop/                # Windows Desktop player (Tauri 2 + Rust + React 19)
+│   │   ├── src/                # UI, 5-band EQ, 6-mode Visualizer, ConnectDialog & UpdateChecker
+│   │   ├── src-tauri/          # Rust backend, local folder scanner, HTTP/cookie & loopback proxy
+│   │   └── build-windows.bat   # One-click local Windows .exe + .msi builder
+│   └── mobile-rn/              # Android player (React Native + Expo 54 + Kotlin AudioFx)
+│       ├── modules/audiofx/    # Native Android hardware 5-band Equalizer module
+│       ├── src/                # Screens, NowPlayingModal, EqPanel, AudioVisualizer, CarMode & Updater
+│       ├── build-android.bat           # One-click debug APK build (MuMu / emulator)
+│       └── build-android-release.bat   # One-click standalone production Release APK build
+├── lib/                        # Database models, auth, R2 storage, i18n, search & GitHub release sync
+├── public/releases/latest.json # Release manifest synced with GitHub Releases
+├── publish-release.bat         # Zero-Actions-minutes local release publisher (gh release upload)
+└── .github/workflows/          # Quota-safe CI/CD workflows
+```
+
+### Local Development
+
+#### 1. Web Platform
+Requirements: **Node.js 22.12+** and **pnpm 12**.
 
 ```bash
 pnpm install
+cp .env.example .env.local
 pnpm dev
 ```
 
-Open <http://localhost:3000>. Public routes include `/`, `/explore`, `/new-releases`, `/trending`, `/search`, `/quran`, `/quran/[surah]`, `/reminders`, `/artists/[slug]`, `/albums/[slug]`, `/tracks/[slug]`, `/playlists` and `/playlists/[playlistId]`, `/about`, `/privacy`, `/terms`, and `/copyright`. Authentication routes include `/login`, `/register`, `/verify-email`, `/forgot-password`, and `/reset-password`. Protected user routes include `/library`, `/library/liked`, `/library/albums`, `/library/artists`, `/library/playlists`, `/library/playlists/[playlistId]`, `/history`, `/notifications`, `/settings`, `/profile` (redirects to profile settings), `/upload`, and `/my-submissions`. Creator routes are `/creator`, `/creator/profile`, `/creator/releases`, and `/creator/analytics`. Administrator routes include `/admin`, `/admin/users`, `/admin/artists`, `/admin/albums`, `/admin/tracks`, `/admin/catalog`, `/admin/playlists`, `/admin/submissions`, `/admin/moderation`, `/admin/reports`, `/admin/copyright`, `/admin/notifications`, `/admin/audit-logs`, and `/admin/settings`. Restricted pages enforce server-side permissions and private account and administration pages send `noindex` metadata.
+* `pnpm lint` — Run ESLint
+* `pnpm test` — Run Vitest unit & business-rule tests
+* `pnpm build` — Build production Next.js bundle
+* `pnpm seed:catalog -- --admin you@example.com` — Seed the 15 public-domain Islamic classics (`scripts/seed/islamic-catalog.json`)
 
-Write APIs validate the request origin in addition to authentication and permissions. Site-wide response headers disable MIME sniffing and framing, restrict browser feature permissions, and limit cross-origin referrer detail; production responses also set HSTS.
+#### 2. Windows Desktop App (`apps/desktop`)
+Requirements: **Node.js 22 LTS** and **Rust (stable)**.
 
-New Releases lists dated published albums; Trending ranks published tracks by aggregated authenticated listens of at least 30 seconds or completed plays in the last 30 days. Playlist owners can edit details and visibility, delete playlists, remove tracks, and reorder them; catalog rows let signed-in users add tracks to an existing playlist. `/upload` sends audio and optional artwork directly to private R2 storage with short-lived presigned requests; the server checks stored size, media type, file signature, and audio duration before review. Reviewers can privately preview the submission and approve, reject, or request changes. Approved media remains private in R2 and is served through short-lived URLs only while its track and linked artist/album are published. Submitters can separately permit offline listening; eligible public audio is saved only in this browser's IndexedDB, capped at 100 MB per track and 500 MB total, and managed at `/offline`. The PWA caches an offline app shell and static code, while offline audio itself stays in IndexedDB. The player persists queue metadata and position locally, obtains fresh media URLs before playback, and syncs queue state and listening history for authenticated users. Public detail pages hide content whenever its associated artist or album is not published; only approved lyrics are displayed.
+```bash
+cd apps/desktop
+npm install
+npm run dev     # Live desktop development window
+npm run build   # Builds NSIS (.exe) and MSI (.msi) installers
+```
+Or double-click **`apps/desktop/build-windows.bat`** on Windows.
 
-## Environment variables
+#### 3. Android App (`apps/mobile-rn`)
+Requirements: **Node.js 22 LTS**, **JDK 17 (Temurin)**, and **Android SDK (API 35)**.
 
-Copy `.env.example` to `.env.local` (or `.env`) to enable authentication and the catalog API. MongoDB is required for registration and sign-in. Registration also requires Gmail SMTP for one-time email verification; pending verification never grants a session. Notifications are stored in MongoDB and delivered through a retryable outbox with bounded retries. R2 credentials are required for uploads and private previews. Keep the bucket private; configure CORS for the app's exact origin with `PUT`, `GET`, and `HEAD`, allow `Content-Type` and `Range`, and expose `Content-Length`, `Content-Range`, `Accept-Ranges`, and `ETag`. Direct browser downloads need this CORS rule. Add a one-day object lifecycle rule for the `upload-staging/` prefix. The daily Vercel job at `/api/cron/maintenance` cleans up incomplete uploads older than 24 hours and processes both retryable email outboxes. Set a random `CRON_SECRET` of at least 16 characters in the deployment environment and Vercel project settings. Never put credentials in browser-visible `NEXT_PUBLIC_*` variables.
+```bash
+cd apps/mobile-rn
+npm install
+npx expo start
+```
+Or run **`apps/mobile-rn/build-android-release.bat`** on Windows to build the standalone production APK (`dist-releases/IslamicLib-Android-latest.apk`).
 
-After creating and verifying the first account, set `BOOTSTRAP_SUPER_ADMIN_EMAIL` to that exact address in `.env.local` or `.env` and run `pnpm bootstrap:super-admin -- account@example.com`. The bootstrap script only promotes an active, verified `USER`, records an audit event, revokes existing sessions, and can run once. Remove the bootstrap email after it succeeds. `SENTRY_DSN` is optional; monitoring is disabled when it is empty. `TRANSCRIPTION_API_KEY` (with optional `TRANSCRIPTION_API_URL`, `TRANSCRIPTION_MODEL`, and `TRANSCRIPTION_MAX_BYTES`) turns on automatic lyrics; without it lyrics stay manual. For production provider quotas, deployment steps, and external checks, see [DEPLOYMENT.md](./DEPLOYMENT.md).
+### Publishing a New Release (0 GitHub Actions Minutes or Automated CI)
 
-See [DEVELOPMENT_STATUS.md](./DEVELOPMENT_STATUS.md) for the implementation checklist and verified commands.
+* **Option A — Local Zero-Minutes Publisher (Recommended when Actions quota is paused)**:
+  1. Run `apps\desktop\build-windows.bat` (stages `dist-releases\IslamicLib-Windows-Setup.exe` & `.msi`).
+  2. Run `apps\mobile-rn\build-android-release.bat` (stages `dist-releases\IslamicLib-Android-latest.apk`).
+  3. Run **`publish-release.bat 1.0.0`** in the repo root — it updates `public/releases/latest.json` and uploads the installers directly to GitHub Releases via `gh release` using **0 GitHub Actions minutes**.
+* **Option B — Automated GitHub Actions (`.github/workflows/native-apps.yml`)**:
+  * When a new GitHub Release is published without binaries attached (or triggered via `workflow_dispatch`), GitHub Actions automatically stamps the version, compiles the Windows `.exe`/`.msi` and Android `.apk`, and attaches them to the release.
+  * Both the website's `/app` page and the in-app **Check for updates** buttons in Desktop and Android immediately serve the new release.
 
-## Available commands
-
-- `pnpm dev` — local development server.
-- `pnpm lint` — ESLint.
-- `pnpm build` — production build.
-- `pnpm test` — Vitest unit tests.
-- `pnpm test:e2e` — Playwright browser workflows (requires a production build first).
-- `pnpm seed:catalog -- --admin you@example.com` — add the starter catalog (`scripts/seed/islamic-catalog.json`) as draft tracks; `--dry-run` validates the file only, `--update` refreshes the words of seeded tracks that still have no audio.
-- Native apps: in `apps/mobile` run `npm run build:debug` (Android APK) and in `apps/desktop` run `npm run build` (Windows installers); or use the GitHub Actions **Native apps** workflow. See [docs/DESKTOP_AND_MOBILE_APPS.md](./docs/DESKTOP_AND_MOBILE_APPS.md).
-
-Development and production builds use Next.js 16.4's default Turbopack bundler. The production Turbopack build completed successfully outside the restricted sandbox; the sandbox blocked worker process creation and writes to generated `.next` output.
-
-Vitest covers core validation, permission rules, search normalization, upload signatures, submission transitions, outbox retry policy, and other business rules. Playwright covers public navigation, theme persistence, and unauthenticated access to private library routes.
+</details>
