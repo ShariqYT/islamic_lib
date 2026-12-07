@@ -1,6 +1,6 @@
 {
   "name": "islamiclib-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Offline local nasheed player for Windows, built with React and Tauri 2.",
   "type": "module",

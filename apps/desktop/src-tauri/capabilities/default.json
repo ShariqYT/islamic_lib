@@ -16,6 +16,8 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "notification:default",
-    "opener:default"
+    "opener:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen"
   ]
 }
