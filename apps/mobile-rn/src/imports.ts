@@ -1,9 +1,9 @@
 /**
- * Imported audio files — "add your own" for the RN player.
- * Android has no OS drag & drop for files; the system file picker
- * (Storage Access Framework) is the equivalent. Picked files are copied
- * into app-private storage so they survive cache purges, and registered
- * in AsyncStorage so they appear in the library across restarts.
+ * Imported audio — "add your own" for the RN player.
+ * Android has no OS drag & drop for files; the system file picker and the
+ * SAF folder-tree picker are the equivalents. Picked items are copied into
+ * app-private storage so they survive cache purges, and registered in
+ * AsyncStorage so they appear in the library across restarts.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -13,6 +13,10 @@ import type { PlayerTrack } from './player/PlayerContext';
 
 const KEY = 'il.imported.v1';
 const DIR = (FileSystem.documentDirectory ?? '') + 'imported/';
+
+const AUDIO_EXTS = new Set([
+  'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav', 'flac', 'wma', 'amr', '3gp', 'aiff', 'aif', 'ape', 'mid', 'midi',
+]);
 
 export interface ImportedEntry {
   id: string;
@@ -68,9 +72,63 @@ function sanitizeFileName(name: string): string {
   return cleaned.length > 0 ? cleaned.slice(-120) : 'audio';
 }
 
+function fileNameFromUri(uri: string): string {
+  const decoded = decodeURIComponent(uri);
+  const base = decoded.split('/').pop() ?? 'audio';
+  // SAF document ids look like "primary:Music/file.mp3" — keep just the tail.
+  const tail = base.split(':').pop() ?? base;
+  return tail.includes('/') ? (tail.split('/').pop() ?? tail) : tail;
+}
+
+const hasAudioExtension = (uri: string): boolean => {
+  const decoded = decodeURIComponent(uri).split(/[?#]/)[0];
+  const match = decoded.match(/\.([a-z0-9]+)$/i);
+  return !!match && AUDIO_EXTS.has(match[1].toLowerCase());
+};
+
+interface PickedSource {
+  uri: string;
+  name: string;
+  size?: number;
+}
+
+/** Copy picked sources into app storage and register them. */
+async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[]; added: number }> {
+  await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
+
+  const entries = await readStore();
+  const added: ImportedEntry[] = [];
+
+  for (const src of sources) {
+    const safeName = sanitizeFileName(src.name);
+    const dest = `${DIR}${Date.now()}-${Math.floor(Math.random() * 1e6)}-${safeName}`;
+    try {
+      await FileSystem.copyAsync({ from: src.uri, to: dest });
+    } catch {
+      // Some content providers can't be copied — skip this file.
+      continue;
+    }
+    const { artist, title } = parseFileName(src.name);
+    added.push({
+      id: `imp-${dest.split('/').pop()}`,
+      uri: dest,
+      title,
+      artist,
+      size: src.size ?? 0,
+      addedAt: Date.now(),
+    });
+  }
+
+  if (added.length === 0) return { tracks: await loadImportedTracks(), added: 0 };
+  const next = [...entries, ...added];
+  await writeStore(next);
+  const tracks = await loadImportedTracks();
+  return { tracks, added: added.length };
+}
+
 /**
- * Open the system picker, copy the chosen audio files into app storage,
- * and return the tracks they produced. Returns null when cancelled.
+ * Open the system file picker (Storage Access Framework on Android) and
+ * import the chosen audio files. Returns null when cancelled.
  */
 export async function importAudioFiles(): Promise<{ tracks: PlayerTrack[]; added: number } | null> {
   const result = await DocumentPicker.getDocumentAsync({
@@ -80,36 +138,72 @@ export async function importAudioFiles(): Promise<{ tracks: PlayerTrack[]; added
   });
   if (result.canceled || !result.assets?.length) return null;
 
-  await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
-
-  const entries = await readStore();
-  const added: ImportedEntry[] = [];
-
-  for (const asset of result.assets) {
-    const base = sanitizeFileName(asset.name ?? `audio-${Date.now()}`);
-    const dest = `${DIR}${Date.now()}-${Math.floor(Math.random() * 1e6)}-${base}`;
-    try {
-      await FileSystem.copyAsync({ from: asset.uri, to: dest });
-    } catch {
-      // Some content providers can't be copied — skip this file.
-      continue;
-    }
-    const { artist, title } = parseFileName(asset.name ?? 'Audio');
-    added.push({
-      id: `imp-${dest.split('/').pop()}`,
-      uri: dest,
-      title,
-      artist,
+  return ingest(
+    result.assets.map((asset) => ({
+      uri: asset.uri,
+      name: asset.name ?? `audio-${Date.now()}`,
       size: asset.size ?? 0,
-      addedAt: Date.now(),
-    });
-  }
+    })),
+  );
+}
 
-  if (added.length === 0) return { tracks: [], added: 0 };
-  const next = [...entries, ...added];
-  await writeStore(next);
-  const tracks = await loadImportedTracks();
-  return { tracks, added: added.length };
+const MAX_FOLDER_FILES = 500;
+const MAX_DEPTH = 6;
+
+async function collectAudioUris(rootUri: string): Promise<{ files: string[]; skipped: number }> {
+  const files: string[] = [];
+  let skipped = 0;
+
+  const walk = async (dirUri: string, depth: number): Promise<void> => {
+    if (depth > MAX_DEPTH || files.length >= MAX_FOLDER_FILES) return;
+    let entries: string[] = [];
+    try {
+      entries = await FileSystem.StorageAccessFramework.readDirectoryAsync(dirUri);
+    } catch {
+      // not a readable directory (or not a directory at all) — stop descending here
+      return;
+    }
+    for (const entry of entries) {
+      if (files.length >= MAX_FOLDER_FILES) return;
+      if (hasAudioExtension(entry)) {
+        files.push(entry);
+        continue;
+      }
+      const decoded = decodeURIComponent(entry).split(/[?#]/)[0];
+      if (!/\.[a-z0-9]{1,5}$/i.test(decoded)) {
+        // no extension — treat as a potential sub-directory and descend
+        await walk(entry, depth + 1);
+      } else {
+        skipped += 1;
+      }
+    }
+  };
+
+  await walk(rootUri, 0);
+  return { files, skipped };
+}
+
+/**
+ * Open the SAF folder-tree picker and import every audio file found inside
+ * the chosen folder (recursively, depth/file-count capped). Returns null
+ * when cancelled.
+ */
+export async function importAudioFolder(): Promise<{
+  tracks: PlayerTrack[];
+  added: number;
+  skipped: number;
+  found: number;
+} | null> {
+  const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if (!permission.granted || !permission.directoryUri) return null;
+
+  const { files, skipped } = await collectAudioUris(permission.directoryUri);
+  if (files.length === 0) return { tracks: await loadImportedTracks(), added: 0, skipped, found: 0 };
+
+  const result = await ingest(
+    files.map((uri) => ({ uri, name: fileNameFromUri(uri) })),
+  );
+  return { ...result, skipped, found: files.length };
 }
 
 /** Delete every imported file and clear the registry. */

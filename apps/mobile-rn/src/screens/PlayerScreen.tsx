@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseFileName } from '../theme';
-import { importAudioFiles, clearImported, loadImportedTracks } from '../imports';
+import { importAudioFiles, importAudioFolder, clearImported, loadImportedTracks } from '../imports';
 import { useTheme } from '../theme/ThemeContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
@@ -135,6 +135,30 @@ export function PlayerScreen() {
     }
   }, []);
 
+  const handleImportFolder = useCallback(async () => {
+    setImporting(true);
+    try {
+      const result = await importAudioFolder();
+      if (!result) return; // cancelled
+      if (result.found === 0) {
+        Alert.alert('No audio found', 'That folder (and its sub-folders) contains no audio files.');
+        return;
+      }
+      setImportedTracks(result.tracks);
+      if (result.added < result.found) {
+        Alert.alert(
+          'Folder imported partially',
+          `Imported ${result.added} of ${result.found} audio files${result.skipped ? ` · ${result.skipped} non-audio files skipped` : ''}. Some files could not be read.`,
+        );
+      }
+    } catch (e) {
+      console.warn('[IslamicLib] folder import failed', e);
+      Alert.alert('Import failed', 'That folder could not be imported.');
+    } finally {
+      setImporting(false);
+    }
+  }, []);
+
   const handleClearImported = useCallback(() => {
     Alert.alert(
       'Remove imported files?',
@@ -206,7 +230,8 @@ export function PlayerScreen() {
         title="Your Nasheeds"
         action={
           <View style={styles.headerActions}>
-            <IconBtn name="folder-open-outline" onPress={handleImport} accessibilityLabel="Import audio files" />
+            <IconBtn name="document-attach-outline" onPress={handleImport} accessibilityLabel="Pick audio files to import" />
+            <IconBtn name="folder-open-outline" onPress={handleImportFolder} accessibilityLabel="Pick a folder to import audio from" />
             <IconBtn name="stats-chart" onPress={() => setInsightsOpen(true)} accessibilityLabel="Listening insights" />
             <IconBtn name="refresh" onPress={loadLibrary} accessibilityLabel="Rescan library" />
           </View>
@@ -287,10 +312,13 @@ export function PlayerScreen() {
             <Text style={styles.emptyDesc}>
               {favoritesOnly
                 ? 'Tap the star on any track to collect it here.'
-                : 'Tap Add audio files to pick them from your storage, or copy them into Music and rescan.'}
+                : 'Pick audio files or a whole folder below — or copy files into your Music folder and rescan.'}
             </Text>
-            <PrimaryButton label={importing ? 'Importing…' : 'Add audio files'} icon="folder-open-outline" onPress={handleImport} disabled={importing} style={{ marginTop: 14, alignSelf: 'stretch' }} />
-            <GhostButton label="Rescan device storage" onPress={loadLibrary} style={{ marginTop: 8, alignSelf: 'stretch' }} />
+            <Text style={styles.importDivider}>ADD YOUR OWN</Text>
+            <PrimaryButton label={importing ? 'Importing…' : 'Pick audio files…'} icon="document-attach-outline" onPress={handleImport} disabled={importing} style={{ marginTop: 8, alignSelf: 'stretch' }} />
+            <PrimaryButton label={importing ? 'Importing…' : 'Pick a folder…'} icon="folder-open-outline" onPress={handleImportFolder} disabled={importing} style={{ marginTop: 8, alignSelf: 'stretch' }} />
+            <Text style={styles.importHint}>Files and folders you add are copied into the app so they keep playing after a rescan. Drag and drop is not supported by Android — these pickers are the way in.</Text>
+            <GhostButton label="Rescan device Music folder" onPress={loadLibrary} style={{ marginTop: 10, alignSelf: 'stretch' }} />
           </Surface>
         </View>
       ) : (
@@ -367,6 +395,22 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     emptyCard: {
       padding: 22,
       alignItems: 'center',
+    },
+    importDivider: {
+      color: t.text3,
+      fontSize: 8.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.6,
+      marginTop: 16,
+    },
+    importHint: {
+      color: t.text3,
+      fontSize: 10,
+      fontFamily: t.fonts.uiMedium,
+      textAlign: 'center',
+      lineHeight: 14,
+      marginTop: 10,
+      paddingHorizontal: 6,
     },
     emptyArt: {
       width: 64,
