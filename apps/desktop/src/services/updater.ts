@@ -60,6 +60,12 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+function resolveDownloadUrl(url: string | null | undefined, base: string): string | null {
+  if (!url) return null;
+  if (url.startsWith("/")) return `${base}${url}`;
+  return url;
+}
+
 function parseGithubRelease(rel: GhRelease): UpdateCheckResult {
   const latestVersion = cleanSemver(rel.tag_name ?? rel.name ?? APP_VERSION);
   const tagName = rel.tag_name?.trim() || `v${latestVersion}`;
@@ -101,41 +107,10 @@ export function getLastUpdateCheck(): UpdateCheckResult | null {
 }
 
 export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-  };
-
-  // 1. Check GitHub Releases API directly
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers, cache: "no-store" },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as GhRelease;
-      cachedResult = parseGithubRelease(data);
-      return cachedResult;
-    }
-    if (res.status === 404) {
-      const listRes = await fetch(
-        `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-        { headers, cache: "no-store" },
-      );
-      if (listRes.ok) {
-        const list = (await listRes.json()) as GhRelease[];
-        const first = Array.isArray(list) ? list.find((r) => !r.draft) : undefined;
-        if (first) {
-          cachedResult = parseGithubRelease(first);
-          return cachedResult;
-        }
-      }
-    }
-  } catch {
-    // Fall through to IslamicLib website release API
-  }
-
-  // 2. Fallback: query the IslamicLib website /api/releases/latest endpoint
   const base = apiBase();
+
+  // 1. Query the IslamicLib website release endpoint first (works whether the
+  // GitHub repo is private or public, and also reads public/releases/latest.json).
   if (base) {
     try {
       const res = await fetch(`${base}/api/releases/latest`, {
@@ -162,17 +137,41 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
           publishedAt: data.publishedAt ?? null,
           notes: data.notes ?? "",
           hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
-          releaseUrl: data.htmlUrl || GITHUB_RELEASES_URL,
-          windowsInstallerUrl: data.windowsExe?.url ?? null,
-          windowsMsiUrl: data.windowsMsi?.url ?? null,
-          androidApkUrl: data.androidApk?.url ?? null,
+          releaseUrl: data.htmlUrl || `${base}/app`,
+          windowsInstallerUrl:
+            resolveDownloadUrl(data.windowsExe?.url, base) ??
+            `${base}/api/releases/download/windows-exe`,
+          windowsMsiUrl:
+            resolveDownloadUrl(data.windowsMsi?.url, base) ??
+            `${base}/api/releases/download/windows-msi`,
+          androidApkUrl:
+            resolveDownloadUrl(data.androidApk?.url, base) ??
+            `${base}/api/releases/download/android-apk`,
           checkedAt: Date.now(),
         };
         return cachedResult;
       }
     } catch {
-      // Ignore and return up-to-date baseline
+      // Fall through to direct GitHub Releases API
     }
+  }
+
+  // 2. Fallback: Check public GitHub Releases API directly
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+  };
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers, cache: "no-store" },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as GhRelease;
+      cachedResult = parseGithubRelease(data);
+      return cachedResult;
+    }
+  } catch {
+    // Ignore
   }
 
   cachedResult = {
@@ -183,10 +182,10 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     publishedAt: null,
     notes: "",
     hasUpdate: false,
-    releaseUrl: GITHUB_RELEASES_URL,
-    windowsInstallerUrl: null,
-    windowsMsiUrl: null,
-    androidApkUrl: null,
+    releaseUrl: base ? `${base}/app` : GITHUB_RELEASES_URL,
+    windowsInstallerUrl: base ? `${base}/api/releases/download/windows-exe` : null,
+    windowsMsiUrl: base ? `${base}/api/releases/download/windows-msi` : null,
+    androidApkUrl: base ? `${base}/api/releases/download/android-apk` : null,
     checkedAt: Date.now(),
   };
   return cachedResult;

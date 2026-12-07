@@ -1,0 +1,79 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+title Publish IslamicLib Release to GitHub (0 Actions Minutes)
+cd /d "%~dp0"
+
+echo ============================================================
+echo  IslamicLib — Local Release Publisher (0 GitHub Actions mins)
+echo  Uploads local Windows (.exe / .msi) and Android (.apk)
+echo  installers from dist-releases\ directly to GitHub Releases.
+echo ============================================================
+echo.
+
+set "VERSION=%~1"
+if "%VERSION%"=="" set "VERSION=1.0.0"
+set "VERSION=%VERSION:v=%"
+set "TAG=v%VERSION%"
+
+where gh >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: GitHub CLI ^(gh^) not found on PATH.
+  echo Install from https://cli.github.com and run: gh auth login
+  pause
+  exit /b 1
+)
+
+if not exist "dist-releases" mkdir "dist-releases"
+
+echo Checking dist-releases\ for built installers...
+set "FILES="
+if exist "dist-releases\IslamicLib-Windows-Setup.exe" (
+  echo   [FOUND] dist-releases\IslamicLib-Windows-Setup.exe
+  set "FILES=!FILES! "dist-releases\IslamicLib-Windows-Setup.exe""
+) else (
+  echo   [INFO]  dist-releases\IslamicLib-Windows-Setup.exe not built yet ^(run apps\desktop\build-windows.bat^)
+)
+
+if exist "dist-releases\IslamicLib-Windows.msi" (
+  echo   [FOUND] dist-releases\IslamicLib-Windows.msi
+  set "FILES=!FILES! "dist-releases\IslamicLib-Windows.msi""
+)
+
+if exist "dist-releases\IslamicLib-Android-latest.apk" (
+  echo   [FOUND] dist-releases\IslamicLib-Android-latest.apk
+  set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
+) else (
+  if exist "apps\mobile-rn\android\app\build\outputs\apk\debug\app-debug.apk" (
+    echo   [FOUND] Copying existing Android APK to dist-releases\IslamicLib-Android-latest.apk
+    copy /Y "apps\mobile-rn\android\app\build\outputs\apk\debug\app-debug.apk" "dist-releases\IslamicLib-Android-latest.apk" >nul
+    set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
+  ) else (
+    echo   [INFO]  dist-releases\IslamicLib-Android-latest.apk not built yet ^(run apps\mobile-rn\build-android-release.bat^)
+  )
+)
+
+echo.
+echo Updating public\releases\latest.json to %TAG%...
+node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% — Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');"
+
+echo.
+echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
+gh release view "%TAG%" >nul 2>nul
+if errorlevel 1 (
+  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG%" --generate-notes
+) else (
+  if not "!FILES!"=="" (
+    gh release upload "%TAG%" !FILES! "public\releases\latest.json" --clobber
+  ) else (
+    gh release upload "%TAG%" "public\releases\latest.json" --clobber
+  )
+)
+
+echo.
+echo ============================================================
+echo  SUCCESS! GitHub Release %TAG% is live with 0 Actions minutes.
+echo  The website /app page and in-app "Check for updates" in
+echo  Desktop and Android will now serve %TAG% automatically!
+echo ============================================================
+pause
+endlocal

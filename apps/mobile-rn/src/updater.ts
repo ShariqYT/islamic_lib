@@ -56,6 +56,12 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+function resolveUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (url.startsWith('/')) return `${BASE}${url}`;
+  return url;
+}
+
 function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
   const latestVersion = cleanSemver(rel.tag_name ?? rel.name ?? APP_VERSION);
   const tagName = rel.tag_name?.trim() || `v${latestVersion}`;
@@ -84,8 +90,8 @@ function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
     publishedAt: rel.published_at ?? null,
     notes: (rel.body ?? '').trim(),
     hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
-    releaseUrl: rel.html_url || GITHUB_LATEST_RELEASE_URL,
-    androidApkUrl: apk?.browser_download_url ?? null,
+    releaseUrl: rel.html_url || `${BASE}/app`,
+    androidApkUrl: apk?.browser_download_url ?? `${BASE}/api/releases/download/android-apk`,
     checkedAt: Date.now(),
   };
 }
@@ -97,38 +103,8 @@ export function getLastMobileUpdateCheck(): MobileUpdateCheckResult | null {
 }
 
 export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> {
-  const headers: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-  };
-
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as GhRelease;
-      cachedCheck = parseRelease(data);
-      return cachedCheck;
-    }
-    if (res.status === 404) {
-      const listRes = await fetch(
-        `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-        { headers },
-      );
-      if (listRes.ok) {
-        const list = (await listRes.json()) as GhRelease[];
-        const first = Array.isArray(list) ? list.find((r) => !r.draft) : undefined;
-        if (first) {
-          cachedCheck = parseRelease(first);
-          return cachedCheck;
-        }
-      }
-    }
-  } catch {
-    // Fallback to website API
-  }
-
+  // 1. Check IslamicLib website /api/releases/latest first (works for both
+  // private and public GitHub repos and reads public/releases/latest.json).
   try {
     const res = await fetch(`${BASE}/api/releases/latest`);
     if (res.ok) {
@@ -150,10 +126,30 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
         publishedAt: data.publishedAt ?? null,
         notes: data.notes ?? '',
         hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
-        releaseUrl: data.htmlUrl || GITHUB_RELEASES_URL,
-        androidApkUrl: data.androidApk?.url ?? null,
+        releaseUrl: data.htmlUrl || `${BASE}/app`,
+        androidApkUrl:
+          resolveUrl(data.androidApk?.url) ??
+          `${BASE}/api/releases/download/android-apk`,
         checkedAt: Date.now(),
       };
+      return cachedCheck;
+    }
+  } catch {
+    // Fallback to public GitHub API
+  }
+
+  // 2. Fallback: Check public GitHub Releases API directly
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+  };
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as GhRelease;
+      cachedCheck = parseRelease(data);
       return cachedCheck;
     }
   } catch {
@@ -168,8 +164,8 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
     publishedAt: null,
     notes: '',
     hasUpdate: false,
-    releaseUrl: GITHUB_RELEASES_URL,
-    androidApkUrl: null,
+    releaseUrl: `${BASE}/app`,
+    androidApkUrl: `${BASE}/api/releases/download/android-apk`,
     checkedAt: Date.now(),
   };
   return cachedCheck;

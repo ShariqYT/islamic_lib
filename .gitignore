@@ -69,3 +69,9 @@ image-search/
 # Local build/crash artifacts
 deps.txt
 hs_err_pid*.log
+
+# Local release staging & mobile prebuild outputs
+dist-releases/
+apps/mobile-rn/android/
+apps/mobile-rn/dist-apk/
+apps/desktop/dist-win/

@@ -1,26 +1,16 @@
-/**
- * GitHub Releases integration for IslamicLib (Desktop + Android).
- *
- * Fetches the latest published release from `ShariqYT/islamic_lib` on GitHub
- * (with ISR revalidation so publishing a new GitHub Release updates the
- * website download page and `/api/releases/latest` automatically without
- * redeploying the website).
- */
+import fs from "node:fs";
+import path from "node:path";
 
-export const GITHUB_REPO =
-  process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || "ShariqYT/islamic_lib";
-export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
-export const FALLBACK_APP_VERSION = "1.0.0";
-
-export interface ReleaseAssetInfo {
+export type ReleaseAssetInfo = {
   name: string;
   url: string;
+  apiAssetUrl?: string;
   sizeBytes: number;
   downloadCount: number;
-  contentType: string;
-}
+  updatedAt: string;
+};
 
-export interface LatestReleaseInfo {
+export type LatestReleaseInfo = {
   version: string;
   tagName: string;
   name: string;
@@ -30,177 +20,233 @@ export interface LatestReleaseInfo {
   windowsExe: ReleaseAssetInfo | null;
   windowsMsi: ReleaseAssetInfo | null;
   androidApk: ReleaseAssetInfo | null;
-  assets: ReleaseAssetInfo[];
-}
+  allAssets: ReleaseAssetInfo[];
+};
 
-export function normalizeVersion(tagOrVersion: string): string {
-  return tagOrVersion.trim().replace(/^v/i, "") || FALLBACK_APP_VERSION;
-}
+const GITHUB_REPO =
+  process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || "ShariqYT/islamic_lib";
 
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  const mb = bytes / (1024 * 1024);
-  if (mb >= 1) return `${mb.toFixed(1)} MB`;
-  const kb = bytes / 1024;
-  return `${Math.round(kb)} KB`;
-}
+export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
+export const GITHUB_LATEST_RELEASE_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
+export const FALLBACK_RELEASE_VERSION = "1.0.0";
 
-interface GithubAssetRaw {
+type GhAsset = {
+  id?: number;
   name?: string;
+  url?: string;
   browser_download_url?: string;
   size?: number;
   download_count?: number;
-  content_type?: string;
-}
+  updated_at?: string;
+};
 
-interface GithubReleaseRaw {
+type GhRelease = {
   tag_name?: string;
   name?: string;
-  body?: string;
   published_at?: string;
   created_at?: string;
   html_url?: string;
+  body?: string;
   draft?: boolean;
-  assets?: GithubAssetRaw[];
+  prerelease?: boolean;
+  assets?: GhAsset[];
+};
+
+type LocalManifest = {
+  version?: string;
+  tagName?: string;
+  name?: string;
+  publishedAt?: string;
+  notes?: string;
+  windowsExeName?: string;
+  windowsMsiName?: string;
+  androidApkName?: string;
+};
+
+export function normalizeVersion(tagOrVersion?: string | null): string {
+  if (!tagOrVersion) return FALLBACK_RELEASE_VERSION;
+  const cleaned = tagOrVersion.trim().replace(/^[vV]/, "");
+  const match = cleaned.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  return match?.[1] || cleaned || FALLBACK_RELEASE_VERSION;
 }
 
-function parseRelease(raw: GithubReleaseRaw): LatestReleaseInfo {
-  const tagName = raw.tag_name?.trim() || `v${FALLBACK_APP_VERSION}`;
-  const version = normalizeVersion(tagName);
-  const assets: ReleaseAssetInfo[] = Array.isArray(raw.assets)
-    ? raw.assets
-        .filter((a) => Boolean(a?.name && a?.browser_download_url))
-        .map((a) => ({
-          name: String(a.name),
-          url: String(a.browser_download_url),
-          sizeBytes: Number(a.size) || 0,
-          downloadCount: Number(a.download_count) || 0,
-          contentType: String(a.content_type || "application/octet-stream"),
-        }))
-    : [];
+function readLocalManifest(): LocalManifest {
+  try {
+    const file = path.join(process.cwd(), "public", "releases", "latest.json");
+    if (fs.existsSync(file)) {
+      return JSON.parse(fs.readFileSync(file, "utf8")) as LocalManifest;
+    }
+  } catch {
+    // Ignore fs errors
+  }
+  return {};
+}
+
+function mapAsset(a: GhAsset): ReleaseAssetInfo | null {
+  if (!a.name || !a.browser_download_url) return null;
+  return {
+    name: a.name,
+    url: a.browser_download_url,
+    apiAssetUrl: a.url,
+    sizeBytes: typeof a.size === "number" ? a.size : 0,
+    downloadCount: typeof a.download_count === "number" ? a.download_count : 0,
+    updatedAt: a.updated_at ?? "",
+  };
+}
+
+function pickAssets(assets: ReleaseAssetInfo[]) {
+  const lower = assets.map((a) => ({ a, n: a.name.toLowerCase() }));
 
   const windowsExe =
-    assets.find((a) => /\.exe$/i.test(a.name)) ?? null;
+    lower.find(
+      ({ n }) =>
+        n.endsWith(".exe") &&
+        (n.includes("setup") || n.includes("windows") || n.includes("islamiclib")),
+    )?.a ??
+    lower.find(({ n }) => n.endsWith(".exe"))?.a ??
+    null;
+
   const windowsMsi =
-    assets.find((a) => /\.msi$/i.test(a.name)) ?? null;
+    lower.find(({ n }) => n.endsWith(".msi"))?.a ?? null;
+
   const androidApk =
-    assets.find((a) => /\.apk$/i.test(a.name)) ?? null;
+    lower.find(({ n }) => n.endsWith(".apk") && n.includes("latest"))?.a ??
+    lower.find(({ n }) => n.endsWith(".apk") && n.includes("release"))?.a ??
+    lower.find(({ n }) => n.endsWith(".apk"))?.a ??
+    null;
+
+  return { windowsExe, windowsMsi, androidApk };
+}
+
+function parseRelease(rel: GhRelease, manifest: LocalManifest): LatestReleaseInfo {
+  const version = normalizeVersion(rel.tag_name || rel.name || manifest.version);
+  const tagName = rel.tag_name?.trim() || manifest.tagName || `v${version}`;
+  const allAssets = (rel.assets ?? [])
+    .map(mapAsset)
+    .filter((x): x is ReleaseAssetInfo => x !== null);
+  const { windowsExe, windowsMsi, androidApk } = pickAssets(allAssets);
+
+  const envWin = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim();
+  const envApk = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
+  const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
+
+  const resolveWinExe: ReleaseAssetInfo | null = windowsExe
+    ? {
+        ...windowsExe,
+        url: hasToken ? "/api/releases/download/windows-exe" : windowsExe.url,
+      }
+    : envWin
+      ? {
+          name: manifest.windowsExeName || `IslamicLib-Windows-v${version}-Setup.exe`,
+          url: envWin,
+          sizeBytes: 0,
+          downloadCount: 0,
+          updatedAt: rel.published_at ?? "",
+        }
+      : {
+          name: manifest.windowsExeName || "IslamicLib-Windows-Setup.exe",
+          url: "/api/releases/download/windows-exe",
+          sizeBytes: 0,
+          downloadCount: 0,
+          updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
+        };
+
+  const resolveWinMsi: ReleaseAssetInfo | null = windowsMsi
+    ? {
+        ...windowsMsi,
+        url: hasToken ? "/api/releases/download/windows-msi" : windowsMsi.url,
+      }
+    : {
+        name: manifest.windowsMsiName || "IslamicLib-Windows.msi",
+        url: "/api/releases/download/windows-msi",
+        sizeBytes: 0,
+        downloadCount: 0,
+        updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
+      };
+
+  const resolveApk: ReleaseAssetInfo | null = androidApk
+    ? {
+        ...androidApk,
+        url: hasToken ? "/api/releases/download/android-apk" : androidApk.url,
+      }
+    : envApk
+      ? {
+          name: manifest.androidApkName || `IslamicLib-Android-v${version}.apk`,
+          url: envApk,
+          sizeBytes: 0,
+          downloadCount: 0,
+          updatedAt: rel.published_at ?? "",
+        }
+      : {
+          name: manifest.androidApkName || "IslamicLib-Android-latest.apk",
+          url: "/api/releases/download/android-apk",
+          sizeBytes: 0,
+          downloadCount: 0,
+          updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
+        };
 
   return {
     version,
     tagName,
-    name: raw.name?.trim() || `IslamicLib ${tagName}`,
-    publishedAt: raw.published_at || raw.created_at || null,
-    htmlUrl: raw.html_url || `${GITHUB_RELEASES_PAGE}/latest`,
-    notes:
-      raw.body?.trim() ||
-      "Production release for Windows Desktop (NSIS .exe & .msi) and Android (.apk) — featuring 5-band Equalizer, 6-mode live Visualizer, synced lyrics, offline downloads, Qur'an reader, worship tools, and cross-device library sync.",
-    windowsExe,
-    windowsMsi,
-    androidApk,
-    assets,
+    name: rel.name?.trim() || manifest.name || `IslamicLib ${tagName}`,
+    publishedAt: rel.published_at ?? rel.created_at ?? manifest.publishedAt ?? null,
+    htmlUrl: rel.html_url || GITHUB_LATEST_RELEASE_PAGE,
+    notes: (rel.body ?? manifest.notes ?? "").trim(),
+    windowsExe: resolveWinExe,
+    windowsMsi: resolveWinMsi,
+    androidApk: resolveApk,
+    allAssets,
   };
 }
 
-export function fallbackRelease(): LatestReleaseInfo {
-  const envWin = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim();
-  const envApk = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
-  return {
-    version: FALLBACK_APP_VERSION,
-    tagName: `v${FALLBACK_APP_VERSION}`,
-    name: `IslamicLib v${FALLBACK_APP_VERSION}`,
-    publishedAt: null,
-    htmlUrl: GITHUB_RELEASES_PAGE,
-    notes:
-      "Production release for Windows Desktop (NSIS .exe & .msi) and Android (.apk) — featuring 5-band Equalizer, 6-mode live Visualizer, synced lyrics, offline downloads, Qur'an reader, worship tools, and cross-device library sync.",
-    windowsExe: envWin
-      ? {
-          name: "IslamicLib-Windows-Setup.exe",
-          url: envWin,
-          sizeBytes: 0,
-          downloadCount: 0,
-          contentType: "application/vnd.microsoft.portable-executable",
-        }
-      : null,
-    windowsMsi: null,
-    androidApk: envApk
-      ? {
-          name: "IslamicLib-Android-latest.apk",
-          url: envApk,
-          sizeBytes: 0,
-          downloadCount: 0,
-          contentType: "application/vnd.android.package-archive",
-        }
-      : null,
-    assets: [],
+export async function fetchRawGithubRelease(): Promise<GhRelease | null> {
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "IslamicLib-Web",
   };
+  const token = process.env.GITHUB_TOKEN?.trim();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  try {
+    const latestRes = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers, next: { revalidate: 300 } },
+    );
+    if (latestRes.ok) {
+      return (await latestRes.json()) as GhRelease;
+    }
+    const listRes = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
+      { headers, next: { revalidate: 300 } },
+    );
+    if (listRes.ok) {
+      const list = (await listRes.json()) as GhRelease[];
+      const firstPublished = Array.isArray(list)
+        ? list.find((r) => !r.draft)
+        : undefined;
+      if (firstPublished) return firstPublished;
+    }
+  } catch {
+    // Fall back to local manifest
+  }
+  return null;
 }
 
 export async function getLatestRelease(): Promise<LatestReleaseInfo> {
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-    "User-Agent": "IslamicLib-Web/1.0",
-  };
-  const token = process.env.GITHUB_TOKEN?.trim();
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      {
-        headers,
-        next: { revalidate: 300 },
-      },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as GithubReleaseRaw;
-      return mergeEnvOverrides(parseRelease(data));
-    }
-    // If /releases/latest is 404 (e.g. only pre-releases exist), check /releases
-    const listRes = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-      {
-        headers,
-        next: { revalidate: 300 },
-      },
-    );
-    if (listRes.ok) {
-      const list = (await listRes.json()) as GithubReleaseRaw[];
-      const first = Array.isArray(list) ? list.find((r) => !r.draft) : undefined;
-      if (first) return mergeEnvOverrides(parseRelease(first));
-    }
-  } catch {
-    /* network unavailable or rate-limited — return fallback */
+  const manifest = readLocalManifest();
+  const gh = await fetchRawGithubRelease();
+  if (gh) {
+    return parseRelease(gh, manifest);
   }
-  return fallbackRelease();
+  return parseRelease({}, manifest);
 }
 
-function mergeEnvOverrides(info: LatestReleaseInfo): LatestReleaseInfo {
-  const envWin = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim();
-  const envApk = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
-  return {
-    ...info,
-    windowsExe:
-      info.windowsExe ??
-      (envWin
-        ? {
-            name: "IslamicLib-Windows-Setup.exe",
-            url: envWin,
-            sizeBytes: 0,
-            downloadCount: 0,
-            contentType: "application/vnd.microsoft.portable-executable",
-          }
-        : null),
-    androidApk:
-      info.androidApk ??
-      (envApk
-        ? {
-            name: "IslamicLib-Android-latest.apk",
-            url: envApk,
-            sizeBytes: 0,
-            downloadCount: 0,
-            contentType: "application/vnd.android.package-archive",
-          }
-        : null),
-  };
+export function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1) return `${mb.toFixed(1)} MB`;
+  const kb = bytes / 1024;
+  return `${Math.round(kb)} KB`;
 }

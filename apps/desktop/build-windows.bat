@@ -26,21 +26,28 @@ if errorlevel 1 (
   exit /b 1
 )
 
-
-
 echo Installing dependencies (first run downloads the Tauri CLI)...
 call npm install
 if errorlevel 1 ( echo ERROR: npm install failed. & pause & exit /b 1 )
 
 echo.
-echo Building the Windows installer (first build compiles Rust - be patient)...
+echo Building the Windows installers (.exe NSIS + .msi)...
 call npm run build
 if errorlevel 1 ( echo ERROR: build failed - see messages above. & pause & exit /b 1 )
 
+if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
+for %%F in ("%~dp0src-tauri\target\release\bundle\nsis\*.exe") do (
+  copy /Y "%%~fF" "%~dp0..\..\dist-releases\IslamicLib-Windows-Setup.exe" >nul
+)
+for %%F in ("%~dp0src-tauri\target\release\bundle\msi\*.msi") do (
+  copy /Y "%%~fF" "%~dp0..\..\dist-releases\IslamicLib-Windows.msi" >nul
+)
+
 echo.
 echo ============================================================
-echo  DONE! The MSI installer is in:
-echo  %~dp0src-tauri\target\release\bundle\msi\
+echo  DONE! Installers copied to:
+echo    %~dp0..\..\dist-releases\IslamicLib-Windows-Setup.exe
+echo    %~dp0..\..\dist-releases\IslamicLib-Windows.msi
 echo ============================================================
 start "" "%~dp0src-tauri\target\release\bundle"
 pause
