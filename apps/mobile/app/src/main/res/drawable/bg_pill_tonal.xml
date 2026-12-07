@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <!-- Flat tonal pill for low-emphasis actions defined in XML. -->
-    <solid android:color="#1C2A25" />
-    <corners android:radius="17dp" />
-</shape>

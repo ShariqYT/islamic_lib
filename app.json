@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "525f7001-544c-4017-9b94-62e61465afba"
+      }
+    },
+    "android": {
+      "package": "com.nxt_gaming.islamiclib"
+    }
+  }
+}

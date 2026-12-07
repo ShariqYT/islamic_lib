@@ -1,0 +1,20 @@
+-- Merging decision tree log ---
+manifest
+ADDED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml:1:1-3:12
+INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml:1:1-3:12
+	package
+		INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml
+	xmlns:android
+		ADDED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml:1:11-69
+uses-permission#android.permission.MODIFY_AUDIO_SETTINGS
+ADDED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml:2:3-78
+	android:name
+		ADDED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml:2:20-75
+uses-sdk
+INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml
+INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from D:\Web Development\.Personal Projects\islamic_lib_dekstop\islamic_lib\apps\mobile-rn\modules\audiofx\android\src\main\AndroidManifest.xml
