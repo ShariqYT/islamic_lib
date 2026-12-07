@@ -226,6 +226,15 @@
   -webkit-backdrop-filter: blur(26px) saturate(160%) brightness(0.95);
 }
 
+/* Maximized / complete full screen (F12): the window is glued to the monitor,
+   so the 18px app rounding and hairline border would notch the corners —
+   square them off. The OS clips fullscreen to the panel anyway. */
+:root[data-maximized="true"][data-native="true"] .app,
+:root[data-fullscreen="true"][data-native="true"] .app {
+  border-radius: 0;
+  border: 0;
+}
+
 /* ============================================================
    APP STAGE — three-pane layout
    ============================================================ */

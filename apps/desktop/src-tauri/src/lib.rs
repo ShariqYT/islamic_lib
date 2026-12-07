@@ -1006,6 +1006,49 @@ async fn upload_file(
 // App entry point
 // ---------------------------------------------------------------------------
 
+/// Native OS-level backdrop blur. CSS backdrop-filter cannot blur what is
+/// behind a transparent window on Windows/Linux (it only affects DOM inside
+/// the WebView), so the desktop/apps behind the window stay sharp. The
+/// window-vibrancy crate applies the real OS blur: Acrylic on Windows
+/// live-blurs everything behind the window (desktop, other apps, text) — the
+/// Windows 11 equivalent of iOS liquid glass. Mica only samples the
+/// wallpaper, so Acrylic is preferred; fall back to Mica (Win11 22H2+), then
+/// to no-op. On macOS use the native NSVisualEffect (HudWindow).
+#[cfg(target_os = "windows")]
+fn apply_native_effects(window: &tauri::WebviewWindow) {
+    use window_vibrancy::{apply_acrylic, apply_mica};
+    // Keep the acrylic tint light/translucent so the blurred desktop behind
+    // the window stays visible (liquid-glass feel).
+    let _ = apply_acrylic(window, Some((20, 24, 32, 110)))
+        .or_else(|_| apply_mica(window, Some(true)));
+}
+
+#[cfg(target_os = "macos")]
+fn apply_native_effects(window: &tauri::WebviewWindow) {
+    use window_vibrancy::{
+        apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState,
+    };
+    let _ = apply_vibrancy(
+        window,
+        NSVisualEffectMaterial::HudWindow,
+        Some(NSVisualEffectState::Active),
+        Some(16.0),
+    );
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn apply_native_effects(_window: &tauri::WebviewWindow) {}
+
+/// The DWM/acrylic composition can be dropped when a frameless transparent
+/// window toggles maximize/fullscreen (the backdrop silently stops painting
+/// and the window falls back to unblurred transparency until it is restored).
+/// The frontend calls this right after those transitions — and again on a
+/// short debounce after resize events settle — to re-apply the backdrop.
+#[tauri::command]
+fn reapply_window_effects(window: tauri::WebviewWindow) {
+    apply_native_effects(&window);
+}
+
 pub fn run() {
     // Keep the command name `media_server_base` unshadowed: Tauri's
     // generate_handler! resolves the command function by that identifier.
@@ -1037,7 +1080,8 @@ pub fn run() {
             list_downloads,
             delete_download,
             pick_file,
-            upload_file
+            upload_file,
+            reapply_window_effects
         ])
         .on_window_event(|window, event| {
             // Exit the whole process when the user closes the player window.
@@ -1047,41 +1091,14 @@ pub fn run() {
                 window.app_handle().exit(0);
             }
         })
+
+
         .setup(|app| {
-            // Native OS-level backdrop blur. CSS backdrop-filter cannot blur
-            // what is behind a transparent window on Windows/Linux (it only
-            // affects DOM inside the WebView), so the desktop/apps behind the
-            // window stay sharp. The window-vibrancy crate applies the real
-            // OS blur: Acrylic on Windows live-blurs everything behind the
-            // window (desktop, other apps, text) — the Windows 11 equivalent
-            // of iOS liquid glass. Mica only samples the wallpaper, so Acrylic
-            // is preferred; fall back to Mica (Win11 22H2+), then to no-op.
-            // On macOS use the native NSVisualEffect (HudWindow).
             let window = app
                 .get_webview_window("main")
                 .expect("main window is missing");
 
-            #[cfg(target_os = "windows")]
-            {
-                use window_vibrancy::{apply_acrylic, apply_mica};
-                // Keep the acrylic tint light/translucent so the blurred
-                // desktop behind the window stays visible (liquid-glass feel).
-                let _ = apply_acrylic(&window, Some((20, 24, 32, 110)))
-                    .or_else(|_| apply_mica(&window, Some(true)));
-            }
-
-            #[cfg(target_os = "macos")]
-            {
-                use window_vibrancy::{
-                    apply_vibrancy, NSVisualEffectMaterial, NSVisualEffectState,
-                };
-                let _ = apply_vibrancy(
-                    &window,
-                    NSVisualEffectMaterial::HudWindow,
-                    Some(NSVisualEffectState::Active),
-                    Some(16.0),
-                );
-            }
+            apply_native_effects(&window);
 
             Ok(())
         })

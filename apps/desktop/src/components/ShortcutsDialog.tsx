@@ -16,6 +16,12 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
+    title: "Window",
+    items: [
+      ["F12 / F11", "Complete full screen — enter / exit"],
+    ],
+  },
+  {
     title: "Panels & modes",
     items: [
       ["E", "Equalizer — open / close"],

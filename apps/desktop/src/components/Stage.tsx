@@ -26,6 +26,7 @@ import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { offlineTracks } from "../lib/library";
 import { WindowChrome } from "./WindowChrome";
+import { toggleFullscreen } from "../services/windowState";
 import { BottomPlayer } from "./BottomPlayer";
 import { HintTooltip } from "./ui/tooltip";
 import { Avatar } from "./Avatar";
@@ -134,6 +135,13 @@ export function Stage({
 
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
+      // F12 (alias F11) — complete full screen, taskbar included. Works even
+      // while typing; it's a window-level mode, not an app action.
+      if (e.key === "F12" || e.key === "F11") {
+        e.preventDefault();
+        void toggleFullscreen();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
         onSearch();

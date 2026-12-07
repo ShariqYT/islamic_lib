@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
-import { Bug, Compass, Keyboard, Minus, Minimize2, Square, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bug, Compass, Expand, Keyboard, Minus, Minimize2, Shrink, Square, X } from "lucide-react";
 import { openTour } from "./AppTour";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
+import {
+  refreshWindowState,
+  reapplyAfterResize,
+  toggleFullscreen,
+} from "../services/windowState";
 import { HintTooltip } from "./ui/tooltip";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { ReportDialog } from "./ReportDialog";
@@ -23,15 +28,31 @@ export function WindowChrome() {
     };
   }, []);
 
+  const [fullscreen, setFullscreen] = useState(false);
+  const stateRef = useRef({ maximized: false, fullscreen: false });
+
   useEffect(() => {
     if (!isNativeDesktop) return;
     const current = getCurrentWindow();
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void current.isMaximized().then(setMaximized);
+
+    const apply = ({ maximized: m, fullscreen: f }: { maximized: boolean; fullscreen: boolean }) => {
+      const prev = stateRef.current;
+      stateRef.current = { maximized: m, fullscreen: f };
+      setMaximized(m);
+      setFullscreen(f);
+      if (prev.maximized !== m || prev.fullscreen !== f) {
+        // Maximize/restore or fullscreen toggle: make sure the OS backdrop
+        // gets re-applied once the transition settles.
+        void reapplyAfterResize();
+      }
+    };
+
+    void refreshWindowState().then(apply);
     void current
       .onResized(() => {
-        void current.isMaximized().then(setMaximized);
+        void refreshWindowState().then(apply);
       })
       .then((stop) => {
         if (disposed) stop();
@@ -51,7 +72,12 @@ export function WindowChrome() {
     if (action === "minimize") await current.minimize();
     if (action === "toggleMaximize") {
       await current.toggleMaximize();
-      setMaximized(await current.isMaximized());
+      const { maximized: m, fullscreen: f } = await refreshWindowState();
+      setMaximized(m);
+      setFullscreen(f);
+      // Let the resize settle, then re-apply the DWM acrylic backdrop —
+      // Windows silently stops painting it on maximize/restore.
+      await reapplyAfterResize();
     }
     if (action === "close") await current.close();
   };
@@ -146,6 +172,30 @@ export function WindowChrome() {
               <Minimize2 size={14} strokeWidth={1.8} />
             ) : (
               <Square size={13} strokeWidth={1.8} />
+            )}
+          </button>
+        </HintTooltip>
+        <HintTooltip
+          label={
+            !isNativeDesktop
+              ? "Full screen (desktop app only)"
+              : fullscreen
+                ? "Exit full screen (F12)"
+                : "Full screen (F12)"
+          }
+          side="bottom"
+        >
+          <button
+            className="window-action"
+            onClick={() => void toggleFullscreen().then(setFullscreen)}
+            aria-label={fullscreen ? "Exit full screen" : "Enter full screen"}
+            aria-pressed={fullscreen}
+            disabled={!isNativeDesktop}
+          >
+            {fullscreen ? (
+              <Shrink size={14} strokeWidth={1.8} />
+            ) : (
+              <Expand size={14} strokeWidth={1.8} />
             )}
           </button>
         </HintTooltip>
