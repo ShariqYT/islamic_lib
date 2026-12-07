@@ -108,7 +108,7 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
   try {
     const res = await fetch(`${BASE}/api/releases/latest`);
     if (res.ok) {
-      const data = (await res.json()) as {
+      const raw = (await res.json()) as {
         version?: string;
         tagName?: string;
         name?: string;
@@ -116,7 +116,17 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
         notes?: string;
         htmlUrl?: string;
         androidApk?: { url: string } | null;
+        release?: {
+          version?: string;
+          tagName?: string;
+          name?: string;
+          publishedAt?: string | null;
+          notes?: string;
+          htmlUrl?: string;
+          androidApk?: { url: string } | null;
+        };
       };
+      const data = raw.release ?? raw;
       const latestVersion = cleanSemver(data.version ?? data.tagName ?? APP_VERSION);
       cachedCheck = {
         currentVersion: APP_VERSION,

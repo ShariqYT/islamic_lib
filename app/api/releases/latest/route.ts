@@ -4,11 +4,11 @@ import { getLatestRelease } from "@/lib/releases";
 export async function GET() {
   const release = await getLatestRelease();
   return NextResponse.json(
-    { ok: true, release },
+    { ok: true, ...release, release },
     {
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     },
   );
