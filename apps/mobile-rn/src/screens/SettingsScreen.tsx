@@ -552,9 +552,9 @@ function AboutSection() {
             </LinearGradient>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.creditName}>Mohammad Shariq</Text>
-              <Pressable onPress={() => openUrl('https://shariqmohmmad.vercel.app')}>
+              <Pressable onPress={() => openUrl('https://shariqmohammad.vercel.app')}>
                 <Text style={[styles.creditSite, { color: t.accent }]} numberOfLines={1}>
-                  https://shariqmohmmad.vercel.app
+                  https://shariqmohammad.vercel.app
                 </Text>
               </Pressable>
             </View>
@@ -562,13 +562,13 @@ function AboutSection() {
 
           <View style={styles.creditLinks}>
             <Pressable
-              onPress={() => openUrl('https://shariqmohmmad.vercel.app')}
+              onPress={() => openUrl('https://shariqmohammad.vercel.app')}
               style={styles.chipPill}
               accessibilityRole="link"
               accessibilityLabel="Mohammad Shariq website"
             >
               <Ionicons name="globe-outline" size={13} color={t.accent} />
-              <Text style={styles.chipPillText}>shariqmohmmad.vercel.app</Text>
+              <Text style={styles.chipPillText}>shariqmohammad.vercel.app</Text>
               <Ionicons name="open-outline" size={12} color={t.text3} />
             </Pressable>
 

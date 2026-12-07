@@ -1002,13 +1002,13 @@ function SupportSection() {
             <div className="about-credit-avatar" aria-hidden="true">MS</div>
             <div>
               <div className="about-credit-name">Mohammad Shariq</div>
-              <a className="about-credit-site" href="https://shariqmohmmad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohmmad.vercel.app"); }}>shariqmohmmad.vercel.app</a>
+              <a className="about-credit-site" href="https://shariqmohammad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}>shariqmohammad.vercel.app</a>
             </div>
           </div>
           <div className="chip-row">
             <a className="filter-chip" href="https://github.com/ShariqYT" onClick={(e) => { e.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><Code2 size={12} /> github.com/ShariqYT <ChevronRight size={12} /></a>
             <a className="filter-chip" href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(e) => { e.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><Briefcase size={12} /> LinkedIn <ChevronRight size={12} /></a>
-            <a className="filter-chip" href="https://shariqmohmmad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohmmad.vercel.app"); }}><Globe size={12} /> Portfolio <ChevronRight size={12} /></a>
+            <a className="filter-chip" href="https://shariqmohammad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><Globe size={12} /> Portfolio <ChevronRight size={12} /></a>
           </div>
         </div>
         <div className="chip-row">

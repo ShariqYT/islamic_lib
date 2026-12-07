@@ -45,4 +45,4 @@ Welcome to the official **v1.0.0 production release** of **IslamicLib** — a ca
 
 ### Built By
 **Mohammad Shariq**  
-Website: [https://shariqmohmmad.vercel.app](https://shariqmohmmad.vercel.app) · GitHub: [@ShariqYT](https://github.com/ShariqYT) · LinkedIn: [mohd-shariq-sheikh](https://www.linkedin.com/in/mohd-shariq-sheikh/)
+Website: [https://shariqmohammad.vercel.app](https://shariqmohammad.vercel.app) · GitHub: [@ShariqYT](https://github.com/ShariqYT) · LinkedIn: [mohd-shariq-sheikh](https://www.linkedin.com/in/mohd-shariq-sheikh/)

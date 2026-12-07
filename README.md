@@ -8,7 +8,7 @@ Available on the **Web**, **Windows Desktop (10/11)**, and **Android (8.0+)**
 [![Live Website](https://img.shields.io/badge/Website-islamiclib.vercel.app-10b981?style=for-the-badge&logo=vercel&logoColor=white)](https://islamiclib.vercel.app)
 [![Download Apps](https://img.shields.io/badge/Download-Windows%20%26%20Android%20v1.0.0-6366f1?style=for-the-badge&logo=github&logoColor=white)](https://islamiclib.vercel.app/app)
 [![Version](https://img.shields.io/badge/Release-v1.0.0%20Production-f59e0b?style=for-the-badge)](https://github.com/ShariqYT/islamic_lib/releases)
-[![Built By](https://img.shields.io/badge/Built%20by-Mohammad%20Shariq-ec4899?style=for-the-badge)](https://shariqmohmmad.vercel.app)
+[![Built By](https://img.shields.io/badge/Built%20by-Mohammad%20Shariq-ec4899?style=for-the-badge)](https://shariqmohammad.vercel.app)
 
 [**Listen on the Web →**](https://islamiclib.vercel.app) · [**Download Windows & Android Apps →**](https://islamiclib.vercel.app/app) · [**Read the Qur'an →**](https://islamiclib.vercel.app/quran) · [**Prayer & Worship Tools →**](https://islamiclib.vercel.app/reminders)
 
@@ -88,7 +88,7 @@ Built with **React Native 0.81 (Expo 54)** + **Custom Native Kotlin AudioFx**, t
 
 Designed, architected, and engineered by **Mohammad Shariq**:
 
-* **Portfolio & Website**: [https://shariqmohmmad.vercel.app](https://shariqmohmmad.vercel.app)
+* **Portfolio & Website**: [https://shariqmohammad.vercel.app](https://shariqmohammad.vercel.app)
 * **GitHub**: [https://github.com/ShariqYT](https://github.com/ShariqYT)
 * **LinkedIn**: [https://www.linkedin.com/in/mohd-shariq-sheikh/](https://www.linkedin.com/in/mohd-shariq-sheikh/)
 

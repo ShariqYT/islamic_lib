@@ -285,11 +285,11 @@ export default async function GetTheAppPage() {
         <div className="app-page-actions" style={{ marginTop: 8 }}>
           <a
             className="ui-btn ui-btn-secondary"
-            href="https://shariqmohmmad.vercel.app"
+            href="https://shariqmohammad.vercel.app"
             target="_blank"
             rel="noopener noreferrer"
           >
-            <Globe size={15} aria-hidden="true" /> shariqmohmmad.vercel.app
+            <Globe size={15} aria-hidden="true" /> shariqmohammad.vercel.app
           </a>
           <a
             className="ui-btn ui-btn-secondary"

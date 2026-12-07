@@ -1266,26 +1266,26 @@ function SettingsPage() {
                   <div className="about-credit-name">Mohammad Shariq</div>
                   <a
                     className="about-credit-site"
-                    href="https://shariqmohmmad.vercel.app"
+                    href="https://shariqmohammad.vercel.app"
                     onClick={(e) => {
                       e.preventDefault();
-                      openExternal("https://shariqmohmmad.vercel.app");
+                      openExternal("https://shariqmohammad.vercel.app");
                     }}
                   >
-                    https://shariqmohmmad.vercel.app
+                    https://shariqmohammad.vercel.app
                   </a>
                 </div>
               </div>
               <div className="chip-row">
                 <a
                   className="filter-chip"
-                  href="https://shariqmohmmad.vercel.app"
+                  href="https://shariqmohammad.vercel.app"
                   onClick={(e) => {
                     e.preventDefault();
-                    openExternal("https://shariqmohmmad.vercel.app");
+                    openExternal("https://shariqmohammad.vercel.app");
                   }}
                 >
-                  <Globe size={12} /> Website · shariqmohmmad.vercel.app <ChevronRight size={12} />
+                  <Globe size={12} /> Website · shariqmohammad.vercel.app <ChevronRight size={12} />
                 </a>
                 <a
                   className="filter-chip"
