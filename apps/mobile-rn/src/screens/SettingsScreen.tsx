@@ -34,6 +34,13 @@ import { ReportDialog } from '../components/ReportDialog';
 import { Surface } from '../components/Surface';
 import { PrimaryButton, SectionHeader, Overline } from '../components/ui';
 import { EqPanel } from '../components/EqPanel';
+import {
+  APP_VERSION,
+  checkForMobileUpdates,
+  getLastMobileUpdateCheck,
+  GITHUB_RELEASES_URL,
+  type MobileUpdateCheckResult,
+} from '../updater';
 import { VISUALIZER_MODES } from '../components/AudioVisualizer';
 import { usePlayer } from '../player/PlayerContext';
 
@@ -382,16 +389,153 @@ function SoundSection() {
 function AboutSection() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const [updateResult, setUpdateResult] = useState<MobileUpdateCheckResult | null>(
+    () => getLastMobileUpdateCheck(),
+  );
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateFeedback, setUpdateFeedback] = useState<string | null>(null);
+
   const openUrl = useCallback((url: string) => {
     Linking.openURL(url).catch(() => {});
   }, []);
 
+  const handleCheckUpdate = useCallback(async () => {
+    setCheckingUpdate(true);
+    setUpdateFeedback(null);
+    try {
+      const res = await checkForMobileUpdates();
+      setUpdateResult(res);
+      if (res.hasUpdate) {
+        setUpdateFeedback(`Update ${res.tagName} is available! Tap Download Update below.`);
+      } else {
+        setUpdateFeedback(`You are on the latest version (v${APP_VERSION}).`);
+      }
+    } catch {
+      setUpdateFeedback('Could not check GitHub Releases right now.');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  const updateDownloadUrl =
+    updateResult?.androidApkUrl ?? updateResult?.releaseUrl ?? GITHUB_RELEASES_URL;
+
   return (
     <View style={{ marginTop: 22 }}>
       <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>
-        ABOUT & CREDITS
+        UPDATES, ABOUT & CREDITS
       </Overline>
       <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
+        {/* App Version & Check for Updates box */}
+        <View style={styles.updateBox}>
+          <View style={styles.updateHeaderRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={styles.updateBadgeRow}>
+                <View style={styles.versionPill}>
+                  <Text style={styles.versionPillText}>v{APP_VERSION}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusPill,
+                    updateResult?.hasUpdate
+                      ? { backgroundColor: t.accentSoft20, borderColor: t.accent }
+                      : { backgroundColor: withAlpha('#22c55e', 0.14), borderColor: withAlpha('#22c55e', 0.35) },
+                  ]}
+                >
+                  <Ionicons
+                    name={updateResult?.hasUpdate ? 'sparkles' : 'checkmark-circle'}
+                    size={11}
+                    color={updateResult?.hasUpdate ? t.accent : '#22c55e'}
+                  />
+                  <Text
+                    style={[
+                      styles.statusPillText,
+                      { color: updateResult?.hasUpdate ? t.accent : '#22c55e' },
+                    ]}
+                  >
+                    {updateResult?.hasUpdate
+                      ? `Update ${updateResult.tagName}`
+                      : 'Production release'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.rowTitle}>IslamicLib Player for Android</Text>
+              <Text style={[styles.rowSub, { marginTop: 2 }]}>
+                {updateResult?.hasUpdate
+                  ? `Installed v${APP_VERSION} · Latest ${updateResult.tagName} ready to install`
+                  : updateFeedback ?? 'Checks GitHub Releases for newer Android APK builds.'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.updateActionRow}>
+            <Pressable
+              onPress={handleCheckUpdate}
+              disabled={checkingUpdate}
+              style={[
+                styles.updateBtnPrimary,
+                updateResult?.hasUpdate && styles.updateBtnOutline,
+                checkingUpdate && { opacity: 0.65 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Check for updates"
+            >
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={updateResult?.hasUpdate ? t.accent : '#ffffff'} />
+              ) : (
+                <Ionicons
+                  name="refresh"
+                  size={14}
+                  color={updateResult?.hasUpdate ? t.text : '#ffffff'}
+                />
+              )}
+              <Text
+                style={[
+                  styles.updateBtnPrimaryText,
+                  updateResult?.hasUpdate && { color: t.text },
+                ]}
+              >
+                {checkingUpdate ? 'Checking…' : 'Check for updates'}
+              </Text>
+            </Pressable>
+
+            {updateResult?.hasUpdate ? (
+              <Pressable
+                onPress={() => openUrl(updateDownloadUrl)}
+                style={styles.updateBtnPrimary}
+                accessibilityRole="link"
+                accessibilityLabel={`Download ${updateResult.tagName} APK`}
+              >
+                <Ionicons name="download-outline" size={14} color={'#ffffff'} />
+                <Text style={styles.updateBtnPrimaryText}>
+                  Download {updateResult.tagName} APK
+                </Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => openUrl(updateResult?.releaseUrl ?? GITHUB_RELEASES_URL)}
+                style={styles.updateBtnOutline}
+                accessibilityRole="link"
+                accessibilityLabel="View release notes on GitHub"
+              >
+                <Ionicons name="open-outline" size={13} color={t.text2} />
+                <Text style={styles.updateBtnOutlineText}>Releases</Text>
+              </Pressable>
+            )}
+          </View>
+
+          {updateResult?.hasUpdate && updateResult.notes ? (
+            <View style={styles.updateNotesBox}>
+              <Text style={styles.updateNotesTitle}>What&apos;s new in {updateResult.tagName}</Text>
+              <Text style={styles.updateNotesText} numberOfLines={5}>
+                {updateResult.notes}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={[styles.hairlineDivider, { marginVertical: 14 }]} />
+
         <Text style={styles.rowTitle}>About IslamicLib</Text>
         <Text style={[styles.rowSub, { marginTop: 4, lineHeight: 18 }]}>
           IslamicLib brings the full website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together across Android, desktop and the web.
@@ -1194,6 +1338,107 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     hairlineDivider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: t.line,
+    },
+    updateBox: {
+      padding: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: t.line,
+      backgroundColor: withAlpha(t.text, 0.03),
+      gap: 10,
+    },
+    updateHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    updateBadgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginBottom: 4,
+    },
+    versionPill: {
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 99,
+      borderWidth: 1,
+      borderColor: t.lineStrong,
+      backgroundColor: withAlpha(t.text, 0.06),
+    },
+    versionPillText: {
+      color: t.text,
+      fontSize: 10.5,
+      fontFamily: t.fonts.uiBold,
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 99,
+      borderWidth: 1,
+    },
+    statusPillText: {
+      fontSize: 10.5,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    updateActionRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginTop: 2,
+    },
+    updateBtnPrimary: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      height: 34,
+      paddingHorizontal: 14,
+      borderRadius: 10,
+      backgroundColor: t.accent,
+    },
+    updateBtnPrimaryText: {
+      color: '#ffffff',
+      fontSize: 12,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    updateBtnOutline: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      height: 34,
+      paddingHorizontal: 13,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: t.lineStrong,
+      backgroundColor: withAlpha(t.text, 0.04),
+    },
+    updateBtnOutlineText: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.uiMedium,
+    },
+    updateNotesBox: {
+      marginTop: 2,
+      paddingTop: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.line,
+      gap: 3,
+    },
+    updateNotesTitle: {
+      color: t.text,
+      fontSize: 11,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    updateNotesText: {
+      color: t.text2,
+      fontSize: 11,
+      lineHeight: 16,
     },
     creditBox: {
       marginTop: 14,

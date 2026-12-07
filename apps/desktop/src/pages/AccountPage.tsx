@@ -34,6 +34,7 @@ import { Switch } from "../components/ui/switch";
 import { Textarea } from "../components/ui/textarea";
 import { Input } from "../components/ui/input";
 import { openExternal } from "../lib/openExternal";
+import { UpdateChecker } from "../components/UpdateChecker";
 import {
   absoluteUrl,
   ApiError,
@@ -994,6 +995,7 @@ function SupportSection() {
         <p className="online-count">
           Plays while signed in sync to your website history, and the heart saves to both places.
         </p>
+        <UpdateChecker compact />
         <div className="about-credit">
           <span className="overline">Built by</span>
           <div className="about-credit-row">

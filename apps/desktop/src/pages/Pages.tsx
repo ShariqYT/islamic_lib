@@ -44,6 +44,7 @@ import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import { EqPanel } from "../components/EqPanel";
+import { UpdateChecker } from "../components/UpdateChecker";
 import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
@@ -1252,10 +1253,11 @@ function SettingsPage() {
           {/* ---------- ABOUT & CREDITS ---------- */}
           <section className="settings-group" data-settings-section="about">
             <div className="settings-group-title">
-              <span className="eyebrow">CREDITS</span>
-              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; credits</h2>
+              <span className="eyebrow">UPDATES &amp; CREDITS</span>
+              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
               <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
             </div>
+            <UpdateChecker />
             <div className="about-credit">
               <span className="overline">Built by</span>
               <div className="about-credit-row">

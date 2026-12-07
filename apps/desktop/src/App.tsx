@@ -59,6 +59,7 @@ import { uiDirection } from "./lib/i18n";
 import { usePlayer } from "./stores/player";
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeMode } from "./lib/themes";
 import { installErrorLog } from "./lib/errorLog";
+import { checkForAppUpdates } from "./services/updater";
 import type { PageId, ThemeId } from "./types";
 
 const routePages: PageId[] = [
@@ -139,9 +140,19 @@ export function App() {
 
   useEffect(() => {
     installErrorLog();
-    if (isNativeDesktop) return;
+    const updateTimer = window.setTimeout(() => {
+      void checkForAppUpdates().then((res) => {
+        if (res.hasUpdate) {
+          notify(`New update ${res.tagName} is available — open Settings → About to download.`);
+        }
+      }).catch(() => {});
+    }, 3500);
+    if (isNativeDesktop) return () => window.clearTimeout(updateTimer);
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(updateTimer);
+      window.clearInterval(timer);
+    };
   }, [tick]);
   useEffect(() => {
     const id = location.pathname.split("/").filter(Boolean)[0] as

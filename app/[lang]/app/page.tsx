@@ -1,47 +1,315 @@
 import Link from "next/link";
-import { Apple, BellRing, Download, MonitorDown, Smartphone, Sparkles, WifiOff } from "lucide-react";
+import {
+  Apple,
+  BellRing,
+  CheckCircle2,
+  Code2,
+  Download,
+  ExternalLink,
+  Globe,
+  MonitorDown,
+  Package,
+  Smartphone,
+  Sparkles,
+  WifiOff,
+} from "lucide-react";
 import { InstallAppButton, InstallStatusNote } from "@/app/ui/install-app";
+import {
+  formatBytes,
+  getLatestRelease,
+  GITHUB_RELEASES_PAGE,
+} from "@/lib/releases";
+
+export const revalidate = 300;
 
 export const metadata = {
-  title: "Get the app",
-  description: "Install IslamicLib on your phone, tablet or computer — offline listening, background reminders and a home-screen icon.",
+  title: "Get the app — Windows Desktop & Android",
+  description:
+    "Download IslamicLib for Windows Desktop (.exe / .msi) and Android (.apk) — 5-band Equalizer, live Visualizer, offline listening, Qur'an reader and worship tools.",
   alternates: { canonical: "/app" },
 };
 
-export default function GetTheAppPage() {
+export default async function GetTheAppPage() {
+  const release = await getLatestRelease();
   const playStoreUrl = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
   const appStoreUrl = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
-  const windowsDownloadUrl = process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim();
-  const androidApkUrl = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
+
+  const windowsPrimaryUrl =
+    release.windowsExe?.url ?? release.windowsMsi?.url ?? release.htmlUrl;
+  const androidPrimaryUrl = release.androidApk?.url ?? release.htmlUrl;
+  const publishedDate = release.publishedAt
+    ? new Date(release.publishedAt).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : null;
+
   return (
     <main className="subpage page-width app-page">
-      <div className="section-kicker"><span>ISLAMICLIB</span><span className="kicker-line" /> ON EVERY DEVICE</div>
+      <div className="section-kicker">
+        <span>ISLAMICLIB</span>
+        <span className="kicker-line" /> ON EVERY DEVICE · {release.tagName.toUpperCase()}
+      </div>
       <div className="subpage-heading">
-        <p className="eyebrow"><span className="eyebrow-dot" /> Get the app</p>
-        <h1>Your library,<br /><em>one tap away.</em></h1>
-        <p className="subpage-lede">Install IslamicLib from your browser in seconds — no app store needed. It opens full screen, keeps saved recordings for offline listening and can deliver reminders in the background.</p>
+        <p className="eyebrow">
+          <span className="eyebrow-dot" /> Get the app · Latest release {release.tagName}
+        </p>
+        <h1>
+          Your library,
+          <br />
+          <em>one tap away.</em>
+        </h1>
+        <p className="subpage-lede">
+          Download the native Windows Desktop player or Android app — or install IslamicLib directly from your browser. Every new GitHub release automatically updates the installers below.
+        </p>
         <div className="app-page-actions">
-          <InstallAppButton className="ui-btn ui-btn-lg" label="Install IslamicLib" />
-          {windowsDownloadUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={windowsDownloadUrl}><MonitorDown size={16} aria-hidden="true" /> Download for Windows</a> : null}
-          {androidApkUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={androidApkUrl}><Smartphone size={16} aria-hidden="true" /> Download Android APK</a> : null}
-          {playStoreUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={playStoreUrl} target="_blank" rel="noopener noreferrer"><Smartphone size={16} aria-hidden="true" /> Get it on Google Play</a> : null}
-          {appStoreUrl ? <a className="ui-btn ui-btn-lg ui-btn-secondary" href={appStoreUrl} target="_blank" rel="noopener noreferrer"><Apple size={16} aria-hidden="true" /> Download on the App Store</a> : null}
+          <a
+            className="ui-btn ui-btn-lg"
+            href={windowsPrimaryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MonitorDown size={16} aria-hidden="true" /> Download for Windows ({release.tagName})
+          </a>
+          <a
+            className="ui-btn ui-btn-lg ui-btn-secondary"
+            href={androidPrimaryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Smartphone size={16} aria-hidden="true" /> Download Android APK ({release.tagName})
+          </a>
+          <InstallAppButton className="ui-btn ui-btn-lg ui-btn-secondary" label="Install Web App" />
+          {playStoreUrl ? (
+            <a
+              className="ui-btn ui-btn-lg ui-btn-secondary"
+              href={playStoreUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Smartphone size={16} aria-hidden="true" /> Get it on Google Play
+            </a>
+          ) : null}
+          {appStoreUrl ? (
+            <a
+              className="ui-btn ui-btn-lg ui-btn-secondary"
+              href={appStoreUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Apple size={16} aria-hidden="true" /> Download on the App Store
+            </a>
+          ) : null}
         </div>
         <InstallStatusNote />
       </div>
-      <section className="app-page-grid" aria-label="Why install">
-        <article><span aria-hidden="true"><WifiOff size={20} /></span><h2>Listen offline</h2><p>Save permitted recordings to this device and play them without a connection.</p><Link href="/offline">Offline recordings →</Link></article>
-        <article><span aria-hidden="true"><BellRing size={20} /></span><h2>Reminders that arrive</h2><p>Turn on background reminders and they reach you even when the app is closed.</p><Link href="/reminders">Set reminders →</Link></article>
-        <article><span aria-hidden="true"><Sparkles size={20} /></span><h2>Full-screen calm</h2><p>No browser bars — just your stations, the Qur&apos;an and your library.</p><Link href="/stations">Start a station →</Link></article>
+
+      {/* ---------- Latest GitHub Release Section ---------- */}
+      <section className="app-release-section" aria-labelledby="release-section-title">
+        <div className="app-release-header">
+          <div>
+            <span className="app-release-badge">
+              <Package size={13} aria-hidden="true" /> OFFICIAL RELEASE · {release.tagName}
+              {publishedDate ? ` · ${publishedDate}` : ""}
+            </span>
+            <h2 id="release-section-title">{release.name}</h2>
+            <p className="app-release-sub">
+              Synced automatically from GitHub Releases. Both apps include built-in update checking in Settings.
+            </p>
+          </div>
+          <a
+            className="ui-btn ui-btn-secondary"
+            href={release.htmlUrl || GITHUB_RELEASES_PAGE}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on GitHub Releases <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </div>
+
+        <div className="app-release-cards">
+          {/* Windows Desktop Card */}
+          <article className="app-release-card">
+            <div className="app-release-card-top">
+              <span className="app-release-icon" aria-hidden="true">
+                <MonitorDown size={22} />
+              </span>
+              <div>
+                <h3>IslamicLib for Windows</h3>
+                <small>
+                  Windows 10 &amp; 11 (64-bit) · Version {release.version}
+                  {release.windowsExe?.sizeBytes
+                    ? ` · ${formatBytes(release.windowsExe.sizeBytes)}`
+                    : release.windowsMsi?.sizeBytes
+                      ? ` · ${formatBytes(release.windowsMsi.sizeBytes)}`
+                      : ""}
+                </small>
+              </div>
+            </div>
+            <ul className="app-release-features">
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Local folder scanner + full online catalog streaming</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> 5-band Equalizer (8 presets) &amp; 6-mode 60–360fps Visualizer</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Zen mode, synced lyrics, offline downloads, Qur&apos;an &amp; Worship</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Built-in one-click update checker in Settings</li>
+            </ul>
+            <div className="app-release-card-actions">
+              <a
+                className="ui-btn"
+                href={windowsPrimaryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={15} aria-hidden="true" />{" "}
+                {release.windowsExe ? "Download Installer (.exe)" : "Download Windows Build"}
+              </a>
+              {release.windowsMsi ? (
+                <a
+                  className="ui-btn ui-btn-secondary"
+                  href={release.windowsMsi.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  MSI Package (.msi
+                  {release.windowsMsi.sizeBytes
+                    ? ` · ${formatBytes(release.windowsMsi.sizeBytes)}`
+                    : ""}
+                  )
+                </a>
+              ) : null}
+            </div>
+          </article>
+
+          {/* Android App Card */}
+          <article className="app-release-card">
+            <div className="app-release-card-top">
+              <span className="app-release-icon" aria-hidden="true">
+                <Smartphone size={22} />
+              </span>
+              <div>
+                <h3>IslamicLib Player for Android</h3>
+                <small>
+                  Android 8.0+ (ARM64 / x86_64) · Version {release.version}
+                  {release.androidApk?.sizeBytes
+                    ? ` · ${formatBytes(release.androidApk.sizeBytes)}`
+                    : ""}
+                </small>
+              </div>
+            </div>
+            <ul className="app-release-features">
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Sustained background playback &amp; lock-screen media controls</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Native 5-band hardware Equalizer &amp; 6-mode live Visualizer</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Timed synced lyrics, offline downloads, Qur&apos;an &amp; Worship</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" /> Built-in one-click update checker in Settings</li>
+            </ul>
+            <div className="app-release-card-actions">
+              <a
+                className="ui-btn"
+                href={androidPrimaryUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={15} aria-hidden="true" />{" "}
+                {release.androidApk ? "Download Android APK (.apk)" : "Download Android Build"}
+              </a>
+            </div>
+          </article>
+        </div>
+
+        {release.notes ? (
+          <div className="app-release-notes">
+            <strong>Release notes ({release.tagName})</strong>
+            <p>{release.notes}</p>
+          </div>
+        ) : null}
       </section>
+
+      <section className="app-page-grid" aria-label="Why install">
+        <article>
+          <span aria-hidden="true">
+            <WifiOff size={20} />
+          </span>
+          <h2>Listen offline</h2>
+          <p>
+            Save permitted recordings to this device and play them without a connection.
+          </p>
+          <Link href="/offline">Offline recordings →</Link>
+        </article>
+        <article>
+          <span aria-hidden="true">
+            <BellRing size={20} />
+          </span>
+          <h2>Reminders that arrive</h2>
+          <p>
+            Turn on background reminders and they reach you even when the app is closed.
+          </p>
+          <Link href="/reminders">Set reminders →</Link>
+        </article>
+        <article>
+          <span aria-hidden="true">
+            <Sparkles size={20} />
+          </span>
+          <h2>Full-screen calm</h2>
+          <p>
+            No browser bars — just your stations, the Qur&apos;an and your library.
+          </p>
+          <Link href="/stations">Start a station →</Link>
+        </article>
+      </section>
+
       <section className="app-page-steps" aria-labelledby="app-steps-title">
-        <h2 id="app-steps-title"><Download size={18} aria-hidden="true" /> How to install</h2>
+        <h2 id="app-steps-title">
+          <Download size={18} aria-hidden="true" /> How to install &amp; update
+        </h2>
         <ol>
-          <li><strong>Android (Chrome)</strong> Tap <em>Install IslamicLib</em> above, or open the ⋮ menu and choose <em>Install app</em>. Or download the <em>Android APK</em> above and open it to install directly.</li>
-          <li><strong>iPhone and iPad (Safari)</strong> Tap the Share button, then <em>Add to Home Screen</em>.</li>
-          <li><strong>Windows</strong> Download the installer above, or use <em>Install IslamicLib</em> in Chrome or Edge. The app keeps saved recordings on this device for offline listening.</li>
-          <li><strong>Computer (Chrome, Edge)</strong> Click the install icon in the address bar, or use the browser menu.</li>
+          <li>
+            <strong>Windows Desktop (.exe / .msi)</strong> Download the Windows installer above and run it. Check for updates anytime in <em>Settings → About &amp; credits</em>.
+          </li>
+          <li>
+            <strong>Android APK (.apk)</strong> Download the <em>Android APK</em> above and open it to install directly. Check for new releases anytime in <em>Settings → About &amp; Credits</em>.
+          </li>
+          <li>
+            <strong>iPhone and iPad (Safari)</strong> Tap the Share button, then <em>Add to Home Screen</em>.
+          </li>
+          <li>
+            <strong>Web App (Chrome, Edge)</strong> Click <em>Install Web App</em> above or the install icon in the address bar.
+          </li>
         </ol>
+      </section>
+
+      <section className="app-page-steps" style={{ marginTop: 18 }} aria-label="Builder credit">
+        <h2>
+          <Code2 size={18} aria-hidden="true" /> Built by Mohammad Shariq
+        </h2>
+        <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 14, lineHeight: 1.55 }}>
+          Designed and engineered by <strong>Mohammad Shariq</strong> across Web, Windows Desktop (Tauri + Rust + React) and Android (React Native + Expo + Kotlin).
+        </p>
+        <div className="app-page-actions" style={{ marginTop: 8 }}>
+          <a
+            className="ui-btn ui-btn-secondary"
+            href="https://shariqmohmmad.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Globe size={15} aria-hidden="true" /> shariqmohmmad.vercel.app
+          </a>
+          <a
+            className="ui-btn ui-btn-secondary"
+            href="https://github.com/ShariqYT"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Code2 size={15} aria-hidden="true" /> github.com/ShariqYT
+          </a>
+          <a
+            className="ui-btn ui-btn-secondary"
+            href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink size={15} aria-hidden="true" /> LinkedIn · mohd-shariq-sheikh
+          </a>
+        </div>
       </section>
     </main>
   );
