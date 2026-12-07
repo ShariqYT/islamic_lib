@@ -3333,6 +3333,182 @@ body {
 .signout-button { margin-top: 12px; }
 
 /* Builder credit inside the About card */
+.connect-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.connect-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.connect-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.connect-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+}
+.connect-refresh-btn:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.connect-device-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.connect-device-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.connect-device-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+.connect-device-row.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+}
+.connect-device-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-3);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.connect-device-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.connect-device-meta b {
+  font-size: 13px;
+  font-weight: 650;
+}
+.connect-device-meta small {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.connect-device-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #101014;
+}
+.connect-cast-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+}
+.connect-cast-bar b {
+  display: block;
+  font-size: 12.5px;
+}
+.connect-cast-bar small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.connect-copy {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.connect-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.connect-handoff-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.connect-handoff-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.connect-handoff-btn svg {
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.connect-handoff-btn b {
+  display: block;
+  font-size: 12.5px;
+  margin-bottom: 2px;
+}
+.connect-handoff-btn small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-2);
+  line-height: 1.35;
+}
+.connect-ecosystem-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.connect-eco-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-2);
+}
+.connect-eco-badge svg {
+  color: var(--accent);
+}
 .update-checker-card {
   display: flex;
   flex-direction: column;

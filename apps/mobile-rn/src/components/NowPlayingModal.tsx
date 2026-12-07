@@ -25,6 +25,7 @@ import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
 import { EqPanel } from './EqPanel';
+import { EcosystemPanel, CarModeModal } from './EcosystemPanel';
 import { RadialGlow } from './ui';
 import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
 
@@ -41,6 +42,8 @@ export function NowPlayingModal() {
   const favorite = track ? isFavorite(track.id) : false;
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [eqOpen, setEqOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [carModeOpen, setCarModeOpen] = useState(false);
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
@@ -190,6 +193,24 @@ export function NowPlayingModal() {
         </Pressable>
         <Text style={styles.overline}>NOW PLAYING</Text>
         <View style={styles.topRowRight}>
+          <Pressable
+            onPress={() => setConnectOpen((v) => !v)}
+            hitSlop={12}
+            style={styles.ghostButton}
+            accessibilityLabel="Connect, Cast, Car Mode & Watch"
+            accessibilityRole="button"
+          >
+            <Ionicons name="tv-outline" size={20} color={connectOpen ? t.accent : t.text2} />
+          </Pressable>
+          <Pressable
+            onPress={() => setCarModeOpen(true)}
+            hitSlop={12}
+            style={styles.ghostButton}
+            accessibilityLabel="Open Car Mode driving view"
+            accessibilityRole="button"
+          >
+            <Ionicons name="car-sport-outline" size={21} color={carModeOpen ? t.accent : t.text2} />
+          </Pressable>
           <Pressable
             onPress={() => setLyricsOpen((v) => !v)}
             hitSlop={12}
@@ -410,6 +431,22 @@ export function NowPlayingModal() {
         </Pressable>
         <Text style={styles.volumePct}>{Math.round(player.volume * 100)}</Text>
       </View>
+
+      <CarModeModal visible={carModeOpen} onClose={() => setCarModeOpen(false)} />
+
+      {connectOpen && (
+        <View style={styles.queueSheet} accessibilityViewIsModal>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
+            <EcosystemPanel
+              onClose={() => setConnectOpen(false)}
+              onOpenCarMode={() => {
+                setConnectOpen(false);
+                setCarModeOpen(true);
+              }}
+            />
+          </ScrollView>
+        </View>
+      )}
 
       {eqOpen && (
         <View style={styles.queueSheet} accessibilityViewIsModal>

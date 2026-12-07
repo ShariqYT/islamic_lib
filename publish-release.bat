@@ -57,10 +57,13 @@ echo Updating public\releases\latest.json to %TAG%...
 node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% — Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');"
 
 echo.
+echo Updating GitHub Repository About, Description, Homepage & Topics...
+gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
+
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
-  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG%" --generate-notes
+  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% — Official Production Release (Windows & Android)" --notes-file "RELEASE_NOTES_v1.0.0.md" --latest
 ) else (
   if not "!FILES!"=="" (
     gh release upload "%TAG%" !FILES! "public\releases\latest.json" --clobber

@@ -525,6 +525,55 @@ export async function unreadNotificationCount(): Promise<number> {
   }
 }
 
+export interface CloudPlayerState {
+  tracks: OnlineTrack[];
+  currentIndex: number;
+  positionSeconds: number;
+  volume?: number;
+  shuffle?: boolean;
+  repeat?: 'off' | 'all' | 'one';
+}
+
+export async function getCloudPlayerState(): Promise<CloudPlayerState | null> {
+  try {
+    const { status, text } = await rawRequest('GET', '/api/library/player-state');
+    if (status < 200 || status > 299) return null;
+    const json = JSON.parse(text);
+    const st = json?.state;
+    const rawTracks = st?.queue ?? st?.tracks;
+    if (!st || !Array.isArray(rawTracks)) return null;
+    return {
+      tracks: rawTracks.map(parseTrack).filter((t: OnlineTrack | null): t is OnlineTrack => t !== null),
+      currentIndex: Number(st.currentIndex ?? 0),
+      positionSeconds: Number(st.positionSeconds ?? 0),
+      volume: Number(st.volume ?? 1),
+      shuffle: Boolean(st.shuffle),
+      repeat: st.repeat === 'one' || st.repeat === 'all' ? st.repeat : 'off',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCloudPlayerState(payload: {
+  trackIds: string[];
+  currentIndex: number;
+  positionSeconds: number;
+  volume?: number;
+  shuffle?: boolean;
+  repeat?: 'off' | 'all' | 'one';
+}): Promise<boolean> {
+  try {
+    const { status } = await rawRequest('PUT', '/api/library/player-state', {
+      body: JSON.stringify(payload),
+      contentType: 'application/json',
+    });
+    return status >= 200 && status <= 299;
+  } catch {
+    return false;
+  }
+}
+
 export async function markAllNotificationsRead(): Promise<void> {
   try {
     await rawRequest('PATCH', '/api/notifications', {

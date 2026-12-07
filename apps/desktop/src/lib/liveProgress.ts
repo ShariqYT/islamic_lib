@@ -15,8 +15,39 @@ import { usePlayer } from "../stores/player";
 let liveAudio: HTMLAudioElement | null = null;
 let scrubOverride: { seconds: number; until: number } | null = null;
 
+let preferredSinkId = "";
+
 export function setLiveAudioElement(audio: HTMLAudioElement | null) {
   liveAudio = audio;
+  if (audio && preferredSinkId) {
+    const withSink = audio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+    if (typeof withSink.setSinkId === "function") {
+      void withSink.setSinkId(preferredSinkId).catch(() => {});
+    }
+  }
+}
+
+export function getLiveAudioElement(): HTMLAudioElement | null {
+  return liveAudio;
+}
+
+export function getPreferredSinkId(): string {
+  return preferredSinkId;
+}
+
+export async function setAudioOutputDevice(sinkId: string): Promise<boolean> {
+  preferredSinkId = sinkId;
+  if (!liveAudio) return true;
+  const withSink = liveAudio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
+  if (typeof withSink.setSinkId === "function") {
+    try {
+      await withSink.setSinkId(sinkId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export function getLiveAudioTime(): number | null {

@@ -511,9 +511,10 @@ export function NativeAudio() {
   }, [currentId]);
 
   useEffect(() => {
-    if (!isNativeDesktop || !("mediaSession" in navigator)) return;
+    if (!("mediaSession" in navigator)) return;
     const session = navigator.mediaSession;
     const track = currentTrack();
+    session.playbackState = playing ? "playing" : "paused";
     if (track) {
       try {
         const artwork = absoluteUrl(track.artworkUrl ?? null);
@@ -526,12 +527,17 @@ export function NativeAudio() {
         session.setPositionState?.({
           duration: track.duration || 0,
           position: Math.min(usePlayer.getState().elapsed, track.duration || 0),
-          playbackRate: usePlayer.getState().speed,
+          playbackRate: usePlayer.getState().speed || 1,
         });
       } catch {
         /* Metadata is optional on older WebView2 builds. */
       }
     } else session.metadata = null;
+    const seekBy = (delta: number) => {
+      const st = usePlayer.getState();
+      const target = Math.max(0, (st.elapsedFloat ?? st.elapsed) + delta);
+      window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: target }));
+    };
     const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
       [
         "play",
@@ -545,8 +551,16 @@ export function NativeAudio() {
           if (usePlayer.getState().playing) usePlayer.getState().toggle();
         },
       ],
+      [
+        "stop",
+        () => {
+          if (usePlayer.getState().playing) usePlayer.getState().toggle();
+        },
+      ],
       ["nexttrack", () => usePlayer.getState().next()],
       ["previoustrack", () => usePlayer.getState().previous()],
+      ["seekbackward", (d) => seekBy(-(d.seekOffset ?? 15))],
+      ["seekforward", (d) => seekBy(d.seekOffset ?? 15)],
       [
         "seekto",
         (detail) => {
@@ -572,7 +586,7 @@ export function NativeAudio() {
           /* no-op */
         }
       });
-  }, [currentId]);
+  }, [currentId, playing, speed]);
 
   return null;
 }

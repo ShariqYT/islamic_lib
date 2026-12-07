@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   SlidersHorizontal,
+  Cast,
   ChevronUp,
   Heart,
   ListMusic,
@@ -23,6 +24,7 @@ import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
 import { HintTooltip } from "./ui/tooltip";
 import { EqDialog } from "./EqDialog";
+import { ConnectDialog } from "./ConnectDialog";
 
 function seek(seconds: number) {
   if (isNativeDesktop)
@@ -84,10 +86,16 @@ export function BottomPlayer() {
   const seekDrag = useSeekDrag(duration, applySeek);
 
   const [eqOpen, setEqOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
   useEffect(() => {
     const toggle = () => setEqOpen((v) => !v);
+    const toggleConnect = () => setConnectOpen((v) => !v);
     window.addEventListener("nasheed-toggle-eq", toggle);
-    return () => window.removeEventListener("nasheed-toggle-eq", toggle);
+    window.addEventListener("nasheed-toggle-connect", toggleConnect);
+    return () => {
+      window.removeEventListener("nasheed-toggle-eq", toggle);
+      window.removeEventListener("nasheed-toggle-connect", toggleConnect);
+    };
   }, []);
 
   const openExpanded = () => setExpanded(true);
@@ -99,6 +107,7 @@ export function BottomPlayer() {
   return (
     <>
     <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
+    <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     <footer className="bottom-player" aria-label="Now playing bar">
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
           the wide invisible hit area above it is a pointer-capturing slider) */}
@@ -205,6 +214,16 @@ export function BottomPlayer() {
       </div>
 
       <div className="bp-side bp-right">
+        <HintTooltip label="Connect, Cast & Audio Output" side="top">
+          <button
+            className={`tool-btn ${connectOpen ? "active" : ""}`}
+            onClick={() => setConnectOpen(true)}
+            aria-label="Connect, Cast & Audio Output"
+            aria-haspopup="dialog"
+          >
+            <Cast size={16} strokeWidth={1.9} />
+          </button>
+        </HintTooltip>
         <HintTooltip label="Equalizer (E)" side="top">
           <button
             className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
