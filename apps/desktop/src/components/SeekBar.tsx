@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
+import { useSeekDrag } from "../lib/useSeekDrag";
 
 /** Tell the playback engine to seek (native event) or the store (browser preview). */
 export function seekTo(seconds: number) {
@@ -11,30 +12,26 @@ export function seekTo(seconds: number) {
 }
 
 /**
- * YouTube-style seekbar: a fully transparent native <input type="range">
- * provides the interaction (click/drag/keyboard/ARIA slider) while the
- * visible track, buffered window, fill and thumb are separate overlay
- * layers positioned with sub-pixel precision from the rAF playhead loop.
- * No native thumb is rendered, so the thumb never quantizes to whole
- * pixels — it glides like YouTube's.
+ * YouTube-style seekbar: a fully custom slider (role="slider") with pointer
+ * capture and its own x→time math, while the visible track, buffered window,
+ * fill and thumb are separate overlay layers positioned with sub-pixel
+ * precision from the rAF playhead loop. Clicks anywhere seek; drags scrub
+ * continuously — the thumb glides like YouTube's.
  */
 export function SeekBar({
   duration,
   ariaLabel,
   className = "",
-  defaultValue = 0,
 }: {
   duration: number;
   ariaLabel: string;
   className?: string;
-  defaultValue?: number;
 }) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
 
-  const { scrubTo } = useLiveProgress(duration, (seconds, pct) => {
+  const { scrubTo } = useLiveProgress(duration, (_seconds, pct) => {
     const fill = fillRef.current;
     if (fill) fill.style.width = `${pct}%`;
     const buffered = bufferedRef.current;
@@ -46,30 +43,33 @@ export function SeekBar({
     }
     const thumb = thumbRef.current;
     if (thumb) thumb.style.left = `${pct}%`;
-    const input = inputRef.current;
-    if (input && document.activeElement !== input) {
-      // Keep the invisible range in sync for keyboard interaction.
-      input.value = String(seconds);
-    }
   });
 
+  const apply = useCallback((seconds: number) => {
+    scrubTo(seconds);
+    seekTo(seconds);
+  }, [scrubTo]);
+  const drag = useSeekDrag(duration, apply);
+
+  const elapsed = usePlayer((s) => s.elapsed);
+
   return (
-    <div className={`seekbar ${className}`}>
-      <input
-        ref={inputRef}
-        className="seekbar-hit"
-        type="range"
-        min={0}
-        step={0.01}
-        max={duration || 1}
-        defaultValue={Math.min(defaultValue, duration || 1)}
-        onChange={(event) => {
-          const seconds = Number(event.target.value);
-          scrubTo(seconds);
-          seekTo(seconds);
-        }}
-        aria-label={ariaLabel}
-      />
+    <div
+      ref={drag.hitRef}
+      className={`seekbar ${className}`}
+      role="slider"
+      tabIndex={0}
+      aria-label={ariaLabel}
+      aria-orientation="horizontal"
+      aria-valuemin={0}
+      aria-valuemax={Math.floor(duration) || 1}
+      aria-valuenow={Math.min(Math.max(Math.floor(elapsed), 0), Math.floor(duration) || 1)}
+      onPointerDown={drag.onPointerDown}
+      onPointerMove={drag.onPointerMove}
+      onPointerUp={drag.onPointerUp}
+      onPointerCancel={drag.onPointerCancel}
+      onKeyDown={drag.onKeyDown}
+    >
       <div className="seekbar-track" aria-hidden="true">
         <span className="seekbar-buffered" ref={bufferedRef} />
         <span className="seekbar-fill" ref={fillRef} />

@@ -18,6 +18,7 @@ import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
+import { useSeekDrag } from "../lib/useSeekDrag";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
 import { HintTooltip } from "./ui/tooltip";
@@ -57,7 +58,6 @@ export function BottomPlayer() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setVolume = usePlayer((s) => s.setVolume);
-  const seekRef = useRef<HTMLInputElement | null>(null);
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
@@ -76,12 +76,12 @@ export function BottomPlayer() {
     }
     const thumb = thumbRef.current;
     if (thumb) thumb.style.left = `${pct}%`;
-    const input = seekRef.current;
-    if (input && document.activeElement !== input) {
-      // keep the invisible range roughly in sync for keyboard a11y
-      input.value = String(Math.min((pct / 100) * duration, duration));
-    }
   });
+  const applySeek = (seconds: number) => {
+    scrubTo(seconds);
+    seek(seconds);
+  };
+  const seekDrag = useSeekDrag(duration, applySeek);
 
   const [eqOpen, setEqOpen] = useState(false);
   useEffect(() => {
@@ -101,21 +101,22 @@ export function BottomPlayer() {
     <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
     <footer className="bottom-player" aria-label="Now playing bar">
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
-          the input above it is a fully transparent, wide hit area) */}
-      <input
-        ref={seekRef}
+          the wide invisible hit area above it is a pointer-capturing slider) */}
+      <div
+        ref={seekDrag.hitRef}
         className="bp-seek"
-        type="range"
-        min={0} step={0.01}
-        max={duration || 1}
-        defaultValue={Math.min(elapsed, duration)}
-        onChange={(e) => {
-          const seconds = Number(e.target.value);
-          scrubTo(seconds);
-          seek(seconds);
-        }}
-        aria-label="Playback position"
+        role="slider"
         tabIndex={track ? 0 : -1}
+        aria-label="Playback position"
+        aria-orientation="horizontal"
+        aria-valuemin={0}
+        aria-valuemax={Math.floor(duration) || 1}
+        aria-valuenow={Math.min(Math.max(Math.floor(elapsed), 0), Math.floor(duration) || 1)}
+        onPointerDown={seekDrag.onPointerDown}
+        onPointerMove={seekDrag.onPointerMove}
+        onPointerUp={seekDrag.onPointerUp}
+        onPointerCancel={seekDrag.onPointerCancel}
+        onKeyDown={seekDrag.onKeyDown}
       />
       <div className="bp-progress" aria-hidden="true">
         <span className="bp-progress-buffered" ref={bufferedRef} />

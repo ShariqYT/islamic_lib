@@ -79,11 +79,19 @@ export function NativeAudio() {
     audio.crossOrigin = "anonymous";
     // Keep recitation/voice natural at non-1x rates. WebView2 defaults to
     // preserving pitch, but pin it explicitly (old WebKit only honours the
-    // prefixed flag) so slow playback never warbles or "grains".
-    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
-    const pitchLegacy = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
-    if ("webkitPreservesPitch" in audio) pitchLegacy.webkitPreservesPitch = true;
-    if ("mozPreservesPitch" in audio) pitchLegacy.mozPreservesPitch = true;
+    // prefixed flag) before any src is attached, so the SOLA time-stretcher
+    // is engaged from the first frame of every track — no 1x blip, no grainy
+    // slow motion. defaultPlaybackRate keeps the rate sticky across loads;
+    // playbackRate applies it live.
+    const pitchPinned = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+    };
+    pitchPinned.preservesPitch = true;
+    pitchPinned.webkitPreservesPitch = true;
+    pitchPinned.mozPreservesPitch = true;
+    audio.defaultPlaybackRate = 1;
     audioRef.current = audio;
     const onTime = () => {
       setElapsed(audio.currentTime || 0);
@@ -176,8 +184,19 @@ export function NativeAudio() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
-    audio.playbackRate = speed;
+    // Pin pitch preservation on every rate change too (the media pipeline
+    // can re-settle its internal mode when the rate flips).
+    const pitchPinned = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+    };
+    pitchPinned.preservesPitch = true;
+    pitchPinned.webkitPreservesPitch = true;
+    pitchPinned.mozPreservesPitch = true;
+    const clamped = Math.min(2, Math.max(0.25, speed));
+    audio.defaultPlaybackRate = clamped;
+    audio.playbackRate = clamped;
   }, [speed]);
   useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
 

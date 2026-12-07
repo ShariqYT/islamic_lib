@@ -164,7 +164,7 @@ export function ExpandedStage() {
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
                 <div className="seek-bar expanded-seek">
-                  <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" defaultValue={elapsed} />
+                  <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" />
                   <div className="seek-times">
                     <span>{formatTime(elapsed)}</span>
                     <span>{formatTime(track.duration)}</span>

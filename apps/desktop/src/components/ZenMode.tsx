@@ -158,7 +158,7 @@ export function ZenMode() {
             </div>
 
             <div className="zen-progress">
-              <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" defaultValue={elapsed} />
+              <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" />
               <div className="zen-times">
                 <span>{formatTime(elapsed)}</span>
                 <span>{formatTime(duration)}</span>
