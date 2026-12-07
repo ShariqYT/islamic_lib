@@ -13,15 +13,15 @@ if (fs.existsSync(mv2) && fs.readFileSync(mv2, "utf8") !== factoryMv2) {
   fs.writeFileSync(mv2, factoryMv2);
 }
 
-// 2. Configure expo-modules-core/android/build.gradle with short buildDir + strip CONFIGURE_DEPENDS
+// 2. Configure expo-modules-core/android/build.gradle with short v2-cpp/prebuilt dirs + strip CONFIGURE_DEPENDS
 const emBg = path.join(root, "node_modules/expo-modules-core/android/build.gradle");
 if (fs.existsSync(emBg)) {
   let s = fs.readFileSync(emBg, "utf8");
+  // Remove any top-of-file layout.buildDirectory line if present
   s = s
     .split(/\r?\n/)
     .filter((line) => !line.includes("il-b/em-core"))
     .join("\n");
-  s = `layout.buildDirectory.set(file('${shortBuildBase}/em-core'))\n` + s;
   s = s.replace(
     /def expoModulesV2CppDir = [^\r\n]+/,
     `def expoModulesV2CppDir = new File('${shortStageBase}/em-v2-cpp')`
@@ -38,13 +38,9 @@ if (fs.existsSync(emBg)) {
   it.from(project.provider { zipTree(configurations.expoModulesV2Cpp.singleFile) })
   it.into(expoModulesV2CppDir)
   it.doLast {
-    expoModulesV2CppDir.eachFileRecurse { f ->
-      if (f.isFile() && (f.name == "CMakeLists.txt" || f.name.endsWith(".cmake"))) {
-        def txt = f.getText("UTF-8")
-        if (txt.contains("CONFIGURE_DEPENDS")) {
-          f.setText(txt.replace("CONFIGURE_DEPENDS", ""), "UTF-8")
-        }
-      }
+    def cmakeFile = new File(expoModulesV2CppDir, "CMakeLists.txt")
+    if (cmakeFile.exists()) {
+      cmakeFile.text = cmakeFile.text.replace("CONFIGURE_DEPENDS", "")
     }
   }
 }`
@@ -52,16 +48,17 @@ if (fs.existsSync(emBg)) {
   fs.writeFileSync(emBg, s);
 }
 
-// 2b. Configure react-native-screens/android/build.gradle with short buildDir
+// 2b. Ensure react-native-screens/android/build.gradle has no line before buildscript {}
 const rnsBg = path.join(root, "node_modules/react-native-screens/android/build.gradle");
 if (fs.existsSync(rnsBg)) {
   let s = fs.readFileSync(rnsBg, "utf8");
-  s = s
-    .split(/\r?\n/)
-    .filter((line) => !line.includes("il-b/rn-screens"))
-    .join("\n");
-  s = `layout.buildDirectory.set(file('${shortBuildBase}/rn-screens'))\n` + s;
-  fs.writeFileSync(rnsBg, s);
+  if (s.includes("il-b/rn-screens")) {
+    s = s
+      .split(/\r?\n/)
+      .filter((line) => !line.includes("il-b/rn-screens"))
+      .join("\n");
+    fs.writeFileSync(rnsBg, s);
+  }
 }
 
 // 3. Walk node_modules (except expo-modules-core C++ source roots) to strip CONFIGURE_DEPENDS
@@ -104,6 +101,7 @@ cleanNodeModulesCmake(path.join(root, "node_modules"));
 // 4. Configure root android/build.gradle so ALL subprojects (:app, :expo-modules-core,
 //    :react-native-screens, :react-native-worklets, :react-native-reanimated, etc.)
 //    place their CMake .cxx staging directory in D:/il-cxx/<shortName>
+//    and expo-modules-core / react-native-screens place their buildDir in D:/il-b/<shortName>
 const rootBg = path.join(root, "android/build.gradle");
 if (fs.existsSync(rootBg)) {
   let s = fs.readFileSync(rootBg, "utf8");
@@ -114,10 +112,13 @@ if (fs.existsSync(rootBg)) {
   s += `
 ${marker}
 subprojects { subproject ->
+  def shortName = subproject.name.replace("react-native-", "rn-").replace("expo-modules-", "em-")
+  if (subproject.name == "expo-modules-core" || subproject.name == "react-native-screens") {
+    subproject.layout.buildDirectory.set(file('${shortBuildBase}/' + shortName))
+  }
   def configureShortStaging = {
     def androidExt = subproject.extensions.findByName("android")
     if (androidExt != null) {
-      def shortName = subproject.name.replace("react-native-", "rn-").replace("expo-modules-", "em-")
       androidExt.externalNativeBuild.cmake.buildStagingDirectory = file('${shortStageBase}/' + shortName)
     }
   }
