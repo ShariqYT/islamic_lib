@@ -24,12 +24,15 @@ import {
   RECOMMENDED_WINDOWS_FORMAT,
   resolveDownload,
 } from "@/lib/releases/download-availability";
+import { JsonLd } from "@/app/ui/json-ld";
+import { breadcrumbNode, jsonLdGraph, webApplicationNode } from "@/lib/seo/json-ld";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Get the app — Windows Desktop & Android",
   description:
     "Download IslamicLib for Windows Desktop (.exe / .msi) and Android (.apk) — 5-band Equalizer, live Visualizer, offline listening, Qur'an reader and worship tools.",
-  alternates: { canonical: "/app" },
+  alternates: { ...languageAlternates("/app"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default async function GetTheAppPage() {
@@ -87,6 +90,17 @@ export default async function GetTheAppPage() {
     : null;
 
   return (
+    <>
+      <JsonLd
+        data={jsonLdGraph([
+          webApplicationNode(),
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Get the app", path: "/app" },
+          ]),
+        ])}
+      />
+
     <main className="subpage page-width app-page">
       <div className="section-kicker">
         <span>ISLAMICLIB</span>
@@ -407,5 +421,6 @@ export default async function GetTheAppPage() {
         </div>
       </section>
     </main>
+    </>
   );
 }

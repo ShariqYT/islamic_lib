@@ -14,11 +14,12 @@ import { catalogLanguages } from "@/lib/validation/catalog";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Explore recordings",
   description: "Browse reviewed nasheeds and naats across languages, meet their artists, and find your next meaningful listen.",
-  alternates: { canonical: "/explore" },
+  alternates: { ...languageAlternates("/explore"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 type Props = { searchParams: Promise<{ page?: string | string[]; language?: string | string[]; sound?: string | string[]; type?: string | string[] }> };

@@ -9,11 +9,12 @@ import { formatReleaseDate } from "@/app/catalog/catalog-track-list";
 import { CollectionPagination } from "@/app/[lang]/library/collection-pagination";
 import { CollectionCard, CollectionGrid, SectionHeader } from "@/app/ui/collection-card";
 import { z } from "zod";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "New releases",
   description: "Browse the latest published nasheed albums on IslamicLib.",
-  alternates: { canonical: "/new-releases" },
+  alternates: { ...languageAlternates("/new-releases"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 const pageSchema = z.coerce.number().int().min(1).max(10_000);

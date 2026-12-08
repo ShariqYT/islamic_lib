@@ -10,6 +10,9 @@ import { CollectionCover, CollectionHero, SectionHeader } from "@/app/ui/collect
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { getPublicPlaylist } from "@/lib/library/service";
+import { JsonLd } from "@/app/ui/json-ld";
+import { pageMetadata } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph, musicPlaylistNode } from "@/lib/seo/json-ld";
 import { objectIdSchema } from "@/lib/validation/library";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
@@ -26,19 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   await io();
   const playlist = await getVisiblePlaylist(id.data);
   if (!playlist) return { title: "Playlist not found" };
-  return {
-    title: playlist.title,
-    description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this IslamicLib playlist.`,
-    alternates: playlist.visibility === "PUBLIC" ? { canonical: `/playlists/${id.data}` } : undefined,
-    robots: playlist.visibility === "UNLISTED" ? { index: false, follow: false } : undefined,
-    openGraph: {
-      type: "website",
-      siteName: "IslamicLib",
-      title: `${playlist.title} | IslamicLib`,
-      description: playlist.description || `Listen to ${playlist.tracks.length} recordings in this IslamicLib playlist.`,
-      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
-    },
-  };
+  const description = playlist.description || `Listen to ${playlist.tracks.length} recordings in this IslamicLib playlist.`;
+  if (playlist.visibility !== "PUBLIC") {
+    // Unlisted playlists stay shareable but must never enter an index.
+    return { title: playlist.title, description, robots: { index: false, follow: false } };
+  }
+  return pageMetadata({ path: `/playlists/${id.data}`, title: playlist.title, description, image: null });
 }
 
 async function PublicPlaylistContent({ params, searchParams }: PageProps) {
@@ -58,6 +54,22 @@ async function PublicPlaylistContent({ params, searchParams }: PageProps) {
   const offset = (page - 1) * tracksPerPage;
 
   return (
+    <>
+      <JsonLd
+        data={jsonLdGraph([
+          musicPlaylistNode({
+            title: playlist.title,
+            id: String(id.data),
+            description: playlist.description ?? null,
+            tracks: tracks.map((track) => ({ title: track.title, slug: track.slug })),
+          }),
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Playlists", path: "/playlists" },
+            { name: playlist.title, path: `/playlists/${id.data}` },
+          ]),
+        ])}
+      />
     <main className="subpage page-width playlist-detail-page public-playlist-page collection-page">
       <div className="section-kicker"><span>COMMUNITY PLAYLIST</span><span className="kicker-line" /> {unlisted ? "UNLISTED LINK" : "PUBLIC"}</div>
       <CollectionHero
@@ -85,6 +97,7 @@ async function PublicPlaylistContent({ params, searchParams }: PageProps) {
         <Pagination href={`/playlists/${id.data}`} page={page} pages={pages} label={`${playlist.title} track list`} total={tracks.length} noun={["recording", "recordings"]} anchor="public-playlist-tracks" />
       </section>
     </main>
+    </>
   );
 }
 

@@ -16,6 +16,10 @@ import { notFound } from "next/navigation";
 import { I18nProvider } from "@/app/ui/i18n";
 import { isLocale, localeDetails, locales } from "@/lib/i18n/locales";
 import { dictionaries } from "@/lib/i18n/dictionaries";
+import { SITE_DESCRIPTION } from "@/lib/seo/json-ld";
+import { resolveSiteUrl, siteLanguageAlternates } from "@/lib/seo/site";
+import { JsonLd } from "@/app/ui/json-ld";
+import { jsonLdGraph, organizationNode, websiteNode } from "@/lib/seo/json-ld";
 // Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
 // Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
 import "@fontsource-variable/inter/opsz.css";
@@ -44,9 +48,44 @@ import "../styles/performance.css";
 // Load once, after theme/component layers, for consistent direct and client navigation.
 import "../styles/worship.css";
 
+const OG_IMAGE = {
+  url: "/brand/islamiclib-opengraph.png?v=islamiclib",
+  width: 1200,
+  height: 630,
+  alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
+};
+
+const SITE_KEYWORDS = [
+  "nasheed",
+  "naat",
+  "Islamic music",
+  "devotional recordings",
+  "Qur'an",
+  "Quran reader",
+  "Quran with translation",
+  "prayer times",
+  "qibla",
+  "dua",
+  "dhikr",
+  "Ramadan",
+  "Islamic app",
+  "Windows nasheed player",
+  "Android nasheed app",
+  "offline nasheed player",
+];
+
+/**
+ * Site-wide metadata.
+ *
+ * `alternates.languages` is static here because it cannot read the request; the
+ * per-path `hreflang` set is added by `generateMetadata` below, which knows the
+ * current pathname. Both use `localizedHref`, so the canonical URL, the
+ * `hreflang` links, the sitemap and llms.txt can never disagree.
+ */
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
+  metadataBase: new URL(resolveSiteUrl()),
   applicationName: "IslamicLib",
+  generator: "Next.js",
   icons: {
     icon: [
       { url: "/brand/icon-512.png?v=islamiclib", type: "image/png", sizes: "512x512" },
@@ -60,31 +99,61 @@ export const metadata: Metadata = {
     default: "IslamicLib — Discover devotional recordings",
     template: "%s | IslamicLib",
   },
-  description:
-    "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists. Find the people and meaning behind every recording.",
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  category: "music",
+  authors: [{ name: "Mohammad Shariq", url: "https://shariqmohammad.vercel.app" }],
+  creator: "Mohammad Shariq",
+  publisher: "IslamicLib",
+  formatDetection: { telephone: false, address: false, email: false },
+  // Search Console / Bing Webmaster tokens are configuration, not code: set the
+  // env var and the meta tag appears on every page.
+  verification: {
+    ...(process.env.GOOGLE_SITE_VERIFICATION?.trim() ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() } : {}),
+    other: {
+      ...(process.env.BING_SITE_VERIFICATION?.trim() ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION.trim() } : {}),
+      ...(process.env.YANDEX_VERIFICATION?.trim() ? { "yandex-verification": process.env.YANDEX_VERIFICATION.trim() } : {}),
+    },
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  alternates: {
+    canonical: "/",
+    languages: siteLanguageAlternates("/"),
+    types: { "application/rss+xml": "/rss.xml", "application/rss+xml; charset=utf-8": "/rss.xml" },
+  },
+  appLinks: {
+    web: { url: "/app", should_fallback: true },
+    android: { package: "app.islamiclib.player", app_name: "IslamicLib", url: "/app" },
+  },
   openGraph: {
     type: "website",
     locale: "en_US",
+    alternateLocale: locales.filter((locale) => locale !== "en").map((locale) => localeDetails[locale].ogLocale),
     siteName: "IslamicLib",
     title: "IslamicLib — Discover devotional recordings",
-    description:
-      "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists. Find the people and meaning behind every recording.",
-    images: [{
-      url: "/brand/islamiclib-opengraph.png?v=islamiclib",
-      width: 1200,
-      height: 630,
-      alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
-    }],
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "IslamicLib — Discover devotional recordings",
-    description:
-      "Discover reviewed Islamic devotional recordings, lyrics, artists, releases, and playlists.",
-    images: [{
-      url: "/brand/islamiclib-opengraph.png?v=islamiclib",
-      alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
-    }],
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  other: {
+    // Read by some aggregators and by the Windows/Android installers' web view.
+    "og:image:width": "1200",
+    "og:image:height": "630",
   },
 };
 
@@ -118,6 +187,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
           }}
         />
         <script id="performance-tier" dangerouslySetInnerHTML={{ __html: performanceTierScript }} />
+        {/* Site-wide entity graph: every page can then reference #organization / #website by @id. */}
+        <JsonLd data={jsonLdGraph([organizationNode(), websiteNode(lang)])} />
       </head>
       <body>
         <a className="skip-link" href="#main-content">Skip to content</a>

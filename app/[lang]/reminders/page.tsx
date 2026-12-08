@@ -13,11 +13,12 @@ import { PrayerTimesCard } from "@/app/[lang]/reminders/prayer-times-card";
 import { DhikrCounter } from "@/app/[lang]/reminders/dhikr-counter";
 import { QiblaCompass } from "@/app/[lang]/reminders/qibla-compass";
 import { BackgroundReminders } from "@/app/[lang]/reminders/background-reminders";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Reminders, verses and prayer times",
   description: "A verse and a du'a from the Qur'an every day, prayer times for where you are, a dhikr counter and gentle reminders that follow you across devices.",
-  alternates: { canonical: "/reminders" },
+  alternates: { ...languageAlternates("/reminders"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 async function Today() {

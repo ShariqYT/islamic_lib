@@ -11,11 +11,12 @@ import { listPublicCreatorProfiles, type PublicCreatorSort } from "@/lib/creator
 import { SelectField } from "@/app/ui/select";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 import { Pagination } from "@/app/ui/pagination";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Verified creators",
   description: "Meet IslamicLib creators whose profiles have been reviewed and verified.",
-  alternates: { canonical: "/creators" },
+  alternates: { ...languageAlternates("/creators"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 const pageSchema = z.coerce.number().int().min(1).max(10_000);

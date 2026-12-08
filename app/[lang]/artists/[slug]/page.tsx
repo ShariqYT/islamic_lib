@@ -12,6 +12,9 @@ import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedArtistBySlug } from "@/lib/catalog/service";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
+import { JsonLd } from "@/app/ui/json-ld";
+import { absoluteUrl, pageMetadata } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph } from "@/lib/seo/json-ld";
 
 const getArtist = cache((slug: string) => getPublishedArtistBySlug(slug));
 
@@ -23,19 +26,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   await io();
   const artist = await getArtist(slug);
-  if (!artist) return { title: "Artist not found" };
-  return {
+  if (!artist) return { title: "Artist not found", robots: { index: false, follow: false } };
+  return pageMetadata({
+    path: `/artists/${encodeURIComponent(artist.slug)}`,
     title: artist.name,
-    alternates: { canonical: `/artists/${encodeURIComponent(artist.slug)}` },
-    description: artist.biography?.slice(0, 160) || `Explore published devotional recordings by ${artist.name}.`,
-    openGraph: {
-      type: "website",
-      siteName: "IslamicLib",
-      title: `${artist.name} | IslamicLib`,
-      description: `Published recordings and releases by ${artist.name}.`,
-      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
-    },
-  };
+    description: artist.biography?.slice(0, 160) || `Explore published devotional recordings by ${artist.name} on IslamicLib.`,
+    image: null,
+  });
 }
 
 async function ArtistContent({ params, searchParams }: PageProps) {
@@ -52,6 +49,30 @@ async function ArtistContent({ params, searchParams }: PageProps) {
 
   return (
     <main className="subpage page-width catalog-detail-page collection-page">
+      <JsonLd
+        data={jsonLdGraph([
+          {
+            "@type": "MusicGroup",
+            "@id": `${absoluteUrl(`/artists/${encodeURIComponent(artist.slug)}`)}#artist`,
+            name: artist.name,
+            url: absoluteUrl(`/artists/${encodeURIComponent(artist.slug)}`),
+            description: artist.biography?.slice(0, 300) || undefined,
+            image: artist.tracks.find((track) => track.artworkUrl)?.artworkUrl
+              ? absoluteUrl(artist.tracks.find((track) => track.artworkUrl)!.artworkUrl!)
+              : undefined,
+            track: artist.tracks.slice(0, 100).map((track) => ({
+              "@type": "MusicRecording",
+              name: track.title,
+              url: absoluteUrl(`/tracks/${encodeURIComponent(track.slug)}`),
+            })),
+          },
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Artists", path: "/artists" },
+            { name: artist.name, path: `/artists/${encodeURIComponent(artist.slug)}` },
+          ]),
+        ])}
+      />
       <div className="section-kicker"><span>ARTIST</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
       <CollectionHero
         id="artist-name"

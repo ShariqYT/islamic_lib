@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Our purpose",
   description: "Learn why IslamicLib is being built and how its catalog will be cared for.",
-  alternates: { canonical: "/about" },
+  alternates: { ...languageAlternates("/about"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default function AboutPage() {

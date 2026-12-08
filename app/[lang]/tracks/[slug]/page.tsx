@@ -21,6 +21,9 @@ import { getTrackCreatorSupport } from "@/lib/creator/service";
 import { SadaqahJar } from "@/app/[lang]/creators/sadaqah-jar";
 import { SupportCreatorButton } from "@/app/[lang]/creators/support-dialog";
 import { TrackSoundTags } from "@/app/catalog/track-sound-tags";
+import { JsonLd } from "@/app/ui/json-ld";
+import { pageMetadata } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph, musicRecordingNode } from "@/lib/seo/json-ld";
 
 const getTrack = cache((slug: string) => getPublishedTrackBySlug(slug));
 
@@ -30,16 +33,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   await io();
   const track = await getTrack(slug);
-  if (!track) return { title: "Track not found" };
+  if (!track) return { title: "Track not found", robots: { index: false, follow: false } };
+  const path = `/tracks/${encodeURIComponent(track.slug)}`;
+  const description = track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} ${track.recordingType === "NAAT" ? "naat" : "nasheed"} on IslamicLib.`;
   return {
-    title: track.title,
-    alternates: { canonical: `/tracks/${encodeURIComponent(track.slug)}` },
-    description: track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} ${track.recordingType === "NAAT" ? "naat" : "nasheed"}.`,
+    ...pageMetadata({ path, title: track.title, description, image: null }),
     openGraph: {
-      type: "website",
+      type: "music.song",
       siteName: "IslamicLib",
       title: `${track.title} | IslamicLib`,
-      description: track.description?.slice(0, 160) || `A published recording by ${track.primaryArtist.name}.`,
+      description,
+      url: path,
     },
   };
 }
@@ -58,6 +62,28 @@ async function TrackContent({ params }: Props) {
 
   return (
     <main className="subpage page-width catalog-detail-page collection-page track-detail-page">
+      <JsonLd
+        data={jsonLdGraph([
+          musicRecordingNode({
+            title: track.title,
+            slug: track.slug,
+            description: track.description ?? null,
+            artistName: track.primaryArtist.name,
+            artistSlug: track.primaryArtist.slug,
+            albumTitle: null,
+            durationSeconds: track.durationSeconds,
+            language: track.language,
+            releaseDate: null,
+            artworkUrl: track.artworkUrl ?? null,
+            lyrics: hasSyncedLyrics ? lyrics?.lines.map((line) => line.text).join("\n") ?? null : (lyrics?.unsyncedText ?? null),
+          }),
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Explore", path: "/explore" },
+            { name: track.title, path: `/tracks/${encodeURIComponent(track.slug)}` },
+          ]),
+        ])}
+      />
       <div className="section-kicker"><span>{x.kicker}</span><span className="kicker-line" /> {x.kickerNote}</div>
       <CollectionHero
         id="track-title"

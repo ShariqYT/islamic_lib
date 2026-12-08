@@ -15,11 +15,12 @@ import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublishedTracks, listTrendingTracks } from "@/lib/catalog/service";
 import type { PlayerTrack } from "@/lib/player/types";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Discover devotional recordings and listen with care",
   description: "Find a sound for this moment. Discover reviewed devotional recordings, meet their artists, and listen to meaningful words.",
-  alternates: { canonical: "/" },
+  alternates: { ...languageAlternates("/"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export async function HomeDiscovery() {
