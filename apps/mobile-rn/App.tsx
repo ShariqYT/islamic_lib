@@ -19,7 +19,7 @@
  * 16. Accent Color — SettingsScreen ('accent')
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -91,87 +91,6 @@ function AmbientScene() {
           }}
         />
       ))}
-    </View>
-  );
-}
-
-/* ---------------- Window chrome bar ---------------- */
-
-function ChromeBar({
-  onOpenPalette,
-  onOpenSettings,
-  onOpenOnboarding,
-  onOpenTour,
-}: {
-  onOpenPalette: () => void;
-  onOpenSettings: () => void;
-  onOpenOnboarding: () => void;
-  onOpenTour: () => void;
-}) {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      style={[
-        styles.chrome,
-        {
-          paddingTop: insets.top,
-          height: 42 + insets.top,
-          backgroundColor:
-            t.mode === 'dark' ? 'rgba(13, 10, 26, 0.84)' : 'rgba(255,255,255,0.84)',
-          borderBottomColor: t.line,
-        },
-      ]}
-    >
-      <Image
-        source={require('./assets/brand/icon.png')}
-        style={styles.chromeMark}
-        accessibilityIgnoresInvertColors
-      />
-      <Text style={[styles.chromeWordmark, { color: t.text2, fontFamily: t.fonts.uiBold }]}>
-        ISLAMICLIB
-      </Text>
-      <View style={{ flex: 1 }} />
-      <Pressable
-        onPress={onOpenOnboarding}
-        style={({ pressed }) => [
-          styles.chromeAction,
-          pressed && { backgroundColor: t.accentSoft12 },
-        ]}
-        accessibilityLabel="Welcome, Onboarding & Sign In"
-      >
-        <Ionicons name="person-circle-outline" size={17} color={t.text2} />
-      </Pressable>
-      <Pressable
-        onPress={onOpenTour}
-        style={({ pressed }) => [
-          styles.chromeAction,
-          pressed && { backgroundColor: t.accentSoft12 },
-        ]}
-        accessibilityLabel="Take the Guided Tour"
-      >
-        <Ionicons name="compass-outline" size={16} color={t.accent} />
-      </Pressable>
-      <Pressable
-        onPress={onOpenPalette}
-        style={({ pressed }) => [
-          styles.chromeAction,
-          pressed && { backgroundColor: t.accentSoft12 },
-        ]}
-        accessibilityLabel="Open command palette"
-      >
-        <Ionicons name="search" size={15} color={t.text2} />
-      </Pressable>
-      <Pressable
-        onPress={onOpenSettings}
-        style={({ pressed }) => [
-          styles.chromeAction,
-          pressed && { backgroundColor: t.accentSoft12 },
-        ]}
-        accessibilityLabel="Open settings & themes"
-      >
-        <Ionicons name="settings-outline" size={16} color={t.text2} />
-      </Pressable>
     </View>
   );
 }
@@ -309,15 +228,6 @@ function AppShell() {
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <AmbientScene />
-      <ChromeBar
-        onOpenPalette={() => setPaletteOpen(true)}
-        onOpenSettings={() => openSettings('main')}
-        onOpenOnboarding={() => {
-          setNeedsFirstRunFlow(true);
-          setBootSplash(true);
-        }}
-        onOpenTour={() => setShowTour(true)}
-      />
       <AppPager
         ref={pagerRef}
         index={index}
