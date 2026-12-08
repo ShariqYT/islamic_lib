@@ -81,10 +81,12 @@ export function HomeScreen({
   onNavigate,
   onOpenSettings,
   onOpenPalette,
+  onOpenReport,
 }: {
   onNavigate: (route: string) => void;
   onOpenSettings: () => void;
   onOpenPalette: () => void;
+  onOpenReport?: () => void;
 }) {
   const t = useTheme();
   const session = useSession();
@@ -195,27 +197,52 @@ export function HomeScreen({
             </Text>
           </View>
 
-          <Pressable
-            onPress={onOpenSettings}
-            style={({ pressed }) => [
-              styles.avatarBtn,
-              {
-                borderColor: withAlpha(t.accent, 0.6),
-                backgroundColor: withAlpha(t.accent, 0.2),
-              },
-              pressed && { opacity: 0.8 },
-            ]}
-            accessibilityLabel="Open settings and profile"
-          >
-            <LinearGradient
-              colors={[t.accent, mix(t.accent, '#3b0764', 0.45)]}
-              style={styles.avatarGrad}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {onOpenReport && (
+              <Pressable
+                onPress={onOpenReport}
+                style={({ pressed }) => [
+                  {
+                    width: 40,
+                    height: 40,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: t.lineStrong,
+                    backgroundColor: t.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed && { opacity: 0.78 },
+                ]}
+                accessibilityLabel="Report a bug or suggestion"
+              >
+                <Ionicons name="bug-outline" size={18} color={t.text2} />
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={onOpenSettings}
+              style={({ pressed }) => [
+                styles.avatarBtn,
+                {
+                  borderColor: withAlpha(t.accent, 0.6),
+                  backgroundColor: withAlpha(t.accent, 0.2),
+                },
+                pressed && { opacity: 0.8 },
+              ]}
+              accessibilityLabel="Open settings and profile"
             >
-              <Text style={[styles.avatarInitials, { fontFamily: t.fonts.uiBold }]}>
-                {initials}
-              </Text>
-            </LinearGradient>
-          </Pressable>
+              <LinearGradient
+                colors={[t.accent, mix(t.accent, '#3b0764', 0.45)]}
+                style={styles.avatarGrad}
+              >
+                <Text style={[styles.avatarInitials, { fontFamily: t.fonts.uiBold }]}>
+                  {initials}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
         </View>
 
         {/* Search Bar */}

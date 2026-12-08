@@ -57,6 +57,7 @@ interface Props {
   onClose?: () => void;
   onStartOnboarding?: () => void;
   onStartTour?: () => void;
+  onOpenReport?: () => void;
 }
 
 const ACCENT_SWATCHES = [
@@ -165,6 +166,7 @@ export function SettingsScreen({
   onClose,
   onStartOnboarding,
   onStartTour,
+  onOpenReport,
 }: Props) {
   const t = useTheme();
   const {
@@ -999,6 +1001,27 @@ export function SettingsScreen({
               <Text style={styles.menuRowTitle}>Welcome, Onboarding & Sign In</Text>
               <Text style={styles.menuRowSub}>
                 Account benefits, cloud sync details & sign-in screen
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
+        {onOpenReport && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onOpenReport();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="bug-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Report a Bug or Suggestion</Text>
+              <Text style={styles.menuRowSub}>
+                Send feedback with diagnostics or open a GitHub Issue
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={17} color={t.text3} />

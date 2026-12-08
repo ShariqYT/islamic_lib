@@ -34,6 +34,7 @@ import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { CommandPalette } from './src/components/CommandPalette';
+import { ReportDialog } from './src/components/ReportDialog';
 import { RadialGlow } from './src/components/ui';
 import {
   checkOnboardingSeen,
@@ -168,6 +169,7 @@ function AppShell() {
   const [bootSplash, setBootSplash] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [needsFirstRunFlow, setNeedsFirstRunFlow] = useState(false);
 
   useEffect(() => {
@@ -198,6 +200,10 @@ function AppShell() {
         setBootSplash(true);
         return;
       }
+      if (route === 'Report') {
+        setReportOpen(true);
+        return;
+      }
       const i = routeIndex(route);
       pagerRef.current?.setPage(i);
       setIndex(i);
@@ -212,6 +218,7 @@ function AppShell() {
         onNavigate={(tab: string) => goTo(tab)}
         onOpenSettings={() => openSettings('main')}
         onOpenPalette={() => setPaletteOpen(true)}
+        onOpenReport={() => setReportOpen(true)}
       />,
       <OnlineScreen
         key="Browse"
@@ -253,9 +260,16 @@ function AppShell() {
               setBootSplash(true);
             }}
             onStartTour={() => setShowTour(true)}
+            onOpenReport={() => setReportOpen(true)}
           />
         </View>
       </Modal>
+
+      <ReportDialog
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+        page={`/${ROUTES[index]?.toLowerCase() ?? 'home'}`}
+      />
 
       {/* Step 1: Startup Splash -> transitions to Onboarding for new users */}
       {bootSplash && (

@@ -67,6 +67,7 @@ export function CommandPalette({
       { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: 'settings-outline', hint: '6', keywords: 'settings account sign in sync appearance report', run: () => onNavigate('Settings') },
       { id: 'nav-tour', group: 'Go to', label: 'Take the guided tour', icon: 'compass-outline', hint: 'T', keywords: 'tour guide walkthrough help', run: () => onNavigate('Tour') },
       { id: 'nav-onboarding', group: 'Go to', label: 'Welcome & Onboarding', icon: 'person-circle-outline', hint: 'O', keywords: 'onboarding welcome sign in login features', run: () => onNavigate('Onboarding') },
+      { id: 'nav-report', group: 'Go to', label: 'Report a bug or suggestion', icon: 'bug-outline', hint: 'B', keywords: 'bug report feedback issue crash suggestion', run: () => onNavigate('Report') },
       { id: 'play-toggle', group: 'Playback', label: player.isPlaying ? 'Pause' : 'Play', icon: player.isPlaying ? 'pause' : 'play', keywords: 'play pause toggle', run: () => player.toggle() },
       { id: 'play-next', group: 'Playback', label: 'Next recording', icon: 'play-skip-forward', keywords: 'next skip forward', run: () => player.next() },
       { id: 'play-prev', group: 'Playback', label: 'Previous recording', icon: 'play-skip-back', keywords: 'previous back', run: () => player.previous() },

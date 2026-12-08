@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   BackHandler,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -185,22 +186,55 @@ export function ReportDialog({
               </Text>
             )}
 
-            <Pressable
-              onPress={send}
-              disabled={!canSend}
-              style={({ pressed }) => [styles.sendButton, !canSend && styles.sendDisabled, pressed && canSend && { opacity: 0.9 }]}
-              accessibilityLabel="Send report"
-              accessibilityRole="button"
-            >
-              {sending ? (
-                <ActivityIndicator color="#101014" />
-              ) : (
-                <>
-                  <Ionicons name="send" size={15} color="#101014" />
-                  <Text style={styles.sendText}>Send report</Text>
-                </>
-              )}
-            </Pressable>
+            <View style={{ gap: 8, marginTop: 4 }}>
+              <Pressable
+                onPress={send}
+                disabled={!canSend}
+                style={({ pressed }) => [styles.sendButton, !canSend && styles.sendDisabled, pressed && canSend && { opacity: 0.9 }]}
+                accessibilityLabel="Send report"
+                accessibilityRole="button"
+              >
+                {sending ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <>
+                    <Ionicons name="send" size={15} color="#ffffff" />
+                    <Text style={[styles.sendText, { color: '#ffffff' }]}>Send report</Text>
+                  </>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  const kind = KINDS[kindIndex];
+                  const issueTitle = encodeURIComponent(`[Android · ${kind.value.toUpperCase()}] ${message.trim().slice(0, 60) || kind.label}`);
+                  const issueBody = encodeURIComponent(`${message.trim() || '(Describe the issue here)'}\n\n---\n\`\`\`\n${diagnostics}\n\`\`\``);
+                  Linking.openURL(`https://github.com/ShariqYT/islamic_lib/issues/new?title=${issueTitle}&body=${issueBody}`).catch(() => {});
+                }}
+                style={({ pressed }) => [
+                  {
+                    height: 44,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: t.lineStrong,
+                    backgroundColor: t.surface2,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    overflow: 'hidden',
+                  },
+                  pressed && { opacity: 0.85 },
+                ]}
+                accessibilityLabel="Open issue on GitHub"
+                accessibilityRole="button"
+              >
+                <Ionicons name="logo-github" size={16} color={t.text} />
+                <Text style={{ color: t.text, fontSize: 13, fontFamily: t.fonts.uiBold }}>
+                  Open on GitHub Issues
+                </Text>
+              </Pressable>
+            </View>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
