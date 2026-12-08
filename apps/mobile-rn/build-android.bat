@@ -12,6 +12,11 @@ where node >nul 2>nul || (echo ERROR: node.exe not found on PATH. Install Node L
 for /f "delims=" %%v in ('node --version') do echo     node %%v
 where java >nul 2>nul && (for /f "delims=" %%v in ('java -version 2^>^&1 ^| findstr /i version') do echo     %%v) || echo     WARN: java not found on PATH — Gradle needs a JDK (Temurin 17+).
 
+rem A stale node_modules fails deep inside Gradle (the createDebugExpoConfig task
+rem resolves the config plugins in app.json), with a message that blames the plugin
+rem and not the missing install. Fail here instead, in one second.
+node scripts\verify-deps.cjs || exit /b 1
+
 echo [2/5] Checking Android SDK...
 if not defined ANDROID_HOME (
   if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"

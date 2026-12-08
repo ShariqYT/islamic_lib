@@ -10,11 +10,17 @@ cd /d "%~dp0"
 rem Clean up any leftover X: subst mapping from earlier script version
 subst X: /d >nul 2>nul
 
-echo [1/5] Checking Node and JDK...
+echo [1/6] Checking Node and JDK...
 where node >nul 2>nul || (echo ERROR: node.exe not found on PATH.& exit /b 1)
 where java >nul 2>nul || (echo WARN: java not found on PATH — Gradle needs JDK 17+.)
 
-echo [2/5] Checking Android SDK...
+rem A stale node_modules fails deep inside Gradle (config plugins in app.json are
+rem resolved by the createReleaseExpoConfig task), three minutes in, with a message
+rem that blames the plugin and not the missing install. Fail here instead.
+echo [2/6] Verifying node_modules matches package.json...
+node scripts\verify-deps.cjs || exit /b 1
+
+echo [3/6] Checking Android SDK...
 if not defined ANDROID_HOME (
   if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 )
@@ -23,13 +29,13 @@ if not defined ANDROID_HOME (
   exit /b 1
 )
 
-echo [3/5] Preparing native Android project...
+echo [4/6] Preparing native Android project...
 if not exist "android\gradlew.bat" (
   echo     Running initial expo prebuild...
   call npx expo prebuild --platform android --no-install || exit /b 1
 )
 
-echo [4/5] Configuring short CMake object paths and staging dir...
+echo [5/6] Configuring short CMake object paths and staging dir...
 node scripts\prepare-android-build.cjs || exit /b 1
 
 echo sdk.dir=%ANDROID_HOME:\=/%>android\local.properties
@@ -121,7 +127,7 @@ if defined NODE_OPTIONS (
   set "NODE_OPTIONS=--max-old-space-size=%METRO_XMX%"
 )
 
-echo [5/5] Assembling standalone Release APK for %ARCH%...
+echo [6/6] Assembling standalone Release APK for %ARCH%...
 if /I not "%ARCH%"=="arm64-v8a" echo     Tip: phones are all arm64-v8a; build "both" only when you need an emulator APK.
 cd android
 call gradlew.bat assembleRelease || exit /b 1
