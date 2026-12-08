@@ -995,8 +995,8 @@ export function SettingsScreen({
             {(signedIn ? profileName : 'IslamicLib').slice(0, 1).toUpperCase()}
           </Text>
         </LinearGradient>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.profileName}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.profileName} numberOfLines={1}>
             {signedIn ? profileName : 'Not signed in'}
           </Text>
           <Text style={styles.profileSub}>
@@ -1212,8 +1212,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginBottom: 16,
     },
     backBtn: {
-      width: 36,
-      height: 36,
+      width: 48,
+      height: 48,
       borderRadius: 11,
       backgroundColor: t.surface,
       borderWidth: 1,
@@ -1260,6 +1260,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginTop: 2,
     },
     profileBadge: {
+      minHeight: 48,
+      justifyContent: 'center',
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 999,
@@ -1317,7 +1319,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     segmentItem: {
       flex: 1,
-      height: 34,
+      minHeight: 48,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1381,6 +1383,9 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderColor: t.line,
     },
     powerBadge: {
+      minHeight: 48,
+      justifyContent: 'center',
+      flexShrink: 0,
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 999,
@@ -1466,7 +1471,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     applyHexBtn: {
       paddingHorizontal: 14,
-      height: 34,
+      minHeight: 48,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',

@@ -27,6 +27,6 @@ export const AppPager = forwardRef<AppPagerHandle, AppPagerProps>(
 );
 
 const styles = StyleSheet.create({
-  pager: { flex: 1 },
+  pager: { flex: 1, width: '100%', maxWidth: 840, alignSelf: 'center' },
   pagerPage: { flex: 1 },
 });

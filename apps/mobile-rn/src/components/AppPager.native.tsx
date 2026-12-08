@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { usePagerLock } from './PagerLock';
@@ -19,8 +19,12 @@ export const AppPager = forwardRef<AppPagerHandle, AppPagerProps>(
     const pagerRef = useRef<PagerView>(null);
     // A chip strip inside a page claims the gesture while it scrolls; without
     // this the pager swallowed the drag and the page navigated instead.
-    const { locked } = usePagerLock();
+    const { locked, register } = usePagerLock();
     const canSwipe = scrollEnabled && !locked;
+    useEffect(() => {
+      register((isLocked) => pagerRef.current?.setScrollEnabled(scrollEnabled && !isLocked));
+      return () => register(null);
+    }, [register, scrollEnabled]);
     useImperativeHandle(ref, () => ({
       setPage: (i: number) => pagerRef.current?.setPage(i),
     }));
@@ -46,6 +50,6 @@ export const AppPager = forwardRef<AppPagerHandle, AppPagerProps>(
 );
 
 const styles = StyleSheet.create({
-  pager: { flex: 1 },
+  pager: { flex: 1, width: '100%', maxWidth: 840, alignSelf: 'center' },
   pagerPage: { flex: 1 },
 });

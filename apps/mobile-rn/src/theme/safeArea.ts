@@ -36,7 +36,9 @@ export function useNotchSafePadding(): {
     // or a display fold) is covering the top of our layout.
     const physical = Dimensions.get('screen').height;
     const covered = Math.max(0, Math.round(physical - frame.height - insets.bottom));
-    const cutout = Platform.OS === 'android' ? covered : 0;
+    // A split-screen window or landscape viewport is not a giant top cutout.
+    // Use the extra heuristic only for a plausible portrait status-bar gap.
+    const cutout = Platform.OS === 'android' && frame.height > frame.width && covered <= 80 ? covered : 0;
 
     const top = Math.max(insets.top, cutout, 0) + (Platform.OS === 'android' ? 8 : 0);
     return {
@@ -44,5 +46,5 @@ export function useNotchSafePadding(): {
       bottom: Math.max(insets.bottom, 8),
       hasCutout: cutout > insets.top,
     };
-  }, [insets.top, insets.bottom, frame.height]);
+  }, [insets.top, insets.bottom, frame.height, frame.width]);
 }

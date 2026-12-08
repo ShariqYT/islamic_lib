@@ -606,7 +606,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingBottom: 8,
     },
     filterPill: {
-      height: 31,
+      minHeight: 48,
       paddingHorizontal: 13,
       borderRadius: 999,
       borderWidth: 1,
@@ -714,7 +714,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     translationRow: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
     translationChip: {
-      height: 28,
+      minHeight: 48,
       borderRadius: 8,
       paddingHorizontal: 12,
       justifyContent: 'center',

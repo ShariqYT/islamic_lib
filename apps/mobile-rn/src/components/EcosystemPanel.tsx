@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -263,17 +264,18 @@ export function CarModeModal({
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
         <LinearGradient
           colors={[mix(t.accent, '#08090d', 0.82), '#07080c']}
           style={StyleSheet.absoluteFill}
         />
 
+        <ScrollView style={{ flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' }} contentContainerStyle={styles.carContent}>
         {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.carBadge}>
             <Ionicons name="car-sport" size={16} color="#101014" />
-            <Text style={styles.carBadgeText}>CAR MODE · DRIVING VIEW</Text>
+            <Text style={styles.carBadgeText} numberOfLines={1} adjustsFontSizeToFit>CAR MODE · DRIVING VIEW</Text>
           </View>
           <Pressable
             onPress={onClose}
@@ -395,6 +397,7 @@ export function CarModeModal({
             <Text style={styles.bottomPillText} numberOfLines={1} adjustsFontSizeToFit>Repeat: {player.repeatMode.toUpperCase()}</Text>
           </Pressable>
         </View>
+        </ScrollView>
       </SafeAreaView>
     </Modal>
   );
@@ -510,9 +513,13 @@ const createCarStyles = (t: ReturnType<typeof useTheme>) =>
     root: {
       flex: 1,
       backgroundColor: '#07080c',
+    },
+    carContent: {
+      flexGrow: 1,
       paddingHorizontal: 22,
       paddingVertical: 14,
       justifyContent: 'space-between',
+      gap: 24,
     },
     topBar: {
       flexDirection: 'row',
@@ -520,6 +527,8 @@ const createCarStyles = (t: ReturnType<typeof useTheme>) =>
       justifyContent: 'space-between',
     },
     carBadge: {
+      flexShrink: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,

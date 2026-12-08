@@ -825,7 +825,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingBottom: 10,
     },
     filterPill: {
-      height: 32,
+      minHeight: 48,
       paddingHorizontal: 14,
       borderRadius: 999,
       borderWidth: 1,

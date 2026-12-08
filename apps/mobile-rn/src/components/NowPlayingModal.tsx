@@ -5,7 +5,10 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
+  Easing,
   BackHandler,
   Pressable,
   ScrollView,
@@ -13,6 +16,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -32,6 +36,10 @@ import { RadialGlow } from './ui';
 import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
 
 export function NowPlayingModal() {
+  const { width, height } = useWindowDimensions();
+  const slide = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const player = usePlayer();
@@ -126,6 +134,26 @@ export function NowPlayingModal() {
     return () => sub.remove();
   }, [player.expanded, player, queueOpen, lyricsOpen, eqOpen, connectOpen, carModeOpen]);
 
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(value); }).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => { active = false; subscription.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (player.expanded && track) setMounted(true);
+    slide.stopAnimation();
+    const animation = Animated.timing(slide, {
+      toValue: player.expanded && track ? 1 : 0,
+      duration: reduceMotion ? 0 : (player.expanded ? 300 : 220),
+      easing: player.expanded ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => { if (finished && (!player.expanded || !track) ) setMounted(false); });
+    return () => animation.stop();
+  }, [player.expanded, !!track, reduceMotion, slide]);
+
   // Lyrics — catalog tracks carry published lyrics on the website.
   const onlineSlug = track?.onlineSlug;
   useEffect(() => {
@@ -184,19 +212,22 @@ export function NowPlayingModal() {
   // during the previous render" - seen as an instant crash on Android.
   const positionSec = usePlaybackSeconds();
 
-  if (!player.expanded || !track) return null;
+  if (!mounted || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
   const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   // Now Playing is intentionally not swipeable — buttons/back key only.
   return (
-    <View
+    <Animated.View
+      pointerEvents={player.expanded ? 'auto' : 'none'}
       style={[
         styles.overlay,
         {
           // Cutout-safe: the reported inset can be shorter than the physical
           // notch, so use the shared helper's measurement as the floor.
+          paddingHorizontal: Math.max(16, insets.left, insets.right, (width - 600) / 2),
+          transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
           paddingTop: Math.max(notch.top, 26),
           paddingBottom: Math.max(notch.bottom + 16, 24),
         },
@@ -211,6 +242,7 @@ export function NowPlayingModal() {
       />
       <RadialGlow color={t.accentSoft12} size={440} style={styles.glowTop} />
 
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {/* top row (Screen 5) */}
       <View style={styles.topRow}>
         <Pressable
@@ -300,7 +332,7 @@ export function NowPlayingModal() {
       <View style={styles.artWrap}>
         <RadialGlow color={t.accentGlow} size={280} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} size={204} radius={24} />
+          <Artwork seed={track.seed} label={track.title} size={Math.max(120, Math.min(204, width - 80))} radius={24} />
         </View>
       </View>
 
@@ -412,12 +444,12 @@ export function NowPlayingModal() {
       </View>
 
       {/* Screen 5 Primary 3-Pill Bar: [ Lyrics ]  [ Spectrum ]  [ Timer ] */}
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 }}>
         <Pressable
           onPress={() => { setLyricsOpen(true); setQueueOpen(false); setEqOpen(false); setConnectOpen(false); }}
           style={[
             styles.speedPill,
-            { paddingHorizontal: 14, height: 34, borderRadius: 999 },
+            { paddingHorizontal: 14, minHeight: 48, borderRadius: 999 },
             lyricsOpen && styles.toolButtonActive,
           ]}
         >
@@ -432,7 +464,7 @@ export function NowPlayingModal() {
             alignItems: 'center',
             gap: 6,
             paddingHorizontal: 16,
-            height: 34,
+            minHeight: 48,
             borderRadius: 999,
             backgroundColor: t.accent,
           }}
@@ -447,7 +479,7 @@ export function NowPlayingModal() {
           onPress={player.cycleSleepTimer}
           style={[
             styles.speedPill,
-            { paddingHorizontal: 14, height: 34, borderRadius: 999 },
+            { paddingHorizontal: 14, minHeight: 48, borderRadius: 999 },
             player.sleepTimerSec != null && styles.toolButtonActive,
           ]}
         >
@@ -541,6 +573,8 @@ export function NowPlayingModal() {
           <Text style={styles.volumePct}>{Math.round(player.volume * 100)}%</Text>
         </Pressable>
       </View>
+
+      </ScrollView>
 
       <CarModeModal visible={carModeOpen} onClose={() => setCarModeOpen(false)} />
 
@@ -796,7 +830,7 @@ export function NowPlayingModal() {
             />
           </View>
         )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -884,9 +918,9 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginTop: 5,
     },
     seekTouch: {
-      height: 30,
+      height: 48,
       justifyContent: 'center',
-      marginTop: 14,
+      marginTop: 8,
     },
     seekTrack: {
       height: 10,
@@ -900,7 +934,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     thumb: {
       position: 'absolute',
-      top: 5.5,
+      top: 14.5,
       width: 19,
       height: 19,
       marginLeft: -9.5,
@@ -927,21 +961,24 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     transport: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'space-evenly',
+      flexWrap: 'wrap',
+      gap: 4,
       marginTop: 10,
-      paddingHorizontal: 6,
+      paddingHorizontal: 2,
     },
     subActions: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 14,
+      gap: 8,
+      flexWrap: 'wrap',
       marginTop: 14,
     },
     toolButton: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: t.line,
       backgroundColor: withAlpha(t.text, 0.04),
@@ -956,8 +993,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 7,
-      height: 42,
-      borderRadius: 21,
+      minHeight: 48,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: t.line,
       backgroundColor: withAlpha(t.text, 0.04),
@@ -978,7 +1015,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     volumeTouch: {
       flex: 1,
-      height: 30,
+      height: 48,
       justifyContent: 'center',
     },
     volumeTrack: {
@@ -993,7 +1030,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     volumeThumb: {
       position: 'absolute',
-      top: 8.5,
+      top: 17.5,
       width: 13,
       height: 13,
       marginLeft: -6.5,
@@ -1022,8 +1059,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       opacity: 0.75,
     },
     modeButton: {
-      width: 42,
-      height: 42,
+      width: 48,
+      height: 48,
       borderRadius: 50,
       borderWidth: 1,
       borderColor: 'transparent',
@@ -1035,8 +1072,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderColor: withAlpha(t.accent, 0.34),
     },
     skipButton: {
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       borderRadius: 22,
       alignItems: 'center',
       justifyContent: 'center',

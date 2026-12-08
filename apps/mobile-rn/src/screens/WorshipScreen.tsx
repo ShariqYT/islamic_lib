@@ -1050,7 +1050,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingTop: 2,
     },
     tab: {
-      height: 32,
+      minHeight: 48,
       borderRadius: 999,
       paddingHorizontal: 15,
       borderWidth: 1,
