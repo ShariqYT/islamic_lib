@@ -21,11 +21,14 @@ import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
+import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import {
   artworkUrl,
   formatTime,
+  getAllTracks,
   getMediaUrl,
   getTrending,
   isFavorite,
@@ -119,6 +122,7 @@ export function OnlineScreen({
   onNavigateTab?: (route: string) => void;
 }) {
   const t = useTheme();
+  const notch = useNotchSafePadding();
   const styles = useMemo(() => createStyles(t), [t]);
   const session = useSession();
   const player = usePlayer();
@@ -126,6 +130,7 @@ export function OnlineScreen({
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<OnlineTrack[]>([]);
+  const [trendingItems, setTrendingItems] = useState<OnlineTrack[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
@@ -179,14 +184,21 @@ export function OnlineScreen({
   const loadTrending = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const page = await getTrending(30);
-      setItems(page.items.length > 0 ? page.items : SHOWCASE_ONLINE_TRACKS);
-    } catch {
-      setItems(SHOWCASE_ONLINE_TRACKS);
-    } finally {
-      setLoading(false);
-    }
+    // Two different questions, two different feeds. "Trending Now" ranks by play
+    // history, which on a young catalogue is a couple of rows; "All Recordings"
+    // must be the whole published catalogue, not that same short list.
+    const [trendingResult, catalogueResult] = await Promise.allSettled([
+      getTrending(10),
+      getAllTracks(1, 50),
+    ]);
+    const trending =
+      trendingResult.status === 'fulfilled' ? trendingResult.value.items : [];
+    const catalogue =
+      catalogueResult.status === 'fulfilled' ? catalogueResult.value.items : [];
+    const all = catalogue.length > 0 ? catalogue : trending;
+    setTrendingItems(trending.length > 0 ? trending : all);
+    setItems(all.length > 0 ? all : SHOWCASE_ONLINE_TRACKS);
+    setLoading(false);
   }, []);
 
   const runSearch = useCallback(
@@ -328,10 +340,19 @@ export function OnlineScreen({
     );
   }, [items, query]);
 
-  const featuredCards = useMemo(() => filteredItems.slice(0, 2), [filteredItems]);
+  // The shelf shows the trending feed (max 4, two per row); the list below shows
+  // every recording. Falling back to the catalogue keeps the shelf filled when
+  // there is no listening history yet.
+  const featuredCards = useMemo(() => {
+    const shelf = trendingItems.length > 0 ? trendingItems : filteredItems;
+    return shelf.slice(0, 4);
+  }, [trendingItems, filteredItems]);
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView
+      style={[ styles.root, { paddingTop: notch.top } ]}
+      edges={['left', 'right']}
+    >
       {/* Top Header (Screen 7) */}
       <View style={styles.topHeader}>
         <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
@@ -356,8 +377,9 @@ export function OnlineScreen({
         </View>
       </View>
 
-      {/* Filter Pills: All | Artists | Albums | Playlists */}
-      <View style={styles.filterPillsRow}>
+      {/* Filter Pills: All | Artists | Albums | Playlists. Scrollable so a fifth
+          filter or a narrow screen never clips the row. */}
+      <HorizontalScrollRow contentContainerStyle={styles.filterPillsRow}>
         {(['All', 'Artists', 'Albums', 'Playlists'] as FilterTab[]).map((tab) => {
           const active = filterTab === tab;
           return (
@@ -386,7 +408,7 @@ export function OnlineScreen({
             </Pressable>
           );
         })}
-      </View>
+      </HorizontalScrollRow>
 
       <FlatList
         data={filteredItems}

@@ -281,7 +281,13 @@ export function SearchField({
           fontFamily: t.fonts.ui,
           paddingVertical: 0,
           marginLeft: 9,
+          // Android draws its own opaque background under a TextInput. Without
+          // these it shows as a dark rectangle inside the rounded search pill.
+          backgroundColor: 'transparent',
+          includeFontPadding: false,
+          textAlignVertical: 'center',
         }}
+        underlineColorAndroid="transparent"
         placeholder={placeholder ?? 'Search…'}
         placeholderTextColor={t.text3}
         value={value}

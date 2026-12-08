@@ -36,6 +36,7 @@ import {
   removeDownload,
 } from '../downloads';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
+import { useSession } from '../auth/SessionContext';
 import { Artwork } from '../components/Artwork';
 import {
   APP_VERSION,
@@ -58,6 +59,9 @@ interface Props {
   onStartOnboarding?: () => void;
   onStartTour?: () => void;
   onOpenReport?: () => void;
+  /** Opens the sign-in flow (onboarding carries the inline login). */
+  onSignIn?: () => void;
+  onSignOut?: () => void;
 }
 
 const ACCENT_SWATCHES = [
@@ -81,14 +85,39 @@ function FormattedReleaseNotes({
   markdown: string;
   theme: ReturnType<typeof useTheme>;
 }) {
-  const lines = useMemo(
-    () =>
-      markdown
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter((l) => l.length > 0 && !/^---+$/.test(l)),
-    [markdown],
-  );
+  const splitRow = (line: string) =>
+    line.replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+
+  // Group the markdown into blocks. A GFM table is a run of `| ... |` lines
+  // where the second line is the `|---|---|` separator; the previous version had
+  // no table support, so the release notes' installers table was dumped on screen
+  // as raw pipes ("| Platform | File | Link |") instead of a readable grid.
+  const blocks = useMemo(() => {
+    const raw = markdown
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !/^---+$/.test(l));
+
+    const result: { kind: "line" | "table"; lines?: string[]; rows?: string[][] }[] = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const line = raw[i];
+      const isRow = /^\|.*\|$/.test(line);
+      const nextIsSeparator = i + 1 < raw.length && /^\|[\s:-]*\|[\s:|-]*$/.test(raw[i + 1]);
+      if (isRow && nextIsSeparator) {
+        const rows: string[][] = [splitRow(line)];
+        i += 2; // skip the header row and the separator
+        while (i < raw.length && /^\|.*\|$/.test(raw[i])) {
+          rows.push(splitRow(raw[i]));
+          i += 1;
+        }
+        i -= 1;
+        result.push({ kind: "table", rows });
+      } else {
+        result.push({ kind: "line", lines: [line] });
+      }
+    }
+    return result;
+  }, [markdown]);
 
   const stripInline = (text: string) =>
     text
@@ -96,9 +125,59 @@ function FormattedReleaseNotes({
       .replace(/`([^`]+)`/g, '$1')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
+
+  const renderRow = (cells: string[], key: string, isHeader: boolean) => (
+    <View
+      key={key}
+      style={{
+        flexDirection: "row",
+        gap: 6,
+        paddingVertical: 4,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.line,
+      }}
+    >
+      {cells.map((cell, cellIdx) => (
+        <Text
+          key={cellIdx}
+          style={{
+            flex: cellIdx === 0 ? 0.9 : 1.4,
+            color: isHeader ? theme.text : theme.text2,
+            fontSize: 11,
+            fontFamily: isHeader ? theme.fonts.uiBold : theme.fonts.ui,
+            lineHeight: 15,
+          }}
+        >
+          {stripInline(cell)}
+        </Text>
+      ))}
+    </View>
+  );
+
   return (
     <View style={{ gap: 6, marginTop: 8 }}>
-      {lines.map((line, idx) => {
+      {blocks.map((block, blockIdx) => {
+        if (block.kind === "table" && block.rows) {
+          const [header, ...body] = block.rows;
+          return (
+            <View
+              key={`table-${blockIdx}`}
+              style={{
+                marginTop: 4,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: theme.line,
+                paddingHorizontal: 8,
+                backgroundColor: theme.surface,
+              }}
+            >
+              {renderRow(header, "h", true)}
+              {body.map((row, rowIdx) => renderRow(row, `r${rowIdx}`, false))}
+            </View>
+          );
+        }
+        const line = block.lines?.[0] ?? "";
+        const idx = blockIdx;
         if (/^#{1,3}\s+/.test(line)) {
           const heading = stripInline(line.replace(/^#{1,3}\s+/, ''));
           return (
@@ -167,8 +246,14 @@ export function SettingsScreen({
   onStartOnboarding,
   onStartTour,
   onOpenReport,
+  onSignIn,
+  onSignOut,
 }: Props) {
   const t = useTheme();
+  const session = useSession();
+  const signedIn = session.status === 'signedIn';
+  const profileName = session.profile?.name || session.profile?.email || 'Listener';
+  const role = session.profile?.role ?? null;
   const {
     powerMode,
     setTheme,
@@ -875,17 +960,29 @@ export function SettingsScreen({
           end={{ x: 1, y: 1 }}
           style={styles.profileAvatar}
         >
-          <Text style={styles.profileAvatarText}>S</Text>
+          <Text style={styles.profileAvatarText}>
+            {(signedIn ? profileName : 'IslamicLib').slice(0, 1).toUpperCase()}
+          </Text>
         </LinearGradient>
         <View style={{ flex: 1 }}>
-          <Text style={styles.profileName}>Shariq · IslamicLib</Text>
-          <Text style={styles.profileSub}>Pure Vocal Edition · v{APP_VERSION}</Text>
-        </View>
-        <View style={[styles.profileBadge, { backgroundColor: t.accentSoft12, borderColor: t.accentSoft20 }]}>
-          <Text style={{ color: t.accent, fontSize: 10.5, fontFamily: t.fonts.uiBold }}>
-            STUDIO
+          <Text style={styles.profileName}>
+            {signedIn ? profileName : 'Not signed in'}
+          </Text>
+          <Text style={styles.profileSub}>
+            {signedIn ? `Signed in${role ? ` · ${role}` : ''}` : 'Sign in for sync, downloads & favorites'}
+            {' · v'}{APP_VERSION}
           </Text>
         </View>
+        <Pressable
+          onPress={() => (signedIn ? onSignOut?.() : onSignIn?.())}
+          style={[styles.profileBadge, { backgroundColor: t.accentSoft12, borderColor: t.accentSoft20 }]}
+          accessibilityRole="button"
+          accessibilityLabel={signedIn ? 'Sign out' : 'Sign in'}
+        >
+          <Text style={{ color: t.accent, fontSize: 10.5, fontFamily: t.fonts.uiBold }}>
+            {signedIn ? 'SIGN OUT' : 'SIGN IN'}
+          </Text>
+        </Pressable>
       </View>
 
       <Text style={styles.sectionLabel}>CUSTOMIZATION</Text>

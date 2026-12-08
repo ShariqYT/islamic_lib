@@ -22,11 +22,14 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
+import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { rawRequest } from '../api';
 import { usePlayer } from '../player/PlayerContext';
+import { normalizeDegrees, useCompassHeading } from '../useCompassHeading';
 import duasJson from '../assets/duas.json';
 import hisnIndexJson from '../assets/hisn-index.json';
 import prayerGuidesJson from '../assets/prayer-guides.json';
@@ -489,10 +492,17 @@ function QiblaSalahSegment() {
   const t = useTheme();
   const player = usePlayer();
   const styles = useMemo(() => createStyles(t), [t]);
-  const [heading, setHeading] = useState(0);
-  // Default Qibla bearing (Makkah bearing from default coords ~ 277° WNW / or 58° ENE)
-  const qiblaBearing = 277;
-  const relativeAngle = ((qiblaBearing - heading) % 360 + 360) % 360;
+  // Live magnetometer heading + a Qibla bearing computed from the real position.
+  // Both used to be constants, which is why the needle never moved.
+  const compass = useCompassHeading(true);
+  const { heading, qiblaBearing, relativeAngle, status: compassStatus } = compass;
+  const [manualOffset, setManualOffset] = useState(0);
+  // A manual offset lets the user correct a phone with a skewed magnetometer
+  // without lying about the sensor reading itself.
+  const dialAngle = normalizeDegrees(relativeAngle + manualOffset);
+  const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][
+    Math.round(qiblaBearing / 45) % 8
+  ];
 
   const salahRows = [
     { name: 'Fajr', arabic: 'الفجر', time: '05:12 AM', icon: 'partly-sunny-outline' as const },
@@ -530,8 +540,24 @@ function QiblaSalahSegment() {
           Precision Qibla Compass
         </Text>
         <Text style={[styles.qiblaSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
-          Ka&apos;bah Bearing: <Text style={{ color: t.accent, fontFamily: t.fonts.uiBold }}>{qiblaBearing}° WNW</Text> · Device Heading: {heading}°
+          Ka&apos;bah Bearing:{' '}
+          <Text style={{ color: t.accent, fontFamily: t.fonts.uiBold }}>
+            {Math.round(qiblaBearing)}° {cardinal}
+          </Text>{' '}
+          · Device Heading: {Math.round(heading)}°
+          {compass.distanceMetres != null
+            ? ` · ${Math.round(compass.distanceMetres / 1000).toLocaleString()} km`
+            : ''}
         </Text>
+        {compassStatus !== 'ready' && (
+          <Text style={{ color: t.text3, fontSize: 11, marginTop: 4 }}>
+            {compassStatus === 'no-sensor'
+              ? 'This device has no magnetometer, so the needle stays fixed.'
+              : compassStatus === 'locating'
+                ? 'Reading compass and location — hold the phone flat and away from metal.'
+                : 'Allow location to align the needle with true north.'}
+          </Text>
+        )}
 
         {/* Outer Compass Dial (230x230) */}
         <View
@@ -560,7 +586,7 @@ function QiblaSalahSegment() {
             <View
               style={[
                 styles.needleContainer,
-                { transform: [{ rotate: `${relativeAngle}deg` }] },
+                { transform: [{ rotate: `${dialAngle}deg` }] },
               ]}
             >
               {/* Ka'bah tip badge */}
@@ -592,8 +618,8 @@ function QiblaSalahSegment() {
             <Pressable
               key={btn.label}
               onPress={() =>
-                setHeading((h) =>
-                  btn.delta === 'reset' ? 0 : ((h + btn.delta) % 360 + 360) % 360,
+                setManualOffset((current) =>
+                  btn.delta === 'reset' ? 0 : normalizeDegrees(current + btn.delta),
                 )
               }
               style={[
@@ -908,6 +934,7 @@ function GuidesSegment() {
 export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: string) => void }) {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const notch = useNotchSafePadding();
   const [segment, setSegment] = useState<Segment>('dhikr');
   const tabs: { id: Segment; label: string }[] = [
     { id: 'dhikr', label: 'Dhikr' },
@@ -919,7 +946,10 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
   ];
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView
+      style={[ styles.root, { paddingTop: notch.top } ]}
+      edges={['left', 'right']}
+    >
       {/* Screen 10 Header */}
       <View style={styles.topHeader}>
         <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
@@ -929,9 +959,10 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
       </View>
 
       <View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
+        {/* HorizontalScrollRow, not ScrollView: the pager owns horizontal drags
+            on Android, so a plain strip here cannot be scrolled (it swipes the
+            page instead). */}
+        <HorizontalScrollRow
           contentContainerStyle={styles.tabRow}
         >
           {tabs.map((tab) => {
@@ -962,7 +993,7 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
               </Pressable>
             );
           })}
-        </ScrollView>
+        </HorizontalScrollRow>
       </View>
 
       <View style={{ flex: 1 }}>
