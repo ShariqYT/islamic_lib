@@ -41,7 +41,7 @@ const GITHUB_REPO =
 
 export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_LATEST_RELEASE_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
-export const FALLBACK_RELEASE_VERSION = "1.0.0";
+export const FALLBACK_RELEASE_VERSION = "1.1.0";
 
 type GhAsset = {
   id?: number;

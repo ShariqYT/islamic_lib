@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, getLatestRelease, normalizeVersion } from "@/lib/releases";
+import { FALLBACK_RELEASE_VERSION, formatBytes, getLatestRelease, normalizeVersion } from "@/lib/releases";
 
 describe("releases service & manifest sync", () => {
   it("normalizes semver tags cleanly", () => {
     expect(normalizeVersion("v1.0.0")).toBe("1.0.0");
     expect(normalizeVersion("V2.3.4-beta.1")).toBe("2.3.4-beta.1");
     expect(normalizeVersion("IslamicLib v1.2.0")).toBe("1.2.0");
-    expect(normalizeVersion("")).toBe("1.0.0");
+    expect(normalizeVersion("")).toBe(FALLBACK_RELEASE_VERSION);
   });
 
   it("formats installer file sizes for display", () => {

@@ -1,0 +1,103 @@
+# Releasing IslamicLib
+
+Two ways to publish a release. Both end with the same state: one GitHub Release
+tagged `vX.Y.Z` carrying the Windows installers, the Android APK and
+`latest.json`, with **older releases stripped of their binaries**.
+
+You are right that the installers must be built before a release: GitHub does
+not build them for you unless you let the `native-apps` workflow do it.
+
+---
+
+## 1. Bump the version (this repo)
+
+Every place the version lives:
+
+| File | Field |
+| --- | --- |
+| `package.json` | `version` |
+| `apps/desktop/package.json` | `version` |
+| `apps/desktop/src-tauri/tauri.conf.json` | `version` |
+| `apps/desktop/src-tauri/Cargo.toml` | `version` |
+| `apps/desktop/src/lib/version.ts` | `APP_VERSION` |
+| `apps/mobile-rn/package.json` | `version` |
+| `apps/mobile-rn/app.json` | `expo.version` (and bump `android.versionCode`) |
+| `apps/mobile-rn/src/updater.ts` | `APP_VERSION` |
+| `lib/releases.ts` | `FALLBACK_RELEASE_VERSION` |
+| `public/releases/latest.json` | `version`, `tagName`, `name`, `notes` |
+
+Add `RELEASE_NOTES_v<version>.md` at the repo root — both release paths pick it
+up automatically.
+
+## 2. Build the installers
+
+**Windows (on a Windows machine, recommended):**
+
+```bat
+apps\desktop\build-windows.bat
+```
+
+Produces, in `apps/desktop/src-tauri/target/release/bundle/`:
+
+- `msi\IslamicLib_<version>_x64_en-US.msi` → stage as `IslamicLib-Windows.msi`
+- `nsis\IslamicLib_<version>_x64-setup.exe` → stage as `IslamicLib-Windows-Setup.exe`
+
+**Android (on a machine with the Android SDK):**
+
+```bat
+apps\mobile-rn\build-android-release.bat
+```
+
+Produces `app-release.apk` → stage as `IslamicLib-Android-latest.apk`.
+
+Copy all three (plus `latest.json`) into `dist-releases\` at the repo root.
+`publish-release.bat` reads exactly that folder.
+
+**Or let CI build them:** publishing the release triggers
+`.github/workflows/native-apps.yml`; its `check` job skips any platform whose
+installer is already attached, so attach them locally and CI stays idle.
+
+## 3. Publish
+
+**Locally, zero Actions minutes:**
+
+```bat
+publish-release.bat 1.1.0
+```
+
+It:
+
+1. reads the installers from `dist-releases\`;
+2. rewrites `public\releases\latest.json`;
+3. **deletes `.apk/.exe/.msi/latest.json` assets from every older release** so
+   only the newest release carries binaries;
+4. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
+   `RELEASE_NOTES_v<version>.md`.
+
+**Through CI:** create the release yourself (GitHub UI or `gh release create
+vX.Y.Z --notes-file RELEASE_NOTES_vX.Y.Z.md`) and the workflow attaches the
+installers it builds. Its final step runs the same stale-asset cleanup.
+
+## 4. Verify
+
+```bash
+gh release view v1.1.0 --json assets --jq '.assets[].name'
+# IslamicLib-Windows-Setup.exe, IslamicLib-Windows.msi,
+# IslamicLib-Android-latest.apk, latest.json
+
+gh release view v1.0.0 --json assets --jq '.assets[].name'
+# expected: (no installer assets)
+
+curl -s "https://islamiclib.vercel.app/api/releases/download/windows-msi?format=json"
+# {"ok":true,"url":"..."}  — or a 404/409/503 with a reason, never a dead link
+```
+
+The website `/app` page and both in-app update checkers read the newest release
+automatically; nothing else needs publishing.
+
+## 5. Notes on older releases
+
+Deleting a release's assets does **not** delete the tag or the release entry, so
+notes, source archives and links stay valid — only the (large) binaries move to
+the newest tag. If you ever must keep a historical build available, download it
+before publishing the next version.

@@ -11,7 +11,7 @@ echo ============================================================
 echo.
 
 set "VERSION=%~1"
-if "%VERSION%"=="" set "VERSION=1.0.0"
+if "%VERSION%"=="" set "VERSION=1.1.0"
 set "VERSION=%VERSION:v=%"
 set "TAG=v%VERSION%"
 
@@ -60,16 +60,31 @@ echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...
 gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
 
+set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
+if not exist "%NOTES_FILE%" (
+  echo   [INFO]  %NOTES_FILE% not found - GitHub will generate the notes.
+  set "NOTES_FILE=RELEASE_NOTES_v1.1.0.md"
+)
+
+echo Removing stale installers from older releases (only the newest release keeps binaries)...
+for /f "usebackq delims=" %%T in (`gh release list --limit 100 --json tagName --jq ".[] | select(.tagName != \"%TAG%\") | .tagName"`) do (
+  for /f "usebackq delims=" %%A in (`gh release view %%T --json assets --jq ".assets[] | select(.name | test(\"\\.(apk|exe|msi|json)$\")) | .name"`) do (
+    echo   Removing %%A from %%T
+    gh release delete-asset %%T %%A --yes >nul 2>nul
+  )
+)
+
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
-  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "RELEASE_NOTES_v1.0.0.md" --latest
+  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --latest
 ) else (
   if not "!FILES!"=="" (
     gh release upload "%TAG%" !FILES! "public\releases\latest.json" --clobber
   ) else (
     gh release upload "%TAG%" "public\releases\latest.json" --clobber
   )
+  if exist "!NOTES_FILE!" gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest >nul 2>nul
 )
 
 echo.

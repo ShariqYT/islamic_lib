@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
-  "tagName": "v1.0.0",
-  "name": "IslamicLib v1.0.0 — Official Production Release (Windows & Android)",
-  "publishedAt": "2026-12-07T19:39:10Z",
-  "notes": "• Production v1.0.1 release for Windows Desktop (.exe / .msi) and Android (.apk)\n• 5-band Equalizer (8 vocal presets) & 6-mode live Visualizer on both Desktop and Android\n• Natural pitch-corrected playback speeds (0.25× – 2.0×) and exact mini-player session persistence\n• Built-in update checker in Settings and live GitHub Releases sync\n• Built by Mohammad Shariq (https://shariqmohammad.vercel.app)",
+  "version": "1.1.0",
+  "tagName": "v1.1.0",
+  "name": "IslamicLib v1.1.0 — Desktop & Android parity, performance, security",
+  "publishedAt": "2026-12-08T00:00:00Z",
+  "notes": "• Android: 15-screen showcase redesign with Apple-style rounded corners, Splash → Onboarding → Guided Tour flow, draggable mini-player seek bar, wrapped Dhikr pills, bug report in Home/Settings/Command Palette\n• Performance: playback clock out of React state (Android), frame-budgeted visualizers, battery-saver drops blur, virtualized lists, smaller bundles (2.6 MB → 2.2 MB)\n• Security: CSRF origin check on every state-changing API route, CSP and cross-origin isolation headers, desktop bridge host/header/path allow-lists\n• Website: /app recommends the MSI, same-browser verified downloads, buttons disabled with a reason when a file is missing or the repo is private; Vercel Hobby caching and image-optimisation cost controls\n• Built by Mohammad Shariq (https://shariqmohammad.vercel.app)",
   "windowsExeName": "IslamicLib-Windows-Setup.exe",
   "windowsMsiName": "IslamicLib-Windows.msi",
   "androidApkName": "IslamicLib-Android-latest.apk"

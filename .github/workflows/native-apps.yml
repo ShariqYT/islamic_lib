@@ -13,11 +13,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 1.0.0)"
+        description: "Release version (e.g. 1.1.0)"
         required: false
-        default: "1.0.0"
+        default: "1.1.0"
   release:
     types: [published]
+
+# The release job uses the hand-written notes file for the version it builds
+# (RELEASE_NOTES_v<version>.md) and falls back to GitHub's generated notes.
 
 permissions:
   contents: write
@@ -256,8 +259,31 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           generate_release_notes: true
+          # The hand-written notes are used when the file exists, so every
+          # release explains what changed instead of relying on commit titles.
+          body_path: ${{ hashFiles(format('RELEASE_NOTES_v{0}.md', env.VERSION)) != '' && format('RELEASE_NOTES_v{0}.md', env.VERSION) || '' }}
           files: |
             dist/islamiclib-android-apk/*.apk
             dist/islamiclib-windows-installers/*.exe
             dist/islamiclib-windows-installers/*.msi
             dist/latest-release.json
+
+      # Only the newest release may carry installers: stale v1.0 binaries keep
+      # showing up in `releases/latest` fallbacks and in the checksum lists, and
+      # they confuse anyone downloading from an old tag. Older releases keep
+      # their notes and source, but lose the installers.
+      - name: Remove installer assets from older releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isLatest \
+            --jq '.[] | select(.tagName != "'"$KEEP_TAG"'") | .tagName' | while read -r tag; do
+              [ -z "$tag" ] && continue
+              assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+                --jq '.assets[] | select(.name | test("\\.(apk|exe|msi|json)$")) | .name' 2>/dev/null || true)
+              for asset in $assets; do
+                echo "Removing $asset from $tag"
+                gh release delete-asset "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
+              done
+            done
