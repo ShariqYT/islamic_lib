@@ -1,8 +1,8 @@
 {
   "version": "1.1.0",
   "tagName": "v1.1.0",
-  "name": "IslamicLib v1.1.0 — Desktop & Android parity, performance, security",
-  "publishedAt": "2026-12-08T00:00:00Z",
+  "name": "IslamicLib v1.1.0 — Official Production Release (Windows & Android)",
+  "publishedAt": "2026-12-08T15:48:29.206Z",
   "notes": "v1.1.0 includes Android location-based prayer times and Qibla, real-data and playback corrections, responsive UI and build fixes; desktop player improvements; web discoverability, security and performance updates. Native installers are not yet attached and Android hardware testing is pending. See the release notes for the complete change list.",
   "windowsExeName": "IslamicLib-Windows-Setup.exe",
   "windowsMsiName": "IslamicLib-Windows.msi",
