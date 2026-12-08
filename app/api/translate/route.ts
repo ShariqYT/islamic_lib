@@ -7,12 +7,15 @@ import { getPublishedTrackBySlug } from "@/lib/catalog/service";
 import { languageTag } from "@/lib/i18n/language";
 import { interfaceText, lyricsText, translationBatches, translationLanguage, type TranslationLanguage } from "@/lib/translation/shared";
 import { translateBatch, translationConfigured, TranslationError } from "@/lib/translation/provider";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 const schema = z.object({ scope: z.enum(["interface", "lyrics"]), target: z.string().refine((value) => Boolean(translationLanguage(value))), slug: z.string().max(250).optional(), batch: z.number().int().min(0).max(100), revision: z.string().length(64).optional() }).strict();
 const headers = { "Cache-Control": "private, no-store" };
 const configuredBatchLimit = Number(process.env.GOOGLE_TRANSLATE_BATCHES_PER_HOUR);
 const userBatchLimit = Number.isInteger(configuredBatchLimit) && configuredBatchLimit > 0 ? Math.min(configuredBatchLimit, 60) : 30;
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("account:manage-own", request);
     if (!translationConfigured()) throw new TranslationError(503, "Google Cloud Translation is not configured. Original lyrics and provided translations remain available.");
     // This endpoint accepts selectors only, never arbitrary prompts or page/user content.

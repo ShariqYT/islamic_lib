@@ -14,11 +14,16 @@ import {
   WifiOff,
 } from "lucide-react";
 import { InstallAppButton, InstallStatusNote } from "@/app/ui/install-app";
+import { DownloadButton } from "@/app/ui/download-button";
 import {
   formatBytes,
-  getLatestRelease,
+  getLatestReleaseCached,
   GITHUB_RELEASES_PAGE,
 } from "@/lib/releases";
+import {
+  RECOMMENDED_WINDOWS_FORMAT,
+  resolveDownload,
+} from "@/lib/releases/download-availability";
 
 export const metadata = {
   title: "Get the app — Windows Desktop & Android",
@@ -28,13 +33,51 @@ export const metadata = {
 };
 
 export default async function GetTheAppPage() {
-  const release = await getLatestRelease();
+  const release = await getLatestReleaseCached();
   const playStoreUrl = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
   const appStoreUrl = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
 
-  const windowsPrimaryUrl =
-    release.windowsExe?.url ?? release.windowsMsi?.url ?? release.htmlUrl;
-  const androidPrimaryUrl = release.androidApk?.url ?? release.htmlUrl;
+  // Windows recommends the MSI; the .exe is offered as the alternative.
+  const privateRepo = release.unavailable === "private-repo";
+  const windows = resolveDownload({
+    kind: "windows",
+    privateRepo,
+    assetPresent: Boolean(release.windowsMsi ?? release.windowsExe),
+    url:
+      RECOMMENDED_WINDOWS_FORMAT === "msi"
+        ? release.windowsMsi?.url ?? release.windowsExe?.url
+        : release.windowsExe?.url ?? release.windowsMsi?.url,
+  });
+  const windowsAlternative =
+    RECOMMENDED_WINDOWS_FORMAT === "msi"
+      ? resolveDownload({
+          kind: "windows",
+          privateRepo,
+          assetPresent: Boolean(release.windowsExe),
+          url: release.windowsExe?.url,
+        })
+      : resolveDownload({
+          kind: "windows",
+          privateRepo,
+          assetPresent: Boolean(release.windowsMsi),
+          url: release.windowsMsi?.url,
+        });
+  const android = resolveDownload({
+    kind: "android",
+    privateRepo,
+    assetPresent: Boolean(release.androidApk),
+    url: release.androidApk?.url,
+  });
+  const recommendedWindowsLabel =
+    RECOMMENDED_WINDOWS_FORMAT === "msi" ? "Download for Windows (.msi)" : "Download for Windows (.exe)";
+  const windowsFileName =
+    RECOMMENDED_WINDOWS_FORMAT === "msi"
+      ? release.windowsMsi?.name ?? release.windowsExe?.name
+      : release.windowsExe?.name ?? release.windowsMsi?.name;
+  const windowsSize =
+    RECOMMENDED_WINDOWS_FORMAT === "msi"
+      ? release.windowsMsi?.sizeBytes ?? release.windowsExe?.sizeBytes
+      : release.windowsExe?.sizeBytes ?? release.windowsMsi?.sizeBytes;
   const publishedDate = release.publishedAt
     ? new Date(release.publishedAt).toLocaleDateString("en-US", {
         year: "numeric",
@@ -62,22 +105,44 @@ export default async function GetTheAppPage() {
           Download the native Windows Desktop player or Android app — or install IslamicLib directly from your browser. Every new GitHub release automatically updates the installers below.
         </p>
         <div className="app-page-actions">
-          <a
-            className="ui-btn ui-btn-lg"
-            href={windowsPrimaryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MonitorDown size={16} aria-hidden="true" /> Download for Windows ({release.tagName})
-          </a>
-          <a
-            className="ui-btn ui-btn-lg ui-btn-secondary"
-            href={androidPrimaryUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Smartphone size={16} aria-hidden="true" /> Download Android APK ({release.tagName})
-          </a>
+          {windows.enabled ? (
+            // Same tab, verified first: the button checks that the asset really
+            // exists, then starts a normal browser download on our own origin.
+            <DownloadButton
+              className="ui-btn ui-btn-lg"
+              platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-msi" : "windows-exe"}
+              label={`${recommendedWindowsLabel} (${release.tagName})`}
+              fileName={windowsFileName}
+            />
+          ) : (
+            <button
+              type="button"
+              className="ui-btn ui-btn-lg"
+              disabled
+              aria-disabled="true"
+              title={windows.reason ?? "Download unavailable"}
+            >
+              <MonitorDown size={16} aria-hidden="true" /> Windows download unavailable
+            </button>
+          )}
+          {android.enabled ? (
+            <DownloadButton
+              className="ui-btn ui-btn-lg ui-btn-secondary"
+              platform="android-apk"
+              label={`Download Android APK (${release.tagName})`}
+              fileName={release.androidApk?.name}
+            />
+          ) : (
+            <button
+              type="button"
+              className="ui-btn ui-btn-lg ui-btn-secondary"
+              disabled
+              aria-disabled="true"
+              title={android.reason ?? "Download unavailable"}
+            >
+              <Smartphone size={16} aria-hidden="true" /> Android download unavailable
+            </button>
+          )}
           <InstallAppButton className="ui-btn ui-btn-lg ui-btn-secondary" label="Install Web App" />
           {playStoreUrl ? (
             <a
@@ -100,6 +165,20 @@ export default async function GetTheAppPage() {
             </a>
           ) : null}
         </div>
+        {(!windows.enabled || !android.enabled) && (
+          <div className="app-download-alerts" role="status" aria-live="polite">
+            {!windows.enabled && windows.reason ? (
+              <p className="app-download-alert">
+                <ExternalLink size={14} aria-hidden="true" /> {windows.reason}
+              </p>
+            ) : null}
+            {!android.enabled && android.reason ? (
+              <p className="app-download-alert">
+                <ExternalLink size={14} aria-hidden="true" /> {android.reason}
+              </p>
+            ) : null}
+          </div>
+        )}
         <InstallStatusNote />
       </div>
 
@@ -152,28 +231,42 @@ export default async function GetTheAppPage() {
               <li><CheckCircle2 size={14} aria-hidden="true" /> Built-in one-click update checker in Settings</li>
             </ul>
             <div className="app-release-card-actions">
-              <a
-                className="ui-btn"
-                href={windowsPrimaryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Download size={15} aria-hidden="true" />{" "}
-                {release.windowsExe ? "Download Installer (.exe)" : "Download Windows Build"}
-              </a>
-              {release.windowsMsi ? (
-                <a
+              {windows.enabled ? (
+                <DownloadButton
+                  platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-msi" : "windows-exe"}
+                  label={`${
+                    RECOMMENDED_WINDOWS_FORMAT === "msi"
+                      ? "Download MSI installer (recommended)"
+                      : "Download EXE installer (recommended)"
+                  }${windowsSize ? ` · ${formatBytes(windowsSize)}` : ""}`}
+                  fileName={windowsFileName}
+                />
+              ) : (
+                <button type="button" className="ui-btn" disabled aria-disabled="true" title={windows.reason ?? undefined}>
+                  <Download size={15} aria-hidden="true" /> Windows installer unavailable
+                </button>
+              )}
+              {windowsAlternative.enabled ? (
+                <DownloadButton
                   className="ui-btn ui-btn-secondary"
-                  href={release.windowsMsi.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  MSI Package (.msi
-                  {release.windowsMsi.sizeBytes
-                    ? ` · ${formatBytes(release.windowsMsi.sizeBytes)}`
-                    : ""}
-                  )
-                </a>
+                  platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-exe" : "windows-msi"}
+                  fileName={
+                    RECOMMENDED_WINDOWS_FORMAT === "msi" ? release.windowsExe?.name : release.windowsMsi?.name
+                  }
+                  label={`${
+                    RECOMMENDED_WINDOWS_FORMAT === "msi"
+                      ? "Also available: NSIS setup (.exe"
+                      : "Also available: MSI package (.msi"
+                  }${
+                    RECOMMENDED_WINDOWS_FORMAT === "msi"
+                      ? release.windowsExe?.sizeBytes
+                        ? ` · ${formatBytes(release.windowsExe.sizeBytes)}`
+                        : ""
+                      : release.windowsMsi?.sizeBytes
+                        ? ` · ${formatBytes(release.windowsMsi.sizeBytes)}`
+                        : ""
+                  })`}
+                />
               ) : null}
             </div>
           </article>
@@ -201,15 +294,19 @@ export default async function GetTheAppPage() {
               <li><CheckCircle2 size={14} aria-hidden="true" /> Built-in one-click update checker in Settings</li>
             </ul>
             <div className="app-release-card-actions">
-              <a
-                className="ui-btn"
-                href={androidPrimaryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Download size={15} aria-hidden="true" />{" "}
-                {release.androidApk ? "Download Android APK (.apk)" : "Download Android Build"}
-              </a>
+              {android.enabled ? (
+                <DownloadButton
+                  platform="android-apk"
+                  label={`Download Android APK (.apk${
+                    release.androidApk?.sizeBytes ? ` · ${formatBytes(release.androidApk.sizeBytes)}` : ""
+                  })`}
+                  fileName={release.androidApk?.name}
+                />
+              ) : (
+                <button type="button" className="ui-btn" disabled aria-disabled="true" title={android.reason ?? undefined}>
+                  <Download size={15} aria-hidden="true" /> Android APK unavailable
+                </button>
+              )}
             </div>
           </article>
         </div>

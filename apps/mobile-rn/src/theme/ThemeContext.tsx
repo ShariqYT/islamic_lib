@@ -34,22 +34,27 @@ import {
   type ThemeMode,
 } from './tokens';
 
-const STORAGE_KEY = 'il.appearance.v1';
+const STORAGE_KEY = 'il.appearance.v2';
+
+export type PowerMode = 'balanced' | 'power-saver';
 
 interface PersistedAppearance {
   themeId: ThemeId;
   accent: string;
   material: SurfaceMaterial;
   appearanceMode: AppearanceMode;
+  powerMode?: PowerMode;
 }
 
 interface ThemeContextValue {
   t: ResolvedTheme;
   ready: boolean;
+  powerMode: PowerMode;
   setTheme: (id: ThemeId) => void;
   setAccent: (accent: string) => void;
   setMaterial: (material: SurfaceMaterial) => void;
   setAppearanceMode: (mode: AppearanceMode) => void;
+  setPowerMode: (mode: PowerMode) => void;
   /** Dark/light pin: jump to the default atmosphere for that mode (desktop behaviour). */
   resetAppearance: () => void;
 }
@@ -58,10 +63,11 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [themeId, setThemeId] = useState<ThemeId>('watermelon');
+  const [themeId, setThemeId] = useState<ThemeId>(DEFAULT_DARK_THEME);
   const [accent, setAccentState] = useState(DEFAULT_ACCENT);
   const [material, setMaterialState] = useState<SurfaceMaterial>(DEFAULT_MATERIAL);
   const [appearanceMode, setAppearanceModeState] = useState<AppearanceMode>(DEFAULT_APPEARANCE_MODE);
+  const [powerMode, setPowerModeState] = useState<PowerMode>('balanced');
   const [ready, setReady] = useState(false);
 
   // Hydrate once.
@@ -88,6 +94,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         if (parsed.appearanceMode === 'system' || parsed.appearanceMode === 'light' || parsed.appearanceMode === 'dark') {
           setAppearanceModeState(parsed.appearanceMode);
         }
+        if (parsed.powerMode === 'balanced' || parsed.powerMode === 'power-saver') {
+          setPowerModeState(parsed.powerMode);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -102,13 +111,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (next: Partial<PersistedAppearance>) => {
       AsyncStorage.getItem(STORAGE_KEY)
         .then((raw) => {
-          const current = raw ? (JSON.parse(raw) as PersistedAppearance) : { themeId, accent, material, appearanceMode };
+          const current = raw ? (JSON.parse(raw) as PersistedAppearance) : { themeId, accent, material, appearanceMode, powerMode };
           const merged = { ...current, ...next };
           return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
         })
         .catch(() => {});
     },
-    [themeId, accent, material, appearanceMode],
+    [themeId, accent, material, appearanceMode, powerMode],
   );
 
   // System mode forces the family default atmosphere, like desktop.
@@ -160,16 +169,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [persist, systemScheme, themeId],
   );
 
+  const setPowerMode = useCallback(
+    (mode: PowerMode) => {
+      setPowerModeState(mode);
+      persist({ powerMode: mode });
+    },
+    [persist],
+  );
+
   const resetAppearance = useCallback(() => {
     setThemeId(DEFAULT_DARK_THEME);
     setAccentState(DEFAULT_ACCENT);
     setMaterialState(DEFAULT_MATERIAL);
     setAppearanceModeState(DEFAULT_APPEARANCE_MODE);
+    setPowerModeState('balanced');
     persist({
       themeId: DEFAULT_DARK_THEME,
       accent: DEFAULT_ACCENT,
       material: DEFAULT_MATERIAL,
       appearanceMode: DEFAULT_APPEARANCE_MODE,
+      powerMode: 'balanced',
     });
   }, [persist]);
 
@@ -184,7 +203,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       mode: atmosphere.mode,
       appearanceMode,
       accent,
-      onAccent: '#0e0e11',
+      onAccent: '#ffffff',
       material,
       surface: surfaces.surface,
       surface2: surfaces.surface2,
@@ -201,13 +220,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       accentGlow: `rgba(${hexA(accent)}, 0.42)`,
       danger: isDark ? '#e5a0a0' : '#b34747',
       fonts: FONTS,
-      ambient: surfaces.ambient,
+      ambient: powerMode === 'power-saver' ? null : surfaces.ambient,
     };
-  }, [themeId, accent, material, appearanceMode]);
+  }, [themeId, accent, material, appearanceMode, powerMode]);
 
   const value = useMemo(
-    () => ({ t, ready, setTheme, setAccent, setMaterial, setAppearanceMode, resetAppearance }),
-    [t, ready, setTheme, setAccent, setMaterial, setAppearanceMode, resetAppearance],
+    () => ({ t, ready, powerMode, setTheme, setAccent, setMaterial, setAppearanceMode, setPowerMode, resetAppearance }),
+    [t, ready, powerMode, setTheme, setAccent, setMaterial, setAppearanceMode, setPowerMode, resetAppearance],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

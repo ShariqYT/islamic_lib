@@ -2,6 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { applyAdminMediaUpload, createAdminMediaUpload, removeAdminArtwork } from "@/lib/admin/media";
 import { adminMediaRequestSchema } from "@/lib/validation/admin-media";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 const noStore = { "Cache-Control": "private, no-store" };
 
@@ -11,6 +12,8 @@ const noStore = { "Cache-Control": "private, no-store" };
  */
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const body = adminMediaRequestSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "Check the file details and try again.", fields: body.error.flatten().fieldErrors }, { status: 400, headers: noStore });
     const actor = await requirePermission(body.data.subject === "tracks" ? "catalog:manage" : "submission:review", request);

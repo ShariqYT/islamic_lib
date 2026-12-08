@@ -7,6 +7,29 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const BASE = 'https://islamiclib.vercel.app';
+
+/**
+ * The client only ever talks to the IslamicLib backend. Absolute URLs are
+ * accepted from an allow-list so a tampered catalog payload can never point
+ * playback at an arbitrary host (SSRF/injection guard).
+ */
+const TRUSTED_HOSTS = ['islamiclib.vercel.app', 'www.islamiclib.vercel.app'];
+
+export function isTrustedUrl(value: string): boolean {
+  try {
+    const url = new URL(value, BASE);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && TRUSTED_HOSTS.includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function resolveApiPath(path: string): string {
+  if (!path.startsWith('http')) return BASE + path;
+  // Absolute paths are allowed only on the catalog origin (signed media links).
+  if (!isTrustedUrl(path)) throw new ApiException(400, 'Blocked a request to an untrusted host.');
+  return path;
+}
 const USER_AGENT = 'IslamicLibRN/1.0 (React Native; IslamicLib Player)';
 const COOKIE_KEY = 'fl.cookies';
 
@@ -23,14 +46,15 @@ export interface OnlineTrack {
   slug: string;
   title: string;
   artist: string;
-  artistSlug: string;
+  artistSlug?: string;
   durationSeconds: number;
   artworkUrl: string | null;
-  offlineAllowed: boolean;
+  offlineAllowed?: boolean;
   downloadAllowed: boolean;
-  recordingType: string;
-  language: string;
-  albumTitle: string | null;
+  recordingType?: string;
+  language?: string;
+  albumTitle?: string | null;
+  album?: string | null;
 }
 export interface OnlinePage {
   items: OnlineTrack[];
@@ -103,7 +127,7 @@ export async function rawRequest(
   path: string,
   opts: { body?: string; contentType?: string; headers?: Record<string, string> } = {},
 ): Promise<RawResponse> {
-  const url = path.startsWith('http') ? path : BASE + path;
+  const url = resolveApiPath(path);
   const headers: Record<string, string> = {
     'User-Agent': USER_AGENT,
     Origin: BASE,
@@ -489,7 +513,8 @@ export async function getDownloadInfo(slug: string): Promise<{ url: string; file
 
 export function artworkUrl(track: OnlineTrack): string | null {
   if (!track.artworkUrl) return null;
-  return track.artworkUrl.startsWith('http') ? track.artworkUrl : BASE + track.artworkUrl;
+  if (!track.artworkUrl.startsWith('http')) return BASE + track.artworkUrl;
+  return isTrustedUrl(track.artworkUrl) ? track.artworkUrl : null;
 }
 
 // ------------------------------------------------------------- favorites

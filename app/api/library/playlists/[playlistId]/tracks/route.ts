@@ -5,6 +5,7 @@ import {
   removePlaylistTrack,
   reorderPlaylistTracks,
 } from "@/lib/library/service";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 import {
   playlistIdSchema,
   playlistTrackOrderSchema,
@@ -19,6 +20,8 @@ async function validPlaylistId(context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const playlistId = await validPlaylistId(context);
     if (!playlistId.success) return Response.json({ error: "Invalid playlist identifier." }, { status: 400 });
@@ -33,6 +36,8 @@ export async function POST(request: Request, context: RouteContext) {
 
 export async function DELETE(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const playlistId = await validPlaylistId(context);
     if (!playlistId.success) return Response.json({ error: "Invalid playlist identifier." }, { status: 400 });
@@ -47,6 +52,8 @@ export async function DELETE(request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const playlistId = await validPlaylistId(context);
     if (!playlistId.success) return Response.json({ error: "Invalid playlist identifier." }, { status: 400 });

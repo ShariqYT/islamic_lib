@@ -140,9 +140,15 @@ export function liveProgressPercent(duration: number): number {
   return Math.min(100, (liveSeconds(duration) / duration) * 100);
 }
 
+/** 30 Hz is visually smooth for a gliding playhead and halves the paint work
+ *  of a 60/120 Hz loop that mostly reproduces the same sub-pixel positions. */
+const PLAYHEAD_FRAME_MS = 1000 / 30;
+
 /**
- * Attach a rAF loop that invokes `apply(seconds, pct)` every frame for the
- * lifetime of the component. `apply` should mutate DOM styles directly.
+ * Attach a rAF loop that invokes `apply(seconds, pct)` while the player is
+ * running. `apply` should mutate DOM styles directly. The loop parks itself
+ * whenever playback is paused (nothing moves, so nothing needs painting),
+ * when the window is hidden, and under `prefers-reduced-motion`.
  * Also returns `scrubTo` for immediate visual feedback during drags.
  */
 export function useLiveProgress(duration: number, apply: (seconds: number, pct: number) => void) {
@@ -153,15 +159,66 @@ export function useLiveProgress(duration: number, apply: (seconds: number, pct: 
 
   useEffect(() => {
     let raf = 0;
-    const loop = () => {
-      raf = requestAnimationFrame(loop);
+    let lastPaint = 0;
+
+    const paint = () => {
       const d = durationRef.current;
       if (d <= 0) return;
       const seconds = liveSeconds(d);
       applyRef.current(seconds, Math.min(100, (seconds / d) * 100));
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+
+    const loop = (timestamp: number) => {
+      if (!usePlayer.getState().playing) {
+        raf = 0; // park: nothing is moving, so nothing needs painting
+        return;
+      }
+      if (timestamp - lastPaint >= PLAYHEAD_FRAME_MS) {
+        lastPaint = timestamp;
+        paint();
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    const wake = () => {
+      if (raf || document.hidden) return;
+      if (!usePlayer.getState().playing) return;
+      lastPaint = 0;
+      raf = requestAnimationFrame(loop);
+    };
+
+    // Repaint on pause/seek/track change even while the loop is parked, so the
+    // bar never freezes mid-track.
+    const unsub = usePlayer.subscribe((state, prev) => {
+      if (
+        state.playing === prev.playing &&
+        state.currentId === prev.currentId &&
+        state.elapsedFloat === prev.elapsedFloat
+      ) {
+        return;
+      }
+      paint();
+      if (state.playing) wake();
+    });
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+      } else {
+        paint();
+        wake();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    paint();
+    wake();
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      unsub();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   return {

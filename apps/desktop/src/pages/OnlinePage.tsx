@@ -119,6 +119,29 @@ export function OnlinePage() {
     return () => window.removeEventListener("nl-catalog-search", catalogSearch);
   }, []);
 
+  // Instant search as you type: debounce server query while client-side filter
+  // refines visible cards on every keystroke without requiring Enter/Search.
+  useEffect(() => {
+    const next = query.trim();
+    if (next === submittedQuery) return;
+    const timer = window.setTimeout(() => {
+      setSubmittedQuery(next);
+      setPage(1);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [query, submittedQuery]);
+
+  const visibleItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || q === submittedQuery.toLowerCase()) return items;
+    const terms = q.split(/\s+/).filter(Boolean);
+    const filtered = items.filter((t) => {
+      const hay = `${t.title} ${t.reciter} ${t.album} ${t.genre} ${t.mood}`.toLowerCase();
+      return terms.every((term) => hay.includes(term));
+    });
+    return filtered.length > 0 ? filtered : items;
+  }, [items, query, submittedQuery]);
+
   useEffect(() => {
     const open = (event: Event) => {
       const slug = (event as CustomEvent<string>).detail;
@@ -237,15 +260,28 @@ export function OnlinePage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title, artist, album…"
+              placeholder="Search title, artist, album… (filters as you type)"
               aria-label="Search the online catalog"
               className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             />
+            {query && (
+              <button
+                type="button"
+                className="instant-search-clear"
+                onClick={() => {
+                  setQuery("");
+                  setSubmittedQuery("");
+                  setPage(1);
+                }}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
             <span className="online-lyrics-toggle">
               <Switch checked={lyricsSearch} onCheckedChange={(v) => resetPage(() => setLyricsSearch(v))} aria-label="Search inside lyrics" />
               in lyrics
             </span>
-            <Button type="submit" size="sm">Search</Button>
           </form>
 
           <div className="filter-row">
@@ -300,11 +336,17 @@ export function OnlinePage() {
             </div>
           ) : (
             <>
-              <p className="online-count">{total} recording{total === 1 ? "" : "s"}{mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} station` : ""}</p>
+              <p className="online-count">
+                {visibleItems.length !== items.length
+                  ? `${visibleItems.length} of ${total}`
+                  : total}{" "}
+                recording{total === 1 ? "" : "s"}
+                {mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} station` : ""}
+              </p>
               <div className="card-grid">
-                {items.map((track) => (
+                {visibleItems.map((track) => (
                   <button key={track.id} className="card-open" onClick={() => setDetailSlug(track.slug!)} title={`Open ${track.title}`}>
-                    <TrackCard track={track} order={items.map((x) => x.id)} />
+                    <TrackCard track={track} order={visibleItems.map((x) => x.id)} />
                   </button>
                 ))}
               </div>
@@ -436,6 +478,31 @@ function PublicPlaylistsSection({ onOpenTrack }: { onOpenTrack: (slug: string) =
   const [openId, setOpenId] = useState<string | null>(null);
   const [openTracks, setOpenTracks] = useState<Track[]>([]);
   const [openTitle, setOpenTitle] = useState("");
+  const [openFilter, setOpenFilter] = useState("");
+
+  useEffect(() => {
+    const next = query.trim();
+    if (next === submitted) return;
+    const timer = window.setTimeout(() => setSubmitted(next), 180);
+    return () => window.clearTimeout(timer);
+  }, [query, submitted]);
+
+  const visiblePlaylists = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    const filtered = items.filter((p) =>
+      `${p.title} ${p.description ?? ""}`.toLowerCase().includes(q),
+    );
+    return filtered.length > 0 ? filtered : items;
+  }, [items, query]);
+
+  const visibleOpenTracks = useMemo(() => {
+    const q = openFilter.trim().toLowerCase();
+    if (!q) return openTracks;
+    return openTracks.filter((t) =>
+      `${t.title} ${t.reciter} ${t.album}`.toLowerCase().includes(q),
+    );
+  }, [openTracks, openFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -469,7 +536,7 @@ function PublicPlaylistsSection({ onOpenTrack }: { onOpenTrack: (slug: string) =
   if (openId) {
     return (
       <>
-        <Button variant="ghost" size="sm" onClick={() => setOpenId(null)}><ArrowLeft size={15} /> All public playlists</Button>
+        <Button variant="ghost" size="sm" onClick={() => { setOpenId(null); setOpenFilter(""); }}><ArrowLeft size={15} /> All public playlists</Button>
         <div className="page-head" style={{ marginTop: 12 }}>
           <div>
             <span className="eyebrow">PUBLIC PLAYLIST</span>
@@ -480,8 +547,25 @@ function PublicPlaylistsSection({ onOpenTrack }: { onOpenTrack: (slug: string) =
             <Button onClick={() => playTracks(openTracks)}><Play size={15} fill="currentColor" /> Play all</Button>
           </div>
         </div>
+        {openTracks.length > 0 && (
+          <form className="online-search" onSubmit={(e) => e.preventDefault()} style={{ marginBottom: 14 }}>
+            <Search size={16} />
+            <Input
+              value={openFilter}
+              onChange={(e) => setOpenFilter(e.target.value)}
+              placeholder={`Search recordings inside “${openTitle}”…`}
+              aria-label="Filter playlist recordings"
+              className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+            />
+            {openFilter && (
+              <button type="button" className="instant-search-clear" onClick={() => setOpenFilter("")} aria-label="Clear filter">
+                <X size={14} />
+              </button>
+            )}
+          </form>
+        )}
         <div className="online-track-list">
-          {openTracks.map((track) => (
+          {visibleOpenTracks.map((track) => (
             <div key={track.id} className="online-track-row">
               <button className="online-track-main" onClick={() => onOpenTrack(track.slug!)} title={`Open ${track.title}`}>
                 <Artwork track={track} size="small" />
@@ -499,18 +583,22 @@ function PublicPlaylistsSection({ onOpenTrack }: { onOpenTrack: (slug: string) =
     <>
       <form className="online-search" onSubmit={(e) => { e.preventDefault(); setSubmitted(query.trim()); }}>
         <Search size={16} />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search public playlists…" aria-label="Search public playlists" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
-        <Button type="submit" size="sm">Search</Button>
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search public playlists… (filters as you type)" aria-label="Search public playlists" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+        {query && (
+          <button type="button" className="instant-search-clear" onClick={() => { setQuery(""); setSubmitted(""); }} aria-label="Clear search">
+            <X size={14} />
+          </button>
+        )}
       </form>
       {loading ? (
         <div className="loading-grid" aria-busy="true">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
       ) : error ? (
         <div className="empty-state"><h2>Playlists unavailable</h2><p>{error}</p></div>
-      ) : items.length === 0 ? (
+      ) : visiblePlaylists.length === 0 ? (
         <div className="empty-state"><ListMusic size={26} /><h2>No public playlists</h2><p>Public playlists shared by listeners will appear here.</p></div>
       ) : (
         <div className="card-grid">
-          {items.map((playlist) => (
+          {visiblePlaylists.map((playlist) => (
             <button key={playlist.id} className="card-tile album-tile" onClick={() => void open(playlist.id)}>
               <div className="card-body">
                 <div className="card-title"><ListMusic size={16} /> {playlist.title}</div>

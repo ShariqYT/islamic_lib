@@ -6,11 +6,14 @@ import { processNotificationEmailOutbox } from "@/lib/email/outbox";
 import { completeSubmissionUpload } from "@/lib/submissions/service";
 import { autoGenerateSubmissionLyrics } from "@/lib/lyrics/transcription";
 import { objectIdSchema } from "@/lib/validation/library";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 type RouteContext = { params: Promise<{ submissionId: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("submission:create", request);
     const { submissionId: rawId } = await context.params;
     const id = objectIdSchema.safeParse(rawId);

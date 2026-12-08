@@ -14,16 +14,17 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QueueList, type QueueRowRenderParams } from './QueueList';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
+import { usePlaybackSeconds } from '../player/playbackClock';
 import { EqPanel } from './EqPanel';
 import { EcosystemPanel, CarModeModal } from './EcosystemPanel';
 import { RadialGlow } from './ui';
@@ -49,7 +50,7 @@ export function NowPlayingModal() {
   const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
 
   const renderQueueRow = useCallback(
-    ({ item, drag, isActive, getIndex }: RenderItemParams<PlayerTrack>) => {
+    ({ item, drag, isActive, getIndex }: QueueRowRenderParams) => {
       const index = getIndex() ?? 0;
       const current = index === player.currentIndex;
       return (
@@ -178,7 +179,8 @@ export function NowPlayingModal() {
   if (!player.expanded || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
-  const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
+  const positionSec = usePlaybackSeconds();
+  const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   // Now Playing is intentionally not swipeable — buttons/back key only.
   return (
@@ -191,7 +193,7 @@ export function NowPlayingModal() {
       />
       <RadialGlow color={t.accentSoft12} size={440} style={styles.glowTop} />
 
-      {/* top row */}
+      {/* top row (Screen 5) */}
       <View style={styles.topRow}>
         <Pressable
           onPress={() => player.setExpanded(false)}
@@ -204,54 +206,88 @@ export function NowPlayingModal() {
         <Text style={styles.overline}>NOW PLAYING</Text>
         <View style={styles.topRowRight}>
           <Pressable
-            onPress={() => { setConnectOpen((v) => !v); setEqOpen(false); setQueueOpen(false); setLyricsOpen(false); }}
+            onPress={() => track && toggleFavorite(track.id)}
             hitSlop={12}
             style={styles.ghostButton}
-            accessibilityLabel="Connect, Cast, Car Mode & Watch"
-            accessibilityRole="button"
+            accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
           >
-            <Ionicons name="tv-outline" size={20} color={connectOpen ? t.accent : t.text2} />
-          </Pressable>
-          <Pressable
-            onPress={() => setCarModeOpen(true)}
-            hitSlop={12}
-            style={styles.ghostButton}
-            accessibilityLabel="Open Car Mode driving view"
-            accessibilityRole="button"
-          >
-            <Ionicons name="car-sport-outline" size={21} color={carModeOpen ? t.accent : t.text2} />
-          </Pressable>
-          <Pressable
-            onPress={() => { setLyricsOpen((v) => !v); setConnectOpen(false); setEqOpen(false); setQueueOpen(false); }}
-            hitSlop={12}
-            style={styles.ghostButton}
-            accessibilityLabel={lyricsOpen ? 'Hide lyrics' : 'Show lyrics'}
-            accessibilityRole="button"
-          >
-            <Ionicons name="mic-outline" size={21} color={lyricsOpen ? t.accent : t.text2} />
+            <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={21} color={favorite ? t.accent : t.text2} />
           </Pressable>
           <Pressable
             onPress={() => { setQueueOpen((v) => !v); setConnectOpen(false); setEqOpen(false); setLyricsOpen(false); }}
             hitSlop={12}
             style={styles.ghostButton}
-            accessibilityLabel={queueOpen ? 'Hide queue' : 'Show queue'}
-            accessibilityRole="button"
+            accessibilityLabel={queueOpen ? 'Hide queue' : 'Show queue & lyrics'}
           >
-            <Ionicons name="list" size={22} color={queueOpen ? t.accent : t.text2} />
+            <Ionicons name="ellipsis-horizontal" size={21} color={queueOpen ? t.accent : t.text2} />
           </Pressable>
         </View>
       </View>
 
+      {/* Hearing Protection Warning Card (only when volume raised > 50%) */}
+      {player.earWarningVisible && (
+        <View
+          style={{
+            marginBottom: 10,
+            padding: 12,
+            borderRadius: 14,
+            backgroundColor: t.surface2,
+            borderWidth: 1,
+            borderColor: 'rgba(245, 158, 11, 0.55)',
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+            <Ionicons name="warning" size={16} color="#f59e0b" />
+            <Text style={{ color: '#f59e0b', fontSize: 12, fontFamily: t.fonts.uiBold }}>
+              High Volume · Hearing Protection
+            </Text>
+          </View>
+          <Text style={{ color: t.text2, fontSize: 11.5, lineHeight: 16 }}>
+            Listening above 50% volume for extended periods can cause ear fatigue.
+          </Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+            <Pressable
+              onPress={player.lowerToSafeVolume}
+              style={{
+                paddingHorizontal: 11,
+                paddingVertical: 5,
+                borderRadius: 8,
+                backgroundColor: t.accent,
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }}>
+                Lower to 45%
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={player.dismissEarWarning}
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: t.lineStrong,
+              }}
+            >
+              <Text style={{ color: t.text2, fontSize: 11, fontFamily: t.fonts.uiMedium }}>
+                Dismiss
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       {/* artwork with accent halo */}
       <View style={styles.artWrap}>
-        <RadialGlow color={t.accentGlow} size={300} style={styles.artGlow} />
+        <RadialGlow color={t.accentGlow} size={280} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} size={184} radius={22} />
+          <Artwork seed={track.seed} label={track.title} size={204} radius={24} />
         </View>
       </View>
 
-      {/* meta */}
-      <Text style={styles.eyebrow}>NASHEED</Text>
+      {/* meta (Screen 5) */}
+      <Text style={[styles.eyebrow, { color: t.accent }]}>{track.artist.toUpperCase()}</Text>
       <Text style={styles.title} numberOfLines={2}>
         {track.title}
       </Text>
@@ -260,7 +296,7 @@ export function NowPlayingModal() {
       </Text>
 
       {/* desktop-parity live visualizer */}
-      <View style={{ marginBottom: 8 }}>
+      <View style={{ marginBottom: 6 }}>
         <AudioVisualizer
           playing={player.isPlaying}
           mode={player.vizMode}
@@ -268,17 +304,22 @@ export function NowPlayingModal() {
           speed={player.speed}
           eqBands={player.eq.bands}
           eqEnabled={player.eq.enabled}
-          height={60}
+          height={52}
           onPressMode={player.cycleVizMode}
         />
       </View>
 
       {/* seek bar */}
-      <Pressable
+      <View
         onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-        onPress={(e) => {
-          const x = e.nativeEvent.locationX;
-          if (duration > 0) player.seekTo((x / trackWidth) * duration);
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => {
+          if (duration > 0) player.seekTo((e.nativeEvent.locationX / trackWidth) * duration);
+        }}
+        onResponderMove={(e) => {
+          if (duration > 0) player.seekTo((e.nativeEvent.locationX / trackWidth) * duration);
         }}
         style={styles.seekTouch}
         accessibilityLabel="Seek"
@@ -286,25 +327,26 @@ export function NowPlayingModal() {
       >
         <View style={styles.seekTrack}>
           <LinearGradient
-            colors={[t.accent, mix(t.accent, '#000000', 0.25)]}
+            colors={[t.accent, mix(t.accent, '#4f46e5', 0.3)]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={[styles.seekFill, { width: `${fraction * 100}%` }]}
           />
         </View>
         <View
+          pointerEvents="none"
           style={[
             styles.thumb,
             { left: `${fraction * 100}%`, shadowColor: t.accent },
           ]}
         />
-      </Pressable>
+      </View>
       <View style={styles.times}>
-        <Text style={styles.timeText}>{formatTime(player.positionSec)}</Text>
+        <Text style={styles.timeText}>{formatTime(positionSec)}</Text>
         <Text style={styles.timeText}>{formatTime(duration)}</Text>
       </View>
 
-      {/* transport */}
+      {/* transport (Screen 5) */}
       <View style={styles.transport}>
         <Pressable
           onPress={player.toggleShuffle}
@@ -315,11 +357,11 @@ export function NowPlayingModal() {
           <Ionicons name="shuffle" size={20} color={player.shuffle ? t.accent : t.text2} />
         </Pressable>
         <Pressable onPress={player.previous} hitSlop={12} style={styles.skipButton} accessibilityLabel="Previous">
-          <Ionicons name="play-skip-back" size={28} color={t.text} />
+          <Ionicons name="play-skip-back" size={26} color={t.text} />
         </Pressable>
         <Pressable onPress={player.toggle} style={styles.bigPlayWrap} accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}>
           <LinearGradient
-            colors={[mix(t.accent, '#ffffff', 0.14), mix(t.accent, '#000000', 0.34)]}
+            colors={[t.accent, mix(t.accent, '#4f46e5', 0.38)]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.bigPlay}
@@ -328,13 +370,13 @@ export function NowPlayingModal() {
             <Ionicons
               name={player.isPlaying ? 'pause' : 'play'}
               size={27}
-              color="#101014"
+              color="#ffffff"
               style={{ marginLeft: player.isPlaying ? 0 : 3 }}
             />
           </LinearGradient>
         </Pressable>
         <Pressable onPress={player.next} hitSlop={12} style={styles.skipButton} accessibilityLabel="Next">
-          <Ionicons name="play-skip-forward" size={28} color={t.text} />
+          <Ionicons name="play-skip-forward" size={26} color={t.text} />
         </Pressable>
         <Pressable
           onPress={player.cycleRepeat}
@@ -343,7 +385,7 @@ export function NowPlayingModal() {
           accessibilityLabel="Repeat mode"
         >
           <Ionicons
-            name={player.repeatMode === 'one' ? 'repeat' : 'repeat'}
+            name="repeat"
             size={20}
             color={player.repeatMode === 'off' ? t.text2 : t.accent}
           />
@@ -351,79 +393,113 @@ export function NowPlayingModal() {
         </Pressable>
       </View>
 
-      {/* subactions — desktop parity: favorite, EQ, visualizer, speed, sleep, share */}
-      <View style={styles.subActions}>
+      {/* Screen 5 Primary 3-Pill Bar: [ Lyrics ]  [ Spectrum ]  [ Timer ] */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 10 }}>
         <Pressable
-          onPress={() => track && toggleFavorite(track.id)}
-          hitSlop={10}
-          style={[styles.toolButton, favorite && styles.toolButtonActive]}
-          accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
-          accessibilityRole="button"
-          accessibilityState={{ selected: favorite }}
+          onPress={() => { setLyricsOpen(true); setQueueOpen(false); setEqOpen(false); setConnectOpen(false); }}
+          style={[
+            styles.speedPill,
+            { paddingHorizontal: 14, height: 34, borderRadius: 999 },
+            lyricsOpen && styles.toolButtonActive,
+          ]}
         >
-          <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={18} color={favorite ? t.accent : t.text2} />
+          <Ionicons name="chatbox-ellipses-outline" size={14} color={lyricsOpen ? t.accent : t.text2} />
+          <Text style={[styles.speedText, lyricsOpen && { color: t.accent }]}>Lyrics</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={player.cycleVizMode}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 16,
+            height: 34,
+            borderRadius: 999,
+            backgroundColor: t.accent,
+          }}
+        >
+          <Ionicons name="pulse" size={15} color="#ffffff" />
+          <Text style={{ color: '#ffffff', fontSize: 12, fontFamily: t.fonts.uiBold }}>
+            {player.vizMode}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          onPress={player.cycleSleepTimer}
+          style={[
+            styles.speedPill,
+            { paddingHorizontal: 14, height: 34, borderRadius: 999 },
+            player.sleepTimerSec != null && styles.toolButtonActive,
+          ]}
+        >
+          <Ionicons
+            name={player.sleepTimerSec != null ? 'timer' : 'timer-outline'}
+            size={14}
+            color={player.sleepTimerSec != null ? t.accent : t.text2}
+          />
+          <Text style={[styles.speedText, player.sleepTimerSec != null && { color: t.accent }]}>
+            {player.sleepTimerSec != null ? `${Math.ceil(player.sleepTimerSec / 60)}m` : 'Timer'}
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Secondary Studio Tools: Queue & Snapshots | EQ & Sound Modes | Speed | Connect | Car */}
+      <View style={[styles.subActions, { marginTop: 8 }]}>
+        <Pressable
+          onPress={() => { setQueueOpen((v) => !v); setConnectOpen(false); setEqOpen(false); setLyricsOpen(false); }}
+          hitSlop={8}
+          style={[styles.speedPill, queueOpen && styles.toolButtonActive]}
+        >
+          <Ionicons name="list" size={14} color={queueOpen ? t.accent : t.text2} />
+          <Text style={[styles.speedText, queueOpen && { color: t.accent }]}>
+            Queue ({player.queue.length})
+          </Text>
         </Pressable>
 
         <Pressable
           onPress={() => { setEqOpen((v) => !v); setConnectOpen(false); setQueueOpen(false); setLyricsOpen(false); }}
           hitSlop={8}
           style={[styles.speedPill, (player.eq.enabled || eqOpen) && styles.toolButtonActive]}
-          accessibilityLabel="Open five-band equalizer"
-          accessibilityRole="button"
         >
-          <Ionicons name="options-outline" size={15} color={player.eq.enabled || eqOpen ? t.accent : t.text2} />
+          <Ionicons name="options-outline" size={14} color={player.eq.enabled || eqOpen ? t.accent : t.text2} />
           <Text style={[styles.speedText, (player.eq.enabled || eqOpen) && { color: t.accent }]}>EQ</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={player.cycleVizMode}
-          hitSlop={8}
-          style={styles.speedPill}
-          accessibilityLabel={`Visualizer style ${player.vizMode}`}
-          accessibilityRole="button"
-        >
-          <Ionicons name="pulse-outline" size={15} color={t.accent} />
-          <Text style={styles.speedText}>{player.vizMode}</Text>
         </Pressable>
 
         <Pressable
           onPress={player.cycleSpeed}
           hitSlop={8}
           style={[styles.speedPill, player.speed !== 1 && styles.toolButtonActive]}
-          accessibilityLabel={`Playback speed ${player.speed}x`}
-          accessibilityRole="button"
         >
-          <Ionicons name="speedometer-outline" size={15} color={player.speed !== 1 ? t.accent : t.text2} />
           <Text style={[styles.speedText, player.speed !== 1 && { color: t.accent }]}>{player.speed}×</Text>
         </Pressable>
 
         <Pressable
-          onPress={player.cycleSleepTimer}
+          onPress={() => setCarModeOpen(true)}
           hitSlop={8}
-          style={[styles.speedPill, player.sleepTimerSec != null && styles.toolButtonActive]}
-          accessibilityLabel={player.sleepTimerSec != null ? `Sleep timer ${Math.ceil(player.sleepTimerSec / 60)} minutes` : 'Sleep timer off'}
-          accessibilityRole="button"
+          style={styles.toolButton}
         >
-          <Ionicons name={player.sleepTimerSec != null ? 'moon' : 'moon-outline'} size={15} color={player.sleepTimerSec != null ? t.accent : t.text2} />
-          <Text style={[styles.speedText, player.sleepTimerSec != null && { color: t.accent }]}>
-            {player.sleepTimerSec != null ? `${Math.ceil(player.sleepTimerSec / 60)}m` : 'Sleep'}
-          </Text>
+          <Ionicons name="car-sport-outline" size={17} color={t.text2} />
         </Pressable>
 
         <Pressable
           onPress={shareTrack}
-          hitSlop={10}
+          hitSlop={8}
           style={styles.toolButton}
-          accessibilityLabel="Share this recording"
-          accessibilityRole="button"
         >
-          <Ionicons name="share-outline" size={18} color={t.text2} />
+          <Ionicons name="share-social-outline" size={17} color={t.text2} />
         </Pressable>
       </View>
 
-      {/* volume — desktop range slider idiom */}
+      {/* Volume Row with 1% step buttons */}
       <View style={styles.volumeRow}>
-        <Ionicons name={player.volume === 0 ? 'volume-mute' : 'volume-medium'} size={17} color={t.text3} />
+        <Pressable
+          onPress={() => player.setVolume(player.volume - 0.01)}
+          hitSlop={8}
+          accessibilityLabel="Decrease volume by 1%"
+        >
+          <Ionicons name={player.volume === 0 ? 'volume-mute' : 'volume-low'} size={17} color={t.text3} />
+        </Pressable>
         <Pressable
           style={styles.volumeTouch}
           onLayout={(e) => setVolumeWidth(Math.max(1, e.nativeEvent.layout.width))}
@@ -439,7 +515,13 @@ export function NowPlayingModal() {
           </View>
           <View style={[styles.volumeThumb, { left: `${player.volume * 100}%` }]} />
         </Pressable>
-        <Text style={styles.volumePct}>{Math.round(player.volume * 100)}</Text>
+        <Pressable
+          onPress={() => player.setVolume(player.volume + 0.01)}
+          hitSlop={8}
+          accessibilityLabel="Increase volume by 1%"
+        >
+          <Text style={styles.volumePct}>{Math.round(player.volume * 100)}%</Text>
+        </Pressable>
       </View>
 
       <CarModeModal visible={carModeOpen} onClose={() => setCarModeOpen(false)} />
@@ -513,7 +595,7 @@ export function NowPlayingModal() {
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.lyricsScroll}>
                 {lyrics.lines.length > 0
                   ? lyrics.lines.map((line, index) => {
-                      const positionMs = player.positionSec * 1000;
+                      const positionMs = positionSec * 1000;
                       const next = lyrics.lines[index + 1];
                       const active = positionMs >= line.startMs && (!next || positionMs < next.startMs);
                       return (
@@ -547,8 +629,45 @@ export function NowPlayingModal() {
         )}
         {queueOpen && (
           <View style={styles.queueSheet}>
-            <View style={styles.queueSheetHeader}>
-              <Text style={styles.queueSheetTitle}>UP NEXT · QUEUE</Text>
+            {/* Screen 6: Compact Now Playing Header Card */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 11,
+                paddingHorizontal: 14,
+                paddingTop: 12,
+                paddingBottom: 10,
+              }}
+            >
+              <Artwork seed={track.seed} label={track.title} size={46} radius={11} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
+                  {track.title}
+                </Text>
+                <Text style={{ color: t.text2, fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>
+                  {track.artist}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => player.saveQueueSnapshot(`Queue · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  height: 30,
+                  borderRadius: 999,
+                  backgroundColor: t.accentSoft12,
+                  borderWidth: 1,
+                  borderColor: t.accentSoft20,
+                }}
+              >
+                <Ionicons name="bookmark-outline" size={13} color={t.accent} />
+                <Text style={{ color: t.accent, fontSize: 11, fontFamily: t.fonts.uiBold }}>
+                  Save
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={() => setQueueOpen(false)}
                 hitSlop={10}
@@ -558,14 +677,104 @@ export function NowPlayingModal() {
                 <Ionicons name="chevron-down" size={20} color={t.text2} />
               </Pressable>
             </View>
-            <Text style={styles.queueSheetHint}>Hold and drag rows to reorder · tap to play</Text>
-            <DraggableFlatList
+
+            {/* Screen 6 Segmented Pill Bar: Queue (N) | Lyrics | Clear */}
+            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 14, marginBottom: 8 }}>
+              <Pressable
+                style={{
+                  paddingHorizontal: 14,
+                  height: 30,
+                  borderRadius: 999,
+                  backgroundColor: t.accent,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+                  Queue ({player.queue.length})
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setQueueOpen(false);
+                  setLyricsOpen(true);
+                }}
+                style={{
+                  paddingHorizontal: 14,
+                  height: 30,
+                  borderRadius: 999,
+                  backgroundColor: t.surface2,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ color: t.text2, fontSize: 11.5, fontFamily: t.fonts.uiMedium }}>
+                  Lyrics
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={player.clearQueue}
+                style={{
+                  paddingHorizontal: 12,
+                  height: 30,
+                  borderRadius: 999,
+                  backgroundColor: t.surface2,
+                  borderWidth: 1,
+                  borderColor: t.line,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ color: t.text2, fontSize: 11.5, fontFamily: t.fonts.uiMedium }}>
+                  Clear
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Saved Queue Snapshots strip */}
+            {player.queueSnapshots.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 14, gap: 6, marginBottom: 8 }}
+                style={{ flexGrow: 0 }}
+              >
+                {player.queueSnapshots.map((snap) => (
+                  <View
+                    key={snap.id}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingLeft: 10,
+                      paddingRight: 6,
+                      height: 26,
+                      borderRadius: 999,
+                      backgroundColor: t.surface,
+                      borderWidth: 1,
+                      borderColor: t.lineStrong,
+                    }}
+                  >
+                    <Pressable onPress={() => player.loadQueueSnapshot(snap.id)}>
+                      <Text style={{ color: t.text, fontSize: 11, fontFamily: t.fonts.uiMedium }}>
+                        {snap.name} ({snap.tracks.length})
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => player.deleteQueueSnapshot(snap.id)} hitSlop={6}>
+                      <Ionicons name="close-circle" size={14} color={t.text3} />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            <QueueList
               data={player.queue}
-              keyExtractor={(item) => item.id}
               renderItem={renderQueueRow}
-              onDragEnd={({ from, to }) => player.reorderQueue(from, to)}
+              onReorder={(from: number, to: number) => player.reorderQueue(from, to)}
               containerStyle={styles.queueList}
-              showsVerticalScrollIndicator={false}
             />
           </View>
         )}

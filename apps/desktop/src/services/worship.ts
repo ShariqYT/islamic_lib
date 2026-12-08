@@ -71,6 +71,133 @@ export const prayerPlaces: PrayerPlace[] = [
 
 export type PrayerSchedule = Record<PrayerName, Date>;
 
+const EXTRA_KNOWN_CITIES: Array<{ label: string; latitude: number; longitude: number }> = [
+  ...prayerPlaces.map((p) => ({ label: p.label, latitude: p.latitude, longitude: p.longitude })),
+  { label: "Prayagraj, Uttar Pradesh, India", latitude: 25.4358, longitude: 81.8463 },
+  { label: "Agra, Uttar Pradesh, India", latitude: 27.1767, longitude: 78.0081 },
+  { label: "Aligarh, Uttar Pradesh, India", latitude: 27.8974, longitude: 78.088 },
+  { label: "Bareilly, Uttar Pradesh, India", latitude: 28.367, longitude: 79.4304 },
+  { label: "Gorakhpur, Uttar Pradesh, India", latitude: 26.7606, longitude: 83.3732 },
+  { label: "Meerut, Uttar Pradesh, India", latitude: 28.9845, longitude: 77.7064 },
+  { label: "Moradabad, Uttar Pradesh, India", latitude: 28.8386, longitude: 78.7733 },
+  { label: "Noida, Uttar Pradesh, India", latitude: 28.5355, longitude: 77.391 },
+  { label: "Ghaziabad, Uttar Pradesh, India", latitude: 28.6692, longitude: 77.4538 },
+  { label: "Patna, Bihar, India", latitude: 25.5941, longitude: 85.1376 },
+  { label: "Bhopal, Madhya Pradesh, India", latitude: 23.2599, longitude: 77.4126 },
+  { label: "Indore, Madhya Pradesh, India", latitude: 22.7196, longitude: 75.8577 },
+  { label: "Jaipur, Rajasthan, India", latitude: 26.9124, longitude: 75.7873 },
+  { label: "Ahmedabad, Gujarat, India", latitude: 23.0225, longitude: 72.5714 },
+  { label: "Surat, Gujarat, India", latitude: 21.1702, longitude: 72.8311 },
+  { label: "Pune, Maharashtra, India", latitude: 18.5204, longitude: 73.8567 },
+  { label: "Bengaluru, Karnataka, India", latitude: 12.9716, longitude: 77.5946 },
+  { label: "Chennai, Tamil Nadu, India", latitude: 13.0827, longitude: 80.2707 },
+  { label: "Kochi, Kerala, India", latitude: 9.9312, longitude: 76.2673 },
+  { label: "Kozhikode, Kerala, India", latitude: 11.2588, longitude: 75.7804 },
+  { label: "Srinagar, Jammu & Kashmir, India", latitude: 34.0837, longitude: 74.7973 },
+  { label: "Islamabad, Pakistan", latitude: 33.6844, longitude: 73.0479 },
+  { label: "Riyadh, Saudi Arabia", latitude: 24.7136, longitude: 46.6753 },
+  { label: "Jeddah, Saudi Arabia", latitude: 21.4858, longitude: 39.1925 },
+  { label: "Doha, Qatar", latitude: 25.2854, longitude: 51.531 },
+  { label: "Abu Dhabi, UAE", latitude: 24.4539, longitude: 54.3773 },
+  { label: "Amman, Jordan", latitude: 31.9454, longitude: 35.9284 },
+  { label: "Birmingham, United Kingdom", latitude: 52.4862, longitude: -1.8904 },
+  { label: "Manchester, United Kingdom", latitude: 53.4808, longitude: -2.2426 },
+  { label: "Chicago, United States", latitude: 41.8781, longitude: -87.6298 },
+  { label: "Houston, United States", latitude: 29.7604, longitude: -95.3698 },
+  { label: "Los Angeles, United States", latitude: 34.0522, longitude: -118.2437 },
+  { label: "Sydney, Australia", latitude: -33.8688, longitude: 151.2093 },
+];
+
+function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+export function nearestKnownPlaceLabel(latitude: number, longitude: number): string {
+  let best = EXTRA_KNOWN_CITIES[0]!;
+  let bestDist = Infinity;
+  for (const candidate of EXTRA_KNOWN_CITIES) {
+    const d = haversineKm(latitude, longitude, candidate.latitude, candidate.longitude);
+    if (d < bestDist) {
+      bestDist = d;
+      best = candidate;
+    }
+  }
+  if (bestDist <= 45) return best.label;
+  if (bestDist <= 180) return `Near ${best.label}`;
+  const ns = latitude >= 0 ? "N" : "S";
+  const ew = longitude >= 0 ? "E" : "W";
+  const tzCity = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()?.replace(/_/g, " ");
+  return tzCity
+    ? `${tzCity} (${Math.abs(latitude).toFixed(2)}°${ns}, ${Math.abs(longitude).toFixed(2)}°${ew})`
+    : `${Math.abs(latitude).toFixed(2)}°${ns}, ${Math.abs(longitude).toFixed(2)}°${ew}`;
+}
+
+export async function resolvePlaceLabelFromCoords(
+  latitude: number,
+  longitude: number,
+): Promise<string> {
+  // 1. Try BigDataCloud client reverse geocoding
+  try {
+    const response = await fetch(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
+    );
+    if (response.ok) {
+      const info = (await response.json()) as {
+        city?: string;
+        locality?: string;
+        principalSubdivision?: string;
+        countryName?: string;
+      };
+      const parts = [info.city || info.locality, info.principalSubdivision, info.countryName]
+        .map((part) => part?.trim())
+        .filter((part): part is string => Boolean(part));
+      const deduped = parts.filter((p, i) => parts.indexOf(p) === i);
+      if (deduped.length > 0) return deduped.join(", ");
+    }
+  } catch {
+    /* fall through */
+  }
+  // 2. Try OpenStreetMap Nominatim reverse geocoding
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=en`,
+    );
+    if (response.ok) {
+      const data = (await response.json()) as {
+        address?: {
+          city?: string;
+          town?: string;
+          village?: string;
+          county?: string;
+          state_district?: string;
+          state?: string;
+          country?: string;
+        };
+      };
+      const addr = data.address;
+      if (addr) {
+        const locality = addr.city || addr.town || addr.village || addr.county || addr.state_district;
+        const parts = [locality, addr.state, addr.country]
+          .map((p) => p?.trim())
+          .filter((p): p is string => Boolean(p));
+        const deduped = parts.filter((p, i) => parts.indexOf(p) === i);
+        if (deduped.length > 0) return deduped.join(", ");
+      }
+    }
+  } catch {
+    /* fall through */
+  }
+  // 3. Offline deterministic fallback using nearest known city / timezone
+  return nearestKnownPlaceLabel(latitude, longitude);
+}
+
 export function computePrayerTimes(input: {
   latitude: number;
   longitude: number;

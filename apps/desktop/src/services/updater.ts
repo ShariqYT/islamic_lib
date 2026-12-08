@@ -109,8 +109,26 @@ export function getLastUpdateCheck(): UpdateCheckResult | null {
 export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
   const base = apiBase();
 
-  // 1. Query the IslamicLib website release endpoint first (works whether the
-  // GitHub repo is private or public, and also reads public/releases/latest.json).
+  // 1. Check live GitHub Releases API first (authoritative source of truth for
+  // Windows .exe/.msi and Android .apk tags & release notes).
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+  };
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers, cache: "no-store" },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as GhRelease;
+      cachedResult = parseGithubRelease(data);
+      return cachedResult;
+    }
+  } catch {
+    // Fall through to website endpoint if GitHub API is unreachable
+  }
+
+  // 2. Fallback: Query the IslamicLib website release endpoint
   if (base) {
     try {
       const res = await fetch(`${base}/api/releases/latest`, {
@@ -164,26 +182,8 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
         return cachedResult;
       }
     } catch {
-      // Fall through to direct GitHub Releases API
+      // Ignore
     }
-  }
-
-  // 2. Fallback: Check public GitHub Releases API directly
-  const headers: Record<string, string> = {
-    Accept: "application/vnd.github+json",
-  };
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers, cache: "no-store" },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as GhRelease;
-      cachedResult = parseGithubRelease(data);
-      return cachedResult;
-    }
-  } catch {
-    // Ignore
   }
 
   cachedResult = {

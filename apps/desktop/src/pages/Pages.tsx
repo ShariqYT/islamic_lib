@@ -3,40 +3,57 @@ import {
   ArrowLeft,
   ArrowUpRight,
   AudioLines,
+  BatteryCharging,
+  BookOpen,
+  Briefcase,
   Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   CircleUserRound,
+  Clock3,
+  Code2,
   Disc3,
+  FileAudio,
   FolderPlus,
+  Gauge,
+  Globe,
   Grid2X2,
   HardDrive,
+  Heart,
+  Library,
   List,
+  ListChecks,
+  ListOrdered,
+  Mic2,
   Monitor,
   Moon,
   MoonStar,
-  Palette,
-  Plus,
   Music2,
+  Palette,
   Play,
-  Shuffle,
-  Mic2,
-  Heart,
-  Library,
+  Plus,
   RotateCcw,
+  Save,
+  Search,
+  Shuffle,
+  Sparkles,
   Sun,
   Trash2,
+  X,
+  Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import gsap from "gsap";
-import { isOfflineTrack, offlineTracks } from "../lib/library";
+import { isOfflineTrack, offlineTracks, resolveTrackRefs } from "../lib/library";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
-import type { PageId } from "../types";
+import type { PageId, PowerMode, Track } from "../types";
 import { themes, surfaceMaterials } from "../lib/themes";
 import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
-import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
+import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
-import { resolveTrackRefs } from "../lib/library";
 import { Card3D } from "../components/ui/3d-card";
 import { Spotlight } from "../components/ui/spotlight";
 import { BackgroundBeams } from "../components/ui/background-beams";
@@ -50,6 +67,10 @@ import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
+import { notify } from "../services/api";
+import { openExternal } from "../lib/openExternal";
+import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
+
 // Route-level pages are code-split: the core home/library experience ships in
 // the entry chunk, secondary pages load on demand.
 const StatsPage = lazy(() => import("./StatsPage").then((m) => ({ default: m.StatsPage })));
@@ -58,9 +79,6 @@ const QuranPage = lazy(() => import("./QuranPage").then((m) => ({ default: m.Qur
 const WorshipPage = lazy(() => import("./WorshipPage").then((m) => ({ default: m.WorshipPage })));
 const DownloadsPage = lazy(() => import("./DownloadsPage").then((m) => ({ default: m.DownloadsPage })));
 const AccountPage = lazy(() => import("./AccountPage").then((m) => ({ default: m.AccountPage })));
-import { BookOpen, Briefcase, ChevronRight, Code2, Globe } from "lucide-react";
-import { openExternal } from "../lib/openExternal";
-import { formatTime } from "../lib/format";
 
 const pageInfo: Record<
   PageId,
@@ -68,13 +86,13 @@ const pageInfo: Record<
 > = {
   home: {
     eyebrow: "A ROOM OF YOUR OWN",
-    title: "A little space to listen.",
-    sub: "Pick up where you left off, or settle into something new.",
+    title: "Listening room",
+    sub: "Your recordings, curated shelves, and recent listening in one calm space.",
   },
   library: {
     eyebrow: "YOUR COLLECTION",
-    title: "All nasheeds",
-    sub: "A considered collection, close at hand.",
+    title: "All recordings",
+    sub: "Every local and downloaded recording in your library, searchable in real time.",
   },
   albums: {
     eyebrow: "COLLECTIONS",
@@ -84,27 +102,32 @@ const pageInfo: Record<
   reciters: {
     eyebrow: "VOICES",
     title: "Reciters",
-    sub: "Browse reciters represented in your library.",
+    sub: "Browse reciters and artists represented in your library.",
   },
   playlists: {
     eyebrow: "MADE BY YOU",
     title: "Playlists",
-    sub: "Gather a few recordings around a moment.",
+    sub: "Gather recordings around a moment and search your library to add more.",
   },
   favorites: {
     eyebrow: "KEPT CLOSE",
     title: "Favorites",
-    sub: "The recordings you return to.",
+    sub: "The recordings you return to most often.",
   },
   recent: {
     eyebrow: "YOUR HISTORY",
     title: "Recently played",
-    sub: "A quiet trail of what you have heard.",
+    sub: "A chronological trail of recordings you have listened to.",
+  },
+  queue: {
+    eyebrow: "UP NEXT",
+    title: "Play queue",
+    sub: "View, reorder, search, and remove individual recordings in your active queue.",
   },
   folders: {
     eyebrow: "ON THIS DEVICE",
-    title: "Folders",
-    sub: "Manage folders indexed by this desktop library.",
+    title: "Folders & files",
+    sub: "Manage watched folders and individually imported audio files.",
   },
   stats: {
     eyebrow: "YOUR LISTENING",
@@ -114,12 +137,12 @@ const pageInfo: Record<
   settings: {
     eyebrow: "MAKE IT YOURS",
     title: "Settings",
-    sub: "Appearance and playback preferences.",
+    sub: "Updates, appearance, power options, and playback preferences.",
   },
   online: {
     eyebrow: "ISLAMICLIB CATALOG",
     title: "Online catalog",
-    sub: "Stream nasheeds and naats from the IslamicLib catalog.",
+    sub: "Stream nasheeds, naats, and recitations from the IslamicLib catalog.",
   },
   quran: {
     eyebrow: "THE NOBLE QUR'AN",
@@ -129,7 +152,7 @@ const pageInfo: Record<
   worship: {
     eyebrow: "WORSHIP",
     title: "Prayer, dhikr & remembrance",
-    sub: "Prayer times, Qibla, Hisn al-Muslim, du'as and guides.",
+    sub: "Prayer times, Qibla compass, Hisn al-Muslim, du'as and guides.",
   },
   downloads: {
     eyebrow: "OFFLINE LIBRARY",
@@ -142,6 +165,7 @@ const pageInfo: Record<
     sub: "Sign in to sync favorites, playlists, history and reminders.",
   },
 };
+
 function Heading({
   page,
   children,
@@ -161,20 +185,79 @@ function Heading({
     </div>
   );
 }
+
+/** Shared focus-ring-free instant search bar used across pages. */
+function InstantSearchBar({
+  value,
+  onChange,
+  placeholder,
+  countLabel,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  countLabel?: string;
+}) {
+  return (
+    <div className="instant-search-bar">
+      <Search size={15} className="instant-search-icon" aria-hidden />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="instant-search-input"
+      />
+      {countLabel && <span className="instant-search-count">{countLabel}</span>}
+      {value && (
+        <button
+          type="button"
+          className="instant-search-clear"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          title="Clear search"
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Home({ onImportFolder }: { onImportFolder: () => void }) {
   const play = usePlayer((s) => s.play),
     setPage = usePlayer((s) => s.setPage),
+    setPageIntent = usePlayer((s) => s.setPageIntent),
     allAvailable = usePlayer((s) => s.tracks),
+    favorites = usePlayer((s) => s.favorites),
+    recentIds = usePlayer((s) => s.recentIds),
+    playlists = usePlayer((s) => s.playlists),
+    snapshots = usePlayer((s) => s.trackSnapshots),
+    powerMode = usePlayer((s) => s.powerMode),
     loading = usePlayer((s) => s.libraryLoading),
-    error = usePlayer((s) => s.libraryError),
-    positions = usePlayer((s) => s.positions),
-    restorePosition = usePlayer((s) => s.restorePosition);
+    error = usePlayer((s) => s.libraryError);
+
+  const [roomQuery, setRoomQuery] = useState("");
   const available = useMemo(() => offlineTracks(allAvailable), [allAvailable]);
-  const inProgress = available
-    .filter((t) => (positions[t.id] ?? 0) > 5 && (positions[t.id] ?? 0) < t.duration - 5)
-    .sort((a, b) => (positions[b.id] ?? 0) - (positions[a.id] ?? 0))
-    .slice(0, 4);
-  if (!available.length)
+  const filteredRoom = useMemo(
+    () => (roomQuery.trim() ? available.filter((t) => matchesTrackQuery(t, roomQuery)) : []),
+    [available, roomQuery],
+  );
+  const recentTracks = useMemo(
+    () => resolveTrackRefs(recentIds, allAvailable, snapshots).filter(isOfflineTrack).slice(0, 4),
+    [recentIds, allAvailable, snapshots],
+  );
+  const favoriteTracks = useMemo(
+    () => resolveTrackRefs(favorites, allAvailable, snapshots).filter(isOfflineTrack).slice(0, 4),
+    [favorites, allAvailable, snapshots],
+  );
+  const reciterNames = useMemo(
+    () => [...new Set(available.map((t) => t.reciter).filter(Boolean))].slice(0, 8),
+    [available],
+  );
+
+  if (!available.length) {
     return (
       <>
         <Heading page="home" />
@@ -202,19 +285,24 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
                     ? "Bring your own recordings. They stay in their original folders, ready whenever you are."
                     : "Connect a local music folder in the installed IslamicLib desktop player. Your files stay on this device.")}
             </p>
-            <button
-              className="btn btn-primary"
-              disabled={loading || !isNativeDesktop}
-              onClick={onImportFolder}
-              title={
-                isNativeDesktop
-                  ? "Choose a local music folder"
-                  : "Install the desktop player to scan local folders"
-              }
-            >
-              <FolderPlus size={16} />
-              {isNativeDesktop ? "Choose your music folder" : "Desktop app required"}
-            </button>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button
+                className="btn btn-primary"
+                disabled={loading || !isNativeDesktop}
+                onClick={onImportFolder}
+                title={
+                  isNativeDesktop
+                    ? "Choose a local music folder"
+                    : "Install the desktop player to scan local folders"
+                }
+              >
+                <FolderPlus size={16} />
+                {isNativeDesktop ? "Choose your music folder" : "Desktop app required"}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setPage("online")}>
+                <Globe size={15} /> Explore Online Catalog
+              </button>
+            </div>
             <div className="hero-empty-promise">
               <span>Private by design</span>
               <span>Local files · no uploads</span>
@@ -258,142 +346,300 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             </button>
             <button className="card-tile" onClick={() => setPage("quran")}>
               <div className="card-body">
-                <div className="card-title"><BookOpen size={16} /> Qur'an</div>
+                <div className="card-title"><BookOpen size={16} /> Qur&apos;an</div>
                 <div className="card-sub">Read, listen and memorise</div>
               </div>
             </button>
             <button className="card-tile" onClick={() => setPage("worship")}>
               <div className="card-body">
                 <div className="card-title"><MoonStar size={16} /> Worship</div>
-                <div className="card-sub">Prayer times, Hisn and du'as</div>
+                <div className="card-sub">Prayer times, Hisn and du&apos;as</div>
               </div>
             </button>
           </div>
         </div>
       </>
     );
-  const spotlight = available[0]!;
+  }
+
+  const spotlight = recentTracks[0] ?? available[0]!;
+  const shuffleAll = () => {
+    const ordered = [...available].sort(() => Math.random() - 0.5);
+    if (!ordered.length) return;
+    usePlayer.setState({ queue: ordered.map((t) => t.id) });
+    play(ordered[0]!.id);
+  };
+
   return (
     <>
       <Heading page="home">
-        <Button variant="ghost" onClick={() => setPage("library")}>
-          <Library size={15} /> Browse library
-        </Button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Button variant="ghost" onClick={onImportFolder} disabled={!isNativeDesktop}>
+            <FolderPlus size={15} /> Add folder
+          </Button>
+          <Button variant="ghost" onClick={() => setPage("library")}>
+            <Library size={15} /> Browse all ({available.length})
+          </Button>
+        </div>
       </Heading>
-      <section className="hero-now">
-        <Spotlight fill="var(--accent)" />
-        <BackgroundBeams />
-        <div className="hero-now-text">
-          <span className="eyebrow">
-            <Music2 size={13} /> YOUR MUSIC LIBRARY
-          </span>
-          <h2>
-            Made for <em>stillness.</em>
-          </h2>
-          <p>Your recordings, ready when you are.</p>
-          <div className="hero-now-actions">
-            <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)}>
-              <Play size={15} fill="currentColor" /> Play recording
-            </MagneticButton>
-            <span className="hero-now-count">{available.length} recordings</span>
-          </div>
+
+      {/* Listening Room Quick Stats & Instant Filter Strip */}
+      <div className="listening-room-strip">
+        <div className="room-stat-pills">
+          <button type="button" className="room-stat-pill" onClick={() => setPage("library")}>
+            <Library size={14} />
+            <b>{available.length}</b>
+            <span>Recordings</span>
+          </button>
+          <button type="button" className="room-stat-pill" onClick={() => setPage("favorites")}>
+            <Heart size={14} />
+            <b>{favorites.length}</b>
+            <span>Favorites</span>
+          </button>
+          <button type="button" className="room-stat-pill" onClick={() => setPage("playlists")}>
+            <Music2 size={14} />
+            <b>{playlists.length}</b>
+            <span>Playlists</span>
+          </button>
+          <button type="button" className="room-stat-pill" onClick={() => setPage("queue")}>
+            <ListOrdered size={14} />
+            <b>{usePlayer.getState().queue.length}</b>
+            <span>In Queue</span>
+          </button>
         </div>
-        <div className="hero-now-art">
-          <Artwork track={spotlight} size="large" />
+        <div className="room-search-wrap">
+          <InstantSearchBar
+            value={roomQuery}
+            onChange={setRoomQuery}
+            placeholder="Quick filter listening room…"
+            countLabel={roomQuery.trim() ? `${filteredRoom.length} matches` : undefined}
+          />
         </div>
-      </section>
-      {inProgress.length > 0 && (
+      </div>
+
+      {roomQuery.trim() ? (
         <section className="section">
           <div className="section-head">
             <div>
-              <span className="eyebrow">
-                <Play size={12} fill="currentColor" /> CONTINUE LISTENING
-              </span>
-              <h2>Pick up where you left off</h2>
+              <span className="eyebrow">INSTANT FILTER</span>
+              <h2>Matching recordings ({filteredRoom.length})</h2>
             </div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRoomQuery("")}>
+              Clear filter
+            </button>
           </div>
-          <div className="card-grid">
-            {inProgress.map((t) => {
-              const pos = positions[t.id] ?? 0;
-              const pct = Math.round((pos / Math.max(t.duration, 1)) * 100);
-              return (
-                <button
-                  className="card-tile"
-                  key={t.id}
-                  onClick={() => restorePosition(t.id)}
-                >
-                  <div className="card-art">
-                    <Artwork track={t} />
-                    <div className="card-cover-play">
-                      <span><Play size={18} fill="currentColor" /></span>
-                    </div>
-                  </div>
-                  <div className="card-body">
-                    <div className="card-title">{t.title}</div>
-                    <div className="card-sub">{t.reciter}</div>
-                    <div className="top-track-bar" style={{ marginTop: 8 }}>
-                      <span style={{ width: `${pct}%` }} />
-                    </div>
-                    <div className="card-sub" style={{ marginTop: 6 }}>
-                      {formatTime(pos)} of {formatTime(t.duration)}
-                    </div>
-                  </div>
+          {filteredRoom.length > 0 ? (
+            <TrackList items={filteredRoom} />
+          ) : (
+            <Empty title="No matching recordings" text="Try another title, reciter, or album keyword." />
+          )}
+        </section>
+      ) : (
+        <>
+          <section className="hero-now">
+            {powerMode !== "power-saver" && <Spotlight fill="var(--accent)" />}
+            {powerMode === "performance" && <BackgroundBeams />}
+            <div className="hero-now-text">
+              <span className="eyebrow">
+                <Sparkles size={13} /> FEATURED IN YOUR ROOM
+              </span>
+              <h2>
+                Made for <em>stillness.</em>
+              </h2>
+              <p>
+                <strong>{spotlight.title}</strong> · {spotlight.reciter}
+                {spotlight.album ? ` — ${spotlight.album}` : ""}
+              </p>
+              <div className="hero-now-actions">
+                <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)}>
+                  <Play size={15} fill="currentColor" /> Play featured
+                </MagneticButton>
+                <button type="button" className="btn btn-ghost" onClick={shuffleAll}>
+                  <Shuffle size={15} /> Shuffle room ({available.length})
                 </button>
-              );
-            })}
+                <button type="button" className="btn btn-ghost" onClick={() => setPage("online")}>
+                  <Globe size={15} /> Online catalog
+                </button>
+              </div>
+            </div>
+            <div className="hero-now-art">
+              <Artwork track={spotlight} size="large" />
+            </div>
+          </section>
+
+          {recentTracks.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">
+                    <Clock3 size={12} /> JUMP BACK IN
+                  </span>
+                  <h2>Recently played</h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPage("recent")}
+                >
+                  View all ({recentIds.length}) <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="card-grid">
+                {recentTracks.map((t) => (
+                  <TrackCard key={`recent-${t.id}`} track={t} order={recentTracks.map((x) => x.id)} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="section">
+            <div className="section-head">
+              <div>
+                <span className="eyebrow">YOUR COLLECTION</span>
+                <h2>All recordings</h2>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPage("library")}
+              >
+                View all ({available.length}) <ArrowUpRight size={14} />
+              </button>
+            </div>
+            <div className="card-grid">
+              {available.slice(0, 8).map((t) =>
+                powerMode === "power-saver" ? (
+                  <TrackCard key={t.id} track={t} order={available.slice(0, 8).map((x) => x.id)} />
+                ) : (
+                  <Card3D key={t.id} className="h-full">
+                    <TrackCard track={t} order={available.slice(0, 8).map((x) => x.id)} />
+                  </Card3D>
+                ),
+              )}
+            </div>
+          </section>
+
+          {favoriteTracks.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">KEPT CLOSE</span>
+                  <h2>Your favorites</h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPage("favorites")}
+                >
+                  View all ({favorites.length}) <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="card-grid">
+                {favoriteTracks.map((t) => (
+                  <TrackCard key={`fav-${t.id}`} track={t} order={favoriteTracks.map((x) => x.id)} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {reciterNames.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <div>
+                  <span className="eyebrow">VOICES IN YOUR LIBRARY</span>
+                  <h2>Browse by reciter</h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setPage("reciters")}
+                >
+                  View all <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="chip-row">
+                {reciterNames.map((reciter) => (
+                  <button
+                    key={reciter}
+                    type="button"
+                    className="filter-chip"
+                    onClick={() => {
+                      setPageIntent({ kind: "reciter", value: reciter });
+                      setPage("reciters");
+                    }}
+                  >
+                    <Mic2 size={13} /> {reciter} <ChevronRight size={13} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div
+            className="stats-two-col"
+            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginTop: 8 }}
+          >
+            <section className="stats-panel">
+              <span className="eyebrow">LOCAL-FIRST AUDIO</span>
+              <h3 style={{ fontSize: 15, fontWeight: 620, margin: "8px 0 6px" }}>
+                Your files remain in their original folders.
+              </h3>
+              <p style={{ fontSize: 12, color: "var(--text-2)" }}>
+                This player reads supported metadata and streams files locally. You can also remove any individual recording from your library at any time.
+              </p>
+              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                <button className="btn btn-ghost btn-sm" onClick={() => setPage("folders")}>
+                  Manage folders &amp; files <ArrowUpRight size={14} />
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setPage("settings")}>
+                  Settings <ArrowUpRight size={14} />
+                </button>
+              </div>
+            </section>
+            <section className="stats-panel">
+              <span className="eyebrow">QUICK ACCESS</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ justifyContent: "space-between" }}
+                  onClick={() => setPage("favorites")}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Heart size={15} /> Your favorites
+                  </span>
+                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
+                    {favorites.length} saved
+                  </span>
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ justifyContent: "space-between" }}
+                  onClick={() => setPage("reciters")}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Mic2 size={15} /> Reciters
+                  </span>
+                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
+                    {new Set(available.map((t) => t.reciter)).size} voices
+                  </span>
+                </button>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ justifyContent: "space-between" }}
+                  onClick={() => setPage("playlists")}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Music2 size={15} /> Playlists
+                  </span>
+                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
+                    {playlists.length} collections
+                  </span>
+                </button>
+              </div>
+            </section>
           </div>
-        </section>
+        </>
       )}
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <span className="eyebrow">YOUR COLLECTION</span>
-            <h2>Recent recordings</h2>
-          </div>
-          <button className="btn btn-ghost btn-sm" onClick={() => setPage("library")}>
-            View all <ArrowUpRight size={14} />
-          </button>
-        </div>
-        <div className="card-grid">
-          {available.slice(0, 4).map((t) => (
-            <Card3D key={t.id} className="h-full">
-              <TrackCard track={t} order={available.slice(0, 4).map((x) => x.id)} />
-            </Card3D>
-          ))}
-        </div>
-      </section>
-      <div className="stats-two-col" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginTop: 8 }}>
-        <section className="stats-panel">
-          <span className="eyebrow">LOCAL-FIRST AUDIO</span>
-          <h3 style={{ fontSize: 15, fontWeight: 620, margin: "8px 0 6px" }}>
-            Your files remain in their original folders.
-          </h3>
-          <p style={{ fontSize: 12, color: "var(--text-2)" }}>
-            This player reads supported metadata and streams files locally.
-            Importing a folder does not move or modify your audio files.
-          </p>
-          <button className="btn btn-ghost btn-sm" style={{ marginTop: 12 }} onClick={() => setPage("settings")}>
-            Explore settings <ArrowUpRight size={14} />
-          </button>
-        </section>
-        <section className="stats-panel">
-          <span className="eyebrow">QUICK ACCESS</span>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("favorites")}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Heart size={15} /> Your favorites</span>
-              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{usePlayer.getState().favorites.length} saved</span>
-            </button>
-            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("reciters")}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Mic2 size={15} /> Reciters</span>
-              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{new Set(available.map((t) => t.reciter)).size} voices</span>
-            </button>
-            <button className="btn btn-ghost btn-sm" style={{ justifyContent: "space-between" }} onClick={() => setPage("playlists")}>
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Music2 size={15} /> Playlists</span>
-              <span style={{ color: "var(--text-3)", fontSize: 11 }}>{usePlayer.getState().playlists.length} collections</span>
-            </button>
-          </div>
-        </section>
-      </div>
     </>
   );
 }
@@ -402,30 +648,52 @@ function LibraryPage() {
   const [view, setView] = useState<"list" | "grid">("list");
   const [sort, setSort] = useState("title");
   const query = usePlayer((s) => s.query),
+    setQuery = usePlayer((s) => s.setQuery),
     allTracks = usePlayer((s) => s.tracks),
+    selection = usePlayer((s) => s.selection),
+    selectAllIds = usePlayer((s) => s.selectAllIds),
+    clearSelection = usePlayer((s) => s.clearSelection),
     loading = usePlayer((s) => s.libraryLoading);
   const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
   const items = useMemo(
     () =>
       tracks
-        .filter((t) =>
-          `${t.title} ${t.reciter} ${t.album}`.toLowerCase().includes(query.toLowerCase()),
-        )
+        .filter((t) => matchesTrackQuery(t, query))
         .sort((a, b) =>
           sort === "reciter"
             ? a.reciter.localeCompare(b.reciter)
-            : sort === "length"
-              ? a.duration - b.duration
-              : a.title.localeCompare(b.title),
+            : sort === "album"
+              ? (a.album || "").localeCompare(b.album || "")
+              : sort === "length"
+                ? a.duration - b.duration
+                : a.title.localeCompare(b.title),
         ),
     [sort, query, tracks],
   );
+  const itemIds = useMemo(() => items.map((t) => t.id), [items]);
+  const allSelected = itemIds.length > 0 && itemIds.every((id) => selection.includes(id));
+
   return (
     <>
       <Heading page="library">
-        <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <button
-            className={`icon-btn ${view === "list" ? "" : ""}`}
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              if (allSelected) {
+                clearSelection();
+              } else {
+                selectAllIds(itemIds);
+                if (itemIds.length) notify(`Selected all ${itemIds.length} recordings`);
+              }
+            }}
+            title="Select all visible recordings (Ctrl+A)"
+          >
+            <ListChecks size={14} /> {allSelected ? "Deselect all" : "Select all"}
+          </button>
+          <button
+            className="icon-btn"
             style={view === "list" ? { background: "var(--surface-2)", color: "var(--text)" } : {}}
             onClick={() => setView("list")}
             aria-label="List view"
@@ -442,12 +710,22 @@ function LibraryPage() {
           </button>
         </div>
       </Heading>
-      <div className="toolbar">
-        <span className="count">{items.length} recordings</span>
+      <div className="toolbar library-toolbar">
+        <InstantSearchBar
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter recordings by title, reciter, album, or category…"
+          countLabel={`${items.length} of ${tracks.length}`}
+        />
         <Select
           value={sort}
           onValueChange={setSort}
-          options={[{ value: "title", label: "Title" }, { value: "reciter", label: "Reciter" }, { value: "length", label: "Duration" }]}
+          options={[
+            { value: "title", label: "Sort: Title" },
+            { value: "reciter", label: "Sort: Reciter" },
+            { value: "album", label: "Sort: Album" },
+            { value: "length", label: "Sort: Duration" },
+          ]}
           ariaLabel="Sort recordings"
         />
       </div>
@@ -456,9 +734,9 @@ function LibraryPage() {
       ) : view === "list" ? (
         <TrackList items={items} />
       ) : (
-        <div className="card-grid">
+        <div className="card-grid" data-selectable-track-ids={itemIds.join(",")}>
           {items.map((t) => (
-            <TrackCard key={t.id} track={t} order={items.map((x) => x.id)} />
+            <TrackCard key={t.id} track={t} order={itemIds} />
           ))}
         </div>
       )}
@@ -474,9 +752,9 @@ function LibraryPage() {
 
 function AlbumsPage() {
   const [selected, setSelected] = useState<string | null>(null);
+  const [albumQuery, setAlbumQuery] = useState("");
   const storeTracks = usePlayer((s) => s.tracks),
     tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
-  // Deep-link: "Go to album" from the track context menu lands here.
   useEffect(() => {
     const intent = usePlayer.getState().pageIntent;
     if (intent?.kind === "album" && intent.value) {
@@ -485,10 +763,26 @@ function AlbumsPage() {
     if (intent) usePlayer.getState().setPageIntent(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const albums = [...new Set(tracks.map((t) => t.album))];
+  const albums = useMemo(() => [...new Set(tracks.map((t) => t.album).filter(Boolean))], [tracks]);
+  const filteredAlbums = useMemo(
+    () =>
+      albums.filter((album) => {
+        if (!albumQuery.trim()) return true;
+        const list = tracks.filter((t) => t.album === album);
+        return matchesSearchQuery(
+          [album, ...list.map((t) => `${t.title} ${t.reciter}`)],
+          albumQuery,
+        );
+      }),
+    [albums, tracks, albumQuery],
+  );
+
   if (selected) {
-    const items = tracks.filter((t) => t.album === selected);
-    const first = items[0];
+    const allItems = tracks.filter((t) => t.album === selected);
+    const items = albumQuery.trim()
+      ? allItems.filter((t) => matchesTrackQuery(t, albumQuery))
+      : allItems;
+    const first = allItems[0];
     if (!first) {
       return (
         <>
@@ -504,7 +798,13 @@ function AlbumsPage() {
     return (
       <>
         <Heading page="albums">
-          <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSelected(null);
+              setAlbumQuery("");
+            }}
+          >
             <ArrowLeft size={14} /> All albums
           </button>
         </Heading>
@@ -515,20 +815,31 @@ function AlbumsPage() {
           <div className="hero-now-text">
             <span className="eyebrow">ALBUM · {first.year || "YEAR NOT TAGGED"}</span>
             <h2 style={{ fontSize: 26 }}>{selected}</h2>
-            <p>{first.reciter} · {items.length} recordings</p>
+            <p>{first.reciter} · {allItems.length} recordings</p>
             <div className="hero-now-actions">
               <button className="btn btn-primary" onClick={() => usePlayer.getState().play(first.id)}>
                 <Play size={15} fill="currentColor" /> Play album
               </button>
-              <button className="btn btn-ghost" onClick={() => {
-                const ordered = [...items].sort(() => Math.random() - 0.5);
-                usePlayer.setState({ queue: ordered.map((t) => t.id) });
-                usePlayer.getState().play(ordered[0]!.id);
-              }}>
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  const ordered = [...allItems].sort(() => Math.random() - 0.5);
+                  usePlayer.setState({ queue: ordered.map((t) => t.id) });
+                  usePlayer.getState().play(ordered[0]!.id);
+                }}
+              >
                 <Shuffle size={15} /> Shuffle
               </button>
             </div>
           </div>
+        </div>
+        <div className="toolbar">
+          <InstantSearchBar
+            value={albumQuery}
+            onChange={setAlbumQuery}
+            placeholder={`Search inside ${selected}…`}
+            countLabel={`${items.length} of ${allItems.length}`}
+          />
         </div>
         <TrackList items={items} />
       </>
@@ -537,15 +848,35 @@ function AlbumsPage() {
   return (
     <>
       <Heading page="albums" />
-      {albums.length === 0 ? (
-        <Empty title="No albums yet" text="Add a local music folder to discover album tags." />
+      {albums.length > 0 && (
+        <div className="toolbar">
+          <InstantSearchBar
+            value={albumQuery}
+            onChange={setAlbumQuery}
+            placeholder="Search albums by title, reciter, or track…"
+            countLabel={`${filteredAlbums.length} albums`}
+          />
+        </div>
+      )}
+      {filteredAlbums.length === 0 ? (
+        <Empty
+          title={albumQuery ? "No matching albums" : "No albums yet"}
+          text={albumQuery ? "Try a different album or reciter name." : "Add a local music folder to discover album tags."}
+        />
       ) : (
         <div className="tile-grid">
-          {albums.map((album) => {
+          {filteredAlbums.map((album) => {
             const list = tracks.filter((t) => t.album === album),
               t = list[0]!;
             return (
-              <button className="tile" key={album} onClick={() => setSelected(album)}>
+              <button
+                className="tile"
+                key={album}
+                onClick={() => {
+                  setSelected(album);
+                  setAlbumQuery("");
+                }}
+              >
                 <div className="tile-cover">
                   <Artwork track={t} />
                   <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
@@ -563,9 +894,9 @@ function AlbumsPage() {
 
 function RecitersPage() {
   const [selected, setSelected] = useState<string | null>(null);
+  const [reciterQuery, setReciterQuery] = useState("");
   const storeTracks = usePlayer((s) => s.tracks),
     tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
-  // Deep-link: "Go to reciter" from the track context menu lands here.
   useEffect(() => {
     const intent = usePlayer.getState().pageIntent;
     if (intent?.kind === "reciter" && intent.value) {
@@ -574,10 +905,23 @@ function RecitersPage() {
     if (intent) usePlayer.getState().setPageIntent(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const names = [...new Set(tracks.map((t) => t.reciter))];
+  const names = useMemo(() => [...new Set(tracks.map((t) => t.reciter).filter(Boolean))], [tracks]);
+  const filteredNames = useMemo(
+    () =>
+      names.filter((name) => {
+        if (!reciterQuery.trim()) return true;
+        const list = tracks.filter((t) => t.reciter === name);
+        return matchesSearchQuery([name, ...list.map((t) => `${t.title} ${t.album}`)], reciterQuery);
+      }),
+    [names, tracks, reciterQuery],
+  );
+
   if (selected) {
-    const items = tracks.filter((t) => t.reciter === selected);
-    if (items.length === 0) {
+    const allItems = tracks.filter((t) => t.reciter === selected);
+    const items = reciterQuery.trim()
+      ? allItems.filter((t) => matchesTrackQuery(t, reciterQuery))
+      : allItems;
+    if (allItems.length === 0) {
       return (
         <>
           <Heading page="reciters">
@@ -592,7 +936,13 @@ function RecitersPage() {
     return (
       <>
         <Heading page="reciters">
-          <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() => {
+              setSelected(null);
+              setReciterQuery("");
+            }}
+          >
             <ArrowLeft size={14} /> All reciters
           </button>
         </Heading>
@@ -603,13 +953,21 @@ function RecitersPage() {
           <div className="hero-now-text">
             <span className="eyebrow">ARTIST TAG FROM YOUR FILES</span>
             <h2 style={{ fontSize: 26 }}>{selected}</h2>
-            <p>Recordings grouped by the artist metadata in your local library.</p>
+            <p>{allItems.length} recordings in your local library.</p>
             <div className="hero-now-actions">
-              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(items[0]!.id)}>
+              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(allItems[0]!.id)}>
                 <Play size={15} fill="currentColor" /> Play collection
               </button>
             </div>
           </div>
+        </div>
+        <div className="toolbar">
+          <InstantSearchBar
+            value={reciterQuery}
+            onChange={setReciterQuery}
+            placeholder={`Filter recordings by ${selected}…`}
+            countLabel={`${items.length} of ${allItems.length}`}
+          />
         </div>
         <TrackList items={items} />
       </>
@@ -618,14 +976,34 @@ function RecitersPage() {
   return (
     <>
       <Heading page="reciters" />
-      {names.length === 0 ? (
-        <Empty title="No artists yet" text="Add a local music folder to discover artist tags." />
+      {names.length > 0 && (
+        <div className="toolbar">
+          <InstantSearchBar
+            value={reciterQuery}
+            onChange={setReciterQuery}
+            placeholder="Search reciters and artists…"
+            countLabel={`${filteredNames.length} reciters`}
+          />
+        </div>
+      )}
+      {filteredNames.length === 0 ? (
+        <Empty
+          title={reciterQuery ? "No matching reciters" : "No artists yet"}
+          text={reciterQuery ? "Try a different name or track title." : "Add a local music folder to discover artist tags."}
+        />
       ) : (
         <div className="tile-grid">
-          {names.map((name, i) => {
+          {filteredNames.map((name, i) => {
             const list = tracks.filter((t) => t.reciter === name);
             return (
-              <button className="tile" key={name} onClick={() => setSelected(name)}>
+              <button
+                className="tile"
+                key={name}
+                onClick={() => {
+                  setSelected(name);
+                  setReciterQuery("");
+                }}
+              >
                 <div className={`reciter-portrait portrait-${i % 8}`}>
                   <span>{name.split(" ").at(-1)?.[0]}</span>
                   <i />
@@ -650,30 +1028,79 @@ function PlaylistsPage() {
     removeTrack = usePlayer((s) => s.removeFromPlaylist);
   const [name, setName] = useState("");
   const [active, setActive] = useState<string | null>(null);
+  const [playlistTrackQuery, setPlaylistTrackQuery] = useState("");
+  const [libraryPickerQuery, setLibraryPickerQuery] = useState("");
+  const [playlistOverviewQuery, setPlaylistOverviewQuery] = useState("");
+
   const storeTracks = usePlayer((s) => s.tracks),
     library = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
   const snapshots = usePlayer((s) => s.trackSnapshots);
   const tracks = storeTracks; // curated playlist contents may hold online ids
   const selected = playlists.find((p) => p.id === active);
-  const activeTracks = selected
-    ? resolveTrackRefs(selected.ids, tracks, snapshots)
-    : [];
+  const activeTracks = useMemo(
+    () => (selected ? resolveTrackRefs(selected.ids, tracks, snapshots) : []),
+    [selected, tracks, snapshots],
+  );
+  const filteredActiveTracks = useMemo(
+    () =>
+      playlistTrackQuery.trim()
+        ? activeTracks.filter((t) => matchesTrackQuery(t, playlistTrackQuery))
+        : activeTracks,
+    [activeTracks, playlistTrackQuery],
+  );
+  const addableLibraryTracks = useMemo(() => {
+    const base = selected
+      ? library.filter((t) => !selected.ids.includes(t.id))
+      : library;
+    if (!libraryPickerQuery.trim()) return base.slice(0, 25);
+    return base.filter((t) => matchesTrackQuery(t, libraryPickerQuery));
+  }, [library, selected, libraryPickerQuery]);
+
+  const filteredPlaylists = useMemo(
+    () =>
+      playlistOverviewQuery.trim()
+        ? playlists.filter((p) => matchesSearchQuery([p.name], playlistOverviewQuery))
+        : playlists,
+    [playlists, playlistOverviewQuery],
+  );
+
   const addFirst = selected?.id ?? playlists[0]?.id;
-  if (selected)
+
+  if (selected) {
     return (
       <>
         <Heading page="playlists">
           <div className="page-head-actions">
-            <button className="btn btn-ghost btn-sm" onClick={() => setActive(null)}>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setActive(null);
+                setPlaylistTrackQuery("");
+                setLibraryPickerQuery("");
+              }}
+            >
               <ArrowLeft size={14} /> Playlists
             </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => {
-              const renamed = window.prompt("Rename playlist", selected.name);
-              if (renamed?.trim()) rename(selected.id, renamed.trim());
-            }}>Rename</button>
-            <button className="btn btn-ghost btn-sm" onClick={() => {
-              if (window.confirm(`Delete “${selected.name}”?`)) { remove(selected.id); setActive(null); }
-            }}>Delete</button>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                const renamed = window.prompt("Rename playlist", selected.name);
+                if (renamed?.trim()) rename(selected.id, renamed.trim());
+              }}
+            >
+              Rename
+            </button>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                if (window.confirm(`Delete “${selected.name}”?`)) {
+                  remove(selected.id);
+                  setActive(null);
+                }
+              }}
+            >
+              Delete
+            </button>
           </div>
         </Heading>
         <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
@@ -685,19 +1112,41 @@ function PlaylistsPage() {
             <h2 style={{ fontSize: 26 }}>{selected.name}</h2>
             <p>Saved locally on this device.</p>
             <div className="hero-now-actions">
-              <button className="btn btn-primary" disabled={!activeTracks.length} onClick={() =>
-                activeTracks[0] && usePlayer.getState().play(activeTracks[0].id)
-              }>
+              <button
+                className="btn btn-primary"
+                disabled={!activeTracks.length}
+                onClick={() => activeTracks[0] && usePlayer.getState().play(activeTracks[0].id)}
+              >
                 <Play size={15} fill="currentColor" /> Play playlist
               </button>
             </div>
           </div>
         </div>
-        {activeTracks.length ? (
-          <TrackList items={activeTracks} onRemove={(t) => removeTrack(selected.id, t.id)} />
-        ) : (
-          <Empty title="A fresh playlist" text="Add recordings from your local library after scanning a folder." />
+
+        {activeTracks.length > 0 && (
+          <div className="toolbar">
+            <InstantSearchBar
+              value={playlistTrackQuery}
+              onChange={setPlaylistTrackQuery}
+              placeholder={`Search recordings inside “${selected.name}”…`}
+              countLabel={`${filteredActiveTracks.length} of ${activeTracks.length}`}
+            />
+          </div>
         )}
+
+        {filteredActiveTracks.length ? (
+          <TrackList items={filteredActiveTracks} onRemove={(t) => removeTrack(selected.id, t.id)} />
+        ) : (
+          <Empty
+            title={playlistTrackQuery ? "No matching tracks in playlist" : "A fresh playlist"}
+            text={
+              playlistTrackQuery
+                ? "Try a different keyword or search below to add recordings from your library."
+                : "Search and add recordings from your library below."
+            }
+          />
+        )}
+
         {library.length > 0 && (
           <section className="section" style={{ marginTop: 26 }}>
             <div className="section-head">
@@ -706,18 +1155,48 @@ function PlaylistsPage() {
                 <h2>Library recordings</h2>
               </div>
             </div>
-            <TrackList items={library.filter((t) => !selected.ids.includes(t.id))} onAdd={(t) => add(selected.id, t.id)} />
+            <div className="toolbar">
+              <InstantSearchBar
+                value={libraryPickerQuery}
+                onChange={setLibraryPickerQuery}
+                placeholder="Search your library by title, reciter, or album to add to this playlist…"
+                countLabel={`${addableLibraryTracks.length} shown`}
+              />
+            </div>
+            {addableLibraryTracks.length > 0 ? (
+              <TrackList
+                items={addableLibraryTracks}
+                onAdd={(t) => {
+                  add(selected.id, t.id);
+                  notify(`Added “${t.title}” to ${selected.name}`);
+                }}
+              />
+            ) : (
+              <Empty
+                title="No matching library recordings"
+                text="All matching recordings are already in this playlist, or try another search term."
+              />
+            )}
           </section>
         )}
       </>
     );
+  }
+
   return (
     <>
       <Heading page="playlists">
-        <form className="new-playlist" style={{ display: "flex", gap: 8 }} onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim()) { create(name.trim()); setName(""); }
-        }}>
+        <form
+          className="new-playlist"
+          style={{ display: "flex", gap: 8 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (name.trim()) {
+              create(name.trim());
+              setName("");
+            }
+          }}
+        >
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -730,11 +1209,30 @@ function PlaylistsPage() {
           </button>
         </form>
       </Heading>
-      {playlists.length === 0 ? (
-        <Empty title="Create your first playlist" text="Playlists are saved on this device. Add recordings after scanning a music folder." />
+
+      {playlists.length > 1 && (
+        <div className="toolbar">
+          <InstantSearchBar
+            value={playlistOverviewQuery}
+            onChange={setPlaylistOverviewQuery}
+            placeholder="Filter playlists by name…"
+            countLabel={`${filteredPlaylists.length} playlists`}
+          />
+        </div>
+      )}
+
+      {filteredPlaylists.length === 0 ? (
+        <Empty
+          title={playlistOverviewQuery ? "No matching playlists" : "Create your first playlist"}
+          text={
+            playlistOverviewQuery
+              ? "Try a different playlist name."
+              : "Playlists are saved on this device. Add recordings after scanning a music folder."
+          }
+        />
       ) : (
         <div className="tile-grid">
-          {playlists.map((p) => {
+          {filteredPlaylists.map((p) => {
             const track = p.ids[0]
               ? resolveTrackRefs([p.ids[0]], tracks, snapshots)[0]
               : undefined;
@@ -751,6 +1249,7 @@ function PlaylistsPage() {
           })}
         </div>
       )}
+
       {library.length > 0 && (
         <section className="section" style={{ marginTop: 26 }}>
           <div className="section-head">
@@ -759,7 +1258,26 @@ function PlaylistsPage() {
               <h2>Library recordings</h2>
             </div>
           </div>
-          <TrackList items={library.slice(0, 5)} onAdd={addFirst ? (t) => add(addFirst, t.id) : undefined} />
+          <div className="toolbar">
+            <InstantSearchBar
+              value={libraryPickerQuery}
+              onChange={setLibraryPickerQuery}
+              placeholder="Search your library to add recordings to a playlist…"
+              countLabel={`${addableLibraryTracks.length} shown`}
+            />
+          </div>
+          <TrackList
+            items={addableLibraryTracks}
+            onAdd={
+              addFirst
+                ? (t) => {
+                    add(addFirst, t.id);
+                    const plName = playlists.find((p) => p.id === addFirst)?.name ?? "playlist";
+                    notify(`Added “${t.title}” to ${plName}`);
+                  }
+                : undefined
+            }
+          />
         </section>
       )}
     </>
@@ -767,24 +1285,356 @@ function PlaylistsPage() {
 }
 
 function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
+  const [collectionQuery, setCollectionQuery] = useState("");
   const ids =
     page === "favorites"
       ? usePlayer((s) => s.favorites)
       : usePlayer((s) => s.recentIds);
   const storeTracks = usePlayer((s) => s.tracks);
   const snapshots = usePlayer((s) => s.trackSnapshots);
-  const items = resolveTrackRefs(ids, storeTracks, snapshots).filter(isOfflineTrack);
+  const allItems = useMemo(
+    () => resolveTrackRefs(ids, storeTracks, snapshots).filter(isOfflineTrack),
+    [ids, storeTracks, snapshots],
+  );
+  const items = useMemo(
+    () =>
+      collectionQuery.trim()
+        ? allItems.filter((t) => matchesTrackQuery(t, collectionQuery))
+        : allItems,
+    [allItems, collectionQuery],
+  );
   return (
     <>
-      <Heading page={page} />
+      <Heading page={page}>
+        {allItems.length > 0 && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                usePlayer.setState({ queue: allItems.map((t) => t.id) });
+                usePlayer.getState().play(allItems[0]!.id);
+              }}
+            >
+              <Play size={14} fill="currentColor" /> Play all
+            </button>
+          </div>
+        )}
+      </Heading>
+      {allItems.length > 0 && (
+        <div className="toolbar">
+          <InstantSearchBar
+            value={collectionQuery}
+            onChange={setCollectionQuery}
+            placeholder={`Search ${page === "favorites" ? "favorites" : "recently played"}…`}
+            countLabel={`${items.length} of ${allItems.length}`}
+          />
+        </div>
+      )}
       {items.length ? (
         <TrackList items={items} />
       ) : (
         <Empty
-          title={page === "favorites" ? "Nothing saved here yet" : "No listening history yet"}
-          text={page === "favorites" ? "Tap the heart beside a track to keep it close." : "Tracks you start playing will appear here."}
+          title={
+            collectionQuery
+              ? "No matching recordings"
+              : page === "favorites"
+                ? "Nothing saved here yet"
+                : "No listening history yet"
+          }
+          text={
+            collectionQuery
+              ? "Try a different title, reciter, or album."
+              : page === "favorites"
+                ? "Tap the heart beside a track to keep it close."
+                : "Tracks you start playing will appear here."
+          }
         />
       )}
+    </>
+  );
+}
+
+function QueuePage() {
+  const queue = usePlayer((s) => s.queue);
+  const tracks = usePlayer((s) => s.tracks);
+  const snapshots = usePlayer((s) => s.trackSnapshots);
+  const currentId = usePlayer((s) => s.currentId);
+  const play = usePlayer((s) => s.play);
+  const removeQueued = usePlayer((s) => s.removeQueued);
+  const moveInQueue = usePlayer((s) => s.moveInQueue);
+  const shuffleQueue = usePlayer((s) => s.shuffleQueue);
+  const clearQueue = usePlayer((s) => s.clearQueue);
+  const queueSnapshots = usePlayer((s) => s.queueSnapshots);
+  const saveQueueSnapshot = usePlayer((s) => s.saveQueueSnapshot);
+  const loadQueueSnapshot = usePlayer((s) => s.loadQueueSnapshot);
+  const deleteQueueSnapshot = usePlayer((s) => s.deleteQueueSnapshot);
+  const setPage = usePlayer((s) => s.setPage);
+
+  const [queueQuery, setQueueQuery] = useState("");
+  const [snapName, setSnapName] = useState("");
+
+  const resolvedQueue = useMemo(
+    () =>
+      queue
+        .map((id, index) => {
+          const track = resolveTrackRefs([id], tracks, snapshots)[0];
+          return track ? { track, index } : null;
+        })
+        .filter((entry): entry is { track: Track; index: number } => entry !== null),
+    [queue, tracks, snapshots],
+  );
+
+  const visibleQueue = useMemo(
+    () =>
+      queueQuery.trim()
+        ? resolvedQueue.filter(({ track }) => matchesTrackQuery(track, queueQuery))
+        : resolvedQueue,
+    [resolvedQueue, queueQuery],
+  );
+
+  const currentTrack = useMemo(
+    () => resolvedQueue.find((item) => item.track.id === currentId)?.track ?? null,
+    [resolvedQueue, currentId],
+  );
+
+  return (
+    <>
+      <Heading page="queue">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {resolvedQueue.length > 2 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                shuffleQueue();
+                notify("Shuffled upcoming queue");
+              }}
+            >
+              <Shuffle size={14} /> Shuffle queue
+            </button>
+          )}
+          {resolvedQueue.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => {
+                clearQueue();
+                notify("Cleared play queue");
+              }}
+            >
+              <Trash2 size={14} /> Clear queue ({resolvedQueue.length})
+            </button>
+          )}
+        </div>
+      </Heading>
+
+      {currentTrack && (
+        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center", marginBottom: 20 }}>
+          <div className="hero-now-art" style={{ width: 96, height: 96 }}>
+            <Artwork track={currentTrack} />
+          </div>
+          <div className="hero-now-text">
+            <span className="eyebrow">NOW PLAYING</span>
+            <h2 style={{ fontSize: 22 }}>{currentTrack.title}</h2>
+            <p>
+              {currentTrack.reciter}
+              {currentTrack.album ? ` · ${currentTrack.album}` : ""} · {formatTime(currentTrack.duration)}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {resolvedQueue.length > 0 && (
+        <div className="toolbar">
+          <InstantSearchBar
+            value={queueQuery}
+            onChange={setQueueQuery}
+            placeholder="Filter tracks in queue by title, reciter, or album…"
+            countLabel={`${visibleQueue.length} of ${resolvedQueue.length} in queue`}
+          />
+        </div>
+      )}
+
+      {visibleQueue.length === 0 ? (
+        <Empty
+          title={queueQuery ? "No matching tracks in queue" : "Your play queue is empty"}
+          text={
+            queueQuery
+              ? "Try a different search term."
+              : "Play any recording or click 'Add to queue' on tracks in your library or online catalog."
+          }
+        />
+      ) : (
+        <div className="list queue-page-list">
+          <div className="list-head queue-page-head">
+            <span>#</span>
+            <span>Title</span>
+            <span>Reciter</span>
+            <span>Album</span>
+            <span>Duration</span>
+            <span style={{ textAlign: "right" }}>Queue Controls</span>
+          </div>
+          {visibleQueue.map(({ track, index }) => {
+            const isCurrent = track.id === currentId;
+            return (
+              <div
+                key={`${track.id}-${index}`}
+                className={`list-row queue-page-row ${isCurrent ? "row-current" : ""}`}
+                onClick={() => play(track.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    play(track.id);
+                  }
+                }}
+              >
+                <span className="row-index">
+                  {isCurrent ? (
+                    <span className="playing-bars">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  ) : (
+                    <span className="row-number">{String(index + 1).padStart(2, "0")}</span>
+                  )}
+                </span>
+                <div className="row-track">
+                  <div className="mini-art">
+                    <Artwork track={track} size="small" />
+                  </div>
+                  <div className="meta">
+                    <b>{track.title}</b>
+                    <small>{isCurrent ? "Now playing" : "Queued"}</small>
+                  </div>
+                </div>
+                <span className="row-reciter">{track.reciter}</span>
+                <span className="row-album">{track.album || "—"}</span>
+                <span className="row-time">{formatTime(track.duration)}</span>
+                <span
+                  className="row-actions"
+                  style={{ justifyContent: "flex-end" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    className="tool-btn"
+                    style={{ width: 28, height: 28 }}
+                    disabled={index === 0}
+                    title="Move up in queue"
+                    aria-label={`Move ${track.title} up`}
+                    onClick={() => moveInQueue(index, index - 1)}
+                  >
+                    <ChevronUp size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="tool-btn"
+                    style={{ width: 28, height: 28 }}
+                    disabled={index === resolvedQueue.length - 1}
+                    title="Move down in queue"
+                    aria-label={`Move ${track.title} down`}
+                    onClick={() => moveInQueue(index, index + 1)}
+                  >
+                    <ChevronDown size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="tool-btn row-delete-btn"
+                    style={{ width: 28, height: 28 }}
+                    title="Remove from queue"
+                    aria-label={`Remove ${track.title} from queue`}
+                    onClick={() => {
+                      removeQueued(track.id);
+                      notify(`Removed “${track.title}” from queue`);
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Queue Snapshots */}
+      <section className="section" style={{ marginTop: 28 }}>
+        <div className="section-head">
+          <div>
+            <span className="eyebrow">SAVED QUEUES</span>
+            <h2>Queue snapshots</h2>
+          </div>
+          {resolvedQueue.length > 0 && (
+            <form
+              className="queue-snapshot-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const label = snapName.trim() || `Queue (${resolvedQueue.length} tracks)`;
+                saveQueueSnapshot(label);
+                setSnapName("");
+                notify(`Saved queue snapshot “${label}”`);
+              }}
+            >
+              <Input
+                value={snapName}
+                onChange={(e) => setSnapName(e.target.value)}
+                placeholder="Snapshot name…"
+                className="w-[210px] shrink-0"
+              />
+              <button type="submit" className="btn btn-primary btn-sm">
+                <Save size={14} /> Save current queue
+              </button>
+            </form>
+          )}
+        </div>
+        {queueSnapshots.length === 0 ? (
+          <p style={{ fontSize: 12, color: "var(--text-3)" }}>
+            Save your current queue as a snapshot to restore it later with one click, or{" "}
+            <button
+              type="button"
+              className="row-link-btn"
+              onClick={() => setPage("library")}
+              style={{ color: "var(--accent)" }}
+            >
+              browse your library
+            </button>{" "}
+            to add more tracks.
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {queueSnapshots.map((snap) => (
+              <div key={snap.at} className="stats-panel folder-row">
+                <span className="folder-icon"><ListOrdered size={16} /></span>
+                <span className="folder-path">
+                  <b>{snap.name}</b> · <small style={{ color: "var(--text-3)" }}>{snap.ids.length} tracks</small>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-xs"
+                  onClick={() => {
+                    loadQueueSnapshot(snap.at);
+                    notify(`Restored queue “${snap.name}”`);
+                  }}
+                >
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn folder-remove"
+                  onClick={() => deleteQueueSnapshot(snap.at)}
+                  aria-label={`Delete snapshot ${snap.name}`}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </>
   );
 }
@@ -800,6 +1650,11 @@ const isPathInside = (root: string, candidate?: string) => {
 
 function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   const folders = usePlayer((s) => s.folders),
+    addedFiles = usePlayer((s) => s.addedFiles),
+    excludedPaths = usePlayer((s) => s.excludedPaths),
+    removeTracksFromLibrary = usePlayer((s) => s.removeTracksFromLibrary),
+    restoreExcludedPaths = usePlayer((s) => s.restoreExcludedPaths),
+    setAddedFiles = usePlayer((s) => s.setAddedFiles),
     loading = usePlayer((s) => s.libraryLoading),
     error = usePlayer((s) => s.libraryError),
     allTracks = usePlayer((s) => s.tracks),
@@ -808,6 +1663,20 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   const pendingCount = pendingRemove
     ? allTracks.filter((t) => isPathInside(pendingRemove, t.path)).length
     : 0;
+
+  const removeSingleAddedFile = (filePath: string) => {
+    const norm = normalizePath(filePath).toLowerCase();
+    const matchingTrackIds = allTracks
+      .filter((t) => normalizePath(t.path ?? t.id).toLowerCase() === norm)
+      .map((t) => t.id);
+    if (matchingTrackIds.length > 0) {
+      removeTracksFromLibrary(matchingTrackIds);
+    } else {
+      setAddedFiles(addedFiles.filter((p) => normalizePath(p).toLowerCase() !== norm));
+    }
+    notify("Removed imported audio file from library");
+  };
+
   return (
     <>
       {pendingRemove && (
@@ -843,9 +1712,23 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
         </Modal>
       )}
       <Heading page="folders">
-        <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
-          <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {excludedPaths.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                restoreExcludedPaths();
+                notify("Restored excluded recordings — rescan or add folder to reload them.");
+              }}
+            >
+              <RotateCcw size={15} /> Restore {excludedPaths.length} excluded
+            </button>
+          )}
+          <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
+            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
+          </button>
+        </div>
       </Heading>
       {error && <div style={{ color: "var(--accent)", fontSize: 12, marginBottom: 12 }}>{error}</div>}
       <div className="stats-panel" style={{ display: "flex", gap: 16, alignItems: "center" }}>
@@ -853,10 +1736,10 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           <Music2 size={24} />
         </div>
         <div>
-          <b style={{ fontSize: 14 }}>{isNativeDesktop ? "Local audio folders" : "Local folders"}</b>
+          <b style={{ fontSize: 14 }}>{isNativeDesktop ? "Local audio folders & imported files" : "Local folders"}</b>
           <p style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
             {isNativeDesktop
-              ? "Folders are indexed locally. Audio files remain where they are; removing a folder from the list does not delete files."
+              ? "Folders and dragged-in audio files are indexed locally. You can remove any folder or individual audio file from the library without deleting files from your disk."
               : "Folder scanning is available in the installed IslamicLib desktop player. This browser view does not access your files."}
           </p>
           <span className="eyebrow" style={{ marginTop: 6 }}>
@@ -864,28 +1747,82 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           </span>
         </div>
       </div>
+
       {folders.length > 0 && (
-        <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
-          {folders.map((folder) => {
-            const count = allTracks.filter((t) => isPathInside(folder, t.path)).length;
-            return (
-              <div key={folder} className="stats-panel folder-row">
-                <span className="folder-icon"><FolderPlus size={16} /></span>
-                <span className="folder-path" title={folder}>{folder}</span>
-                <span className="eyebrow">{count} TRACKS</span>
+        <section className="section" style={{ marginTop: 18 }}>
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">WATCHED DIRECTORIES</span>
+              <h2>Indexed folders ({folders.length})</h2>
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {folders.map((folder) => {
+              const count = allTracks.filter((t) => isPathInside(folder, t.path)).length;
+              return (
+                <div key={folder} className="stats-panel folder-row">
+                  <span className="folder-icon"><FolderPlus size={16} /></span>
+                  <span className="folder-path" title={folder}>{folder}</span>
+                  <span className="eyebrow">{count} TRACKS</span>
+                  <button
+                    className="icon-btn folder-remove"
+                    onClick={() => setPendingRemove(folder)}
+                    aria-label={`Remove folder ${folder}`}
+                    title="Remove from library (files stay on disk)"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {addedFiles.length > 0 && (
+        <section className="section" style={{ marginTop: 22 }}>
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">INDIVIDUAL AUDIO FILES</span>
+              <h2>Directly imported files ({addedFiles.length})</h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => {
+                const norms = new Set(addedFiles.map((p) => normalizePath(p).toLowerCase()));
+                const ids = allTracks
+                  .filter((t) => norms.has(normalizePath(t.path ?? t.id).toLowerCase()))
+                  .map((t) => t.id);
+                removeTracksFromLibrary(ids);
+                setAddedFiles([]);
+                notify("Removed all individually imported files from library");
+              }}
+            >
+              <Trash2 size={14} /> Clear all imported files
+            </button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {addedFiles.map((filePath) => (
+              <div key={filePath} className="stats-panel folder-row">
+                <span className="folder-icon"><FileAudio size={16} /></span>
+                <span className="folder-path" title={filePath}>{filePath}</span>
+                <span className="eyebrow">AUDIO FILE</span>
                 <button
+                  type="button"
                   className="icon-btn folder-remove"
-                  onClick={() => setPendingRemove(folder)}
-                  aria-label={`Remove folder ${folder}`}
-                  title="Remove from library (files stay on disk)"
+                  onClick={() => removeSingleAddedFile(filePath)}
+                  aria-label={`Remove file ${filePath}`}
+                  title="Remove this file from library (file stays on disk)"
                 >
                   <Trash2 size={15} />
                 </button>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        </section>
       )}
+
       {loading && <p style={{ color: "var(--text-3)", fontSize: 12, marginTop: 12 }}>Scanning folder metadata…</p>}
     </>
   );
@@ -950,13 +1887,14 @@ function PrayerAlertRow() {
   );
 }
 
+// About & updates is placed at the top of Settings per user request.
 const SETTINGS_SECTIONS = [
-  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "about", label: "About & updates", icon: BookOpen },
+  { id: "appearance", label: "Appearance & power", icon: Palette },
   { id: "sound", label: "Sound & playback", icon: AudioLines },
   { id: "account", label: "Account & language", icon: CircleUserRound },
   { id: "worship", label: "Prayer alerts", icon: MoonStar },
   { id: "local", label: "Local library", icon: HardDrive },
-  { id: "about", label: "About & credits", icon: BookOpen },
 ] as const;
 type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 
@@ -964,8 +1902,6 @@ const CURATED_ACCENTS = [
   "#ff7182", "#f39c6b", "#e5c07b", "#a7d78f", "#8dd6c7",
   "#79c8ee", "#b8a6ff", "#fa8baf", "#6fe0c0", "#bd9aff",
 ];
-/** Curated palette plus every atmosphere's own accent — the selection ring
- * must always have a match, since picking a theme auto-pairs its accent. */
 const ALL_ACCENTS = Array.from(
   new Set([...CURATED_ACCENTS, ...themes.map((t) => t.accent)]),
 );
@@ -979,6 +1915,8 @@ function SettingsPage() {
     setSurfaceMaterial = usePlayer((s) => s.setSurfaceMaterial),
     appearanceMode = usePlayer((s) => s.appearanceMode),
     setAppearanceMode = usePlayer((s) => s.setAppearanceMode),
+    powerMode = usePlayer((s) => s.powerMode),
+    setPowerMode = usePlayer((s) => s.setPowerMode),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     setVisualizerQuality = usePlayer((s) => s.setVisualizerQuality),
     visualizerFps = usePlayer((s) => s.visualizerFps),
@@ -994,7 +1932,20 @@ function SettingsPage() {
   const setEqualizerPreset = usePlayer((s) => s.setEqualizerPreset);
   const setEqualizerDefault = () => setEqualizerPreset("Flat", [0, 0, 0, 0, 0]);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [section, setSection] = useState<SettingsSectionId>("appearance");
+  const [section, setSection] = useState<SettingsSectionId>("about");
+
+  // Detect monitor refresh rate and cap available FPS options to the monitor's max rate.
+  const monitorHz = useMonitorRefreshRate();
+  const cappedFpsOptions = useMemo(
+    () => VISUALIZER_FPS.filter((rate) => rate <= monitorHz),
+    [monitorHz],
+  );
+
+  useEffect(() => {
+    if (typeof visualizerFps === "number" && visualizerFps > monitorHz) {
+      setVisualizerFps("auto");
+    }
+  }, [visualizerFps, monitorHz, setVisualizerFps]);
 
   // Scroll-spy for the section rail.
   useEffect(() => {
@@ -1017,11 +1968,13 @@ function SettingsPage() {
     return () => observer.disconnect();
   }, []);
 
-  // gsap stagger-in for the settings groups on mount —
-  // layout effect so the hidden state is applied before first paint
   useLayoutEffect(() => {
     if (!rootRef.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      powerMode === "power-saver" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     const ctx = gsap.context(() => {
       gsap.fromTo(
         ".settings-group",
@@ -1030,16 +1983,17 @@ function SettingsPage() {
       );
     }, rootRef);
     return () => ctx.revert();
-  }, []);
+  }, [powerMode]);
 
   const jumpTo = (id: SettingsSectionId) =>
     document
       .querySelector(`[data-settings-section="${id}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      ?.scrollIntoView({ behavior: powerMode === "power-saver" ? "auto" : "smooth", block: "start" });
 
   const resetAppearanceAndSound = () => {
     setTheme("watermelon");
     setAppearanceMode("system");
+    setPowerMode("balanced");
     setAccent("#ff7182");
     setSurfaceMaterial("acrylic");
     setVisualizerQuality("balanced");
@@ -1074,12 +2028,102 @@ function SettingsPage() {
         </div>
 
         <div className="settings-stack">
-          {/* ---------- APPEARANCE ---------- */}
+          {/* ---------- ABOUT & CREDITS (AT TOP OF SETTINGS) ---------- */}
+          <section className="settings-group" data-settings-section="about">
+            <div className="settings-group-title">
+              <span className="eyebrow">UPDATES &amp; CREDITS</span>
+              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
+              <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
+            </div>
+            <UpdateChecker />
+            <div className="about-credit">
+              <span className="overline">Built by</span>
+              <div className="about-credit-row">
+                <div className="about-credit-avatar" aria-hidden="true">MS</div>
+                <div>
+                  <div className="about-credit-name">Mohammad Shariq</div>
+                  <a
+                    className="about-credit-site"
+                    href="https://shariqmohammad.vercel.app"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openExternal("https://shariqmohammad.vercel.app");
+                    }}
+                  >
+                    https://shariqmohammad.vercel.app
+                  </a>
+                </div>
+              </div>
+              <div className="chip-row">
+                <a
+                  className="filter-chip"
+                  href="https://shariqmohammad.vercel.app"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://shariqmohammad.vercel.app");
+                  }}
+                >
+                  <Globe size={12} /> Website · shariqmohammad.vercel.app <ChevronRight size={12} />
+                </a>
+                <a
+                  className="filter-chip"
+                  href="https://github.com/ShariqYT"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://github.com/ShariqYT");
+                  }}
+                >
+                  <Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} />
+                </a>
+                <a
+                  className="filter-chip"
+                  href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/");
+                  }}
+                >
+                  <Briefcase size={12} /> LinkedIn · mohd-shariq-sheikh <ChevronRight size={12} />
+                </a>
+              </div>
+            </div>
+          </section>
+
+          {/* ---------- APPEARANCE & POWER ---------- */}
           <section className="settings-group" data-settings-section="appearance">
             <div className="settings-group-title">
-              <span className="eyebrow">THE ROOM</span>
-              <h2><span className="settings-group-icon"><Palette size={15} /></span> Appearance</h2>
-              <p>Mode, atmosphere, accent and finish — everything is saved on this device.</p>
+              <span className="eyebrow">THE ROOM &amp; PERFORMANCE</span>
+              <h2><span className="settings-group-icon"><Palette size={15} /></span> Appearance &amp; Power Options</h2>
+              <p>Mode, power profile, atmosphere, accent and surface finish — saved on this device.</p>
+            </div>
+
+            <div className="setting-row">
+              <div className="label">
+                <b>Power &amp; graphics profile</b>
+                <small>
+                  Power Saving disables animations, drop-shadows, and audio visualizer, and replaces transparent acrylic blur with solid colors for low-end devices.
+                </small>
+              </div>
+              <div className="mode-switch" role="radiogroup" aria-label="Power and graphics profile">
+                {(
+                  [
+                    ["power-saver", BatteryCharging, "Power Saving"],
+                    ["balanced", Gauge, "Balanced"],
+                    ["performance", Zap, "Full Effects"],
+                  ] as const
+                ).map(([id, Icon, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={powerMode === id}
+                    className={powerMode === id ? "selected" : ""}
+                    onClick={() => setPowerMode(id as PowerMode)}
+                  >
+                    <Icon size={13} /> {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="setting-row">
@@ -1147,7 +2191,14 @@ function SettingsPage() {
             </div>
 
             <div style={{ marginTop: 14 }}>
-              <div className="label" style={{ marginBottom: 10 }}><b>Surface material</b><small>Finish used across panels, cards and the sidebar</small></div>
+              <div className="label" style={{ marginBottom: 10 }}>
+                <b>Surface material</b>
+                <small>
+                  {powerMode === "power-saver"
+                    ? "Power Saving mode is active — transparent blur is replaced with solid opaque colors."
+                    : "Finish used across panels, cards and the sidebar"}
+                </small>
+              </div>
               <div className="material-grid">
                 {surfaceMaterials.map((m) => (
                   <button
@@ -1185,28 +2236,33 @@ function SettingsPage() {
             <SettingSelect title="Visualizer style" value={viz} options={[...VISUALIZER_MODES]} onChange={setViz} />
             <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
             <div className="setting-row">
-              <div className="label"><b>Refresh rate</b><small><DetectedFpsHint /></small></div>
+              <div className="label">
+                <b>Refresh rate</b>
+                <small>
+                  Auto follows your monitor ({monitorHz} Hz detected). Options above {monitorHz} Hz are hidden for your display.
+                </small>
+              </div>
               <Select
                 ariaLabel="Refresh rate"
                 value={String(visualizerFps)}
                 onValueChange={(v) => setVisualizerFps(v === "auto" ? "auto" : (Number(v) as typeof visualizerFps))}
                 options={[
-                  { value: "auto", label: "Auto — monitor Hz" },
-                  ...VISUALIZER_FPS.map((rate) => ({ value: String(rate), label: `${rate} fps` })),
+                  { value: "auto", label: `Auto — monitor (${monitorHz} Hz)` },
+                  ...cappedFpsOptions.map((rate) => ({ value: String(rate), label: `${rate} fps` })),
                 ]}
               />
             </div>
-            <SettingRange title="Default volume" value={volume} min={0} max={100} onChange={setVolume} suffix="%" />
+            <SettingRange title="Default volume" value={Math.round(volume)} min={0} max={100} onChange={(v) => setVolume(Math.round(v))} suffix="%" />
             <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
             <div className="setting-row" style={{ borderBottom: 0 }}>
-              <div className="label"><b>Crossfade</b><small>Fade between recordings for a continuous listen</small></div>
+              <div className="label"><b>Crossfade</b><small>Smooth equal-power audio crossfade between consecutive recordings</small></div>
               <Switch
                 checked={crossfade.enabled}
                 onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
               />
             </div>
             {crossfade.enabled && (
-              <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: v })} suffix="s" />
+              <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: Math.round(v) })} suffix="s" />
             )}
           </section>
 
@@ -1250,72 +2306,11 @@ function SettingsPage() {
             </div>
           </section>
 
-          {/* ---------- ABOUT & CREDITS ---------- */}
-          <section className="settings-group" data-settings-section="about">
-            <div className="settings-group-title">
-              <span className="eyebrow">UPDATES &amp; CREDITS</span>
-              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
-              <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
-            </div>
-            <UpdateChecker />
-            <div className="about-credit">
-              <span className="overline">Built by</span>
-              <div className="about-credit-row">
-                <div className="about-credit-avatar" aria-hidden="true">MS</div>
-                <div>
-                  <div className="about-credit-name">Mohammad Shariq</div>
-                  <a
-                    className="about-credit-site"
-                    href="https://shariqmohammad.vercel.app"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openExternal("https://shariqmohammad.vercel.app");
-                    }}
-                  >
-                    https://shariqmohammad.vercel.app
-                  </a>
-                </div>
-              </div>
-              <div className="chip-row">
-                <a
-                  className="filter-chip"
-                  href="https://shariqmohammad.vercel.app"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://shariqmohammad.vercel.app");
-                  }}
-                >
-                  <Globe size={12} /> Website · shariqmohammad.vercel.app <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://github.com/ShariqYT"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://github.com/ShariqYT");
-                  }}
-                >
-                  <Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/");
-                  }}
-                >
-                  <Briefcase size={12} /> LinkedIn · mohd-shariq-sheikh <ChevronRight size={12} />
-                </a>
-              </div>
-            </div>
-          </section>
-
           <div className="settings-foot">
             <span>
               <b>Restore IslamicLib defaults</b>
               <br />
-              <small>Atmosphere, accent, material, visualizer, speed, volume, EQ and crossfade return to shipped defaults. Your library, favorites, downloads and account are untouched.</small>
+              <small>Atmosphere, power profile, accent, material, visualizer, speed, volume, EQ and crossfade return to shipped defaults. Your library, favorites, downloads and account are untouched.</small>
             </span>
             <Button variant="ghost" size="sm" onClick={resetAppearanceAndSound}>
               <RotateCcw size={14} /> Reset defaults
@@ -1323,28 +2318,6 @@ function SettingsPage() {
           </div>
         </div>
       </div>
-    </>
-  );
-}
-
-function DetectedFpsHint() {
-  const [rate, setRate] = useState<number | null>(() => getRefreshRate());
-  useEffect(() => {
-    detectRefreshRate();
-    const id = window.setInterval(() => {
-      const current = getRefreshRate();
-      if (current !== null) {
-        setRate(current);
-        window.clearInterval(id);
-      }
-    }, 400);
-    return () => window.clearInterval(id);
-  }, []);
-  return (
-    <>
-      {rate
-        ? `Auto follows your monitor (${rate} Hz detected). Pick a fixed rate to cap it.`
-        : "Auto follows your monitor. Pick a fixed rate to cap it."}
     </>
   );
 }
@@ -1357,6 +2330,7 @@ function SettingSelect({ title, value, options, onChange }: { title: string; val
     </div>
   );
 }
+
 function SettingRange({ title, value, min, max, onChange, suffix }: { title: string; value: number; min: number; max: number; onChange: (v: number) => void; suffix: string }) {
   return (
     <div className="setting-row">
@@ -1366,14 +2340,16 @@ function SettingRange({ title, value, min, max, onChange, suffix }: { title: str
           value={[value]}
           min={min}
           max={max}
-          onValueChange={(v) => onChange(v[0]!)}
+          step={1}
+          onValueChange={(v) => onChange(Math.round(v[0]!))}
           className="w-36"
         />
-        <b className="range-value">{value}{suffix}</b>
+        <b className="range-value">{Math.round(value)}{suffix}</b>
       </div>
     </div>
   );
 }
+
 function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="empty-state">
@@ -1383,6 +2359,7 @@ function Empty({ title, text }: { title: string; text: string }) {
     </div>
   );
 }
+
 export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
   const page = usePlayer((state) => state.page);
   return (
@@ -1401,6 +2378,8 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
         <SimpleCollection page="favorites" />
       ) : page === "recent" ? (
         <SimpleCollection page="recent" />
+      ) : page === "queue" ? (
+        <QueuePage />
       ) : page === "folders" ? (
         <FoldersPage onImportFolder={onImportFolder} />
       ) : page === "stats" ? (

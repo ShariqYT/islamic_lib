@@ -1,1492 +1,1353 @@
 /**
- * Settings — SIGNED IN (identity, digest, password), ACCOUNT (report a
- * problem, library sync) and THE ROOM (appearance, saved on this device).
- * Signed-out state shows a compact sign-in panel plus appearance.
+ * Screens 12, 13, 14, 15 of the IslamicLib Player UI Showcase:
+ *  - Screen 12: Settings main menu (Profile card + categorized settings list + sub-screens)
+ *  - Screen 13: Appearance / Theme Selection (Dark | Light | Auto + 3-col theme cards + Power Mode)
+ *  - Screen 14: Surface Material (Live preview card + Default / Glass / Elevated / Outline radio list)
+ *  - Screen 15: Accent Color (Live preview card + 4x2 circular swatches + Custom #HEX input)
+ *  - Plus: Downloads & Storage with instant search, Audio & Playback, and About & Updates with
+ *    authoritative GitHub Releases API check and formatted Markdown release notes.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Alert,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, useThemeActions } from '../theme/ThemeContext';
-import { ATMOSPHERES, ALL_ACCENTS, SURFACE_MATERIALS, mix, withAlpha, type AppearanceMode, type SurfaceMaterial, type ThemeId } from '../theme/tokens';
-import { useSession } from '../auth/SessionContext';
 import {
-  changePassword,
-  getEmailPreferences,
-  setWeeklyDigest,
-  unreadNotificationCount,
-  markAllNotificationsRead,
-} from '../api';
-import { ReportDialog } from '../components/ReportDialog';
-import { Surface } from '../components/Surface';
-import { PrimaryButton, SectionHeader, Overline } from '../components/ui';
-import { EqPanel } from '../components/EqPanel';
+  ATMOSPHERES,
+  SURFACE_MATERIALS,
+  type SurfaceMaterial,
+  type ThemeId,
+  withAlpha,
+} from '../theme/tokens';
+import {
+  formatBytes,
+  loadDownloadedTracks,
+  onDownloadsChanged,
+  removeDownload,
+} from '../downloads';
+import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
+import { Artwork } from '../components/Artwork';
 import {
   APP_VERSION,
   checkForMobileUpdates,
-  getLastMobileUpdateCheck,
-  GITHUB_RELEASES_URL,
   type MobileUpdateCheckResult,
 } from '../updater';
-import { VISUALIZER_MODES } from '../components/AudioVisualizer';
-import { usePlayer } from '../player/PlayerContext';
 
-/* ================= Appearance (THE ROOM) ================= */
+export type SettingsSubScreen =
+  | 'main'
+  | 'appearance'
+  | 'material'
+  | 'accent'
+  | 'audio'
+  | 'downloads'
+  | 'about';
 
-function MaterialThumb({ id }: { id: SurfaceMaterial }) {
-  const t = useTheme();
-  const base = t.surface;
-  const common = {
-    width: '100%' as const,
-    height: 46,
-    borderRadius: 8,
-    overflow: 'hidden' as const,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: t.line,
-  };
-  switch (id) {
-    case 'soft':
-      return <View style={[common, { backgroundColor: base }]} />;
-    case 'glass':
-      return (
-        <LinearGradient colors={['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.03)']} style={common}>
-          <View style={thumbStyles.sheet} />
-        </LinearGradient>
-      );
-    case 'acrylic':
-      return (
-        <LinearGradient colors={[withAlpha(t.accent, 0.34), withAlpha(t.accent, 0.1)]} style={common}>
-          <View style={thumbStyles.sheet} />
-        </LinearGradient>
-      );
-    case 'frost':
-      return (
-        <LinearGradient colors={['rgba(157,184,216,0.4)', 'rgba(157,184,216,0.12)']} style={common}>
-          <View style={thumbStyles.sheet} />
-        </LinearGradient>
-      );
-    case 'clay':
-      return (
-        <View
-          style={[
-            common,
-            {
-              backgroundColor: base,
-              borderColor: 'rgba(255,255,255,0.09)',
-              shadowColor: '#000',
-              shadowOpacity: 0.4,
-              shadowRadius: 5,
-              shadowOffset: { width: 0, height: 3 },
-              elevation: 3,
-            },
-          ]}
-        />
-      );
-    case 'paper':
-      return <View style={[common, { backgroundColor: t.bgElev, borderColor: t.line }]} />;
-    case 'prismatic':
-      return (
-        <LinearGradient
-          colors={[withAlpha(t.accent, 0.75), '#8dd6c7', '#fa8baf', withAlpha(t.accent, 0.75)]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[common, { padding: 1.5 }]}
-        >
-          <View style={{ flex: 1, borderRadius: 7, backgroundColor: t.bgElev }} />
-        </LinearGradient>
-      );
-    case 'slate':
-      return (
-        <LinearGradient colors={['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.0)']} style={[common, { backgroundColor: t.bgElev }]} />
-      );
-    case 'walnut':
-      return (
-        <LinearGradient
-          colors={['#4a3421', '#33241a', '#553d28', '#2b1f16', '#4a3421']}
-          locations={[0, 0.28, 0.5, 0.74, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={common}
-        />
-      );
-  }
+interface Props {
+  initialSubScreen?: SettingsSubScreen;
+  onClose?: () => void;
+  onStartOnboarding?: () => void;
+  onStartTour?: () => void;
+  onOpenReport?: () => void;
 }
-const thumbStyles = StyleSheet.create({
-  sheet: {
-    flex: 1,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    margin: 6,
-  },
-});
 
-function AtmosphereGrid({ mode }: { mode: 'dark' | 'light' }) {
-  const t = useTheme();
-  const { setTheme } = useThemeActions();
-  const styles = useMemo(() => createGridStyles(t), [t]);
-  const items = ATMOSPHERES.filter((a) => a.mode === mode);
+const ACCENT_SWATCHES = [
+  { id: 'purple', name: 'Purple', hex: '#a855f7' },
+  { id: 'gold', name: 'Gold', hex: '#d4ad78' },
+  { id: 'green', name: 'Green', hex: '#22c55e' },
+  { id: 'blue', name: 'Blue', hex: '#6366f1' },
+  { id: 'red', name: 'Red', hex: '#ef4444' },
+  { id: 'pink', name: 'Pink', hex: '#ec4899' },
+  { id: 'orange', name: 'Orange', hex: '#f97316' },
+  { id: 'teal', name: 'Teal', hex: '#14b8a6' },
+] as const;
+
+/**
+ * Clean Markdown release notes renderer (no raw ## or ** markers).
+ */
+function FormattedReleaseNotes({
+  markdown,
+  theme,
+}: {
+  markdown: string;
+  theme: ReturnType<typeof useTheme>;
+}) {
+  const lines = useMemo(
+    () =>
+      markdown
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !/^---+$/.test(l)),
+    [markdown],
+  );
+
+  const stripInline = (text: string) =>
+    text
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+
   return (
-    <View style={{ marginTop: 14 }}>
-      <View style={styles.gridHeader}>
-        <Overline>{mode === 'dark' ? 'DARK ATMOSPHERES' : 'LIGHT ATMOSPHERES'}</Overline>
-        <Text style={{ color: t.text3, fontSize: 9.5 }}>
-          {mode === 'dark' ? 'Deep, low-glare tones' : 'Bright, high-clarity surfaces'}
-        </Text>
-      </View>
-      <View style={styles.grid}>
-        {items.map((a) => {
-          const chosen = t.themeId === a.id;
+    <View style={{ gap: 6, marginTop: 8 }}>
+      {lines.map((line, idx) => {
+        if (/^#{1,3}\s+/.test(line)) {
+          const heading = stripInline(line.replace(/^#{1,3}\s+/, ''));
           return (
-            <Pressable
-              key={a.id}
-              style={[styles.themeChoice, chosen && styles.themeChoiceChosen]}
-              onPress={() => setTheme(a.id as ThemeId)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: chosen }}
+            <Text
+              key={idx}
+              style={{
+                color: theme.accent,
+                fontSize: 12,
+                fontFamily: theme.fonts.uiBold,
+                marginTop: idx === 0 ? 0 : 6,
+                letterSpacing: 0.3,
+              }}
             >
-              {chosen && (
-                <View style={styles.checkBadge}>
-                  <Ionicons name="checkmark" size={9} color="#0e0e11" />
-                </View>
-              )}
-              <View style={[styles.themePreview, { backgroundColor: a.swatches[0] }]}>
-                <View style={[styles.themePreviewBar, { backgroundColor: a.swatches[1] }]} />
-                <View style={[styles.themePreviewDot, { backgroundColor: a.swatches[2] }]} />
-              </View>
-              <Text style={styles.themeName} numberOfLines={1}>{a.name}</Text>
-              <Text style={styles.themeHint} numberOfLines={1}>{a.hint}</Text>
-            </Pressable>
+              {heading}
+            </Text>
           );
-        })}
-      </View>
+        }
+        if (/^[-*]\s+/.test(line)) {
+          const bullet = stripInline(line.replace(/^[-*]\s+/, ''));
+          return (
+            <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 7 }}>
+              <View
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 2.5,
+                  backgroundColor: theme.accent,
+                  marginTop: 6,
+                }}
+              />
+              <Text
+                style={{
+                  flex: 1,
+                  color: theme.text2,
+                  fontSize: 12,
+                  fontFamily: theme.fonts.ui,
+                  lineHeight: 17,
+                }}
+              >
+                {bullet}
+              </Text>
+            </View>
+          );
+        }
+        return (
+          <Text
+            key={idx}
+            style={{
+              color: theme.text2,
+              fontSize: 12,
+              fontFamily: theme.fonts.ui,
+              lineHeight: 17,
+            }}
+          >
+            {stripInline(line)}
+          </Text>
+        );
+      })}
     </View>
   );
 }
 
-function AppearanceSection() {
+export function SettingsScreen({
+  initialSubScreen = 'main',
+  onClose,
+  onStartOnboarding,
+  onStartTour,
+  onOpenReport,
+}: Props) {
   const t = useTheme();
-  const { setAppearanceMode, setAccent, setMaterial, resetAppearance } = useThemeActions();
-  const styles = useMemo(() => createStyles(t), [t]);
-
-  const modes: { id: AppearanceMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { id: 'system', label: 'System', icon: 'phone-portrait-outline' },
-    { id: 'light', label: 'Light', icon: 'sunny-outline' },
-    { id: 'dark', label: 'Dark', icon: 'moon-outline' },
-  ];
-
-  return (
-    <View style={{ marginTop: 22 }}>
-      <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>THE ROOM</Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.groupInner}>
-        <Text style={styles.groupTitle}>Appearance</Text>
-        <Text style={styles.groupSub}>Mode, atmosphere, accent and finish — everything is saved on this device.</Text>
-
-        {/* mode segmented control */}
-        <View style={styles.settingRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>Interface appearance</Text>
-            <Text style={styles.rowSub}>System follows your OS; light and dark pin one mode</Text>
-          </View>
-          <View style={styles.segment}>
-            {modes.map((m) => {
-              const active = t.appearanceMode === m.id;
-              return (
-                <Pressable
-                  key={m.id}
-                  onPress={() => setAppearanceMode(m.id)}
-                  style={[styles.segmentItem, active && styles.segmentItemActive]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: active }}
-                >
-                  <Ionicons name={m.icon} size={13} color={active ? t.accent : t.text2} />
-                  <Text style={[styles.segmentText, active && { color: t.accent }]}>{m.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <AtmosphereGrid mode="dark" />
-        <AtmosphereGrid mode="light" />
-
-        {/* accent swatches */}
-        <View style={{ marginTop: 16 }}>
-          <Text style={styles.rowTitle}>Accent color</Text>
-          <Text style={styles.rowSub}>Active track, primary actions and the now-playing deck</Text>
-          <View style={styles.accentRow}>
-            {ALL_ACCENTS.map((c) => {
-              const chosen = t.accent.toLowerCase() === c.toLowerCase();
-              return (
-                <Pressable
-                  key={c}
-                  onPress={() => setAccent(c)}
-                  style={[styles.accentSwatch, chosen && styles.accentSwatchChosen]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Accent ${c}`}
-                >
-                  <LinearGradient
-                    colors={[c, mix(c, '#000000', 0.38)]}
-                    start={{ x: 0.2, y: 0 }}
-                    end={{ x: 0.8, y: 1 }}
-                    style={styles.accentSwatchInner}
-                  >
-                    {chosen && <Ionicons name="checkmark" size={14} color="#101014" />}
-                  </LinearGradient>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* surface materials */}
-        <View style={{ marginTop: 16 }}>
-          <Text style={styles.rowTitle}>Surface material</Text>
-          <Text style={styles.rowSub}>Finish used across panels and cards</Text>
-          <View style={styles.materialGrid}>
-            {SURFACE_MATERIALS.map((m) => {
-              const chosen = t.material === m.id;
-              return (
-                <Pressable
-                  key={m.id}
-                  onPress={() => setMaterial(m.id)}
-                  style={[styles.materialChoice, chosen && styles.materialChoiceChosen]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: chosen }}
-                >
-                  {chosen && (
-                    <View style={styles.checkBadge}>
-                      <Ionicons name="checkmark" size={9} color="#0e0e11" />
-                    </View>
-                  )}
-                  <MaterialThumb id={m.id} />
-                  <Text style={styles.materialName}>{m.name}</Text>
-                  <Text style={styles.materialDetail} numberOfLines={2}>{m.detail}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* reset */}
-        <View style={styles.settingsFoot}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.footTitle}>Restore defaults</Text>
-            <Text style={styles.footSub}>Atmosphere, accent, material and appearance return to the shipped defaults.</Text>
-          </View>
-          <Pressable style={styles.footButton} onPress={resetAppearance} accessibilityRole="button">
-            <Text style={styles.footButtonText}>Reset</Text>
-          </Pressable>
-        </View>
-      </Surface>
-    </View>
-  );
-}
-
-/* ================= Sound & Playback + About/Credits ================= */
-
-function SoundSection() {
-  const t = useTheme();
-  const styles = useMemo(() => createStyles(t), [t]);
+  const {
+    powerMode,
+    setTheme,
+    setAccent,
+    setMaterial,
+    setAppearanceMode,
+    setPowerMode,
+  } = useThemeActions();
   const player = usePlayer();
-  const speedSteps = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-
-  return (
-    <View style={{ marginTop: 22 }}>
-      <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>
-        LISTENING · SOUND & PLAYBACK
-      </Overline>
-      <EqPanel
-        snapshot={player.eq}
-        onSetBand={player.setEqBand}
-        onApplyPreset={player.applyEqPreset}
-        onSetEnabled={player.setEqEnabled}
-        onReset={player.resetEq}
-      />
-
-      <Surface radius={16} style={[styles.group, { marginTop: 12 }]} contentStyle={styles.rowCardInner}>
-        <Text style={styles.rowTitle}>Visualizer style</Text>
-        <Text style={styles.rowSub}>Live audio canvas in the expanded Now Playing screen.</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
-          {VISUALIZER_MODES.map((mode) => {
-            const active = player.vizMode === mode;
-            return (
-              <Pressable
-                key={mode}
-                onPress={() => player.setVizMode(mode)}
-                style={[
-                  styles.chipPill,
-                  active && { backgroundColor: t.accent, borderColor: t.accent },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Ionicons
-                  name="pulse-outline"
-                  size={13}
-                  color={active ? '#101014' : t.accent}
-                />
-                <Text
-                  style={[
-                    styles.chipPillText,
-                    active && { color: '#101014', fontFamily: t.fonts.uiBold },
-                  ]}
-                >
-                  {mode}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={[styles.hairlineDivider, { marginVertical: 14 }]} />
-
-        <Text style={styles.rowTitle}>Playback speed</Text>
-        <Text style={styles.rowSub}>Pitch-preserved tempo across local and catalog recordings.</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
-          {speedSteps.map((val) => {
-            const active = Math.abs(player.speed - val) < 0.01;
-            return (
-              <Pressable
-                key={val}
-                onPress={() => player.setSpeedValue(val)}
-                style={[
-                  styles.chipPill,
-                  active && { backgroundColor: t.accent, borderColor: t.accent },
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text
-                  style={[
-                    styles.chipPillText,
-                    active && { color: '#101014', fontFamily: t.fonts.uiBold },
-                  ]}
-                >
-                  {val}×
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Surface>
-    </View>
-  );
-}
-
-function AboutSection() {
-  const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
-  const [updateResult, setUpdateResult] = useState<MobileUpdateCheckResult | null>(
-    () => getLastMobileUpdateCheck(),
-  );
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateFeedback, setUpdateFeedback] = useState<string | null>(null);
 
-  const openUrl = useCallback((url: string) => {
-    Linking.openURL(url).catch(() => {});
+  const [subScreen, setSubScreen] = useState<SettingsSubScreen>(initialSubScreen);
+  const [hexDraft, setHexDraft] = useState((t.accent || '#a855f7').toUpperCase());
+  const [downloadSearch, setDownloadSearch] = useState('');
+  const [downloadedTracks, setDownloadedTracks] = useState<PlayerTrack[]>([]);
+
+  // Updater state
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<MobileUpdateCheckResult | null>(null);
+
+  useEffect(() => {
+    setHexDraft((t.accent || '#a855f7').toUpperCase());
+  }, [t.accent]);
+
+  const refreshDownloads = () => {
+    loadDownloadedTracks()
+      .then((list) => setDownloadedTracks(list))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshDownloads();
+    return onDownloadsChanged(refreshDownloads);
   }, []);
 
-  const handleCheckUpdate = useCallback(async () => {
+  const runUpdateCheck = async (silent = false) => {
     setCheckingUpdate(true);
-    setUpdateFeedback(null);
     try {
       const res = await checkForMobileUpdates();
-      setUpdateResult(res);
-      if (res.hasUpdate) {
-        setUpdateFeedback(`Update ${res.tagName} is available! Tap Download Update below.`);
-      } else {
-        setUpdateFeedback(`You are on the latest version (v${APP_VERSION}).`);
+      setUpdateInfo(res);
+      if (!silent && !res.hasUpdate) {
+        Alert.alert('Up to Date', `IslamicLib v${res.currentVersion} is the latest release.`);
       }
-    } catch {
-      setUpdateFeedback('Could not check GitHub Releases right now.');
     } finally {
       setCheckingUpdate(false);
     }
+  };
+
+  useEffect(() => {
+    runUpdateCheck(true);
   }, []);
 
-  const updateDownloadUrl =
-    updateResult?.androidApkUrl ?? updateResult?.releaseUrl ?? GITHUB_RELEASES_URL;
+  const applyHexDraft = () => {
+    const cleaned = hexDraft.trim();
+    const withHash = cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+    if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+      setAccent(withHash.toLowerCase());
+    }
+  };
 
-  return (
-    <View style={{ marginTop: 22 }}>
-      <Overline style={{ marginBottom: 8, paddingHorizontal: 2 }}>
-        UPDATES, ABOUT & CREDITS
-      </Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
-        {/* App Version & Check for Updates box */}
-        <View style={styles.updateBox}>
-          <View style={styles.updateHeaderRow}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={styles.updateBadgeRow}>
-                <View style={styles.versionPill}>
-                  <Text style={styles.versionPillText}>v{APP_VERSION}</Text>
+  const filteredDownloads = useMemo(() => {
+    const q = downloadSearch.trim().toLowerCase();
+    if (!q) return downloadedTracks;
+    return downloadedTracks.filter(
+      (item: PlayerTrack) =>
+        item.title.toLowerCase().includes(q) ||
+        item.artist.toLowerCase().includes(q),
+    );
+  }, [downloadedTracks, downloadSearch]);
+
+  const activeMaterialEntry = useMemo(
+    () =>
+      SURFACE_MATERIALS.find((m) => m.id === t.material) ?? SURFACE_MATERIALS[0],
+    [t.material],
+  );
+
+  // Sub-screen header helper
+  const renderSubHeader = (title: string, backTarget: SettingsSubScreen = 'main') => (
+    <View style={styles.subHeader}>
+      <Pressable
+        onPress={() => setSubScreen(backTarget)}
+        style={styles.backBtn}
+        hitSlop={8}
+        accessibilityLabel="Back"
+      >
+        <Ionicons name="arrow-back" size={18} color={t.text} />
+      </Pressable>
+      <Text style={styles.subHeaderTitle}>{title}</Text>
+      {onClose ? (
+        <Pressable onPress={onClose} style={styles.backBtn} hitSlop={8}>
+          <Ionicons name="close" size={18} color={t.text2} />
+        </Pressable>
+      ) : (
+        <View style={{ width: 36 }} />
+      )}
+    </View>
+  );
+
+  // ============================================================================
+  // SCREEN 13: APPEARANCE / SELECT THEME
+  // ============================================================================
+  if (subScreen === 'appearance') {
+    const filteredAtmospheres =
+      t.appearanceMode === 'light'
+        ? ATMOSPHERES.filter((a) => a.mode === 'light')
+        : t.appearanceMode === 'dark'
+          ? ATMOSPHERES.filter((a) => a.mode === 'dark')
+          : ATMOSPHERES;
+
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderSubHeader('Appearance')}
+
+        {/* Dark | Light | Auto segmented bar */}
+        <View style={styles.segmentedBar}>
+          {(
+            [
+              { id: 'dark', label: 'Dark' },
+              { id: 'light', label: 'Light' },
+              { id: 'system', label: 'Auto' },
+            ] as const
+          ).map((scheme) => {
+            const active = t.appearanceMode === scheme.id;
+            return (
+              <Pressable
+                key={scheme.id}
+                onPress={() => setAppearanceMode(scheme.id)}
+                style={[
+                  styles.segmentItem,
+                  active && { backgroundColor: t.accent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    { color: active ? '#ffffff' : t.text2 },
+                  ]}
+                >
+                  {scheme.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.sectionLabel}>SELECT THEME</Text>
+
+        {/* 3-Column Visual Theme Preview Cards (Screen 13) */}
+        <View style={styles.themeGrid}>
+          {filteredAtmospheres.map((def) => {
+            const active = t.themeId === def.id;
+            const previewAccent = active ? t.accent : def.accent;
+            return (
+              <Pressable
+                key={def.id}
+                onPress={() => setTheme(def.id as ThemeId)}
+                style={[
+                  styles.themeCard,
+                  {
+                    backgroundColor: def.surface,
+                    borderColor: active ? t.accent : t.lineStrong,
+                    borderWidth: active ? 2 : 1,
+                  },
+                ]}
+              >
+                {/* Miniature UI Preview Box */}
+                <View style={[styles.themeMiniScreen, { backgroundColor: def.bg }]}>
+                  <View style={[styles.themeMiniTopBar, { backgroundColor: def.surface2 }]} />
+                  <View style={styles.themeMiniBody}>
+                    <View
+                      style={[
+                        styles.themeMiniArt,
+                        { backgroundColor: withAlpha(previewAccent, 0.28) },
+                      ]}
+                    />
+                    <View style={{ flex: 1, gap: 4 }}>
+                      <View
+                        style={{
+                          height: 5,
+                          width: '80%',
+                          borderRadius: 3,
+                          backgroundColor: def.text,
+                          opacity: 0.75,
+                        }}
+                      />
+                      <View
+                        style={{
+                          height: 4,
+                          width: '55%',
+                          borderRadius: 2,
+                          backgroundColor: previewAccent,
+                        }}
+                      />
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.themeMiniPill,
+                      { backgroundColor: previewAccent },
+                    ]}
+                  />
+                </View>
+
+                <View style={styles.themeCardFooter}>
+                  <Text
+                    style={[
+                      styles.themeCardTitle,
+                      { color: def.text },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {def.name}
+                  </Text>
+                  {active && (
+                    <Ionicons name="checkmark-circle" size={15} color={t.accent} />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Quick navigation cards to Screen 14 (Surface Material) & Screen 15 (Accent Color) */}
+        <View style={{ gap: 8, marginTop: 18 }}>
+          <Pressable
+            onPress={() => setSubScreen('material')}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="layers-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Surface Material</Text>
+              <Text style={styles.menuRowSub}>
+                {activeMaterialEntry.name} · {activeMaterialEntry.detail}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => setSubScreen('accent')}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="color-palette-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Accent Color</Text>
+              <Text style={styles.menuRowSub}>
+                {t.accent.toUpperCase()} · Tap to customize
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        </View>
+
+        {/* Power Mode Card (bottom of Screen 13) */}
+        <View style={[styles.powerModeCard, { marginTop: 14 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+                <Ionicons name="flash-outline" size={18} color={t.accent} />
+              </View>
+              <View>
+                <Text style={styles.menuRowTitle}>Power Mode</Text>
+                <Text style={styles.menuRowSub}>
+                  {powerMode === 'balanced'
+                    ? 'Balanced · 30 fps visuals, blur & ambient glow'
+                    : 'Battery Saver · 10 fps visuals, no blur or glow'}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              onPress={() =>
+                setPowerMode(powerMode === 'balanced' ? 'power-saver' : 'balanced')
+              }
+              style={[styles.powerBadge, { backgroundColor: t.accent }]}
+            >
+              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }}>
+                {powerMode === 'balanced' ? 'Balanced' : 'Saver'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // ============================================================================
+  // SCREEN 14: SURFACE MATERIAL
+  // ============================================================================
+  if (subScreen === 'material') {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderSubHeader('Surface Material', 'appearance')}
+
+        {/* Live Surface Preview Card (top of Screen 14) */}
+        <View
+          style={[
+            styles.livePreviewBox,
+            {
+              backgroundColor: t.surface,
+              borderColor: t.material === 'paper' ? t.accent : t.lineStrong,
+              borderWidth: t.material === 'paper' ? 1.5 : 1,
+            },
+          ]}
+        >
+          <LinearGradient
+            colors={[withAlpha(t.accent, 0.2), 'transparent']}
+            style={StyleSheet.absoluteFill}
+          />
+          <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 8 }]}>
+            LIVE SURFACE PREVIEW · {activeMaterialEntry.name.toUpperCase()}
+          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              padding: 12,
+              borderRadius: 14,
+              backgroundColor: t.surface2,
+              borderWidth: 1,
+              borderColor: t.line,
+            }}
+          >
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 11,
+                backgroundColor: t.accentSoft12,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="musical-notes" size={20} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }}>
+                Nidaa · نشيدة جديدة
+              </Text>
+              <Text style={{ color: t.text2, fontSize: 11.5, marginTop: 2 }}>
+                Rijal Al Fajr · {activeMaterialEntry.name} Surface
+              </Text>
+            </View>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: t.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="play" size={15} color="#fff" style={{ marginLeft: 1.5 }} />
+            </View>
+          </View>
+        </View>
+
+        <Text style={styles.sectionLabel}>CHOOSE SURFACE MATERIAL</Text>
+
+        {/* Radio Selection Cards (Default, Glass, Elevated, Outline, etc.) */}
+        <View style={{ gap: 10 }}>
+          {SURFACE_MATERIALS.map((mat) => {
+            const active = t.material === mat.id;
+            return (
+              <Pressable
+                key={mat.id}
+                onPress={() => setMaterial(mat.id as SurfaceMaterial)}
+                style={[
+                  styles.radioCard,
+                  {
+                    backgroundColor: t.surface,
+                    borderColor: active ? t.accent : t.line,
+                    borderWidth: active ? 1.5 : 1,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuRowTitle}>{mat.name}</Text>
+                  <Text style={styles.menuRowSub}>{mat.detail}</Text>
                 </View>
                 <View
                   style={[
-                    styles.statusPill,
-                    updateResult?.hasUpdate
-                      ? { backgroundColor: t.accentSoft20, borderColor: t.accent }
-                      : { backgroundColor: withAlpha('#22c55e', 0.14), borderColor: withAlpha('#22c55e', 0.35) },
+                    styles.radioOuter,
+                    { borderColor: active ? t.accent : t.text3 },
                   ]}
                 >
-                  <Ionicons
-                    name={updateResult?.hasUpdate ? 'sparkles' : 'checkmark-circle'}
-                    size={11}
-                    color={updateResult?.hasUpdate ? t.accent : '#22c55e'}
-                  />
-                  <Text
-                    style={[
-                      styles.statusPillText,
-                      { color: updateResult?.hasUpdate ? t.accent : '#22c55e' },
-                    ]}
-                  >
-                    {updateResult?.hasUpdate
-                      ? `Update ${updateResult.tagName}`
-                      : 'Production release'}
+                  {active && (
+                    <View style={[styles.radioInner, { backgroundColor: t.accent }]} />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // ============================================================================
+  // SCREEN 15: ACCENT COLOR
+  // ============================================================================
+  if (subScreen === 'accent') {
+    const activeHex = t.accent.toLowerCase();
+
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderSubHeader('Accent Color', 'appearance')}
+
+        {/* Live Accent Preview Card (top of Screen 15) */}
+        <View style={[styles.livePreviewBox, { backgroundColor: t.surface, borderColor: t.lineStrong }]}>
+          <Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 10 }]}>
+            LIVE ACCENT PREVIEW
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 14,
+                overflow: 'hidden',
+                backgroundColor: t.accentSoft12,
+                borderWidth: 1,
+                borderColor: t.accentSoft20,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="color-palette" size={20} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: t.text, fontSize: 14, fontFamily: t.fonts.uiBold }}>
+                Sample Track Title
+              </Text>
+              <Text style={{ color: t.accent, fontSize: 12, fontFamily: t.fonts.uiMedium, marginTop: 2 }}>
+                Artist Name · Active Accent
+              </Text>
+            </View>
+            <View
+              style={{
+                paddingHorizontal: 14,
+                height: 34,
+                borderRadius: 999,
+                backgroundColor: t.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 12, fontFamily: t.fonts.uiBold }}>
+                Playing
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <Text style={styles.sectionLabel}>PRESET SWATCHES</Text>
+
+        {/* 4x2 Circular Color Swatches Grid (Screen 15) */}
+        <View style={styles.swatchGrid}>
+          {ACCENT_SWATCHES.map((swatch) => {
+            const selected = activeHex === swatch.hex.toLowerCase();
+            return (
+              <Pressable
+                key={swatch.id}
+                onPress={() => {
+                  setAccent(swatch.hex);
+                  setHexDraft(swatch.hex.toUpperCase());
+                }}
+                style={styles.swatchCell}
+              >
+                <View
+                  style={[
+                    styles.swatchCircle,
+                    {
+                      backgroundColor: swatch.hex,
+                      borderColor: selected ? '#ffffff' : 'transparent',
+                      borderWidth: selected ? 3 : 0,
+                    },
+                  ]}
+                >
+                  {selected && <Ionicons name="checkmark" size={18} color="#ffffff" />}
+                </View>
+                <Text
+                  style={[
+                    styles.swatchLabel,
+                    selected && { color: t.text, fontFamily: t.fonts.uiBold },
+                  ]}
+                >
+                  {swatch.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.sectionLabel}>CUSTOM COLOR (#HEX)</Text>
+        <View style={styles.customHexCard}>
+          <View
+            style={[
+              styles.customHexDot,
+              { backgroundColor: /^#[0-9a-fA-F]{6}$/.test(hexDraft) ? hexDraft : t.accent },
+            ]}
+          />
+          <TextInput
+            value={hexDraft}
+            onChangeText={setHexDraft}
+            placeholder="#A855F7"
+            placeholderTextColor={t.text3}
+            autoCapitalize="characters"
+            maxLength={7}
+            style={styles.customHexInput}
+          />
+          <Pressable
+            onPress={applyHexDraft}
+            style={[styles.applyHexBtn, { backgroundColor: t.accent }]}
+          >
+            <Text style={{ color: '#fff', fontSize: 12, fontFamily: t.fonts.uiBold }}>
+              Apply
+            </Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // ============================================================================
+  // SUB-SCREEN: DOWNLOADS & STORAGE (with instant search!)
+  // ============================================================================
+  if (subScreen === 'downloads') {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderSubHeader('Downloads & Storage')}
+
+        <View style={styles.searchWrap}>
+          <Ionicons name="search-outline" size={16} color={t.text3} />
+          <TextInput
+            value={downloadSearch}
+            onChangeText={setDownloadSearch}
+            placeholder="Search downloaded tracks…"
+            placeholderTextColor={t.text3}
+            style={styles.searchInput}
+          />
+          {downloadSearch.length > 0 && (
+            <Pressable onPress={() => setDownloadSearch('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={16} color={t.text3} />
+            </Pressable>
+          )}
+        </View>
+
+        <View style={[styles.livePreviewBox, { marginTop: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
+          <View>
+            <Text style={styles.menuRowTitle}>Offline Cache ({downloadedTracks.length} tracks)</Text>
+            <Text style={styles.menuRowSub}>Saved in private device storage</Text>
+          </View>
+        </View>
+
+        {filteredDownloads.length === 0 ? (
+          <View style={{ paddingVertical: 36, alignItems: 'center', gap: 6 }}>
+            <Ionicons name="cloud-download-outline" size={28} color={t.text3} />
+            <Text style={styles.menuRowTitle}>
+              {downloadSearch ? 'No Matching Downloads' : 'No Offline Tracks Yet'}
+            </Text>
+            <Text style={[styles.menuRowSub, { textAlign: 'center', maxWidth: 260 }]}>
+              Tap the download icon on any track in the Online Catalog to save it for offline listening.
+            </Text>
+          </View>
+        ) : (
+          <View style={{ gap: 8, marginTop: 10 }}>
+            {filteredDownloads.map((item, idx) => (
+              <Pressable
+                key={item.id}
+                onPress={() => player.playQueue(filteredDownloads, idx)}
+                style={styles.menuRow}
+              >
+                <Artwork seed={item.seed} label={item.title} size={42} radius={10} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuRowTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.menuRowSub} numberOfLines={1}>
+                    {item.artist}
                   </Text>
                 </View>
-              </View>
-              <Text style={styles.rowTitle}>IslamicLib Player for Android</Text>
-              <Text style={[styles.rowSub, { marginTop: 2 }]}>
-                {updateResult?.hasUpdate
-                  ? `Installed v${APP_VERSION} · Latest ${updateResult.tagName} ready to install`
-                  : updateFeedback ?? 'Checks GitHub Releases for newer Android APK builds.'}
+                {item.onlineId && (
+                  <Pressable
+                    onPress={() => {
+                      if (item.onlineId) removeDownload(item.onlineId);
+                    }}
+                    hitSlop={8}
+                  >
+                    <Ionicons name="trash-outline" size={17} color={t.text3} />
+                  </Pressable>
+                )}
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    );
+  }
+
+  // ============================================================================
+  // SUB-SCREEN: ABOUT & UPDATES (GitHub Releases API + Formatted Release Notes)
+  // ============================================================================
+  if (subScreen === 'about') {
+    return (
+      <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {renderSubHeader('About IslamicLib')}
+
+        <View style={styles.livePreviewBox}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Text style={styles.menuRowTitle}>IslamicLib v{APP_VERSION}</Text>
+              <Text style={styles.menuRowSub}>
+                {updateInfo?.hasUpdate
+                  ? `Update available · v${updateInfo.latestVersion}`
+                  : 'Checked against GitHub Releases · ShariqYT/islamic_lib'}
               </Text>
             </View>
-          </View>
-
-          <View style={styles.updateActionRow}>
             <Pressable
-              onPress={handleCheckUpdate}
+              onPress={() => runUpdateCheck(false)}
               disabled={checkingUpdate}
-              style={[
-                styles.updateBtnPrimary,
-                updateResult?.hasUpdate && styles.updateBtnOutline,
-                checkingUpdate && { opacity: 0.65 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Check for updates"
+              style={[styles.applyHexBtn, { backgroundColor: t.accent }]}
             >
               {checkingUpdate ? (
-                <ActivityIndicator size="small" color={updateResult?.hasUpdate ? t.accent : '#ffffff'} />
+                <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Ionicons
-                  name="refresh"
-                  size={14}
-                  color={updateResult?.hasUpdate ? t.text : '#ffffff'}
-                />
-              )}
-              <Text
-                style={[
-                  styles.updateBtnPrimaryText,
-                  updateResult?.hasUpdate && { color: t.text },
-                ]}
-              >
-                {checkingUpdate ? 'Checking…' : 'Check for updates'}
-              </Text>
-            </Pressable>
-
-            {updateResult?.hasUpdate ? (
-              <Pressable
-                onPress={() => openUrl(updateDownloadUrl)}
-                style={styles.updateBtnPrimary}
-                accessibilityRole="link"
-                accessibilityLabel={`Download ${updateResult.tagName} APK`}
-              >
-                <Ionicons name="download-outline" size={14} color={'#ffffff'} />
-                <Text style={styles.updateBtnPrimaryText}>
-                  Download {updateResult.tagName} APK
+                <Text style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+                  Check Updates
                 </Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={() => openUrl(updateResult?.releaseUrl ?? GITHUB_RELEASES_URL)}
-                style={styles.updateBtnOutline}
-                accessibilityRole="link"
-                accessibilityLabel="View release notes on GitHub"
-              >
-                <Ionicons name="open-outline" size={13} color={t.text2} />
-                <Text style={styles.updateBtnOutlineText}>Releases</Text>
-              </Pressable>
-            )}
+              )}
+            </Pressable>
           </View>
 
-          {updateResult?.hasUpdate && updateResult.notes ? (
-            <View style={styles.updateNotesBox}>
-              <Text style={styles.updateNotesTitle}>What&apos;s new in {updateResult.tagName}</Text>
-              <Text style={styles.updateNotesText} numberOfLines={5}>
-                {updateResult.notes}
+          {updateInfo?.notes ? (
+            <View
+              style={{
+                marginTop: 12,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: t.line,
+              }}
+            >
+              <Text style={{ color: t.text, fontSize: 12.5, fontFamily: t.fonts.uiBold }}>
+                Release Notes · v{updateInfo.latestVersion}
               </Text>
+              <FormattedReleaseNotes markdown={updateInfo.notes} theme={t} />
             </View>
           ) : null}
-        </View>
 
-        <View style={[styles.hairlineDivider, { marginVertical: 14 }]} />
-
-        <Text style={styles.rowTitle}>About IslamicLib</Text>
-        <Text style={[styles.rowSub, { marginTop: 4, lineHeight: 18 }]}>
-          IslamicLib brings the full website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together across Android, desktop and the web.
-        </Text>
-
-        <View style={styles.creditBox}>
-          <Text style={styles.creditOverline}>BUILT BY</Text>
-          <View style={styles.creditIdentity}>
-            <LinearGradient
-              colors={[t.accent, mix(t.accent, '#5b21b6', 0.45)]}
-              style={styles.creditAvatar}
-            >
-              <Text style={styles.creditAvatarText}>MS</Text>
-            </LinearGradient>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.creditName}>Mohammad Shariq</Text>
-              <Pressable onPress={() => openUrl('https://shariqmohammad.vercel.app')}>
-                <Text style={[styles.creditSite, { color: t.accent }]} numberOfLines={1}>
-                  https://shariqmohammad.vercel.app
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.creditLinks}>
+          {updateInfo?.hasUpdate && (
             <Pressable
-              onPress={() => openUrl('https://shariqmohammad.vercel.app')}
-              style={styles.chipPill}
-              accessibilityRole="link"
-              accessibilityLabel="Mohammad Shariq website"
+              onPress={() => {
+                // A missing APK means the release is not downloadable yet; open
+                // the release page (where the state is explained) instead of a
+                // download route that would fail.
+                const target = updateInfo.androidApkUrl || updateInfo.releaseUrl;
+                if (target) Linking.openURL(target).catch(() => {});
+              }}
+              style={[
+                styles.applyHexBtn,
+                {
+                  marginTop: 14,
+                  backgroundColor: t.accent,
+                  height: 40,
+                  justifyContent: 'center',
+                },
+              ]}
             >
-              <Ionicons name="globe-outline" size={13} color={t.accent} />
-              <Text style={styles.chipPillText}>shariqmohammad.vercel.app</Text>
-              <Ionicons name="open-outline" size={12} color={t.text3} />
+              <Text style={{ color: '#fff', fontSize: 12.5, fontFamily: t.fonts.uiBold }}>
+                Download & Install v{updateInfo.latestVersion}
+              </Text>
             </Pressable>
-
-            <Pressable
-              onPress={() => openUrl('https://github.com/ShariqYT')}
-              style={styles.chipPill}
-              accessibilityRole="link"
-              accessibilityLabel="GitHub ShariqYT"
-            >
-              <Ionicons name="logo-github" size={13} color={t.accent} />
-              <Text style={styles.chipPillText}>github.com/ShariqYT</Text>
-              <Ionicons name="open-outline" size={12} color={t.text3} />
-            </Pressable>
-
-            <Pressable
-              onPress={() => openUrl('https://www.linkedin.com/in/mohd-shariq-sheikh/')}
-              style={styles.chipPill}
-              accessibilityRole="link"
-              accessibilityLabel="LinkedIn Mohammad Shariq"
-            >
-              <Ionicons name="logo-linkedin" size={13} color={t.accent} />
-              <Text style={styles.chipPillText}>mohd-shariq-sheikh</Text>
-              <Ionicons name="open-outline" size={12} color={t.text3} />
-            </Pressable>
-          </View>
+          )}
         </View>
-      </Surface>
-    </View>
-  );
-}
+      </ScrollView>
+    );
+  }
 
-/* ================= Sign-in (signed-out) ================= */
-
-function SignInForm() {
-  const t = useTheme();
-  const styles = useMemo(() => createStyles(t), [t]);
-  const session = useSession();
-  const [reportVisible, setReportVisible] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = useCallback(async () => {
-    if (!email.trim() || !password) {
-      setError('Enter your email and password.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await session.signIn(email, password);
-    } catch (e: any) {
-      setError(e?.message ?? 'Sign in failed. Check your email and password.');
-    } finally {
-      setBusy(false);
-    }
-  }, [email, password, session]);
-
+  // ============================================================================
+  // SCREEN 12: SETTINGS MAIN MENU
+  // ============================================================================
   return (
-    <ScrollView contentContainerStyle={styles.signinContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      <Surface radius={20} style={styles.authCard} contentStyle={styles.authCardInner}>
-        <View style={styles.heroMark}>
-          <View style={styles.heroGlow} />
-          <View style={styles.heroCore}>
-            <Ionicons name="moon" size={26} color={t.accent} />
-          </View>
-        </View>
-        <Text style={styles.heroTitle}>Your account</Text>
-        <Text style={styles.heroSub}>
-          One account for the website, the desktop app and this player — sync your favorites and stream the full catalog.
-        </Text>
-
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>EMAIL</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            placeholderTextColor={t.text3}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            returnKeyType="next"
-          />
-        </View>
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>PASSWORD</Text>
-          <View style={styles.passwordRow}>
-            <TextInput
-              style={[styles.input, { flex: 1 }]}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              placeholderTextColor={t.text3}
-              secureTextEntry={!showPassword}
-              autoCapitalize="none"
-              returnKeyType="go"
-              onSubmitEditing={submit}
-            />
-            <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.eye} hitSlop={10} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-              <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={19} color={t.text2} />
-            </Pressable>
-          </View>
-        </View>
-
-        {error && <Text style={styles.errorText}>{error}</Text>}
-
-        <PrimaryButton
-          label={busy ? 'Signing in…' : 'Sign in'}
-          onPress={submit}
-          disabled={busy}
-          icon={busy ? undefined : 'log-in-outline'}
-          style={{ marginTop: 6, alignSelf: 'stretch' }}
-        />
-        <Text style={styles.finePrint}>
-          New here? Create your account on the IslamicLib website — the email must be verified before signing in here.
-        </Text>
-      </Surface>
-
-      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>ACCOUNT</Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
-        <Pressable style={styles.rowCard} onPress={() => setReportVisible(true)} accessibilityRole="button">
-          <View style={styles.rowIconWrap}>
-            <Ionicons name="bug-outline" size={17} color={t.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>Report a problem</Text>
-            <Text style={styles.rowSub}>UI bugs, errors, crashes and suggestions — no account needed.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={17} color={t.text3} />
-        </Pressable>
-      </Surface>
-
-      <SoundSection />
-      <AppearanceSection />
-      <AboutSection />
-      <ReportDialog visible={reportVisible} onClose={() => setReportVisible(false)} page="/settings" />
-      <View style={{ height: 30 }} />
-    </ScrollView>
-  );
-}
-
-/* ================= Signed-in panel ================= */
-
-function SignedInPanel() {
-  const t = useTheme();
-  const styles = useMemo(() => createStyles(t), [t]);
-  const session = useSession();
-  const profile = session.profile;
-  const [digest, setDigest] = useState<boolean | null>(null);
-  const [reportVisible, setReportVisible] = useState(false);
-  const [unread, setUnread] = useState<number>(-1);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    getEmailPreferences().then(setDigest).catch(() => setDigest(null));
-    unreadNotificationCount().then(setUnread).catch(() => setUnread(-1));
-  }, []);
-
-  const displayName = profile?.name?.trim() || profile?.email?.split('@')[0] || 'Signed in';
-  const roleLabel = (profile?.role ?? 'USER')
-    .split('_')
-    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
-    .join(' ');
-  const plan = profile?.role && profile.role !== 'USER' ? 'Premium' : 'Free';
-
-  const toggleDigest = useCallback(async (value: boolean) => {
-    setDigest(value);
-    try {
-      await setWeeklyDigest(value);
-    } catch {
-      setDigest(!value);
-    }
-  }, []);
-
-  const submitPassword = useCallback(async () => {
-    if (!currentPassword || newPassword.length < 8) {
-      setPasswordMsg('Use your current password and a new password of at least 8 characters.');
-      return;
-    }
-    setBusy(true);
-    setPasswordMsg(null);
-    try {
-      await changePassword(currentPassword, newPassword);
-      setCurrentPassword('');
-      setNewPassword('');
-      setPasswordMsg('Password updated.');
-    } catch (e: any) {
-      setPasswordMsg(e?.message ?? 'Could not change the password.');
-    } finally {
-      setBusy(false);
-    }
-  }, [currentPassword, newPassword]);
-
-  return (
-    <ScrollView contentContainerStyle={styles.signedInContent} showsVerticalScrollIndicator={false}>
-      {/* profile identity */}
-      <Surface radius={16} style={styles.profileCard} contentStyle={styles.profileCardInner}>
-        <View style={styles.profileAvatar}>
-          <Text style={styles.profileInitial}>{displayName.charAt(0).toUpperCase()}</Text>
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.profileTitle} numberOfLines={1}>{displayName}</Text>
-          {profile?.email ? <Text style={styles.profileEmail} numberOfLines={1}>{profile.email}</Text> : null}
-          <View style={styles.planRow}>
-            <View style={styles.planPill}>
-              <Text style={styles.planPillText}>{plan.toUpperCase()}</Text>
-            </View>
-            <Text style={styles.planRole}>{roleLabel}</Text>
-          </View>
-        </View>
-      </Surface>
-
-      {unread > 0 && (
-        <Pressable
-          style={({ pressed }) => [styles.noticeCard, pressed && { opacity: 0.9 }]}
-          onPress={() => markAllNotificationsRead().then(() => setUnread(0)).catch(() => {})}
-        >
-          <Ionicons name="notifications" size={17} color={t.accent} />
-          <Text style={styles.noticeText}>{unread} unread notification{unread === 1 ? '' : 's'} — tap to mark all read</Text>
-        </Pressable>
-      )}
-
-      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>PREFERENCES</Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
-        <View style={styles.rowCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>Weekly digest email</Text>
-            <Text style={styles.rowSub}>New recordings and features, once a week.</Text>
-          </View>
-          <Switch
-            value={digest ?? false}
-            disabled={digest === null}
-            onValueChange={toggleDigest}
-            trackColor={{ false: t.surface3, true: t.accentSoft20 }}
-            thumbColor={digest ? t.accent : t.text3}
-            ios_backgroundColor={t.surface3}
-          />
-        </View>
-      </Surface>
-
-      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>CHANGE PASSWORD</Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
-        <TextInput
-          style={styles.input}
-          value={currentPassword}
-          onChangeText={setCurrentPassword}
-          placeholder="Current password"
-          placeholderTextColor={t.text3}
-          secureTextEntry
-          autoCapitalize="none"
-        />
-        <TextInput
-          style={[styles.input, { marginTop: 10 }]}
-          value={newPassword}
-          onChangeText={setNewPassword}
-          placeholder="New password (8+ characters)"
-          placeholderTextColor={t.text3}
-          secureTextEntry
-          autoCapitalize="none"
-        />
-        {passwordMsg && <Text style={styles.infoText}>{passwordMsg}</Text>}
-        <Pressable style={styles.outlineButton} onPress={submitPassword} disabled={busy} accessibilityRole="button">
-          {busy ? <ActivityIndicator color={t.accent} /> : <Text style={styles.outlineButtonText}>Update password</Text>}
-        </Pressable>
-      </Surface>
-
-      <Overline style={{ marginTop: 22, marginBottom: 8, paddingHorizontal: 2 }}>ACCOUNT</Overline>
-      <Surface radius={16} style={styles.group} contentStyle={styles.rowCardInner}>
-        <Pressable style={styles.rowCard} onPress={() => setReportVisible(true)} accessibilityRole="button">
-          <View style={styles.rowIconWrap}>
-            <Ionicons name="bug-outline" size={17} color={t.accent} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>Report a problem</Text>
-            <Text style={styles.rowSub}>UI bugs, errors, crashes and suggestions — sent with diagnostics attached.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={17} color={t.text3} />
-        </Pressable>
-      </Surface>
-
-      <SoundSection />
-      <AppearanceSection />
-      <AboutSection />
-
-      <Pressable style={styles.signOutButton} onPress={session.signOut} accessibilityRole="button">
-        <Ionicons name="log-out-outline" size={17} color={t.danger} />
-        <Text style={styles.signOutText}>Sign out</Text>
-      </Pressable>
-
-      <ReportDialog visible={reportVisible} onClose={() => setReportVisible(false)} page="/settings" />
-      <View style={{ height: 30 }} />
-    </ScrollView>
-  );
-}
-
-export function SettingsScreen() {
-  const t = useTheme();
-  const session = useSession();
-  const styles = useMemo(() => createStyles(t), [t]);
-  return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <SectionHeader overline="SETTINGS" title="Settings" />
-        {session.status === 'loading' ? (
-          <ActivityIndicator color={t.accent} style={{ marginTop: 60 }} />
-        ) : session.signedIn ? (
-          <SignedInPanel />
-        ) : (
-          <SignInForm />
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* Top Bar */}
+      <View style={styles.mainHeader}>
+        <Text style={styles.mainTitle}>Settings</Text>
+        {onClose && (
+          <Pressable onPress={onClose} style={styles.backBtn} hitSlop={8}>
+            <Ionicons name="close" size={18} color={t.text2} />
+          </Pressable>
         )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </View>
+
+      {/* Profile / Listener Card (Screen 12) */}
+      <View style={styles.profileCard}>
+        <LinearGradient
+          colors={[t.accent, '#4f46e5']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.profileAvatar}
+        >
+          <Text style={styles.profileAvatarText}>S</Text>
+        </LinearGradient>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.profileName}>Shariq · IslamicLib</Text>
+          <Text style={styles.profileSub}>Pure Vocal Edition · v{APP_VERSION}</Text>
+        </View>
+        <View style={[styles.profileBadge, { backgroundColor: t.accentSoft12, borderColor: t.accentSoft20 }]}>
+          <Text style={{ color: t.accent, fontSize: 10.5, fontFamily: t.fonts.uiBold }}>
+            STUDIO
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.sectionLabel}>CUSTOMIZATION</Text>
+      <View style={{ gap: 8 }}>
+        <Pressable onPress={() => setSubScreen('appearance')} style={styles.menuRow}>
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="color-wand-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>Appearance & Themes</Text>
+            <Text style={styles.menuRowSub}>
+              {t.atmosphere.name} ({t.atmosphere.hint}) · {powerMode.toUpperCase()} mode
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+
+        <Pressable onPress={() => setSubScreen('material')} style={styles.menuRow}>
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="layers-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>Surface Material</Text>
+            <Text style={styles.menuRowSub}>
+              {activeMaterialEntry.name} · {activeMaterialEntry.detail}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+
+        <Pressable onPress={() => setSubScreen('accent')} style={styles.menuRow}>
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="color-palette-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>Accent Color</Text>
+            <Text style={styles.menuRowSub}>
+              {t.accent.toUpperCase()} · 8 studio swatches + custom HEX
+            </Text>
+          </View>
+          <View style={[styles.accentPreviewDot, { backgroundColor: t.accent }]} />
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+      </View>
+
+      <Text style={styles.sectionLabel}>PLAYBACK & STORAGE</Text>
+      <View style={{ gap: 8 }}>
+        <Pressable
+          onPress={() => {
+            onClose?.();
+            player.setExpanded(true);
+          }}
+          style={styles.menuRow}
+        >
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="options-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>Audio, 5-Band EQ & Hearing Safety</Text>
+            <Text style={styles.menuRowSub}>
+              Volume {Math.round(player.volume * 100)}% (1% steps) · 50%+ Ear Protection enabled
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+
+        <Pressable onPress={() => setSubScreen('downloads')} style={styles.menuRow}>
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="cloud-download-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>Downloads & Offline Storage</Text>
+            <Text style={styles.menuRowSub}>
+              {downloadedTracks.length} tracks cached for offline listening
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+      </View>
+
+      <Text style={styles.sectionLabel}>SYSTEM, TOUR & UPDATES</Text>
+      <View style={{ gap: 8 }}>
+        {onStartTour && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onStartTour();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="compass-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Take the Guided Tour</Text>
+              <Text style={styles.menuRowSub}>
+                Step-by-step interactive walkthrough of IslamicLib Player
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
+        {onStartOnboarding && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onStartOnboarding();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="person-circle-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Welcome, Onboarding & Sign In</Text>
+              <Text style={styles.menuRowSub}>
+                Account benefits, cloud sync details & sign-in screen
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
+        {onOpenReport && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onOpenReport();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="bug-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Report a Bug or Suggestion</Text>
+              <Text style={styles.menuRowSub}>
+                Send feedback with diagnostics or open a GitHub Issue
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
+        <Pressable onPress={() => setSubScreen('about')} style={styles.menuRow}>
+          <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+            <Ionicons name="information-circle-outline" size={18} color={t.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuRowTitle}>About IslamicLib & Updates</Text>
+            <Text style={styles.menuRowSub}>
+              v{APP_VERSION} · Live GitHub Releases updater & changelog
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={17} color={t.text3} />
+        </Pressable>
+      </View>
+    </ScrollView>
   );
 }
-
-/* ================= styles ================= */
-
-const createGridStyles = (t: ReturnType<typeof useTheme>) =>
-  StyleSheet.create({
-    gridHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'baseline',
-      marginBottom: 8,
-    },
-    grid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-    },
-    themeChoice: {
-      width: '31.4%',
-      borderRadius: 14,
-      padding: 6,
-      borderWidth: 1,
-      borderColor: t.line,
-      backgroundColor: withAlpha(t.text, 0.03),
-    },
-    themeChoiceChosen: {
-      borderColor: t.accent,
-      backgroundColor: t.accentSoft12,
-      shadowColor: t.accent,
-      shadowOpacity: 0.3,
-      shadowRadius: 10,
-      elevation: 3,
-    },
-    themePreview: {
-      height: 48,
-      borderRadius: 9,
-      overflow: 'hidden',
-      justifyContent: 'flex-end',
-      padding: 6,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: 'rgba(255,255,255,0.08)',
-    },
-    themePreviewBar: {
-      height: 8,
-      borderRadius: 4,
-      marginBottom: 4,
-      opacity: 0.9,
-    },
-    themePreviewDot: {
-      width: 12,
-      height: 12,
-      borderRadius: 6,
-    },
-    checkBadge: {
-      position: 'absolute',
-      top: 3,
-      right: 3,
-      zIndex: 2,
-      width: 16,
-      height: 16,
-      borderRadius: 8,
-      backgroundColor: t.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    themeName: {
-      color: t.text,
-      fontSize: 11,
-      fontFamily: t.fonts.uiSemiBold,
-      marginTop: 6,
-    },
-    themeHint: {
-      color: t.text3,
-      fontSize: 8,
-      marginTop: 1,
-    },
-  });
 
 const createStyles = (t: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: 'transparent' },
-    checkBadge: {
-      position: 'absolute',
-      top: 3,
-      right: 3,
-      zIndex: 2,
-      width: 17,
-      height: 17,
-      borderRadius: 8.5,
-      backgroundColor: t.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
+    root: {
+      flex: 1,
+      backgroundColor: t.bg,
     },
-    signinContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 30 },
-    authCard: { alignSelf: 'stretch' },
-    authCardInner: { padding: 22, alignItems: 'center' },
-    heroMark: {
-      width: 74,
-      height: 74,
+    content: {
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 120,
+    },
+    mainHeader: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      justifyContent: 'space-between',
       marginBottom: 14,
-      marginTop: 4,
     },
-    heroGlow: {
-      ...StyleSheet.absoluteFill,
-      borderRadius: 37,
-      backgroundColor: t.accentSoft20,
-      opacity: 0.7,
-      transform: [{ scale: 1.35 }],
-    },
-    heroCore: {
-      width: 64,
-      height: 64,
-      borderRadius: 32,
-      borderWidth: 1,
-      borderColor: withAlpha(t.accent, 0.4),
-      backgroundColor: t.accentSoft12,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    heroTitle: {
+    mainTitle: {
       color: t.text,
-      fontSize: 20,
+      fontSize: 22,
       fontFamily: t.fonts.uiBold,
       letterSpacing: -0.4,
     },
-    heroSub: {
-      color: t.text2,
-      fontSize: 12.5,
-      lineHeight: 18.5,
-      textAlign: 'center',
-      marginTop: 6,
-      marginBottom: 18,
-      maxWidth: 300,
-    },
-    field: { alignSelf: 'stretch', marginBottom: 13 },
-    fieldLabel: {
-      color: t.text3,
-      fontSize: 9,
-      fontFamily: t.fonts.uiBold,
-      letterSpacing: 1.6,
-      marginBottom: 6,
-    },
-    input: {
-      height: 46,
-      borderRadius: 12,
-      backgroundColor: withAlpha(t.text, 0.05),
-      borderWidth: 1,
-      borderColor: t.line,
-      color: t.text,
-      fontSize: 14,
-      fontFamily: t.fonts.ui,
-      paddingHorizontal: 14,
-    },
-    passwordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    eye: { width: 40, height: 46, alignItems: 'center', justifyContent: 'center' },
-    errorText: { color: t.danger, fontSize: 12, marginTop: 2, marginBottom: 4, alignSelf: 'stretch' },
-    finePrint: {
-      color: t.text3,
-      fontSize: 10.5,
-      lineHeight: 16,
-      textAlign: 'center',
-      marginTop: 14,
-      maxWidth: 280,
-    },
-    signedInContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 30 },
-    profileCard: { alignSelf: 'stretch' },
-    profileCardInner: {
+    subHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 14,
-      padding: 16,
+      justifyContent: 'space-between',
+      marginBottom: 16,
     },
-    profileAvatar: {
-      width: 54,
-      height: 54,
-      borderRadius: 27,
-      backgroundColor: t.accent,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    profileInitial: {
-      color: '#101014',
-      fontSize: 22,
-      fontFamily: t.fonts.uiBold,
-    },
-    profileTitle: {
-      color: t.text,
-      fontSize: 16,
-      fontFamily: t.fonts.uiSemiBold,
-      letterSpacing: -0.2,
-    },
-    profileEmail: {
-      color: t.text2,
-      fontSize: 12,
-      fontFamily: t.fonts.ui,
-      marginTop: 2,
-    },
-    planRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      marginTop: 9,
-    },
-    planPill: {
-      paddingHorizontal: 9,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: withAlpha(t.accent, 0.16),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: withAlpha(t.accent, 0.45),
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    planPillText: {
-      color: t.accent,
-      fontSize: 8.5,
-      fontFamily: t.fonts.uiBold,
-      letterSpacing: 1.2,
-    },
-    planRole: {
-      color: t.text3,
-      fontSize: 10.5,
-      fontFamily: t.fonts.uiMedium,
-    },
-    rowIconWrap: {
+    backBtn: {
       width: 36,
       height: 36,
       borderRadius: 11,
-      backgroundColor: t.accentSoft12,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.line,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    profileSub: { color: t.text2, fontSize: 11.5, lineHeight: 17, marginTop: 3 },
-    noticeCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      marginTop: 12,
-      backgroundColor: t.accentSoft12,
-      borderWidth: 1,
-      borderColor: withAlpha(t.accent, 0.35),
-      borderRadius: 12,
-      paddingHorizontal: 13,
-      paddingVertical: 11,
-    },
-    noticeText: { flex: 1, color: t.accent, fontSize: 12, lineHeight: 17 },
-    rowCardInner: { padding: 15 },
-    rowCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    rowTitle: {
+    subHeaderTitle: {
       color: t.text,
-      fontSize: 13.5,
-      fontFamily: t.fonts.uiSemiBold,
-      letterSpacing: -0.1,
-    },
-    rowSub: { color: t.text2, fontSize: 11.5, marginTop: 2 },
-    infoText: { color: t.text2, fontSize: 12, marginTop: 10 },
-    outlineButton: {
-      height: 44,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: withAlpha(t.accent, 0.5),
-      backgroundColor: t.accentSoft12,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 12,
-    },
-    outlineButtonText: { color: t.accent, fontFamily: t.fonts.uiSemiBold, fontSize: 13 },
-    signOutButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 8,
-      marginTop: 22,
-      height: 46,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: withAlpha(t.danger, 0.4),
-    },
-    signOutText: { color: t.danger, fontFamily: t.fonts.uiSemiBold, fontSize: 13 },
-    /* appearance group */
-    group: { alignSelf: 'stretch' },
-    groupInner: { padding: 18 },
-    groupTitle: {
-      color: t.text,
-      fontSize: 16,
+      fontSize: 17,
       fontFamily: t.fonts.uiBold,
-      letterSpacing: -0.3,
     },
-    groupSub: {
-      color: t.text2,
-      fontSize: 11.5,
-      lineHeight: 17,
-      marginTop: 3,
-      marginBottom: 6,
-    },
-    settingRow: {
+    profileCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      paddingTop: 12,
-      paddingBottom: 4,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: t.line,
-      marginTop: 10,
+      padding: 14,
+      borderRadius: 16,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.lineStrong,
     },
-    segment: {
+    profileAvatar: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileAvatarText: {
+      color: '#ffffff',
+      fontSize: 18,
+      fontFamily: t.fonts.uiBold,
+    },
+    profileName: {
+      color: t.text,
+      fontSize: 15,
+      fontFamily: t.fonts.uiBold,
+    },
+    profileSub: {
+      color: t.text2,
+      fontSize: 12,
+      fontFamily: t.fonts.ui,
+      marginTop: 2,
+    },
+    profileBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    sectionLabel: {
+      color: t.text3,
+      fontSize: 10.5,
+      fontFamily: t.fonts.uiBold,
+      letterSpacing: 1.2,
+      marginTop: 18,
+      marginBottom: 8,
+    },
+    menuRow: {
       flexDirection: 'row',
-      backgroundColor: withAlpha(t.text, 0.05),
-      borderRadius: 10,
+      alignItems: 'center',
+      gap: 12,
+      padding: 13,
+      borderRadius: 15,
+      backgroundColor: t.surface,
       borderWidth: 1,
       borderColor: t.line,
-      padding: 3,
-      gap: 2,
+    },
+    menuIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    menuRowTitle: {
+      color: t.text,
+      fontSize: 13.5,
+      fontFamily: t.fonts.uiBold,
+    },
+    menuRowSub: {
+      color: t.text2,
+      fontSize: 11.5,
+      fontFamily: t.fonts.ui,
+      marginTop: 2,
+    },
+    accentPreviewDot: {
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+    },
+    segmentedBar: {
+      flexDirection: 'row',
+      padding: 4,
+      borderRadius: 13,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.line,
+      gap: 4,
     },
     segmentItem: {
+      flex: 1,
+      height: 34,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segmentLabel: {
+      fontSize: 12.5,
+      fontFamily: t.fonts.uiBold,
+    },
+    themeGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    themeCard: {
+      width: '31%',
+      flexGrow: 1,
+      borderRadius: 14,
+      padding: 8,
+      gap: 7,
+    },
+    themeMiniScreen: {
+      height: 64,
+      borderRadius: 9,
+      padding: 6,
+      justifyContent: 'space-between',
+    },
+    themeMiniTopBar: {
+      height: 6,
+      width: '50%',
+      borderRadius: 3,
+    },
+    themeMiniBody: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      height: 30,
-      paddingHorizontal: 10,
-      borderRadius: 8,
-      borderWidth: 1,
-      borderColor: 'transparent',
     },
-    segmentItemActive: {
-      backgroundColor: t.accentSoft12,
-      borderColor: withAlpha(t.accent, 0.38),
+    themeMiniArt: {
+      width: 18,
+      height: 18,
+      borderRadius: 5,
     },
-    segmentText: {
-      color: t.text2,
-      fontSize: 11,
-      fontFamily: t.fonts.uiSemiBold,
+    themeMiniPill: {
+      height: 5,
+      width: '70%',
+      borderRadius: 3,
     },
-    accentRow: {
+    themeCardFooter: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 10,
-      marginTop: 10,
-    },
-    accentSwatch: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      borderWidth: 2,
-      borderColor: 'transparent',
-      padding: 2,
-    },
-    accentSwatchChosen: {
-      borderColor: t.accent,
-      shadowColor: t.accent,
-      shadowOpacity: 0.35,
-      shadowRadius: 6,
-      elevation: 2,
-    },
-    accentSwatchInner: {
-      flex: 1,
-      borderRadius: 13,
       alignItems: 'center',
-      justifyContent: 'center',
+      justifyContent: 'space-between',
     },
-    materialGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 10,
+    themeCardTitle: {
+      fontSize: 11.5,
+      fontFamily: t.fonts.uiBold,
     },
-    materialChoice: {
-      width: '31.4%',
-      borderRadius: 12,
-      padding: 6,
+    powerModeCard: {
+      padding: 13,
+      borderRadius: 15,
+      backgroundColor: t.surface,
       borderWidth: 1,
       borderColor: t.line,
-      backgroundColor: withAlpha(t.text, 0.03),
     },
-    materialChoiceChosen: {
-      borderColor: t.accent,
-      backgroundColor: t.accentSoft12,
-      shadowColor: t.accent,
-      shadowOpacity: 0.3,
-      shadowRadius: 8,
-      elevation: 3,
+    powerBadge: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
     },
-    materialName: {
-      color: t.text,
-      fontSize: 10.5,
-      fontFamily: t.fonts.uiSemiBold,
-      marginTop: 6,
+    livePreviewBox: {
+      padding: 14,
+      borderRadius: 16,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.lineStrong,
+      overflow: 'hidden',
     },
-    materialDetail: {
-      color: t.text3,
-      fontSize: 8,
-      lineHeight: 11,
-      marginTop: 1,
-      minHeight: 22,
-    },
-    settingsFoot: {
+    radioCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      marginTop: 16,
       padding: 14,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: t.lineStrong,
-      backgroundColor: withAlpha(t.text, 0.03),
+      borderRadius: 15,
     },
-    footTitle: {
-      color: t.text,
-      fontSize: 12,
-      fontFamily: t.fonts.uiSemiBold,
-    },
-    footSub: {
-      color: t.text3,
-      fontSize: 10.5,
-      lineHeight: 15,
-      marginTop: 2,
-    },
-    footButton: {
-      height: 34,
-      paddingHorizontal: 16,
-      borderRadius: 9,
-      borderWidth: 1,
-      borderColor: t.lineStrong,
+    radioOuter: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    footButtonText: { color: t.text2, fontSize: 12, fontFamily: t.fonts.uiSemiBold },
-    chipPill: {
+    radioInner: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    swatchGrid: {
       flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      height: 30,
-      paddingHorizontal: 12,
-      borderRadius: 99,
-      borderWidth: 1,
-      borderColor: t.line,
-      backgroundColor: withAlpha(t.text, 0.04),
-    },
-    chipPillText: {
-      color: t.text2,
-      fontSize: 11.5,
-      fontFamily: t.fonts.uiMedium,
-    },
-    hairlineDivider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: t.line,
-    },
-    updateBox: {
-      padding: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: t.line,
-      backgroundColor: withAlpha(t.text, 0.03),
-      gap: 10,
-    },
-    updateHeaderRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    updateBadgeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
       flexWrap: 'wrap',
+      gap: 12,
+      justifyContent: 'space-between',
+    },
+    swatchCell: {
+      width: '22%',
+      alignItems: 'center',
       gap: 6,
       marginBottom: 4,
     },
-    versionPill: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 99,
-      borderWidth: 1,
-      borderColor: t.lineStrong,
-      backgroundColor: withAlpha(t.text, 0.06),
-    },
-    versionPillText: {
-      color: t.text,
-      fontSize: 10.5,
-      fontFamily: t.fonts.uiBold,
-    },
-    statusPill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 99,
-      borderWidth: 1,
-    },
-    statusPillText: {
-      fontSize: 10.5,
-      fontFamily: t.fonts.uiSemiBold,
-    },
-    updateActionRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 2,
-    },
-    updateBtnPrimary: {
-      flexDirection: 'row',
+    swatchCircle: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 6,
-      height: 34,
-      paddingHorizontal: 14,
-      borderRadius: 10,
-      backgroundColor: t.accent,
     },
-    updateBtnPrimaryText: {
-      color: '#ffffff',
-      fontSize: 12,
-      fontFamily: t.fonts.uiSemiBold,
-    },
-    updateBtnOutline: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      height: 34,
-      paddingHorizontal: 13,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: t.lineStrong,
-      backgroundColor: withAlpha(t.text, 0.04),
-    },
-    updateBtnOutlineText: {
+    swatchLabel: {
       color: t.text2,
-      fontSize: 12,
-      fontFamily: t.fonts.uiMedium,
-    },
-    updateNotesBox: {
-      marginTop: 2,
-      paddingTop: 8,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: t.line,
-      gap: 3,
-    },
-    updateNotesTitle: {
-      color: t.text,
-      fontSize: 11,
-      fontFamily: t.fonts.uiSemiBold,
-    },
-    updateNotesText: {
-      color: t.text2,
-      fontSize: 11,
-      lineHeight: 16,
-    },
-    creditBox: {
-      marginTop: 14,
-      padding: 12,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: t.line,
-      backgroundColor: withAlpha(t.accent, 0.06),
-      gap: 10,
-    },
-    creditOverline: {
-      color: t.text3,
-      fontSize: 9,
-      fontFamily: t.fonts.uiBold,
-      letterSpacing: 1.6,
-    },
-    creditIdentity: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-    },
-    creditAvatar: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    creditAvatarText: {
-      color: '#ffffff',
-      fontSize: 15,
-      fontFamily: t.fonts.uiBold,
-      letterSpacing: 0.6,
-    },
-    creditName: {
-      color: t.text,
-      fontSize: 14,
-      fontFamily: t.fonts.uiBold,
-    },
-    creditSite: {
       fontSize: 11.5,
       fontFamily: t.fonts.uiMedium,
-      marginTop: 2,
     },
-    creditLinks: {
+    customHexCard: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 7,
-      marginTop: 2,
+      alignItems: 'center',
+      gap: 10,
+      padding: 10,
+      borderRadius: 14,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.line,
+    },
+    customHexDot: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+    },
+    customHexInput: {
+      flex: 1,
+      color: t.text,
+      fontSize: 14,
+      fontFamily: t.fonts.uiSemiBold,
+      paddingVertical: 4,
+    },
+    applyHexBtn: {
+      paddingHorizontal: 14,
+      height: 34,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    searchWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      height: 40,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      backgroundColor: t.surface,
+      borderWidth: 1,
+      borderColor: t.line,
+    },
+    searchInput: {
+      flex: 1,
+      color: t.text,
+      fontSize: 13,
+      fontFamily: t.fonts.ui,
+      paddingVertical: 0,
     },
   });

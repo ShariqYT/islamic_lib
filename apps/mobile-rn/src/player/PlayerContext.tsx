@@ -39,9 +39,25 @@ import {
   type EqSnapshot,
 } from '../eq';
 import { VISUALIZER_MODES, type VisualizerMode } from '../components/AudioVisualizer';
+import {
+  getPlaybackSeconds,
+  resetPlaybackSeconds,
+  setPlaybackSeconds,
+} from './playbackClock';
 
 const LOCAL_SESSION_KEY = 'il.player_session.v1';
 const VIZ_KEY = 'il.viz.v1';
+const SNAPSHOTS_KEY = 'il.queue_snapshots.v1';
+const SOUND_MODE_KEY = 'il.sound_mode.v1';
+
+export type SoundModeId = 'normal' | 'vocals' | 'warm' | 'clear' | 'spacious' | 'bass';
+
+export interface QueueSnapshot {
+  id: string;
+  name: string;
+  tracks: PlayerTrack[];
+  createdAt: number;
+}
 
 /** RFC 4122 v4 id — Math.random is fine for opaque session ids. */
 function genUUID(): string {
@@ -78,8 +94,10 @@ interface PlayerContextValue {
   currentIndex: number;
   currentTrack: PlayerTrack | null;
   isPlaying: boolean;
-  positionSec: number;
   durationSec: number;
+  /** Live playhead in seconds (non-reactive read; UI should use
+   *  `usePlaybackSeconds()` from `player/playbackClock`). */
+  getPosition: () => number;
   repeatMode: RepeatMode;
   shuffle: boolean;
   expanded: boolean;
@@ -117,6 +135,19 @@ interface PlayerContextValue {
   vizMode: VisualizerMode;
   setVizMode: (mode: VisualizerMode) => void;
   cycleVizMode: () => void;
+  /** Sound Modes & Queue Snapshots & Hearing Protection (Desktop parity). */
+  soundMode: SoundModeId;
+  setSoundMode: (mode: SoundModeId) => void;
+  queueSnapshots: QueueSnapshot[];
+  saveQueueSnapshot: (name?: string) => void;
+  loadQueueSnapshot: (id: string) => void;
+  deleteQueueSnapshot: (id: string) => void;
+  removeFromQueue: (index: number) => void;
+  clearQueue: () => void;
+  addToQueue: (track: PlayerTrack) => void;
+  earWarningVisible: boolean;
+  dismissEarWarning: () => void;
+  lowerToSafeVolume: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -131,7 +162,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<PlayerTrack[]>([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [positionSec, setPositionSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [shuffle, setShuffle] = useState(false);
@@ -145,6 +175,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     bands: [0, 0, 0, 0, 0],
   });
   const [vizMode, setVizModeState] = useState<VisualizerMode>('Spectrum');
+  const [soundMode, setSoundModeState] = useState<SoundModeId>('normal');
+  const [queueSnapshots, setQueueSnapshots] = useState<QueueSnapshot[]>([]);
+  const [earWarningVisible, setEarWarningVisible] = useState(false);
+  const earDismissedRef = useRef(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const volumeRef = useRef(volume);
@@ -163,8 +197,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   currentIndexRef.current = currentIndex;
   const repeatModeRef = useRef(repeatMode);
   repeatModeRef.current = repeatMode;
-  const positionSecRef = useRef(positionSec);
-  positionSecRef.current = positionSec;
+  /** Mirrors the external clock so callbacks can read the live playhead. */
+  const positionSecRef = useRef(0);
+  /**
+   * Single write path for the playhead: keeps the ref in sync for callbacks
+   * and pushes the value into the external clock that only the seek bars
+   * subscribe to. Deliberately does **not** touch context state — doing so
+   * re-rendered all 12 `usePlayer()` consumers four times a second.
+   */
+  const writePosition = useCallback((seconds: number) => {
+    const value = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+    positionSecRef.current = value;
+    setPlaybackSeconds(value);
+  }, []);
   const queueRef = useRef<PlayerTrack[]>([]);
   queueRef.current = queue;
   const shuffleRef = useRef(shuffle);
@@ -192,9 +237,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {});
+    AsyncStorage.getItem(SNAPSHOTS_KEY)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw) as QueueSnapshot[];
+          if (Array.isArray(parsed)) setQueueSnapshots(parsed);
+        }
+      })
+      .catch(() => {});
+    AsyncStorage.getItem(SOUND_MODE_KEY)
+      .then((saved) => {
+        if (saved) setSoundModeState(saved as SoundModeId);
+      })
+      .catch(() => {});
     return () => {
       playerRef.current?.remove();
       playerRef.current = null;
+      resetPlaybackSeconds();
     };
   }, []);
 
@@ -202,13 +261,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (!status) return;
       if (typeof status.currentTime === 'number') {
-        // Throttle context churn — the player UI only shows whole seconds,
-        // so sub-quarter-second writes just re-render every consumer.
+        // Coalesce the engine's high-frequency updates into ~10 Hz clock
+        // writes. Only the seek bars subscribe, so this costs no re-renders
+        // anywhere else in the tree.
         const next = status.currentTime;
         const last = lastPositionWriteRef.current;
-        if (Math.abs(next - last) >= 0.25 || next === 0) {
+        if (Math.abs(next - last) >= 0.1 || next === 0) {
           lastPositionWriteRef.current = next;
-          setPositionSec(next);
+          writePosition(next);
         }
       }
       if (typeof status.duration === 'number' && status.duration > 0) setDurationSec(status.duration);
@@ -311,6 +371,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         console.warn('[IslamicLib] remote track without url/slug');
         return;
       }
+      if (!uri) {
+        // Preview/demo track without an audio file URI: simulate playback state.
+        const startPos = Math.max(0, Number(initialPositionSec) || 0);
+        lastPositionWriteRef.current = startPos;
+        writePosition(startPos);
+        setDurationSec(track.durationMs / 1000);
+        setIsPlaying(true);
+        return;
+      }
       try {
         if (seq !== loadSeqRef.current) return;
         if (!playerRef.current) {
@@ -321,7 +390,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         const startPos = Math.max(0, Number(initialPositionSec) || 0);
         lastPositionWriteRef.current = startPos;
-        setPositionSec(startPos);
+        writePosition(startPos);
         setDurationSec(track.durationMs / 1000);
         try {
           playerRef.current.setPlaybackRate(speedRef.current, 'high');
@@ -417,7 +486,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             (playerRef.current as any).replace({ uri });
           }
           lastPositionWriteRef.current = positionSeconds;
-          setPositionSec(positionSeconds);
+          writePosition(positionSeconds);
           setDurationSec(track.durationMs / 1000);
           try {
             playerRef.current.volume = volumeRef.current;
@@ -462,10 +531,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [loadPaused]);
 
-  // Persist local player session (debounced) so quitting never empties the mini player.
+  // Persist local player session. Writes are debounced for structural changes
+  // and checkpointed every 5 s while playing, so a force-quit resumes within a
+  // few seconds while storage writes stay rare (the old every-frame dependency
+  // both churned AsyncStorage and kept resetting its own debounce).
   useEffect(() => {
     if (queue.length === 0 || currentIndex < 0) return;
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    const write = () => {
+      if (cancelled) return;
       const payload = {
         queue: queue.slice(0, 100),
         currentIndex,
@@ -476,9 +550,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         repeatMode,
       };
       AsyncStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(payload)).catch(() => {});
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [queue, currentIndex, positionSec, volume, speed, shuffle, repeatMode]);
+    };
+    const timer = setTimeout(write, 800);
+    const checkpoint = isPlaying ? setInterval(write, 5000) : null;
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (checkpoint) clearInterval(checkpoint);
+    };
+  }, [queue, currentIndex, volume, speed, shuffle, repeatMode, isPlaying]);
 
   // Cross-session player-state restore (desktop parity): when the signed-in
   // account carries a catalog queue from another device/session, bring it
@@ -594,7 +674,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player) {
+      if (currentTrackRef.current) {
+        setIsPlaying((p) => !p);
+      }
+      return;
+    }
     try {
       if (isPlaying) player.pause();
       else player.play();
@@ -607,7 +692,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
       lastPositionWriteRef.current = seconds;
-      setPositionSec(seconds);
+      writePosition(seconds);
     } catch {
       /* best effort */
     }
@@ -671,17 +756,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [loadAndPlay],
   );
 
-  // Sleep timer — pauses playback when the countdown runs out.
+  // Sleep timer — smoothly fades volume during the final 10s, then pauses.
   useEffect(() => {
     if (sleepTimerSec == null) return;
     if (sleepTimerSec <= 0) {
       try {
         playerRef.current?.pause();
+        if (playerRef.current) playerRef.current.volume = volumeRef.current;
       } catch {
         /* best effort */
       }
+      setIsPlaying(false);
       setSleepTimerSec(null);
       return;
+    }
+    if (sleepTimerSec <= 10) {
+      try {
+        if (playerRef.current) {
+          playerRef.current.volume = Math.max(0, (sleepTimerSec / 10) * volumeRef.current);
+        }
+      } catch {
+        /* best effort */
+      }
     }
     const timer = setInterval(() => setSleepTimerSec((s) => (s == null ? null : s - 1)), 1000);
     return () => clearInterval(timer);
@@ -782,13 +878,120 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setVolume = useCallback((v: number) => {
-    const clamped = Math.max(0, Math.min(1, v));
+    const clamped = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+    const prev = volumeRef.current;
+    if (clamped <= 0.5) {
+      setEarWarningVisible(false);
+    } else if (clamped > prev && prev <= 0.5 && !earDismissedRef.current) {
+      setEarWarningVisible(true);
+    }
     setVolumeState(clamped);
     try {
       if (playerRef.current) playerRef.current.volume = clamped;
     } catch {
       /* best effort */
     }
+  }, []);
+
+  const dismissEarWarning = useCallback(() => {
+    earDismissedRef.current = true;
+    setEarWarningVisible(false);
+  }, []);
+
+  const lowerToSafeVolume = useCallback(() => {
+    setEarWarningVisible(false);
+    setVolumeState(0.45);
+    try {
+      if (playerRef.current) playerRef.current.volume = 0.45;
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const setSoundMode = useCallback((mode: SoundModeId) => {
+    setSoundModeState(mode);
+    AsyncStorage.setItem(SOUND_MODE_KEY, mode).catch(() => {});
+    const presetMap: Record<SoundModeId, string> = {
+      normal: 'Flat',
+      vocals: 'Vocal',
+      warm: 'Warm',
+      clear: 'Treble',
+      spacious: 'Acoustic',
+      bass: 'Bass',
+    };
+    const presetName = presetMap[mode] ?? 'Flat';
+    const found = EQ_PRESETS.find((p) => p.name === presetName);
+    if (found) {
+      const next: EqSnapshot = {
+        enabled: mode !== 'normal',
+        preset: found.name,
+        bands: [...found.bands],
+      };
+      setEq(next);
+      void saveEq(next);
+    }
+  }, []);
+
+  const saveQueueSnapshot = useCallback((name?: string) => {
+    if (queueRef.current.length === 0) return;
+    const label = (name ?? '').trim() || `Queue · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    setQueueSnapshots((prev) => {
+      const next = [
+        { id: genUUID(), name: label, tracks: [...queueRef.current], createdAt: Date.now() },
+        ...prev,
+      ].slice(0, 12);
+      AsyncStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const loadQueueSnapshot = useCallback(
+    (id: string) => {
+      const found = queueSnapshots.find((s) => s.id === id);
+      if (!found || found.tracks.length === 0) return;
+      playQueue(found.tracks, 0);
+    },
+    [queueSnapshots, playQueue],
+  );
+
+  const deleteQueueSnapshot = useCallback((id: string) => {
+    setQueueSnapshots((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      AsyncStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const removeFromQueue = useCallback((index: number) => {
+    setQueue((prev) => {
+      if (index < 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      next.splice(index, 1);
+      return next;
+    });
+    setCurrentIndex((curr) => {
+      if (index < curr) return curr - 1;
+      if (index === curr) return Math.max(0, curr - 1);
+      return curr;
+    });
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    try {
+      playerRef.current?.pause();
+    } catch {}
+    setIsPlaying(false);
+    setQueue([]);
+    setCurrentIndex(-1);
+    lastPositionWriteRef.current = 0;
+    writePosition(0);
+  }, [writePosition]);
+
+  const addToQueue = useCallback((track: PlayerTrack) => {
+    setQueue((prev) => {
+      if (prev.some((t) => t.id === track.id)) return prev;
+      return [...prev, track];
+    });
   }, []);
 
   const pause = useCallback(() => {
@@ -814,8 +1017,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentIndex,
       currentTrack,
       isPlaying,
-      positionSec,
       durationSec,
+      getPosition: getPlaybackSeconds,
       repeatMode,
       shuffle,
       expanded,
@@ -846,14 +1049,29 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       vizMode,
       setVizMode,
       cycleVizMode,
+      soundMode,
+      setSoundMode,
+      queueSnapshots,
+      saveQueueSnapshot,
+      loadQueueSnapshot,
+      deleteQueueSnapshot,
+      removeFromQueue,
+      clearQueue,
+      addToQueue,
+      earWarningVisible,
+      dismissEarWarning,
+      lowerToSafeVolume,
     }),
     [
-      queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
+      queue, currentIndex, currentTrack, isPlaying, durationSec,
       repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
       previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
       speed, cycleSpeed, setSpeedValue, volume, setVolume, sleepTimerSec,
       cycleSleepTimer, pause, eq, setEqBand, applyEqPreset, setEqEnabled,
-      resetEq, vizMode, setVizMode, cycleVizMode,
+      resetEq, vizMode, setVizMode, cycleVizMode, soundMode, setSoundMode,
+      queueSnapshots, saveQueueSnapshot, loadQueueSnapshot, deleteQueueSnapshot,
+      removeFromQueue, clearQueue, addToQueue, earWarningVisible,
+      dismissEarWarning, lowerToSafeVolume,
     ],
   );
 

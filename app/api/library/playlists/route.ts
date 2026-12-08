@@ -2,6 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { createPlaylist, listPlaylists } from "@/lib/library/service";
 import { createPlaylistSchema, libraryPageSchema } from "@/lib/validation/library";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 export async function GET(request: Request) {
   try {
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const body = createPlaylistSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) {

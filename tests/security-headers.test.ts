@@ -4,15 +4,26 @@ import nextConfig from "@/next.config";
 describe("site-wide security headers", () => {
   it("sets browser hardening headers on every application path", async () => {
     const rules = await nextConfig.headers?.();
-    expect(rules).toHaveLength(2);
+    expect(rules).toHaveLength(3);
     expect(rules?.[0]?.source).toBe("/:path*");
     const headers = new Map(rules?.[0]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
+    // CSP and cross-origin isolation: no framing, no cross-origin opener,
+    // inline objects blocked, and an upgrade to HTTPS in production.
+    const csp = headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("base-uri 'self'");
+    expect(headers.get("cross-origin-opener-policy")).toBe("same-origin");
     expect(headers.get("x-content-type-options")).toBe("nosniff");
     expect(headers.get("x-frame-options")).toBe("DENY");
     expect(headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(headers.get("permissions-policy")).toContain("microphone=()");
-    const serviceWorkerHeaders = new Map(rules?.[1]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
-    expect(rules?.[1]?.source).toBe("/sw.js");
+    // Private account/API surfaces are kept out of search indexes.
+    const privateHeaders = new Map(rules?.[1]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
+    expect(rules?.[1]?.source).toContain("api");
+    expect(privateHeaders.get("x-robots-tag")).toBe("noindex, nofollow");
+    const serviceWorkerHeaders = new Map(rules?.[2]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
+    expect(rules?.[2]?.source).toBe("/sw.js");
     expect(serviceWorkerHeaders.get("cache-control")).toBe("no-cache, no-store, must-revalidate");
   });
 

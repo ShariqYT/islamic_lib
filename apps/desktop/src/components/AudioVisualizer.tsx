@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
 import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
+import { usePlayer } from "../stores/player";
 import type { VisualizerFps } from "../types";
 
 /**
@@ -36,8 +37,9 @@ export function AudioVisualizer({
   /** "auto" matches the monitor's refresh rate; a number caps at that fps. */
   fps: VisualizerFps;
 }) {
+  const powerMode = usePlayer((s) => s.powerMode);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const paramsRef = useRef({ playing, mode, native, quality, fps });
+  const paramsRef = useRef({ playing, mode, native, quality, fps, powerMode });
   const envelopeRef = useRef({ mode });
   const handleRef = useRef<{
     canvas: HTMLCanvasElement;
@@ -49,11 +51,11 @@ export function AudioVisualizer({
   // make sure the render loop is awake. Runs after the mount effect below.
   useEffect(() => {
     const prevMode = envelopeRef.current.mode;
-    if (prevMode !== mode && handleRef.current) {
+    if (prevMode !== mode && handleRef.current && powerMode !== "power-saver") {
       handleRef.current.snapshot();
     }
     envelopeRef.current.mode = mode;
-    paramsRef.current = { playing, mode, native, quality, fps };
+    paramsRef.current = { playing, mode, native, quality, fps, powerMode };
     handleRef.current?.wake();
   });
 
@@ -275,6 +277,8 @@ export function AudioVisualizer({
       const wantsNebula = normalized.includes("nebula");
       const wantsNcs = normalized.includes("ncs");
 
+      const liveAnalyser = currentAudioAnalyser() ?? analyser;
+      if (liveAnalyser) analyser = liveAnalyser;
       const live = Boolean(analyser);
       const data = (() => {
         if (wantsWave) {
@@ -282,6 +286,15 @@ export function AudioVisualizer({
             if (!timeBuf || timeBuf.length !== analyser.fftSize)
               timeBuf = new Uint8Array(analyser.fftSize);
             analyser.getByteTimeDomainData(timeBuf);
+            let peakDev = 0;
+            for (let i = 0; i < timeBuf.length; i += 4) {
+              const d = Math.abs((timeBuf[i] ?? 128) - 128);
+              if (d > peakDev) peakDev = d;
+            }
+            if (p.playing && peakDev < 2) {
+              dtBeat(dt);
+              return synthWave(1024);
+            }
             // beat reference still comes from the frequency bins
             if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
               freqBuf = new Uint8Array(analyser.frequencyBinCount);
@@ -299,6 +312,16 @@ export function AudioVisualizer({
           if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
             freqBuf = new Uint8Array(analyser.frequencyBinCount);
           analyser.getByteFrequencyData(freqBuf);
+          let maxVal = 0;
+          const scanLen = Math.min(96, freqBuf.length);
+          for (let i = 0; i < scanLen; i++) {
+            const v = freqBuf[i] ?? 0;
+            if (v > maxVal) maxVal = v;
+          }
+          if (p.playing && maxVal < 3) {
+            dtBeat(dt);
+            return synth(96);
+          }
           updateBeat(bassOf(freqBuf), dt);
           const gain = energy * (1 + beatEnv * 0.32);
           for (let i = 0; i < freqBuf.length; i++)
@@ -559,6 +582,12 @@ export function AudioVisualizer({
 
     // Effective fps: explicit cap, or the detected monitor rate when "auto".
     const fpsCap = (): number => {
+      if (paramsRef.current.powerMode === "power-saver") return 15;
+      if (paramsRef.current.powerMode === "balanced") {
+        const cap = paramsRef.current.fps;
+        const raw = cap === "auto" ? (getRefreshRate() ?? 60) : cap;
+        return Math.min(60, raw);
+      }
       const cap = paramsRef.current.fps;
       if (cap === "auto") {
         const detectedRate = getRefreshRate();
@@ -572,6 +601,10 @@ export function AudioVisualizer({
 
     const frameStep = (timestamp: number) => {
       frame = 0;
+      if (paramsRef.current.powerMode === "power-saver") {
+        drawFrame();
+        return;
+      }
       const interval = intervalFor();
       // rAF timestamps jitter by a millisecond or two on a steady vsync —
       // a bare >= threshold would skip every other beat and halve the fps.
@@ -590,7 +623,7 @@ export function AudioVisualizer({
     };
 
     const wake = () => {
-      if (reduceMotion) {
+      if (reduceMotion || paramsRef.current.powerMode === "power-saver") {
         drawFrame();
         return;
       }

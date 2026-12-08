@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { cacheLife, cacheTag } from "next/cache";
 
 export type ReleaseAssetInfo = {
   name: string;
@@ -17,10 +18,22 @@ export type LatestReleaseInfo = {
   publishedAt: string | null;
   htmlUrl: string;
   notes: string;
+  /** Null when the latest release does not actually ship the asset. */
   windowsExe: ReleaseAssetInfo | null;
   windowsMsi: ReleaseAssetInfo | null;
   androidApk: ReleaseAssetInfo | null;
   allAssets: ReleaseAssetInfo[];
+  /**
+   * Why the release metadata could not be read (`null` when it could).
+   * `private-repo` means GitHub answered 401/403/404 — the release is not
+   * publicly downloadable, so no download button may be offered.
+   */
+  unavailable: "private-repo" | "offline" | null;
+};
+
+export type GithubReleaseState = {
+  release: GhRelease | null;
+  error: "private-repo" | "offline" | null;
 };
 
 const GITHUB_REPO =
@@ -28,7 +41,7 @@ const GITHUB_REPO =
 
 export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_LATEST_RELEASE_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
-export const FALLBACK_RELEASE_VERSION = "1.0.0";
+export const FALLBACK_RELEASE_VERSION = "1.1.0";
 
 type GhAsset = {
   id?: number;
@@ -130,11 +143,15 @@ function parseRelease(rel: GhRelease, manifest: LocalManifest): LatestReleaseInf
   const envApk = process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim();
   const hasToken = Boolean(process.env.GITHUB_TOKEN?.trim());
 
+  /**
+   * Assets are only offered when they are really attached to the release.
+   * Earlier versions synthesised `/api/releases/download/...` URLs and file
+   * names for assets that did not exist, so the button led to a 404 or an
+   * anchor jump instead of a file. An explicit env override still counts, but
+   * a bare manifest name does not.
+   */
   const resolveWinExe: ReleaseAssetInfo | null = windowsExe
-    ? {
-        ...windowsExe,
-        url: hasToken ? "/api/releases/download/windows-exe" : windowsExe.url,
-      }
+    ? { ...windowsExe, url: hasToken ? "/api/releases/download/windows-exe" : windowsExe.url }
     : envWin
       ? {
           name: manifest.windowsExeName || `IslamicLib-Windows-v${version}-Setup.exe`,
@@ -143,32 +160,14 @@ function parseRelease(rel: GhRelease, manifest: LocalManifest): LatestReleaseInf
           downloadCount: 0,
           updatedAt: rel.published_at ?? "",
         }
-      : {
-          name: manifest.windowsExeName || "IslamicLib-Windows-Setup.exe",
-          url: "/api/releases/download/windows-exe",
-          sizeBytes: 0,
-          downloadCount: 0,
-          updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
-        };
+      : null;
 
   const resolveWinMsi: ReleaseAssetInfo | null = windowsMsi
-    ? {
-        ...windowsMsi,
-        url: hasToken ? "/api/releases/download/windows-msi" : windowsMsi.url,
-      }
-    : {
-        name: manifest.windowsMsiName || "IslamicLib-Windows.msi",
-        url: "/api/releases/download/windows-msi",
-        sizeBytes: 0,
-        downloadCount: 0,
-        updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
-      };
+    ? { ...windowsMsi, url: hasToken ? "/api/releases/download/windows-msi" : windowsMsi.url }
+    : null;
 
   const resolveApk: ReleaseAssetInfo | null = androidApk
-    ? {
-        ...androidApk,
-        url: hasToken ? "/api/releases/download/android-apk" : androidApk.url,
-      }
+    ? { ...androidApk, url: hasToken ? "/api/releases/download/android-apk" : androidApk.url }
     : envApk
       ? {
           name: manifest.androidApkName || `IslamicLib-Android-v${version}.apk`,
@@ -177,13 +176,7 @@ function parseRelease(rel: GhRelease, manifest: LocalManifest): LatestReleaseInf
           downloadCount: 0,
           updatedAt: rel.published_at ?? "",
         }
-      : {
-          name: manifest.androidApkName || "IslamicLib-Android-latest.apk",
-          url: "/api/releases/download/android-apk",
-          sizeBytes: 0,
-          downloadCount: 0,
-          updatedAt: rel.published_at ?? manifest.publishedAt ?? "",
-        };
+      : null;
 
   return {
     version,
@@ -196,10 +189,24 @@ function parseRelease(rel: GhRelease, manifest: LocalManifest): LatestReleaseInf
     windowsMsi: resolveWinMsi,
     androidApk: resolveApk,
     allAssets,
+    unavailable: null,
   };
 }
 
 export async function fetchRawGithubRelease(): Promise<GhRelease | null> {
+  return (await fetchGithubReleaseState()).release;
+}
+
+/**
+ * Release metadata is cached with `use cache` for hours: the /app page and the
+ * download route then answer from the data cache instead of calling GitHub on
+ * every request (and each GitHub call is itself revalidated every 5 minutes).
+ * One Fluid Active CPU invocation covers every visitor in the window.
+ */
+export const RELEASE_CACHE_TAG = "github-release";
+
+/** Like `fetchRawGithubRelease`, but says *why* no release could be read. */
+export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "User-Agent": "IslamicLib-Web",
@@ -215,8 +222,11 @@ export async function fetchRawGithubRelease(): Promise<GhRelease | null> {
       { headers, next: { revalidate: 300 } },
     );
     if (latestRes.ok) {
-      return (await latestRes.json()) as GhRelease;
+      return { release: (await latestRes.json()) as GhRelease, error: null };
     }
+    // 401/403/404 means the repo (or its releases) is not publicly readable;
+    // 5xx/429 means GitHub is unavailable right now.
+    const privateRepo = [401, 403, 404].includes(latestRes.status);
     const listRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
       { headers, next: { revalidate: 300 } },
@@ -226,21 +236,42 @@ export async function fetchRawGithubRelease(): Promise<GhRelease | null> {
       const firstPublished = Array.isArray(list)
         ? list.find((r) => !r.draft)
         : undefined;
-      if (firstPublished) return firstPublished;
+      if (firstPublished) return { release: firstPublished, error: null };
     }
+    return { release: null, error: privateRepo ? "private-repo" : "offline" };
   } catch {
-    // Fall back to local manifest
+    return { release: null, error: "offline" };
   }
-  return null;
 }
 
 export async function getLatestRelease(): Promise<LatestReleaseInfo> {
   const manifest = readLocalManifest();
-  const gh = await fetchRawGithubRelease();
-  if (gh) {
-    return parseRelease(gh, manifest);
-  }
-  return parseRelease({}, manifest);
+  const { release, error } = await fetchGithubReleaseState();
+  // Even in the offline / private-repo case the local manifest supplies the
+  // version and notes; it no longer supplies a download URL.
+  return { ...parseRelease(release ?? {}, manifest), unavailable: error };
+}
+
+/**
+ * Cached entry points used by pages and routes.
+ *
+ * GitHub is consulted at most once per cache window, so a burst of visitors (or
+ * a crawler hitting /app and the download links) costs one invocation instead
+ * of one per request. The uncached functions stay available for tests and for
+ * the update checker, which needs a fresh answer.
+ */
+export async function getLatestReleaseCached(): Promise<LatestReleaseInfo> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(RELEASE_CACHE_TAG);
+  return getLatestRelease();
+}
+
+export async function fetchGithubReleaseStateCached(): Promise<GithubReleaseState> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(RELEASE_CACHE_TAG);
+  return fetchGithubReleaseState();
 }
 
 export function formatBytes(bytes: number): string {

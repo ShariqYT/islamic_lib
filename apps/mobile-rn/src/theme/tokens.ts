@@ -35,17 +35,17 @@ export interface Atmosphere {
 
 /** 16 atmospheres — exact palettes from styles.css. */
 export const ATMOSPHERES: Atmosphere[] = [
+  { id: 'obsidian', name: 'Obsidian', mode: 'dark', hint: 'Deep Purple', swatches: ['#0d0a1a', '#1b1433', '#a855f7'], accent: '#a855f7', bg: '#0d0a1a', bgElev: '#140f26', surface: '#1b1433', surface2: '#231a42', surface3: '#2d2254', text: '#f3effb', text2: '#b5a8d4', text3: '#7a6c9c' },
+  { id: 'midnight', name: 'Midnight', mode: 'dark', hint: 'Blue', swatches: ['#0b1021', '#162040', '#6366f1'], accent: '#6366f1', bg: '#0b1021', bgElev: '#101730', surface: '#162040', surface2: '#1e2b52', surface3: '#273766', text: '#eceff9', text2: '#a3aed0', text3: '#69759c' },
+  { id: 'forest', name: 'Forest', mode: 'dark', hint: 'Green', swatches: ['#08130e', '#12291f', '#22c55e'], accent: '#22c55e', bg: '#08130e', bgElev: '#0d1c16', surface: '#12291f', surface2: '#1a3a2c', surface3: '#234b3b', text: '#e8f3ec', text2: '#9cc4ab', text3: '#6a927d' },
+  { id: 'ember', name: 'Sunset', mode: 'dark', hint: 'Orange', swatches: ['#150c0a', '#281915', '#f97316'], accent: '#f97316', bg: '#150c0a', bgElev: '#1d120e', surface: '#281915', surface2: '#33211c', surface3: '#41302a', text: '#f6e8e0', text2: '#cbb0a2', text3: '#8c7164' },
+  { id: 'aurora', name: 'Aurora', mode: 'dark', hint: 'Teal', swatches: ['#081314', '#12282a', '#14b8a6'], accent: '#14b8a6', bg: '#081314', bgElev: '#0e1c1d', surface: '#12282a', surface2: '#183639', surface3: '#1f4649', text: '#e6f3f1', text2: '#9fc4bf', text3: '#6a928e' },
   { id: 'watermelon', name: 'Watermelon', mode: 'dark', hint: 'Signature deep rose', swatches: ['#160f14', '#261a22', '#ff7182'], accent: '#ff7182', bg: '#160f14', bgElev: '#1e151b', surface: '#261a22', surface2: '#2f2129', surface3: '#3a2830', text: '#f4e9ec', text2: '#c4adb4', text3: '#8a7178' },
-  { id: 'midnight', name: 'Midnight', mode: 'dark', hint: 'Violet-tinted slate', swatches: ['#0d0f16', '#1a1e2b', '#b8a6ff'], accent: '#b8a6ff', bg: '#0d0f16', bgElev: '#131622', surface: '#1a1e2b', surface2: '#232838', surface3: '#2c3346', text: '#ece9f5', text2: '#a9a3c4', text3: '#6f6a8c' },
-  { id: 'obsidian', name: 'Obsidian', mode: 'dark', hint: 'Neutral studio black', swatches: ['#0a0b0d', '#171a1f', '#c3c9cf'], accent: '#c3c9cf', bg: '#0a0b0d', bgElev: '#111317', surface: '#171a1f', surface2: '#1e2228', surface3: '#272c34', text: '#eef1f4', text2: '#9aa3ad', text3: '#626b75' },
-  { id: 'aurora', name: 'Aurora', mode: 'dark', hint: 'Teal boreal glow', swatches: ['#081314', '#12282a', '#8dd6c7'], accent: '#8dd6c7', bg: '#081314', bgElev: '#0e1c1d', surface: '#12282a', surface2: '#183639', surface3: '#1f4649', text: '#e6f3f1', text2: '#9fc4bf', text3: '#6a928e' },
   { id: 'dune', name: 'Dune', mode: 'dark', hint: 'Warm desert sand', swatches: ['#17120c', '#292117', '#d4ad78'], accent: '#d4ad78', bg: '#17120c', bgElev: '#1f1810', surface: '#292117', surface2: '#34291c', surface3: '#403326', text: '#f3ead9', text2: '#c4b29a', text3: '#8a7860' },
-  { id: 'rose', name: 'Rosewood', mode: 'dark', hint: 'Plum and petals', swatches: ['#150d12', '#271720', '#fa8baf'], accent: '#fa8baf', bg: '#150d12', bgElev: '#1d1219', surface: '#271720', surface2: '#33222c', surface3: '#3f2c38', text: '#f6e7ec', text2: '#cdb2bc', text3: '#8c717c' },
-  { id: 'ocean', name: 'Ocean', mode: 'dark', hint: 'Deep sea blues', swatches: ['#07101a', '#112534', '#79c8ee'], accent: '#79c8ee', bg: '#07101a', bgElev: '#0c1a26', surface: '#112534', surface2: '#183447', surface3: '#1f4359', text: '#e6f1f8', text2: '#9bb8cc', text3: '#6789a0' },
-  { id: 'amethyst', name: 'Amethyst', mode: 'dark', hint: 'Royal violet dust', swatches: ['#0d0b17', '#1c1830', '#bd9aff'], accent: '#bd9aff', bg: '#0d0b17', bgElev: '#141121', surface: '#1c1830', surface2: '#252040', surface3: '#312c52', text: '#ece6f7', text2: '#aba0d4', text3: '#756a9c' },
-  { id: 'forest', name: 'Forest', mode: 'dark', hint: 'Moss and pine', swatches: ['#08130e', '#12291f', '#90cda7'], accent: '#90cda7', bg: '#08130e', bgElev: '#0d1c16', surface: '#12291f', surface2: '#1a3a2c', surface3: '#234b3b', text: '#e8f3ec', text2: '#9cc4ab', text3: '#6a927d' },
+  { id: 'rose', name: 'Rosewood', mode: 'dark', hint: 'Plum and petals', swatches: ['#150d12', '#271720', '#ec4899'], accent: '#ec4899', bg: '#150d12', bgElev: '#1d1219', surface: '#271720', surface2: '#33222c', surface3: '#3f2c38', text: '#f6e7ec', text2: '#cdb2bc', text3: '#8c717c' },
+  { id: 'ocean', name: 'Ocean', mode: 'dark', hint: 'Deep sea blues', swatches: ['#07101a', '#112534', '#06b6d4'], accent: '#06b6d4', bg: '#07101a', bgElev: '#0c1a26', surface: '#112534', surface2: '#183447', surface3: '#1f4359', text: '#e6f1f8', text2: '#9bb8cc', text3: '#6789a0' },
+  { id: 'amethyst', name: 'Amethyst', mode: 'dark', hint: 'Royal violet dust', swatches: ['#0d0b17', '#1c1830', '#8b5cf6'], accent: '#8b5cf6', bg: '#0d0b17', bgElev: '#141121', surface: '#1c1830', surface2: '#252040', surface3: '#312c52', text: '#ece6f7', text2: '#aba0d4', text3: '#756a9c' },
   { id: 'indigo', name: 'Indigo', mode: 'dark', hint: 'Night velvet blue', swatches: ['#0a0d1c', '#161c36', '#8ea2ff'], accent: '#8ea2ff', bg: '#0a0d1c', bgElev: '#101426', surface: '#161c36', surface2: '#1e2547', surface3: '#29335f', text: '#e9ecf8', text2: '#a3aacf', text3: '#70779c' },
-  { id: 'ember', name: 'Ember', mode: 'dark', hint: 'Smouldering coals', swatches: ['#150c0a', '#281915', '#ff9a5a'], accent: '#ff9a5a', bg: '#150c0a', bgElev: '#1d120e', surface: '#281915', surface2: '#33211c', surface3: '#41302a', text: '#f6e8e0', text2: '#cbb0a2', text3: '#8c7164' },
   { id: 'mint', name: 'Mint', mode: 'dark', hint: 'Cool emerald neon', swatches: ['#07140f', '#112b22', '#6fe0c0'], accent: '#6fe0c0', bg: '#07140f', bgElev: '#0c1d16', surface: '#112b22', surface2: '#17392e', surface3: '#1f4b3b', text: '#e6f4ee', text2: '#9cc8b8', text3: '#6a9384' },
   { id: 'paper', name: 'Paper', mode: 'light', hint: 'Warm archival stock', swatches: ['#f3f0ea', '#ffffff', '#7563a8'], accent: '#7563a8', bg: '#f3f0ea', bgElev: '#ece8df', surface: '#ffffff', surface2: '#f1ece2', surface3: '#e3ddd1', text: '#2a2620', text2: '#6c6457', text3: '#9a9183' },
   { id: 'mist', name: 'Mist', mode: 'light', hint: 'Cool daylight haze', swatches: ['#eef2f6', '#ffffff', '#587b9b'], accent: '#587b9b', bg: '#eef2f6', bgElev: '#e3e9ef', surface: '#ffffff', surface2: '#e6edf3', surface3: '#d6e0e9', text: '#25313c', text2: '#5d7384', text3: '#8a9aa6' },
@@ -53,33 +53,34 @@ export const ATMOSPHERES: Atmosphere[] = [
   { id: 'rose-light', name: 'Rose Silk', mode: 'light', hint: 'Blush studio white', swatches: ['#fbf0f3', '#ffffff', '#b85d78'], accent: '#b85d78', bg: '#fbf0f3', bgElev: '#f3dee4', surface: '#ffffff', surface2: '#f4e1e8', surface3: '#e8d0da', text: '#3a2229', text2: '#7d5a64', text3: '#a8818c' },
 ];
 
-export const DEFAULT_DARK_THEME: ThemeId = 'watermelon';
+export const DEFAULT_DARK_THEME: ThemeId = 'obsidian';
 export const DEFAULT_LIGHT_THEME: ThemeId = 'mist';
-export const DEFAULT_ACCENT = '#ff7182';
-export const DEFAULT_MATERIAL: SurfaceMaterial = 'acrylic';
-export const DEFAULT_APPEARANCE_MODE: AppearanceMode = 'system';
+export const DEFAULT_ACCENT = '#a855f7';
+export const DEFAULT_MATERIAL: SurfaceMaterial = 'glass';
+export const DEFAULT_APPEARANCE_MODE: AppearanceMode = 'dark';
 
 export const atmosphereById = (id: ThemeId): Atmosphere =>
   ATMOSPHERES.find((a) => a.id === id) ?? ATMOSPHERES[0];
 export const themeMode = (id: ThemeId): ThemeMode => atmosphereById(id).mode;
 export const themeAccent = (id: ThemeId): string => atmosphereById(id).accent;
 
-/** Curated accent row + every atmosphere accent — same as desktop settings. */
+/** Curated accent row + every atmosphere accent — matches showcase Screen 15. */
 export const ALL_ACCENTS: string[] = Array.from(
   new Set([
-    '#ff7182', '#f39c6b', '#e5c07b', '#a7d78f', '#8dd6c7',
-    '#79c8ee', '#b8a6ff', '#fa8baf', '#6fe0c0', '#bd9aff',
+    '#a855f7', '#ec4899', '#14b8a6', '#06b6d4',
+    '#22c55e', '#f97316', '#ef4444', '#8b5cf6',
+    '#ff7182', '#6366f1', '#d4ad78', '#6fe0c0',
     ...ATMOSPHERES.map((t) => t.accent),
   ]),
 );
 
 export const SURFACE_MATERIALS: { id: SurfaceMaterial; name: string; detail: string }[] = [
-  { id: 'soft', name: 'Soft', detail: 'Quiet solid surfaces' },
-  { id: 'glass', name: 'Glass', detail: 'Transparent layered panes' },
-  { id: 'acrylic', name: 'Acrylic', detail: 'Tinted blur, like the OS' },
+  { id: 'soft', name: 'Default', detail: 'Clean and balanced' },
+  { id: 'glass', name: 'Glass', detail: 'Frosted glass with blur' },
+  { id: 'acrylic', name: 'Elevated', detail: 'Card with subtle shadow' },
+  { id: 'paper', name: 'Outline', detail: 'Minimal with borders' },
   { id: 'frost', name: 'Frost', detail: 'Diffused, cool panels' },
   { id: 'clay', name: 'Clay', detail: 'Soft raised surfaces' },
-  { id: 'paper', name: 'Paper', detail: 'Flat matte ink on stock' },
   { id: 'prismatic', name: 'Prismatic', detail: 'Iridescent edge-light panes' },
   { id: 'slate', name: 'Slate', detail: 'Deep etched graphite slabs' },
   { id: 'walnut', name: 'Walnut', detail: 'Warm wood-grain panels' },

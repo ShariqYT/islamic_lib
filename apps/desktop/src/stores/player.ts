@@ -7,6 +7,7 @@ import type {
   KhatamPlan,
   LocalReminder,
   PageId,
+  PowerMode,
   QueueSnapshot,
   SleepTimer,
   SurfaceMaterial,
@@ -31,6 +32,8 @@ type Store = {
   trackSnapshots: Record<string, TrackSnapshot>;
   /** Individual audio files added via drag & drop (persisted, re-scanned on launch). */
   addedFiles: string[];
+  /** Individual file paths or track ids explicitly removed by the user from the library. */
+  excludedPaths: string[];
   libraryLoading: boolean;
   libraryError: string | null;
   currentId: string;
@@ -48,12 +51,14 @@ type Store = {
   accent: string;
   surfaceMaterial: SurfaceMaterial;
   appearanceMode: AppearanceMode;
+  powerMode: PowerMode;
   equalizer: number[];
   equalizerPreset: string;
   equalizerEnabled: boolean;
   visualizerQuality: VisualizerQuality;
   visualizerFps: VisualizerFps;
   zenMode: boolean;
+  miniPlayer: boolean;
   sidebarCollapsed: boolean;
   expanded: boolean;
   queueOpen: boolean;
@@ -138,6 +143,7 @@ type Store = {
   setPrayerAlerts: (enabled: boolean) => void;
   setDhikrPreset: (id: string, target: number) => void;
   incrementDhikr: () => void;
+  decrementDhikr: () => void;
   resetDhikr: () => void;
   addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
   updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
@@ -150,6 +156,12 @@ type Store = {
    *  Favorites, playlists, recents, play counts and listening time are kept
    *  via persisted track snapshots and reappear when the folder returns. */
   removeFolder: (path: string) => void;
+  /** Remove individual audio tracks (imported files, folder tracks, or online items) from the library. */
+  removeTracksFromLibrary: (ids: string[]) => number;
+  /** Restore any previously excluded individual file paths so folder rescans include them again. */
+  restoreExcludedPaths: () => void;
+  /** Update playback progress from the audio engine, accumulating real listening time and debounced play counts. */
+  recordPlaybackProgress: (elapsedFloat: number, isSeek?: boolean) => void;
   setLibraryLoading: (loading: boolean) => void;
   setLibraryError: (error: string | null) => void;
   play: (id: string) => void;
@@ -163,12 +175,15 @@ type Store = {
   setAccent: (accent: string) => void;
   setSurfaceMaterial: (material: SurfaceMaterial) => void;
   setAppearanceMode: (mode: AppearanceMode) => void;
+  setPowerMode: (mode: PowerMode) => void;
   setEqualizer: (bands: number[]) => void;
   setEqualizerPreset: (name: string, bands: number[]) => void;
   setEqualizerEnabled: (enabled: boolean) => void;
   setVisualizerQuality: (quality: VisualizerQuality) => void;
   setVisualizerFps: (fps: VisualizerFps) => void;
   toggleZenMode: () => void;
+  setMiniPlayer: (open: boolean) => void;
+  toggleMiniPlayer: () => void;
   setExpanded: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
   setLyricsOpen: (open: boolean) => void;
@@ -189,6 +204,9 @@ type Store = {
   clearSelection: () => void;
   setPageIntent: (intent: { kind: "album" | "reciter"; value: string } | null) => void;
   removeQueued: (id: string) => void;
+  removeManyFromQueue: (ids: string[]) => void;
+  moveInQueue: (fromIndex: number, toIndex: number) => void;
+  shuffleQueue: () => void;
   clearQueue: () => void;
   createPlaylist: (name: string) => void;
   addToPlaylist: (playlistId: string, trackId: string) => void;
@@ -302,6 +320,23 @@ const withSnapshots = (
 };
 replaceTracks([]);
 const initialQueue = initialTracks.map((track) => track.id);
+
+const normPath = (p?: string | null) =>
+  (p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+
+// Per-session listening tracking to prevent rapid clicking from inflating playCounts
+// while accurately accumulating real listening seconds.
+let activeListenSessionTrackId = "";
+let activeListenSessionSeconds = 0;
+let activeListenSessionCounted = false;
+const lastPlayCountedAtByTrack: Record<string, number> = {};
+
+const resetListenSession = (trackId: string) => {
+  activeListenSessionTrackId = trackId;
+  activeListenSessionSeconds = 0;
+  activeListenSessionCounted = false;
+};
+
 export const usePlayer = create<Store>()(
   persist(
     (set, get) => ({
@@ -310,6 +345,7 @@ export const usePlayer = create<Store>()(
       trackSnapshots: initialSnapshots(),
       folders: [],
       addedFiles: [],
+      excludedPaths: [],
       libraryLoading: false,
       libraryError: null,
       currentId: initialTracks[0]?.id ?? "",
@@ -325,12 +361,14 @@ export const usePlayer = create<Store>()(
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
       appearanceMode: "system",
+      powerMode: "balanced",
       equalizer: [0, 0, 0, 0, 0],
       equalizerPreset: "Flat",
       equalizerEnabled: true,
       visualizerQuality: "balanced",
       visualizerFps: "auto",
       zenMode: false,
+      miniPlayer: false,
       sidebarCollapsed: false,
       expanded: false,
       queueOpen: false,
@@ -382,18 +420,23 @@ export const usePlayer = create<Store>()(
         // and active/queued snapshot-revived recordings so the mini player
         // never goes blank after a folder scan on startup.
         const prev = get();
+        const excludedSet = new Set(prev.excludedPaths.map(normPath));
+        const isExcluded = (t: Track) =>
+          excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false);
+        const filteredNext = next.filter((t) => !isExcluded(t));
         const keepIds = new Set([
           ...(prev.currentId ? [prev.currentId] : []),
           ...prev.queue,
         ]);
         const extras = prev.tracks.filter(
           (track) =>
+            !isExcluded(track) &&
             (track.source === "online" ||
               track.source === "download" ||
               keepIds.has(track.id)) &&
-            !next.some((item) => item.id === track.id),
+            !filteredNext.some((item) => item.id === track.id),
         );
-        const merged = [...next, ...extras];
+        const merged = [...filteredNext, ...extras];
         replaceTracks(merged);
         const snapshots = withSnapshots(get().trackSnapshots, merged);
         const existingQueue = get().queue.filter((id) =>
@@ -414,10 +457,118 @@ export const usePlayer = create<Store>()(
       },
       setFolders: (folders) => set({ folders }),
       addAddedFiles: (paths) =>
-        set((state) => ({
-          addedFiles: [...new Set([...state.addedFiles, ...paths])],
-        })),
+        set((state) => {
+          const incomingNorm = new Set(paths.map(normPath));
+          return {
+            addedFiles: [...new Set([...state.addedFiles, ...paths])],
+            // Re-adding a file explicitly un-excludes it.
+            excludedPaths: state.excludedPaths.filter((p) => !incomingNorm.has(normPath(p))),
+          };
+        }),
       setAddedFiles: (paths) => set({ addedFiles: [...new Set(paths)] }),
+      removeTracksFromLibrary: (ids) => {
+        const state = get();
+        const targetIds = new Set(ids);
+        const toRemove = state.tracks.filter((t) => targetIds.has(t.id));
+        if (toRemove.length === 0) return 0;
+        const removedPathNorms = new Set<string>();
+        const newExclusions = new Set(state.excludedPaths);
+        for (const t of toRemove) {
+          newExclusions.add(t.id);
+          if (t.path) {
+            newExclusions.add(t.path);
+            removedPathNorms.add(normPath(t.path));
+          }
+          removedPathNorms.add(normPath(t.id));
+        }
+        const remainingTracks = state.tracks.filter((t) => !targetIds.has(t.id));
+        const remainingQueue = state.queue.filter((id) => !targetIds.has(id));
+        const remainingSelection = state.selection.filter((id) => !targetIds.has(id));
+        const remainingAddedFiles = state.addedFiles.filter(
+          (p) => !removedPathNorms.has(normPath(p)),
+        );
+        replaceTracks(remainingTracks);
+        const wasCurrent = targetIds.has(state.currentId);
+        const nextCurrentId = wasCurrent
+          ? (remainingQueue[0] ?? remainingTracks[0]?.id ?? "")
+          : state.currentId;
+        if (wasCurrent) {
+          resetListenSession(nextCurrentId);
+        }
+        set({
+          tracks: remainingTracks,
+          queue: remainingQueue,
+          selection: remainingSelection,
+          selectionAnchor: null,
+          addedFiles: remainingAddedFiles,
+          excludedPaths: [...newExclusions],
+          ...(wasCurrent
+            ? {
+                currentId: nextCurrentId,
+                playing: false,
+                elapsed: 0,
+                elapsedFloat: 0,
+                buffered: 0,
+              }
+            : {}),
+        });
+        return toRemove.length;
+      },
+      restoreExcludedPaths: () => set({ excludedPaths: [] }),
+      recordPlaybackProgress: (elapsedFloat, isSeek = false) => {
+        const s = get();
+        const safeFloat = Math.max(0, Number.isFinite(elapsedFloat) ? elapsedFloat : 0);
+        const whole = Math.max(0, Math.floor(safeFloat));
+        if (isSeek) {
+          set({ elapsed: whole, elapsedFloat: safeFloat });
+          return;
+        }
+        if (s.elapsed === whole) return;
+        const id = s.currentId;
+        if (!id || !s.playing) {
+          set({ elapsed: whole, elapsedFloat: safeFloat });
+          return;
+        }
+        if (activeListenSessionTrackId !== id) {
+          resetListenSession(id);
+        }
+        const delta = whole - s.elapsed;
+        const validDelta = delta > 0 && delta <= 4 ? delta : 0;
+        let nextListeningSeconds = s.listeningSeconds;
+        let nextPlayCounts = s.playCounts;
+        if (validDelta > 0) {
+          activeListenSessionSeconds += validDelta;
+          nextListeningSeconds = {
+            ...s.listeningSeconds,
+            [id]: (s.listeningSeconds[id] ?? 0) + validDelta,
+          };
+          const trackObj = s.tracks.find((t) => t.id === id);
+          const minRequired =
+            trackObj && trackObj.duration > 0 && trackObj.duration < 20
+              ? Math.max(2, Math.floor(trackObj.duration * 0.25))
+              : 5;
+          const now = Date.now();
+          const lastCountedAt = lastPlayCountedAtByTrack[id] ?? 0;
+          if (
+            !activeListenSessionCounted &&
+            activeListenSessionSeconds >= minRequired &&
+            now - lastCountedAt >= 8000
+          ) {
+            activeListenSessionCounted = true;
+            lastPlayCountedAtByTrack[id] = now;
+            nextPlayCounts = {
+              ...s.playCounts,
+              [id]: (s.playCounts[id] ?? 0) + 1,
+            };
+          }
+        }
+        set({
+          elapsed: whole,
+          elapsedFloat: safeFloat,
+          listeningSeconds: nextListeningSeconds,
+          playCounts: nextPlayCounts,
+        });
+      },
       removeFolder: (path) => {
         const normalize = (value: string) => value.replace(/\\/g, "/").replace(/\/+$/, "");
         const esc = normalize(path);
@@ -438,7 +589,7 @@ export const usePlayer = create<Store>()(
             tracks: state.tracks.filter((track) => !removedIds.has(track.id)),
             queue: state.queue.filter((id) => !removedIds.has(id)),
             // Deliberately untouched: favorites, playlists, recentIds,
-            // playCounts, listeningSeconds, positions — they persist across
+            // playCounts, listeningSeconds — they persist across
             // folder removal and come back to life if the folder returns.
             ...(wasCurrent
               ? { currentId: "", playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 }
@@ -461,8 +612,8 @@ export const usePlayer = create<Store>()(
           }
           return;
         }
+        resetListenSession(id);
         const trackObj = state.tracks.find((item) => item.id === id);
-        const resume = state.positions[id] ?? 0;
         set({
           currentId: id,
           playing: true,
@@ -474,17 +625,14 @@ export const usePlayer = create<Store>()(
                 },
               }
             : {}),
-          elapsed: resume,
-          elapsedFloat: resume,
+          elapsed: 0,
+          elapsedFloat: 0,
+          positions: {},
           queue: [id, ...state.queue.filter((item) => item !== id)],
           recentIds: [
             id,
             ...state.recentIds.filter((item) => item !== id),
           ].slice(0, 100),
-          playCounts: {
-            ...state.playCounts,
-            [id]: (state.playCounts[id] ?? 0) + 1,
-          },
         });
       },
       toggle: () => {
@@ -507,7 +655,7 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         if (i >= q.length - 1 && state.repeatMode === "off") {
-          set({ playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0 });
+          set({ playing: false, elapsed: 0, elapsedFloat: 0, buffered: 0, positions: {} });
           return;
         }
         const nextIndex =
@@ -515,19 +663,17 @@ export const usePlayer = create<Store>()(
             ? Math.floor(Math.random() * q.length)
             : (i + 1 + q.length) % q.length;
         const nextId = q[nextIndex]!;
+        resetListenSession(nextId);
         set({
           currentId: nextId,
           elapsed: 0,
           elapsedFloat: 0,
+          positions: {},
           playing: true,
           recentIds: [
             nextId,
             ...state.recentIds.filter((item) => item !== nextId),
           ].slice(0, 100),
-          playCounts: {
-            ...state.playCounts,
-            [nextId]: (state.playCounts[nextId] ?? 0) + 1,
-          },
         });
       },
       previous: () => {
@@ -541,7 +687,8 @@ export const usePlayer = create<Store>()(
         }
         const i = q.indexOf(state.currentId);
         const id = q[i < 0 ? q.length - 1 : (i - 1 + q.length) % q.length]!;
-        set({ currentId: id, elapsed: 0, elapsedFloat: 0, buffered: 0, playing: true });
+        resetListenSession(id);
+        set({ currentId: id, elapsed: 0, elapsedFloat: 0, buffered: 0, positions: {}, playing: true });
       },
       tick: () => {
         const state = get();
@@ -550,26 +697,20 @@ export const usePlayer = create<Store>()(
         );
         if (!current || !state.playing) return;
         if (state.elapsed >= current.duration) {
-          if (state.repeatMode === "one") set({ elapsed: 0, elapsedFloat: 0 });
-          else get().next();
+          if (state.repeatMode === "one") {
+            resetListenSession(state.currentId);
+            set({ elapsed: 0, elapsedFloat: 0 });
+          } else {
+            get().next();
+          }
           return;
         }
         // advance by playback rate so the preview respects 0.25x–2x speeds
         const nextElapsed = state.elapsed + (state.speed || 1);
-        set((s) => ({
-          elapsed: nextElapsed,
-          elapsedFloat: nextElapsed,
-          // simulate a buffered window ~25s ahead of the playhead (preview only)
+        get().recordPlaybackProgress(nextElapsed, false);
+        set({
           buffered: Math.min(current.duration, nextElapsed + 25),
-          listeningSeconds: {
-            ...s.listeningSeconds,
-            [state.currentId]: (s.listeningSeconds[state.currentId] ?? 0) + 1,
-          },
-          positions: {
-            ...s.positions,
-            [state.currentId]: nextElapsed,
-          },
-        }));
+        });
       },
       toggleFavorite: (id) => {
         const state = get();
@@ -590,6 +731,7 @@ export const usePlayer = create<Store>()(
       setAccent: (accent) => set({ accent }),
       setSurfaceMaterial: (surfaceMaterial) => set({ surfaceMaterial }),
       setAppearanceMode: (appearanceMode) => set({ appearanceMode }),
+      setPowerMode: (powerMode) => set({ powerMode }),
       setEqualizer: (equalizer) =>
         set({ equalizer, equalizerPreset: "Custom" }),
       setEqualizerPreset: (equalizerPreset, equalizer) =>
@@ -598,11 +740,16 @@ export const usePlayer = create<Store>()(
       setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
       setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
       toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
+      setMiniPlayer: (miniPlayer) => set({ miniPlayer }),
+      toggleMiniPlayer: () => set((state) => ({ miniPlayer: !state.miniPlayer })),
       setExpanded: (expanded) => set({ expanded }),
       setQueueOpen: (queueOpen) => set({ queueOpen }),
       setLyricsOpen: (lyricsOpen) => set({ lyricsOpen }),
       setQuery: (query) => set({ query }),
-      setVolume: (volume) => set({ volume }),
+      setVolume: (volume) =>
+        set({
+          volume: Math.round(Math.max(0, Math.min(100, Number.isFinite(volume) ? volume : 0))),
+        }),
       setSpeed: (speed) => set({ speed }),
       toggleShuffle: () => set((state) => ({ shuffle: !state.shuffle })),
       cycleRepeat: () =>
@@ -669,6 +816,37 @@ export const usePlayer = create<Store>()(
       setPageIntent: (pageIntent) => set({ pageIntent }),
       removeQueued: (id) =>
         set((state) => ({ queue: state.queue.filter((item) => item !== id) })),
+      removeManyFromQueue: (ids) => {
+        const drop = new Set(ids);
+        set((state) => ({ queue: state.queue.filter((item) => !drop.has(item)) }));
+      },
+      moveInQueue: (fromIndex, toIndex) =>
+        set((state) => {
+          if (
+            fromIndex < 0 ||
+            toIndex < 0 ||
+            fromIndex >= state.queue.length ||
+            toIndex >= state.queue.length ||
+            fromIndex === toIndex
+          ) {
+            return state;
+          }
+          const next = [...state.queue];
+          const [moved] = next.splice(fromIndex, 1);
+          if (moved !== undefined) next.splice(toIndex, 0, moved);
+          return { queue: next };
+        }),
+      shuffleQueue: () =>
+        set((state) => {
+          if (state.queue.length <= 2) return state;
+          const cur = state.currentId;
+          const rest = state.queue.filter((id) => id !== cur);
+          for (let i = rest.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [rest[i], rest[j]] = [rest[j]!, rest[i]!];
+          }
+          return { queue: cur && state.queue.includes(cur) ? [cur, ...rest] : rest };
+        }),
       clearQueue: () => set({ queue: [] }),
       createPlaylist: (name) =>
         set((state) => ({
@@ -706,21 +884,12 @@ export const usePlayer = create<Store>()(
       setSleepTimer: (sleepTimer) => set({ sleepTimer }),
       clearSleepTimer: () => set({ sleepTimer: { kind: "off" } }),
       setCrossfade: (crossfade) => set({ crossfade }),
-      savePosition: (id, seconds) =>
-        set((state) => ({
-          positions: { ...state.positions, [id]: seconds },
-        })),
-      restorePosition: (id) =>
-        set((state) => {
-          const pos = state.positions[id] ?? 0;
-          return { currentId: id, playing: true, elapsed: pos, elapsedFloat: pos };
-        }),
-      clearPosition: (id) =>
-        set((state) => {
-          const positions = { ...state.positions };
-          delete positions[id];
-          return { positions };
-        }),
+      savePosition: (_id, _seconds) => set({ positions: {} }),
+      restorePosition: (id) => {
+        resetListenSession(id);
+        set({ currentId: id, playing: true, elapsed: 0, elapsedFloat: 0, positions: {} });
+      },
+      clearPosition: (_id) => set({ positions: {} }),
       saveQueueSnapshot: (name) =>
         set((state) => ({
           queueSnapshots: [
@@ -754,9 +923,11 @@ export const usePlayer = create<Store>()(
       addOnlineTracks: (incoming) => {
         if (!incoming.length) return;
         const state = get();
+        const excludedSet = new Set(state.excludedPaths.map(normPath));
         const byId = new Map(state.tracks.map((track) => [track.id, track]));
         let changed = false;
         for (const track of incoming) {
+          if (excludedSet.has(normPath(track.id))) continue;
           const existing = byId.get(track.id);
           // A downloaded copy wins over the streaming entry for the same id.
           if (existing?.source === "download" && track.source === "online") continue;
@@ -814,6 +985,16 @@ export const usePlayer = create<Store>()(
           dhikrCounts: {
             ...state.dhikrCounts,
             [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
+          },
+        })),
+      decrementDhikr: () =>
+        set((state) => ({
+          dhikrCounts: {
+            ...state.dhikrCounts,
+            [state.dhikrPresetId]: Math.max(
+              0,
+              (state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1,
+            ),
           },
         })),
       resetDhikr: () =>
@@ -880,35 +1061,63 @@ export const usePlayer = create<Store>()(
         }
         const rawQueue = Array.isArray(persisted?.queue) ? persisted!.queue! : [];
         const savedCurrent = typeof persisted?.currentId === "string" ? persisted.currentId : "";
+        const excludedSet = new Set((merged.excludedPaths ?? []).map(normPath));
+        const isTrackExcluded = (t: Track) =>
+          excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false);
+        merged.tracks = merged.tracks.filter((t) => !isTrackExcluded(t));
+        const existingFiltered = new Map(merged.tracks.map((track) => [track.id, track]));
         const candidateIds = Array.from(
           new Set([...(savedCurrent ? [savedCurrent] : []), ...rawQueue]),
-        );
+        ).filter((id) => !excludedSet.has(normPath(id)));
         if (candidateIds.length > 0) {
           const revived: Track[] = [];
           for (const id of candidateIds) {
-            if (existing.has(id)) continue;
+            if (existingFiltered.has(id)) continue;
             const snap = merged.trackSnapshots?.[id];
             if (snap) {
               const track = snapshotToTrack(snap);
-              existing.set(id, track);
-              revived.push(track);
+              if (!isTrackExcluded(track)) {
+                existingFiltered.set(id, track);
+                revived.push(track);
+              }
             }
           }
           if (revived.length) merged.tracks = [...merged.tracks, ...revived];
-          const queueIds = rawQueue.filter((id) => existing.has(id));
-          if (savedCurrent && existing.has(savedCurrent) && !queueIds.includes(savedCurrent)) {
+          const queueIds = rawQueue.filter((id) => existingFiltered.has(id));
+          if (savedCurrent && existingFiltered.has(savedCurrent) && !queueIds.includes(savedCurrent)) {
             queueIds.unshift(savedCurrent);
           }
           if (queueIds.length > 0) merged.queue = queueIds;
           merged.currentId =
-            savedCurrent && existing.has(savedCurrent)
+            savedCurrent && existingFiltered.has(savedCurrent)
               ? savedCurrent
               : (queueIds[0] ?? currentState.currentId);
-          const posFallback = merged.currentId ? (merged.positions?.[merged.currentId] ?? 0) : 0;
+          // Only persist/restore the single active track's position in the bottom player
           const rawElapsed = Number(persisted?.elapsed ?? 0);
-          merged.elapsed = Math.max(0, Math.floor(rawElapsed > 0 ? rawElapsed : posFallback));
+          merged.elapsed =
+            savedCurrent && merged.currentId === savedCurrent
+              ? Math.max(0, Math.floor(Number.isFinite(rawElapsed) ? rawElapsed : 0))
+              : 0;
           merged.elapsedFloat = merged.elapsed;
         }
+        // Never keep per-track resume positions across all tracks
+        merged.positions = {};
+        // Ensure volume is an integer 0..100
+        merged.volume = Math.round(
+          Math.max(0, Math.min(100, Number.isFinite(merged.volume) ? merged.volume : 72)),
+        );
+        // Backfill listeningSeconds for any track that recorded plays before native desktop
+        // listeningSeconds accumulation was wired up, so Insights never shows "0 min" for played tracks.
+        const nextListening = { ...(merged.listeningSeconds ?? {}) };
+        for (const [id, plays] of Object.entries(merged.playCounts ?? {})) {
+          if (plays > 0 && !(nextListening[id] && nextListening[id]! > 0)) {
+            const meta = existingFiltered.get(id) ?? merged.trackSnapshots?.[id];
+            const dur = meta?.duration && meta.duration > 10 ? meta.duration : 180;
+            const effectivePlays = Math.min(plays, 20);
+            nextListening[id] = Math.round(effectivePlays * Math.max(35, Math.min(150, dur * 0.55)));
+          }
+        }
+        merged.listeningSeconds = nextListening;
         return merged;
       },
       migrate: (persistedState, version) => {
@@ -1045,14 +1254,15 @@ export const usePlayer = create<Store>()(
         recentIds: state.recentIds,
         playCounts: state.playCounts,
         listeningSeconds: state.listeningSeconds,
-        positions: state.positions,
         folders: state.folders,
         trackSnapshots: state.trackSnapshots,
         addedFiles: state.addedFiles,
+        excludedPaths: state.excludedPaths,
         theme: state.theme,
         accent: state.accent,
         surfaceMaterial: state.surfaceMaterial,
         appearanceMode: state.appearanceMode,
+        powerMode: state.powerMode,
         equalizer: state.equalizer,
         equalizerPreset: state.equalizerPreset,
         equalizerEnabled: state.equalizerEnabled,
@@ -1060,7 +1270,7 @@ export const usePlayer = create<Store>()(
         visualizerFps: state.visualizerFps,
         zenMode: state.zenMode,
         sidebarCollapsed: state.sidebarCollapsed,
-        volume: state.volume,
+        volume: Math.round(state.volume),
         speed: state.speed,
         shuffle: state.shuffle,
         repeatMode: state.repeatMode,

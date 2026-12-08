@@ -13,6 +13,7 @@ import {
   Home,
   Library,
   ListMusic,
+  ListOrdered,
   Mic2,
   MoonStar,
   Search,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { isNativeDesktop } from "../services/adapters";
+import { notify } from "../services/api";
 import { navLabelKey, t } from "../lib/i18n";
 import { tracks as allTracks } from "../data/tracks";
 import { offlineTracks } from "../lib/library";
@@ -46,6 +48,7 @@ interface Counts {
   playlists: number;
   favorites: number;
   recent: number;
+  queue: number;
   folders: number;
   downloads: number;
 }
@@ -54,6 +57,7 @@ const browse: NavItem[] = [
   { id: "home", label: "Listening room", icon: Home, countKey: "home" },
   { id: "online", label: "Online catalog", icon: Globe },
   { id: "library", label: "All recordings", icon: Library, countKey: "library" },
+  { id: "queue", label: "Play queue", icon: ListOrdered, countKey: "queue" },
 ];
 const worshipNav: NavItem[] = [
   { id: "quran", label: "Qur'an", icon: BookOpen },
@@ -86,6 +90,7 @@ export function Stage({
   const playlists = usePlayer((s) => s.playlists);
   const folders = usePlayer((s) => s.folders);
   const recentIds = usePlayer((s) => s.recentIds);
+  const queue = usePlayer((s) => s.queue);
   const uiLanguage = usePlayer((s) => s.uiLanguage);
   const downloads = usePlayer((s) => s.downloads);
   const unreadNotifications = usePlayer((s) => s.unreadNotifications);
@@ -105,6 +110,7 @@ export function Stage({
     // Sidebar badges count local content; online streams stay on the catalog.
     const local = offlineTracks(list);
     const localIds = new Set(local.map((t) => t.id));
+    const allIds = new Set(list.map((t) => t.id));
     return {
       home: local.length,
       library: local.length,
@@ -113,10 +119,11 @@ export function Stage({
       playlists: playlists.length,
       favorites: favorites.filter((id) => localIds.has(id)).length,
       recent: recentIds.filter((id) => localIds.has(id)).length,
+      queue: queue.filter((id) => allIds.has(id)).length,
       folders: folders.length,
       downloads: Object.keys(downloads).length,
     };
-  }, [storeTracks, favorites, playlists, folders, recentIds, downloads]);
+  }, [storeTracks, favorites, playlists, folders, recentIds, queue, downloads]);
 
   const lastVolumeRef = useRef(60);
   useEffect(() => {
@@ -142,11 +149,44 @@ export function Stage({
         void toggleFullscreen();
         return;
       }
+      // Block browser-native shortcuts so the desktop app never behaves like a web browser.
+      if (e.key === "F5" || e.key === "F7") {
+        e.preventDefault();
+        return;
+      }
+      if (
+        e.key === "F3" ||
+        ((e.ctrlKey || e.metaKey) && key === "f")
+      ) {
+        e.preventDefault();
+        const pageSearch = document.querySelector<HTMLInputElement>(
+          ".canvas .search input, .canvas .online-search input",
+        );
+        if (pageSearch) {
+          pageSearch.focus();
+          pageSearch.select();
+        } else {
+          onSearch();
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && key === "k") {
         e.preventDefault();
         onSearch();
         return;
       }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (key === "p" || key === "s" || key === "u" || key === "g" || key === "h" || key === "j" || key === "r")
+      ) {
+        e.preventDefault();
+        return;
+      }
+      if (e.altKey && (key === "arrowleft" || key === "arrowright")) {
+        e.preventDefault();
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -159,6 +199,29 @@ export function Stage({
       }
 
       const state = usePlayer.getState();
+
+      // Ctrl+A outside inputs selects all visible audio recordings instead of highlighting UI text.
+      if ((e.ctrlKey || e.metaKey) && key === "a") {
+        e.preventDefault();
+        const containers = Array.from(
+          document.querySelectorAll<HTMLElement>("[data-selectable-track-ids]"),
+        );
+        const domIds = containers
+          .flatMap((el) => (el.dataset.selectableTrackIds ?? "").split(","))
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const fallbackIds =
+          state.page === "library" || state.page === "home"
+            ? offlineTracks(state.tracks).map((t) => t.id)
+            : [];
+        const allSelectable = Array.from(new Set(domIds.length ? domIds : fallbackIds));
+        if (allSelectable.length > 0) {
+          state.selectAllIds(allSelectable);
+          notify(`Selected all ${allSelectable.length} recordings`);
+        }
+        return;
+      }
+
       const modified = e.ctrlKey || e.metaKey || e.altKey;
 
       // "?" opens the shortcut guide regardless of modifiers
@@ -187,11 +250,11 @@ export function Stage({
           return;
         case "arrowup":
           e.preventDefault();
-          state.setVolume(Math.min(100, state.volume + 5));
+          state.setVolume(Math.min(100, Math.round(state.volume) + (e.shiftKey ? 5 : 1)));
           return;
         case "arrowdown":
           e.preventDefault();
-          state.setVolume(Math.max(0, state.volume - 5));
+          state.setVolume(Math.max(0, Math.round(state.volume) - (e.shiftKey ? 5 : 1)));
           return;
         case "m": {
           if (state.volume > 0) {
@@ -221,6 +284,10 @@ export function Stage({
           state.setQueueOpen(!state.queueOpen);
           if (!state.queueOpen) state.setExpanded(true);
           return;
+        case "p":
+          e.preventDefault();
+          state.toggleMiniPlayer();
+          return;
         case "z":
           if (state.zenMode) return; // ZenMode registers its own exit keys
           e.preventDefault();
@@ -230,8 +297,26 @@ export function Stage({
           return;
       }
     };
+    const onContextMenu = (e: MouseEvent) => {
+      if (e.defaultPrevented) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      // Prevent default WebView2 browser context menu ("Reload / Inspect / Save as")
+      e.preventDefault();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("contextmenu", onContextMenu);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("contextmenu", onContextMenu);
+    };
   }, [onSearch, toggle, next, previous]);
 
   const tip = (label: string, node: ReactElement) =>

@@ -14,9 +14,9 @@
  * 5-band equalizer gains.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, useThemeActions } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 
 export const VISUALIZER_MODES = [
@@ -33,6 +33,18 @@ export type VisualizerMode = (typeof VISUALIZER_MODES)[number];
 const BAR_COUNT = 28;
 const NCS_RAYS = 24;
 const NEBULA_MOTES = 18;
+
+/**
+ * Frame budget per power mode. The visualizer is the single most expensive
+ * surface in the app (28 bars × full style recalculation per tick), so it is
+ * the first thing to throttle: power-saver drops to 10 fps, balanced holds
+ * 30 fps, and animations stop entirely while the app is backgrounded or when
+ * playback is paused and the envelope has settled.
+ */
+const FRAME_MS: Record<'balanced' | 'power-saver', number> = {
+  balanced: 33, // ~30 fps
+  'power-saver': 100, // 10 fps
+};
 
 function hashSeed(seed: string): number {
   let h = 2166136261 >>> 0;
@@ -63,20 +75,38 @@ export function AudioVisualizer({
   onPressMode?: () => void;
 }) {
   const t = useTheme();
+  const { powerMode } = useThemeActions();
   const seedPhase = useMemo(() => hashSeed(seed) * Math.PI * 2, [seed]);
-  const [tick, setTick] = useState(0);
+  // Frame counter: reading it in render is what re-paints the bars.
+  const [, setTick] = useState(0);
   const energyRef = useRef(playing ? 1 : 0);
   const phaseRef = useRef(seedPhase);
   const barsRef = useRef<number[]>(new Array(BAR_COUNT).fill(0.08));
-  const paramsRef = useRef({ playing, speed, eqBands, eqEnabled });
-  paramsRef.current = { playing, speed, eqBands, eqEnabled };
+  const paramsRef = useRef({ playing, speed, eqBands, eqEnabled, powerMode });
+  paramsRef.current = { playing, speed, eqBands, eqEnabled, powerMode };
+  // The loop parks itself once paused + settled; this counter restarts it.
+  const [wake, setWake] = useState(0);
+  useEffect(() => {
+    if (playing) setWake((n) => n + 1);
+  }, [playing, mode, powerMode]);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
     let lastAt = Date.now();
+
+    const schedule = () => {
+      if (stopped) return;
+      if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      timer = setTimeout(step, FRAME_MS[paramsRef.current.powerMode] ?? FRAME_MS.balanced);
+    };
+
     const step = () => {
+      if (stopped) return;
       const now = Date.now();
-      const dt = Math.min(0.08, Math.max(0.008, (now - lastAt) / 1000));
+      // Clamp dt generously: a backgrounded/throttled frame must not make the
+      // envelope jump, and it keeps the math stable on slow devices.
+      const dt = Math.min(0.12, Math.max(0.008, (now - lastAt) / 1000));
       lastAt = now;
       const { playing: isPlaying, speed: rate, eqBands: bands, eqEnabled: eqOn } = paramsRef.current;
       const targetEnergy = isPlaying ? 1 : 0;
@@ -109,39 +139,54 @@ export function AudioVisualizer({
         }
         setTick((c) => (c + 1) & 0xffff);
       }
+      // Fully settled (paused, envelope drained): stop the loop outright and
+      // let the next play/build wake it up again.
+      if (!isPlaying && energyRef.current === 0) return;
+      schedule();
     };
-    timer = setInterval(step, 33); // ~30fps smooth native layout updates
+
+    schedule();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        lastAt = Date.now();
+        schedule();
+      } else if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    });
     return () => {
-      if (timer) clearInterval(timer);
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      sub.remove();
     };
-  }, [seedPhase]);
+  }, [seedPhase, wake]);
 
   const bars = barsRef.current;
   const energy = energyRef.current;
   const phase = phaseRef.current;
   const bass = ((bars[0] ?? 0.1) + (bars[1] ?? 0.1) + (bars[2] ?? 0.1)) / 3;
 
+  // Palette identities are stable per accent, so memoized bars only re-render
+  // when their own height/opacity actually changes.
+  const spectrumColors = useMemo(
+    () => [mix(t.accent, '#ffffff', 0.26), t.accent, withAlpha(t.accent, 0.55)],
+    [t.accent],
+  );
+  const mirrorColors = useMemo(
+    () => [mix(t.accent, '#ffffff', 0.22), t.accent, mix(t.accent, '#ffffff', 0.22)],
+    [t.accent],
+  );
+
   const content = () => {
     if (mode === 'Mirror') {
       return (
         <View style={[styles.row, { height }]}>
-          {bars.map((val, idx) => {
-            const h = Math.max(4, Math.round(val * (height - 10)));
-            return (
-              <View key={idx} style={styles.mirrorCol}>
-                <LinearGradient
-                  colors={[mix(t.accent, '#ffffff', 0.22), t.accent, mix(t.accent, '#ffffff', 0.22)]}
-                  style={[
-                    styles.bar,
-                    {
-                      height: h,
-                      opacity: 0.45 + val * 0.55,
-                    },
-                  ]}
-                />
-              </View>
-            );
-          })}
+          {bars.map((val, idx) => (
+            <MirrorBar key={idx} h={Math.max(4, Math.round(val * (height - 10)))} val={val} colors={mirrorColors} />
+          ))}
         </View>
       );
     }
@@ -282,23 +327,9 @@ export function AudioVisualizer({
     // Default: Spectrum
     return (
       <View style={[styles.rowBottom, { height }]}>
-        {bars.map((val, idx) => {
-          const h = Math.max(4, Math.round(val * (height - 10)));
-          return (
-            <View key={idx} style={styles.specCol}>
-              <LinearGradient
-                colors={[mix(t.accent, '#ffffff', 0.26), t.accent, withAlpha(t.accent, 0.55)]}
-                style={[
-                  styles.bar,
-                  {
-                    height: h,
-                    opacity: 0.42 + val * 0.58,
-                  },
-                ]}
-              />
-            </View>
-          );
-        })}
+        {bars.map((val, idx) => (
+          <SpectrumBar key={idx} h={Math.max(4, Math.round(val * (height - 10)))} val={val} colors={spectrumColors} />
+        ))}
       </View>
     );
   };
@@ -323,11 +354,52 @@ export function AudioVisualizer({
           {mode.toUpperCase()}
         </Text>
       </View>
-      {/* keep a hidden reference so React knows tick drives the frame */}
-      <Text style={styles.hiddenTick}>{tick}</Text>
     </Pressable>
   );
 }
+
+/**
+ * Individual bars are the bulk of the visualizer's work. Memoizing them keeps
+ * React from re-creating 28 gradient subtrees on ticks where a given bar's
+ * height rounded to the same pixel value.
+ */
+const SpectrumBar = React.memo(function SpectrumBar({
+  h,
+  val,
+  colors,
+}: {
+  h: number;
+  val: number;
+  colors: string[];
+}) {
+  return (
+    <View style={styles.specCol}>
+      <LinearGradient
+        colors={colors as [string, string, ...string[]]}
+        style={[styles.bar, { height: h, opacity: 0.42 + val * 0.58 }]}
+      />
+    </View>
+  );
+});
+
+const MirrorBar = React.memo(function MirrorBar({
+  h,
+  val,
+  colors,
+}: {
+  h: number;
+  val: number;
+  colors: string[];
+}) {
+  return (
+    <View style={styles.mirrorCol}>
+      <LinearGradient
+        colors={colors as [string, string, ...string[]]}
+        style={[styles.bar, { height: h, opacity: 0.45 + val * 0.55 }]}
+      />
+    </View>
+  );
+});
 
 const styles = StyleSheet.create({
   well: {
@@ -400,11 +472,5 @@ const styles = StyleSheet.create({
     fontSize: 7.5,
     letterSpacing: 1.6,
     opacity: 0.7,
-  },
-  hiddenTick: {
-    position: 'absolute',
-    width: 0,
-    height: 0,
-    opacity: 0,
   },
 });

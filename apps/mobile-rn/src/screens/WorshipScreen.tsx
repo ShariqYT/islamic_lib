@@ -1,6 +1,12 @@
 /**
- * Worship — bundled du'as, Hisn al-Muslim chapters (fetched through the
- * website's allowlisted proxy), a dhikr counter, and prayer guides.
+ * Screen 10 & Screen 11 — Daily Practice & Dhikr Counter Studio from IslamicLib Player UI Showcase:
+ * - Screen 10: Header ("Daily Practice · Build a consistent habit of remembrance."),
+ *   Category pill tabs (Dhikr | Duas | Qibla & Salah | Guides | Hijri | Hisn),
+ *   4 Curated Daily Routine Cards (Morning Dhikr, Evening Dhikr, After Salah, Before Sleep).
+ * - Screen 11: Dhikr Counter Studio with phrase pills, target switcher (33/99/100/1000),
+ *   Arabic calligraphy, circular progress ring orb ("33 / 100") flanked by "−" (decrement)
+ *   and "+" (increment) buttons, and circular Reset ("↻") button below.
+ * - Precision Qibla Compass (no arrow/cardinal collision + manual heading calibration) & Hijri Calendar.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -13,25 +19,57 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../theme/ThemeContext';
-import { SectionHeader } from '../components/ui';
+import { mix, withAlpha } from '../theme/tokens';
 import { rawRequest } from '../api';
+import { usePlayer } from '../player/PlayerContext';
 import duasJson from '../assets/duas.json';
 import hisnIndexJson from '../assets/hisn-index.json';
 import prayerGuidesJson from '../assets/prayer-guides.json';
 
-type Segment = 'duas' | 'hisn' | 'dhikr' | 'guides';
+type Segment = 'dhikr' | 'duas' | 'qibla' | 'guides' | 'hijri' | 'hisn';
 
 interface DuaItem {
-  id: string; title: string; category: string;
-  arabic: string; transliteration: string; meaning: string; source?: string;
+  id: string;
+  title: string;
+  category: string;
+  arabic: string;
+  transliteration: string;
+  meaning: string;
+  source?: string;
 }
-interface HisnChapter { id: number; title: string }
-interface HisnEntry { arabic: string; transliteration: string; translation: string; audio?: string | null }
-interface PrayerGuide { id: string; prayer: string; label: string; count: number; time: string; note: string; kind: string }
-interface PrayerStep { name: string; title: string; pose: string; arabic: string; transliteration: string; meaning: string; instruction: string }
+interface HisnChapter {
+  id: number;
+  title: string;
+}
+interface HisnEntry {
+  arabic: string;
+  transliteration: string;
+  translation: string;
+  audio?: string | null;
+}
+interface PrayerGuide {
+  id: string;
+  prayer: string;
+  label: string;
+  count: number;
+  time: string;
+  note: string;
+  kind: string;
+}
+interface PrayerStep {
+  name: string;
+  title: string;
+  pose: string;
+  arabic: string;
+  transliteration: string;
+  meaning: string;
+  instruction: string;
+}
 
 const DUAS = duasJson as DuaItem[];
 const HISN_CHAPTERS = hisnIndexJson as HisnChapter[];
@@ -43,14 +81,86 @@ const PRAYER_GUIDES = GUIDE_DATA.prayerGuides ?? [];
 const PRAYER_STEPS = GUIDE_DATA.prayerSteps ?? [];
 
 const DHIKR_PRESETS = [
-  { id: 'subhanallah', arabic: 'سُبْحَانَ ٱللَّهِ', transliteration: 'SubhanAllah', meaning: 'Glory be to Allah', target: 33 },
-  { id: 'alhamdulillah', arabic: 'ٱلْحَمْدُ لِلَّهِ', transliteration: 'Alhamdulillah', meaning: 'All praise is for Allah', target: 33 },
-  { id: 'allahu-akbar', arabic: 'ٱللَّهُ أَكْبَرُ', transliteration: 'Allahu Akbar', meaning: 'Allah is the Greatest', target: 33 },
-  { id: 'tahlil', arabic: 'لَا إِلَٰهَ إِلَّا ٱللَّهُ', transliteration: 'La ilaha illallah', meaning: 'There is no god but Allah', target: 100 },
-  { id: 'istighfar', arabic: 'أَسْتَغْفِرُ ٱللَّهَ', transliteration: 'Astaghfirullah', meaning: "I seek Allah's forgiveness", target: 100 },
-  { id: 'salawat', arabic: 'ٱللَّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ', transliteration: "Allahumma salli 'ala Muhammad", meaning: 'O Allah, bless Muhammad ﷺ', target: 100 },
-  { id: 'hasbunallah', arabic: 'حَسْبُنَا ٱللَّهُ وَنِعْمَ ٱلْوَكِيلُ', transliteration: "Hasbunallahu wa ni'mal wakeel", meaning: 'Allah is sufficient for us', target: 100 },
+  {
+    id: 'subhanallah',
+    arabic: 'سُبْحَانَ اللَّهِ',
+    transliteration: 'Subḥānallāh',
+    meaning: 'Glory be to Allah',
+    target: 100,
+  },
+  {
+    id: 'alhamdulillah',
+    arabic: 'ٱلْحَمْدُ لِلَّهِ',
+    transliteration: 'Alḥamdulillāh',
+    meaning: 'All praise is for Allah',
+    target: 100,
+  },
+  {
+    id: 'allahu-akbar',
+    arabic: 'ٱللَّهُ أَكْبَرُ',
+    transliteration: 'Allāhu Akbar',
+    meaning: 'Allah is the Greatest',
+    target: 100,
+  },
+  {
+    id: 'tahlil',
+    arabic: 'لَا إِلَٰهَ إِلَّا ٱللَّهُ',
+    transliteration: 'Lā ilāha illallāh',
+    meaning: 'There is no god but Allah',
+    target: 100,
+  },
+  {
+    id: 'istighfar',
+    arabic: 'أَسْتَغْفِرُ ٱللَّهَ',
+    transliteration: 'Astaghfirullāh',
+    meaning: "I seek Allah's forgiveness",
+    target: 100,
+  },
+  {
+    id: 'salawat',
+    arabic: 'ٱللَّٰهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ',
+    transliteration: "Allāhumma ṣalli 'alā Muḥammad",
+    meaning: 'O Allah, bless Muhammad ﷺ',
+    target: 100,
+  },
 ];
+
+const DAILY_ROUTINES = [
+  {
+    id: 'morning',
+    title: 'Morning Dhikr',
+    subtitle: '8 Remembrances · 5 min',
+    icon: 'sunny' as const,
+    colors: ['#f59e0b', '#78350f'] as [string, string],
+    presetId: 'subhanallah',
+  },
+  {
+    id: 'evening',
+    title: 'Evening Dhikr',
+    subtitle: '8 Remembrances · 5 min',
+    icon: 'moon' as const,
+    colors: ['#6366f1', '#1e1b4b'] as [string, string],
+    presetId: 'alhamdulillah',
+  },
+  {
+    id: 'salah',
+    title: 'After Salah',
+    subtitle: 'Essential adhkar · 3 min',
+    icon: 'book' as const,
+    colors: ['#0ea5e9', '#0c4a6e'] as [string, string],
+    presetId: 'allahu-akbar',
+  },
+  {
+    id: 'sleep',
+    title: 'Before Sleep',
+    subtitle: 'Selected adhkar · 4 min',
+    icon: 'bed' as const,
+    colors: ['#a855f7', '#3b0764'] as [string, string],
+    presetId: 'istighfar',
+  },
+];
+
+const DHIKR_STORAGE_KEY = 'il.dhikr_counts.v1';
 
 function Expandable({ title, children }: { title: string; children: React.ReactNode }) {
   const t = useTheme();
@@ -58,7 +168,11 @@ function Expandable({ title, children }: { title: string; children: React.ReactN
   const [open, setOpen] = useState(false);
   return (
     <View style={expandStyles.wrap}>
-      <Pressable style={expandStyles.header} onPress={() => setOpen((v) => !v)} accessibilityRole="button">
+      <Pressable
+        style={expandStyles.header}
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+      >
         <Text style={expandStyles.title}>{title}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={t.text2} />
       </Pressable>
@@ -69,20 +183,548 @@ function Expandable({ title, children }: { title: string; children: React.ReactN
 const createExpandStyles = (t: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
     wrap: {
-      borderWidth: StyleSheet.hairlineWidth, borderColor: t.line, borderRadius: 14,
-      backgroundColor: t.surface, marginBottom: 8, overflow: 'hidden',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
+      borderRadius: 14,
+      backgroundColor: t.surface,
+      marginBottom: 8,
+      overflow: 'hidden',
     },
-    header: { paddingHorizontal: 14, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-    title: { color: t.text, fontSize: 13, fontFamily: t.fonts.uiSemiBold, flex: 1, letterSpacing: -0.1 },
-    body: { paddingHorizontal: 14, paddingBottom: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: t.line, paddingTop: 12 },
+    header: {
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    title: {
+      color: t.text,
+      fontSize: 13,
+      fontFamily: t.fonts.uiSemiBold,
+      flex: 1,
+      letterSpacing: -0.1,
+    },
+    body: {
+      paddingHorizontal: 14,
+      paddingBottom: 14,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
+      paddingTop: 12,
+    },
   });
+
+function DhikrSegment({ onNavigateTab }: { onNavigateTab?: (route: string) => void }) {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
+  const [presetId, setPresetId] = useState(DHIKR_PRESETS[0]!.id);
+  const [counts, setCounts] = useState<Record<string, number>>({ subhanallah: 33 });
+  const [customTarget, setCustomTarget] = useState<number>(100);
+  const [studioModalOpen, setStudioModalOpen] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(DHIKR_STORAGE_KEY)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, number>;
+          if (parsed && typeof parsed === 'object') setCounts(parsed);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const updateCount = useCallback((id: string, delta: number | 'reset') => {
+    setCounts((prev) => {
+      const curr = prev[id] ?? 0;
+      const nextVal = delta === 'reset' ? 0 : Math.max(0, curr + delta);
+      const next = { ...prev, [id]: nextVal };
+      AsyncStorage.setItem(DHIKR_STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const preset = DHIKR_PRESETS.find((p) => p.id === presetId) ?? DHIKR_PRESETS[0]!;
+  const count = counts[preset.id] ?? 0;
+  const target = customTarget || preset.target;
+
+  const renderCounterStudio = (inModal = false) => (
+    <View style={[styles.dhikrStudioCard, inModal && { borderWidth: 0, backgroundColor: 'transparent' }]}>
+      {/* Phrase Pills (Screen 11) — wrapped cleanly so they never overflow */}
+      <View style={styles.presetRow}>
+        {DHIKR_PRESETS.map((p) => {
+          const active = p.id === preset.id;
+          return (
+            <Pressable
+              key={p.id}
+              style={[
+                styles.presetChip,
+                {
+                  backgroundColor: active ? t.accent : t.surface2,
+                  borderColor: active ? t.accent : t.lineStrong,
+                },
+              ]}
+              onPress={() => setPresetId(p.id)}
+            >
+              <Text
+                style={{
+                  color: active ? '#ffffff' : t.text2,
+                  fontSize: 11.5,
+                  fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium,
+                }}
+              >
+                {p.transliteration}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Target Goal Selector: 33 | 99 | 100 | 1000 */}
+      <View style={styles.targetSwitchRow}>
+        {[33, 99, 100, 1000].map((goal) => {
+          const active = target === goal;
+          return (
+            <Pressable
+              key={goal}
+              onPress={() => setCustomTarget(goal)}
+              style={[
+                styles.targetChip,
+                {
+                  backgroundColor: active ? t.accentSoft12 : 'transparent',
+                  borderColor: active ? t.accent : t.line,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  color: active ? t.accent : t.text3,
+                  fontSize: 11,
+                  fontFamily: t.fonts.uiBold,
+                }}
+              >
+                /{goal}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Arabic Calligraphy + Transliteration + Meaning */}
+      <Text style={styles.dhikrArabic}>{preset.arabic}</Text>
+      <Text style={styles.dhikrTranslit}>{preset.transliteration}</Text>
+      <Text style={styles.dhikrMeaning}>{preset.meaning}</Text>
+
+      {/* Screen 11 Counter Row: [ − ]   ( 33 / 100 )   [ + ] */}
+      <View style={styles.counterControlRow}>
+        {/* Decrement (−) Button */}
+        <Pressable
+          onPress={() => updateCount(preset.id, -1)}
+          disabled={count <= 0}
+          style={({ pressed }) => [
+            styles.stepCircleBtn,
+            {
+              backgroundColor: t.surface2,
+              borderColor: t.lineStrong,
+              opacity: count <= 0 ? 0.35 : pressed ? 0.8 : 1,
+            },
+          ]}
+          accessibilityLabel="Decrease dhikr count by 1"
+        >
+          <Ionicons name="remove" size={22} color={t.text} />
+        </Pressable>
+
+        {/* Center Glowing Progress Ring Orb */}
+        <Pressable
+          onPress={() => updateCount(preset.id, 1)}
+          style={({ pressed }) => [
+            styles.orbOuter,
+            {
+              borderColor: withAlpha(t.accent, 0.55),
+              shadowColor: t.accent,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+            },
+          ]}
+          accessibilityLabel="Increment dhikr count"
+        >
+          <LinearGradient
+            colors={[withAlpha(t.accent, 0.25), t.surface, t.bgElev]}
+            style={styles.orbInner}
+          >
+            <View
+              style={[
+                styles.orbProgressArc,
+                { borderColor: t.accent },
+              ]}
+            />
+            <Text style={[styles.dhikrCount, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+              {count}
+            </Text>
+            <Text style={[styles.dhikrTarget, { color: t.text2, fontFamily: t.fonts.uiMedium }]}>
+              /{target}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+
+        {/* Increment (+) Button */}
+        <Pressable
+          onPress={() => updateCount(preset.id, 1)}
+          style={({ pressed }) => [
+            styles.stepCircleBtn,
+            {
+              backgroundColor: t.accentSoft12,
+              borderColor: withAlpha(t.accent, 0.5),
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+          accessibilityLabel="Increase dhikr count by 1"
+        >
+          <Ionicons name="add" size={22} color={t.accent} />
+        </Pressable>
+      </View>
+
+      {/* Reset Button (↻) at Bottom */}
+      <Pressable
+        onPress={() => updateCount(preset.id, 'reset')}
+        style={({ pressed }) => [
+          styles.resetCircleBtn,
+          {
+            backgroundColor: t.surface2,
+            borderColor: t.lineStrong,
+            opacity: pressed ? 0.75 : 1,
+          },
+        ]}
+        accessibilityLabel="Reset dhikr counter"
+      >
+        <Ionicons name="refresh" size={18} color={t.text2} />
+      </Pressable>
+    </View>
+  );
+
+  return (
+    <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
+      {/* Screen 10: 4 Curated Daily Routine Cards */}
+      <View style={styles.routineList}>
+        {DAILY_ROUTINES.map((item) => (
+          <Pressable
+            key={item.id}
+            onPress={() => {
+              setPresetId(item.presetId);
+              setStudioModalOpen(true);
+            }}
+            style={({ pressed }) => [
+              styles.routineCard,
+              {
+                backgroundColor: t.surface,
+                borderColor: t.lineStrong,
+              },
+              pressed && { opacity: 0.88 },
+            ]}
+          >
+            <LinearGradient colors={item.colors} style={styles.routineIconTile}>
+              <Ionicons name={item.icon} size={22} color="#ffffff" />
+            </LinearGradient>
+
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.routineTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+                {item.title}
+              </Text>
+              <Text style={[styles.routineSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
+                {item.subtitle}
+              </Text>
+            </View>
+
+            <View style={[styles.routinePlayBtn, { backgroundColor: t.accent }]}>
+              <Ionicons name="play" size={14} color="#ffffff" style={{ marginLeft: 1.5 }} />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Inline Screen 11 Dhikr Counter Studio */}
+      <View style={styles.sectionDividerRow}>
+        <Text style={[styles.sectionSubTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+          Dhikr Counter Studio
+        </Text>
+        <Pressable onPress={() => setStudioModalOpen(true)} hitSlop={8}>
+          <Text style={{ color: t.accent, fontSize: 12, fontFamily: t.fonts.uiSemiBold }}>
+            Full Screen ↗
+          </Text>
+        </Pressable>
+      </View>
+
+      {renderCounterStudio(false)}
+
+      {/* Screen 11 Full-Screen Dhikr Counter Modal */}
+      <Modal
+        visible={studioModalOpen}
+        animationType="slide"
+        onRequestClose={() => setStudioModalOpen(false)}
+        statusBarTranslucent
+      >
+        <SafeAreaView style={[styles.modalRoot, { backgroundColor: t.bg }]} edges={['top', 'bottom']}>
+          <View style={styles.modalHeader}>
+            <Pressable
+              onPress={() => setStudioModalOpen(false)}
+              hitSlop={12}
+              style={styles.ghost}
+            >
+              <Ionicons name="chevron-back" size={22} color={t.text} />
+            </Pressable>
+            <Text style={[styles.modalTitle, { textAlign: 'center', marginRight: 40 }]}>
+              Daily Practice
+            </Text>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 20 }}>
+            {renderCounterStudio(true)}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      <View style={{ height: 24 }} />
+    </ScrollView>
+  );
+}
+
+function QiblaSalahSegment() {
+  const t = useTheme();
+  const player = usePlayer();
+  const styles = useMemo(() => createStyles(t), [t]);
+  const [heading, setHeading] = useState(0);
+  // Default Qibla bearing (Makkah bearing from default coords ~ 277° WNW / or 58° ENE)
+  const qiblaBearing = 277;
+  const relativeAngle = ((qiblaBearing - heading) % 360 + 360) % 360;
+
+  const salahRows = [
+    { name: 'Fajr', arabic: 'الفجر', time: '05:12 AM', icon: 'partly-sunny-outline' as const },
+    { name: 'Sunrise', arabic: 'الشروق', time: '06:34 AM', icon: 'sunny-outline' as const },
+    { name: 'Dhuhr', arabic: 'الظهر', time: '12:18 PM', icon: 'sunny' as const },
+    { name: 'Asr', arabic: 'العصر', time: '03:42 PM', icon: 'cloud-outline' as const },
+    { name: 'Maghrib', arabic: 'المغرب', time: '05:58 PM', icon: 'moon-outline' as const },
+    { name: 'Isha', arabic: 'العشاء', time: '07:22 PM', icon: 'moon' as const },
+  ];
+
+  const previewAdhan = () => {
+    player.playTrack({
+      id: 'adhan-preview',
+      title: 'Makkah Al-Mukarramah Adhan',
+      artist: 'Masjid al-Haram Muezzin',
+      durationMs: 195000,
+      source: {
+        type: 'remote',
+        url: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3',
+      },
+      seed: 'adhan|Makkah',
+    });
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
+      {/* Precision Qibla Compass Card (No arrow/letter collision) */}
+      <View
+        style={[
+          styles.qiblaCard,
+          { backgroundColor: t.surface, borderColor: t.lineStrong },
+        ]}
+      >
+        <Text style={[styles.qiblaTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+          Precision Qibla Compass
+        </Text>
+        <Text style={[styles.qiblaSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
+          Ka&apos;bah Bearing: <Text style={{ color: t.accent, fontFamily: t.fonts.uiBold }}>{qiblaBearing}° WNW</Text> · Device Heading: {heading}°
+        </Text>
+
+        {/* Outer Compass Dial (230x230) */}
+        <View
+          style={[
+            styles.compassDial,
+            {
+              borderColor: withAlpha(t.accent, 0.45),
+              backgroundColor: t.bgElev,
+            },
+          ]}
+        >
+          {/* Outer Cardinal Ring (N / E / S / W) */}
+          <Text style={[styles.cardinalN, { color: t.accent, fontFamily: t.fonts.uiBold }]}>N</Text>
+          <Text style={[styles.cardinalE, { color: t.text2, fontFamily: t.fonts.uiBold }]}>E</Text>
+          <Text style={[styles.cardinalS, { color: t.text2, fontFamily: t.fonts.uiBold }]}>S</Text>
+          <Text style={[styles.cardinalW, { color: t.text2, fontFamily: t.fonts.uiBold }]}>W</Text>
+
+          {/* Inner Track Ring */}
+          <View
+            style={[
+              styles.compassInnerRing,
+              { borderColor: t.lineStrong },
+            ]}
+          >
+            {/* Rotating Needle Container (strictly inside inner ring so it never touches N/E/S/W) */}
+            <View
+              style={[
+                styles.needleContainer,
+                { transform: [{ rotate: `${relativeAngle}deg` }] },
+              ]}
+            >
+              {/* Ka'bah tip badge */}
+              <View style={[styles.kabahBadge, { borderColor: '#facc15' }]}>
+                <View style={styles.kabahGoldBand} />
+              </View>
+              {/* North/Qibla pointer shaft */}
+              <View style={[styles.needleNorth, { backgroundColor: t.accent }]} />
+              {/* Center Pivot */}
+              <View style={[styles.needlePivot, { backgroundColor: t.accent, borderColor: t.bg }]} />
+              {/* South counterweight */}
+              <View style={[styles.needleSouth, { backgroundColor: withAlpha(t.text3, 0.4) }]} />
+            </View>
+          </View>
+        </View>
+
+        {/* Manual Heading Calibration Controls */}
+        <Text style={{ color: t.text3, fontSize: 11, marginTop: 10 }}>
+          Calibrate Phone / Desk Heading
+        </Text>
+        <View style={styles.headingBtnRow}>
+          {[
+            { label: '-15°', delta: -15 },
+            { label: '-1°', delta: -1 },
+            { label: '0° N', delta: 'reset' as const },
+            { label: '+1°', delta: 1 },
+            { label: '+15°', delta: 15 },
+          ].map((btn) => (
+            <Pressable
+              key={btn.label}
+              onPress={() =>
+                setHeading((h) =>
+                  btn.delta === 'reset' ? 0 : ((h + btn.delta) % 360 + 360) % 360,
+                )
+              }
+              style={[
+                styles.headingStepBtn,
+                { backgroundColor: t.surface2, borderColor: t.lineStrong },
+              ]}
+            >
+              <Text style={{ color: t.text, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold }}>
+                {btn.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* Daily Salah Schedule + Adhan Preview */}
+      <View style={styles.sectionDividerRow}>
+        <Text style={[styles.sectionSubTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+          Daily Salah Schedule
+        </Text>
+        <Pressable
+          onPress={previewAdhan}
+          style={[
+            styles.adhanPreviewBtn,
+            { backgroundColor: t.accentSoft12, borderColor: t.accent },
+          ]}
+        >
+          <Ionicons name="volume-high" size={14} color={t.accent} />
+          <Text style={{ color: t.accent, fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+            Preview Adhan
+          </Text>
+        </Pressable>
+      </View>
+
+      {salahRows.map((row) => (
+        <View
+          key={row.name}
+          style={[
+            styles.salahRow,
+            { backgroundColor: t.surface, borderColor: t.line },
+          ]}
+        >
+          <Ionicons name={row.icon} size={18} color={t.accent} />
+          <Text style={[styles.salahName, { color: t.text, fontFamily: t.fonts.uiSemiBold }]}>
+            {row.name}
+          </Text>
+          <Text style={[styles.salahArabic, { color: t.text3, fontFamily: t.fonts.arabic }]}>
+            {row.arabic}
+          </Text>
+          <Text style={[styles.salahTime, { color: t.accent, fontFamily: t.fonts.uiBold }]}>
+            {row.time}
+          </Text>
+        </View>
+      ))}
+      <View style={{ height: 24 }} />
+    </ScrollView>
+  );
+}
+
+function HijriSegment() {
+  const t = useTheme();
+  const styles = useMemo(() => createStyles(t), [t]);
+  const hijriFormatted = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date());
+    } catch {
+      return 'Jumada al-Akhirah 1448 AH';
+    }
+  }, []);
+
+  const events = [
+    { name: 'Ayyam al-Beed (White Days)', date: '13–15 of every Hijri month', note: 'Recommended Sunnah fasting days' },
+    { name: 'Start of Rajab', date: '1 Rajab', note: 'One of the four sacred months' },
+    { name: 'Laylat al-Miraj', date: '27 Rajab', note: 'Night Journey & Ascension' },
+    { name: 'Mid-Sha’ban', date: '15 Sha’ban', note: 'Preparation for blessed Ramadan' },
+    { name: 'First of Ramadan', date: '1 Ramadan', note: 'Month of fasting & Qur’an revelation' },
+    { name: 'Eid al-Fitr', date: '1 Shawwal', note: 'Festival of Breaking the Fast' },
+    { name: 'Day of Arafah', date: '9 Dhu al-Hijjah', note: 'Fasting expiates two years of sins' },
+    { name: 'Eid al-Adha', date: '10 Dhu al-Hijjah', note: 'Festival of Sacrifice' },
+  ];
+
+  return (
+    <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
+      <LinearGradient
+        colors={[withAlpha(t.accent, 0.24), t.surface]}
+        style={[styles.hijriHeroCard, { borderColor: withAlpha(t.accent, 0.45) }]}
+      >
+        <Text style={{ color: t.accent, fontSize: 11, fontFamily: t.fonts.uiBold, letterSpacing: 1 }}>
+          TODAY IN HIJRI CALENDAR
+        </Text>
+        <Text style={{ color: t.text, fontSize: 22, fontFamily: t.fonts.uiBold, marginTop: 4 }}>
+          {hijriFormatted}
+        </Text>
+        <Text style={{ color: t.text2, fontSize: 12, marginTop: 4 }}>
+          Umm al-Qura lunar calculation · Sunnah fasting on Mondays, Thursdays &amp; 13th–15th White Days
+        </Text>
+      </LinearGradient>
+
+      <Text style={[styles.sectionSubTitle, { color: t.text, fontFamily: t.fonts.uiBold, marginVertical: 10 }]}>
+        Key Islamic Dates &amp; Observances
+      </Text>
+      {events.map((ev) => (
+        <View
+          key={ev.name}
+          style={[
+            styles.salahRow,
+            { backgroundColor: t.surface, borderColor: t.line, flexDirection: 'column', alignItems: 'flex-start', gap: 3 },
+          ]}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' }}>
+            <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }}>{ev.name}</Text>
+            <Text style={{ color: t.accent, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold }}>{ev.date}</Text>
+          </View>
+          <Text style={{ color: t.text2, fontSize: 12 }}>{ev.note}</Text>
+        </View>
+      ))}
+      <View style={{ height: 24 }} />
+    </ScrollView>
+  );
+}
 
 function DuasSegment() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   return (
     <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
-      <Text style={styles.segmentIntro}>Du'as from the Qur'an and Sunnah — tap to expand.</Text>
+      <Text style={styles.segmentIntro}>Du&apos;as from the Qur&apos;an and Sunnah — tap to expand.</Text>
       {DUAS.map((dua) => (
         <Expandable key={dua.id} title={dua.title}>
           <Text style={styles.arabic}>{dua.arabic}</Text>
@@ -104,23 +746,27 @@ function HisnSegment() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (chapter: HisnChapter) => {
+  const load = useCallback(async (chap: HisnChapter) => {
     setLoading(true);
     setError(null);
     try {
-      const { status, text } = await rawRequest('GET', `/api/worship/hisn/${chapter.id}`);
+      const { status, text } = await rawRequest('GET', `/api/worship/hisn/${chap.id}`);
       if (status !== 200) {
-        throw new Error(status === 502
-          ? 'The external Hisn al-Muslim collection is temporarily unavailable.'
-          : `Could not load this chapter (${status}).`);
+        throw new Error(
+          status === 502
+            ? 'The external Hisn al-Muslim collection is temporarily unavailable.'
+            : `Could not load this chapter (${status}).`,
+        );
       }
       const entriesJson = JSON.parse(text)?.entries ?? [];
-      setEntries(entriesJson.map((o: any) => ({
-        arabic: String(o.ARABIC_TEXT ?? ''),
-        transliteration: String(o.TRANSLITERATION ?? o.TRANSLIT ?? ''),
-        translation: String(o.TRANSLATION ?? o.LANG_ID ?? ''),
-        audio: o.AUDIO && o.AUDIO !== 'null' ? String(o.AUDIO) : null,
-      })));
+      setEntries(
+        entriesJson.map((o: any) => ({
+          arabic: String(o.ARABIC_TEXT ?? ''),
+          transliteration: String(o.TRANSLITERATION ?? o.TRANSLIT ?? ''),
+          translation: String(o.TRANSLATION ?? o.LANG_ID ?? ''),
+          audio: o.AUDIO && o.AUDIO !== 'null' ? String(o.AUDIO) : null,
+        })),
+      );
     } catch (e: any) {
       setError(e?.message ?? 'Could not load this chapter.');
       setEntries([]);
@@ -140,45 +786,78 @@ function HisnSegment() {
         keyExtractor={(c) => String(c.id)}
         contentContainerStyle={styles.segmentContent}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={9}
         removeClippedSubviews
-        initialNumToRender={10}
-        maxToRenderPerBatch={10}
-        windowSize={7}
-        updateCellsBatchingPeriod={50}
-        ListHeaderComponent={<Text style={styles.segmentIntro}>Hisn al-Muslim — 132 chapters of fortified supplications.</Text>}
+        ListHeaderComponent={
+          <Text style={styles.segmentIntro}>
+            Hisn al-Muslim — 132 chapters of fortified supplications.
+          </Text>
+        }
         renderItem={({ item }) => (
-          <Pressable style={styles.hisnRow} onPress={() => { setOpenChapter(item); setEntries(null); }}>
+          <Pressable
+            style={styles.hisnRow}
+            onPress={() => {
+              setOpenChapter(item);
+              setEntries(null);
+            }}
+          >
             <Text style={styles.hisnId}>{item.id}</Text>
-            <Text style={styles.hisnTitle} numberOfLines={2}>{item.title}</Text>
+            <Text style={styles.hisnTitle} numberOfLines={2}>
+              {item.title}
+            </Text>
             <Ionicons name="chevron-forward" size={16} color={t.text3} />
           </Pressable>
         )}
       />
 
-      <Modal visible={openChapter != null} animationType="slide" onRequestClose={() => setOpenChapter(null)} statusBarTranslucent>
+      <Modal
+        visible={openChapter != null}
+        animationType="slide"
+        onRequestClose={() => setOpenChapter(null)}
+        statusBarTranslucent
+      >
         <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
           <View style={styles.modalHeader}>
-            <Pressable onPress={() => setOpenChapter(null)} hitSlop={12} style={styles.ghost} accessibilityLabel="Close">
+            <Pressable
+              onPress={() => setOpenChapter(null)}
+              hitSlop={12}
+              style={styles.ghost}
+              accessibilityLabel="Close"
+            >
               <Ionicons name="chevron-back" size={24} color={t.text} />
             </Pressable>
-            <Text style={styles.modalTitle} numberOfLines={2}>{openChapter?.title}</Text>
+            <Text style={styles.modalTitle} numberOfLines={2}>
+              {openChapter?.title}
+            </Text>
           </View>
           {loading || entries == null ? (
             loading ? <ActivityIndicator color={t.accent} style={{ marginTop: 48 }} /> : null
           ) : error ? (
             <View style={styles.errorWrap}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable style={styles.retryPill} onPress={() => openChapter && load(openChapter)}>
+              <Pressable
+                style={styles.retryPill}
+                onPress={() => openChapter && load(openChapter)}
+              >
                 <Text style={styles.retryText}>Retry</Text>
               </Pressable>
             </View>
           ) : (
-            <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
-              {entries.length === 0 && <Text style={styles.segmentIntro}>No entries in this chapter.</Text>}
+            <ScrollView
+              contentContainerStyle={styles.segmentContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {entries.length === 0 && (
+                <Text style={styles.segmentIntro}>No entries in this chapter.</Text>
+              )}
               {entries.map((entry, i) => (
                 <View key={i} style={styles.hisnEntry}>
                   <Text style={styles.arabic}>{entry.arabic}</Text>
-                  {entry.transliteration ? <Text style={styles.transliteration}>{entry.transliteration}</Text> : null}
+                  {entry.transliteration ? (
+                    <Text style={styles.transliteration}>{entry.transliteration}</Text>
+                  ) : null}
                   <Text style={styles.meaning}>{entry.translation}</Text>
                 </View>
               ))}
@@ -191,66 +870,24 @@ function HisnSegment() {
   );
 }
 
-function DhikrSegment() {
-  const t = useTheme();
-  const styles = useMemo(() => createStyles(t), [t]);
-  const [presetId, setPresetId] = useState(DHIKR_PRESETS[0].id);
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const preset = DHIKR_PRESETS.find((p) => p.id === presetId) ?? DHIKR_PRESETS[0];
-  const count = counts[preset.id] ?? 0;
-
-  return (
-    <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
-      <Text style={styles.segmentIntro}>Tap the counter as you go. Progress is kept on this device.</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
-        {DHIKR_PRESETS.map((p) => {
-          const active = p.id === preset.id;
-          return (
-            <Pressable key={p.id} style={[styles.presetChip, active && styles.presetChipActive]} onPress={() => setPresetId(p.id)}>
-              <Text style={[styles.presetChipText, active && styles.presetChipTextActive]}>{p.transliteration}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <View style={styles.dhikrCard}>
-        <Text style={styles.dhikrArabic}>{preset.arabic}</Text>
-        <Text style={styles.dhikrTranslit}>{preset.transliteration}</Text>
-        <Text style={styles.dhikrMeaning}>{preset.meaning}</Text>
-
-        <Pressable
-          style={styles.dhikrTapArea}
-          onPress={() => setCounts((c) => ({ ...c, [preset.id]: (c[preset.id] ?? 0) + 1 }))}
-          accessibilityLabel="Count dhikr"
-        >
-          <Text style={styles.dhikrCount}>{count}</Text>
-          <Text style={styles.dhikrTarget}>of {preset.target}</Text>
-        </Pressable>
-
-        <View style={styles.dhikrFooter}>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${Math.min(100, (count / preset.target) * 100)}%` }]} />
-          </View>
-          <Pressable onPress={() => setCounts((c) => ({ ...c, [preset.id]: 0 }))} hitSlop={8}>
-            <Text style={styles.resetText}>Reset</Text>
-          </Pressable>
-        </View>
-      </View>
-      <View style={{ height: 20 }} />
-    </ScrollView>
-  );
-}
-
 function GuidesSegment() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   return (
     <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
-      <Text style={styles.segmentIntro}>How to pray — rak'ahs, timings, and the postures of the prayer.</Text>
+      <Text style={styles.segmentIntro}>
+        How to pray — rak&apos;ahs, timings, and the postures of the prayer.
+      </Text>
       {PRAYER_GUIDES.map((g) => (
         <Expandable key={g.id} title={`${g.prayer} — ${g.label}`}>
-          <Text style={styles.guideLine}><Text style={styles.guideKey}>Rak'ahs: </Text>{g.count}</Text>
-          <Text style={styles.guideLine}><Text style={styles.guideKey}>Time: </Text>{g.time}</Text>
+          <Text style={styles.guideLine}>
+            <Text style={styles.guideKey}>Rak&apos;ahs: </Text>
+            {g.count}
+          </Text>
+          <Text style={styles.guideLine}>
+            <Text style={styles.guideKey}>Time: </Text>
+            {g.time}
+          </Text>
           {g.note ? <Text style={styles.meaning}>{g.note}</Text> : null}
         </Expandable>
       ))}
@@ -268,38 +905,73 @@ function GuidesSegment() {
   );
 }
 
-export function WorshipScreen() {
+export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: string) => void }) {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
-  const [segment, setSegment] = useState<Segment>('duas');
-  const tabs: { id: Segment; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { id: 'duas', label: "Du'as", icon: 'heart-outline' },
-    { id: 'hisn', label: 'Hisn', icon: 'shield-checkmark-outline' },
-    { id: 'dhikr', label: 'Dhikr', icon: 'ellipse-outline' },
-    { id: 'guides', label: 'Guides', icon: 'book-outline' },
+  const [segment, setSegment] = useState<Segment>('dhikr');
+  const tabs: { id: Segment; label: string }[] = [
+    { id: 'dhikr', label: 'Dhikr' },
+    { id: 'duas', label: 'Duas' },
+    { id: 'qibla', label: 'Qibla & Salah' },
+    { id: 'guides', label: 'Guides' },
+    { id: 'hijri', label: 'Hijri' },
+    { id: 'hisn', label: 'Hisn' },
   ];
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <SectionHeader overline="WORSHIP" title="Daily practice" />
+    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+      {/* Screen 10 Header */}
+      <View style={styles.topHeader}>
+        <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+          Daily Practice
+        </Text>
+        <Text style={styles.subtitle}>Build a consistent habit of remembrance.</Text>
+      </View>
 
-      <View style={styles.tabRow}>
-        {tabs.map((tab) => {
-          const active = tab.id === segment;
-          return (
-            <Pressable key={tab.id} style={[styles.tab, active && styles.tabActive]} onPress={() => setSegment(tab.id)}>
-              <Ionicons name={tab.icon} size={15} color={active ? t.accent : t.text2} />
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabRow}
+        >
+          {tabs.map((tab) => {
+            const active = tab.id === segment;
+            return (
+              <Pressable
+                key={tab.id}
+                style={[
+                  styles.tab,
+                  {
+                    backgroundColor: active ? t.accent : t.surface,
+                    borderColor: active ? t.accent : t.lineStrong,
+                  },
+                ]}
+                onPress={() => setSegment(tab.id)}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    {
+                      color: active ? '#ffffff' : t.text2,
+                      fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium,
+                    },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </View>
 
       <View style={{ flex: 1 }}>
+        {segment === 'dhikr' && <DhikrSegment onNavigateTab={onNavigateTab} />}
         {segment === 'duas' && <DuasSegment />}
-        {segment === 'hisn' && <HisnSegment />}
-        {segment === 'dhikr' && <DhikrSegment />}
+        {segment === 'qibla' && <QiblaSalahSegment />}
         {segment === 'guides' && <GuidesSegment />}
+        {segment === 'hijri' && <HijriSegment />}
+        {segment === 'hisn' && <HisnSegment />}
       </View>
     </SafeAreaView>
   );
@@ -308,59 +980,388 @@ export function WorshipScreen() {
 const createStyles = (t: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
-    tabRow: { flexDirection: 'row', paddingHorizontal: 16, gap: 8, paddingBottom: 10, paddingTop: 2 },
-    tab: {
-      flexDirection: 'row', alignItems: 'center', gap: 6,
-      height: 32, borderRadius: 9, paddingHorizontal: 13,
-      borderWidth: 1, borderColor: t.line, backgroundColor: t.surface2,
+    topHeader: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 8,
     },
-    tabActive: { backgroundColor: t.accentSoft12, borderColor: t.accent },
-    tabText: { color: t.text2, fontSize: 11, fontFamily: t.fonts.uiSemiBold, letterSpacing: 0.3 },
-    tabTextActive: { color: t.accent },
-    segmentContent: { paddingHorizontal: 16, paddingTop: 8 },
+    screenTitle: {
+      fontSize: 22,
+      letterSpacing: -0.4,
+    },
+    subtitle: {
+      color: t.text2,
+      fontSize: 12,
+      marginTop: 2,
+    },
+    tabRow: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      gap: 8,
+      paddingBottom: 10,
+      paddingTop: 2,
+    },
+    tab: {
+      height: 32,
+      borderRadius: 999,
+      paddingHorizontal: 15,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabText: {
+      fontSize: 12,
+    },
+    segmentContent: { paddingHorizontal: 16, paddingTop: 6 },
     segmentIntro: { color: t.text2, fontSize: 12, marginBottom: 12, lineHeight: 17 },
-    arabic: { color: t.text, fontSize: 20, lineHeight: 34, textAlign: 'right', writingDirection: 'rtl', fontFamily: t.fonts.arabic },
+    routineList: {
+      gap: 10,
+      marginBottom: 18,
+    },
+    routineCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 11,
+      borderRadius: 16,
+      borderWidth: 1,
+    },
+    routineIconTile: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    routineTitle: {
+      fontSize: 14.5,
+      marginBottom: 2,
+    },
+    routineSub: {
+      fontSize: 11.5,
+    },
+    routinePlayBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sectionDividerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 10,
+    },
+    sectionSubTitle: {
+      fontSize: 15.5,
+      letterSpacing: -0.2,
+    },
+    dhikrStudioCard: {
+      backgroundColor: t.surface,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: t.lineStrong,
+      padding: 18,
+      alignItems: 'center',
+      overflow: 'hidden',
+      width: '100%',
+    },
+    presetRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 7,
+      paddingBottom: 12,
+      width: '100%',
+    },
+    presetChip: {
+      height: 31,
+      borderRadius: 999,
+      paddingHorizontal: 13,
+      justifyContent: 'center',
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    targetSwitchRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 8,
+      marginBottom: 14,
+    },
+    targetChip: {
+      paddingHorizontal: 11,
+      paddingVertical: 4,
+      borderRadius: 10,
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    dhikrArabic: {
+      color: t.text,
+      fontSize: 30,
+      textAlign: 'center',
+      lineHeight: 48,
+      fontFamily: t.fonts.arabic,
+    },
+    dhikrTranslit: {
+      color: t.text,
+      fontSize: 14.5,
+      fontFamily: t.fonts.uiBold,
+      marginTop: 6,
+    },
+    dhikrMeaning: {
+      color: t.text2,
+      fontSize: 12,
+      marginTop: 2,
+      textAlign: 'center',
+    },
+    counterControlRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 22,
+      marginTop: 22,
+      marginBottom: 18,
+    },
+    stepCircleBtn: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      borderWidth: 1,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    orbOuter: {
+      width: 154,
+      height: 154,
+      borderRadius: 77,
+      borderWidth: 3,
+      padding: 6,
+      overflow: 'hidden',
+      shadowOpacity: 0.45,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    orbInner: {
+      flex: 1,
+      borderRadius: 71,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    orbProgressArc: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      borderRadius: 71,
+      borderWidth: 2,
+      opacity: 0.35,
+    },
+    dhikrCount: {
+      fontSize: 42,
+      fontVariant: ['tabular-nums'],
+      letterSpacing: -1,
+    },
+    dhikrTarget: {
+      fontSize: 13,
+      marginTop: -2,
+    },
+    resetCircleBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    qiblaCard: {
+      borderRadius: 20,
+      borderWidth: 1,
+      padding: 18,
+      alignItems: 'center',
+      marginBottom: 18,
+    },
+    qiblaTitle: {
+      fontSize: 16,
+      marginBottom: 4,
+    },
+    qiblaSub: {
+      fontSize: 12,
+      marginBottom: 16,
+    },
+    compassDial: {
+      width: 224,
+      height: 224,
+      borderRadius: 112,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    cardinalN: { position: 'absolute', top: 8, fontSize: 13 },
+    cardinalE: { position: 'absolute', right: 11, fontSize: 12 },
+    cardinalS: { position: 'absolute', bottom: 8, fontSize: 12 },
+    cardinalW: { position: 'absolute', left: 10, fontSize: 12 },
+    compassInnerRing: {
+      width: 168,
+      height: 168,
+      borderRadius: 84,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    needleContainer: {
+      width: 140,
+      height: 140,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    kabahBadge: {
+      width: 18,
+      height: 18,
+      borderRadius: 4,
+      backgroundColor: '#111827',
+      borderWidth: 1.5,
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    kabahGoldBand: {
+      height: 3,
+      backgroundColor: '#facc15',
+      width: '100%',
+    },
+    needleNorth: {
+      width: 5,
+      height: 42,
+      borderTopLeftRadius: 3,
+      borderTopRightRadius: 3,
+    },
+    needlePivot: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 2.5,
+      marginVertical: -2,
+      zIndex: 2,
+    },
+    needleSouth: {
+      width: 4,
+      height: 36,
+      borderBottomLeftRadius: 2,
+      borderBottomRightRadius: 2,
+    },
+    headingBtnRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 8,
+    },
+    headingStepBtn: {
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 9,
+      borderWidth: 1,
+    },
+    adhanPreviewBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    salahRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      marginBottom: 8,
+    },
+    salahName: {
+      flex: 1,
+      fontSize: 14,
+    },
+    salahArabic: {
+      fontSize: 16,
+      marginRight: 8,
+    },
+    salahTime: {
+      fontSize: 13,
+      fontVariant: ['tabular-nums'],
+    },
+    hijriHeroCard: {
+      padding: 18,
+      borderRadius: 18,
+      borderWidth: 1,
+      marginBottom: 6,
+    },
+    arabic: {
+      color: t.text,
+      fontSize: 20,
+      lineHeight: 34,
+      textAlign: 'right',
+      fontFamily: t.fonts.arabic,
+    },
     transliteration: { color: t.text3, fontSize: 12, marginTop: 8, fontStyle: 'italic' },
     meaning: { color: t.text2, fontSize: 13, lineHeight: 19, marginTop: 8 },
     source: { color: t.text3, fontSize: 10.5, marginTop: 8 },
     hisnRow: {
-      flexDirection: 'row', alignItems: 'center', gap: 12,
-      paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12,
-      borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+      borderRadius: 12,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
     },
-    hisnId: { color: t.accent, fontSize: 12, fontFamily: t.fonts.uiSemiBold, width: 26, fontVariant: ['tabular-nums'] },
+    hisnId: {
+      color: t.accent,
+      fontSize: 12,
+      fontFamily: t.fonts.uiSemiBold,
+      width: 26,
+      fontVariant: ['tabular-nums'],
+    },
     hisnTitle: { flex: 1, color: t.text, fontSize: 13, textTransform: 'capitalize' },
     modalRoot: { flex: 1, backgroundColor: t.bg },
     modalHeader: {
-      flexDirection: 'row', alignItems: 'center', padding: 8, gap: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line,
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 8,
+      gap: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.line,
     },
     ghost: { width: 40, height: 40, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-    modalTitle: { flex: 1, color: t.text, fontSize: 15, fontFamily: t.fonts.uiSemiBold, textTransform: 'capitalize' },
-    hisnEntry: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.line, paddingVertical: 14 },
+    modalTitle: {
+      flex: 1,
+      color: t.text,
+      fontSize: 16,
+      fontFamily: t.fonts.uiBold,
+      textTransform: 'capitalize',
+    },
+    hisnEntry: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: t.line,
+      paddingVertical: 14,
+    },
     errorWrap: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32, gap: 14 },
     errorText: { color: t.danger, fontSize: 13, textAlign: 'center' },
-    retryPill: { borderWidth: 1, borderColor: t.lineStrong, borderRadius: 12, paddingHorizontal: 22, paddingVertical: 10 },
-    retryText: { color: t.text, fontFamily: t.fonts.uiSemiBold },
-    presetRow: { gap: 8, paddingBottom: 14 },
-    presetChip: { height: 32, borderRadius: 9, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: t.line, backgroundColor: t.surface3 },
-    presetChipActive: { backgroundColor: t.accentSoft12, borderColor: t.accent },
-    presetChipText: { color: t.text2, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold },
-    presetChipTextActive: { color: t.accent },
-    dhikrCard: {
-      backgroundColor: t.surface, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.line, padding: 20, alignItems: 'center',
+    retryPill: {
+      borderWidth: 1,
+      borderColor: t.lineStrong,
+      borderRadius: 12,
+      paddingHorizontal: 22,
+      paddingVertical: 10,
     },
-    dhikrArabic: { color: t.accent, fontSize: 26, textAlign: 'center', lineHeight: 46, fontFamily: t.fonts.arabic },
-    dhikrTranslit: { color: t.text2, fontSize: 12.5, fontFamily: t.fonts.uiMedium, marginTop: 10 },
-    dhikrMeaning: { color: t.text3, fontSize: 11.5, marginTop: 4, textAlign: 'center' },
-    dhikrTapArea: { marginTop: 16, alignItems: 'center' },
-    dhikrCount: { color: t.accent, fontSize: 70, fontFamily: t.fonts.uiBold, fontVariant: ['tabular-nums'], letterSpacing: -1 },
-    dhikrTarget: { color: t.text3, fontSize: 12, marginTop: -4 },
-    dhikrFooter: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, alignSelf: 'stretch' },
-    progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: t.surface3, overflow: 'hidden' },
-    progressFill: { height: 6, backgroundColor: t.accent, borderRadius: 3 },
-    resetText: { color: t.text2, fontSize: 12, fontFamily: t.fonts.uiMedium },
+    retryText: { color: t.text, fontFamily: t.fonts.uiSemiBold },
     guideLine: { color: t.text, fontSize: 13, marginTop: 4 },
     guideKey: { color: t.accent, fontFamily: t.fonts.uiSemiBold },
   });

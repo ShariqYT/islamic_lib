@@ -12,7 +12,7 @@ export function Artwork({
   seed,
   label,
   size,
-  radius = 12,
+  radius,
 }: {
   seed: string;
   label?: string;
@@ -20,6 +20,7 @@ export function Artwork({
   radius?: number;
 }) {
   const t = useTheme();
+  const effectiveRadius = radius ?? Math.max(12, Math.round(size * 0.28));
   const letter =
     (label ?? seed).trim().replace(/^\W*/u, '').trim()[0]?.toUpperCase() ?? '♪';
   const [from, to] = gradientFor(seed);
@@ -33,7 +34,7 @@ export function Artwork({
         {
           width: size,
           height: size,
-          borderRadius: radius,
+          borderRadius: Math.max(12, effectiveRadius),
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: t.lineStrong,
         },

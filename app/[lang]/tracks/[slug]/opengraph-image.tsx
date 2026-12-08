@@ -7,6 +7,10 @@ export const alt = "A nasheed on IslamicLib";
 export const size = ogSize;
 export const contentType = "image/png";
 
+// The long-lived CDN cache for the rendered PNG is set inside `ogCard`
+// (`Cache-Control: s-maxage`), which is the supported route-segment-free way
+// to keep social-crawler hits from re-rendering the card.
+
 async function artworkDataUrl(slug: string) {
   try {
     const artwork = await getPublishedTrackArtworkBySlug(slug);

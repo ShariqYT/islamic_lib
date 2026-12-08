@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
@@ -37,6 +37,7 @@ import {
 } from '../api';
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
+import { usePlaybackSeconds } from '../player/playbackClock';
 
 export function EcosystemPanel({
   onClose,
@@ -70,14 +71,14 @@ export function EcosystemPanel({
       const ok = await saveCloudPlayerState({
         trackIds,
         currentIndex,
-        positionSeconds: Math.min(7200, Math.floor(player.positionSec || 0)),
+        positionSeconds: Math.min(7200, Math.floor(player.getPosition() || 0)),
         volume: player.volume,
         shuffle: player.shuffle,
         repeat: player.repeatMode,
       });
       if (ok) {
         setStatusMsg(
-          `Handed off "${track.title}" (${formatTime(player.positionSec)}) to IslamicLib Connect.`,
+          `Handed off "${track.title}" (${formatTime(player.getPosition())}) to IslamicLib Connect.`,
         );
       } else {
         setStatusMsg('Sign in under Settings to sync playback across devices.');
@@ -180,7 +181,7 @@ export function EcosystemPanel({
       <View style={styles.handoffSection}>
         <Text style={styles.overline}>ISLAMICLIB CONNECT · HANDOFF</Text>
         <Text style={styles.subCopy}>
-          Continue listening seamlessly between Android, Windows Desktop and Web at your exact timestamp ({formatTime(player.positionSec)}).
+          Continue listening seamlessly between Android, Windows Desktop and Web at your exact timestamp ({formatTime(player.getPosition())}).
         </Text>
         <View style={styles.handoffButtons}>
           <Pressable
@@ -197,7 +198,7 @@ export function EcosystemPanel({
             <View style={{ flex: 1 }}>
               <Text style={styles.handoffBtnTitle}>Send to Desktop / Web</Text>
               <Text style={styles.handoffBtnSub} numberOfLines={1}>
-                Push {track ? `"${track.title}"` : 'queue'} ({formatTime(player.positionSec)})
+                Push {track ? `"${track.title}"` : 'queue'} ({formatTime(player.getPosition())})
               </Text>
             </View>
           </Pressable>
@@ -246,11 +247,14 @@ export function CarModeModal({
   const { isFavorite, toggleFavorite } = useFavorites();
   const track = player.currentTrack;
   const favorite = track ? isFavorite(track.id) : false;
+  // Car mode is a live seek surface; it subscribes to the playhead itself
+  // instead of making every player consumer re-render on each tick.
+  const positionSec = usePlaybackSeconds();
 
   if (!visible || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : (track.durationMs / 1000) || 1;
-  const pct = Math.min(100, Math.max(0, (player.positionSec / duration) * 100));
+  const pct = Math.min(100, Math.max(0, (positionSec / duration) * 100));
 
   return (
     <Modal
@@ -311,7 +315,7 @@ export function CarModeModal({
             <View style={[styles.progressFill, { width: `${pct}%`, backgroundColor: t.accent }]} />
           </View>
           <View style={styles.timeRow}>
-            <Text style={styles.timeText}>{formatTime(player.positionSec)}</Text>
+            <Text style={styles.timeText}>{formatTime(positionSec)}</Text>
             <Text style={styles.speedIndicator}>{player.speed}× SPEED</Text>
             <Text style={styles.timeText}>{formatTime(duration)}</Text>
           </View>
@@ -320,7 +324,7 @@ export function CarModeModal({
         {/* Oversized Automotive Transport Controls */}
         <View style={styles.controlsGrid}>
           <Pressable
-            onPress={() => player.seekTo(Math.max(0, player.positionSec - 15))}
+            onPress={() => player.seekTo(Math.max(0, positionSec - 15))}
             style={styles.secondaryBigBtn}
             accessibilityLabel="Rewind 15 seconds"
           >
@@ -360,7 +364,7 @@ export function CarModeModal({
           </Pressable>
 
           <Pressable
-            onPress={() => player.seekTo(Math.min(duration, player.positionSec + 15))}
+            onPress={() => player.seekTo(Math.min(duration, positionSec + 15))}
             style={styles.secondaryBigBtn}
             accessibilityLabel="Fast forward 15 seconds"
           >

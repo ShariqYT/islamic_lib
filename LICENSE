@@ -1,0 +1,50 @@
+Copyright (c) 2026 Mohammad Shariq (https://shariqmohammad.vercel.app)
+GitHub: https://github.com/ShariqYT
+LinkedIn: https://www.linkedin.com/in/mohd-shariq-sheikh/
+All Rights Reserved.
+
+===========================================================================
+ISLAMICLIB — PROPRIETARY & SOURCE-AVAILABLE LICENSE
+===========================================================================
+
+This repository and all associated software, source code, user interface
+designs, visual assets, audio processing modules, brand elements, and
+compiled binaries across Web (https://islamiclib.vercel.app), Windows
+Desktop (Tauri / Rust), and Android (React Native / Kotlin) (collectively,
+"IslamicLib") are the exclusive intellectual property and original work of
+Mohammad Shariq.
+
+1. PERMITTED USE (VIEWING & PERSONAL END-USER INSTALLATION ONLY)
+   - You may view the source code in this repository on GitHub solely for
+     educational review, portfolio inspection, or security verification.
+   - You may download and install the official compiled Windows Desktop
+     (.exe / .msi) and Android (.apk) releases published by Mohammad Shariq
+     for personal, non-commercial listening and worship use.
+
+2. STRICTLY PROHIBITED USES
+   Without prior written permission signed by Mohammad Shariq, you may NOT:
+   - Copy, fork for redistribution, clone for deployment, publish, host, or
+     mirror any part of this source code or application on any website,
+     server, cloud platform, or app store;
+   - Modify, adapt, white-label, rebrand, or create derivative works based
+     on this software, its UI/UX design, or its architecture;
+   - Use this software or any portion of its code for any commercial,
+     monetized, or organizational purpose;
+   - Remove, alter, obscure, or falsify any copyright notice, author credit,
+     "Built by Mohammad Shariq" attribution, or portfolio link;
+   - Claim authorship, co-authorship, or ownership of IslamicLib or any
+     component thereof.
+
+3. TRADEMARK & BRAND PROTECTION
+   The name "IslamicLib", the IslamicLib logos, icons, and visual identity
+   are proprietary trademarks of Mohammad Shariq. Unauthorized use of the
+   IslamicLib name or branding in any software, package, domain, or store
+   listing is strictly prohibited.
+
+4. NO WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+For licensing inquiries or written permissions, contact:
+Mohammad Shariq — https://shariqmohammad.vercel.app
