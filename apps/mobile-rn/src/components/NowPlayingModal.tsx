@@ -900,7 +900,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     thumb: {
       position: 'absolute',
-      top: 7,
+      top: 5.5,
       width: 19,
       height: 19,
       marginLeft: -9.5,
@@ -993,7 +993,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     volumeThumb: {
       position: 'absolute',
-      top: 10.5,
+      top: 8.5,
       width: 13,
       height: 13,
       marginLeft: -6.5,

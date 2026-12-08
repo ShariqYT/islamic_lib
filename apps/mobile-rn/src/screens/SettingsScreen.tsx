@@ -513,27 +513,36 @@ export function SettingsScreen({
 
         {/* Power Mode Card (bottom of Screen 13) */}
         <View style={[styles.powerModeCard, { marginTop: 14 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
-                <Ionicons name="flash-outline" size={18} color={t.accent} />
-              </View>
-              <View>
-                <Text style={styles.menuRowTitle}>Power Mode</Text>
-                <Text style={styles.menuRowSub}>
-                  {powerMode === 'balanced'
-                    ? 'Balanced · 30 fps visuals, blur & ambient glow'
-                    : 'Battery Saver · 10 fps visuals, no blur or glow'}
-                </Text>
-              </View>
+          {/*
+            Same clipping bug as the About card: the description column had no
+            `flex: 1`, so the 40-character "Balanced · 30 fps visuals, blur &
+            ambient glow" line forced the row wider than the card and the
+            Balanced/Saver pill was cut off at the right edge. Constrain the
+            text, let the badge keep its size, and let the description wrap.
+          */}
+          <View style={styles.powerModeRow}>
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="flash-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.menuRowTitle} numberOfLines={1}>
+                Power Mode
+              </Text>
+              <Text style={styles.menuRowSub} numberOfLines={2}>
+                {powerMode === 'balanced'
+                  ? 'Balanced · 30 fps visuals, blur & ambient glow'
+                  : 'Battery Saver · 10 fps visuals, no blur or glow'}
+              </Text>
             </View>
             <Pressable
               onPress={() =>
                 setPowerMode(powerMode === 'balanced' ? 'power-saver' : 'balanced')
               }
               style={[styles.powerBadge, { backgroundColor: t.accent }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Power mode: ${powerMode === 'balanced' ? 'Balanced' : 'Battery Saver'}. Tap to switch.`}
             >
-              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }}>
+              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
                 {powerMode === 'balanced' ? 'Balanced' : 'Saver'}
               </Text>
             </Pressable>
@@ -868,10 +877,20 @@ export function SettingsScreen({
         {renderSubHeader('About IslamicLib')}
 
         <View style={styles.livePreviewBox}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View>
-              <Text style={styles.menuRowTitle}>IslamicLib v{APP_VERSION}</Text>
-              <Text style={styles.menuRowSub}>
+          {/*
+            The version/subtitle block has to be allowed to shrink (`flex: 1` +
+            `minWidth: 0`), otherwise the long "Checked against GitHub Releases ·
+            ShariqYT/islamic_lib" line takes its full intrinsic width, pushes the
+            Check Updates pill past the right edge of the card, and the button
+            is clipped by `overflow: 'hidden'` on the box. The button then gets
+            its own flexShrink: 0 so it is never the thing that gives way.
+          */}
+          <View style={styles.aboutVersionRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.menuRowTitle} numberOfLines={1}>
+                IslamicLib v{APP_VERSION}
+              </Text>
+              <Text style={styles.menuRowSub} numberOfLines={2}>
                 {updateInfo?.hasUpdate
                   ? `Update available · v${updateInfo.latestVersion}`
                   : 'Checked against GitHub Releases · ShariqYT/islamic_lib'}
@@ -880,12 +899,15 @@ export function SettingsScreen({
             <Pressable
               onPress={() => runUpdateCheck(false)}
               disabled={checkingUpdate}
-              style={[styles.applyHexBtn, { backgroundColor: t.accent }]}
+              style={[styles.applyHexBtn, styles.aboutUpdateBtn, { backgroundColor: t.accent }]}
             >
               {checkingUpdate ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+                <Text
+                  style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}
+                  numberOfLines={1}
+                >
                   Check Updates
                 </Text>
               )}
@@ -1348,6 +1370,11 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingVertical: 6,
       borderRadius: 999,
     },
+    powerModeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
     livePreviewBox: {
       padding: 14,
       borderRadius: 16,
@@ -1428,6 +1455,14 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    aboutVersionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    aboutUpdateBtn: {
+      flexShrink: 0,
     },
     searchWrap: {
       flexDirection: 'row',

@@ -36,6 +36,7 @@ export interface CompassState {
   magneticOnly: boolean;
   /** Metres between the device and the Ka'bah, when a fix is available. */
   distanceMetres: number | null;
+  accuracy: number | null;
   retry: () => void;
 }
 
@@ -79,6 +80,7 @@ export function useCompassHeading(enabled = true): CompassState {
   const [magneticOnly, setMagneticOnly] = useState(true);
   const [distanceMetres, setDistanceMetres] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
 
   // Latest gravity vector, needed to project the magnetic field onto the
   // horizontal plane. Held in refs so sensor callbacks never re-render the tree.
@@ -91,45 +93,68 @@ export function useCompassHeading(enabled = true): CompassState {
     const subscriptions: { remove: () => void }[] = [];
 
     (async () => {
-      const available = await Magnetometer.isAvailableAsync().catch(() => false);
+      setStatus('locating');
+      setDistanceMetres(null);
+      setAccuracy(null);
+      setMagneticOnly(true);
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (cancelled) return;
+        if (permission.status !== 'granted') {
+          setStatus('permission-denied');
+          return;
+        }
+        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        if (cancelled) return;
+        const { latitude, longitude } = position.coords;
+        setQiblaBearing(qiblaBearingFrom(latitude, longitude));
+        setDistanceMetres(distanceToKaaba(latitude, longitude));
+      } catch {
+        if (!cancelled) setStatus('permission-denied');
+        return;
+      }
       if (cancelled) return;
-      if (!available) {
+
+      // Native heading uses the platform's tilt compensation and, when available,
+      // magnetic declination. It does not require a gyroscope.
+      try {
+        const subscription = await Location.watchHeadingAsync((sample) => {
+          if (cancelled) return;
+          const trueAvailable = Number.isFinite(sample.trueHeading) && sample.trueHeading >= 0;
+          const value = trueAvailable ? sample.trueHeading : sample.magHeading;
+          if (!Number.isFinite(value) || value < 0) return;
+          setMagneticOnly(!trueAvailable);
+          setAccuracy(sample.accuracy);
+          setHeading(Math.round(normalizeDegrees(value)) % 360);
+          setStatus('ready');
+        });
+        if (cancelled) { subscription.remove(); return; }
+        subscriptions.push(subscription);
+        return;
+      } catch {
+        // Fall back to the accelerometer/magnetometer implementation below.
+      }
+      const available = await Magnetometer.isAvailableAsync().catch(() => false);
+      const accelerometerAvailable = await Accelerometer.isAvailableAsync().catch(() => false);
+      if (cancelled) return;
+      if (!available || !accelerometerAvailable) {
         setStatus('no-sensor');
         return;
       }
-
-      setStatus('locating');
-
-      // Location is optional: it decides true north vs magnetic north and the
-      // bearing. The compass still works without it.
-      try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (permission.status === 'granted') {
-          const position = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          if (cancelled) return;
-          const { latitude, longitude } = position.coords;
-          setQiblaBearing(qiblaBearingFrom(latitude, longitude));
-          setDistanceMetres(distanceToKaaba(latitude, longitude));
-          setMagneticOnly(false);
-        }
-      } catch {
-        // Keep the magnetic bearing and the fallback value; the dial still moves.
-      }
-      if (cancelled) return;
-
+      let hasGravity = false;
       Accelerometer.setUpdateInterval(200);
       Magnetometer.setUpdateInterval(200);
 
       subscriptions.push(
         Accelerometer.addListener(({ x, y, z }) => {
           gravity.current = { x, y, z };
+          hasGravity = Math.hypot(x, y, z) > 0.1;
         }),
       );
 
       subscriptions.push(
         Magnetometer.addListener(({ x, y, z }) => {
+          if (!hasGravity || cancelled) return;
           const g = gravity.current;
           const norm = Math.hypot(g.x, g.y, g.z) || 1;
           const gx = g.x / norm;
@@ -176,6 +201,7 @@ export function useCompassHeading(enabled = true): CompassState {
     status,
     magneticOnly,
     distanceMetres,
+    accuracy,
     retry: () => setAttempt((n) => n + 1),
   };
 }

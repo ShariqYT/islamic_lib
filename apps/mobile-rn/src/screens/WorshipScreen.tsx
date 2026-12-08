@@ -542,9 +542,9 @@ function QiblaSalahSegment() {
         <Text style={[styles.qiblaSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
           Ka&apos;bah Bearing:{' '}
           <Text style={{ color: t.accent, fontFamily: t.fonts.uiBold }}>
-            {Math.round(qiblaBearing)}° {cardinal}
+            {compass.distanceMetres != null ? `${Math.round(qiblaBearing)}° ${cardinal}` : 'Location required'}
           </Text>{' '}
-          · Device Heading: {Math.round(heading)}°
+          · Device Heading: {compassStatus === 'ready' ? `${Math.round(heading)}°` : 'Unavailable'}
           {compass.distanceMetres != null
             ? ` · ${Math.round(compass.distanceMetres / 1000).toLocaleString()} km`
             : ''}
@@ -555,25 +555,42 @@ function QiblaSalahSegment() {
               ? 'This device has no magnetometer, so the needle stays fixed.'
               : compassStatus === 'locating'
                 ? 'Reading compass and location — hold the phone flat and away from metal.'
-                : 'Allow location to align the needle with true north.'}
+                : 'Location is required to calculate Qibla. Enable it and retry.'}
           </Text>
+        )}
+
+        {compassStatus === 'ready' && (
+          <Text style={{ color: t.text3, fontSize: 11, marginTop: 4 }}>
+            {compass.magneticOnly ? 'Magnetic north only; local declination may affect accuracy. ' : ''}
+            {compass.accuracy == null || compass.accuracy < 2
+              ? 'Accuracy may be low. Move your phone in a figure eight, hold it flat, and stay away from metal and magnets.'
+              : 'Hold the phone flat and away from metal and magnets.'}
+          </Text>
+        )}
+        {compassStatus !== 'ready' && (
+          <Pressable onPress={compass.retry} accessibilityRole="button" style={{ paddingVertical: 8 }}>
+            <Text style={{ color: t.accent }}>Retry compass</Text>
+          </Pressable>
         )}
 
         {/* Outer Compass Dial (230x230) */}
         <View
           style={[
             styles.compassDial,
+            compassStatus !== 'ready' && { opacity: 0.3 },
             {
               borderColor: withAlpha(t.accent, 0.45),
               backgroundColor: t.bgElev,
             },
           ]}
         >
-          {/* Outer Cardinal Ring (N / E / S / W) */}
-          <Text style={[styles.cardinalN, { color: t.accent, fontFamily: t.fonts.uiBold }]}>N</Text>
-          <Text style={[styles.cardinalE, { color: t.text2, fontFamily: t.fonts.uiBold }]}>E</Text>
-          <Text style={[styles.cardinalS, { color: t.text2, fontFamily: t.fonts.uiBold }]}>S</Text>
-          <Text style={[styles.cardinalW, { color: t.text2, fontFamily: t.fonts.uiBold }]}>W</Text>
+          {/* Cardinal marks rotate with north, while the arrow points to Qibla. */}
+          <View pointerEvents="none" style={{ position: 'absolute', width: 220, height: 220, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${-heading}deg` }] }}>
+            <Text style={[styles.cardinalN, { color: t.accent, fontFamily: t.fonts.uiBold }]}>N</Text>
+            <Text style={[styles.cardinalE, { color: t.text2, fontFamily: t.fonts.uiBold }]}>E</Text>
+            <Text style={[styles.cardinalS, { color: t.text2, fontFamily: t.fonts.uiBold }]}>S</Text>
+            <Text style={[styles.cardinalW, { color: t.text2, fontFamily: t.fonts.uiBold }]}>W</Text>
+          </View>
 
           {/* Inner Track Ring */}
           <View
