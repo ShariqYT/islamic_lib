@@ -1,6 +1,6 @@
 ## IslamicLib v1.1.0 — Official Production Release (Web, Windows Desktop & Android)
 
-Welcome to **IslamicLib v1.1.0**, an update to the nasheed player, Qur'an reader and daily worship tools across Windows, Android and the Web. The changes since v1.0.0 are detailed below, followed by a complete commit-level list.
+Welcome to **IslamicLib v1.1.0**, an update to the nasheed player, Qur'an reader and daily worship tools across Windows, Android and the Web. The changes since v1.0.0 are detailed below.
 
 ---
 
@@ -57,55 +57,6 @@ Welcome to **IslamicLib v1.1.0**, an update to the nasheed player, Qur'an reader
 - Android release tooling now selects an appropriate CMake/Ninja for Windows long paths, accepts CMake 4.1.2 and checks dependency compatibility. It uses RAM-aware build limits and defaults to one ABI, and fixes Windows batch redirection errors. Reanimated and Worklets are pinned to compatible Expo SDK versions.
 - Android builds preflight installed dependencies, config plugins and npm lockfile consistency; the unused mobile pnpm lockfile was removed. Run `npm install` in `apps/mobile-rn` after pulling dependency changes. Existing native Android projects require Expo prebuild to apply configuration changes; back up manual native edits first. See `docs/RELEASING.md` for build and publishing instructions.
 - Version-bump and release metadata tooling was improved. Older release assets are retained until the latest release has all three installers and the manifest. Legal, author and repository metadata and commit guidance were updated. After the v1.1.0 source tag, PRs #36–#39 updated release notes and made asset cleanup verify the latest release and required files, avoid debug APK substitution, and support older GitHub CLI versions. These release tooling changes are on main, not in the v1.1.0 tagged source.
-
-### Complete Commit-Level Changes Since v1.0.0
-
-The following list covers every non-merge commit from v1.0.0 through PR #35. PR #36 updates these release notes and the fallback summary; merge commits combine the listed changes. Earlier release and version-related commits listed here describe the history, not additional current releases.
-
-- `81191b4` chore(release): update latest.json for v1.0.0
-- `3d9ed08` fix(build): remove incompatible route segment configs for Next.js 16 cacheComponents and exclude apps from root tsconfig
-- `3117cf8` Updated PNPM
-- `8444265` fix: update portfolio URL to https://shariqmohammad.vercel.app across all platforms
-- `7aaed88` chore(release): bump latest release to v1.0.1 and flatten /api/releases/latest payload for in-app update checks
-- `2ba47d2` feat(release): add scripts/bump-version.cjs and sync live release back to v1.0.0
-- `1d4d4a7` chore(legal): add All Rights Reserved LICENSE, NOTICE, humans.txt and author metadata
-- `73f4433` feat(desktop): comprehensive Windows desktop playback, UI, search, queue, power mode & audio upgrades
-- `2d3ae77` fix(desktop): pass mode/power/material in reapplyWindowEffects and add instant search on DownloadsPage
-- `d4713b8` feat(desktop): provide sample recordings in browser live preview while keeping native Tauri library empty on start
-- `3852612` fix(desktop): resolve toast/popover overlap, shift-click selection, qibla SVG compass, dhikr studio, markdown release notes, and theme-aware startup sequence
-- `e1e83de` feat(mobile-rn): enable web preview support for exact React Native Android app
-- `147a441` fix(mobile-rn): isolate native PagerView and DraggableFlatList via .native/.web components for web preview
-- `c59f622` feat(mobile-rn): redesign Android UI for 15-screen showcase & port desktop parity improvements
-- `8338dfe` feat(mobile-rn): show startup splash on boot and reset default appearance to Obsidian Deep Purple
-- `6a8c491` fix(mobile-rn): Apple-rounded corners, Dhikr pill wrapping, MiniPlayer seek bar, rich Onboarding + Guided Tour, remove sparkles/hand icons
-- `574bd5f` fix(mobile-rn): remove top ChromeBar header section from Android app shell
-- `f306010` feat(mobile-rn): wire Bug Report (ReportDialog + GitHub Issues) in Home header, Settings, and Command Palette
-- `79f9ff7` perf(android,desktop): decouple playback clock from React state, budget visualizer frames, drop blur/overdraw in power-saver, virtualize long lists, slim icon bundle
-- `bbb8a10` security(api,desktop,android): require verified origin on every mutation route, add CSP and cross-origin isolation headers, allow-list outbound hosts and headers in the Tauri bridge, confine media/download paths, filter media URLs, add regression tests
-- `07ad140` perf(web): cache release metadata and OG cards, disable image optimisation, pin one region with bounded function time, harden hisn proxy caching; feat(app): recommend MSI, verify downloads and disable buttons with a reason when the asset is private or missing
-- `3eee332` release(v1.1.0): bump versions across web, desktop and Android; add v1.1.0 release notes; strip stale installers from older releases in both release paths
-- `b1e2714` chore(android): bump versionCode to 2 for the v1.1.0 APK; note the Actions billing prerequisite in the release guide
-- `d3bbd10` fix(release): keep older installers until the new tag carries its own; use gh release list --json safely
-- `2f347a6` chore(repo): pin the authoritative commit identity and stop tracking the generated AGENTS.md
-- `0eb69e8` feat(seo): dynamic sitemaps, robots, llms.txt, RSS, JSON-LD and hreflang metadata
-- `44b9661` fix(seo): verify cleanly in Google Search Console and Bing Webmaster Tools
-- `d0d9ddc` fix(seo): never advertise a localhost origin from a deployed build
-- `4ba4ddd` fix(mobile): pin reanimated and worklets to the SDK 58 versions
-- `e9fd58a` fix(mobile): build one ABI by default and stop over-committing memory
-- `e7f9858` fix(mobile): size the Android build from installed RAM (8 GB machines)
-- `86b5fe5` fix(mobile): stop cmd eating the digits in "echo key=1>>file"
-- `edf121e` fix(mobile): use a CMake whose ninja supports paths past 260 characters
-- `ce353e9` fix(mobile): accept CMake 4.x, and warn when a dependency would break on it
-- `d99df17` - Updated Packages
-- `f919c28` fix(mobile): nine reported Android defects
-- `ffa1bd1` feat(mobile): fetch the whole catalog for All, give Trending its own page
-- `cbbe619` fix(mobile): remove the orphaned pnpm lockfile from apps/mobile-rn
-- `33a9e19` fix(mobile): fail fast when node_modules is stale instead of inside Gradle
-- `60d6bc1` fix(mobile): fit controls and improve qibla heading
-- `b97f91e` feat(mobile): add account security and notifications
-- `abce0d7` fix(mobile): improve gestures and responsive player layout
-- `31bef5c` feat(mobile): calculate prayer times from device location
-- `d3369a6` fix(mobile): remove fabricated data and verify compass sources
 
 ---
 
