@@ -280,6 +280,42 @@ function findLongPathCMake(sdkDir) {
   return best;
 }
 
+// CMake 4 removed compatibility with `cmake_minimum_required` below 3.5: it hard
+// errors where 3.x only warned. The tree is clean today (lowest declaration is
+// 3.9.0), but a future dependency could regress it, and the failure would be a
+// confusing configure error rather than a named file.
+function warnAboutCmake4Incompatibility(cmakeVersion) {
+  if (Number(cmakeVersion.split(".")[0]) < 4) return;
+  const offenders = [];
+  const walk = (dir, depth) => {
+    if (depth > 12 || !fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full, depth + 1);
+      } else if (entry.name === "CMakeLists.txt") {
+        const declared = fs
+          .readFileSync(full, "utf8")
+          .match(/cmake_minimum_required\s*\(\s*VERSION\s+([0-9]+)\.([0-9]+)/i);
+        if (declared && Number(declared[1]) === 3 && Number(declared[2]) < 5) {
+          offenders.push(`${path.relative(root, full)} asks for ${declared[1]}.${declared[2]}`);
+        }
+      }
+    }
+  };
+  walk(path.join(root, "node_modules"), 0);
+  if (offenders.length) {
+    console.log(
+      `    [WARN] CMake ${cmakeVersion} rejects cmake_minimum_required below 3.5:\n` +
+        offenders
+          .slice(0, 5)
+          .map((line) => `             ${line}`)
+          .join("\n") +
+        "\n           Install CMake 3.31.6 instead, or bump those declarations."
+    );
+  }
+}
+
 function longPathsEnabled() {
   try {
     const out = require("child_process").execFileSync(
@@ -320,6 +356,7 @@ if (process.platform === "win32") {
     console.log(
       `    Using CMake ${compatible.version} (ninja ${compatible.ninja}) for long-path support`
     );
+    warnAboutCmake4Incompatibility(compatible.version);
   } else {
     console.log(
       "    [WARN] No SDK CMake with ninja >= 1.12 found, so object paths over 260\n" +
