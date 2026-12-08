@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,13 +10,18 @@ import { formatReleaseDate } from "@/app/catalog/catalog-track-list";
 import { CollectionPagination } from "@/app/[lang]/library/collection-pagination";
 import { CollectionCard, CollectionGrid, SectionHeader } from "@/app/ui/collection-card";
 import { z } from "zod";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "New releases",
-  description: "Browse the latest published nasheed albums on IslamicLib.",
-  alternates: { ...languageAlternates("/new-releases"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/new-releases",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "New releases",
+    description: "Browse the latest published nasheed albums on IslamicLib.",
+  });
+}
 
 const pageSchema = z.coerce.number().int().min(1).max(10_000);
 type Props = { searchParams: Promise<{ page?: string | string[] }> };

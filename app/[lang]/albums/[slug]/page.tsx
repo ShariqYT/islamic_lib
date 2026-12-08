@@ -12,14 +12,15 @@ import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedAlbumBySlug } from "@/lib/catalog/service";
 import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph, musicAlbumNode } from "@/lib/seo/json-ld";
 
 const getAlbum = cache((slug: string) => getPublishedAlbumBySlug(slug));
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ lang: string; slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const { lang, slug } = await params;
   await io();
   const album = await getAlbum(slug);
   if (!album) return { title: "Release not found", robots: { index: false, follow: false } };
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/albums/${encodeURIComponent(album.slug)}`,
     title: album.title,
     description: `${album.title} by ${album.artist.name} — ${album.tracks.length} reviewed ${album.tracks.length === 1 ? "recording" : "recordings"} on IslamicLib.`,
+    locale: isLocale(lang) ? lang : undefined,
     image: null,
   });
 }

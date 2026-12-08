@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import { instrumentationHeading, instrumentationLabel } from "@/lib/i18n/labels";
 import { getDictionary } from "@/lib/i18n/server";
@@ -14,13 +15,18 @@ import { catalogLanguages } from "@/lib/validation/catalog";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Explore recordings",
-  description: "Browse reviewed nasheeds and naats across languages, meet their artists, and find your next meaningful listen.",
-  alternates: { ...languageAlternates("/explore"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/explore",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Explore recordings",
+    description: "Browse reviewed nasheeds and naats across languages, meet their artists, and find your next meaningful listen.",
+  });
+}
 
 type Props = { searchParams: Promise<{ page?: string | string[]; language?: string | string[]; sound?: string | string[]; type?: string | string[] }> };
 const perPage = 24;

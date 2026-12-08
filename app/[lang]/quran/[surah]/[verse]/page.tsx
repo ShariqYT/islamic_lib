@@ -7,10 +7,11 @@ import { getSurah } from "@/lib/quran/data";
 import { QuranAttribution } from "@/app/[lang]/quran/quran-attribution";
 import { VerseActions } from "@/app/[lang]/quran/[surah]/[verse]/verse-actions";
 import { JsonLd } from "@/app/ui/json-ld";
-import { absoluteUrl, pageMetadata } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph } from "@/lib/seo/json-ld";
 
-type Props = { params: Promise<{ surah: string; verse: string }> };
+type Props = { params: Promise<{ lang: string; surah: string; verse: string }> };
 const arabicDigits = (value: number) => String(value).replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
 
 async function load(params: Props["params"]) {
@@ -22,13 +23,14 @@ async function load(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = await load(params);
+  const [{ lang }, found] = await Promise.all([params, load(params)]);
   if (!found) return { title: "Verse not found", robots: { index: false, follow: false } };
   const { surah, verse } = found;
   return pageMetadata({
     path: `/quran/${surah.id}/${verse.id}`,
     title: `${surah.transliteration} ${surah.id}:${verse.id}`,
     description: verse.translation.slice(0, 180),
+    locale: isLocale(lang) ? lang : undefined,
     image: null,
   });
 }
@@ -41,19 +43,6 @@ async function VerseContent({ params }: Props) {
     <>
       <JsonLd
         data={jsonLdGraph([
-          {
-            "@type": "Quotation",
-            "@id": `${absoluteUrl(`/quran/${surah.id}/${verse.id}`)}#verse`,
-            name: `${surah.transliteration} ${surah.id}:${verse.id}`,
-            text: verse.translation,
-            inLanguage: "en",
-            isBasedOn: {
-              "@type": "Book",
-              name: "The Noble Qur'an",
-              url: absoluteUrl(`/quran/${surah.id}`),
-              inLanguage: "ar",
-            },
-          },
           breadcrumbNode([
             { name: "Home", path: "/" },
             { name: "Qur'an", path: "/quran" },

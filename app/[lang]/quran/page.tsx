@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/fill";
@@ -11,13 +12,18 @@ import { QuranShortcuts } from "@/app/[lang]/quran/quran-shortcuts";
 import { SurahBrowser } from "@/app/[lang]/quran/surah-browser";
 import { QuranAttribution } from "@/app/[lang]/quran/quran-attribution";
 import { KhatamPlanner } from "@/app/[lang]/quran/khatam-planner";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "The Noble Qur'an",
-  description: "Read all 114 surahs of the Qur'an in Arabic with transliteration and translations in ten languages, and listen verse by verse.",
-  alternates: { ...languageAlternates("/quran"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/quran",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "The Noble Qur'an",
+    description: "Read all 114 surahs of the Qur'an in Arabic with transliteration and translations in ten languages, and listen verse by verse.",
+  });
+}
 
 async function DailyVerse() {
   await connection();

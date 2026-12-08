@@ -85,8 +85,11 @@ export const privatePathPrefixes = [
 ] as const;
 
 export function isPrivatePath(path: string): boolean {
-  const stripped = stripLocale(path);
-  return privatePathPrefixes.some((prefix) => stripped === prefix || stripped.startsWith(`${prefix}/`));
+  const stripped = stripLocale(path).replace(/\/+$/, "") || "/";
+  return privatePathPrefixes.some((prefix) => {
+    const base = prefix.replace(/\/+$/, "");
+    return stripped === base || stripped.startsWith(`${base}/`);
+  });
 }
 
 /** `/ur/explore` → `/explore`; leaves non-locale paths untouched. */
@@ -108,6 +111,21 @@ export function stripLocale(path: string): string {
  */
 export const sitemapGroups = ["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"] as const;
 export type SitemapGroup = (typeof sitemapGroups)[number];
+
+/** The sitemap index, served at /sitemap-index.xml and rewritten to /sitemap.xml. */
+export function sitemapIndexXml(base = resolveSiteUrl()): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const entries = sitemapGroups
+    .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n    <lastmod>${today}</lastmod>\n  </sitemap>`)
+    .join("\n");
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    entries,
+    "</sitemapindex>",
+    "",
+  ].join("\n");
+}
 
 /** Absolute URL of each child sitemap, for robots.txt and llms.txt. */
 export function sitemapUrls(base = resolveSiteUrl()): string[] {
@@ -147,12 +165,36 @@ export function siteLanguageAlternates(path = "/"): Record<string, string> {
   return languages;
 }
 
-/** `alternates` block for `generateMetadata`: canonical + every language alternate. */
-export function languageAlternates(path: string, base = resolveSiteUrl()) {
+/** The public URL of one path in one language (the shape `hreflang` uses). */
+export function localizedPath(path: string, locale: Locale): string {
+  if (locale === defaultLocale) return path;
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}lang=${locale}`;
+}
+
+/**
+ * `alternates` block for `generateMetadata`: canonical + every language alternate.
+ *
+ * `locale` is the language *this* response is in, so `/explore?lang=ur`
+ * canonicalises to `/explore?lang=ur` — a self-referencing canonical. Google
+ * requires every URL named in an `hreflang` set to be its own canonical; without
+ * that it discards the whole cluster ("no self-referencing canonical") and none of
+ * the language alternates are honoured. The path itself stays locale-free, so
+ * there is still exactly one canonical per language per page.
+ */
+export function languageAlternates(path: string, locale: Locale = defaultLocale, base = resolveSiteUrl()) {
+  const languages: Record<string, string> = {};
+  for (const item of locales) languages[hreflangFor(item)] = localizedUrl(path, item, base);
+  languages["x-default"] = localizedUrl(path, defaultLocale, base);
+  return { canonical: localizedPath(path, locale), languages };
+}
+
+/** Sitemap alternates for a path: every language plus `x-default`. */
+export function sitemapAlternates(path: string, base = resolveSiteUrl()) {
   const languages: Record<string, string> = {};
   for (const locale of locales) languages[hreflangFor(locale)] = localizedUrl(path, locale, base);
   languages["x-default"] = localizedUrl(path, defaultLocale, base);
-  return { canonical: path, languages };
+  return { languages };
 }
 
 /**
@@ -165,6 +207,8 @@ export function languageAlternates(path: string, base = resolveSiteUrl()) {
  */
 export function pageMetadata(input: {
   path: string;
+  /** The language this response is in — makes the canonical self-referencing. */
+  locale?: Locale;
   title: string;
   description: string;
   /**
@@ -186,7 +230,10 @@ export function pageMetadata(input: {
     description: input.description,
     // `alternates` replaces the parent's object rather than merging, so the feed
     // link has to be repeated here or pages lose their RSS discovery tag.
-    alternates: { ...languageAlternates(input.path), types: { "application/rss+xml": "/rss.xml" } },
+    alternates: {
+      ...languageAlternates(input.path, input.locale ?? defaultLocale),
+      types: { "application/rss+xml": "/rss.xml" },
+    },
     openGraph: {
       type: "website" as const,
       siteName: "IslamicLib",
@@ -202,20 +249,4 @@ export function pageMetadata(input: {
       ...(image ? { images: [{ url: image.url, alt: image.alt }] } : {}),
     },
   };
-}
-
-/** Open Graph locale alternate list (`en_US` style) for a page. */
-export function openGraphLocales(locale: Locale) {
-  return {
-    locale: localeDetails[locale].ogLocale,
-    alternateLocale: locales.filter((item) => item !== locale).map((item) => localeDetails[item].ogLocale),
-  };
-}
-
-/** Sitemap alternates for a path: every language plus `x-default`. */
-export function sitemapAlternates(path: string, base = resolveSiteUrl()) {
-  const languages: Record<string, string> = {};
-  for (const locale of locales) languages[hreflangFor(locale)] = localizedUrl(path, locale, base);
-  languages["x-default"] = localizedUrl(path, defaultLocale, base);
-  return { languages };
 }

@@ -54,6 +54,17 @@ const nextConfig: NextConfig = {
     "/reminders": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
     "/api/quran/chapters/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/**/*.json"],
   },
+  /**
+   * The conventional sitemap address. `app/sitemap.ts` publishes one sitemap per
+   * content group through `generateSitemaps`, and Next.js generates no index for
+   * them — while a Route Handler at `/sitemap.xml` conflicts with the route the
+   * metadata file already occupies. Serving the index at `/sitemap-index.xml` and
+   * rewriting `/sitemap.xml` to it gives Google Search Console and Bing Webmaster
+   * Tools the single URL they expect, without the conflict.
+   */
+  async rewrites() {
+    return [{ source: "/sitemap.xml", destination: "/sitemap-index.xml" }];
+  },
   async headers() {
     return [{
       source: "/:path*",
@@ -71,8 +82,12 @@ const nextConfig: NextConfig = {
       ],
     }, {
       // Private endpoints should not be indexed; the marketing pages stay
-      // crawlable, so this is scoped to the account and API surfaces.
-      source: "/(api|admin|account|library|notifications|submissions)/:path*",
+      // crawlable, so this is scoped to the account and API surfaces. The list
+      // matches `privatePathPrefixes` in lib/seo/site.ts (asserted by a test), and
+      // the proxy mirrors it for the localized paths it rewrites to internally
+      // (/ur/library and friends), which these Next.js rules never see.
+      source:
+        "/(api|admin|account|settings|profile|library|history|notifications|upload|my-submissions|creator|recommendations|login|register|forgot-password|reset-password|verify-email|email|copyright/report|feedback/report|offline)/:path*",
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     }, {
       source: "/sw.js",

@@ -1,13 +1,19 @@
+import type { Metadata } from "next";
 import { BellRing, BookOpenCheck, Flag, Inbox, MessageSquareWarning } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { FeedbackForm } from "@/app/ui/feedback-dialog";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Feedback & corrections",
-  description: "Report a mistake in a Qur'an verse, a translation, a tafsir note, nasheed lyrics or anything else on IslamicLib. Every report is reviewed.",
-  alternates: { ...languageAlternates("/feedback"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/feedback",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Feedback & corrections",
+    description: "Report a mistake in a Qur'an verse, a translation, a tafsir note, nasheed lyrics or anything else on IslamicLib. Every report is reviewed.",
+  });
+}
 
 export default async function FeedbackPage() {
   const t = await getDictionary();

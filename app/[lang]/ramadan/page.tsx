@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { Suspense, type CSSProperties } from "react";
@@ -8,13 +9,18 @@ import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { StationPlayButton } from "@/app/[lang]/stations/station-play-button";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { moodDetails, type Mood } from "@/lib/catalog/sound";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Ramadan & Eid",
-  description: "Today's Hijri date, live suhoor and iftar countdowns, the year's Islamic dates, and nasheeds for Ramadan and Eid.",
-  alternates: { ...languageAlternates("/ramadan"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/ramadan",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Ramadan & Eid",
+    description: "Today's Hijri date, live suhoor and iftar countdowns, the year's Islamic dates, and nasheeds for Ramadan and Eid.",
+  });
+}
 
 async function SeasonalShelf({ mood }: { mood: Mood }) {
   await io();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import type { CSSProperties } from "react";
 import { SeasonBanner } from "@/app/ui/season-banner";
@@ -15,13 +16,18 @@ import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublishedTracks, listTrendingTracks } from "@/lib/catalog/service";
 import type { PlayerTrack } from "@/lib/player/types";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Discover devotional recordings and listen with care",
-  description: "Find a sound for this moment. Discover reviewed devotional recordings, meet their artists, and listen to meaningful words.",
-  alternates: { ...languageAlternates("/"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Discover devotional recordings and listen with care",
+    description: "Find a sound for this moment. Discover reviewed devotional recordings, meet their artists, and listen to meaningful words.",
+  });
+}
 
 export async function HomeDiscovery() {
   await io();

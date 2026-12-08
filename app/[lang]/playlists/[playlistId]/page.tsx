@@ -12,18 +12,19 @@ import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { getPublicPlaylist } from "@/lib/library/service";
 import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph, musicPlaylistNode } from "@/lib/seo/json-ld";
 import { objectIdSchema } from "@/lib/validation/library";
 import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
 
 const getVisiblePlaylist = cache((playlistId: string) => getPublicPlaylist(playlistId));
-type Props = { params: Promise<{ playlistId: string }> };
+type Props = { params: Promise<{ lang: string; playlistId: string }> };
 type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
 const tracksPerPage = 50;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { playlistId: rawId } = await params;
+  const { lang, playlistId: rawId } = await params;
   const id = objectIdSchema.safeParse(rawId);
   if (!id.success) return { title: "Playlist not found" };
   await io();
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // Unlisted playlists stay shareable but must never enter an index.
     return { title: playlist.title, description, robots: { index: false, follow: false } };
   }
-  return pageMetadata({ path: `/playlists/${id.data}`, title: playlist.title, description, image: null });
+  return pageMetadata({ path: `/playlists/${id.data}`, title: playlist.title, description, locale: isLocale(lang) ? lang : undefined, image: null });
 }
 
 async function PublicPlaylistContent({ params, searchParams }: PageProps) {

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { defaultLocale, isLocale, localeCookie } from "@/lib/i18n/locales";
+import { isPrivatePath } from "@/lib/seo/site";
 
 /**
  * Interface language without changing URLs: every page lives under app/[lang], and this proxy rewrites
@@ -45,7 +46,11 @@ export function proxy(request: NextRequest) {
   // The locale is consumed here, so it is removed from the URL the page sees.
   url.searchParams.delete("lang");
   url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.rewrite(url);
+  const response = NextResponse.rewrite(url);
+  // The proxy rewrites /library to /ur/library, so the Next.js header rule (which
+  // matches the public path only) never fires. Mirror it here from the same list.
+  if (isPrivatePath(pathname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
 }
 
 export const config = {

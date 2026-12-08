@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/fill";
@@ -10,13 +11,18 @@ import { countPublishedTracksByMood } from "@/lib/catalog/service";
 import { moodDetails, moodValues, stationMoods, type Mood } from "@/lib/catalog/sound";
 import { StationPlayButton } from "@/app/[lang]/stations/station-play-button";
 import { StationArt } from "@/app/[lang]/stations/station-art";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Mood stations",
-  description: "Calm, Sleep, Focus and Kids stations — press play and let reviewed nasheeds keep flowing, plus Ramadan and Eid collections.",
-  alternates: { ...languageAlternates("/stations"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/stations",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Mood stations",
+    description: "Calm, Sleep, Focus and Kids stations — press play and let reviewed nasheeds keep flowing, plus Ramadan and Eid collections.",
+  });
+}
 
 async function StationsContent() {
   await io();

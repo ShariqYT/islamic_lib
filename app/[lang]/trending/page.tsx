@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -8,13 +9,18 @@ import { parsePageParam } from "@/lib/ui/page-window";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { Flame } from "lucide-react";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Trending",
-  description: "Listen to published nasheeds gaining attention on IslamicLib.",
-  alternates: { ...languageAlternates("/trending"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/trending",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Trending",
+    description: "Listen to published nasheeds gaining attention on IslamicLib.",
+  });
+}
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };
 const perPage = 20;

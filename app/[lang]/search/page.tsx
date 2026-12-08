@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 
 import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/disclosure";
 import { PageLoading } from "@/app/ui/page-loading";
@@ -18,13 +19,18 @@ import { SelectField } from "@/app/ui/select";
 import { instrumentationDetails, instrumentationValues, moodDetails, moodValues } from "@/lib/catalog/sound";
 import { recordingTypeDetails, recordingTypeValues } from "@/lib/catalog/recording-type";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Search",
-  description: "Search published devotional recordings, including naats, by title, artist, album, lyrics, language, and release date.",
-  alternates: { ...languageAlternates("/search"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/search",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Search",
+    description: "Search published devotional recordings, including naats, by title, artist, album, lyrics, language, and release date.",
+  });
+}
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 const filterKeys = ["lyrics", "artist", "album", "recordingType", "language", "instrumentation", "mood", "releaseFrom", "releaseTo"] as const;

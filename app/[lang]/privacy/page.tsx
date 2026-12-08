@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "How IslamicLib handles account, listening, submission, and rights-report information.",
-  alternates: { ...languageAlternates("/privacy"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/privacy",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Privacy",
+    description: "How IslamicLib handles account, listening, submission, and rights-report information.",
+  });
+}
 
 export default function PrivacyPage() {
   return (
