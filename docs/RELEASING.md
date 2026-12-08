@@ -2,7 +2,7 @@
 
 Two ways to publish a release. Both end with the same state: one GitHub Release
 tagged `vX.Y.Z` carrying the Windows installers, the Android APK and
-`latest.json`, with **older releases stripped of their binaries**.
+`latest.json`, with **older published releases stripped of their assets**, but only after the latest release has all three installers.
 
 You are right that the installers must be built before a release: GitHub does
 not build them for you unless you let the `native-apps` workflow do it.
@@ -98,20 +98,13 @@ It:
 3. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
    `RELEASE_NOTES_v<version>.md` (`--generate-notes` when the notes file is
    missing, so a release never ships without Release Notes);
-4. **only then** deletes `.apk/.exe/.msi/latest.json` assets from every older
-   release — so only the newest release carries binaries.
+4. **only then** deletes assets from earlier published releases, provided GitHub confirms this is the latest stable release and all three named installers are uploaded and nonempty. Tags and release entries are retained.
 
-If `dist-releases\` is empty the script uploads `latest.json`, prints a warning
-and **leaves the older releases untouched**: an upload that did not happen must
-never leave the project with nothing to download. Build the installers first,
-then re-run the same command.
+If any required installer is missing from the latest release, cleanup fails and **leaves older releases untouched**. The publisher does not substitute a debug APK. Build and test all three installers before publishing.
 
 **Through CI:** create the release yourself (GitHub UI or `gh release create
 vX.Y.Z --notes-file RELEASE_NOTES_vX.Y.Z.md`) and the workflow attaches the
-installers it builds. Its final step runs the same stale-asset cleanup, and it
-first checks that the new tag really has an `.apk`/`.exe`/`.msi` attached — if
-not, it logs *“has no installers attached - leaving older releases intact”* and
-does nothing.
+installers it builds. Its final step runs the same stale-asset cleanup, verifying GitHub’s latest stable release and all three required nonempty installers before deleting earlier assets.
 
 ## 4. Verify
 

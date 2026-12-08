@@ -43,13 +43,8 @@ if exist "dist-releases\IslamicLib-Android-latest.apk" (
   echo   [FOUND] dist-releases\IslamicLib-Android-latest.apk
   set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
 ) else (
-  if exist "apps\mobile-rn\android\app\build\outputs\apk\debug\app-debug.apk" (
-    echo   [FOUND] Copying existing Android APK to dist-releases\IslamicLib-Android-latest.apk
-    copy /Y "apps\mobile-rn\android\app\build\outputs\apk\debug\app-debug.apk" "dist-releases\IslamicLib-Android-latest.apk" >nul
-    set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
-  ) else (
-    echo   [INFO]  dist-releases\IslamicLib-Android-latest.apk not built yet ^(run apps\mobile-rn\build-android-release.bat^)
-  )
+  echo   [INFO]  dist-releases\IslamicLib-Android-latest.apk not built yet ^(run apps\mobile-rn\build-android-release.bat^)
+
 )
 
 echo.
@@ -83,6 +78,10 @@ if errorlevel 1 (
   ) else (
     gh release upload "%TAG%" "public\releases\latest.json" --clobber
   )
+  if errorlevel 1 (
+    echo ERROR: Asset upload failed. Older releases left untouched.
+    exit /b 1
+  )
   if defined USE_GENERATED_NOTES (
     gh release edit "%TAG%" --latest >nul 2>nul
   ) else (
@@ -97,25 +96,12 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem Older releases may only lose their binaries once the new tag really carries
-rem them - a failed upload must never leave the project with zero downloads.
-set "NEW_BINARY_COUNT="
-for /f "usebackq delims=" %%N in (`gh release view "%TAG%" --json assets --jq "([.assets[].name | select(test(\\"\\.(apk|exe|msi)$\\"))] | length)"`) do set "NEW_BINARY_COUNT=%%N"
-if not defined NEW_BINARY_COUNT set "NEW_BINARY_COUNT=0"
-
-if "!NEW_BINARY_COUNT!"=="0" (
-  echo.
-  echo   [WARN] %TAG% carries no installers yet - older releases left intact.
-  echo          Build them, drop them in dist-releases\ and re-run this script.
-) else (
-  echo.
-  echo Removing stale installers from older releases ^(only %TAG% keeps binaries^)...
-  for /f "usebackq delims=" %%T in (`gh release list --limit 100 --json tagName --jq ".[] | select(.tagName != \\"%TAG%\\") | .tagName"`) do (
-    for /f "usebackq delims=" %%A in (`gh release view %%T --json assets --jq ".assets[] | select(.name | test(\\"\\.(apk|exe|msi|json)$\\")) | .name"`) do (
-      echo   Removing %%A from %%T
-      gh release delete-asset %%T %%A --yes >nul 2>nul
-    )
-  )
+rem Verify this really is the latest release with all three installers before
+rem deleting any previous release assets. The helper fails closed on API errors.
+node scripts\prune-release-assets.cjs "%TAG%"
+if errorlevel 1 (
+  echo ERROR: Cleanup was not completed. Check the message above before retrying.
+  exit /b 1
 )
 
 echo.
