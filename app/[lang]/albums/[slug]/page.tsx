@@ -10,6 +10,9 @@ import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
 import { CollectionCover, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedAlbumBySlug } from "@/lib/catalog/service";
+import { JsonLd } from "@/app/ui/json-ld";
+import { pageMetadata } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph, musicAlbumNode } from "@/lib/seo/json-ld";
 
 const getAlbum = cache((slug: string) => getPublishedAlbumBySlug(slug));
 
@@ -19,19 +22,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   await io();
   const album = await getAlbum(slug);
-  if (!album) return { title: "Release not found" };
-  return {
+  if (!album) return { title: "Release not found", robots: { index: false, follow: false } };
+  return pageMetadata({
+    path: `/albums/${encodeURIComponent(album.slug)}`,
     title: album.title,
-    alternates: { canonical: `/albums/${encodeURIComponent(album.slug)}` },
-    description: `${album.title} by ${album.artist.name}. Listen to reviewed recordings on IslamicLib.`,
-    openGraph: {
-      type: "website",
-      siteName: "IslamicLib",
-      title: `${album.title} | IslamicLib`,
-      description: `A published release by ${album.artist.name}.`,
-      images: [{ url: "/brand/islamiclib-opengraph.png", width: 1200, height: 630, alt: "IslamicLib — a considered home for nasheeds." }],
-    },
-  };
+    description: `${album.title} by ${album.artist.name} — ${album.tracks.length} reviewed ${album.tracks.length === 1 ? "recording" : "recordings"} on IslamicLib.`,
+    image: null,
+  });
 }
 
 async function AlbumContent({ params }: Props) {
@@ -46,6 +43,24 @@ async function AlbumContent({ params }: Props) {
 
   return (
     <main className="subpage page-width catalog-detail-page collection-page">
+      <JsonLd
+        data={jsonLdGraph([
+          musicAlbumNode({
+            title: album.title,
+            slug: album.slug,
+            artistName: album.artist.name,
+            description: null,
+            releaseDate: album.releaseDate ?? null,
+            tracks: album.tracks.map((track) => ({ title: track.title, slug: track.slug, durationSeconds: track.durationSeconds })),
+            artworkUrl: coverArtwork,
+          }),
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Albums", path: "/albums" },
+            { name: album.title, path: `/albums/${encodeURIComponent(album.slug)}` },
+          ]),
+        ])}
+      />
       <div className="section-kicker"><span>RELEASE</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
       <CollectionHero
         id="album-title"

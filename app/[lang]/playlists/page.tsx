@@ -9,11 +9,12 @@ import { io } from "next/cache";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublicPlaylists } from "@/lib/library/service";
 import { publicPlaylistSearchSchema } from "@/lib/validation/library";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Public playlists",
   description: "Browse public community playlists of reviewed nasheeds.",
-  alternates: { canonical: "/playlists" },
+  alternates: { ...languageAlternates("/playlists"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 type Props = { searchParams: Promise<{ page?: string | string[]; q?: string | string[] }> };

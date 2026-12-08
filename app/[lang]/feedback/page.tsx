@@ -1,11 +1,12 @@
 import { BellRing, BookOpenCheck, Flag, Inbox, MessageSquareWarning } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/server";
 import { FeedbackForm } from "@/app/ui/feedback-dialog";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Feedback & corrections",
   description: "Report a mistake in a Qur'an verse, a translation, a tafsir note, nasheed lyrics or anything else on IslamicLib. Every report is reviewed.",
-  alternates: { canonical: "/feedback" },
+  alternates: { ...languageAlternates("/feedback"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default async function FeedbackPage() {

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: "Privacy",
   description: "How IslamicLib handles account, listening, submission, and rights-report information.",
-  alternates: { canonical: "/privacy" },
+  alternates: { ...languageAlternates("/privacy"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default function PrivacyPage() {

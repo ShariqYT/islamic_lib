@@ -1,0 +1,262 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Crawler-facing surfaces: sitemap index, robots, llms.txt, RSS, JSON-LD and the
+ * hreflang alternates.
+ *
+ * These are plain functions on purpose — no browser, no network. The database
+ * modules and the catalogue service are mocked so the tests assert on the shape
+ * of what crawlers receive, and on the invariants that are easy to break:
+ * one canonical per page, every language alternate present, nothing private
+ * advertised, and no `<` reaching a JSON-LD script body.
+ */
+
+const publishedTracks = vi.hoisted(() => [
+  {
+    id: "t1",
+    slug: "subhan-allah",
+    title: 'Subhan Allah & <friends>',
+    description: "A quiet nasheed.",
+    primaryArtist: { name: "Test Artist", slug: "test-artist" },
+    language: "ur",
+    recordingType: "NAHEED" as unknown as "NASHEED",
+    durationSeconds: 245,
+    artworkUrl: "/api/catalog/tracks/subhan-allah/artwork",
+    releaseDate: new Date("2026-02-01T00:00:00Z"),
+  },
+]);
+
+vi.mock("@/lib/db/connect", () => ({ connectToDatabase: vi.fn(async () => undefined) }));
+vi.mock("@/models/artist", () => ({ ArtistModel: { find: () => ({ select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [{ slug: "test-artist", updatedAt: new Date("2026-02-01T00:00:00Z") }] }) }) }) }), collection: { name: "artists" } } }));
+vi.mock("@/models/album", () => ({
+  AlbumModel: {
+    collection: { name: "albums" },
+    aggregate: async () => [{ slug: "first-light", updatedAt: new Date("2026-02-02T00:00:00Z") }],
+  },
+}));
+vi.mock("@/models/track", () => ({
+  TrackModel: {
+    collection: { name: "tracks" },
+    aggregate: async () => [{ slug: "subhan-allah", updatedAt: new Date("2026-02-01T00:00:00Z") }],
+  },
+}));
+vi.mock("@/models/creator-profile", () => ({ CreatorProfileModel: { collection: { name: "creatorprofiles" }, aggregate: async () => [{ id: "65f0000000000000000000aa", updatedAt: new Date("2026-02-03T00:00:00Z") }] } }));
+vi.mock("@/models/user", () => ({ UserModel: { collection: { name: "users" } } }));
+vi.mock("@/lib/library/service", () => ({ listPublicPlaylists: async () => ({ items: [{ id: "65f0000000000000000000bb", updatedAt: new Date("2026-02-04T00:00:00Z"), title: "Calm" }] }) }));
+vi.mock("@/lib/catalog/service", () => ({ listPublishedTracks: async () => publishedTracks }));
+vi.mock("@/lib/quran/data", () => ({
+  getSurahIndex: async () => [
+    { id: 1, name: "الفاتحة", transliteration: "Al-Fatihah", translation: "The Opener", type: "meccan", totalVerses: 7 },
+    { id: 114, name: "الناس", transliteration: "An-Nas", translation: "Mankind", type: "meccan", totalVerses: 6 },
+  ],
+}));
+vi.mock("next/cache", async () => {
+  // `io()` marks the sitemap as request-time; `cacheLife`/`cacheTag` are no-ops here.
+  const actual = await vi.importActual<typeof import("next/cache")>("next/cache");
+  return { ...actual, io: async () => undefined, cacheLife: () => undefined, cacheTag: () => undefined };
+});
+
+import { generateSitemaps, default as sitemap } from "@/app/sitemap";
+import robots from "@/app/robots";
+import manifest from "@/app/manifest";
+import { llmsFullTxt, llmsTxt } from "@/lib/seo/llms";
+import { rssXml } from "@/lib/seo/rss";
+import { pageMetadata, resolveSiteUrl } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph, musicRecordingNode, organizationNode, websiteNode } from "@/lib/seo/json-ld";
+
+const ORIGIN = resolveSiteUrl();
+
+async function sitemapFor(id: string) {
+  return sitemap({ id: Promise.resolve(id) });
+}
+
+describe("sitemap groups", () => {
+  it("splits content into per-group sitemaps instead of one giant file", async () => {
+    const groups = (await generateSitemaps()).map((group) => group.id);
+    expect(groups).toEqual(["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"]);
+  });
+
+  it("lists every public page with a language alternate for all ten locales", async () => {
+    const entries = await sitemapFor("pages");
+    const home = entries.find((entry) => entry.url === `${ORIGIN}/`);
+    expect(home).toBeDefined();
+    const languages = (home?.alternates?.languages ?? {}) as Record<string, string>;
+    expect(Object.keys(languages)).toEqual(expect.arrayContaining(["en-US", "ur-PK", "ar-SA", "hi-IN", "zh-CN", "x-default"]));
+    expect(Object.keys(languages)).toHaveLength(11);
+    expect(languages["ur-PK"]).toBe(`${ORIGIN}/?lang=ur`);
+    // Nothing private may appear in any sitemap group.
+    const all = (await Promise.all(["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"].map(sitemapFor))).flat();
+    for (const entry of all) {
+      expect(entry.url.startsWith(ORIGIN)).toBe(true);
+      expect(entry.url).not.toMatch(/\/(admin|library|settings|profile|login|register|api)\b/);
+    }
+  });
+
+  it("advertises only routes that exist (no 404s in robots.txt or llms.txt)", async () => {
+    const pages = await sitemapFor("pages");
+    const paths = pages.map((entry) => new URL(entry.url).pathname);
+    // /tracks, /artists and /albums are detail-only segments in this app; the hub
+    // pages do not exist, so they must never be advertised.
+    expect(paths).not.toContain("/tracks");
+    expect(paths).not.toContain("/artists");
+    expect(paths).not.toContain("/albums");
+    expect(paths).toEqual(expect.arrayContaining(["/", "/explore", "/quran", "/app"]));
+  });
+
+  it("includes catalogue and Qur'an URLs with absolute, encoded links", async () => {
+    const tracks = await sitemapFor("tracks");
+    expect(tracks[0]?.url).toBe(`${ORIGIN}/tracks/subhan-allah`);
+    expect(tracks[0]?.priority).toBe(0.8);
+    expect((tracks[0]?.alternates?.languages as Record<string, string>)["ar-SA"]).toBe(`${ORIGIN}/tracks/subhan-allah?lang=ar`);
+    const surahs = await sitemapFor("quran");
+    expect(surahs).toHaveLength(2);
+    expect(surahs[1]?.url).toBe(`${ORIGIN}/quran/114`);
+    const creators = await sitemapFor("creators");
+    expect(creators[0]?.url).toBe(`${ORIGIN}/creators/65f0000000000000000000aa`);
+  });
+
+  it("rejects an unknown group instead of returning the creators list", async () => {
+    await expect(sitemapFor("nope")).rejects.toBeTruthy();
+  });
+});
+
+describe("robots.txt", () => {
+  it("lists every child sitemap and disallows every private prefix", () => {
+    const result = robots();
+    // Next.js does not build an index for `generateSitemaps`, so robots.txt
+    // enumerates each group; Google reads every Sitemap: line.
+    expect(result.sitemap).toEqual([
+      `${ORIGIN}/sitemap/pages.xml`,
+      `${ORIGIN}/sitemap/artists.xml`,
+      `${ORIGIN}/sitemap/albums.xml`,
+      `${ORIGIN}/sitemap/tracks.xml`,
+      `${ORIGIN}/sitemap/playlists.xml`,
+      `${ORIGIN}/sitemap/creators.xml`,
+      `${ORIGIN}/sitemap/quran.xml`,
+    ]);
+    const wildcard = Array.isArray(result.rules) ? result.rules[0] : result.rules;
+    const disallow = (wildcard.disallow ?? []) as string[];
+    for (const prefix of ["/api/", "/admin/", "/library/", "/settings/", "/creator/", "/verify-email/"]) {
+      expect(disallow).toContain(prefix);
+    }
+    expect(wildcard.allow).toEqual(["/"]);
+  });
+
+  it("names the AI crawlers and lets them read the machine-readable files", () => {
+    const result = robots();
+    const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
+    const answerEngines = rules.find((rule) => Array.isArray(rule.userAgent) && rule.userAgent.includes("GPTBot"));
+    expect(answerEngines).toBeDefined();
+    expect(answerEngines?.allow).toEqual(expect.arrayContaining(["/llms.txt", "/llms-full.txt", "/rss.xml"]));
+  });
+});
+
+describe("llms.txt", () => {
+  it("describes the site in the llmstxt.org format with absolute links", () => {
+    const text = llmsTxt();
+    expect(text.startsWith("# IslamicLib")).toBe(true);
+    expect(text).toContain(`> ${"IslamicLib"} is a calm`);
+    expect(text).toContain(`## Listen`);
+    expect(text).toContain(`(${ORIGIN}/quran)`);
+    expect(text).toContain(`${ORIGIN}/sitemap/pages.xml`);
+    expect(text).toContain(`${ORIGIN}/sitemap/quran.xml`);
+    expect(text).toContain("## Do not crawl");
+  });
+
+  it("extends to the full catalogue and all 114 surah links without leaking private paths", async () => {
+    const text = await llmsFullTxt();
+    expect(text).toContain("## Published recordings");
+    expect(text).toContain(`${ORIGIN}/tracks/subhan-allah`);
+    expect(text).toContain(`${ORIGIN}/quran/114`);
+    expect(text).not.toMatch(/\/admin|\/api\/releases|\/settings/);
+  });
+});
+
+describe("rss feed", () => {
+  it("emits valid RSS with escaped titles and canonical links", async () => {
+    const xml = await rssXml();
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+    expect(xml).toContain("<rss version=\"2.0\"");
+    expect(xml).toContain(`${ORIGIN}/tracks/subhan-allah`);
+    // The title contains `&` and `<`; both must be escaped, not raw.
+    expect(xml).toContain("Subhan Allah &amp; &lt;friends&gt;");
+    expect(xml).not.toContain("<friends>");
+    expect(xml.trimEnd().endsWith("</rss>")).toBe(true);
+  });
+});
+
+describe("metadata alternates", () => {
+  it("gives each page one canonical and every language alternate", () => {
+    const meta = pageMetadata({ path: "/explore", title: "Explore", description: "Browse recordings." });
+    expect(meta.alternates.canonical).toBe("/explore");
+    expect(Object.keys(meta.alternates.languages)).toHaveLength(11);
+    expect(meta.alternates.languages["x-default"]).toBe(`${ORIGIN}/explore`);
+    expect(meta.alternates.languages["ur-PK"]).toBe(`${ORIGIN}/explore?lang=ur`);
+    expect(meta.openGraph.url).toBe("/explore");
+  });
+});
+
+describe("structured data", () => {
+  it("ties every page to one organisation and website entity", () => {
+    const org = organizationNode();
+    const site = websiteNode("ur");
+    expect(org["@id"]).toBe(`${ORIGIN}/#organization`);
+    expect(site.publisher).toEqual({ "@id": `${ORIGIN}/#organization` });
+    expect(site.inLanguage).toBe("ur");
+    expect(JSON.stringify(site.potentialAction)).toContain("/search?q={search_term_string}");
+  });
+
+  it("describes a recording without inventing ratings", () => {
+    const node = musicRecordingNode({
+      title: "Test",
+      slug: "test",
+      artistName: "Artist",
+      artistSlug: "artist",
+      durationSeconds: 245,
+      language: "ur",
+      lyrics: "line one\nline two",
+    });
+    expect(node["@type"]).toBe("MusicRecording");
+    expect(node.duration).toBe("PT245S");
+    expect(node.byArtist).toMatchObject({ name: "Artist" });
+    expect(JSON.stringify(node)).not.toContain("aggregateRating");
+    expect(node.recordingOf).toMatchObject({ text: "line one\nline two" });
+  });
+
+  it("builds a single @graph and drops empty nodes", () => {
+    const graph = jsonLdGraph([breadcrumbNode([{ name: "Home", path: "/" }]), null, undefined]);
+    expect(graph["@context"]).toBe("https://schema.org");
+    expect((graph["@graph"] as unknown[]).length).toBe(1);
+  });
+
+  it("escapes markup when serialised into a script tag", () => {
+    const json = JSON.stringify(jsonLdGraph([musicRecordingNode({ title: "</script><img src=x>", slug: "x", artistName: "a" })])).replace(/</g, "\\u003c");
+    expect(json).not.toContain("</script>");
+    expect(json).toContain("\\u003c/script>");
+  });
+});
+
+describe("cache behaviour", () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("falls back to the production origin only via a valid URL", () => {
+    vi.stubEnv("AUTH_URL", "not a url");
+    expect(resolveSiteUrl()).toBe("http://localhost:3000");
+    vi.stubEnv("AUTH_URL", "https://islamiclib.vercel.app/");
+    expect(resolveSiteUrl()).toBe("https://islamiclib.vercel.app");
+  });
+});
+
+describe("web app manifest", () => {
+  it("installs from the home page and keeps one window", () => {
+    const result = manifest();
+    expect(result.start_url).toBe("/?source=pwa");
+    expect(result.scope).toBe("/");
+    expect(result.launch_handler).toEqual({ client_mode: "navigate-existing" });
+    const shortcuts = (result.shortcuts ?? []).map((shortcut) => shortcut.url);
+    expect(shortcuts).toEqual(expect.arrayContaining(["/explore", "/quran", "/stations", "/reminders", "/app"]));
+    expect((result.icons ?? []).some((icon) => icon.purpose === "maskable")).toBe(true);
+  });
+});

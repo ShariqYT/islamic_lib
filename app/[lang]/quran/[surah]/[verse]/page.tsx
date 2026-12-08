@@ -6,6 +6,9 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { getSurah } from "@/lib/quran/data";
 import { QuranAttribution } from "@/app/[lang]/quran/quran-attribution";
 import { VerseActions } from "@/app/[lang]/quran/[surah]/[verse]/verse-actions";
+import { JsonLd } from "@/app/ui/json-ld";
+import { absoluteUrl, pageMetadata } from "@/lib/seo/site";
+import { breadcrumbNode, jsonLdGraph } from "@/lib/seo/json-ld";
 
 type Props = { params: Promise<{ surah: string; verse: string }> };
 const arabicDigits = (value: number) => String(value).replace(/\d/g, (digit) => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
@@ -22,11 +25,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await load(params);
   if (!found) return { title: "Verse not found", robots: { index: false, follow: false } };
   const { surah, verse } = found;
-  return {
+  return pageMetadata({
+    path: `/quran/${surah.id}/${verse.id}`,
     title: `${surah.transliteration} ${surah.id}:${verse.id}`,
     description: verse.translation.slice(0, 180),
-    alternates: { canonical: `/quran/${surah.id}/${verse.id}` },
-  };
+    image: null,
+  });
 }
 
 async function VerseContent({ params }: Props) {
@@ -35,6 +39,29 @@ async function VerseContent({ params }: Props) {
   const { surah, verse } = found;
   return (
     <>
+      <JsonLd
+        data={jsonLdGraph([
+          {
+            "@type": "Quotation",
+            "@id": `${absoluteUrl(`/quran/${surah.id}/${verse.id}`)}#verse`,
+            name: `${surah.transliteration} ${surah.id}:${verse.id}`,
+            text: verse.translation,
+            inLanguage: "en",
+            isBasedOn: {
+              "@type": "Book",
+              name: "The Noble Qur'an",
+              url: absoluteUrl(`/quran/${surah.id}`),
+              inLanguage: "ar",
+            },
+          },
+          breadcrumbNode([
+            { name: "Home", path: "/" },
+            { name: "Qur'an", path: "/quran" },
+            { name: `Surah ${surah.transliteration}`, path: `/quran/${surah.id}` },
+            { name: `Verse ${verse.id}`, path: `/quran/${surah.id}/${verse.id}` },
+          ]),
+        ])}
+      />
       <nav className="surah-crumbs verse-crumbs" aria-label="Breadcrumb">
         <Link href="/quran"><ArrowLeft size={14} aria-hidden="true" /> All surahs</Link>
         <span aria-hidden="true">/</span>

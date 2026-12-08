@@ -11,11 +11,12 @@ import { QuranShortcuts } from "@/app/[lang]/quran/quran-shortcuts";
 import { SurahBrowser } from "@/app/[lang]/quran/surah-browser";
 import { QuranAttribution } from "@/app/[lang]/quran/quran-attribution";
 import { KhatamPlanner } from "@/app/[lang]/quran/khatam-planner";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "The Noble Qur'an",
   description: "Read all 114 surahs of the Qur'an in Arabic with transliteration and translations in ten languages, and listen verse by verse.",
-  alternates: { canonical: "/quran" },
+  alternates: { ...languageAlternates("/quran"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 async function DailyVerse() {

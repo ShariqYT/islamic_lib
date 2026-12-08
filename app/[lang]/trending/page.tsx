@@ -8,11 +8,12 @@ import { parsePageParam } from "@/lib/ui/page-window";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { Flame } from "lucide-react";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Trending",
   description: "Listen to published nasheeds gaining attention on IslamicLib.",
-  alternates: { canonical: "/trending" },
+  alternates: { ...languageAlternates("/trending"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };

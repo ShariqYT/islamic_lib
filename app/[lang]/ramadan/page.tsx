@@ -8,11 +8,12 @@ import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { StationPlayButton } from "@/app/[lang]/stations/station-play-button";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { moodDetails, type Mood } from "@/lib/catalog/sound";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Ramadan & Eid",
   description: "Today's Hijri date, live suhoor and iftar countdowns, the year's Islamic dates, and nasheeds for Ramadan and Eid.",
-  alternates: { canonical: "/ramadan" },
+  alternates: { ...languageAlternates("/ramadan"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 async function SeasonalShelf({ mood }: { mood: Mood }) {

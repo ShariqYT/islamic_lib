@@ -18,11 +18,12 @@ import { SelectField } from "@/app/ui/select";
 import { instrumentationDetails, instrumentationValues, moodDetails, moodValues } from "@/lib/catalog/sound";
 import { recordingTypeDetails, recordingTypeValues } from "@/lib/catalog/recording-type";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Search",
   description: "Search published devotional recordings, including naats, by title, artist, album, lyrics, language, and release date.",
-  alternates: { canonical: "/search" },
+  alternates: { ...languageAlternates("/search"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: "Terms of use",
   description: "Rules for accounts, listening, playlists, and content submissions on IslamicLib.",
-  alternates: { canonical: "/terms" },
+  alternates: { ...languageAlternates("/terms"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default function TermsPage() {

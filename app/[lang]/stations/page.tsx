@@ -10,11 +10,12 @@ import { countPublishedTracksByMood } from "@/lib/catalog/service";
 import { moodDetails, moodValues, stationMoods, type Mood } from "@/lib/catalog/sound";
 import { StationPlayButton } from "@/app/[lang]/stations/station-play-button";
 import { StationArt } from "@/app/[lang]/stations/station-art";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata = {
   title: "Mood stations",
   description: "Calm, Sleep, Focus and Kids stations — press play and let reviewed nasheeds keep flowing, plus Ramadan and Eid collections.",
-  alternates: { canonical: "/stations" },
+  alternates: { ...languageAlternates("/stations"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 async function StationsContent() {

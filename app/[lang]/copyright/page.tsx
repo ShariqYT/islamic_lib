@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { languageAlternates } from "@/lib/seo/site";
 
 export const metadata: Metadata = {
   title: "Copyright and rights",
   description: "How to submit a copyright or ownership concern about a IslamicLib recording.",
-  alternates: { canonical: "/copyright" },
+  alternates: { ...languageAlternates("/copyright"), types: { "application/rss+xml": "/rss.xml" } },
 };
 
 export default function CopyrightPage() {
