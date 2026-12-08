@@ -207,8 +207,12 @@ export function ReportDialog({
               <Pressable
                 onPress={() => {
                   const kind = KINDS[kindIndex];
+                  // Cap what is prefilled: the message is user text and an
+                  // over-long URL can be rejected by the OS handler.
                   const issueTitle = encodeURIComponent(`[Android · ${kind.value.toUpperCase()}] ${message.trim().slice(0, 60) || kind.label}`);
-                  const issueBody = encodeURIComponent(`${message.trim() || '(Describe the issue here)'}\n\n---\n\`\`\`\n${diagnostics}\n\`\`\``);
+                  const issueBody = encodeURIComponent(
+                    `${message.trim().slice(0, 1500) || '(Describe the issue here)'}\n\n---\n\`\`\`\n${diagnostics.slice(0, 1200)}\n\`\`\``,
+                  );
                   Linking.openURL(`https://github.com/ShariqYT/islamic_lib/issues/new?title=${issueTitle}&body=${issueBody}`).catch(() => {});
                 }}
                 style={({ pressed }) => [

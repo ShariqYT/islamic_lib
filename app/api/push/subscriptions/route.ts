@@ -2,6 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { countPushSubscriptions, deletePushSubscription, getPushConfig, savePushSubscription } from "@/lib/push/service";
 import { pushSubscriptionSchema, pushUnsubscribeSchema } from "@/lib/validation/push";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("account:manage-own", request);
     if (!getPushConfig()) return Response.json({ error: "Background reminders are not set up on this site yet." }, { status: 503, headers: privateHeaders });
     const body = pushSubscriptionSchema.safeParse(await request.json().catch(() => null));
@@ -29,6 +32,8 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("account:manage-own", request);
     const body = pushUnsubscribeSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "Choose the device to turn off." }, { status: 400, headers: privateHeaders });

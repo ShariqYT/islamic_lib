@@ -24,6 +24,85 @@ const IMAGE_EXTENSIONS: &[&str] = &[
 ];
 
 // ---------------------------------------------------------------------------
+// Outbound / path safety helpers
+// ---------------------------------------------------------------------------
+
+/// Only the IslamicLib backend and GitHub (release asset probes) may be
+/// reached by an absolute URL from the frontend. Everything else is routed
+/// through the configured API base, which is itself validated on the JS side.
+fn is_allowed_outbound_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    if lower.len() > 4096 || (!lower.starts_with("https://") && !lower.starts_with("http://")) {
+        return false;
+    }
+    let without_scheme = lower.split_once("://").map(|(_, rest)| rest).unwrap_or("");
+    let authority = without_scheme
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("");
+    matches!(
+        host,
+        "islamiclib.vercel.app"
+            | "www.islamiclib.vercel.app"
+            | "github.com"
+            | "objects.githubusercontent.com"
+            | "release-assets.githubusercontent.com"
+    )
+}
+
+/// True when the URL targets the IslamicLib catalog API (the only host that
+/// may receive the stored session cookies).
+fn is_catalog_api_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    let without_scheme = lower.split_once("://").map(|(_, rest)| rest).unwrap_or("");
+    let authority = without_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("");
+    matches!(host, "islamiclib.vercel.app" | "www.islamiclib.vercel.app")
+}
+
+/// Caller-supplied headers are limited to the ones the API actually needs.
+/// Cookie, Host, Content-Length, Authorization and friends are set by the
+/// bridge or the HTTP client, never by the page.
+fn is_allowed_extra_header(name: &str) -> bool {
+    matches!(
+        name.trim().to_ascii_lowercase().as_str(),
+        "origin" | "referer" | "accept" | "x-auth-return-redirect" | "accept-language"
+    )
+}
+
+/// Rejects `..`, absolute prefixes and any other component that could escape
+/// the directory a relative path is meant to stay inside.
+fn has_traversal_segments(raw: &str) -> bool {
+    raw.split(['/', '\\'])
+        .any(|segment| segment == ".." || segment.contains('\0'))
+}
+
+/// Trimmed, extension-checked audio path for the loopback stream endpoint.
+fn safe_media_path(raw: &str) -> Option<PathBuf> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 8192 || has_traversal_segments(trimmed) {
+        return None;
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_absolute() {
+        return None;
+    }
+    let ext = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    if AUDIO_EXTENSIONS.contains(&ext.as_str()) || IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Local media library
 // ---------------------------------------------------------------------------
 
@@ -376,6 +455,55 @@ fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
 }
 
 #[cfg(test)]
+mod outbound_safety_tests {
+    use super::{
+        is_allowed_extra_header, is_allowed_outbound_url, is_catalog_api_url, safe_media_path,
+    };
+
+    #[test]
+    fn only_backend_and_github_hosts_are_reachable() {
+        assert!(is_allowed_outbound_url("https://islamiclib.vercel.app/api/catalog/tracks?page=2"));
+        assert!(is_allowed_outbound_url("https://github.com/ShariqYT/islamic_lib/releases"));
+        // Credential leaks and internal addresses must never be reachable.
+        assert!(!is_allowed_outbound_url("https://attacker.example/collect"));
+        assert!(!is_allowed_outbound_url("http://169.254.169.254/latest/meta-data"));
+        assert!(!is_allowed_outbound_url("http://127.0.0.1:8080/admin"));
+        assert!(!is_allowed_outbound_url("file:///C:/Windows/System32/config"));
+        // Userinfo cannot smuggle another host past the check.
+        assert!(!is_allowed_outbound_url("https://islamiclib.vercel.app@evil.example/x"));
+        assert!(!is_allowed_outbound_url("https://evil.example/?u=islamiclib.vercel.app"));
+    }
+
+    #[test]
+    fn session_cookies_stay_on_the_catalog_host() {
+        assert!(is_catalog_api_url("https://islamiclib.vercel.app/api/library/favorites"));
+        assert!(!is_catalog_api_url("https://github.com/ShariqYT/islamic_lib"));
+        assert!(!is_catalog_api_url("https://islamiclib.vercel.app.evil.example/"));
+    }
+
+    #[test]
+    fn caller_cannot_set_restricted_headers() {
+        assert!(is_allowed_extra_header("Origin"));
+        assert!(is_allowed_extra_header("x-auth-return-redirect"));
+        assert!(!is_allowed_extra_header("Cookie"));
+        assert!(!is_allowed_extra_header("Host"));
+        assert!(!is_allowed_extra_header("Authorization"));
+        assert!(!is_allowed_extra_header("Content-Length"));
+    }
+
+    #[test]
+    fn media_paths_must_be_absolute_with_media_extension() {
+        assert!(safe_media_path("/home/user/Music/nasheed.mp3").is_some());
+        assert!(safe_media_path("C:\\Music\\nasheed.flac").is_some());
+        assert!(safe_media_path("nasheed.mp3").is_none());
+        assert!(safe_media_path("/home/user/../../etc/passwd").is_none());
+        assert!(safe_media_path("/home/user/Music/../secret.mp3").is_none());
+        assert!(safe_media_path("/home/user/.ssh/id_rsa").is_none());
+        assert!(safe_media_path("").is_none());
+    }
+}
+
+#[cfg(test)]
 mod media_range_tests {
     use super::{parse_range, MAX_MEDIA_CHUNK};
 
@@ -526,12 +654,11 @@ fn serve_media_request(mut stream: TcpStream, token: &str) {
         write_plain_response(&mut stream, 400, "Bad Request", b"missing path", &origin);
         return;
     };
-    let path = PathBuf::from(path_value);
-    let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_lowercase();
-    if !AUDIO_EXTENSIONS.contains(&ext.as_str()) && !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+    let Some(path) = safe_media_path(&path_value) else {
         write_plain_response(&mut stream, 415, "Unsupported Media Type", b"unsupported media type", &origin);
         return;
-    }
+    };
+    let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_lowercase();
     let mut file = match File::open(&path) {
         Ok(file) => file,
         Err(_) => {
@@ -797,7 +924,7 @@ impl CookieJar {
             if let Some(parent) = self.file.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = std::fs::write(&self.file, text);
+            write_private_file(&self.file, text.as_bytes());
         }
     }
 
@@ -810,6 +937,25 @@ impl CookieJar {
     }
 }
 
+/// Writes a file readable only by the current user (the session cookie jar).
+fn write_private_file(path: &Path, bytes: &[u8]) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)
+        {
+            let _ = file.write_all(bytes);
+            return;
+        }
+    }
+    let _ = std::fs::write(path, bytes);
+}
+
 #[tauri::command]
 async fn http_request(
     app: tauri::AppHandle,
@@ -819,6 +965,9 @@ async fn http_request(
     content_type: Option<String>,
     extra_headers: Option<HashMap<String, String>>,
 ) -> Result<HttpResult, String> {
+    if !is_allowed_outbound_url(&url) {
+        return Err("refusing to call a host outside the IslamicLib API".to_string());
+    }
     let jar = cookie_jar(&app);
     let client = http_client().clone();
     let mut request = match method.to_ascii_uppercase().as_str() {
@@ -831,13 +980,19 @@ async fn http_request(
             return Err(format!("unsupported HTTP method {other}"));
         }
     };
+    // The session cookie belongs to the catalog API only: it is never
+    // attached to a GitHub request or to any other allowed host.
     let cookie = jar.header();
-    if !cookie.is_empty() {
+    if !cookie.is_empty() && is_catalog_api_url(&url) {
         request = request.header("Cookie", cookie);
     }
     if let Some(headers) = extra_headers {
         for (name, value) in headers {
-            request = request.header(&name, &value);
+            // Restricted headers are set by the bridge itself so a caller can
+            // never smuggle a second Cookie / Host / Authorization pair.
+            if is_allowed_extra_header(&name) {
+                request = request.header(&name, &value);
+            }
         }
     }
     if let Some(content_type) = content_type {
@@ -878,10 +1033,21 @@ async fn download_file(
     url: String,
     filename: String,
 ) -> Result<DownloadedFileInfo, String> {
-    let safe_name: String = filename
+    if !is_allowed_outbound_url(&url) {
+        return Err("refusing to download from a host outside the IslamicLib API".to_string());
+    }
+    // Keep the last path component only: the download must land directly in
+    // the app's downloads folder, never in a sub-path or the parent directory.
+    let leaf = filename
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_start_matches('.');
+    let safe_name: String = leaf
         .chars()
         .map(|ch| {
-            if matches!(ch, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+            if matches!(ch, ':' | '*' | '?' | '"' | '<' | '>' | '|') || ch.is_control() {
                 ' '
             } else {
                 ch
@@ -889,11 +1055,14 @@ async fn download_file(
         })
         .collect();
     let safe_name = safe_name.trim().to_string();
-    if safe_name.is_empty() {
+    if safe_name.is_empty() || safe_name == "." || safe_name == ".." {
         return Err("invalid download filename".to_string());
     }
     let dir = downloads_dir(&app);
     let target = dir.join(&safe_name);
+    if target.parent() != Some(dir.as_path()) {
+        return Err("invalid download destination".to_string());
+    }
     let mut request = http_client().get(&url);
     let cookie = cookie_jar(&app).header();
     if !cookie.is_empty() {
@@ -988,6 +1157,9 @@ async fn upload_file(
     path: String,
     content_type: String,
 ) -> Result<(), String> {
+    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+        return Err("uploads must use https".to_string());
+    }
     let bytes = std::fs::read(&path).map_err(|err| format!("could not read file: {err}"))?;
     let response = http_client()
         .put(&url)

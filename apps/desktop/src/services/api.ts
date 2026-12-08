@@ -21,11 +21,20 @@ export const DEFAULT_API_BASE = "https://islamiclib.vercel.app";
 
 let baseUrl = DEFAULT_API_BASE;
 
+/**
+ * Persisted settings can be edited outside the app, so the API base is
+ * validated on every load: plain https only (http is allowed solely for a
+ * loopback dev server), no userinfo, no path, no query.
+ */
 export function normalizeBaseUrl(value: string): string {
   const trimmed = value.trim().replace(/\/+$/, "");
   if (!trimmed) return DEFAULT_API_BASE;
   try {
     const url = new URL(trimmed);
+    const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.username || url.password || url.search || url.hash) return DEFAULT_API_BASE;
+    if (url.protocol !== "https:" && !(loopback && url.protocol === "http:")) return DEFAULT_API_BASE;
+    if (url.pathname !== "/" && url.pathname !== "") return DEFAULT_API_BASE;
     return `${url.protocol}//${url.host}`;
   } catch {
     return DEFAULT_API_BASE;
@@ -38,10 +47,37 @@ export function configureApiBase(value: string) {
 export function apiBase(): string {
   return baseUrl;
 }
+/** Hosts whose absolute URLs may be loaded into the player (artwork/audio). */
+const TRUSTED_MEDIA_HOSTS = [
+  "islamiclib.vercel.app",
+  "www.islamiclib.vercel.app",
+  "github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+];
+
+/**
+ * A media URL is only accepted from the catalog origin, the configured API
+ * base, or a known asset host. Anything else (including `javascript:` and
+ * protocol-relative tricks) is dropped rather than rendered.
+ */
+export function isTrustedMediaUrl(value: string): boolean {
+  try {
+    const url = new URL(value, baseUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+    const baseHost = new URL(baseUrl).hostname;
+    return url.hostname === baseHost || TRUSTED_MEDIA_HOSTS.includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /** Resolve a site-relative path (`/api/...`) against the catalog base. */
 export function absoluteUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (/^https?:\/\//i.test(path) || path.startsWith("data:")) return path;
+  if (path.startsWith("data:image/")) return path;
+  if (/^https?:\/\//i.test(path)) return isTrustedMediaUrl(path) ? path : null;
+  if (path.startsWith("//") || path.includes(":")) return null;
   return `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
 }
 

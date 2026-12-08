@@ -3,11 +3,14 @@ import { requirePermission } from "@/lib/auth/require-permission";
 import { updateListeningSession } from "@/lib/library/service";
 import { updateListeningSessionSchema } from "@/lib/validation/library";
 import { z } from "zod";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 type RouteContext = { params: Promise<{ sessionId: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const { sessionId: rawSessionId } = await context.params;
     const sessionId = z.string().uuid().safeParse(rawSessionId);
