@@ -1,30 +1,58 @@
 import { NextResponse } from "next/server";
-import {
-  fetchRawGithubRelease,
-  GITHUB_LATEST_RELEASE_PAGE,
-  GITHUB_RELEASES_PAGE,
-} from "@/lib/releases";
+import { fetchGithubReleaseStateCached } from "@/lib/releases";
 
+const noStore = { "Cache-Control": "private, no-store" };
+
+/**
+ * Direct download for a release asset.
+ *
+ * `?format=json` returns `{ ok, url }` so the page can disable a button and
+ * show a message instead of navigating a visitor to a dead link. Without it the
+ * route redirects a normal browser navigation to the asset itself.
+ *
+ * A missing asset, a private repository, or GitHub being unreachable all end in
+ * a 404/409/503 with an explanation — never a redirect to an anchor on /app.
+ */
 export async function GET(
-  _req: Request,
+  request: Request,
   context: { params: Promise<{ platform: string }> },
 ) {
   const { platform } = await context.params;
   const key = platform.toLowerCase();
+  const wantsJson = new URL(request.url).searchParams.get("format") === "json";
 
-  // 1. Explicit env var override if configured
-  if (key === "windows-exe" && process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim()) {
-    return NextResponse.redirect(process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL.trim(), 302);
+  const fail = (status: number, error: string) =>
+    wantsJson
+      ? NextResponse.json({ ok: false, error }, { status, headers: noStore })
+      : NextResponse.json({ error }, { status, headers: noStore });
+
+  const envMap: Record<string, string | undefined> = {
+    "windows-exe": process.env.NEXT_PUBLIC_WINDOWS_DOWNLOAD_URL?.trim(),
+    "windows-msi": process.env.NEXT_PUBLIC_WINDOWS_MSI_URL?.trim(),
+    "android-apk": process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim(),
+  };
+  if (!(key in envMap) && !["windows-exe", "windows-msi", "android-apk"].includes(key)) {
+    return fail(404, "Unknown download.");
   }
-  if (key === "android-apk" && process.env.NEXT_PUBLIC_ANDROID_APK_URL?.trim()) {
-    return NextResponse.redirect(process.env.NEXT_PUBLIC_ANDROID_APK_URL.trim(), 302);
+
+  // 1. Explicit env override, when the deployment pins a direct URL.
+  const configured = envMap[key];
+  if (configured && /^https:\/\//i.test(configured)) {
+    if (wantsJson) return NextResponse.json({ ok: true, url: configured }, { headers: noStore });
+    return NextResponse.redirect(configured, 302);
   }
 
-  // 2. Inspect latest GitHub Release assets
-  const rel = await fetchRawGithubRelease();
-  const assets = Array.isArray(rel?.assets) ? rel.assets : [];
+  // 2. Resolve the asset from the latest GitHub release.
+  const { release, error } = await fetchGithubReleaseStateCached();
+  if (!release) {
+    return error === "private-repo"
+      ? fail(409, "The release repository is private, so this download is not publicly available.")
+      : fail(503, "GitHub Releases could not be reached. Try again in a moment.");
+  }
 
-  const matchAsset = () => {
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const asset = (() => {
+    if (key === "windows-msi") return assets.find((a) => a.name?.toLowerCase().endsWith(".msi"));
     if (key === "windows-exe") {
       return (
         assets.find(
@@ -36,27 +64,20 @@ export async function GET(
         ) ?? assets.find((a) => a.name?.toLowerCase().endsWith(".exe"))
       );
     }
-    if (key === "windows-msi") {
-      return assets.find((a) => a.name?.toLowerCase().endsWith(".msi"));
-    }
-    if (key === "android-apk") {
-      return (
-        assets.find(
-          (a) =>
-            a.name?.toLowerCase().endsWith(".apk") &&
-            a.name.toLowerCase().includes("latest"),
-        ) ?? assets.find((a) => a.name?.toLowerCase().endsWith(".apk"))
-      );
-    }
-    return undefined;
-  };
+    return (
+      assets.find((a) => a.name?.toLowerCase().endsWith(".apk") && a.name.includes("latest")) ??
+      assets.find((a) => a.name?.toLowerCase().endsWith(".apk"))
+    );
+  })();
 
-  const asset = matchAsset();
+  if (!asset?.browser_download_url) {
+    return fail(404, "This file is not attached to the latest release yet.");
+  }
+
+  // 3. Private repositories: exchange the API asset URL for a short-lived
+  // signed blob URL so the browser downloads it without a GitHub session.
   const token = process.env.GITHUB_TOKEN?.trim();
-
-  // If GITHUB_TOKEN is available and we have the API asset URL, resolve a signed
-  // temporary blob URL from GitHub so private-repo assets download in any browser.
-  if (asset?.url && token) {
+  if (token && asset.url) {
     try {
       const assetRes = await fetch(asset.url, {
         headers: {
@@ -65,39 +86,24 @@ export async function GET(
           "User-Agent": "IslamicLib-Web",
         },
         redirect: "manual",
+        cache: "no-store",
       });
       const signedLocation = assetRes.headers.get("location");
-      if (signedLocation) {
-        return NextResponse.redirect(signedLocation, 302);
+      if (!signedLocation) return fail(409, "GitHub did not authorise this download.");
+      if (wantsJson) {
+        return NextResponse.json({ ok: true, url: signedLocation }, { headers: noStore });
       }
+      return NextResponse.redirect(signedLocation, 302);
     } catch {
-      // Fall through to browser_download_url
+      return fail(503, "GitHub could not prepare this download. Try again in a moment.");
     }
   }
 
-  if (asset?.browser_download_url) {
-    return NextResponse.redirect(asset.browser_download_url, 302);
+  if (!asset.browser_download_url) {
+    return fail(404, "This file is not publicly downloadable.");
   }
-
-  // 3. Direct latest-release asset path fallback (verified via HEAD so a visitor
-  // never lands on an unauthenticated GitHub 404 screen).
-  const repo = process.env.NEXT_PUBLIC_GITHUB_REPO?.trim() || "ShariqYT/islamic_lib";
-  const candidateMap: Record<string, string> = {
-    "windows-exe": `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows-Setup.exe`,
-    "windows-msi": `https://github.com/${repo}/releases/latest/download/IslamicLib-Windows.msi`,
-    "android-apk": `https://github.com/${repo}/releases/latest/download/IslamicLib-Android-latest.apk`,
-  };
-  const candidate = candidateMap[key];
-  if (candidate) {
-    try {
-      const probe = await fetch(candidate, { method: "HEAD", redirect: "manual" });
-      if (probe.status === 200 || probe.status === 301 || probe.status === 302) {
-        return NextResponse.redirect(candidate, 302);
-      }
-    } catch {
-      // Fall through to /app
-    }
+  if (wantsJson) {
+    return NextResponse.json({ ok: true, url: asset.browser_download_url }, { headers: noStore });
   }
-
-  return NextResponse.redirect(new URL("/app#app-steps-title", _req.url), 302);
+  return NextResponse.redirect(asset.browser_download_url, 302);
 }

@@ -30,15 +30,22 @@ function contentSecurityPolicy() {
 }
 
 const nextConfig: NextConfig = {
+  // Vercel Hobby charges every image transformation and every cache write.
+  // The app ships fixed-size artwork, pre-rendered icons and SVG covers, so
+  // on-the-fly optimisation buys nothing — serve the source bytes instead.
+  images: { unoptimized: true },
+  // Prerender with more workers and keep the icon barrel tree-shaken so a page
+  // bundles only the lucide glyphs it draws (smaller CDN transfer per route).
+  experimental: {
+    cpus: 8,
+    optimizePackageImports: ["lucide-react"],
+  },
   // Allow the browser preview to receive development assets and hot updates.
   allowedDevOrigins: ["*.e2b.app"],
   cacheComponents: true,
   partialPrefetching: true,
   // Generate static pages in parallel: the default is cores - 1 (1 worker on a 2-core
   // machine), which turns a large multi-locale prerender into a long serial build.
-  experimental: {
-    cpus: 8,
-  },
   // The Qur'an pages read their text from the quran-json package at runtime. Keys are picomatch globs,
   // so the brackets of dynamic segments are escaped to match literally.
   outputFileTracingIncludes: {

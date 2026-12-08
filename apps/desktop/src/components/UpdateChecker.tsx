@@ -261,9 +261,11 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  // The MSI is the recommended Windows package; the NSIS setup is the
+  // fallback, and only real assets count (no synthesised download URLs).
   const downloadUrl =
-    result?.windowsInstallerUrl ??
     result?.windowsMsiUrl ??
+    result?.windowsInstallerUrl ??
     result?.releaseUrl ??
     absoluteUrl("/app") ??
     GITHUB_RELEASES_URL;

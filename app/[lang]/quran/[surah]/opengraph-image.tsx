@@ -5,6 +5,10 @@ export const alt = "A surah of the Qur'an on IslamicLib";
 export const size = ogSize;
 export const contentType = "image/png";
 
+// The long-lived CDN cache for the rendered PNG is set inside `ogCard`
+// (`Cache-Control: s-maxage`), which is the supported route-segment-free way
+// to keep social-crawler hits from re-rendering the card.
+
 export default async function Image({ params }: { params: Promise<{ surah: string }> }) {
   const { surah: raw } = await params;
   const surah = /^\d{1,3}$/.test(raw) ? await getSurah(Number(raw)) : null;

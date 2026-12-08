@@ -91,7 +91,10 @@ function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
     notes: (rel.body ?? '').trim(),
     hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
     releaseUrl: rel.html_url || `${BASE}/app`,
-    androidApkUrl: apk?.browser_download_url ?? `${BASE}/api/releases/download/android-apk`,
+    // Only an asset that exists in the fetched release is offered; otherwise
+    // the update sheet explains that the APK is not published yet instead of
+    // pointing at a download that cannot succeed.
+    androidApkUrl: apk?.browser_download_url ?? null,
     checkedAt: Date.now(),
   };
 }
@@ -155,9 +158,7 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
         notes: data.notes ?? '',
         hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
         releaseUrl: data.htmlUrl || `${BASE}/app`,
-        androidApkUrl:
-          resolveUrl(data.androidApk?.url) ??
-          `${BASE}/api/releases/download/android-apk`,
+        androidApkUrl: resolveUrl(data.androidApk?.url),
         checkedAt: Date.now(),
       };
       return cachedCheck;
@@ -175,7 +176,7 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
     notes: '',
     hasUpdate: false,
     releaseUrl: `${BASE}/app`,
-    androidApkUrl: `${BASE}/api/releases/download/android-apk`,
+    androidApkUrl: null,
     checkedAt: Date.now(),
   };
   return cachedCheck;

@@ -19,8 +19,24 @@ describe("releases service & manifest sync", () => {
     const rel = await getLatestRelease();
     expect(rel.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(rel.tagName).toMatch(/^v\d+\.\d+\.\d+/);
-    expect(rel.windowsExe?.url).toBeTruthy();
-    expect(rel.windowsMsi?.url).toBeTruthy();
-    expect(rel.androidApk?.url).toBeTruthy();
+    // Only real assets get a URL. When GitHub is unreachable, or the repo is
+    // private, the page must show a disabled button with a reason instead of a
+    // synthesised link to a file that does not exist.
+    if (rel.unavailable) {
+      expect(rel.windowsExe).toBeNull();
+      expect(rel.windowsMsi).toBeNull();
+      expect(rel.androidApk).toBeNull();
+    } else {
+      for (const asset of [rel.windowsExe, rel.windowsMsi, rel.androidApk]) {
+        if (asset) expect(asset.url).toBeTruthy();
+      }
+    }
+  });
+
+  it("never fabricates a download URL for an absent asset", async () => {
+    const rel = await getLatestRelease();
+    for (const asset of [rel.windowsExe, rel.windowsMsi, rel.androidApk]) {
+      expect(asset?.url ?? "").not.toContain("app#app-steps-title");
+    }
   });
 });

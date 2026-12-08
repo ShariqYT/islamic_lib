@@ -826,8 +826,11 @@ export function SettingsScreen({
           {updateInfo?.hasUpdate && (
             <Pressable
               onPress={() => {
+                // A missing APK means the release is not downloadable yet; open
+                // the release page (where the state is explained) instead of a
+                // download route that would fail.
                 const target = updateInfo.androidApkUrl || updateInfo.releaseUrl;
-                Linking.openURL(target).catch(() => {});
+                if (target) Linking.openURL(target).catch(() => {});
               }}
               style={[
                 styles.applyHexBtn,
