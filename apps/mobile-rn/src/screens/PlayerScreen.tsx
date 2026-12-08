@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { parseFileName } from '../theme';
@@ -94,6 +95,7 @@ export function PlayerScreen({
   onOpenSettings?: () => void;
 }) {
   const t = useTheme();
+  const notch = useNotchSafePadding();
   const player = usePlayer();
   const [tracks, setTracks] = useState<PlayerTrack[]>([]);
   const [artistOf, setArtistOf] = useState<Record<string, string>>({});
@@ -375,7 +377,10 @@ export function PlayerScreen({
           : 'Length';
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView
+      style={[ styles.root, { paddingTop: notch.top } ]}
+      edges={['left', 'right']}
+    >
       {/* Screen 4 Top Bar: "< Your Nasheeds" + Action Icons */}
       <View style={styles.topHeader}>
         <View style={styles.titleRow}>

@@ -17,6 +17,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
 import { QueueList, type QueueRowRenderParams } from './QueueList';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
@@ -38,6 +39,7 @@ export function NowPlayingModal() {
   const [queueOpen, setQueueOpen] = useState(false);
   const [volumeWidth, setVolumeWidth] = useState(1);
   const insets = useSafeAreaInsets();
+  const notch = useNotchSafePadding();
   const track = player.currentTrack;
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = track ? isFavorite(track.id) : false;
@@ -176,15 +178,31 @@ export function NowPlayingModal() {
     }
   }, [track]);
 
+  // Every hook must run on every render. This used to sit below the `return null`
+  // guard, so the first tap on the mini player mounted the overlay with one more
+  // hook than the previous render and React threw "Rendered more hooks than
+  // during the previous render" - seen as an instant crash on Android.
+  const positionSec = usePlaybackSeconds();
+
   if (!player.expanded || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
-  const positionSec = usePlaybackSeconds();
   const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   // Now Playing is intentionally not swipeable — buttons/back key only.
   return (
-    <View style={[styles.overlay, { paddingTop: Math.max(insets.top + 6, 20) }]} accessibilityViewIsModal>
+    <View
+      style={[
+        styles.overlay,
+        {
+          // Cutout-safe: the reported inset can be shorter than the physical
+          // notch, so use the shared helper's measurement as the floor.
+          paddingTop: Math.max(notch.top, 26),
+          paddingBottom: Math.max(notch.bottom + 16, 24),
+        },
+      ]}
+      accessibilityViewIsModal
+    >
       {/* backdrop: vertical gradient + deck radial accent glow */}
       <LinearGradient
         colors={[t.bgElev, t.bg]}

@@ -21,15 +21,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppPager, type AppPagerHandle } from './src/components/AppPager';
+import { PagerLockProvider } from './src/components/PagerLock';
 import { ThemeProvider, useTheme, useThemeActions } from './src/theme/ThemeContext';
 import { mix, withAlpha } from './src/theme/tokens';
-import { SessionProvider } from './src/auth/SessionContext';
+import { SessionProvider, useSession } from './src/auth/SessionContext';
 import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
 import { MiniPlayer } from './src/components/MiniPlayer';
@@ -170,6 +171,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
 function AppShell() {
   const t = useTheme();
   const player = usePlayer();
+  const session = useSession();
   const pagerRef = useRef<AppPagerHandle>(null);
   const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -244,13 +246,15 @@ function AppShell() {
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <AmbientScene />
-      <AppPager
-        ref={pagerRef}
-        index={index}
-        onSelect={setIndex}
-        scrollEnabled={!player.expanded}
-        tabs={tabs}
-      />
+      <PagerLockProvider>
+        <AppPager
+          ref={pagerRef}
+          index={index}
+          onSelect={setIndex}
+          scrollEnabled={!player.expanded}
+          tabs={tabs}
+        />
+      </PagerLockProvider>
       <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
       <NowPlayingModal />
 
@@ -260,7 +264,9 @@ function AppShell() {
         animationType="slide"
         onRequestClose={() => setSettingsOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: t.bg }}>
+        {/* A Modal is its own window: nothing outside it can inset it, so this
+            needs a real SafeAreaView or "Settings" hides under the status bar. */}
+        <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom', 'left', 'right']}>
           <SettingsScreen
             initialSubScreen={settingsSub}
             onClose={() => setSettingsOpen(false)}
@@ -270,8 +276,18 @@ function AppShell() {
             }}
             onStartTour={() => setShowTour(true)}
             onOpenReport={() => setReportOpen(true)}
+            onSignIn={() => {
+              // Onboarding carries the inline login form.
+              setSettingsOpen(false);
+              setShowOnboarding(true);
+            }}
+            onSignOut={() => {
+              // SessionProvider owns the cookie jar and the profile reset.
+              setSettingsOpen(false);
+              void session.signOut();
+            }}
           />
-        </View>
+        </SafeAreaView>
       </Modal>
 
       <ReportDialog

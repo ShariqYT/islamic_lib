@@ -496,6 +496,23 @@ export async function getTrending(limit = 24): Promise<OnlinePage> {
   throw new ApiException(status, errorMessage(text, 'The catalog request failed.'));
 }
 
+/**
+ * The full published catalogue, newest first.
+ *
+ * `/api/catalog/trending` ranks by play history, so a young catalogue with two
+ * listened recordings returns exactly two rows. The Browse screen used that single
+ * response for both its "Trending Now" shelf and its "All Recordings" list, which
+ * made the library look like it only had two tracks. This is the complete list.
+ */
+export async function getAllTracks(page = 1, limit = 50, sort = 'recent'): Promise<OnlinePage> {
+  const { status, text } = await rawRequest(
+    'GET',
+    `/api/catalog/tracks?page=${page}&limit=${limit}&sort=${encodeURIComponent(sort)}`,
+  );
+  if (status >= 200 && status <= 299) return parsePage(text);
+  throw new ApiException(status, errorMessage(text, 'The catalog request failed.'));
+}
+
 export async function getMediaUrl(slug: string): Promise<{ url: string; expiresInSeconds: number }> {
   const { json } = await apiJsonObject('GET', `/api/catalog/tracks/${encodeURIComponent(slug)}/media`);
   const url = String(json?.audioUrl ?? '');

@@ -24,6 +24,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { useSession } from '../auth/SessionContext';
@@ -89,6 +90,7 @@ export function HomeScreen({
   onOpenReport?: () => void;
 }) {
   const t = useTheme();
+  const notch = useNotchSafePadding();
   const session = useSession();
   const player = usePlayer();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -139,8 +141,12 @@ export function HomeScreen({
     );
   }, [onlineTrending, search]);
 
-  const userName = session.profile?.name || 'Mohammad Shariq';
-  const initials = userName
+  // BUG: this used to fall back to the author's own name, so every fresh install
+  // greeted the user as "Mohammad Shariq" whether or not anyone was signed in.
+  // Signed in -> real display name; otherwise a neutral greeting.
+  const signedIn = session.status === 'signedIn';
+  const userName = signedIn ? session.profile?.name || session.profile?.email || 'Listener' : null;
+  const initials = (userName ?? 'IL')
     .split(/\s+/)
     .map((p: string) => p[0])
     .join('')
@@ -178,7 +184,10 @@ export function HomeScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['left', 'right']}>
+    <SafeAreaView
+      style={[ styles.safe, { paddingTop: notch.top } ]}
+      edges={['left', 'right']}
+    >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -193,7 +202,7 @@ export function HomeScreen({
               style={[styles.greetingName, { color: t.text, fontFamily: t.fonts.uiBold }]}
               numberOfLines={1}
             >
-              {userName}
+              {userName ?? 'Welcome'}
             </Text>
           </View>
 

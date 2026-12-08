@@ -24,6 +24,8 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotchSafePadding } from '../theme/safeArea';
+import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
@@ -49,6 +51,7 @@ type ReaderMode = 'Arabic' | 'Translation' | 'Tafsir';
 export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
   const player = usePlayer();
   const t = useTheme();
+  const notch = useNotchSafePadding();
   const styles = useMemo(() => createStyles(t), [t]);
   const [query, setQuery] = useState('');
   const [surahFilter, setSurahFilter] = useState<SurahFilter>('All');
@@ -169,7 +172,10 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
   const isCurrentBookmarked = openSurah != null && bookmarkedSurahs.has(openSurah);
 
   return (
-    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+    <SafeAreaView
+      style={[ styles.root, { paddingTop: notch.top } ]}
+      edges={['left', 'right']}
+    >
       {/* Screen 8 Header */}
       <View style={styles.topHeader}>
         {onBackHome && (
@@ -276,8 +282,9 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
         statusBarTranslucent
       >
         <SafeAreaView style={styles.readerRoot} edges={['top', 'bottom']}>
-          {/* Top Reader Header */}
-          <View style={styles.readerHeader}>
+          {/* Top Reader Header (explicit padding: insets can be 0 inside a
+              statusBarTranslucent Modal on Android) */}
+          <View style={[styles.readerHeader, { paddingTop: Math.max(notch.top, 8) }]}>
             <Pressable
               onPress={() => setOpenSurah(null)}
               hitSlop={12}
@@ -379,9 +386,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
 
           {/* Translation Language Picker */}
           {readerMode !== 'Arabic' && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
+            <HorizontalScrollRow
               contentContainerStyle={styles.translationRow}
             >
               {TRANSLATIONS.map((tr) => {
@@ -403,7 +408,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </HorizontalScrollRow>
           )}
 
           {loading ? (
@@ -436,16 +441,34 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
                     <View style={styles.verseBadge}>
                       <Text style={styles.verseBadgeText}>{v.number}</Text>
                     </View>
-                    <Text style={[styles.verseArabic, { fontSize: 23 * fontScale }]}>
+                    <Text
+                      style={[
+                        styles.verseArabic,
+                        // lineHeight must scale with fontSize: it was pinned to 42,
+                        // so at larger sizes the ascenders/descenders of the
+                        // Arabic glyphs were cut off at the top and bottom.
+                        { fontSize: 23 * fontScale, lineHeight: 42 * fontScale },
+                      ]}
+                    >
                       {v.text}
                     </Text>
                   </View>
                   {v.transliteration ? (
-                    <Text style={[styles.verseTranslit, { fontSize: 12.5 * fontScale }]}>
+                    <Text
+                      style={[
+                        styles.verseTranslit,
+                        { fontSize: 12.5 * fontScale, lineHeight: 19 * fontScale },
+                      ]}
+                    >
                       {v.transliteration}
                     </Text>
                   ) : null}
-                  <Text style={[styles.verseTranslation, { fontSize: 13.5 * fontScale }]}>
+                  <Text
+                    style={[
+                      styles.verseTranslation,
+                      { fontSize: 13.5 * fontScale, lineHeight: 21 * fontScale },
+                    ]}
+                  >
                     {v.translation}
                   </Text>
                   {readerMode === 'Tafsir' && (
