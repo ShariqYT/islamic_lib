@@ -92,15 +92,26 @@ echo    Tip: close Chrome, Teams, Docker Desktop and Android Studio before build
 findstr /C:"org.gradle.vfs.watch=false" android\gradle.properties >nul 2>nul
 if errorlevel 1 (
   echo.>>android\gradle.properties
-  echo org.gradle.vfs.watch=false>>android\gradle.properties
+  >>"android\gradle.properties" echo org.gradle.vfs.watch=false
 )
 rem Rewrite the memory lines on every run so an old 4 GB value cannot linger.
 findstr /V /B /C:"org.gradle.jvmargs=" /C:"kotlin.daemon.jvmargs=" /C:"reactNativeArchitectures=" /C:"org.gradle.workers.max=" android\gradle.properties >"%TEMP%\il-gradle.properties"
 copy /Y "%TEMP%\il-gradle.properties" android\gradle.properties >nul
-echo org.gradle.jvmargs=-Xmx%GRADLE_XMX% -XX:MaxMetaspaceSize=%METASPACE%>>android\gradle.properties
-echo kotlin.daemon.jvmargs=-Xmx%KOTLIN_XMX%>>android\gradle.properties
-echo org.gradle.workers.max=%WORKERS%>>android\gradle.properties
-echo reactNativeArchitectures=%ARCH%>>android\gradle.properties
+rem Redirect-first form on purpose: `echo ...=%WORKERS%>>file` makes cmd read a
+rem value of "1" (or "2") as a stream handle, so the line is written empty and Gradle
+rem fails with "Value '' given for org.gradle.workers.max". Putting the redirect
+rem first removes the ambiguity for every value, including bare digits.
+>>"android\gradle.properties" echo org.gradle.jvmargs=-Xmx%GRADLE_XMX% -XX:MaxMetaspaceSize=%METASPACE%
+>>"android\gradle.properties" echo kotlin.daemon.jvmargs=-Xmx%KOTLIN_XMX%
+>>"android\gradle.properties" echo org.gradle.workers.max=%WORKERS%
+>>"android\gradle.properties" echo reactNativeArchitectures=%ARCH%
+
+rem Fail loudly here rather than with a Gradle parse error three layers down.
+findstr /R /X /C:"org.gradle.workers.max=[1-9][0-9]*" android\gradle.properties >nul
+if errorlevel 1 (
+  echo ERROR: could not write org.gradle.workers.max to android\gradle.properties.
+  exit /b 1
+)
 
 rem Metro is started by the Gradle bundling task as a plain node process and would
 rem otherwise inherit a default heap and compete with the compilers for commit.
