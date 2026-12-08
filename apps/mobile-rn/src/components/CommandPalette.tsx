@@ -13,9 +13,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { BlurView } from 'expo-blur';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, useThemeActions } from '../theme/ThemeContext';
 import { withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
 
@@ -39,6 +39,7 @@ export function CommandPalette({
   onNavigate: (route: string) => void;
 }) {
   const t = useTheme();
+  const { powerMode } = useThemeActions();
   const player = usePlayer();
   const [query, setQuery] = useState('');
   const inputRef = useRef<any>(null);
@@ -98,7 +99,11 @@ export function CommandPalette({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close palette">
-        <BlurView intensity={18} tint="dark" style={StyleSheet.absoluteFill} />
+        {powerMode === 'power-saver' ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6, 8, 14, 0.72)' }]} />
+        ) : (
+          <BlurView intensity={18} tint="dark" style={StyleSheet.absoluteFill} />
+        )}
         <View style={styles.drop} />
       </Pressable>
       <View pointerEvents="box-none" style={styles.panelWrap}>

@@ -6,18 +6,19 @@
  * - Visible interactive Seek Bar / Audio Progress Bar with elapsed & total time
  *   and draggable/tappable thumb.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
+import { usePlaybackSeconds } from '../player/playbackClock';
 import { formatTime } from '../api';
 import { Artwork } from './Artwork';
 
@@ -27,11 +28,22 @@ export function MiniPlayer() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(260);
   const track = player.currentTrack;
+  // Only this component tracks the playhead; the rest of the tree does not
+  // re-render as the clock advances. The bar follows the smooth clock, while
+  // the elapsed label is quantised to whole seconds (its own 1 Hz tick) so the
+  // text node is repainted once a second instead of ten times.
+  const positionSec = usePlaybackSeconds();
+  const [elapsedLabel, setElapsedLabel] = useState(0);
+  const secondBucket = Math.floor(positionSec);
+  useEffect(() => {
+    setElapsedLabel(secondBucket);
+  }, [secondBucket]);
 
   if (!track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
-  const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
+
+  const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   return (
     <View
@@ -108,16 +120,24 @@ export function MiniPlayer() {
 
       {/* Interactive Seek Bar & Audio Progress Row */}
       <View style={styles.seekRow}>
-        <Text style={styles.timeLabel}>{formatTime(player.positionSec)}</Text>
-        <Pressable
+        <Text style={styles.timeLabel}>{formatTime(elapsedLabel)}</Text>
+        <View
           style={styles.seekTouch}
           onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-          onPress={(e) => {
-            e.stopPropagation?.();
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderTerminationRequest={() => false}
+          onResponderGrant={(e) => {
+            // Tap anywhere seeks; dragging the thumb scrubs continuously.
             const { locationX } = e.nativeEvent;
             if (duration > 0) {
-              const ratio = Math.min(1, Math.max(0, locationX / trackWidth));
-              player.seekTo(ratio * duration);
+              player.seekTo(Math.min(1, Math.max(0, locationX / trackWidth)) * duration);
+            }
+          }}
+          onResponderMove={(e) => {
+            const { locationX } = e.nativeEvent;
+            if (duration > 0) {
+              player.seekTo(Math.min(1, Math.max(0, locationX / trackWidth)) * duration);
             }
           }}
           accessibilityLabel="Seek audio progress"
@@ -135,6 +155,7 @@ export function MiniPlayer() {
             />
           </View>
           <View
+            pointerEvents="none"
             style={[
               styles.seekThumb,
               {
@@ -144,7 +165,7 @@ export function MiniPlayer() {
               },
             ]}
           />
-        </Pressable>
+        </View>
         <Text style={styles.timeLabel}>{formatTime(duration)}</Text>
       </View>
     </View>

@@ -1,6 +1,6 @@
 /**
  * Screen 3 — Home (Discover) from IslamicLib Player UI Showcase:
- * - Greeting header ("Assalamu Alaikum", user name + 👋, avatar/settings button)
+ * - Greeting header ("Assalamu Alaikum", user name, avatar/settings button)
  * - Search bar ("Search nasheeds, artists, or topics...")
  * - 2×2 Bento Quick-Access Grid:
  *     1. Your Nasheeds ("Continue listening")
@@ -21,7 +21,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';

@@ -39,6 +39,11 @@ import {
   type EqSnapshot,
 } from '../eq';
 import { VISUALIZER_MODES, type VisualizerMode } from '../components/AudioVisualizer';
+import {
+  getPlaybackSeconds,
+  resetPlaybackSeconds,
+  setPlaybackSeconds,
+} from './playbackClock';
 
 const LOCAL_SESSION_KEY = 'il.player_session.v1';
 const VIZ_KEY = 'il.viz.v1';
@@ -89,8 +94,10 @@ interface PlayerContextValue {
   currentIndex: number;
   currentTrack: PlayerTrack | null;
   isPlaying: boolean;
-  positionSec: number;
   durationSec: number;
+  /** Live playhead in seconds (non-reactive read; UI should use
+   *  `usePlaybackSeconds()` from `player/playbackClock`). */
+  getPosition: () => number;
   repeatMode: RepeatMode;
   shuffle: boolean;
   expanded: boolean;
@@ -155,7 +162,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<PlayerTrack[]>([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [positionSec, setPositionSec] = useState(0);
   const [durationSec, setDurationSec] = useState(0);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
   const [shuffle, setShuffle] = useState(false);
@@ -191,8 +197,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   currentIndexRef.current = currentIndex;
   const repeatModeRef = useRef(repeatMode);
   repeatModeRef.current = repeatMode;
-  const positionSecRef = useRef(positionSec);
-  positionSecRef.current = positionSec;
+  /** Mirrors the external clock so callbacks can read the live playhead. */
+  const positionSecRef = useRef(0);
+  /**
+   * Single write path for the playhead: keeps the ref in sync for callbacks
+   * and pushes the value into the external clock that only the seek bars
+   * subscribe to. Deliberately does **not** touch context state — doing so
+   * re-rendered all 12 `usePlayer()` consumers four times a second.
+   */
+  const writePosition = useCallback((seconds: number) => {
+    const value = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+    positionSecRef.current = value;
+    setPlaybackSeconds(value);
+  }, []);
   const queueRef = useRef<PlayerTrack[]>([]);
   queueRef.current = queue;
   const shuffleRef = useRef(shuffle);
@@ -236,6 +253,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => {
       playerRef.current?.remove();
       playerRef.current = null;
+      resetPlaybackSeconds();
     };
   }, []);
 
@@ -243,13 +261,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     player.addListener('playbackStatusUpdate', (status: any) => {
       if (!status) return;
       if (typeof status.currentTime === 'number') {
-        // Throttle context churn — the player UI only shows whole seconds,
-        // so sub-quarter-second writes just re-render every consumer.
+        // Coalesce the engine's high-frequency updates into ~10 Hz clock
+        // writes. Only the seek bars subscribe, so this costs no re-renders
+        // anywhere else in the tree.
         const next = status.currentTime;
         const last = lastPositionWriteRef.current;
-        if (Math.abs(next - last) >= 0.25 || next === 0) {
+        if (Math.abs(next - last) >= 0.1 || next === 0) {
           lastPositionWriteRef.current = next;
-          setPositionSec(next);
+          writePosition(next);
         }
       }
       if (typeof status.duration === 'number' && status.duration > 0) setDurationSec(status.duration);
@@ -356,7 +375,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         // Preview/demo track without an audio file URI: simulate playback state.
         const startPos = Math.max(0, Number(initialPositionSec) || 0);
         lastPositionWriteRef.current = startPos;
-        setPositionSec(startPos);
+        writePosition(startPos);
         setDurationSec(track.durationMs / 1000);
         setIsPlaying(true);
         return;
@@ -371,7 +390,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
         const startPos = Math.max(0, Number(initialPositionSec) || 0);
         lastPositionWriteRef.current = startPos;
-        setPositionSec(startPos);
+        writePosition(startPos);
         setDurationSec(track.durationMs / 1000);
         try {
           playerRef.current.setPlaybackRate(speedRef.current, 'high');
@@ -467,7 +486,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
             (playerRef.current as any).replace({ uri });
           }
           lastPositionWriteRef.current = positionSeconds;
-          setPositionSec(positionSeconds);
+          writePosition(positionSeconds);
           setDurationSec(track.durationMs / 1000);
           try {
             playerRef.current.volume = volumeRef.current;
@@ -512,10 +531,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       .catch(() => {});
   }, [loadPaused]);
 
-  // Persist local player session (debounced) so quitting never empties the mini player.
+  // Persist local player session. Writes are debounced for structural changes
+  // and checkpointed every 5 s while playing, so a force-quit resumes within a
+  // few seconds while storage writes stay rare (the old every-frame dependency
+  // both churned AsyncStorage and kept resetting its own debounce).
   useEffect(() => {
     if (queue.length === 0 || currentIndex < 0) return;
-    const timer = setTimeout(() => {
+    let cancelled = false;
+    const write = () => {
+      if (cancelled) return;
       const payload = {
         queue: queue.slice(0, 100),
         currentIndex,
@@ -526,9 +550,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         repeatMode,
       };
       AsyncStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(payload)).catch(() => {});
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [queue, currentIndex, positionSec, volume, speed, shuffle, repeatMode]);
+    };
+    const timer = setTimeout(write, 800);
+    const checkpoint = isPlaying ? setInterval(write, 5000) : null;
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (checkpoint) clearInterval(checkpoint);
+    };
+  }, [queue, currentIndex, volume, speed, shuffle, repeatMode, isPlaying]);
 
   // Cross-session player-state restore (desktop parity): when the signed-in
   // account carries a catalog queue from another device/session, bring it
@@ -662,7 +692,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     try {
       Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
       lastPositionWriteRef.current = seconds;
-      setPositionSec(seconds);
+      writePosition(seconds);
     } catch {
       /* best effort */
     }
@@ -953,7 +983,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setIsPlaying(false);
     setQueue([]);
     setCurrentIndex(-1);
-  }, []);
+    lastPositionWriteRef.current = 0;
+    writePosition(0);
+  }, [writePosition]);
 
   const addToQueue = useCallback((track: PlayerTrack) => {
     setQueue((prev) => {
@@ -985,8 +1017,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentIndex,
       currentTrack,
       isPlaying,
-      positionSec,
       durationSec,
+      getPosition: getPlaybackSeconds,
       repeatMode,
       shuffle,
       expanded,
@@ -1031,7 +1063,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       lowerToSafeVolume,
     }),
     [
-      queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
+      queue, currentIndex, currentTrack, isPlaying, durationSec,
       repeatMode, shuffle, expanded, playQueue, playTrack, toggle, next,
       previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
       speed, cycleSpeed, setSpeedValue, volume, setVolume, sleepTimerSec,

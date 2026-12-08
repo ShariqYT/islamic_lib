@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, useThemeActions } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 
 type Props = {
@@ -57,6 +57,11 @@ const WALNUT = walnutStops();
 
 export function Surface({ children, style, contentStyle, radius = 16, borderless = false }: Props) {
   const t = useTheme();
+  // Blur is the most expensive surface treatment on Android (dimezis offscreen
+  // capture per blurred frame). Power-saver swaps it for a solid tint so cards
+  // stay legible without the GPU/CPU cost.
+  const { powerMode } = useThemeActions();
+  const allowBlur = powerMode !== 'power-saver';
   const material = t.material;
   const isLight = t.mode === 'light';
 
@@ -141,7 +146,7 @@ export function Surface({ children, style, contentStyle, radius = 16, borderless
 
   const borderRadius = radius;
 
-  if (treatments.kind === 'prismatic') {
+  if (treatments.kind === 'prismatic' && allowBlur) {
     return (
       <LinearGradient
         colors={treatments.borderColors}
@@ -162,7 +167,7 @@ export function Surface({ children, style, contentStyle, radius = 16, borderless
     );
   }
 
-  if (treatments.kind === 'blur') {
+  if (treatments.kind === 'blur' && allowBlur) {
     return (
       <View
         style={[

@@ -14,7 +14,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueueList, type QueueRowRenderParams } from './QueueList';
@@ -24,6 +24,7 @@ import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
+import { usePlaybackSeconds } from '../player/playbackClock';
 import { EqPanel } from './EqPanel';
 import { EcosystemPanel, CarModeModal } from './EcosystemPanel';
 import { RadialGlow } from './ui';
@@ -178,7 +179,8 @@ export function NowPlayingModal() {
   if (!player.expanded || !track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
-  const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
+  const positionSec = usePlaybackSeconds();
+  const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   // Now Playing is intentionally not swipeable — buttons/back key only.
   return (
@@ -308,11 +310,16 @@ export function NowPlayingModal() {
       </View>
 
       {/* seek bar */}
-      <Pressable
+      <View
         onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-        onPress={(e) => {
-          const x = e.nativeEvent.locationX;
-          if (duration > 0) player.seekTo((x / trackWidth) * duration);
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderTerminationRequest={() => false}
+        onResponderGrant={(e) => {
+          if (duration > 0) player.seekTo((e.nativeEvent.locationX / trackWidth) * duration);
+        }}
+        onResponderMove={(e) => {
+          if (duration > 0) player.seekTo((e.nativeEvent.locationX / trackWidth) * duration);
         }}
         style={styles.seekTouch}
         accessibilityLabel="Seek"
@@ -327,14 +334,15 @@ export function NowPlayingModal() {
           />
         </View>
         <View
+          pointerEvents="none"
           style={[
             styles.thumb,
             { left: `${fraction * 100}%`, shadowColor: t.accent },
           ]}
         />
-      </Pressable>
+      </View>
       <View style={styles.times}>
-        <Text style={styles.timeText}>{formatTime(player.positionSec)}</Text>
+        <Text style={styles.timeText}>{formatTime(positionSec)}</Text>
         <Text style={styles.timeText}>{formatTime(duration)}</Text>
       </View>
 
@@ -587,7 +595,7 @@ export function NowPlayingModal() {
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.lyricsScroll}>
                 {lyrics.lines.length > 0
                   ? lyrics.lines.map((line, index) => {
-                      const positionMs = player.positionSec * 1000;
+                      const positionMs = positionSec * 1000;
                       const next = lyrics.lines[index + 1];
                       const active = positionMs >= line.startMs && (!next || positionMs < next.startMs);
                       return (

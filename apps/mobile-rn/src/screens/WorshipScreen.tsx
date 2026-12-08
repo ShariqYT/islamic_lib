@@ -19,7 +19,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -786,6 +786,10 @@ function HisnSegment() {
         keyExtractor={(c) => String(c.id)}
         contentContainerStyle={styles.segmentContent}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={9}
+        removeClippedSubviews
         ListHeaderComponent={
           <Text style={styles.segmentIntro}>
             Hisn al-Muslim — 132 chapters of fortified supplications.

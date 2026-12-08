@@ -21,7 +21,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -231,6 +231,12 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
         keyExtractor={(s) => String(s.id)}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        // 114 surahs, fixed-height rows: virtualization bounds memory and
+        // keeps mounting cost proportional to what is on screen.
+        initialNumToRender={12}
+        maxToRenderPerBatch={12}
+        windowSize={9}
+        removeClippedSubviews
         renderItem={({ item }) => {
           const bookmarked = bookmarkedSurahs.has(item.id);
           return (

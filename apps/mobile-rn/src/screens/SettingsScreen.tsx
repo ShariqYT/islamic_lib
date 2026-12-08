@@ -19,7 +19,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, useThemeActions } from '../theme/ThemeContext';
 import {
@@ -437,8 +437,8 @@ export function SettingsScreen({
                 <Text style={styles.menuRowTitle}>Power Mode</Text>
                 <Text style={styles.menuRowSub}>
                   {powerMode === 'balanced'
-                    ? 'Balanced · Smooth animations & ambient glow'
-                    : 'Battery Saver · Reduced GPU effects'}
+                    ? 'Balanced · 30 fps visuals, blur & ambient glow'
+                    : 'Battery Saver · 10 fps visuals, no blur or glow'}
                 </Text>
               </View>
             </View>

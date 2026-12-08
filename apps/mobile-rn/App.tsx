@@ -22,12 +22,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppPager, type AppPagerHandle } from './src/components/AppPager';
-import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
+import { ThemeProvider, useTheme, useThemeActions } from './src/theme/ThemeContext';
 import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
 import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
@@ -73,12 +73,21 @@ const routeIndex = (name: string): number => {
 
 /* ---------------- Ambient material backdrop ---------------- */
 
-function AmbientScene() {
+/**
+ * Ambient material backdrop. Each blob is three stacked alpha-blended layers,
+ * so this is the app's main overdraw source (12 full-size layers by default).
+ * Memoized so tab/page state changes never recompute it, and trimmed on
+ * power-saver where the theme already drops the ambient palette.
+ */
+const AmbientScene = React.memo(function AmbientScene() {
   const t = useTheme();
+  const { powerMode } = useThemeActions();
   if (!t.ambient) return null;
+  const blobs = powerMode === 'power-saver' ? [] : t.ambient;
+  if (blobs.length === 0) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {t.ambient.map((blob, i) => (
+      {blobs.map((blob, i) => (
         <RadialGlow
           key={i}
           color={blob.color}
@@ -94,7 +103,7 @@ function AmbientScene() {
       ))}
     </View>
   );
-}
+});
 
 /* ---------------- Bottom 5-Tab Bar (Apple-rounded squircle tiles) ---------------- */
 
