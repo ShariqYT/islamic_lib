@@ -10,6 +10,34 @@
     />
     <link rel="icon" type="image/svg+xml" href="/brand/islamiclib-mark.svg" />
     <title>IslamicLib Player</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("nasheedlibrary-ui-v1");
+          var parsed = raw ? JSON.parse(raw) : null;
+          var state = (parsed && parsed.state) || parsed || {};
+          var lightThemes = { paper: 1, mist: 1, ivory: 1, "rose-light": 1 };
+          var prefDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var mode =
+            state.appearanceMode === "light" || state.appearanceMode === "dark"
+              ? state.appearanceMode
+              : prefDark
+                ? "dark"
+                : "light";
+          var theme = state.theme || (mode === "light" ? "paper" : "watermelon");
+          if (mode === "light" && !lightThemes[theme]) theme = "paper";
+          if (mode === "dark" && lightThemes[theme]) theme = "watermelon";
+          var root = document.documentElement;
+          root.dataset.theme = theme;
+          root.dataset.mode = mode;
+          root.dataset.material = state.surfaceMaterial || "acrylic";
+          root.dataset.power = state.powerMode || "balanced";
+          if (state.accent) {
+            root.style.setProperty("--accent", state.accent);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

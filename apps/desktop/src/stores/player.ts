@@ -143,6 +143,7 @@ type Store = {
   setPrayerAlerts: (enabled: boolean) => void;
   setDhikrPreset: (id: string, target: number) => void;
   incrementDhikr: () => void;
+  decrementDhikr: () => void;
   resetDhikr: () => void;
   addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
   updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
@@ -984,6 +985,16 @@ export const usePlayer = create<Store>()(
           dhikrCounts: {
             ...state.dhikrCounts,
             [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
+          },
+        })),
+      decrementDhikr: () =>
+        set((state) => ({
+          dhikrCounts: {
+            ...state.dhikrCounts,
+            [state.dhikrPresetId]: Math.max(
+              0,
+              (state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1,
+            ),
           },
         })),
       resetDhikr: () =>

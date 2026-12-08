@@ -1,66 +1,88 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { isNativeDesktop } from "../services/adapters";
-import { notify } from "../services/api";
 import { usePlayer } from "../stores/player";
 
 let cachedSystemVolume = 100;
-let lastPolledAt = 0;
-let lastWarnedAbove50 = false;
+let lastSystemCheck = 0;
 
+/**
+ * Query the Windows master output volume (0..100) via Tauri backend if available.
+ */
 export async function refreshSystemVolume(): Promise<number> {
   if (!isNativeDesktop) return cachedSystemVolume;
   const now = Date.now();
-  if (now - lastPolledAt < 4000) return cachedSystemVolume;
-  lastPolledAt = now;
+  if (now - lastSystemCheck < 2500) return cachedSystemVolume;
+  lastSystemCheck = now;
   try {
-    const { invoke } = await import("@tauri-apps/api/core");
-    const vol = await invoke<number>("get_system_volume");
-    if (typeof vol === "number" && Number.isFinite(vol) && vol >= 0 && vol <= 100) {
-      cachedSystemVolume = Math.round(vol);
+    const level = await invoke<number | null>("get_system_volume");
+    if (typeof level === "number" && Number.isFinite(level)) {
+      cachedSystemVolume = Math.max(0, Math.min(100, Math.round(level)));
     }
   } catch {
-    // Fallback: assume Windows master volume is at standard 100%
+    // Fallback if OS endpoint check is unavailable
   }
   return cachedSystemVolume;
 }
 
+/**
+ * Hook that monitors app volume (`0..100`) and system volume (`0..100`).
+ * Triggers the ear-protection popover ONLY when the user actively raises
+ * the volume above 50% while system volume is high (>= 80%), never on
+ * initial startup load.
+ */
 export function useHearingProtection() {
   const volume = usePlayer((s) => s.volume);
   const setVolume = usePlayer((s) => s.setVolume);
-  const [systemVolume, setSystemVolume] = useState<number>(cachedSystemVolume);
-  const [dismissed, setDismissed] = useState(false);
+  const [sysVol, setSysVol] = useState<number>(cachedSystemVolume);
+  const [showWarningBanner, setShowWarningBanner] = useState(false);
+  const prevVolRef = useRef<number>(volume);
+  const hasDismissedThisSessionRef = useRef(false);
 
   useEffect(() => {
-    void refreshSystemVolume().then(setSystemVolume);
+    void refreshSystemVolume().then(setSysVol);
     const id = window.setInterval(() => {
-      void refreshSystemVolume().then(setSystemVolume);
-    }, 8000);
+      void refreshSystemVolume().then(setSysVol);
+    }, 5000);
     return () => window.clearInterval(id);
   }, []);
 
-  const isEarRisk = systemVolume >= 80 && volume > 50;
-
   useEffect(() => {
-    if (isEarRisk && !lastWarnedAbove50) {
-      lastWarnedAbove50 = true;
-      setDismissed(false);
-      notify(
-        `High volume warning (${Math.round(volume)}%) — System volume is ≥80%. Listening above 50% for extended periods may damage your hearing.`,
-      );
-    } else if (!isEarRisk && volume <= 50) {
-      lastWarnedAbove50 = false;
-      setDismissed(false);
+    const prev = prevVolRef.current;
+    prevVolRef.current = volume;
+
+    if (volume <= 50) {
+      setShowWarningBanner(false);
+      hasDismissedThisSessionRef.current = false;
+      return;
     }
-  }, [isEarRisk, volume]);
+
+    // Trigger when user crosses from <=50% to >50%, or raises volume above 50%
+    // for the first time in this high-volume range while system volume >= 80%.
+    if (
+      sysVol >= 80 &&
+      volume > prev &&
+      (prev <= 50 || (!hasDismissedThisSessionRef.current && !showWarningBanner))
+    ) {
+      if (!hasDismissedThisSessionRef.current) {
+        setShowWarningBanner(true);
+      }
+    }
+  }, [volume, sysVol, showWarningBanner]);
+
+  const isEarRisk = volume > 50 && sysVol >= 80;
 
   return {
-    systemVolume,
     isEarRisk,
-    showWarningBanner: isEarRisk && !dismissed,
-    dismissWarning: () => setDismissed(true),
+    showWarningBanner: isEarRisk && showWarningBanner,
+    systemVolume: sysVol,
+    dismissWarning: () => {
+      hasDismissedThisSessionRef.current = true;
+      setShowWarningBanner(false);
+    },
     lowerToSafeVolume: () => {
       setVolume(50);
-      setDismissed(true);
+      setShowWarningBanner(false);
     },
   };
 }

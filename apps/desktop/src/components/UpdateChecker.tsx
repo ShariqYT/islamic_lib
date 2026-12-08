@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   ExternalLink,
   RefreshCw,
@@ -17,11 +19,229 @@ import {
 } from "../services/updater";
 import { Button } from "./ui/button";
 
+/** Parse inline Markdown (**bold**, `code`, [label](url), *italic*) into React nodes. */
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const tokenRe =
+    /(\*\*([^*]+)\*\*)|(`([^`]+)`)|(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))|(\*([^*]+)\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    if (match[1]) {
+      nodes.push(<strong key={`b-${key++}`}>{match[2]}</strong>);
+    } else if (match[3]) {
+      nodes.push(
+        <code key={`c-${key++}`} className="md-inline-code">
+          {match[4]}
+        </code>,
+      );
+    } else if (match[5]) {
+      const label = match[6]!;
+      const url = match[7]!;
+      nodes.push(
+        <a
+          key={`a-${key++}`}
+          href={url}
+          className="md-link"
+          onClick={(e) => {
+            e.preventDefault();
+            openExternal(url);
+          }}
+        >
+          {label}
+        </a>,
+      );
+    } else if (match[8]) {
+      nodes.push(<em key={`i-${key++}`}>{match[9]}</em>);
+    }
+    lastIndex = tokenRe.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+/** Structured Markdown renderer for GitHub Release Notes (headings, tables, lists, dividers, paragraphs). */
+function ReleaseNotesMarkdown({ markdown }: { markdown: string }) {
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  let i = 0;
+  let key = 0;
+
+  while (i < lines.length) {
+    const raw = lines[i]!;
+    const trimmed = raw.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${key++}`} className="md-hr" />);
+      i++;
+      continue;
+    }
+
+    // Headings (# .. ####)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = headingMatch[1]!.length;
+      const content = renderInlineMarkdown(headingMatch[2]!);
+      if (level === 1 || level === 2) {
+        blocks.push(
+          <h3 key={`h-${key++}`} className="md-h2">
+            {content}
+          </h3>,
+        );
+      } else if (level === 3) {
+        blocks.push(
+          <h4 key={`h-${key++}`} className="md-h3">
+            {content}
+          </h4>,
+        );
+      } else {
+        blocks.push(
+          <h5 key={`h-${key++}`} className="md-h4">
+            {content}
+          </h5>,
+        );
+      }
+      i++;
+      continue;
+    }
+
+    // Markdown Table (| col | col |)
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i]!.trim().startsWith("|")) {
+        tableLines.push(lines[i]!.trim());
+        i++;
+      }
+      const parseRow = (row: string) =>
+        row
+          .replace(/^\|/, "")
+          .replace(/\|$/, "")
+          .split("|")
+          .map((cell) => cell.trim());
+
+      const header = tableLines[0] ? parseRow(tableLines[0]) : [];
+      const bodyStart =
+        tableLines[1] && /^[\s|:-]+$/.test(tableLines[1]) ? 2 : 1;
+      const bodyRows = tableLines.slice(bodyStart).map(parseRow);
+
+      blocks.push(
+        <div key={`tbl-${key++}`} className="md-table-wrap">
+          <table className="md-table">
+            {header.length > 0 && (
+              <thead>
+                <tr>
+                  {header.map((cell, cIdx) => (
+                    <th key={cIdx}>{renderInlineMarkdown(cell)}</th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {bodyRows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((cell, cIdx) => (
+                    <td key={cIdx}>{renderInlineMarkdown(cell)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
+    // Unordered list (* or -)
+    if (/^[-*]\s+/.test(trimmed)) {
+      const listItems: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i]!.trim())) {
+        listItems.push(lines[i]!.trim().replace(/^[-*]\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${key++}`} className="md-ul">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Ordered list (1. )
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const listItems: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i]!.trim())) {
+        listItems.push(lines[i]!.trim().replace(/^\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${key++}`} className="md-ol">
+          {listItems.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    // Paragraph
+    const paraLines: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i]!.trim() !== "" &&
+      !lines[i]!.trim().startsWith("#") &&
+      !lines[i]!.trim().startsWith("|") &&
+      !/^[-*]\s+/.test(lines[i]!.trim()) &&
+      !/^\d+\.\s+/.test(lines[i]!.trim()) &&
+      !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i]!.trim())
+    ) {
+      paraLines.push(lines[i]!.trim());
+      i++;
+    }
+    blocks.push(
+      <p key={`p-${key++}`} className="md-p">
+        {renderInlineMarkdown(paraLines.join(" "))}
+      </p>,
+    );
+  }
+
+  return <div className="md-preview">{blocks}</div>;
+}
+
 export function UpdateChecker({ compact = false }: { compact?: boolean }) {
   const [result, setResult] = useState<UpdateCheckResult | null>(() =>
     getLastUpdateCheck(),
   );
   const [checking, setChecking] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!result) {
+      void checkForAppUpdates()
+        .then((res) => {
+          setResult(res);
+          if (res.hasUpdate) setNotesExpanded(true);
+        })
+        .catch(() => {});
+    } else if (result.hasUpdate) {
+      setNotesExpanded(true);
+    }
+  }, [result]);
 
   const runCheck = async () => {
     setChecking(true);
@@ -29,6 +249,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
       const res = await checkForAppUpdates();
       setResult(res);
       if (res.hasUpdate) {
+        setNotesExpanded(true);
         notify(`Update available: IslamicLib ${res.tagName} is ready to download.`);
       } else {
         notify(`You're on the latest version (v${APP_VERSION}).`);
@@ -80,7 +301,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
                     : ""
                 }`
               : result
-                ? `Checked just now · Latest release on GitHub is ${result.tagName}`
+                ? `Installed v${APP_VERSION} is up to date · Latest GitHub release is ${result.tagName}`
                 : "Checks GitHub Releases & IslamicLib servers for newer Windows installers (.exe / .msi)."}
           </div>
         </div>
@@ -109,16 +330,33 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
               variant="ghost"
               onClick={() => openExternal(result?.releaseUrl ?? GITHUB_RELEASES_URL)}
             >
-              <ExternalLink size={13} /> Release notes
+              <ExternalLink size={13} /> GitHub release
             </Button>
           )}
         </div>
       </div>
 
-      {result?.hasUpdate && result.notes ? (
+      {result?.notes ? (
         <div className="update-checker-notes">
-          <b>What&apos;s new in {result.tagName}</b>
-          <p>{result.notes}</p>
+          <button
+            type="button"
+            className="update-notes-toggle"
+            onClick={() => setNotesExpanded((v) => !v)}
+          >
+            <b>What&apos;s new in {result.tagName}</b>
+            <span>
+              {notesExpanded ? (
+                <>
+                  Hide notes <ChevronUp size={14} />
+                </>
+              ) : (
+                <>
+                  View release notes <ChevronDown size={14} />
+                </>
+              )}
+            </span>
+          </button>
+          {notesExpanded && <ReleaseNotesMarkdown markdown={result.notes} />}
         </div>
       ) : null}
     </div>

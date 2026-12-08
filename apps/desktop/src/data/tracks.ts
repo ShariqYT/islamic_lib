@@ -12,12 +12,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Nasheed",
     mood: "Calm",
     palette: "emerald",
+    mark: "arch",
     lyrics: [
       "As-subhu bada min tal'atihi",
       "Wal-laylu daja min wafrotihi",
       "Faqar-rusula fadlan wa 'ala",
       "Hada subulan bidalalatihi",
-    ],
+    ].join("\n"),
   },
   {
     id: "preview-2",
@@ -29,12 +30,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Naat",
     mood: "Devotional",
     palette: "gold",
+    mark: "star",
     lyrics: [
       "Ya Nabi salam 'alayka",
       "Ya Rasul salam 'alayka",
       "Ya Habib salam 'alayka",
       "Salawatullah 'alayka",
-    ],
+    ].join("\n"),
   },
   {
     id: "preview-3",
@@ -46,12 +48,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Nasheed",
     mood: "Uplifting",
     palette: "indigo",
+    mark: "dome",
     lyrics: [
       "Tala' al-badru 'alayna",
       "Min thaniyyatil-wada'",
       "Wajabash-shukru 'alayna",
       "Ma da'a lillahi da'",
-    ],
+    ].join("\n"),
   },
   {
     id: "preview-4",
@@ -63,12 +66,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Dhikr",
     mood: "Peaceful",
     palette: "teal",
+    mark: "lantern",
     lyrics: [
       "Hasbi Rabbi Jallallah",
       "Ma fi qalbi ghayrullah",
       "Nur Muhammad sallallah",
       "La ilaha illallah",
-    ],
+    ].join("\n"),
   },
   {
     id: "preview-5",
@@ -80,12 +84,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Nasheed",
     mood: "Reflective",
     palette: "rose",
+    mark: "crescent",
     lyrics: [
       "Qamarun Qamarun",
       "Qamarun Sidnan-Nabi Qamarun",
       "Wa jamil wa jamil",
       "Wa jamil Sidnan-Nabi wa jamil",
-    ],
+    ].join("\n"),
   },
   {
     id: "preview-6",
@@ -97,12 +102,13 @@ const PREVIEW_SAMPLE_TRACKS: Track[] = [
     genre: "Nasheed",
     mood: "Serene",
     palette: "amber",
+    mark: "lattice",
     lyrics: [
       "Rahman ya Rahman",
       "Sa'idni ya Rahman",
       "Isyrah sadri Qur'an",
       "Imla' qalbi Qur'an",
-    ],
+    ].join("\n"),
   },
 ];
 
@@ -120,3 +126,4 @@ export function replaceTracks(next: Track[]) {
 
 export const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+

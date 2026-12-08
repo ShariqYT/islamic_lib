@@ -1570,7 +1570,7 @@ function QueuePage() {
           </div>
           {resolvedQueue.length > 0 && (
             <form
-              style={{ display: "flex", gap: 8 }}
+              className="queue-snapshot-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 const label = snapName.trim() || `Queue (${resolvedQueue.length} tracks)`;
@@ -1583,9 +1583,9 @@ function QueuePage() {
                 value={snapName}
                 onChange={(e) => setSnapName(e.target.value)}
                 placeholder="Snapshot name…"
-                className="min-w-[180px]"
+                className="w-[210px] shrink-0"
               />
-              <button type="submit" className="btn btn-ghost btn-sm">
+              <button type="submit" className="btn btn-primary btn-sm">
                 <Save size={14} /> Save current queue
               </button>
             </form>

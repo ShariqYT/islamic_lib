@@ -41,12 +41,14 @@ function selectionModifiedClick(
   if (e.shiftKey) {
     e.preventDefault();
     e.stopPropagation();
+    window.getSelection?.()?.removeAllRanges();
     actions.selectRangeTo(orderedIds, trackId);
     return true;
   }
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
     e.stopPropagation();
+    window.getSelection?.()?.removeAllRanges();
     actions.toggleSelect(trackId);
     return true;
   }
@@ -154,6 +156,12 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
       <article
         className={`card-tile group ${isSelected ? "is-selected" : ""}`}
         style={{ cursor: "default" }}
+        onMouseDownCapture={(e) => {
+          if (e.shiftKey || e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            window.getSelection?.()?.removeAllRanges();
+          }
+        }}
         onClickCapture={(e) => {
           selectionModifiedClick(e, ids, track.id, { toggleSelect, selectRangeTo });
         }}
@@ -344,6 +352,12 @@ export function TrackList({
               role="button"
               tabIndex={0}
               title={hint}
+              onMouseDownCapture={(e) => {
+                if (e.shiftKey || e.ctrlKey || e.metaKey) {
+                  e.preventDefault();
+                  window.getSelection?.()?.removeAllRanges();
+                }
+              }}
               onClickCapture={(e) => {
                 selectionModifiedClick(e, ids, track.id, {
                   toggleSelect,
@@ -373,7 +387,12 @@ export function TrackList({
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    toggleSelect(track.id);
+                    if (e.shiftKey) {
+                      window.getSelection?.()?.removeAllRanges();
+                      selectRangeTo(ids, track.id);
+                    } else {
+                      toggleSelect(track.id);
+                    }
                   }}
                 >
                   {rowSelected ? <Check size={12} strokeWidth={3.5} /> : null}

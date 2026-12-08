@@ -7,10 +7,14 @@ import {
   ChevronLeft,
   Compass,
   HandHeart,
+  Minus,
   MoonStar,
   Pause,
   Play,
+  Plus,
+  RotateCcw,
   Search,
+  Sparkles,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Select } from "../components/ui/select";
@@ -286,6 +290,7 @@ function PrayerTimesTab() {
 function QiblaTab() {
   const { place, placeId, setPlaceId, placeOptions, custom, geoError, useMyLocation } = useResolvedPlace();
   const [heading, setHeading] = useState<number | null>(null);
+  const [manualHeading, setManualHeading] = useState<number>(0);
   const [compassError, setCompassError] = useState("");
 
   useEffect(() => {
@@ -316,34 +321,156 @@ function QiblaTab() {
 
   const bearing = qiblaDirection(place.latitude, place.longitude);
   const point = compassPoint(bearing);
-  const rotation = heading !== null ? bearing - heading : 0;
+  const activeHeading = heading ?? manualHeading;
+  const dialRotation = -activeHeading;
   const distanceKm = Math.round(distanceToKaabaKm(place.latitude, place.longitude));
+
+  const ticks = useMemo(() => Array.from({ length: 72 }, (_, i) => i * 5), []);
 
   return (
     <div className="qibla-layout">
-      <div className="qibla-compass" aria-label={`Qibla is ${Math.round(bearing)} degrees ${point}`}>
-        <div className="qibla-dial" style={{ transform: `rotate(${rotation}deg)` }}>
-          <span className="qibla-n">N</span>
-          <span className="qibla-e">E</span>
-          <span className="qibla-s">S</span>
-          <span className="qibla-w">W</span>
-          <span className="qibla-arrow" style={{ transform: `rotate(${bearing}deg)` }}>↑</span>
+      <div className="qibla-compass qibla-compass-pro" aria-label={`Qibla is ${Math.round(bearing)} degrees ${point}`}>
+        <div className="qibla-svg-stage">
+          <svg
+            viewBox="0 0 280 280"
+            className="qibla-svg"
+            style={{ transform: `rotate(${dialRotation}deg)` }}
+            aria-hidden="true"
+          >
+            <defs>
+              <radialGradient id="qibla-face-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="var(--surface-2)" stopOpacity="0.95" />
+                <stop offset="75%" stopColor="var(--bg-elev)" stopOpacity="0.98" />
+                <stop offset="100%" stopColor="var(--surface-3)" stopOpacity="1" />
+              </radialGradient>
+              <linearGradient id="qibla-needle-accent" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent)" />
+                <stop offset="100%" stopColor="color-mix(in srgb, var(--accent) 65%, #000)" />
+              </linearGradient>
+            </defs>
+
+            {/* Outer bezel & inner rings */}
+            <circle cx="140" cy="140" r="132" fill="url(#qibla-face-grad)" stroke="var(--line-strong)" strokeWidth="2" />
+            <circle cx="140" cy="140" r="120" fill="none" stroke="var(--line)" strokeWidth="1" />
+            <circle cx="140" cy="140" r="88" fill="none" stroke="var(--line)" strokeWidth="1" strokeDasharray="3 4" />
+
+            {/* 5-degree precision ticks */}
+            {ticks.map((deg) => {
+              const isCardinal = deg % 90 === 0;
+              const isMajor = deg % 30 === 0;
+              const isMid = deg % 15 === 0;
+              const innerR = isCardinal ? 114 : isMajor ? 116 : isMid ? 118 : 121;
+              return (
+                <line
+                  key={deg}
+                  x1="140"
+                  y1={140 - 125}
+                  x2="140"
+                  y2={140 - innerR}
+                  stroke={isCardinal ? "var(--accent)" : isMajor ? "var(--text-2)" : "var(--text-3)"}
+                  strokeWidth={isCardinal ? 2.2 : isMajor ? 1.5 : 1}
+                  strokeOpacity={isMajor ? 0.9 : 0.45}
+                  transform={`rotate(${deg} 140 140)`}
+                />
+              );
+            })}
+
+            {/* Cardinal & Intercardinal labels cleanly outside needle sweep */}
+            <text x="140" y="42" textAnchor="middle" className="qibla-svg-cardinal is-north">N</text>
+            <text x="242" y="144" textAnchor="middle" className="qibla-svg-cardinal">E</text>
+            <text x="140" y="246" textAnchor="middle" className="qibla-svg-cardinal">S</text>
+            <text x="38" y="144" textAnchor="middle" className="qibla-svg-cardinal">W</text>
+
+            <text x="208" y="74" textAnchor="middle" className="qibla-svg-inter">NE</text>
+            <text x="208" y="214" textAnchor="middle" className="qibla-svg-inter">SE</text>
+            <text x="72" y="214" textAnchor="middle" className="qibla-svg-inter">SW</text>
+            <text x="72" y="74" textAnchor="middle" className="qibla-svg-inter">NW</text>
+
+            {/* Qibla Bearing Needle Group */}
+            <g transform={`rotate(${bearing} 140 140)`}>
+              {/* Subtle bearing ray to bezel */}
+              <line
+                x1="140"
+                y1="140"
+                x2="140"
+                y2="48"
+                stroke="var(--accent)"
+                strokeWidth="1.5"
+                strokeDasharray="2 3"
+                strokeOpacity="0.55"
+              />
+              {/* Counterweight tail */}
+              <polygon
+                points="140,186 135,140 145,140"
+                fill="var(--text-3)"
+                fillOpacity="0.42"
+              />
+              {/* Forward Qibla pointer */}
+              <polygon
+                points="140,66 133,140 147,140"
+                fill="url(#qibla-needle-accent)"
+              />
+              {/* Ka'bah emblem at needle tip */}
+              <g transform="translate(140, 56)">
+                <circle r="10" fill="var(--bg-elev)" stroke="var(--accent)" strokeWidth="1.8" />
+                <rect x="-4.5" y="-4.5" width="9" height="9" rx="1.5" fill="var(--accent)" />
+                <line x1="-4.5" y1="-1.5" x2="4.5" y2="-1.5" stroke="var(--bg-elev)" strokeWidth="1.2" />
+              </g>
+            </g>
+
+            {/* Center pivot jewel */}
+            <circle cx="140" cy="140" r="8" fill="var(--bg-elev)" stroke="var(--accent)" strokeWidth="2.5" />
+            <circle cx="140" cy="140" r="3" fill="var(--accent)" />
+          </svg>
         </div>
-        <p className="online-count">
-          {heading !== null ? `Device heading ${Math.round(heading)}° — turn until the arrow points up.` : "Live compass unavailable here — use the bearing below."}
-        </p>
+
+        <div className="qibla-bearing-pill">
+          <Compass size={14} />
+          <b>{Math.round(bearing)}° {point}</b>
+          <span>toward Makkah</span>
+        </div>
+
+        {heading === null ? (
+          <div className="qibla-manual-calibrate">
+            <div className="qibla-manual-head">
+              <span>Rotate dial to match your room&apos;s North</span>
+              <b>{Math.round(manualHeading)}°</b>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={359}
+              step={1}
+              value={manualHeading}
+              onChange={(e) => setManualHeading(Number(e.target.value))}
+              aria-label="Rotate compass dial"
+            />
+          </div>
+        ) : (
+          <p className="online-count">
+            Live device heading {Math.round(heading)}° — turn until the Ka&apos;bah emblem aligns with the top.
+          </p>
+        )}
         {compassError && <p className="form-error">{compassError}</p>}
       </div>
       <div className="qibla-info">
+        <span className="eyebrow">ACTIVE LOCATION</span>
         <h2>{place.label}</h2>
         <p className="online-count">{place.latitude.toFixed(4)}°, {place.longitude.toFixed(4)}°{custom && placeId === "custom" ? " · device location" : ""}</p>
         <p className="qibla-big">{Math.round(bearing)}° {point}</p>
-        <p className="online-count">from true north · ≈ {distanceKm.toLocaleString()} km to the Ka'bah</p>
+        <p className="online-count">from true north · ≈ {distanceKm.toLocaleString()} km to the Ka&apos;bah in Makkah</p>
         <label>
           Place
           <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={placeOptions} />
         </label>
-        <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
+          {manualHeading !== 0 && heading === null && (
+            <Button variant="ghost" size="sm" onClick={() => setManualHeading(0)}>
+              <RotateCcw size={13} /> Reset North (0°)
+            </Button>
+          )}
+        </div>
         {geoError && <p className="form-error">{geoError}</p>}
       </div>
     </div>
@@ -613,38 +740,164 @@ function DhikrTab() {
   const target = usePlayer((s) => s.dhikrTarget);
   const setPreset = usePlayer((s) => s.setDhikrPreset);
   const increment = usePlayer((s) => s.incrementDhikr);
+  const decrement = usePlayer((s) => s.decrementDhikr);
   const reset = usePlayer((s) => s.resetDhikr);
   const preset = dhikrPresets.find((p) => p.id === presetId) ?? dhikrPresets[0]!;
   const count = counts[preset.id] ?? 0;
   const progress = target > 0 ? Math.min(100, (count / target) * 100) : 0;
+  const completedRounds = target > 0 ? Math.floor(count / target) : 0;
   const [pulse, setPulse] = useState(0);
 
-  const tap = () => {
+  const tapPlus = () => {
     increment();
     setPulse((p) => p + 1);
     if (navigator.vibrate) navigator.vibrate(12);
   };
 
+  const tapMinus = () => {
+    if (count <= 0) return;
+    decrement();
+    setPulse((p) => p + 1);
+    if (navigator.vibrate) navigator.vibrate(8);
+  };
+
+  const ringRadius = 92;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - progress / 100);
+
   return (
-    <div className="dhikr-layout">
-      <div className="filter-row">
-        <Select ariaLabel="Dhikr preset" value={preset.id} onValueChange={(v) => {
-          const next = dhikrPresets.find((p) => p.id === v);
-          setPreset(v, next?.target ?? target);
-        }} options={dhikrPresets.map((p) => ({ value: p.id, label: `${p.transliteration} · ${p.target}×` }))} />
-        <Select ariaLabel="Dhikr target" value={String(target)} onValueChange={(v) => setPreset(preset.id, Number(v))} options={[33, 99, 100, 500, 1000].map((n) => ({ value: String(n), label: `${n}×` }))} />
+    <div className="dhikr-studio">
+      {/* Top preset pills & target selector */}
+      <div className="dhikr-studio-controls">
+        <div className="dhikr-preset-pills" role="tablist" aria-label="Dhikr phrases">
+          {dhikrPresets.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={preset.id === p.id}
+              className={`dhikr-preset-pill ${preset.id === p.id ? "active" : ""}`}
+              onClick={() => setPreset(p.id, p.target)}
+            >
+              <b>{p.transliteration}</b>
+              <small>{counts[p.id] ?? 0}/{p.target}</small>
+            </button>
+          ))}
+        </div>
+
+        <div className="dhikr-target-switch" role="group" aria-label="Target count">
+          <span>Target</span>
+          {[33, 99, 100, 500, 1000].map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`dhikr-target-btn ${target === n ? "active" : ""}`}
+              onClick={() => setPreset(preset.id, n)}
+            >
+              {n}×
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="dhikr-arabic" dir="rtl">{preset.arabic}</p>
-      <p className="online-count">{preset.transliteration} — {preset.meaning}</p>
-      <button className="dhikr-circle" onClick={tap} aria-label={`Count dhikr, currently ${count}`}>
-        <span key={pulse} className="dhikr-count">{count}</span>
-        <span className="dhikr-of">of {target}</span>
-      </button>
-      <div className="dhikr-progress" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${progress}%` }} />
+
+      {/* Main Dhikr Card */}
+      <div className="dhikr-stage-card">
+        <div className="dhikr-phrase-box">
+          <p className="dhikr-arabic" dir="rtl">{preset.arabic}</p>
+          <h3 className="dhikr-translit">{preset.transliteration}</h3>
+          <p className="dhikr-meaning">{preset.meaning}</p>
+        </div>
+
+        {/* Counter row with - button, central SVG ring orb, and + button */}
+        <div className="dhikr-counter-row">
+          <button
+            type="button"
+            className="dhikr-step-btn dhikr-step-minus"
+            onClick={tapMinus}
+            disabled={count <= 0}
+            aria-label="Decrease count by 1"
+            title="Decrease count (−1)"
+          >
+            <Minus size={24} strokeWidth={2.4} />
+            <span>−1</span>
+          </button>
+
+          <button
+            type="button"
+            className={`dhikr-orb-wrap ${progress >= 100 ? "is-complete" : ""}`}
+            onClick={tapPlus}
+            aria-label={`Count dhikr, currently ${count} of ${target}`}
+            title="Tap to count (+1)"
+          >
+            <svg viewBox="0 0 212 212" className="dhikr-orb-svg" aria-hidden="true">
+              <circle
+                cx="106"
+                cy="106"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--surface-3)"
+                strokeWidth="7"
+              />
+              <circle
+                cx="106"
+                cy="106"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 106 106)"
+                className="dhikr-orb-ring-progress"
+              />
+            </svg>
+            <div className="dhikr-orb-inner">
+              <span className="dhikr-orb-hint">TAP TO COUNT</span>
+              <span key={pulse} className="dhikr-count">{count}</span>
+              <span className="dhikr-of">of {target}</span>
+              {completedRounds > 0 && (
+                <span className="dhikr-round-badge">
+                  <Sparkles size={10} /> {completedRounds} {completedRounds === 1 ? "round" : "rounds"}
+                </span>
+              )}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="dhikr-step-btn dhikr-step-plus"
+            onClick={tapPlus}
+            aria-label="Increase count by 1"
+            title="Increase count (+1)"
+          >
+            <Plus size={24} strokeWidth={2.4} />
+            <span>+1</span>
+          </button>
+        </div>
+
+        {/* Progress Bar & Footer Actions */}
+        <div className="dhikr-footer-bar">
+          <div className="dhikr-progress" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${progress}%` }} />
+          </div>
+          <div className="dhikr-footer-meta">
+            <span className="dhikr-remaining-text">
+              {progress >= 100
+                ? "Alhamdulillah — target reached!"
+                : `${Math.max(0, target - count)} remaining to reach ${target}`}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => reset()}
+              disabled={count === 0}
+            >
+              <RotateCcw size={14} /> Reset counter
+            </button>
+          </div>
+        </div>
       </div>
-      <p className="online-count">{progress >= 100 ? "Alhamdulillah — target reached." : `${Math.max(0, target - count)} remaining`}</p>
-      <Button variant="ghost" onClick={() => reset()}>Reset counter</Button>
     </div>
   );
 }
