@@ -1,7 +1,10 @@
 /**
- * MiniPlayer — matches Screens 3, 4, 7, 8, 10 of the IslamicLib Player UI Showcase:
- * Rounded floating card above the bottom tab bar with artwork thumbnail,
- * track title & artist, Previous, circular gradient Play/Pause, Next, and progress bar.
+ * MiniPlayer — Apple-rounded floating dock card above the bottom tab bar with:
+ * - Rounded square artwork thumbnail (radius 12)
+ * - Track title & artist
+ * - Previous, circular gradient Play/Pause, Next
+ * - Visible interactive Seek Bar / Audio Progress Bar with elapsed & total time
+ *   and draggable/tappable thumb.
  */
 import React, { useMemo, useState } from 'react';
 import {
@@ -15,13 +18,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
+import { formatTime } from '../api';
 import { Artwork } from './Artwork';
 
 export function MiniPlayer() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const player = usePlayer();
-  const [trackWidth, setTrackWidth] = useState(360);
+  const [trackWidth, setTrackWidth] = useState(260);
   const track = player.currentTrack;
 
   if (!track) return null;
@@ -30,7 +34,7 @@ export function MiniPlayer() {
   const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
 
   return (
-    <Pressable
+    <View
       style={[
         styles.card,
         {
@@ -38,11 +42,13 @@ export function MiniPlayer() {
           borderColor: withAlpha(t.accent, 0.32),
         },
       ]}
-      onPress={() => player.setExpanded(true)}
-      accessibilityLabel="Open now playing"
     >
-      <View style={styles.row}>
-        <Artwork seed={track.seed} label={track.title} size={42} radius={10} />
+      <Pressable
+        style={styles.row}
+        onPress={() => player.setExpanded(true)}
+        accessibilityLabel="Open now playing"
+      >
+        <Artwork seed={track.seed} label={track.title} size={42} radius={12} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}
@@ -98,32 +104,50 @@ export function MiniPlayer() {
         >
           <Ionicons name="play-skip-forward" size={16} color={t.text2} />
         </Pressable>
-      </View>
+      </Pressable>
 
-      {/* Bottom progress line */}
-      <Pressable
-        style={styles.seekTouch}
-        onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-        onPress={(e) => {
-          e.stopPropagation?.();
-          const { locationX } = e.nativeEvent;
-          if (duration > 0) player.seekTo((locationX / trackWidth) * duration);
-        }}
-        accessibilityLabel="Seek"
-      >
-        <View style={[styles.seekTrack, { backgroundColor: withAlpha(t.text, 0.1) }]}>
+      {/* Interactive Seek Bar & Audio Progress Row */}
+      <View style={styles.seekRow}>
+        <Text style={styles.timeLabel}>{formatTime(player.positionSec)}</Text>
+        <Pressable
+          style={styles.seekTouch}
+          onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
+          onPress={(e) => {
+            e.stopPropagation?.();
+            const { locationX } = e.nativeEvent;
+            if (duration > 0) {
+              const ratio = Math.min(1, Math.max(0, locationX / trackWidth));
+              player.seekTo(ratio * duration);
+            }
+          }}
+          accessibilityLabel="Seek audio progress"
+          accessibilityRole="adjustable"
+        >
+          <View style={[styles.seekTrack, { backgroundColor: withAlpha(t.text, 0.14) }]}>
+            <LinearGradient
+              colors={[t.accent, mix(t.accent, '#6366f1', 0.3)]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={[
+                styles.seekFill,
+                { width: `${fraction * 100}%` },
+              ]}
+            />
+          </View>
           <View
             style={[
-              styles.seekFill,
+              styles.seekThumb,
               {
-                width: `${fraction * 100}%`,
-                backgroundColor: t.accent,
+                left: `${fraction * 100}%`,
+                backgroundColor: '#ffffff',
+                borderColor: t.accent,
               },
             ]}
           />
-        </View>
-      </Pressable>
-    </Pressable>
+        </Pressable>
+        <Text style={styles.timeLabel}>{formatTime(duration)}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -133,15 +157,17 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginHorizontal: 10,
       marginTop: 6,
       marginBottom: 4,
-      borderRadius: 16,
+      borderRadius: 20,
       borderWidth: 1,
       overflow: 'hidden',
+      paddingBottom: 7,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 10,
-      paddingVertical: 8,
+      paddingHorizontal: 12,
+      paddingTop: 9,
+      paddingBottom: 4,
       gap: 8,
     },
     meta: {
@@ -162,29 +188,59 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginTop: 1,
     },
     control: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    playButton: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
     },
+    playButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    seekRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      gap: 8,
+      marginTop: 2,
+    },
+    timeLabel: {
+      color: t.text3,
+      fontSize: 10,
+      fontFamily: t.fonts.uiMedium,
+      fontVariant: ['tabular-nums'],
+      minWidth: 28,
+      textAlign: 'center',
+    },
     seekTouch: {
-      height: 4,
-      justifyContent: 'flex-end',
+      flex: 1,
+      height: 16,
+      justifyContent: 'center',
+      position: 'relative',
     },
     seekTrack: {
-      height: 2.5,
+      height: 5,
       width: '100%',
+      borderRadius: 999,
+      overflow: 'hidden',
     },
     seekFill: {
-      height: 2.5,
+      height: 5,
+      borderRadius: 999,
+    },
+    seekThumb: {
+      position: 'absolute',
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      borderWidth: 2,
+      marginLeft: -5.5,
+      top: 2.5,
     },
   });

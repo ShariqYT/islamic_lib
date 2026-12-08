@@ -1,21 +1,22 @@
 /**
  * IslamicLib Player — Android React Native App Shell matching all 15 screens
- * of the IslamicLib Player UI Showcase:
+ * of the IslamicLib Player UI Showcase + Desktop-Parity Guided Tour:
  *  1. Splash Screen (StartupSplash)
- *  2. Onboarding (OnboardingModal)
- *  3. Home (Discover) — HomeScreen
- *  4. Nasheeds List — PlayerScreen (Library tab)
- *  5. Player (Now Playing) — NowPlayingModal
- *  6. Queue & Lyrics — NowPlayingModal Queue/Lyrics sheet
- *  7. Online Catalog — OnlineScreen (Browse tab)
- *  8. Qur'an (Surahs) — QuranScreen (Qur'an tab)
- *  9. Surah Reading — QuranScreen Reading Modal
- * 10. Daily Practice — WorshipScreen (Practice tab)
- * 11. Dhikr Counter — WorshipScreen Counter Studio
- * 12. Settings — SettingsScreen Modal / sheet
- * 13. Theme Selection — SettingsScreen ('appearance')
- * 14. Surface Material — SettingsScreen ('material')
- * 15. Accent Color — SettingsScreen ('accent')
+ *  2. Onboarding (OnboardingModal — with top-left ✕ close, full sign-in features & inline login)
+ *  3. Guided Tour (GuidedTourModal — desktop-parity step-by-step walkthrough)
+ *  4. Home (Discover) — HomeScreen
+ *  5. Nasheeds List — PlayerScreen (Library tab)
+ *  6. Player (Now Playing) — NowPlayingModal
+ *  7. Queue & Lyrics — NowPlayingModal Queue/Lyrics sheet
+ *  8. Online Catalog — OnlineScreen (Browse tab)
+ *  9. Qur'an (Surahs) — QuranScreen (Qur'an tab)
+ * 10. Surah Reading — QuranScreen Reading Modal
+ * 11. Daily Practice — WorshipScreen (Practice tab)
+ * 12. Dhikr Counter — WorshipScreen Counter Studio
+ * 13. Settings — SettingsScreen Modal / sheet
+ * 14. Theme Selection — SettingsScreen ('appearance')
+ * 15. Surface Material — SettingsScreen ('material')
+ * 16. Accent Color — SettingsScreen ('accent')
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -36,7 +37,10 @@ import { CommandPalette } from './src/components/CommandPalette';
 import { RadialGlow } from './src/components/ui';
 import {
   checkOnboardingSeen,
+  checkTourSeen,
+  GuidedTourModal,
   markOnboardingSeen,
+  markTourSeen,
   OnboardingModal,
   StartupSplash,
 } from './src/components/StartupSplash';
@@ -54,7 +58,7 @@ const TAB_ICONS: Record<RouteName, keyof typeof Ionicons.glyphMap> = {
   Home: 'home',
   Browse: 'compass',
   "Qur'an": 'book',
-  Practice: 'sparkles',
+  Practice: 'moon',
   Library: 'musical-notes',
 };
 
@@ -97,10 +101,12 @@ function ChromeBar({
   onOpenPalette,
   onOpenSettings,
   onOpenOnboarding,
+  onOpenTour,
 }: {
   onOpenPalette: () => void;
   onOpenSettings: () => void;
   onOpenOnboarding: () => void;
+  onOpenTour: () => void;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -132,9 +138,19 @@ function ChromeBar({
           styles.chromeAction,
           pressed && { backgroundColor: t.accentSoft12 },
         ]}
-        accessibilityLabel="Preview Splash & Onboarding"
+        accessibilityLabel="Welcome, Onboarding & Sign In"
       >
-        <Ionicons name="sparkles-outline" size={15} color={t.accent} />
+        <Ionicons name="person-circle-outline" size={17} color={t.text2} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenTour}
+        style={({ pressed }) => [
+          styles.chromeAction,
+          pressed && { backgroundColor: t.accentSoft12 },
+        ]}
+        accessibilityLabel="Take the Guided Tour"
+      >
+        <Ionicons name="compass-outline" size={16} color={t.accent} />
       </Pressable>
       <Pressable
         onPress={onOpenPalette}
@@ -160,7 +176,7 @@ function ChromeBar({
   );
 }
 
-/* ---------------- Bottom 5-Tab Bar (Showcase Screens 3, 4, 7, 8, 10) ---------------- */
+/* ---------------- Bottom 5-Tab Bar (Apple-rounded squircle tiles) ---------------- */
 
 function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
   const t = useTheme();
@@ -168,7 +184,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
   return (
     <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: t.bgElev }]}>
       <MiniPlayer />
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {ROUTES.map((name, i) => {
           const focused = index === i;
           return (
@@ -178,26 +194,24 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={name}
-              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.68 }]}
+              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.72 }]}
             >
               <View
                 style={[
                   styles.tabIconTile,
-                  focused && {
-                    overflow: 'hidden',
-                    borderColor: withAlpha(t.accent, 0.65),
+                  {
+                    backgroundColor: focused ? t.accent : t.surface2,
+                    borderColor: focused ? withAlpha(t.accent, 0.75) : t.line,
                   },
                 ]}
               >
-                {focused ? (
+                {focused && (
                   <LinearGradient
                     colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
                     start={{ x: 0.2, y: 0 }}
                     end={{ x: 0.8, y: 1 }}
-                    style={StyleSheet.absoluteFill}
+                    style={[StyleSheet.absoluteFill, { borderRadius: 12 }]}
                   />
-                ) : (
-                  <View style={[StyleSheet.absoluteFill, { backgroundColor: t.surface2 }]} />
                 )}
                 <Ionicons
                   name={TAB_ICONS[name]}
@@ -233,13 +247,14 @@ function AppShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSub, setSettingsSub] = useState<SettingsSubScreen>('main');
   const [bootSplash, setBootSplash] = useState(true);
-  const [showSplash, setShowSplash] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+  const [needsFirstRunFlow, setNeedsFirstRunFlow] = useState(false);
 
   useEffect(() => {
-    checkOnboardingSeen().then((seen: boolean) => {
-      if (!seen) {
-        // Accessible anytime via the top sparkles icon
+    Promise.all([checkOnboardingSeen(), checkTourSeen()]).then(([seenOnboard, seenTour]) => {
+      if (!seenOnboard || !seenTour) {
+        setNeedsFirstRunFlow(true);
       }
     });
   }, []);
@@ -253,6 +268,15 @@ function AppShell() {
     (route: string) => {
       if (route === 'Settings') {
         openSettings('main');
+        return;
+      }
+      if (route === 'Tour') {
+        setShowTour(true);
+        return;
+      }
+      if (route === 'Onboarding') {
+        setNeedsFirstRunFlow(true);
+        setBootSplash(true);
         return;
       }
       const i = routeIndex(route);
@@ -272,7 +296,7 @@ function AppShell() {
       />,
       <OnlineScreen
         key="Browse"
-        onRequestSignIn={() => openSettings('main')}
+        onRequestSignIn={() => setShowOnboarding(true)}
         onNavigateTab={(tab: string) => goTo(tab)}
       />,
       <QuranScreen key="Qur'an" />,
@@ -288,7 +312,11 @@ function AppShell() {
       <ChromeBar
         onOpenPalette={() => setPaletteOpen(true)}
         onOpenSettings={() => openSettings('main')}
-        onOpenOnboarding={() => setShowSplash(true)}
+        onOpenOnboarding={() => {
+          setNeedsFirstRunFlow(true);
+          setBootSplash(true);
+        }}
+        onOpenTour={() => setShowTour(true)}
       />
       <AppPager
         ref={pagerRef}
@@ -310,37 +338,52 @@ function AppShell() {
           <SettingsScreen
             initialSubScreen={settingsSub}
             onClose={() => setSettingsOpen(false)}
+            onStartOnboarding={() => {
+              setNeedsFirstRunFlow(true);
+              setBootSplash(true);
+            }}
+            onStartTour={() => setShowTour(true)}
           />
         </View>
       </Modal>
 
-      {/* Screen 1: Startup Splash on initial launch */}
+      {/* Step 1: Startup Splash -> transitions to Onboarding for new users */}
       {bootSplash && (
-        <StartupSplash onFinish={() => setBootSplash(false)} />
-      )}
-
-      {/* Screen 1 -> Screen 2: Startup Splash + Onboarding preview */}
-      {showSplash && (
         <StartupSplash
           onFinish={() => {
-            setShowSplash(false);
-            setShowOnboarding(true);
+            setBootSplash(false);
+            if (needsFirstRunFlow) {
+              setShowOnboarding(true);
+            }
           }}
         />
       )}
 
-      {/* Screen 2: Onboarding Modal */}
+      {/* Step 2: Rich Onboarding Modal (with Top-Left ✕ close, Sign-In details & inline login) -> transitions to Guided Tour */}
       <OnboardingModal
         visible={showOnboarding}
         onDone={() => {
           markOnboardingSeen();
           setShowOnboarding(false);
+          setNeedsFirstRunFlow(false);
+          setShowTour(true);
         }}
         onLogin={() => {
           markOnboardingSeen();
           setShowOnboarding(false);
-          openSettings('main');
+          setNeedsFirstRunFlow(false);
+          setShowTour(true);
         }}
+      />
+
+      {/* Step 3: Desktop-Parity Guided Tour Modal */}
+      <GuidedTourModal
+        visible={showTour}
+        onClose={() => {
+          markTourSeen();
+          setShowTour(false);
+        }}
+        onNavigateTab={(tab: string) => goTo(tab)}
       />
 
       <CommandPalette
@@ -384,27 +427,29 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    overflow: 'hidden',
   },
   chrome: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 8,
+    gap: 6,
   },
   chromeMark: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
+    width: 20,
+    height: 20,
+    borderRadius: 6,
   },
   chromeWordmark: {
     fontSize: 10.5,
     letterSpacing: 1.8,
   },
   chromeAction: {
-    width: 30,
-    height: 30,
-    borderRadius: 9,
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -414,21 +459,21 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     paddingTop: 6,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
     paddingVertical: 2,
   },
   tabIconTile: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },

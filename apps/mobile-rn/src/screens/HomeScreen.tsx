@@ -191,7 +191,7 @@ export function HomeScreen({
               style={[styles.greetingName, { color: t.text, fontFamily: t.fonts.uiBold }]}
               numberOfLines={1}
             >
-              {userName} 👋
+              {userName}
             </Text>
           </View>
 

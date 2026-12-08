@@ -55,6 +55,8 @@ export type SettingsSubScreen =
 interface Props {
   initialSubScreen?: SettingsSubScreen;
   onClose?: () => void;
+  onStartOnboarding?: () => void;
+  onStartTour?: () => void;
 }
 
 const ACCENT_SWATCHES = [
@@ -158,7 +160,12 @@ function FormattedReleaseNotes({
   );
 }
 
-export function SettingsScreen({ initialSubScreen = 'main', onClose }: Props) {
+export function SettingsScreen({
+  initialSubScreen = 'main',
+  onClose,
+  onStartOnboarding,
+  onStartTour,
+}: Props) {
   const t = useTheme();
   const {
     powerMode,
@@ -583,7 +590,8 @@ export function SettingsScreen({ initialSubScreen = 'main', onClose }: Props) {
               style={{
                 width: 46,
                 height: 46,
-                borderRadius: 13,
+                borderRadius: 14,
+                overflow: 'hidden',
                 backgroundColor: t.accentSoft12,
                 borderWidth: 1,
                 borderColor: t.accentSoft20,
@@ -591,7 +599,7 @@ export function SettingsScreen({ initialSubScreen = 'main', onClose }: Props) {
                 justifyContent: 'center',
               }}
             >
-              <Ionicons name="sparkles" size={20} color={t.accent} />
+              <Ionicons name="color-palette" size={20} color={t.accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: t.text, fontSize: 14, fontFamily: t.fonts.uiBold }}>
@@ -953,11 +961,53 @@ export function SettingsScreen({ initialSubScreen = 'main', onClose }: Props) {
         </Pressable>
       </View>
 
-      <Text style={styles.sectionLabel}>SYSTEM & UPDATES</Text>
+      <Text style={styles.sectionLabel}>SYSTEM, TOUR & UPDATES</Text>
       <View style={{ gap: 8 }}>
+        {onStartTour && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onStartTour();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="compass-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Take the Guided Tour</Text>
+              <Text style={styles.menuRowSub}>
+                Step-by-step interactive walkthrough of IslamicLib Player
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
+        {onStartOnboarding && (
+          <Pressable
+            onPress={() => {
+              onClose?.();
+              onStartOnboarding();
+            }}
+            style={styles.menuRow}
+          >
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="person-circle-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.menuRowTitle}>Welcome, Onboarding & Sign In</Text>
+              <Text style={styles.menuRowSub}>
+                Account benefits, cloud sync details & sign-in screen
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={17} color={t.text3} />
+          </Pressable>
+        )}
+
         <Pressable onPress={() => setSubScreen('about')} style={styles.menuRow}>
           <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
-            <Ionicons name="sparkles-outline" size={18} color={t.accent} />
+            <Ionicons name="information-circle-outline" size={18} color={t.accent} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.menuRowTitle}>About IslamicLib & Updates</Text>

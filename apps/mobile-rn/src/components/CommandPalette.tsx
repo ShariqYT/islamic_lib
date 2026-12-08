@@ -59,11 +59,14 @@ export function CommandPalette({
 
   const actions = useMemo<Action[]>(
     () => [
-      { id: 'nav-player', group: 'Go to', label: 'Your Library', icon: 'musical-notes-outline', hint: '1', keywords: 'library player nasheeds recordings', run: () => onNavigate('Player') },
-      { id: 'nav-online', group: 'Go to', label: 'Online catalog', icon: 'compass-outline', hint: '2', keywords: 'online stream catalog trending', run: () => onNavigate('Online') },
-      { id: 'nav-quran', group: 'Go to', label: "Qur'an", icon: 'book-outline', hint: '3', keywords: 'quran surah verse recitation', run: () => onNavigate("Qur'an") },
-      { id: 'nav-worship', group: 'Go to', label: 'Worship — duas & dhikr', icon: 'heart-outline', hint: '4', keywords: 'worship dhikr dua hisn prayer', run: () => onNavigate('Worship') },
-      { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: 'settings-outline', hint: '5', keywords: 'settings account sign in sync appearance report', run: () => onNavigate('Settings') },
+      { id: 'nav-home', group: 'Go to', label: 'Home (Discover)', icon: 'home-outline', hint: '1', keywords: 'home discover dashboard trending', run: () => onNavigate('Home') },
+      { id: 'nav-player', group: 'Go to', label: 'Your Library', icon: 'musical-notes-outline', hint: '2', keywords: 'library player nasheeds recordings', run: () => onNavigate('Player') },
+      { id: 'nav-online', group: 'Go to', label: 'Online catalog', icon: 'compass-outline', hint: '3', keywords: 'online stream catalog trending', run: () => onNavigate('Online') },
+      { id: 'nav-quran', group: 'Go to', label: "Qur'an", icon: 'book-outline', hint: '4', keywords: 'quran surah verse recitation', run: () => onNavigate("Qur'an") },
+      { id: 'nav-worship', group: 'Go to', label: 'Daily Practice — dhikr & qibla', icon: 'moon-outline', hint: '5', keywords: 'worship dhikr dua hisn prayer qibla hijri', run: () => onNavigate('Worship') },
+      { id: 'nav-settings', group: 'Go to', label: 'Settings', icon: 'settings-outline', hint: '6', keywords: 'settings account sign in sync appearance report', run: () => onNavigate('Settings') },
+      { id: 'nav-tour', group: 'Go to', label: 'Take the guided tour', icon: 'compass-outline', hint: 'T', keywords: 'tour guide walkthrough help', run: () => onNavigate('Tour') },
+      { id: 'nav-onboarding', group: 'Go to', label: 'Welcome & Onboarding', icon: 'person-circle-outline', hint: 'O', keywords: 'onboarding welcome sign in login features', run: () => onNavigate('Onboarding') },
       { id: 'play-toggle', group: 'Playback', label: player.isPlaying ? 'Pause' : 'Play', icon: player.isPlaying ? 'pause' : 'play', keywords: 'play pause toggle', run: () => player.toggle() },
       { id: 'play-next', group: 'Playback', label: 'Next recording', icon: 'play-skip-forward', keywords: 'next skip forward', run: () => player.next() },
       { id: 'play-prev', group: 'Playback', label: 'Previous recording', icon: 'play-skip-back', keywords: 'previous back', run: () => player.previous() },

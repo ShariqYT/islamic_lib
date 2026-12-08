@@ -146,7 +146,7 @@ const DAILY_ROUTINES = [
     id: 'salah',
     title: 'After Salah',
     subtitle: 'Essential adhkar · 3 min',
-    icon: 'sparkles' as const,
+    icon: 'book' as const,
     colors: ['#0ea5e9', '#0c4a6e'] as [string, string],
     presetId: 'allahu-akbar',
   },
@@ -249,12 +249,8 @@ function DhikrSegment({ onNavigateTab }: { onNavigateTab?: (route: string) => vo
 
   const renderCounterStudio = (inModal = false) => (
     <View style={[styles.dhikrStudioCard, inModal && { borderWidth: 0, backgroundColor: 'transparent' }]}>
-      {/* Phrase Pills (Screen 11) */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.presetRow}
-      >
+      {/* Phrase Pills (Screen 11) — wrapped cleanly so they never overflow */}
+      <View style={styles.presetRow}>
         {DHIKR_PRESETS.map((p) => {
           const active = p.id === preset.id;
           return (
@@ -281,7 +277,7 @@ function DhikrSegment({ onNavigateTab }: { onNavigateTab?: (route: string) => vo
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       {/* Target Goal Selector: 33 | 99 | 100 | 1000 */}
       <View style={styles.targetSwitchRow}>
@@ -1059,30 +1055,43 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     dhikrStudioCard: {
       backgroundColor: t.surface,
-      borderRadius: 22,
+      borderRadius: 24,
       borderWidth: 1,
       borderColor: t.lineStrong,
       padding: 18,
       alignItems: 'center',
+      overflow: 'hidden',
+      width: '100%',
     },
-    presetRow: { gap: 8, paddingBottom: 10 },
+    presetRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 7,
+      paddingBottom: 12,
+      width: '100%',
+    },
     presetChip: {
       height: 31,
       borderRadius: 999,
-      paddingHorizontal: 14,
+      paddingHorizontal: 13,
       justifyContent: 'center',
       borderWidth: 1,
+      overflow: 'hidden',
     },
     targetSwitchRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
       gap: 8,
       marginBottom: 14,
     },
     targetChip: {
-      paddingHorizontal: 10,
+      paddingHorizontal: 11,
       paddingVertical: 4,
-      borderRadius: 8,
+      borderRadius: 10,
       borderWidth: 1,
+      overflow: 'hidden',
     },
     dhikrArabic: {
       color: t.text,
@@ -1116,6 +1125,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       height: 48,
       borderRadius: 24,
       borderWidth: 1,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1125,6 +1135,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderRadius: 77,
       borderWidth: 3,
       padding: 6,
+      overflow: 'hidden',
       shadowOpacity: 0.45,
       shadowRadius: 20,
       elevation: 8,
@@ -1132,6 +1143,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     orbInner: {
       flex: 1,
       borderRadius: 71,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
     },
