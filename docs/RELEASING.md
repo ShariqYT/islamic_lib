@@ -57,6 +57,13 @@ Copy all three (plus `latest.json`) into `dist-releases\` at the repo root.
 `.github/workflows/native-apps.yml`; its `check` job skips any platform whose
 installer is already attached, so attach them locally and CI stays idle.
 
+> **Check CI billing first.** GitHub Actions does not start jobs on an account
+> with a failed payment or a spent-included-minutes spending limit — the v1.0.0
+> run failed with *“The job was not started because recent account payments
+> have failed or your spending limit needs to be increased.”* When that happens
+> the workflow cannot build anything, so build locally with the two scripts
+> above and publish with `publish-release.bat`.
+
 ## 3. Publish
 
 **Locally, zero Actions minutes:**
