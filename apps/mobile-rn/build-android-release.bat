@@ -33,15 +33,37 @@ echo [4/5] Configuring short CMake object paths and staging dir...
 node scripts\prepare-android-build.cjs || exit /b 1
 
 echo sdk.dir=%ANDROID_HOME:\=/%>android\local.properties
+
+rem Args: build-android-release.bat [arm64-v8a|x86_64|both]  (default: arm64-v8a)
+rem ARMEABI may also be set in the environment, which is easier from PowerShell.
+set "ARCH=%~1"
+if "%ARCH%"=="" set "ARCH=%ARMEABI%"
+if "%ARCH%"=="" set "ARCH=arm64-v8a"
+if /I "%ARCH%"=="both" set "ARCH=arm64-v8a,x86_64"
+if /I not "%ARCH%"=="arm64-v8a" if /I not "%ARCH%"=="x86_64" if /I not "%ARCH%"=="arm64-v8a,x86_64" (
+  echo ERROR: unknown architecture "%ARCH%". Use arm64-v8a, x86_64 or both.
+  exit /b 1
+)
+
+rem 0x5AF (ERROR_COMMITMENT_LIMIT) is Windows refusing a memory commit, not a
+rem toolchain bug: each NDK clang++ instance commits ~1.5-2 GB, so two ABIs plus a
+rem 4 GB Gradle daemon and Metro can exceed a default pagefile on a 16 GB machine.
+rem Phones are arm64, x86_64 only serves emulators, and the Kotlin daemon can share
+rem the Gradle heap instead of reserving a second one.
 findstr /C:"org.gradle.vfs.watch=false" android\gradle.properties >nul 2>nul
 if errorlevel 1 (
   echo.>>android\gradle.properties
   echo org.gradle.vfs.watch=false>>android\gradle.properties
-  echo org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
-  echo reactNativeArchitectures=arm64-v8a,x86_64>>android\gradle.properties
 )
+rem Rewrite the memory lines on every run so an old 4 GB value cannot linger.
+findstr /V /B /C:"org.gradle.jvmargs=" /C:"kotlin.daemon.jvmargs=" /C:"reactNativeArchitectures=" android\gradle.properties >"%TEMP%\il-gradle.properties"
+copy /Y "%TEMP%\il-gradle.properties" android\gradle.properties >nul
+echo org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
+echo kotlin.daemon.jvmargs=-Xmx1536m>>android\gradle.properties
+echo reactNativeArchitectures=%ARCH%>>android\gradle.properties
 
-echo [5/5] Assembling standalone Release APK...
+echo [5/5] Assembling standalone Release APK for %ARCH%...
+if /I not "%ARCH%"=="arm64-v8a" echo     Tip: phones are all arm64-v8a; build "both" only when you need an emulator APK.
 cd android
 call gradlew.bat assembleRelease || exit /b 1
 cd ..
