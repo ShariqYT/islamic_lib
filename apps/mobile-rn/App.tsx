@@ -13,8 +13,8 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
-import PagerView from 'react-native-pager-view';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { AppPager, type AppPagerHandle } from './src/components/AppPager';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
@@ -181,7 +181,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
 function AppShell() {
   const t = useTheme();
   const player = usePlayer();
-  const pagerRef = useRef<PagerView>(null);
+  const pagerRef = useRef<AppPagerHandle>(null);
   const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -208,27 +208,13 @@ function AppShell() {
       <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
       {/* Swipe between tabs — locked while Now Playing is open so the two
           gesture systems never fight (the stage owns swipes then). */}
-      {Platform.OS === 'web' ? (
-        <View style={styles.pager}>
-          <View style={styles.pagerPage}>{tabs[index]}</View>
-        </View>
-      ) : (
-        <PagerView
-          ref={pagerRef}
-          style={styles.pager}
-          initialPage={0}
-          onPageSelected={(e) => setIndex(e.nativeEvent.position)}
-          scrollEnabled={!player.expanded}
-          offscreenPageLimit={1}
-          overdrag
-        >
-          {tabs.map((tab, i) => (
-            <View key={i} collapsable={false} style={styles.pagerPage}>
-              {tab}
-            </View>
-          ))}
-        </PagerView>
-      )}
+      <AppPager
+        ref={pagerRef}
+        index={index}
+        onSelect={setIndex}
+        scrollEnabled={!player.expanded}
+        tabs={tabs}
+      />
       <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
       <NowPlayingModal />
       <CommandPalette
@@ -256,43 +242,21 @@ export default function App() {
   }
 
   return (
-    <GestureHandlerRootView style={styles.webStage}>
-      <View style={styles.phoneViewport}>
-        <ThemeProvider>
-          <SafeAreaProvider>
-            <SessionProvider>
-              <PlayerProvider>
-                <AppShell />
-              </PlayerProvider>
-            </SessionProvider>
-          </SafeAreaProvider>
-        </ThemeProvider>
-      </View>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider>
+        <SafeAreaProvider>
+          <SessionProvider>
+            <PlayerProvider>
+              <AppShell />
+            </PlayerProvider>
+          </SessionProvider>
+        </SafeAreaProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  webStage: {
-    flex: 1,
-    backgroundColor: '#090b10',
-    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
-    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-start',
-  },
-  phoneViewport: {
-    flex: 1,
-    width: '100%',
-    ...(Platform.OS === 'web'
-      ? ({
-          maxWidth: 420,
-          maxHeight: 900,
-          borderRadius: 32,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.12)',
-        } as any)
-      : {}),
-  },
   root: {
     flex: 1,
   },

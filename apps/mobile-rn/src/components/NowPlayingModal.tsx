@@ -16,8 +16,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import DraggableFlatList, { type RenderItemParams } from 'react-native-draggable-flatlist';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QueueList, type QueueRowRenderParams } from './QueueList';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
@@ -49,7 +49,7 @@ export function NowPlayingModal() {
   const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
 
   const renderQueueRow = useCallback(
-    ({ item, drag, isActive, getIndex }: RenderItemParams<PlayerTrack>) => {
+    ({ item, drag, isActive, getIndex }: QueueRowRenderParams) => {
       const index = getIndex() ?? 0;
       const current = index === player.currentIndex;
       return (
@@ -559,13 +559,11 @@ export function NowPlayingModal() {
               </Pressable>
             </View>
             <Text style={styles.queueSheetHint}>Hold and drag rows to reorder · tap to play</Text>
-            <DraggableFlatList
+            <QueueList
               data={player.queue}
-              keyExtractor={(item) => item.id}
               renderItem={renderQueueRow}
-              onDragEnd={({ from, to }) => player.reorderQueue(from, to)}
+              onReorder={(from, to) => player.reorderQueue(from, to)}
               containerStyle={styles.queueList}
-              showsVerticalScrollIndicator={false}
             />
           </View>
         )}
