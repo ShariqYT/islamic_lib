@@ -76,14 +76,23 @@ It:
 
 1. reads the installers from `dist-releases\`;
 2. rewrites `public\releases\latest.json`;
-3. **deletes `.apk/.exe/.msi/latest.json` assets from every older release** so
-   only the newest release carries binaries;
-4. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
-   `RELEASE_NOTES_v<version>.md`.
+3. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
+   `RELEASE_NOTES_v<version>.md` (`--generate-notes` when the notes file is
+   missing, so a release never ships without Release Notes);
+4. **only then** deletes `.apk/.exe/.msi/latest.json` assets from every older
+   release — so only the newest release carries binaries.
+
+If `dist-releases\` is empty the script uploads `latest.json`, prints a warning
+and **leaves the older releases untouched**: an upload that did not happen must
+never leave the project with nothing to download. Build the installers first,
+then re-run the same command.
 
 **Through CI:** create the release yourself (GitHub UI or `gh release create
 vX.Y.Z --notes-file RELEASE_NOTES_vX.Y.Z.md`) and the workflow attaches the
-installers it builds. Its final step runs the same stale-asset cleanup.
+installers it builds. Its final step runs the same stale-asset cleanup, and it
+first checks that the new tag really has an `.apk`/`.exe`/`.msi` attached — if
+not, it logs *“has no installers attached - leaving older releases intact”* and
+does nothing.
 
 ## 4. Verify
 
