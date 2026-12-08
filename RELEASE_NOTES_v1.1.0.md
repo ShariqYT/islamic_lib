@@ -42,7 +42,7 @@ Changes since v1.0.0 across Android, Windows Desktop, the website and build tool
 
 ## Complete commit-level changes since v1.0.0
 
-The following list includes every non-merge commit reachable from `main` since the v1.0.0 tag; merge commits themselves only combine these changes. Earlier release and version-related commits listed here describe the history, not additional current releases.
+The following list covers every non-merge commit from v1.0.0 through PR #35. PR #36 updates these release notes and the fallback summary; merge commits combine the listed changes. Earlier release and version-related commits listed here describe the history, not additional current releases.
 
 - `81191b4` chore(release): update latest.json for v1.0.0
 - `3d9ed08` fix(build): remove incompatible route segment configs for Next.js 16 cacheComponents and exclude apps from root tsconfig
