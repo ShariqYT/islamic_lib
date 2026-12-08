@@ -50,6 +50,12 @@ apps\mobile-rn\build-android-release.bat
 
 Produces `app-release.apk` → stage as `IslamicLib-Android-latest.apk`.
 
+If `android/` already exists, configuration changes such as the new orientation
+setting are not applied automatically by the build script. Back up any manual
+native edits, then run `cd apps\mobile-rn` and
+`npx expo prebuild --platform android --no-install` before rebuilding. Do not use
+`--clean` unless you have backed up any native changes.
+
 Pull the latest packages before the first build after a dependency change.
 `expo-location` and `expo-sensors` are declared as `app.json` config plugins, so
 a `node_modules` without them fails Gradle's `createReleaseExpoConfig` task with

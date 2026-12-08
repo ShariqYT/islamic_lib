@@ -38,6 +38,7 @@ import {
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useSession } from '../auth/SessionContext';
 import { Artwork } from '../components/Artwork';
+import { AccountSettings } from '../components/AccountSettings';
 import {
   APP_VERSION,
   checkForMobileUpdates,
@@ -46,6 +47,7 @@ import {
 
 export type SettingsSubScreen =
   | 'main'
+  | 'account'
   | 'appearance'
   | 'material'
   | 'accent'
@@ -352,6 +354,13 @@ export function SettingsScreen({
     </View>
   );
 
+  if (subScreen === 'account') {
+    return <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {renderSubHeader('Account')}
+      {signedIn ? <AccountSettings /> : <Text style={styles.menuRowSub}>Sign in to manage your account.</Text>}
+    </ScrollView>;
+  }
+
   // ============================================================================
   // SCREEN 13: APPEARANCE / SELECT THEME
   // ============================================================================
@@ -513,27 +522,36 @@ export function SettingsScreen({
 
         {/* Power Mode Card (bottom of Screen 13) */}
         <View style={[styles.powerModeCard, { marginTop: 14 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
-                <Ionicons name="flash-outline" size={18} color={t.accent} />
-              </View>
-              <View>
-                <Text style={styles.menuRowTitle}>Power Mode</Text>
-                <Text style={styles.menuRowSub}>
-                  {powerMode === 'balanced'
-                    ? 'Balanced · 30 fps visuals, blur & ambient glow'
-                    : 'Battery Saver · 10 fps visuals, no blur or glow'}
-                </Text>
-              </View>
+          {/*
+            Same clipping bug as the About card: the description column had no
+            `flex: 1`, so the 40-character "Balanced · 30 fps visuals, blur &
+            ambient glow" line forced the row wider than the card and the
+            Balanced/Saver pill was cut off at the right edge. Constrain the
+            text, let the badge keep its size, and let the description wrap.
+          */}
+          <View style={styles.powerModeRow}>
+            <View style={[styles.menuIconWrap, { backgroundColor: t.accentSoft12 }]}>
+              <Ionicons name="flash-outline" size={18} color={t.accent} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.menuRowTitle} numberOfLines={1}>
+                Power Mode
+              </Text>
+              <Text style={styles.menuRowSub} numberOfLines={2}>
+                {powerMode === 'balanced'
+                  ? 'Balanced · 30 fps visuals, blur & ambient glow'
+                  : 'Battery Saver · 10 fps visuals, no blur or glow'}
+              </Text>
             </View>
             <Pressable
               onPress={() =>
                 setPowerMode(powerMode === 'balanced' ? 'power-saver' : 'balanced')
               }
               style={[styles.powerBadge, { backgroundColor: t.accent }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Power mode: ${powerMode === 'balanced' ? 'Balanced' : 'Battery Saver'}. Tap to switch.`}
             >
-              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }}>
+              <Text style={{ color: '#fff', fontSize: 11, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
                 {powerMode === 'balanced' ? 'Balanced' : 'Saver'}
               </Text>
             </Pressable>
@@ -868,10 +886,20 @@ export function SettingsScreen({
         {renderSubHeader('About IslamicLib')}
 
         <View style={styles.livePreviewBox}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View>
-              <Text style={styles.menuRowTitle}>IslamicLib v{APP_VERSION}</Text>
-              <Text style={styles.menuRowSub}>
+          {/*
+            The version/subtitle block has to be allowed to shrink (`flex: 1` +
+            `minWidth: 0`), otherwise the long "Checked against GitHub Releases ·
+            ShariqYT/islamic_lib" line takes its full intrinsic width, pushes the
+            Check Updates pill past the right edge of the card, and the button
+            is clipped by `overflow: 'hidden'` on the box. The button then gets
+            its own flexShrink: 0 so it is never the thing that gives way.
+          */}
+          <View style={styles.aboutVersionRow}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.menuRowTitle} numberOfLines={1}>
+                IslamicLib v{APP_VERSION}
+              </Text>
+              <Text style={styles.menuRowSub} numberOfLines={2}>
                 {updateInfo?.hasUpdate
                   ? `Update available · v${updateInfo.latestVersion}`
                   : 'Checked against GitHub Releases · ShariqYT/islamic_lib'}
@@ -880,12 +908,15 @@ export function SettingsScreen({
             <Pressable
               onPress={() => runUpdateCheck(false)}
               disabled={checkingUpdate}
-              style={[styles.applyHexBtn, { backgroundColor: t.accent }]}
+              style={[styles.applyHexBtn, styles.aboutUpdateBtn, { backgroundColor: t.accent }]}
             >
               {checkingUpdate ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+                <Text
+                  style={{ color: '#fff', fontSize: 11.5, fontFamily: t.fonts.uiBold }}
+                  numberOfLines={1}
+                >
                   Check Updates
                 </Text>
               )}
@@ -964,8 +995,8 @@ export function SettingsScreen({
             {(signedIn ? profileName : 'IslamicLib').slice(0, 1).toUpperCase()}
           </Text>
         </LinearGradient>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.profileName}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.profileName} numberOfLines={1}>
             {signedIn ? profileName : 'Not signed in'}
           </Text>
           <Text style={styles.profileSub}>
@@ -984,6 +1015,12 @@ export function SettingsScreen({
           </Text>
         </Pressable>
       </View>
+
+      {signedIn && <Pressable onPress={() => setSubScreen('account')} style={styles.menuRow} accessibilityRole="button">
+        <View style={styles.menuIconWrap}><Ionicons name="person-circle-outline" size={20} color={t.accent} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.menuRowTitle}>Account settings</Text><Text style={styles.menuRowSub}>Profile, security and notifications</Text></View>
+        <Ionicons name="chevron-forward" size={18} color={t.text3} />
+      </Pressable>}
 
       <Text style={styles.sectionLabel}>CUSTOMIZATION</Text>
       <View style={{ gap: 8 }}>
@@ -1175,8 +1212,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginBottom: 16,
     },
     backBtn: {
-      width: 36,
-      height: 36,
+      width: 48,
+      height: 48,
       borderRadius: 11,
       backgroundColor: t.surface,
       borderWidth: 1,
@@ -1223,6 +1260,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginTop: 2,
     },
     profileBadge: {
+      minHeight: 48,
+      justifyContent: 'center',
       paddingHorizontal: 10,
       paddingVertical: 5,
       borderRadius: 999,
@@ -1280,7 +1319,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     segmentItem: {
       flex: 1,
-      height: 34,
+      minHeight: 48,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1344,9 +1383,17 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderColor: t.line,
     },
     powerBadge: {
+      minHeight: 48,
+      justifyContent: 'center',
+      flexShrink: 0,
       paddingHorizontal: 12,
       paddingVertical: 6,
       borderRadius: 999,
+    },
+    powerModeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
     },
     livePreviewBox: {
       padding: 14,
@@ -1424,10 +1471,18 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     applyHexBtn: {
       paddingHorizontal: 14,
-      height: 34,
+      minHeight: 48,
       borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    aboutVersionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    aboutUpdateBtn: {
+      flexShrink: 0,
     },
     searchWrap: {
       flexDirection: 'row',

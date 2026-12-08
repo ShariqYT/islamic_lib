@@ -1,40 +1,31 @@
-/**
- * PagerLock — lets a nested horizontal strip claim the swipe gesture.
- *
- * The shell's `PagerView` intercepts horizontal drags on Android, so a scrollable
- * chip row inside a page can never scroll. Rows call `lock()` on drag start and
- * `unlock()` on release; the pager's `scrollEnabled` follows, which hands the
- * gesture to the row for its duration.
- */
-import React, { createContext, useContext, useMemo, useState } from 'react';
+/** Coordinate nested horizontal rows with the native page pager. */
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 interface PagerLockValue {
   locked: boolean;
   lock: () => void;
   unlock: () => void;
+  register: (listener: ((locked: boolean) => void) | null) => void;
 }
-
-const PagerLockContext = createContext<PagerLockValue>({
-  locked: false,
-  lock: () => {},
-  unlock: () => {},
-});
+const PagerLockContext = createContext<PagerLockValue>({ locked: false, lock: () => {}, unlock: () => {}, register: () => {} });
 
 export function PagerLockProvider({ children }: { children: React.ReactNode }) {
   const [locked, setLocked] = useState(false);
-  const value = useMemo<PagerLockValue>(
-    () => ({
-      locked,
-      // Reference-stable callbacks: a row passes these to PanResponder, which
-      // rebuilds its handlers whenever they change identity.
-      lock: () => setLocked(true),
-      unlock: () => setLocked(false),
-    }),
-    [locked],
-  );
+  const current = useRef(false);
+  const listener = useRef<((value: boolean) => void) | null>(null);
+  const update = useCallback((value: boolean) => {
+    current.current = value;
+    // Send the native command immediately, before a move can be intercepted.
+    listener.current?.(value);
+    setLocked(value);
+  }, []);
+  const lock = useCallback(() => update(true), [update]);
+  const unlock = useCallback(() => update(false), [update]);
+  const register = useCallback((fn: ((value: boolean) => void) | null) => {
+    listener.current = fn;
+    fn?.(current.current);
+  }, []);
+  const value = useMemo(() => ({ locked, lock, unlock, register }), [locked, lock, unlock, register]);
   return <PagerLockContext.Provider value={value}>{children}</PagerLockContext.Provider>;
 }
-
-export function usePagerLock(): PagerLockValue {
-  return useContext(PagerLockContext);
-}
+export function usePagerLock(): PagerLockValue { return useContext(PagerLockContext); }

@@ -267,6 +267,7 @@ function AppShell() {
         {/* A Modal is its own window: nothing outside it can inset it, so this
             needs a real SafeAreaView or "Settings" hides under the status bar. */}
         <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'bottom', 'left', 'right']}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 840, alignSelf: 'center' }}>
           <SettingsScreen
             initialSubScreen={settingsSub}
             onClose={() => setSettingsOpen(false)}
@@ -287,6 +288,7 @@ function AppShell() {
               void session.signOut();
             }}
           />
+          </View>
         </SafeAreaView>
       </Modal>
 
@@ -403,6 +405,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabBarRoot: {
+    width: '100%',
+    maxWidth: 840,
+    alignSelf: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   tabBar: {
