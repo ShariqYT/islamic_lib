@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Remove assets from previously published releases only after the actual latest
-// release has all three expected installers. Never delete releases or tags.
+// release has all three expected installers and the manifest. Never delete releases or tags.
 const { execFileSync } = require('node:child_process');
 
-const REQUIRED = ['IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe'];
+const REQUIRED = ['IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
 
 function plan(latest, releases, expectedTag) {
   if (!latest || latest.draft || latest.prerelease || latest.tag_name !== expectedTag || !latest.published_at) {
@@ -24,7 +24,14 @@ function main(tag) {
   const repo = process.env.GITHUB_REPOSITORY || JSON.parse(gh('repo', 'view', '--json', 'nameWithOwner')).nameWithOwner;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Invalid repository name.');
   const latest = () => JSON.parse(gh('api', `repos/${repo}/releases/latest`));
-  const releases = JSON.parse(gh('api', '--paginate', '--slurp', `repos/${repo}/releases?per_page=100`)).flat();
+  // Manual paging works with older gh versions that do not support --slurp.
+  const releases = [];
+  for (let page = 1; ; page++) {
+    const batch = JSON.parse(gh('api', `repos/${repo}/releases?per_page=100&page=${page}`));
+    if (!Array.isArray(batch)) throw new Error('Unexpected releases response; no assets removed.');
+    releases.push(...batch);
+    if (batch.length < 100) break;
+  }
   const targets = plan(latest(), releases, tag);
   for (const asset of targets) {
     // Recheck the current latest and its installers before every deletion.
