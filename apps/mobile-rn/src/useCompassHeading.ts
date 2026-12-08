@@ -22,7 +22,7 @@ import * as Location from 'expo-location';
 /** Ka'bah, Makkah. */
 export const KAABA = { latitude: 21.4225, longitude: 39.8262 };
 
-export type CompassStatus = 'idle' | 'no-sensor' | 'permission-denied' | 'locating' | 'ready';
+export type CompassStatus = 'idle' | 'no-sensor' | 'permission-denied' | 'location-unavailable' | 'locating' | 'ready';
 
 export interface CompassState {
   /** Device heading in degrees clockwise from true north, 0-360. */
@@ -37,6 +37,8 @@ export interface CompassState {
   /** Metres between the device and the Ka'bah, when a fix is available. */
   distanceMetres: number | null;
   accuracy: number | null;
+  /** Most recent foreground location fix, shared by Qibla and prayer times. */
+  position: { latitude: number; longitude: number; accuracyMetres: number | null; timestamp: number; approximate: boolean } | null;
   retry: () => void;
 }
 
@@ -81,6 +83,7 @@ export function useCompassHeading(enabled = true): CompassState {
   const [distanceMetres, setDistanceMetres] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [accuracy, setAccuracy] = useState<number | null>(null);
+  const [position, setPosition] = useState<CompassState['position']>(null);
 
   // Latest gravity vector, needed to project the magnetic field onto the
   // horizontal plane. Held in refs so sensor callbacks never re-render the tree.
@@ -95,6 +98,7 @@ export function useCompassHeading(enabled = true): CompassState {
     (async () => {
       setStatus('locating');
       setDistanceMetres(null);
+      setPosition(null);
       setAccuracy(null);
       setMagneticOnly(true);
       try {
@@ -104,13 +108,21 @@ export function useCompassHeading(enabled = true): CompassState {
           setStatus('permission-denied');
           return;
         }
-        const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        // Request a fresh GPS-quality fix, but report the OS-provided accuracy
+        // honestly: Android can still return approximate location or a weak fix.
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        const position = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+          new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Location timed out')), 20000); }),
+        ]).finally(() => { if (timeout) clearTimeout(timeout); });
         if (cancelled) return;
-        const { latitude, longitude } = position.coords;
+        const { latitude, longitude, accuracy: accuracyMetres } = position.coords;
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude) || Math.abs(longitude) > 180) throw new Error('Invalid location fix');
+        setPosition({ latitude, longitude, accuracyMetres, timestamp: position.timestamp, approximate: permission.android?.accuracy === 'coarse' });
         setQiblaBearing(qiblaBearingFrom(latitude, longitude));
         setDistanceMetres(distanceToKaaba(latitude, longitude));
       } catch {
-        if (!cancelled) setStatus('permission-denied');
+        if (!cancelled) setStatus('location-unavailable');
         return;
       }
       if (cancelled) return;
@@ -202,6 +214,7 @@ export function useCompassHeading(enabled = true): CompassState {
     magneticOnly,
     distanceMetres,
     accuracy,
+    position,
     retry: () => setAttempt((n) => n + 1),
   };
 }
