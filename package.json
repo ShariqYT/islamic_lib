@@ -1,7 +1,18 @@
 {
   "name": "islamiclib",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Mohammad Shariq",
+    "email": "shariqmohd737@gmail.com",
+    "url": "https://shariqmohammad.vercel.app"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ShariqYT/islamic_lib.git"
+  },
+  "homepage": "https://islamiclib.vercel.app",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -2,6 +2,12 @@
   "name": "islamiclib-desktop",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Mohammad Shariq",
+    "email": "shariqmohd737@gmail.com",
+    "url": "https://shariqmohammad.vercel.app"
+  },
   "description": "Offline local nasheed player for Windows, built with React and Tauri 2.",
   "type": "module",
   "scripts": {

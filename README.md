@@ -84,13 +84,16 @@ Built with **React Native 0.81 (Expo 54)** + **Custom Native Kotlin AudioFx**, t
 
 ---
 
-## 4. Built By
+## 4. Built By & Copyright
 
 Designed, architected, and engineered by **Mohammad Shariq**:
 
 * **Portfolio & Website**: [https://shariqmohammad.vercel.app](https://shariqmohammad.vercel.app)
 * **GitHub**: [https://github.com/ShariqYT](https://github.com/ShariqYT)
 * **LinkedIn**: [https://www.linkedin.com/in/mohd-shariq-sheikh/](https://www.linkedin.com/in/mohd-shariq-sheikh/)
+
+**Copyright © 2026 Mohammad Shariq. All Rights Reserved.**
+All source code, UI/UX designs, audio engines, and the **IslamicLib** name and branding are the exclusive intellectual property of **Mohammad Shariq**. Viewing the code for portfolio review and downloading official releases for personal use are permitted; unauthorized copying, redistribution, rebranding, or commercial use is strictly prohibited. See [`LICENSE`](./LICENSE) and [`NOTICE`](./NOTICE).
 
 ---
 
@@ -144,7 +147,6 @@ pnpm dev
 * `pnpm lint` — Run ESLint
 * `pnpm test` — Run Vitest unit & business-rule tests
 * `pnpm build` — Build production Next.js bundle
-* `pnpm seed:catalog -- --admin you@example.com` — Seed the 15 public-domain Islamic classics (`scripts/seed/islamic-catalog.json`)
 
 #### 2. Windows Desktop App (`apps/desktop`)
 Requirements: **Node.js 22 LTS** and **Rust (stable)**.

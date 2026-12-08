@@ -2,7 +2,8 @@
 name = "islamiclib-desktop"
 version = "1.0.0"
 description = "IslamicLib — nasheed media player for Windows (online streaming, offline playback)"
-authors = ["IslamicLib contributors"]
+authors = ["Mohammad Shariq <shariqmohd737@gmail.com> (https://shariqmohammad.vercel.app)"]
+publish = false
 edition = "2021"
 rust-version = "1.77.2"
 

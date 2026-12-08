@@ -1,6 +1,13 @@
 {
   "name": "mobile-rn",
   "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Mohammad Shariq",
+    "email": "shariqmohd737@gmail.com",
+    "url": "https://shariqmohammad.vercel.app"
+  },
   "main": "index.ts",
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

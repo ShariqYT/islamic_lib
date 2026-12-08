@@ -37,7 +37,10 @@ function replaceInFile(relPath, regex, replacement) {
   console.log(`  [updated] ${relPath} -> ${rawVersion}`);
 }
 
-// 1. public/releases/latest.json
+// 1. public/releases/latest.json & root package.json
+updateJson("package.json", (j) => {
+  j.version = rawVersion;
+});
 updateJson("public/releases/latest.json", (j) => {
   j.version = rawVersion;
   j.tagName = `v${rawVersion}`;
