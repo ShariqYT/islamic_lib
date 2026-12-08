@@ -235,6 +235,7 @@ jobs:
       RELEASE_TAG: ${{ needs.check.outputs.tag }}
       VERSION: ${{ needs.check.outputs.version }}
     steps:
+      - uses: actions/checkout@v4
       - name: Download built apps
         uses: actions/download-artifact@v4
         with:
@@ -268,34 +269,8 @@ jobs:
             dist/islamiclib-windows-installers/*.msi
             dist/latest-release.json
 
-      # Only the newest release may carry installers: stale v1.0 binaries keep
-      # showing up in `releases/latest` fallbacks and in the checksum lists, and
-      # they confuse anyone downloading from an old tag. Older releases keep
-      # their notes and source, but lose the installers.
-      - name: Remove installer assets from older releases
+      - name: Remove assets from older releases
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP_TAG: ${{ needs.check.outputs.tag }}
-        run: |
-          # Never strip the old downloads before the new tag demonstrably has
-          # its own: a half-finished upload would otherwise leave the project
-          # with nothing to install.
-          published=$(gh release view "$KEEP_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-            --jq '[.assets[].name | select(test("\\.(apk|exe|msi)$"))] | length' 2>/dev/null || echo 0)
-          if [ "${published:-0}" = "0" ]; then
-            echo "$KEEP_TAG has no installers attached - leaving older releases intact."
-            exit 0
-          fi
-
-          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
-              --jq '.[].tagName'); do
-            if [ "$tag" = "$KEEP_TAG" ]; then
-              continue
-            fi
-            assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq '.assets[] | select(.name | test("\\.(apk|exe|msi|json)$")) | .name' 2>/dev/null || true)
-            for asset in $assets; do
-              echo "Removing $asset from $tag"
-              gh release delete-asset "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
-            done
-          done
+        run: node scripts/prune-release-assets.cjs "$KEEP_TAG"
