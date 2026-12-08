@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Check, Download, HardDrive, Play, RefreshCw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Download, HardDrive, Play, RefreshCw, Search, Trash2, X } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Button } from "../components/ui/button";
 import { formatBytes, removeDownload, trackFromDownload } from "../services/downloads";
 import { listDownloadedFiles, notify } from "../services/api";
 import { isNativeDesktop } from "../services/adapters";
+import { matchesSearchQuery } from "../lib/format";
 import type { DownloadedTrack } from "../types";
 
 export function DownloadsPage() {
@@ -15,8 +16,21 @@ export function DownloadsPage() {
   const play = usePlayer((s) => s.play);
   const [busySlug, setBusySlug] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const entries = Object.values(downloads).sort((a, b) => b.at - a.at);
+  const entries = useMemo(
+    () => Object.values(downloads).sort((a, b) => b.at - a.at),
+    [downloads],
+  );
+  const visibleEntries = useMemo(
+    () =>
+      searchQuery.trim()
+        ? entries.filter((e) =>
+            matchesSearchQuery([e.title, e.reciter, e.album, e.filename], searchQuery),
+          )
+        : entries,
+    [entries, searchQuery],
+  );
   const totalBytes = entries.reduce((sum, e) => sum + e.sizeBytes, 0);
 
   // Rebuild Track objects for the library when downloads load from disk.
@@ -100,6 +114,33 @@ export function DownloadsPage() {
         {downloadingSlugs.length > 0 && <span><Download size={14} className="spin" /> {downloadingSlugs.length} downloading…</span>}
       </div>
 
+      {entries.length > 0 && (
+        <div className="toolbar">
+          <div className="instant-search-bar">
+            <Search size={15} className="instant-search-icon" aria-hidden />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search downloaded recordings by title, reciter, or album…"
+              aria-label="Search downloaded recordings"
+              className="instant-search-input"
+            />
+            <span className="instant-search-count">{visibleEntries.length} of {entries.length}</span>
+            {searchQuery && (
+              <button
+                type="button"
+                className="instant-search-clear"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {entries.length === 0 ? (
         <div className="empty-state">
           <Download size={26} />
@@ -107,9 +148,15 @@ export function DownloadsPage() {
           <p>Open a recording in the Online catalog and choose Download — only recordings the rights holders allow can be saved.</p>
           <Button onClick={() => usePlayer.getState().setPage("online")}>Browse the catalog</Button>
         </div>
+      ) : visibleEntries.length === 0 ? (
+        <div className="empty-state">
+          <Download size={26} />
+          <h2>No matching downloads</h2>
+          <p>Try a different title, reciter, or album keyword.</p>
+        </div>
       ) : (
         <div className="online-track-list">
-          {entries.map((entry) => {
+          {visibleEntries.map((entry) => {
             const track = trackFromDownload(entry);
             return (
               <div key={entry.slug} className="online-track-row">

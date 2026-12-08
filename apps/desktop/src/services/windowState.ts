@@ -25,7 +25,12 @@ function applyAttributes() {
 export async function reapplyWindowEffects(): Promise<void> {
   if (!isNativeDesktop) return;
   try {
-    await invoke("reapply_window_effects");
+    const root = document.documentElement;
+    await invoke("reapply_window_effects", {
+      mode: root.dataset.mode ?? "dark",
+      powerMode: root.dataset.power ?? "balanced",
+      surfaceMaterial: root.dataset.material ?? "acrylic",
+    });
   } catch (error) {
     console.warn("[IslamicLib] reapply_window_effects failed", error);
   }
