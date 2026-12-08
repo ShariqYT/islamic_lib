@@ -5,7 +5,7 @@ const latest = { id: 2, tag_name: 'v1.1.0', published_at: '2026-01-02T00:00:00Z'
 const releases = [latest, { id: 1, tag_name: 'v1.0.0', published_at: '2026-01-01T00:00:00Z', assets: [{ id: 10, name: 'app.apk' }, { id: 11, name: 'notes.json' }] }, { id: 3, tag_name: 'draft', draft: true, assets: [{ id: 12 }] }, { id: 4, tag_name: 'future', published_at: '2026-01-03T00:00:00Z', assets: [{ id: 13 }] }];
 describe('old release asset cleanup', () => {
   it('only selects assets from earlier published releases', () => expect(plan(latest, releases, 'v1.1.0').map((x: {id: number}) => x.id)).toEqual([10, 11]));
-  it('refuses non-latest, missing and zero-byte installers', () => {
+  it('refuses non-latest, missing and zero-byte assets', () => {
     expect(() => plan(latest, releases, 'v1.0.0')).toThrow();
     expect(() => plan({ ...latest, assets: latest.assets.slice(1) }, releases, 'v1.1.0')).toThrow();
     expect(() => plan({ ...latest, assets: latest.assets.map((a: object) => ({ ...a, size: 0 })) }, releases, 'v1.1.0')).toThrow();

@@ -96,7 +96,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem Verify this really is the latest release with all three installers before
+rem Verify this really is the latest release with all three installers and latest.json before
 rem deleting any previous release assets. The helper fails closed on API errors.
 node scripts\prune-release-assets.cjs "%TAG%"
 if errorlevel 1 (

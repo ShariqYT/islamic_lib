@@ -5,7 +5,7 @@ Changes since v1.0.0 across Android, Windows Desktop, the website and build tool
 ## Availability and verification
 
 - **Source:** the `v1.1.0` tag identifies the source for this release.
-- **Installers:** Android APK, Windows MSI and Windows setup EXE are attached to this release. Installer signing, build provenance and on-device behavior have not been independently verified here. CI's previous native build did not start because of a GitHub Actions billing/spending restriction. Older release entries and source tags remain, but their assets are removed once the latest release has all three installers.
+- **Installers:** Android APK, Windows MSI and Windows setup EXE are attached to this release. Installer signing, build provenance and on-device behavior have not been independently verified here. CI's previous native build did not start because of a GitHub Actions billing/spending restriction. Older release entries and source tags remain, but their assets are removed once the latest release has all three installers and its manifest.
 - Android's Windows build and real-device GPS, permission, sensor, compass calibration, playback, gestures and responsive layouts have **not** been validated in this environment. Prayer times are calculations, not guaranteed local mosque schedules; compare them with a trusted local timetable. Location precision depends on device permission and signal; compass readings can be magnetic-only or inaccurate.
 - The production `/sitemap/playlists.xml` endpoint has returned HTTP 500; its cause is still under investigation. Other sitemap and discoverability improvements are included, but that endpoint is not confirmed fixed.
 
