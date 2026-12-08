@@ -232,6 +232,7 @@ function AppShell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSub, setSettingsSub] = useState<SettingsSubScreen>('main');
+  const [bootSplash, setBootSplash] = useState(true);
   const [showSplash, setShowSplash] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
 
@@ -313,7 +314,12 @@ function AppShell() {
         </View>
       </Modal>
 
-      {/* Screen 1: Startup Splash */}
+      {/* Screen 1: Startup Splash on initial launch */}
+      {bootSplash && (
+        <StartupSplash onFinish={() => setBootSplash(false)} />
+      )}
+
+      {/* Screen 1 -> Screen 2: Startup Splash + Onboarding preview */}
       {showSplash && (
         <StartupSplash
           onFinish={() => {

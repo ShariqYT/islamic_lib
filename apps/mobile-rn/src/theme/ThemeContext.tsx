@@ -34,7 +34,7 @@ import {
   type ThemeMode,
 } from './tokens';
 
-const STORAGE_KEY = 'il.appearance.v1';
+const STORAGE_KEY = 'il.appearance.v2';
 
 export type PowerMode = 'balanced' | 'power-saver';
 
