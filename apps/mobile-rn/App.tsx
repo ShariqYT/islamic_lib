@@ -7,7 +7,7 @@
  * Screens read colors/materials from ThemeProvider.
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -208,21 +208,27 @@ function AppShell() {
       <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
       {/* Swipe between tabs — locked while Now Playing is open so the two
           gesture systems never fight (the stage owns swipes then). */}
-      <PagerView
-        ref={pagerRef}
-        style={styles.pager}
-        initialPage={0}
-        onPageSelected={(e) => setIndex(e.nativeEvent.position)}
-        scrollEnabled={!player.expanded}
-        offscreenPageLimit={1}
-        overdrag
-      >
-        {tabs.map((tab, i) => (
-          <View key={i} collapsable={false} style={styles.pagerPage}>
-            {tab}
-          </View>
-        ))}
-      </PagerView>
+      {Platform.OS === 'web' ? (
+        <View style={styles.pager}>
+          <View style={styles.pagerPage}>{tabs[index]}</View>
+        </View>
+      ) : (
+        <PagerView
+          ref={pagerRef}
+          style={styles.pager}
+          initialPage={0}
+          onPageSelected={(e) => setIndex(e.nativeEvent.position)}
+          scrollEnabled={!player.expanded}
+          offscreenPageLimit={1}
+          overdrag
+        >
+          {tabs.map((tab, i) => (
+            <View key={i} collapsable={false} style={styles.pagerPage}>
+              {tab}
+            </View>
+          ))}
+        </PagerView>
+      )}
       <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
       <NowPlayingModal />
       <CommandPalette
@@ -250,21 +256,43 @@ export default function App() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <SafeAreaProvider>
-          <SessionProvider>
-            <PlayerProvider>
-              <AppShell />
-            </PlayerProvider>
-          </SessionProvider>
-        </SafeAreaProvider>
-      </ThemeProvider>
+    <GestureHandlerRootView style={styles.webStage}>
+      <View style={styles.phoneViewport}>
+        <ThemeProvider>
+          <SafeAreaProvider>
+            <SessionProvider>
+              <PlayerProvider>
+                <AppShell />
+              </PlayerProvider>
+            </SessionProvider>
+          </SafeAreaProvider>
+        </ThemeProvider>
+      </View>
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  webStage: {
+    flex: 1,
+    backgroundColor: '#090b10',
+    alignItems: Platform.OS === 'web' ? 'center' : 'stretch',
+    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-start',
+  },
+  phoneViewport: {
+    flex: 1,
+    width: '100%',
+    ...(Platform.OS === 'web'
+      ? ({
+          maxWidth: 420,
+          maxHeight: 900,
+          borderRadius: 32,
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.12)',
+        } as any)
+      : {}),
+  },
   root: {
     flex: 1,
   },

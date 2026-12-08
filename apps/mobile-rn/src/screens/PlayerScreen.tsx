@@ -9,6 +9,7 @@ import {
   Alert,
   FlatList,
   Linking,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -56,6 +57,62 @@ export function PlayerScreen() {
   const loadLibrary = useCallback(async () => {
     setLoading(true);
     try {
+      if (Platform.OS === 'web') {
+        const previewSamples: PlayerTrack[] = [
+          {
+            id: 'preview-1',
+            title: '04 Assubhu Bada',
+            artist: "Al-Mu'allim Ensemble",
+            durationMs: 215000,
+            source: { type: 'local', uri: '' },
+            seed: 'preview-1|04 Assubhu Bada',
+          },
+          {
+            id: 'preview-2',
+            title: 'Ya Nabi Salam Alayka',
+            artist: 'Maher & Voices',
+            durationMs: 268000,
+            source: { type: 'local', uri: '' },
+            seed: 'preview-2|Ya Nabi Salam Alayka',
+          },
+          {
+            id: 'preview-3',
+            title: "Tala' al-Badru 'Alayna",
+            artist: 'Madinah Chorus',
+            durationMs: 194000,
+            source: { type: 'local', uri: '' },
+            seed: "preview-3|Tala' al-Badru 'Alayna",
+          },
+          {
+            id: 'preview-4',
+            title: 'Hasbi Rabbi Jallallah',
+            artist: 'Sami Al-Harbi',
+            durationMs: 242000,
+            source: { type: 'local', uri: '' },
+            seed: 'preview-4|Hasbi Rabbi Jallallah',
+          },
+          {
+            id: 'preview-5',
+            title: 'Qamarun Sidnan-Nabi',
+            artist: 'Mustafa Al-Azhari',
+            durationMs: 229000,
+            source: { type: 'local', uri: '' },
+            seed: 'preview-5|Qamarun Sidnan-Nabi',
+          },
+          {
+            id: 'preview-6',
+            title: 'Rahman Ya Rahman',
+            artist: 'Mishary Al-Afasy',
+            durationMs: 256000,
+            source: { type: 'local', uri: '' },
+            seed: 'preview-6|Rahman Ya Rahman',
+          },
+        ];
+        setPermission('granted');
+        setTracks(previewSamples);
+        setArtistOf(Object.fromEntries(previewSamples.map((t2) => [t2.id, t2.artist])));
+        return;
+      }
       const perm = await MediaLibrary.getPermissionsAsync();
       let status = perm.status;
       let canAskAgain = (perm as { canAskAgain?: boolean }).canAskAgain ?? true;
