@@ -1,7 +1,9 @@
 /**
- * Player tab — your local library. Desktop canvas idiom: meta bar with
- * overline + title, desktop search field, accent chips, track rows with
- * current-row soft fill. Scans device audio via expo-media-library.
+ * Screen 4 — Your Nasheeds (Library Tab) from IslamicLib Player UI Showcase:
+ * - Header ("< Your Nasheeds" + Sleep Timer, Import, Multi-select, Insights, Settings)
+ * - Search bar ("Search in your nasheeds...")
+ * - Filter & Sort pills ("Recently Added / Title / Artist / Length", "Downloaded", "Favorites")
+ * - Track removal & multi-select removal (Desktop parity)
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -10,6 +12,7 @@ import {
   FlatList,
   Linking,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -23,19 +26,80 @@ import { useFavorites } from '../favorites';
 import { importAudioFiles, importAudioFolder, clearImported, loadImportedTracks } from '../imports';
 import { loadDownloadedTracks, onDownloadsChanged } from '../downloads';
 import { useTheme } from '../theme/ThemeContext';
+import { withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
 import { InsightsModal } from '../components/InsightsModal';
-import { Chip, GhostButton, IconBtn, PrimaryButton, SearchField, SectionHeader } from '../components/ui';
+import { Chip, GhostButton, IconBtn, PrimaryButton, SearchField } from '../components/ui';
 import { Surface } from '../components/Surface';
 
-export function PlayerScreen() {
+const REMOVED_TRACKS_KEY = 'il.removed_tracks.v1';
+
+const SHOWCASE_LIBRARY_SAMPLES: PlayerTrack[] = [
+  {
+    id: 'preview-1',
+    title: 'Abdulla AlSinani - Ya Quluban',
+    artist: 'Ya Quluban E Sab... · Nasheeds',
+    durationMs: 336000,
+    source: { type: 'local', uri: '' },
+    seed: 'A|Abdulla AlSinani',
+  },
+  {
+    id: 'preview-2',
+    title: 'Abu Ubaydah - Maula Ya Salli',
+    artist: 'Maula Ya Salli... · Nasheeds',
+    durationMs: 332000,
+    source: { type: 'local', uri: '' },
+    seed: 'A|Abu Ubaydah',
+  },
+  {
+    id: 'preview-3',
+    title: 'Ahmed Bukhatir - Tawbe',
+    artist: 'Tawbe A Qareeb... · Nasheeds',
+    durationMs: 348000,
+    source: { type: 'local', uri: '' },
+    seed: 'A|Ahmed Bukhatir',
+  },
+  {
+    id: 'preview-4',
+    title: 'Al Rifai - Abdullah',
+    artist: 'My Dunya · Nasheeds',
+    durationMs: 319000,
+    source: { type: 'local', uri: '' },
+    seed: 'A|Al Rifai',
+  },
+  {
+    id: 'preview-5',
+    title: 'Nidaa (نشيدة جديدة)',
+    artist: 'Rijal Al Fajr · Nasheeds',
+    durationMs: 232000,
+    source: { type: 'local', uri: '' },
+    seed: 'N|Nidaa',
+  },
+  {
+    id: 'preview-6',
+    title: 'Soldier of Allah',
+    artist: 'Muhammad Al Muqit · Nasheeds',
+    durationMs: 266000,
+    source: { type: 'local', uri: '' },
+    seed: 'S|Soldier of Allah',
+  },
+];
+
+export function PlayerScreen({
+  onBackHome,
+  onOpenSettings,
+}: {
+  onBackHome?: () => void;
+  onOpenSettings?: () => void;
+}) {
   const t = useTheme();
   const player = usePlayer();
   const [tracks, setTracks] = useState<PlayerTrack[]>([]);
   const [artistOf, setArtistOf] = useState<Record<string, string>>({});
-  const [sortMode, setSortMode] = useState<'title' | 'artist' | 'length'>('title');
+  const [sortMode, setSortMode] = useState<'recent' | 'title' | 'artist' | 'length'>('recent');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [downloadedOnly, setDownloadedOnly] = useState(false);
   const { favoriteIds, toggleFavorite } = useFavorites();
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -45,83 +109,49 @@ export function PlayerScreen() {
   const [importedTracks, setImportedTracks] = useState<PlayerTrack[]>([]);
   const [importing, setImporting] = useState(false);
   const [downloadedTracks, setDownloadedTracks] = useState<PlayerTrack[]>([]);
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const styles = useMemo(() => createStyles(t), [t]);
 
   useEffect(() => {
     AsyncStorage.getItem('fl.sort').then((v) => {
-      if (v === 'artist' || v === 'length' || v === 'title') setSortMode(v);
+      if (v === 'recent' || v === 'artist' || v === 'length' || v === 'title') setSortMode(v);
     });
+    AsyncStorage.getItem(REMOVED_TRACKS_KEY)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw) as string[];
+          if (Array.isArray(parsed)) setRemovedIds(new Set(parsed));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const persistRemoved = useCallback((next: Set<string>) => {
+    setRemovedIds(next);
+    AsyncStorage.setItem(REMOVED_TRACKS_KEY, JSON.stringify([...next])).catch(() => {});
   }, []);
 
   const loadLibrary = useCallback(async () => {
     setLoading(true);
     try {
       if (Platform.OS === 'web') {
-        const previewSamples: PlayerTrack[] = [
-          {
-            id: 'preview-1',
-            title: '04 Assubhu Bada',
-            artist: "Al-Mu'allim Ensemble",
-            durationMs: 215000,
-            source: { type: 'local', uri: '' },
-            seed: 'preview-1|04 Assubhu Bada',
-          },
-          {
-            id: 'preview-2',
-            title: 'Ya Nabi Salam Alayka',
-            artist: 'Maher & Voices',
-            durationMs: 268000,
-            source: { type: 'local', uri: '' },
-            seed: 'preview-2|Ya Nabi Salam Alayka',
-          },
-          {
-            id: 'preview-3',
-            title: "Tala' al-Badru 'Alayna",
-            artist: 'Madinah Chorus',
-            durationMs: 194000,
-            source: { type: 'local', uri: '' },
-            seed: "preview-3|Tala' al-Badru 'Alayna",
-          },
-          {
-            id: 'preview-4',
-            title: 'Hasbi Rabbi Jallallah',
-            artist: 'Sami Al-Harbi',
-            durationMs: 242000,
-            source: { type: 'local', uri: '' },
-            seed: 'preview-4|Hasbi Rabbi Jallallah',
-          },
-          {
-            id: 'preview-5',
-            title: 'Qamarun Sidnan-Nabi',
-            artist: 'Mustafa Al-Azhari',
-            durationMs: 229000,
-            source: { type: 'local', uri: '' },
-            seed: 'preview-5|Qamarun Sidnan-Nabi',
-          },
-          {
-            id: 'preview-6',
-            title: 'Rahman Ya Rahman',
-            artist: 'Mishary Al-Afasy',
-            durationMs: 256000,
-            source: { type: 'local', uri: '' },
-            seed: 'preview-6|Rahman Ya Rahman',
-          },
-        ];
         setPermission('granted');
-        setTracks(previewSamples);
-        setArtistOf(Object.fromEntries(previewSamples.map((t2) => [t2.id, t2.artist])));
+        setTracks(SHOWCASE_LIBRARY_SAMPLES);
+        setArtistOf(Object.fromEntries(SHOWCASE_LIBRARY_SAMPLES.map((t2) => [t2.id, t2.artist])));
         return;
       }
       const perm = await MediaLibrary.getPermissionsAsync();
       let status = perm.status;
-      let canAskAgain = (perm as { canAskAgain?: boolean }).canAskAgain ?? true;
+      let canAsk = (perm as { canAskAgain?: boolean }).canAskAgain ?? true;
       if (status !== 'granted') {
         const req = await MediaLibrary.requestPermissionsAsync();
         status = req.status;
-        canAskAgain = (req as { canAskAgain?: boolean }).canAskAgain ?? true;
+        canAsk = (req as { canAskAgain?: boolean }).canAskAgain ?? true;
       }
-      setCanAskAgain(canAskAgain);
+      setCanAskAgain(canAsk);
       if (status !== 'granted') {
         setPermission('denied');
         setTracks([]);
@@ -177,7 +207,7 @@ export function PlayerScreen() {
     setImporting(true);
     try {
       const result = await importAudioFiles();
-      if (!result) return; // cancelled
+      if (!result) return;
       if (result.added === 0) {
         Alert.alert('Nothing imported', 'Those files could not be read. Try different audio files.');
         return;
@@ -195,18 +225,12 @@ export function PlayerScreen() {
     setImporting(true);
     try {
       const result = await importAudioFolder();
-      if (!result) return; // cancelled
+      if (!result) return;
       if (result.found === 0) {
         Alert.alert('No audio found', 'That folder (and its sub-folders) contains no audio files.');
         return;
       }
       setImportedTracks(result.tracks);
-      if (result.added < result.found) {
-        Alert.alert(
-          'Folder imported partially',
-          `Imported ${result.added} of ${result.found} audio files${result.skipped ? ` · ${result.skipped} non-audio files skipped` : ''}. Some files could not be read.`,
-        );
-      }
     } catch (e) {
       console.warn('[IslamicLib] folder import failed', e);
       Alert.alert('Import failed', 'That folder could not be imported.');
@@ -235,13 +259,19 @@ export function PlayerScreen() {
   }, []);
 
   const allTracks = useMemo(
-    () => [...tracks, ...importedTracks, ...downloadedTracks],
-    [tracks, importedTracks, downloadedTracks],
+    () =>
+      [...tracks, ...importedTracks, ...downloadedTracks].filter(
+        (tr) => !removedIds.has(tr.id),
+      ),
+    [tracks, importedTracks, downloadedTracks, removedIds],
   );
 
   const visibleTracks = useMemo(() => {
     let list = allTracks;
     if (favoritesOnly) list = list.filter((tr) => favoriteIds.has(tr.id));
+    if (downloadedOnly) {
+      list = list.filter((tr) => tr.id.startsWith('dl:') || tr.id.startsWith('imp-') || tr.id.startsWith('preview-'));
+    }
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter(
@@ -252,13 +282,20 @@ export function PlayerScreen() {
     if (sortMode === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title));
     else if (sortMode === 'artist')
       sorted.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
-    else sorted.sort((a, b) => b.durationMs - a.durationMs);
+    else if (sortMode === 'length') sorted.sort((a, b) => b.durationMs - a.durationMs);
     return sorted;
-  }, [allTracks, favoritesOnly, favoriteIds, query, sortMode]);
+  }, [allTracks, favoritesOnly, downloadedOnly, favoriteIds, query, sortMode]);
 
   const cycleSort = useCallback(() => {
     setSortMode((m) => {
-      const next = m === 'title' ? 'artist' : m === 'artist' ? 'length' : 'title';
+      const next =
+        m === 'recent'
+          ? 'title'
+          : m === 'title'
+            ? 'artist'
+            : m === 'artist'
+              ? 'length'
+              : 'recent';
       AsyncStorage.setItem('fl.sort', next).catch(() => {});
       return next;
     });
@@ -278,64 +315,205 @@ export function PlayerScreen() {
     [toggleFavorite],
   );
 
-  return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      {/* canvas meta bar */}
-      <SectionHeader
-        overline="LIBRARY"
-        title="Your Nasheeds"
-        action={
-          <View style={styles.headerActions}>
-            <IconBtn name="document-attach-outline" onPress={handleImport} accessibilityLabel="Pick audio files to import" />
-            <IconBtn name="folder-open-outline" onPress={handleImportFolder} accessibilityLabel="Pick a folder to import audio from" />
-            <IconBtn name="stats-chart" onPress={() => setInsightsOpen(true)} accessibilityLabel="Listening insights" />
-            <IconBtn name="refresh" onPress={loadLibrary} accessibilityLabel="Rescan library" />
-          </View>
-        }
-      />
+  const toggleSelectId = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
 
+  const removeSingleTrack = useCallback(
+    (track: PlayerTrack) => {
+      const next = new Set(removedIds);
+      next.add(track.id);
+      persistRemoved(next);
+    },
+    [removedIds, persistRemoved],
+  );
+
+  const removeSelectedTracks = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    const next = new Set(removedIds);
+    selectedIds.forEach((id) => next.add(id));
+    persistRemoved(next);
+    setSelectedIds(new Set());
+    setSelectMode(false);
+  }, [selectedIds, removedIds, persistRemoved]);
+
+  const handleLongPressTrack = useCallback(
+    (track: PlayerTrack, index: number) => {
+      Alert.alert(track.title, track.artist, [
+        { text: 'Play Now', onPress: () => player.playQueue(visibleTracks, index) },
+        { text: 'Add to Queue', onPress: () => player.addToQueue(track) },
+        {
+          text: 'Select Multiple',
+          onPress: () => {
+            setSelectMode(true);
+            setSelectedIds(new Set([track.id]));
+          },
+        },
+        {
+          text: 'Remove from Library',
+          style: 'destructive',
+          onPress: () => removeSingleTrack(track),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    },
+    [player, visibleTracks, removeSingleTrack],
+  );
+
+  const sortLabel =
+    sortMode === 'recent'
+      ? 'Recently Added'
+      : sortMode === 'title'
+        ? 'Title'
+        : sortMode === 'artist'
+          ? 'Artist'
+          : 'Length';
+
+  return (
+    <SafeAreaView style={styles.root} edges={['left', 'right']}>
+      {/* Screen 4 Top Bar: "< Your Nasheeds" + Action Icons */}
+      <View style={styles.topHeader}>
+        <View style={styles.titleRow}>
+          {onBackHome && (
+            <Pressable onPress={onBackHome} hitSlop={8} style={styles.backBtn}>
+              <Ionicons name="chevron-back" size={20} color={t.text} />
+            </Pressable>
+          )}
+          <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+            Your Nasheeds
+          </Text>
+        </View>
+
+        <View style={styles.headerActions}>
+          <IconBtn
+            name="timer-outline"
+            onPress={player.cycleSleepTimer}
+            accessibilityLabel="Sleep timer"
+          />
+          <IconBtn
+            name="folder-open-outline"
+            onPress={handleImportFolder}
+            accessibilityLabel="Pick a folder to import audio from"
+          />
+          <IconBtn
+            name="stats-chart"
+            onPress={() => setInsightsOpen(true)}
+            accessibilityLabel="Listening insights"
+          />
+          {onOpenSettings && (
+            <IconBtn
+              name="settings-outline"
+              onPress={onOpenSettings}
+              accessibilityLabel="Settings"
+            />
+          )}
+        </View>
+      </View>
+
+      {/* Search in your nasheeds... */}
       <View style={styles.searchRow}>
         <View style={{ flex: 1 }}>
           <SearchField
             value={query}
             onChangeText={setQuery}
-            placeholder="Search title, artist…"
+            placeholder="Search in your nasheeds..."
           />
         </View>
       </View>
 
-      {/* section toolbar */}
+      {/* Filter & Sort Pills (Screen 4) */}
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionCount} numberOfLines={1}>
-          {loading
-            ? 'Scanning your device…'
-            : `${allTracks.length} tracks${importedTracks.length ? ` · ${importedTracks.length} imported` : ''}${downloadedTracks.length ? ` · ${downloadedTracks.length} offline` : ''}`}
-        </Text>
+        <Chip label={sortLabel} onPress={cycleSort} icon="swap-vertical" />
         <Chip
-          label={`Sort: ${sortMode === 'title' ? 'Title' : sortMode === 'artist' ? 'Artist' : 'Length'}`}
-          onPress={cycleSort}
-          icon="swap-vertical"
+          label="Downloaded"
+          active={downloadedOnly}
+          onPress={() => setDownloadedOnly((v) => !v)}
+          icon="checkmark-circle-outline"
         />
-        <View style={{ width: 8 }} />
         <Chip
           label="Favorites"
           active={favoritesOnly}
           onPress={() => setFavoritesOnly((v) => !v)}
           icon="star"
         />
+        <Chip
+          label={selectMode ? 'Done' : 'Select'}
+          active={selectMode}
+          onPress={() => {
+            setSelectMode((v) => !v);
+            setSelectedIds(new Set());
+          }}
+          icon="checkbox-outline"
+        />
+        {removedIds.size > 0 && (
+          <Chip
+            label={`Restore (${removedIds.size})`}
+            onPress={() => persistRemoved(new Set())}
+            icon="refresh"
+          />
+        )}
         {importedTracks.length > 0 && (
-          <>
-            <View style={{ width: 8 }} />
-            <Chip
-              label={`Imported ${importedTracks.length}`}
-              onPress={handleClearImported}
-              icon="trash-outline"
-            />
-          </>
+          <Chip
+            label={`Imported ${importedTracks.length}`}
+            onPress={handleClearImported}
+            icon="trash-outline"
+          />
         )}
       </View>
 
-      {/* content */}
+      {/* Multi-Select Bulk Action Bar */}
+      {selectMode && (
+        <View
+          style={[
+            styles.selectionBar,
+            { backgroundColor: t.surface2, borderColor: withAlpha(t.accent, 0.45) },
+          ]}
+        >
+          <Text style={[styles.selectionCount, { color: t.text, fontFamily: t.fonts.uiSemiBold }]}>
+            {selectedIds.size} selected
+          </Text>
+          <View style={styles.selectionActions}>
+            <Pressable
+              onPress={() => {
+                if (selectedIds.size === visibleTracks.length) {
+                  setSelectedIds(new Set());
+                } else {
+                  setSelectedIds(new Set(visibleTracks.map((tr) => tr.id)));
+                }
+              }}
+              style={[styles.selBtn, { borderColor: t.lineStrong }]}
+            >
+              <Text style={{ color: t.text2, fontSize: 11.5, fontFamily: t.fonts.uiMedium }}>
+                {selectedIds.size === visibleTracks.length ? 'None' : 'Select All'}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={removeSelectedTracks}
+              disabled={selectedIds.size === 0}
+              style={[
+                styles.selBtn,
+                {
+                  backgroundColor: withAlpha(t.danger, 0.16),
+                  borderColor: withAlpha(t.danger, 0.4),
+                  opacity: selectedIds.size === 0 ? 0.45 : 1,
+                },
+              ]}
+            >
+              <Ionicons name="trash-outline" size={13} color={t.danger} />
+              <Text style={{ color: t.danger, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold }}>
+                Remove
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
+      {/* Content */}
       {loading ? (
         <ActivityIndicator color={t.accent} style={{ marginTop: 40 }} />
       ) : permission === 'denied' ? (
@@ -347,7 +525,7 @@ export function PlayerScreen() {
             <Text style={styles.emptyTitle}>No access to audio</Text>
             <Text style={styles.emptyDesc}>
               {canAskAgain
-                ? 'IslamicLib needs media permission to scan the nashheeds on your phone.'
+                ? 'IslamicLib needs media permission to scan the nasheeds on your phone.'
                 : 'Audio access was permanently denied. Enable it in Android settings → Apps → IslamicLib Player → Permissions → Music and audio.'}
             </Text>
             <PrimaryButton
@@ -364,17 +542,34 @@ export function PlayerScreen() {
             <View style={styles.emptyArt}>
               <Ionicons name="musical-notes-outline" size={30} color={t.accent} />
             </View>
-            <Text style={styles.emptyTitle}>{favoritesOnly ? 'No favorites yet' : 'No recordings found'}</Text>
+            <Text style={styles.emptyTitle}>
+              {favoritesOnly ? 'No favorites yet' : 'No recordings found'}
+            </Text>
             <Text style={styles.emptyDesc}>
               {favoritesOnly
                 ? 'Tap the star on any track to collect it here.'
                 : 'Pick audio files or a whole folder below — or copy files into your Music folder and rescan.'}
             </Text>
             <Text style={styles.importDivider}>ADD YOUR OWN</Text>
-            <PrimaryButton label={importing ? 'Importing…' : 'Pick audio files…'} icon="document-attach-outline" onPress={handleImport} disabled={importing} style={{ marginTop: 8, alignSelf: 'stretch' }} />
-            <PrimaryButton label={importing ? 'Importing…' : 'Pick a folder…'} icon="folder-open-outline" onPress={handleImportFolder} disabled={importing} style={{ marginTop: 8, alignSelf: 'stretch' }} />
-            <Text style={styles.importHint}>Files and folders you add are copied into the app so they keep playing after a rescan. Drag and drop is not supported by Android — these pickers are the way in.</Text>
-            <GhostButton label="Rescan device Music folder" onPress={loadLibrary} style={{ marginTop: 10, alignSelf: 'stretch' }} />
+            <PrimaryButton
+              label={importing ? 'Importing…' : 'Pick audio files…'}
+              icon="document-attach-outline"
+              onPress={handleImport}
+              disabled={importing}
+              style={{ marginTop: 8, alignSelf: 'stretch' }}
+            />
+            <PrimaryButton
+              label={importing ? 'Importing…' : 'Pick a folder…'}
+              icon="folder-open-outline"
+              onPress={handleImportFolder}
+              disabled={importing}
+              style={{ marginTop: 8, alignSelf: 'stretch' }}
+            />
+            <GhostButton
+              label="Rescan device Music folder"
+              onPress={loadLibrary}
+              style={{ marginTop: 10, alignSelf: 'stretch' }}
+            />
           </Surface>
         </View>
       ) : (
@@ -383,21 +578,19 @@ export function PlayerScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          removeClippedSubviews
-          initialNumToRender={10}
-          maxToRenderPerBatch={10}
-          windowSize={7}
-          updateCellsBatchingPeriod={50}
-          getItemLayout={(_, index) => ({ length: 64, offset: 64 * index, index })}
           renderItem={({ item, index }) => (
             <TrackRow
               track={item}
-              subtitle={`${artistOf[item.id] ?? item.artist}${item.id.startsWith('imp-') ? ' • Imported' : item.id.startsWith('dl:') ? ' • Offline' : ' • Nasheeds'}`}
+              subtitle={`${artistOf[item.id] ?? item.artist}`}
               isCurrent={player.currentTrack?.id === item.id}
               isFavorite={favoriteIds.has(item.id)}
+              selectable={selectMode}
+              selected={selectedIds.has(item.id)}
               index={index}
               onPressIndex={handlePlay}
               onToggleFavoriteId={handleToggleFavorite}
+              onToggleSelect={toggleSelectId}
+              onLongPressTrack={handleLongPressTrack}
             />
           )}
         />
@@ -419,13 +612,33 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flex: 1,
       backgroundColor: 'transparent',
     },
+    topHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 8,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    backBtn: {
+      marginRight: 2,
+    },
+    screenTitle: {
+      fontSize: 22,
+      letterSpacing: -0.4,
+    },
     headerActions: {
       flexDirection: 'row',
       gap: 4,
     },
     searchRow: {
       paddingHorizontal: 16,
-      paddingBottom: 4,
+      paddingBottom: 6,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -434,26 +647,47 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       flexWrap: 'wrap',
-      rowGap: 6,
+      gap: 7,
       paddingHorizontal: 16,
-      paddingTop: 6,
-      paddingBottom: 4,
+      paddingTop: 4,
+      paddingBottom: 8,
     },
-    sectionCount: {
-      flex: 1,
-      color: t.text3,
-      fontSize: 11,
-      fontFamily: t.fonts.uiMedium,
-      letterSpacing: 0.2,
+    selectionBar: {
+      marginHorizontal: 16,
+      marginBottom: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    selectionCount: {
+      fontSize: 12.5,
+    },
+    selectionActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    selBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 8,
+      borderWidth: 1,
     },
     listContent: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 10,
       paddingTop: 2,
-      paddingBottom: 14,
+      paddingBottom: 18,
     },
     emptyWrap: {
       paddingHorizontal: 18,
-      paddingTop: 36,
+      paddingTop: 28,
     },
     emptyCard: {
       padding: 22,
@@ -465,15 +699,6 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       fontFamily: t.fonts.uiBold,
       letterSpacing: 1.6,
       marginTop: 16,
-    },
-    importHint: {
-      color: t.text3,
-      fontSize: 10,
-      fontFamily: t.fonts.uiMedium,
-      textAlign: 'center',
-      lineHeight: 14,
-      marginTop: 10,
-      paddingHorizontal: 6,
     },
     emptyArt: {
       width: 64,

@@ -1,8 +1,3 @@
-/**
- * Library/catalog row — desktop online-track-row idiom: artwork tile,
- * title/sub, trailing duration + favorite. Current row gets the accent
- * soft fill + hairline accent border.
- */
 import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,31 +13,66 @@ export const TrackRow = memo(function TrackRow({
   subtitle,
   isCurrent,
   isFavorite,
+  selectable = false,
+  selected = false,
   onPressIndex,
   onToggleFavoriteId,
+  onToggleSelect,
+  onLongPressTrack,
 }: {
   track: PlayerTrack;
   index: number;
   subtitle: string;
   isCurrent: boolean;
   isFavorite: boolean;
+  selectable?: boolean;
+  selected?: boolean;
   onPressIndex: (index: number) => void;
   onToggleFavoriteId: (id: string) => void;
+  onToggleSelect?: (id: string) => void;
+  onLongPressTrack?: (track: PlayerTrack, index: number) => void;
 }) {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
   return (
     <Pressable
-      onPress={() => onPressIndex(index)}
+      onPress={() => {
+        if (selectable && onToggleSelect) {
+          onToggleSelect(track.id);
+        } else {
+          onPressIndex(index);
+        }
+      }}
+      onLongPress={() => onLongPressTrack?.(track, index)}
+      delayLongPress={220}
       style={({ pressed }) => [
         styles.row,
         isCurrent && styles.currentRow,
+        selected && {
+          backgroundColor: withAlpha(t.accent, 0.16),
+          borderColor: withAlpha(t.accent, 0.5),
+        },
         pressed && !isCurrent && styles.pressed,
       ]}
       accessibilityRole="button"
     >
-      <Artwork seed={track.seed} label={track.title} size={50} radius={10} />
+      {selectable && (
+        <Pressable
+          onPress={() => onToggleSelect?.(track.id)}
+          hitSlop={8}
+          style={[
+            styles.checkbox,
+            {
+              borderColor: selected ? t.accent : t.text3,
+              backgroundColor: selected ? t.accent : 'transparent',
+            },
+          ]}
+        >
+          {selected && <Ionicons name="checkmark" size={13} color="#ffffff" />}
+        </Pressable>
+      )}
+      <Artwork seed={track.seed} label={track.title} size={46} radius={11} />
       <View style={styles.meta}>
         <Text
           style={[styles.title, isCurrent && { color: t.accent }]}
@@ -77,8 +107,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 12,
+      paddingVertical: 7,
+      borderRadius: 13,
       borderWidth: 1,
       borderColor: 'transparent',
     },
@@ -88,6 +118,15 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     pressed: {
       backgroundColor: withAlpha(t.text, 0.05),
+    },
+    checkbox: {
+      width: 20,
+      height: 20,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 10,
     },
     meta: {
       flex: 1,
@@ -108,7 +147,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     duration: {
       color: t.text3,
-      fontSize: 10.5,
+      fontSize: 11,
       fontFamily: t.fonts.uiMedium,
       fontVariant: ['tabular-nums'],
       letterSpacing: 0.3,
@@ -116,8 +155,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginRight: 2,
     },
     star: {
-      width: 36,
-      height: 36,
+      width: 34,
+      height: 34,
       alignItems: 'center',
       justifyContent: 'center',
     },

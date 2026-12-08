@@ -1,13 +1,24 @@
 /**
- * IslamicLib Player — app shell, desktop-parity chrome:
- * safe-area 40px window-chrome bar (brand mark + search → command palette),
- * ambient material backdrop, swipeable pager between the five tabs
- * (edge-to-edge horizontal swipe), sidebar-idiom bottom tab bar,
- * slim mini player above it, immersive Now Playing stage.
- * Screens read colors/materials from ThemeProvider.
+ * IslamicLib Player — Android React Native App Shell matching all 15 screens
+ * of the IslamicLib Player UI Showcase:
+ *  1. Splash Screen (StartupSplash)
+ *  2. Onboarding (OnboardingModal)
+ *  3. Home (Discover) — HomeScreen
+ *  4. Nasheeds List — PlayerScreen (Library tab)
+ *  5. Player (Now Playing) — NowPlayingModal
+ *  6. Queue & Lyrics — NowPlayingModal Queue/Lyrics sheet
+ *  7. Online Catalog — OnlineScreen (Browse tab)
+ *  8. Qur'an (Surahs) — QuranScreen (Qur'an tab)
+ *  9. Surah Reading — QuranScreen Reading Modal
+ * 10. Daily Practice — WorshipScreen (Practice tab)
+ * 11. Dhikr Counter — WorshipScreen Counter Studio
+ * 12. Settings — SettingsScreen Modal / sheet
+ * 13. Theme Selection — SettingsScreen ('appearance')
+ * 14. Surface Material — SettingsScreen ('material')
+ * 15. Accent Color — SettingsScreen ('accent')
  */
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,30 +29,39 @@ import { AppPager, type AppPagerHandle } from './src/components/AppPager';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider } from './src/auth/SessionContext';
-import { PlayerProvider } from './src/player/PlayerContext';
+import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
-import { usePlayer } from './src/player/PlayerContext';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { CommandPalette } from './src/components/CommandPalette';
 import { RadialGlow } from './src/components/ui';
+import {
+  checkOnboardingSeen,
+  markOnboardingSeen,
+  OnboardingModal,
+  StartupSplash,
+} from './src/components/StartupSplash';
+import { HomeScreen } from './src/screens/HomeScreen';
 import { PlayerScreen } from './src/screens/PlayerScreen';
 import { OnlineScreen } from './src/screens/OnlineScreen';
 import { QuranScreen } from './src/screens/QuranScreen';
 import { WorshipScreen } from './src/screens/WorshipScreen';
-import { SettingsScreen } from './src/screens/SettingsScreen';
+import { SettingsScreen, SettingsSubScreen } from './src/screens/SettingsScreen';
 
-const ROUTES = ['Player', 'Online', "Qur'an", 'Worship', 'Settings'] as const;
+const ROUTES = ['Home', 'Browse', "Qur'an", 'Practice', 'Library'] as const;
 type RouteName = (typeof ROUTES)[number];
 
 const TAB_ICONS: Record<RouteName, keyof typeof Ionicons.glyphMap> = {
-  Player: 'musical-notes',
-  Online: 'compass',
+  Home: 'home',
+  Browse: 'compass',
   "Qur'an": 'book',
-  Worship: 'heart',
-  Settings: 'settings',
+  Practice: 'sparkles',
+  Library: 'musical-notes',
 };
 
 const routeIndex = (name: string): number => {
+  if (name === 'Player') return 4;
+  if (name === 'Online') return 1;
+  if (name === 'Worship') return 3;
   const i = ROUTES.indexOf(name as RouteName);
   return i === -1 ? 0 : i;
 };
@@ -73,7 +93,15 @@ function AmbientScene() {
 
 /* ---------------- Window chrome bar ---------------- */
 
-function ChromeBar({ onOpenPalette }: { onOpenPalette: () => void }) {
+function ChromeBar({
+  onOpenPalette,
+  onOpenSettings,
+  onOpenOnboarding,
+}: {
+  onOpenPalette: () => void;
+  onOpenSettings: () => void;
+  onOpenOnboarding: () => void;
+}) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -82,8 +110,9 @@ function ChromeBar({ onOpenPalette }: { onOpenPalette: () => void }) {
         styles.chrome,
         {
           paddingTop: insets.top,
-          height: 40 + insets.top,
-          backgroundColor: t.mode === 'dark' ? 'rgba(10, 12, 18, 0.72)' : 'rgba(255,255,255,0.72)',
+          height: 42 + insets.top,
+          backgroundColor:
+            t.mode === 'dark' ? 'rgba(13, 10, 26, 0.84)' : 'rgba(255,255,255,0.84)',
           borderBottomColor: t.line,
         },
       ]}
@@ -93,23 +122,45 @@ function ChromeBar({ onOpenPalette }: { onOpenPalette: () => void }) {
         style={styles.chromeMark}
         accessibilityIgnoresInvertColors
       />
-      <Text style={[styles.chromeWordmark, { color: t.text3, fontFamily: t.fonts.uiBold }]}>
-        ISLAMICLIB PLAYER
+      <Text style={[styles.chromeWordmark, { color: t.text2, fontFamily: t.fonts.uiBold }]}>
+        ISLAMICLIB
       </Text>
       <View style={{ flex: 1 }} />
       <Pressable
+        onPress={onOpenOnboarding}
+        style={({ pressed }) => [
+          styles.chromeAction,
+          pressed && { backgroundColor: t.accentSoft12 },
+        ]}
+        accessibilityLabel="Preview Splash & Onboarding"
+      >
+        <Ionicons name="sparkles-outline" size={15} color={t.accent} />
+      </Pressable>
+      <Pressable
         onPress={onOpenPalette}
-        style={({ pressed }) => [styles.chromeAction, pressed && { backgroundColor: t.accentSoft12 }]}
+        style={({ pressed }) => [
+          styles.chromeAction,
+          pressed && { backgroundColor: t.accentSoft12 },
+        ]}
         accessibilityLabel="Open command palette"
-        accessibilityRole="button"
       >
         <Ionicons name="search" size={15} color={t.text2} />
+      </Pressable>
+      <Pressable
+        onPress={onOpenSettings}
+        style={({ pressed }) => [
+          styles.chromeAction,
+          pressed && { backgroundColor: t.accentSoft12 },
+        ]}
+        accessibilityLabel="Open settings & themes"
+      >
+        <Ionicons name="settings-outline" size={16} color={t.text2} />
       </Pressable>
     </View>
   );
 }
 
-/* ---------------- Tab bar (sidebar idiom) ---------------- */
+/* ---------------- Bottom 5-Tab Bar (Showcase Screens 3, 4, 7, 8, 10) ---------------- */
 
 function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
   const t = useTheme();
@@ -120,15 +171,14 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
       <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
         {ROUTES.map((name, i) => {
           const focused = index === i;
-          const onPress = () => onSelect(i);
           return (
             <Pressable
               key={name}
-              onPress={onPress}
+              onPress={() => onSelect(i)}
               accessibilityRole="button"
               accessibilityState={focused ? { selected: true } : {}}
               accessibilityLabel={name}
-              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.62 }]}
+              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.68 }]}
             >
               <View
                 style={[
@@ -136,18 +186,14 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
                   focused && {
                     overflow: 'hidden',
                     borderColor: withAlpha(t.accent, 0.65),
-                    shadowColor: t.accent,
-                    shadowOpacity: 0.55,
-                    shadowRadius: 12,
-                    elevation: 6,
                   },
                 ]}
               >
                 {focused ? (
                   <LinearGradient
-                    colors={[t.accent, mix(t.accent, '#000000', 0.38)]}
-                    start={{ x: 0.3, y: 0 }}
-                    end={{ x: 0.7, y: 1 }}
+                    colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
+                    start={{ x: 0.2, y: 0 }}
+                    end={{ x: 0.8, y: 1 }}
                     style={StyleSheet.absoluteFill}
                   />
                 ) : (
@@ -155,8 +201,8 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
                 )}
                 <Ionicons
                   name={TAB_ICONS[name]}
-                  size={17}
-                  color={focused ? '#0d0d10' : t.text2}
+                  size={16}
+                  color={focused ? '#ffffff' : t.text2}
                 />
               </View>
               <Text
@@ -166,7 +212,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
                 ]}
                 numberOfLines={1}
               >
-                {name.toUpperCase()}
+                {name}
               </Text>
             </Pressable>
           );
@@ -184,30 +230,65 @@ function AppShell() {
   const pagerRef = useRef<AppPagerHandle>(null);
   const [index, setIndex] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSub, setSettingsSub] = useState<SettingsSubScreen>('main');
+  const [showSplash, setShowSplash] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
-  const goTo = useCallback((route: string) => {
-    const i = routeIndex(route);
-    pagerRef.current?.setPage(i);
-    setIndex(i);
+  useEffect(() => {
+    checkOnboardingSeen().then((seen: boolean) => {
+      if (!seen) {
+        // Accessible anytime via the top sparkles icon
+      }
+    });
   }, []);
+
+  const openSettings = useCallback((sub: SettingsSubScreen = 'main') => {
+    setSettingsSub(sub);
+    setSettingsOpen(true);
+  }, []);
+
+  const goTo = useCallback(
+    (route: string) => {
+      if (route === 'Settings') {
+        openSettings('main');
+        return;
+      }
+      const i = routeIndex(route);
+      pagerRef.current?.setPage(i);
+      setIndex(i);
+    },
+    [openSettings],
+  );
 
   const tabs = useMemo(
     () => [
-      <PlayerScreen key="Player" />,
-      <OnlineScreen key="Online" onRequestSignIn={() => goTo('Settings')} />,
+      <HomeScreen
+        key="Home"
+        onNavigate={(tab: string) => goTo(tab)}
+        onOpenSettings={() => openSettings('main')}
+        onOpenPalette={() => setPaletteOpen(true)}
+      />,
+      <OnlineScreen
+        key="Browse"
+        onRequestSignIn={() => openSettings('main')}
+        onNavigateTab={(tab: string) => goTo(tab)}
+      />,
       <QuranScreen key="Qur'an" />,
-      <WorshipScreen key="Worship" />,
-      <SettingsScreen key="Settings" />,
+      <WorshipScreen key="Practice" />,
+      <PlayerScreen key="Library" />,
     ],
-    [goTo],
+    [goTo, openSettings],
   );
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <AmbientScene />
-      <ChromeBar onOpenPalette={() => setPaletteOpen(true)} />
-      {/* Swipe between tabs — locked while Now Playing is open so the two
-          gesture systems never fight (the stage owns swipes then). */}
+      <ChromeBar
+        onOpenPalette={() => setPaletteOpen(true)}
+        onOpenSettings={() => openSettings('main')}
+        onOpenOnboarding={() => setShowSplash(true)}
+      />
       <AppPager
         ref={pagerRef}
         index={index}
@@ -217,6 +298,45 @@ function AppShell() {
       />
       <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
       <NowPlayingModal />
+
+      {/* Settings & Customization Modal (Screens 12, 13, 14, 15) */}
+      <Modal
+        visible={settingsOpen}
+        animationType="slide"
+        onRequestClose={() => setSettingsOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: t.bg }}>
+          <SettingsScreen
+            initialSubScreen={settingsSub}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </View>
+      </Modal>
+
+      {/* Screen 1: Startup Splash */}
+      {showSplash && (
+        <StartupSplash
+          onFinish={() => {
+            setShowSplash(false);
+            setShowOnboarding(true);
+          }}
+        />
+      )}
+
+      {/* Screen 2: Onboarding Modal */}
+      <OnboardingModal
+        visible={showOnboarding}
+        onDone={() => {
+          markOnboardingSeen();
+          setShowOnboarding(false);
+        }}
+        onLogin={() => {
+          markOnboardingSeen();
+          setShowOnboarding(false);
+          openSettings('main');
+        }}
+      />
+
       <CommandPalette
         visible={paletteOpen}
         onClose={() => setPaletteOpen(false)}
@@ -236,9 +356,8 @@ export default function App() {
     'AmiriQuran-Regular': require('./assets/fonts/AmiriQuran-Regular.ttf'),
   });
 
-  // Keep the native splash up until brand fonts are ready.
   if (!fontsLoaded) {
-    return <View style={{ flex: 1, backgroundColor: '#160f14' }} />;
+    return <View style={{ flex: 1, backgroundColor: '#0d0a1a' }} />;
   }
 
   return (
@@ -260,32 +379,25 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  pager: {
-    flex: 1,
-  },
-  pagerPage: {
-    flex: 1,
-  },
   chrome: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
   chromeMark: {
-    width: 19,
-    height: 19,
+    width: 18,
+    height: 18,
     borderRadius: 5,
   },
   chromeWordmark: {
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 1.8,
-    fontWeight: '700',
   },
   chromeAction: {
     width: 30,
-    height: 28,
+    height: 30,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
@@ -295,29 +407,28 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingTop: 7,
-    minHeight: 58,
+    paddingTop: 6,
+    paddingHorizontal: 6,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'center',
+    gap: 3,
     paddingVertical: 2,
   },
   tabIconTile: {
-    width: 36,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent',
   },
   tabLabel: {
-    fontSize: 7.5,
-    letterSpacing: 1.3,
-    fontFamily: 'Inter-Bold',
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
 });

@@ -23,14 +23,15 @@ export interface OnlineTrack {
   slug: string;
   title: string;
   artist: string;
-  artistSlug: string;
+  artistSlug?: string;
   durationSeconds: number;
   artworkUrl: string | null;
-  offlineAllowed: boolean;
+  offlineAllowed?: boolean;
   downloadAllowed: boolean;
-  recordingType: string;
-  language: string;
-  albumTitle: string | null;
+  recordingType?: string;
+  language?: string;
+  albumTitle?: string | null;
+  album?: string | null;
 }
 export interface OnlinePage {
   items: OnlineTrack[];

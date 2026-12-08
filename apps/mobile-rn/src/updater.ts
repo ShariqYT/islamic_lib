@@ -103,8 +103,26 @@ export function getLastMobileUpdateCheck(): MobileUpdateCheckResult | null {
 }
 
 export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> {
-  // 1. Check IslamicLib website /api/releases/latest first (works for both
-  // private and public GitHub repos and reads public/releases/latest.json).
+  // 1. Check live GitHub Releases API first (authoritative source of truth for
+  // Android .apk tags & release notes).
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+  };
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      { headers },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as GhRelease;
+      cachedCheck = parseRelease(data);
+      return cachedCheck;
+    }
+  } catch {
+    // Fall through to website endpoint if GitHub API is unreachable
+  }
+
+  // 2. Fallback: Check IslamicLib website /api/releases/latest
   try {
     const res = await fetch(`${BASE}/api/releases/latest`);
     if (res.ok) {
@@ -142,24 +160,6 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
           `${BASE}/api/releases/download/android-apk`,
         checkedAt: Date.now(),
       };
-      return cachedCheck;
-    }
-  } catch {
-    // Fallback to public GitHub API
-  }
-
-  // 2. Fallback: Check public GitHub Releases API directly
-  const headers: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-  };
-  try {
-    const res = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers },
-    );
-    if (res.ok) {
-      const data = (await res.json()) as GhRelease;
-      cachedCheck = parseRelease(data);
       return cachedCheck;
     }
   } catch {

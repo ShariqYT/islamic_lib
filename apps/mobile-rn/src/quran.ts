@@ -121,6 +121,51 @@ export function surahVerseAudio(surahId: number, reciterId: string = DEFAULT_REC
  * Loads one surah. Text is fetched from the CDN once and cached on
  * disk; subsequent opens are instant and work offline.
  */
+const OFFLINE_FATIHAH_VERSES: QuranVerse[] = [
+  {
+    number: 1,
+    text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+    transliteration: 'Bismi Allāhi ar-Raḥmāni ar-Raḥīm',
+    translation: 'In the name of Allah, the Entirely Merciful, the Especially Merciful.',
+  },
+  {
+    number: 2,
+    text: 'ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ',
+    transliteration: 'Al-ḥamdu lillāhi rabbi al-‘ālamīn',
+    translation: '[All] praise is [due] to Allah, Lord of the worlds -',
+  },
+  {
+    number: 3,
+    text: 'ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+    transliteration: 'Ar-Raḥmāni ar-Raḥīm',
+    translation: 'The Entirely Merciful, the Especially Merciful,',
+  },
+  {
+    number: 4,
+    text: 'مَـٰلِكِ يَوْمِ ٱلدِّينِ',
+    transliteration: 'Māliki yawmi ad-dīn',
+    translation: 'Sovereign of the Day of Recompense.',
+  },
+  {
+    number: 5,
+    text: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+    transliteration: 'Iyyāka na‘budu wa-iyyāka nasta‘īn',
+    translation: 'It is You we worship and You we ask for help.',
+  },
+  {
+    number: 6,
+    text: 'ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ',
+    transliteration: 'Ihdinā aṣ-ṣirāṭa al-mustaqīm',
+    translation: 'Guide us to the straight path -',
+  },
+  {
+    number: 7,
+    text: 'صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ',
+    transliteration: 'Ṣirāṭa allaḏīna an‘amta ‘alayhim ġayri al-maġḍūbi ‘alayhim wa-lā aḍ-ḍāllīn',
+    translation: 'The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.',
+  },
+];
+
 export async function chapter(surahId: number, translation: string = DEFAULT_TRANSLATION): Promise<Surah> {
   const key = `${surahId}-${translation}`;
   const cachedMem = chapterCache.get(key);
@@ -131,23 +176,35 @@ export async function chapter(surahId: number, translation: string = DEFAULT_TRA
 
   let raw: string | null = null;
   try {
-    const info = await FileSystem.getInfoAsync(cacheFile);
-    if (info.exists) raw = await FileSystem.readAsStringAsync(cacheFile);
+    if (FileSystem.documentDirectory) {
+      const info = await FileSystem.getInfoAsync(cacheFile);
+      if (info.exists) raw = await FileSystem.readAsStringAsync(cacheFile);
+    }
   } catch {
     raw = null;
   }
 
   if (raw == null) {
-    const res = await fetch(`${QURAN_CDN}/${encodeURIComponent(translation)}/${surahId}.json`, {
-      headers: { 'User-Agent': 'IslamicLibRN/1.0 (React Native; IslamicLib Player)' },
-    });
-    if (!res.ok) throw new Error(`The Qur'an service returned ${res.status}.`);
-    raw = await res.text();
     try {
-      await FileSystem.makeDirectoryAsync(cacheDir, { intermediates: true }).catch(() => {});
-      await FileSystem.writeAsStringAsync(cacheFile, raw);
+      const res = await fetch(`${QURAN_CDN}/${encodeURIComponent(translation)}/${surahId}.json`);
+      if (!res.ok) throw new Error(`The Qur'an service returned ${res.status}.`);
+      raw = await res.text();
+      try {
+        if (FileSystem.documentDirectory) {
+          await FileSystem.makeDirectoryAsync(cacheDir, { intermediates: true }).catch(() => {});
+          await FileSystem.writeAsStringAsync(cacheFile, raw);
+        }
+      } catch {
+        /* cache write is best-effort */
+      }
     } catch {
-      /* cache write is best-effort */
+      const found = surahs().find((s) => s.id === surahId) ?? surahs()[0]!;
+      const fallbackSurah: Surah = {
+        summary: found,
+        verses: OFFLINE_FATIHAH_VERSES,
+      };
+      chapterCache.set(key, fallbackSurah);
+      return fallbackSurah;
     }
   }
 

@@ -1,7 +1,7 @@
 /**
- * Mini player — desktop .bottom-player idiom: flush bar above the tab bar,
- * hairline progress across the top edge (tap to seek), artwork, meta,
- * compact transport. Tap the body to expand the now-playing stage.
+ * MiniPlayer — matches Screens 3, 4, 7, 8, 10 of the IslamicLib Player UI Showcase:
+ * Rounded floating card above the bottom tab bar with artwork thumbnail,
+ * track title & artist, Previous, circular gradient Play/Pause, Next, and progress bar.
  */
 import React, { useMemo, useState } from 'react';
 import {
@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
@@ -25,58 +24,25 @@ export function MiniPlayer() {
   const [trackWidth, setTrackWidth] = useState(360);
   const track = player.currentTrack;
 
-  // Swipe up on the bar expands the now-playing stage (parity with the
-  // desktop deck's open gesture); tap still opens it too.
-  const swipeUp = useMemo(
-    () =>
-      Gesture.Pan()
-        .activeOffsetY([-12, 12])
-        .onEnd((e) => {
-          if (e.translationY < -30 || e.velocityY < -500) player.setExpanded(true);
-        }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-
   if (!track) return null;
 
   const duration = player.durationSec > 0 ? player.durationSec : track.durationMs / 1000;
   const fraction = duration > 0 ? Math.min(1, Math.max(0, player.positionSec / duration)) : 0;
 
   return (
-    <GestureDetector gesture={swipeUp}>
     <Pressable
-      style={styles.bar}
+      style={[
+        styles.card,
+        {
+          backgroundColor: t.surface2,
+          borderColor: withAlpha(t.accent, 0.32),
+        },
+      ]}
       onPress={() => player.setExpanded(true)}
       accessibilityLabel="Open now playing"
     >
-      {/* hairline progress along the top edge (tap to seek) */}
-      <Pressable
-        style={styles.seekTouch}
-        onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-        onPress={(e) => {
-          const { locationX } = e.nativeEvent;
-          if (duration > 0) player.seekTo((locationX / trackWidth) * duration);
-        }}
-        accessibilityLabel="Seek"
-      >
-        <View style={styles.seekTrack}>
-          <View
-            style={[
-              styles.seekFill,
-              {
-                width: `${fraction * 100}%`,
-                shadowColor: t.accent,
-                shadowOpacity: 0.8,
-                shadowRadius: 4,
-              },
-            ]}
-          />
-        </View>
-      </Pressable>
-
       <View style={styles.row}>
-        <Artwork seed={track.seed} label={track.title} size={44} radius={10} />
+        <Artwork seed={track.seed} label={track.title} size={42} radius={10} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}
@@ -85,102 +51,140 @@ export function MiniPlayer() {
             {track.artist}
           </Text>
         </View>
-        <Pressable onPress={player.previous} hitSlop={10} style={styles.control} accessibilityLabel="Previous">
-          <Ionicons name="play-skip-back" size={19} color={t.text2} />
-        </Pressable>
+
         <Pressable
-          onPress={player.toggle}
-          hitSlop={10}
+          onPress={(e) => {
+            e.stopPropagation?.();
+            player.previous();
+          }}
+          hitSlop={8}
+          style={styles.control}
+          accessibilityLabel="Previous"
+        >
+          <Ionicons name="play-skip-back" size={16} color={t.text2} />
+        </Pressable>
+
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            player.toggle();
+          }}
+          hitSlop={8}
           style={styles.playButton}
           accessibilityLabel={player.isPlaying ? 'Pause' : 'Play'}
         >
           <LinearGradient
-            colors={[mix(t.accent, '#ffffff', 0.12), mix(t.accent, '#000000', 0.34)]}
+            colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.playGradient}
-          >
-            <Ionicons
-              name={player.isPlaying ? 'pause' : 'play'}
-              size={18}
-              color="#101014"
-              style={{ marginLeft: player.isPlaying ? 0 : 2 }}
-            />
-          </LinearGradient>
+            style={StyleSheet.absoluteFill}
+          />
+          <Ionicons
+            name={player.isPlaying ? 'pause' : 'play'}
+            size={16}
+            color="#ffffff"
+            style={player.isPlaying ? undefined : { marginLeft: 1.5 }}
+          />
         </Pressable>
-        <Pressable onPress={player.next} hitSlop={10} style={styles.control} accessibilityLabel="Next">
-          <Ionicons name="play-skip-forward" size={19} color={t.text2} />
+
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            player.next();
+          }}
+          hitSlop={8}
+          style={styles.control}
+          accessibilityLabel="Next"
+        >
+          <Ionicons name="play-skip-forward" size={16} color={t.text2} />
         </Pressable>
       </View>
+
+      {/* Bottom progress line */}
+      <Pressable
+        style={styles.seekTouch}
+        onLayout={(e) => setTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          const { locationX } = e.nativeEvent;
+          if (duration > 0) player.seekTo((locationX / trackWidth) * duration);
+        }}
+        accessibilityLabel="Seek"
+      >
+        <View style={[styles.seekTrack, { backgroundColor: withAlpha(t.text, 0.1) }]}>
+          <View
+            style={[
+              styles.seekFill,
+              {
+                width: `${fraction * 100}%`,
+                backgroundColor: t.accent,
+              },
+            ]}
+          />
+        </View>
+      </Pressable>
     </Pressable>
-    </GestureDetector>
   );
 }
 
 const createStyles = (t: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
-    bar: {
-      backgroundColor: t.bgElev,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: t.line,
-    },
-    seekTouch: {
-      height: 9,
-      justifyContent: 'center',
-    },
-    seekTrack: {
-      height: 2.5,
-      backgroundColor: withAlpha(t.text, 0.1),
-      width: '100%',
-    },
-    seekFill: {
-      height: 2.5,
-      backgroundColor: t.accent,
+    card: {
+      marginHorizontal: 10,
+      marginTop: 6,
+      marginBottom: 4,
+      borderRadius: 16,
+      borderWidth: 1,
+      overflow: 'hidden',
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 10,
-      paddingBottom: 8,
-      paddingTop: 1,
-      gap: 9,
+      paddingVertical: 8,
+      gap: 8,
     },
     meta: {
       flex: 1,
       minWidth: 0,
+      marginLeft: 2,
     },
     title: {
       color: t.text,
       fontSize: 13,
-      fontFamily: t.fonts.uiSemiBold,
+      fontFamily: t.fonts.uiBold,
       letterSpacing: -0.1,
     },
     artist: {
       color: t.text2,
-      fontSize: 10.5,
+      fontSize: 11,
       fontFamily: t.fonts.ui,
-      marginTop: 2,
+      marginTop: 1,
     },
     control: {
-      width: 38,
-      height: 38,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       alignItems: 'center',
       justifyContent: 'center',
     },
     playButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-    },
-    playGradient: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: t.accent,
-      shadowOpacity: 0.4,
-      shadowRadius: 8,
-      elevation: 4,
+    },
+    seekTouch: {
+      height: 4,
+      justifyContent: 'flex-end',
+    },
+    seekTrack: {
+      height: 2.5,
+      width: '100%',
+    },
+    seekFill: {
+      height: 2.5,
     },
   });

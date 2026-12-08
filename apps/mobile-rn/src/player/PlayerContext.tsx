@@ -42,6 +42,17 @@ import { VISUALIZER_MODES, type VisualizerMode } from '../components/AudioVisual
 
 const LOCAL_SESSION_KEY = 'il.player_session.v1';
 const VIZ_KEY = 'il.viz.v1';
+const SNAPSHOTS_KEY = 'il.queue_snapshots.v1';
+const SOUND_MODE_KEY = 'il.sound_mode.v1';
+
+export type SoundModeId = 'normal' | 'vocals' | 'warm' | 'clear' | 'spacious' | 'bass';
+
+export interface QueueSnapshot {
+  id: string;
+  name: string;
+  tracks: PlayerTrack[];
+  createdAt: number;
+}
 
 /** RFC 4122 v4 id — Math.random is fine for opaque session ids. */
 function genUUID(): string {
@@ -117,6 +128,19 @@ interface PlayerContextValue {
   vizMode: VisualizerMode;
   setVizMode: (mode: VisualizerMode) => void;
   cycleVizMode: () => void;
+  /** Sound Modes & Queue Snapshots & Hearing Protection (Desktop parity). */
+  soundMode: SoundModeId;
+  setSoundMode: (mode: SoundModeId) => void;
+  queueSnapshots: QueueSnapshot[];
+  saveQueueSnapshot: (name?: string) => void;
+  loadQueueSnapshot: (id: string) => void;
+  deleteQueueSnapshot: (id: string) => void;
+  removeFromQueue: (index: number) => void;
+  clearQueue: () => void;
+  addToQueue: (track: PlayerTrack) => void;
+  earWarningVisible: boolean;
+  dismissEarWarning: () => void;
+  lowerToSafeVolume: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -145,6 +169,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     bands: [0, 0, 0, 0, 0],
   });
   const [vizMode, setVizModeState] = useState<VisualizerMode>('Spectrum');
+  const [soundMode, setSoundModeState] = useState<SoundModeId>('normal');
+  const [queueSnapshots, setQueueSnapshots] = useState<QueueSnapshot[]>([]);
+  const [earWarningVisible, setEarWarningVisible] = useState(false);
+  const earDismissedRef = useRef(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const volumeRef = useRef(volume);
@@ -190,6 +218,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         if (saved && (VISUALIZER_MODES as readonly string[]).includes(saved)) {
           setVizModeState(saved as VisualizerMode);
         }
+      })
+      .catch(() => {});
+    AsyncStorage.getItem(SNAPSHOTS_KEY)
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw) as QueueSnapshot[];
+          if (Array.isArray(parsed)) setQueueSnapshots(parsed);
+        }
+      })
+      .catch(() => {});
+    AsyncStorage.getItem(SOUND_MODE_KEY)
+      .then((saved) => {
+        if (saved) setSoundModeState(saved as SoundModeId);
       })
       .catch(() => {});
     return () => {
@@ -309,6 +350,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         uri = resolved.url;
       } else {
         console.warn('[IslamicLib] remote track without url/slug');
+        return;
+      }
+      if (!uri) {
+        // Preview/demo track without an audio file URI: simulate playback state.
+        const startPos = Math.max(0, Number(initialPositionSec) || 0);
+        lastPositionWriteRef.current = startPos;
+        setPositionSec(startPos);
+        setDurationSec(track.durationMs / 1000);
+        setIsPlaying(true);
         return;
       }
       try {
@@ -594,7 +644,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player) {
+      if (currentTrackRef.current) {
+        setIsPlaying((p) => !p);
+      }
+      return;
+    }
     try {
       if (isPlaying) player.pause();
       else player.play();
@@ -671,17 +726,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     [loadAndPlay],
   );
 
-  // Sleep timer — pauses playback when the countdown runs out.
+  // Sleep timer — smoothly fades volume during the final 10s, then pauses.
   useEffect(() => {
     if (sleepTimerSec == null) return;
     if (sleepTimerSec <= 0) {
       try {
         playerRef.current?.pause();
+        if (playerRef.current) playerRef.current.volume = volumeRef.current;
       } catch {
         /* best effort */
       }
+      setIsPlaying(false);
       setSleepTimerSec(null);
       return;
+    }
+    if (sleepTimerSec <= 10) {
+      try {
+        if (playerRef.current) {
+          playerRef.current.volume = Math.max(0, (sleepTimerSec / 10) * volumeRef.current);
+        }
+      } catch {
+        /* best effort */
+      }
     }
     const timer = setInterval(() => setSleepTimerSec((s) => (s == null ? null : s - 1)), 1000);
     return () => clearInterval(timer);
@@ -782,13 +848,118 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setVolume = useCallback((v: number) => {
-    const clamped = Math.max(0, Math.min(1, v));
+    const clamped = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+    const prev = volumeRef.current;
+    if (clamped <= 0.5) {
+      setEarWarningVisible(false);
+    } else if (clamped > prev && prev <= 0.5 && !earDismissedRef.current) {
+      setEarWarningVisible(true);
+    }
     setVolumeState(clamped);
     try {
       if (playerRef.current) playerRef.current.volume = clamped;
     } catch {
       /* best effort */
     }
+  }, []);
+
+  const dismissEarWarning = useCallback(() => {
+    earDismissedRef.current = true;
+    setEarWarningVisible(false);
+  }, []);
+
+  const lowerToSafeVolume = useCallback(() => {
+    setEarWarningVisible(false);
+    setVolumeState(0.45);
+    try {
+      if (playerRef.current) playerRef.current.volume = 0.45;
+    } catch {
+      /* best effort */
+    }
+  }, []);
+
+  const setSoundMode = useCallback((mode: SoundModeId) => {
+    setSoundModeState(mode);
+    AsyncStorage.setItem(SOUND_MODE_KEY, mode).catch(() => {});
+    const presetMap: Record<SoundModeId, string> = {
+      normal: 'Flat',
+      vocals: 'Vocal',
+      warm: 'Warm',
+      clear: 'Treble',
+      spacious: 'Acoustic',
+      bass: 'Bass',
+    };
+    const presetName = presetMap[mode] ?? 'Flat';
+    const found = EQ_PRESETS.find((p) => p.name === presetName);
+    if (found) {
+      const next: EqSnapshot = {
+        enabled: mode !== 'normal',
+        preset: found.name,
+        bands: [...found.bands],
+      };
+      setEq(next);
+      void saveEq(next);
+    }
+  }, []);
+
+  const saveQueueSnapshot = useCallback((name?: string) => {
+    if (queueRef.current.length === 0) return;
+    const label = (name ?? '').trim() || `Queue · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    setQueueSnapshots((prev) => {
+      const next = [
+        { id: genUUID(), name: label, tracks: [...queueRef.current], createdAt: Date.now() },
+        ...prev,
+      ].slice(0, 12);
+      AsyncStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const loadQueueSnapshot = useCallback(
+    (id: string) => {
+      const found = queueSnapshots.find((s) => s.id === id);
+      if (!found || found.tracks.length === 0) return;
+      playQueue(found.tracks, 0);
+    },
+    [queueSnapshots, playQueue],
+  );
+
+  const deleteQueueSnapshot = useCallback((id: string) => {
+    setQueueSnapshots((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      AsyncStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const removeFromQueue = useCallback((index: number) => {
+    setQueue((prev) => {
+      if (index < 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      next.splice(index, 1);
+      return next;
+    });
+    setCurrentIndex((curr) => {
+      if (index < curr) return curr - 1;
+      if (index === curr) return Math.max(0, curr - 1);
+      return curr;
+    });
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    try {
+      playerRef.current?.pause();
+    } catch {}
+    setIsPlaying(false);
+    setQueue([]);
+    setCurrentIndex(-1);
+  }, []);
+
+  const addToQueue = useCallback((track: PlayerTrack) => {
+    setQueue((prev) => {
+      if (prev.some((t) => t.id === track.id)) return prev;
+      return [...prev, track];
+    });
   }, []);
 
   const pause = useCallback(() => {
@@ -846,6 +1017,18 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       vizMode,
       setVizMode,
       cycleVizMode,
+      soundMode,
+      setSoundMode,
+      queueSnapshots,
+      saveQueueSnapshot,
+      loadQueueSnapshot,
+      deleteQueueSnapshot,
+      removeFromQueue,
+      clearQueue,
+      addToQueue,
+      earWarningVisible,
+      dismissEarWarning,
+      lowerToSafeVolume,
     }),
     [
       queue, currentIndex, currentTrack, isPlaying, positionSec, durationSec,
@@ -853,7 +1036,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       previous, seekTo, toggleShuffle, cycleRepeat, reorderQueue, playAt,
       speed, cycleSpeed, setSpeedValue, volume, setVolume, sleepTimerSec,
       cycleSleepTimer, pause, eq, setEqBand, applyEqPreset, setEqEnabled,
-      resetEq, vizMode, setVizMode, cycleVizMode,
+      resetEq, vizMode, setVizMode, cycleVizMode, soundMode, setSoundMode,
+      queueSnapshots, saveQueueSnapshot, loadQueueSnapshot, deleteQueueSnapshot,
+      removeFromQueue, clearQueue, addToQueue, earWarningVisible,
+      dismissEarWarning, lowerToSafeVolume,
     ],
   );
 
