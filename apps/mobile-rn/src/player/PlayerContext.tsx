@@ -20,6 +20,7 @@ import {
   type AudioPlayer,
 } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Alert } from 'react-native';
 import { addListenSeconds, addPlay } from '../stats';
 import { useSession } from '../auth/SessionContext';
 import {
@@ -277,7 +278,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const track = currentTrackRef.current;
         if (track) {
           addPlay(track).catch(() => {});
-          addListenSeconds(track, status.duration ?? track.durationMs / 1000).catch(() => {});
         }
         const session = historyRef.current;
         if (session) {
@@ -352,6 +352,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const loadAndPlay = useCallback(
     (track: PlayerTrack, initialPositionSec = 0) => {
       const seq = ++loadSeqRef.current;
+      // Stop the previous recording while resolving the next one, so a failed
+      // source can never keep playing under the new track's title.
+      try { playerRef.current?.pause(); playerRef.current?.remove(); } catch { /* already stopped */ }
+      playerRef.current = null;
+      setIsPlaying(false);
+      setDurationSec(0);
+      writePosition(0);
       void (async () => {
       let uri: string;
       if (track.source.type === 'local') {
@@ -363,21 +370,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const resolved = await getMediaUrl(track.source.slug).catch(() => null);
         if (seq !== loadSeqRef.current) return; // superseded by a newer tap
         if (!resolved?.url) {
-          console.warn('[IslamicLib] could not resolve stream URL for', track.source.slug);
+          Alert.alert('Playback unavailable', 'Could not load this recording. Check your connection and sign-in status.');
           return;
         }
         uri = resolved.url;
       } else {
-        console.warn('[IslamicLib] remote track without url/slug');
+        Alert.alert('Playback unavailable', 'This recording has no audio source.');
         return;
       }
       if (!uri) {
-        // Preview/demo track without an audio file URI: simulate playback state.
-        const startPos = Math.max(0, Number(initialPositionSec) || 0);
-        lastPositionWriteRef.current = startPos;
-        writePosition(startPos);
-        setDurationSec(track.durationMs / 1000);
-        setIsPlaying(true);
+        Alert.alert('Playback unavailable', 'This recording has no audio source.');
         return;
       }
       try {
@@ -421,6 +423,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
       } catch (e) {
         console.warn('[IslamicLib] player load failed', e);
+        if (seq === loadSeqRef.current) Alert.alert('Playback unavailable', 'Could not play this recording.');
       }
       })().catch((e) => console.warn('[IslamicLib] player load failed', e));
     },
@@ -675,9 +678,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const toggle = useCallback(() => {
     const player = playerRef.current;
     if (!player) {
-      if (currentTrackRef.current) {
-        setIsPlaying((p) => !p);
-      }
+      if (currentTrackRef.current) loadAndPlay(currentTrackRef.current);
       return;
     }
     try {
@@ -686,7 +687,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.warn('[IslamicLib] toggle failed', e);
     }
-  }, [isPlaying]);
+  }, [isPlaying, loadAndPlay]);
 
   const seekTo = useCallback((seconds: number) => {
     try {

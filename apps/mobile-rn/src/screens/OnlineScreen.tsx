@@ -22,7 +22,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotchSafePadding } from '../theme/safeArea';
-import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
 import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import {
@@ -42,7 +41,6 @@ import { downloadTrack, downloadedIds, removeDownload } from '../downloads';
 import { Artwork } from '../components/Artwork';
 import { SearchField, IconBtn } from '../components/ui';
 
-type FilterTab = 'All' | 'Artists' | 'Albums' | 'Playlists';
 /**
  * "All" is the whole published catalogue (paged, unbounded by the 50-row page
  * limit); "Trending" is its own view backed by the play-history chart. They used
@@ -50,79 +48,8 @@ type FilterTab = 'All' | 'Artists' | 'Albums' | 'Playlists';
  */
 type CatalogView = 'All' | 'Trending';
 
-const SHOWCASE_ONLINE_TRACKS: OnlineTrack[] = [
-  {
-    id: 'cat-fiya',
-    slug: 'fiya-hubban-nasheed',
-    title: 'Fiya Hubban Nasheed',
-    artist: 'Ahmed al Muqit',
-    album: 'Echoes of Faith',
-    durationSeconds: 219,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-  {
-    id: 'cat-soldier',
-    slug: 'soldier-of-allah',
-    title: 'Soldier of Allah',
-    artist: 'Muhammad al Muqit',
-    album: 'Path of Light',
-    durationSeconds: 266,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-  {
-    id: 'cat-nidaa',
-    slug: 'nidaa-nasheed',
-    title: 'Nidaa (نشيدة جديدة)',
-    artist: 'Rijal Al Fajr',
-    album: 'Dawn Calls',
-    durationSeconds: 232,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-  {
-    id: 'cat-mydunya',
-    slug: 'my-dunya',
-    title: 'My Dunya',
-    artist: 'Abdullah Al Rifai',
-    album: 'Reflections',
-    durationSeconds: 319,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-  {
-    id: 'cat-ya-quluban',
-    slug: 'ya-quluban',
-    title: 'Ya Quluban E Sabirin',
-    artist: 'Abdulla AlSinani',
-    album: 'Patience & Peace',
-    durationSeconds: 336,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-  {
-    id: 'cat-maula',
-    slug: 'maula-ya-salli',
-    title: 'Maula Ya Salli Wa Sallim',
-    artist: 'Abu Ubaydah',
-    album: 'Salawat Collection',
-    durationSeconds: 332,
-    artworkUrl: null,
-    downloadAllowed: true,
-  },
-];
-
-const CATEGORIES = [
-  { id: 'Nasheeds', label: 'Nasheeds', icon: 'musical-notes' as const, color: '#a855f7' },
-  { id: "Qur'an", label: "Qur'an", icon: 'book' as const, color: '#14b8a6' },
-  { id: 'Duas', label: 'Duas', icon: 'heart' as const, color: '#ec4899' },
-  { id: 'More', label: 'More', icon: 'ellipsis-horizontal' as const, color: '#6366f1' },
-];
-
 export function OnlineScreen({
   onRequestSignIn,
-  onNavigateTab,
 }: {
   onRequestSignIn: () => void;
   onNavigateTab?: (route: string) => void;
@@ -132,12 +59,10 @@ export function OnlineScreen({
   const styles = useMemo(() => createStyles(t), [t]);
   const session = useSession();
   const player = usePlayer();
-  const [filterTab, setFilterTab] = useState<FilterTab>('All');
   const [view, setView] = useState<CatalogView>('All');
   const [itemsPage, setItemsPage] = useState(1);
   const [itemsPages, setItemsPages] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<OnlineTrack[]>([]);
   const [trendingItems, setTrendingItems] = useState<OnlineTrack[]>([]);
@@ -207,8 +132,11 @@ export function OnlineScreen({
     const cataloguePage =
       catalogueResult.status === 'fulfilled' ? catalogueResult.value : null;
     const catalogue = cataloguePage?.items ?? [];
-    setTrendingItems(trending.length > 0 ? trending : catalogue);
-    setItems(catalogue.length > 0 ? catalogue : SHOWCASE_ONLINE_TRACKS);
+    setTrendingItems(trending);
+    setItems(catalogue);
+    if (catalogueResult.status === 'rejected' || trendingResult.status === 'rejected') {
+      setError(catalogueResult.status === 'rejected' ? 'Could not load the catalogue. Check your connection and refresh.' : 'Trending is unavailable. Refresh to try again.');
+    }
     setItemsPage(1);
     setItemsPages(Math.max(1, cataloguePage?.pages ?? 1));
     setLoading(false);
@@ -244,25 +172,12 @@ export function OnlineScreen({
       setError(null);
       try {
         const page = await searchCatalog(trimmed, 1, 30);
-        if (page.items.length > 0) {
-          setItems(page.items);
-        } else {
-          setItems(
-            SHOWCASE_ONLINE_TRACKS.filter(
-              (tr) =>
-                tr.title.toLowerCase().includes(trimmed.toLowerCase()) ||
-                tr.artist.toLowerCase().includes(trimmed.toLowerCase()),
-            ),
-          );
-        }
+        setItems(page.items);
+        setItemsPage(page.page);
+        setItemsPages(Math.max(1, page.pages));
       } catch {
-        setItems(
-          SHOWCASE_ONLINE_TRACKS.filter(
-            (tr) =>
-              tr.title.toLowerCase().includes(trimmed.toLowerCase()) ||
-              tr.artist.toLowerCase().includes(trimmed.toLowerCase()),
-          ),
-        );
+        setItems([]);
+        setError('Search is unavailable. Check your connection and retry.');
       } finally {
         setLoading(false);
       }
@@ -279,7 +194,6 @@ export function OnlineScreen({
     let cancelled = false;
     Promise.all(
       items
-        .filter((tr) => !tr.id.startsWith('cat-'))
         .slice(0, 30)
         .map((tr) => isFavorite(tr.id).then((fav) => ({ id: tr.id, fav }))),
     )
@@ -302,18 +216,6 @@ export function OnlineScreen({
 
   const playOnline = useCallback(
     async (track: OnlineTrack) => {
-      // Showcase/preview tracks work immediately without network dependency
-      if (track.id.startsWith('cat-')) {
-        player.playTrack({
-          id: track.id,
-          title: track.title,
-          artist: track.artist,
-          durationMs: Math.round((track.durationSeconds ?? 220) * 1000),
-          source: { type: 'local', uri: '' },
-          seed: `${track.id}|${track.title}`,
-        });
-        return;
-      }
       if (!session.signedIn) {
         onRequestSignIn();
         return;
@@ -353,7 +255,7 @@ export function OnlineScreen({
         else next.delete(track.id);
         return next;
       });
-      if (!track.id.startsWith('cat-') && session.signedIn) {
+      if (session.signedIn) {
         await setFavorite(track.id, now).catch(() => {});
       }
     },
@@ -361,7 +263,7 @@ export function OnlineScreen({
   );
 
   const filteredItems = useMemo(() => {
-    const base = items.length > 0 ? items : SHOWCASE_ONLINE_TRACKS;
+    const base = items;
     const q = query.trim().toLowerCase();
     if (!q) return base;
     return base.filter(
@@ -376,9 +278,8 @@ export function OnlineScreen({
   // every recording. Falling back to the catalogue keeps the shelf filled when
   // there is no listening history yet.
   const featuredCards = useMemo(() => {
-    const shelf = trendingItems.length > 0 ? trendingItems : filteredItems;
-    return shelf.slice(0, 4);
-  }, [trendingItems, filteredItems]);
+    return trendingItems.slice(0, 4);
+  }, [trendingItems]);
 
   return (
     <SafeAreaView
@@ -460,41 +361,6 @@ export function OnlineScreen({
           );
         })}
       </View>
-
-      {/* Kind filters apply to the All view only. Scrollable so a fifth filter or
-          a narrow screen never clips the row. */}
-      {view === 'All' && (
-      <HorizontalScrollRow contentContainerStyle={styles.filterPillsRow}>
-        {(['All', 'Artists', 'Albums', 'Playlists'] as FilterTab[]).map((tab) => {
-          const active = filterTab === tab;
-          return (
-            <Pressable
-              key={tab}
-              onPress={() => setFilterTab(tab)}
-              style={[
-                styles.filterPill,
-                {
-                  backgroundColor: active ? t.accent : t.surface,
-                  borderColor: active ? t.accent : t.lineStrong,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterPillText,
-                  {
-                    color: active ? '#ffffff' : t.text2,
-                    fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium,
-                  },
-                ]}
-              >
-                {tab}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </HorizontalScrollRow>
-      )}
 
       <FlatList
         // All -> the paged catalogue; Trending -> the play-history chart, and the
@@ -593,79 +459,13 @@ export function OnlineScreen({
               </>
             )}
 
-            {/* Explore by Category 4-Tile Grid (Screen 7) */}
             <Text
               style={[
                 styles.subHeading,
                 { color: t.text, fontFamily: t.fonts.uiBold, marginTop: 6 },
               ]}
             >
-              Explore by Category
-            </Text>
-            <View style={styles.categoryGrid}>
-              {CATEGORIES.map((cat) => {
-                const isSelected = activeCategory === cat.id;
-                return (
-                  <Pressable
-                    key={cat.id}
-                    onPress={() => {
-                      if (cat.id === "Qur'an" && onNavigateTab) {
-                        onNavigateTab("Qur'an");
-                        return;
-                      }
-                      if (cat.id === 'Duas' && onNavigateTab) {
-                        onNavigateTab('Practice');
-                        return;
-                      }
-                      setActiveCategory(isSelected ? null : cat.id);
-                    }}
-                    style={[
-                      styles.categoryTile,
-                      {
-                        backgroundColor: isSelected
-                          ? withAlpha(cat.color, 0.24)
-                          : t.surface,
-                        borderColor: isSelected
-                          ? withAlpha(cat.color, 0.6)
-                          : t.lineStrong,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.categoryIconCircle,
-                        { backgroundColor: withAlpha(cat.color, 0.2) },
-                      ]}
-                    >
-                      <Ionicons name={cat.icon} size={18} color={cat.color} />
-                    </View>
-                    <Text
-                      style={[
-                        styles.categoryLabel,
-                        { color: t.text, fontFamily: t.fonts.uiSemiBold },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {cat.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <Text
-              style={[
-                styles.subHeading,
-                { color: t.text, fontFamily: t.fonts.uiBold, marginTop: 6 },
-              ]}
-            >
-              {filterTab === 'Artists'
-                ? 'Featured Artists'
-                : filterTab === 'Albums'
-                  ? 'Catalog Albums'
-                  : filterTab === 'Playlists'
-                    ? 'Curated Playlists'
-                    : 'All Recordings'}
+              {view === 'Trending' ? 'Trending Recordings' : 'All Recordings'}
             </Text>
 
             {error && (
@@ -676,6 +476,7 @@ export function OnlineScreen({
             )}
           </View>
         }
+        ListEmptyComponent={!loading && !error ? <Text style={{ color: t.text2, padding: 16 }}>{view === 'Trending' ? 'No trending recordings yet.' : 'No recordings found.'}</Text> : undefined}
         renderItem={({ item }) => {
           const isCurrent = player.currentTrack?.id === item.id;
           const isLoadingThis = playingSlug === item.slug;
@@ -684,12 +485,7 @@ export function OnlineScreen({
           const isDownloading = downloading.has(item.id);
           const art = artworkUrl(item);
 
-          const subtitleText =
-            filterTab === 'Artists'
-              ? `Artist · ${item.album ?? 'Nasheeds'}`
-              : filterTab === 'Albums'
-                ? `${item.album ?? 'Single'} · ${item.artist}`
-                : `${item.artist}${item.album ? ` · ${item.album}` : ''}`;
+          const subtitleText = `${item.artist}${item.album ? ` · ${item.album}` : ''}`;
 
           return (
             <Pressable
@@ -722,11 +518,7 @@ export function OnlineScreen({
                   style={[styles.title, isCurrent && { color: t.accent }]}
                   numberOfLines={1}
                 >
-                  {filterTab === 'Artists'
-                    ? item.artist
-                    : filterTab === 'Albums'
-                      ? item.album || item.title
-                      : item.title}
+                  {item.title}
                 </Text>
                 <Text style={styles.subtitle} numberOfLines={1}>
                   {subtitleText}
@@ -735,7 +527,7 @@ export function OnlineScreen({
 
               <Text style={styles.duration}>{formatTime(item.durationSeconds)}</Text>
 
-              {item.downloadAllowed && !item.id.startsWith('cat-') && (
+              {item.downloadAllowed && (
                 <Pressable
                   onPress={() => toggleDownload(item)}
                   hitSlop={10}

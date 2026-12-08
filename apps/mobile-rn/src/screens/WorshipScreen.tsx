@@ -8,9 +8,11 @@
  *   and "+" (increment) buttons, and circular Reset ("↻") button below.
  * - Precision Qibla Compass (no arrow/cardinal collision + manual heading calibration) & Hijri Calendar.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   FlatList,
   Modal,
   Pressable,
@@ -30,6 +32,7 @@ import { mix, withAlpha } from '../theme/tokens';
 import { rawRequest } from '../api';
 import { usePlayer } from '../player/PlayerContext';
 import { normalizeDegrees, useCompassHeading } from '../useCompassHeading';
+import { computePrayerTimes, prayerMethods, type PrayerMethod, type PrayerMadhab } from '../prayerTimes';
 import duasJson from '../assets/duas.json';
 import hisnIndexJson from '../assets/hisn-index.json';
 import prayerGuidesJson from '../assets/prayer-guides.json';
@@ -490,7 +493,6 @@ function DhikrSegment({ onNavigateTab }: { onNavigateTab?: (route: string) => vo
 
 function QiblaSalahSegment() {
   const t = useTheme();
-  const player = usePlayer();
   const styles = useMemo(() => createStyles(t), [t]);
   // Live magnetometer heading + a Qibla bearing computed from the real position.
   // Both used to be constants, which is why the needle never moved.
@@ -504,28 +506,47 @@ function QiblaSalahSegment() {
     Math.round(qiblaBearing / 45) % 8
   ];
 
-  const salahRows = [
-    { name: 'Fajr', arabic: 'الفجر', time: '05:12 AM', icon: 'partly-sunny-outline' as const },
-    { name: 'Sunrise', arabic: 'الشروق', time: '06:34 AM', icon: 'sunny-outline' as const },
-    { name: 'Dhuhr', arabic: 'الظهر', time: '12:18 PM', icon: 'sunny' as const },
-    { name: 'Asr', arabic: 'العصر', time: '03:42 PM', icon: 'cloud-outline' as const },
-    { name: 'Maghrib', arabic: 'المغرب', time: '05:58 PM', icon: 'moon-outline' as const },
-    { name: 'Isha', arabic: 'العشاء', time: '07:22 PM', icon: 'moon' as const },
-  ];
-
-  const previewAdhan = () => {
-    player.playTrack({
-      id: 'adhan-preview',
-      title: 'Makkah Al-Mukarramah Adhan',
-      artist: 'Masjid al-Haram Muezzin',
-      durationMs: 195000,
-      source: {
-        type: 'remote',
-        url: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3',
-      },
-      seed: 'adhan|Makkah',
-    });
+  const settingsChanged = useRef(false);
+  const [method, setMethod] = useState<PrayerMethod>('MuslimWorldLeague');
+  const [madhab, setMadhab] = useState<PrayerMadhab>('hanafi');
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('worship.prayerSettings').then(value => {
+      if (!active || !value || settingsChanged.current) return;
+      try {
+        const saved = JSON.parse(value);
+        if (prayerMethods.some(item => item.id === saved.method)) setMethod(saved.method);
+        if (saved.madhab === 'hanafi' || saved.madhab === 'shafi') setMadhab(saved.madhab);
+      } catch { /* Ignore corrupt preferences. */ }
+    }).catch(() => {});
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const appState = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
+    return () => { active = false; clearInterval(timer); appState.remove(); };
+  }, []);
+  const chooseSettings = (nextMethod: PrayerMethod, nextMadhab: PrayerMadhab) => {
+    settingsChanged.current = true;
+    setMethod(nextMethod);
+    setMadhab(nextMadhab);
+    void AsyncStorage.setItem('worship.prayerSettings', JSON.stringify({ method: nextMethod, madhab: nextMadhab })).catch(() => {});
   };
+  const schedule = useMemo(() => {
+    if (!compass.position) return null;
+    try { return computePrayerTimes(compass.position.latitude, compass.position.longitude, now, method, madhab); }
+    catch { return null; }
+  }, [compass.position, now, method, madhab]);
+  const salahRows = [
+    { name: 'Fajr', key: 'fajr' as const, arabic: 'الفجر', icon: 'partly-sunny-outline' as const },
+    { name: 'Sunrise', key: 'sunrise' as const, arabic: 'الشروق', icon: 'sunny-outline' as const },
+    { name: 'Dhuhr', key: 'dhuhr' as const, arabic: 'الظهر', icon: 'sunny' as const },
+    { name: 'Asr', key: 'asr' as const, arabic: 'العصر', icon: 'cloud-outline' as const },
+    { name: 'Maghrib', key: 'maghrib' as const, arabic: 'المغرب', icon: 'moon-outline' as const },
+    { name: 'Isha', key: 'isha' as const, arabic: 'العشاء', icon: 'moon' as const },
+  ];
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'device time zone';
+  const locationText = compass.position
+    ? `${compass.position.latitude.toFixed(4)}°, ${compass.position.longitude.toFixed(4)}° · ${compass.position.approximate ? 'Approximate permission · ' : ''}${compass.position.accuracyMetres != null && Number.isFinite(compass.position.accuracyMetres) ? `±${Math.round(compass.position.accuracyMetres)} m` : 'accuracy unavailable'}`
+    : 'Location unavailable';
 
   return (
     <ScrollView contentContainerStyle={styles.segmentContent} showsVerticalScrollIndicator={false}>
@@ -537,7 +558,7 @@ function QiblaSalahSegment() {
         ]}
       >
         <Text style={[styles.qiblaTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Precision Qibla Compass
+          Qibla Compass
         </Text>
         <Text style={[styles.qiblaSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
           Ka&apos;bah Bearing:{' '}
@@ -549,13 +570,17 @@ function QiblaSalahSegment() {
             ? ` · ${Math.round(compass.distanceMetres / 1000).toLocaleString()} km`
             : ''}
         </Text>
+        <Text style={{ color: t.text2, fontSize: 12, marginTop: 6 }}>Location: {locationText}</Text>
+        {compass.position && <Text style={{ color: t.text3, fontSize: 11, marginTop: 3 }}>Fix received {new Date(compass.position.timestamp).toLocaleTimeString()}. Same location is used for prayer times. Refresh after travelling. Calculations are on-device; system location services may use network providers.</Text>}
         {compassStatus !== 'ready' && (
           <Text style={{ color: t.text3, fontSize: 11, marginTop: 4 }}>
             {compassStatus === 'no-sensor'
-              ? 'This device has no magnetometer, so the needle stays fixed.'
+              ? 'No compass reading is available. Move the phone slowly, calibrate it, and retry. The location-based bearing is still shown.'
               : compassStatus === 'locating'
                 ? 'Reading compass and location — hold the phone flat and away from metal.'
-                : 'Location is required to calculate Qibla. Enable it and retry.'}
+                : compassStatus === 'permission-denied'
+                  ? 'Location permission is required. Enable precise location in Android settings.'
+                  : 'Could not get a location fix. Enable location services and retry.'}
           </Text>
         )}
 
@@ -567,11 +592,10 @@ function QiblaSalahSegment() {
               : 'Hold the phone flat and away from metal and magnets.'}
           </Text>
         )}
-        {compassStatus !== 'ready' && (
-          <Pressable onPress={compass.retry} accessibilityRole="button" style={{ paddingVertical: 8 }}>
-            <Text style={{ color: t.accent }}>Retry compass</Text>
-          </Pressable>
-        )}
+        <Pressable onPress={compass.retry} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: t.accent }}>{compassStatus === 'locating' ? 'Retry location and compass' : 'Refresh location and compass'}</Text>
+        </Pressable>
+        {compassStatus === 'permission-denied' && <Pressable onPress={() => void Linking.openSettings().catch(() => {})} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}><Text style={{ color: t.accent }}>Open app settings</Text></Pressable>}
 
         {/* Outer Compass Dial (230x230) */}
         <View
@@ -652,25 +676,23 @@ function QiblaSalahSegment() {
         </View>
       </View>
 
-      {/* Daily Salah Schedule + Adhan Preview */}
+      {/* Prayer calculations use the very same fresh location as the Qibla bearing. */}
       <View style={styles.sectionDividerRow}>
-        <Text style={[styles.sectionSubTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Daily Salah Schedule
-        </Text>
-        <Pressable
-          onPress={previewAdhan}
-          style={[
-            styles.adhanPreviewBtn,
-            { backgroundColor: t.accentSoft12, borderColor: t.accent },
-          ]}
-        >
-          <Ionicons name="volume-high" size={14} color={t.accent} />
-          <Text style={{ color: t.accent, fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
-            Preview Adhan
-          </Text>
-        </Pressable>
+        <Text style={[styles.sectionSubTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>Daily Salah Schedule</Text>
       </View>
-
+      <Text style={{ color: t.text2, fontSize: 12, marginBottom: 6 }}>Location: {locationText}</Text>
+      <Text style={{ color: t.text2, fontSize: 12, marginBottom: 6 }}>
+        {now.toLocaleDateString()} · {timezone} · Times use your device time zone.
+      </Text>
+      <Text style={{ color: t.text2, fontSize: 12, marginBottom: 6 }}>Calculation method: {prayerMethods.find(item => item.id === method)?.label}</Text>
+      <HorizontalScrollRow contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
+        {prayerMethods.map(item => <Pressable key={item.id} onPress={() => chooseSettings(item.id, madhab)} accessibilityRole="button" accessibilityState={{ selected: item.id === method }} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: item.id === method ? t.accentSoft12 : t.surface, borderWidth: 1, borderColor: item.id === method ? t.accent : t.line }}><Text style={{ color: item.id === method ? t.accent : t.text2 }}>{item.label}</Text></Pressable>)}
+      </HorizontalScrollRow>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+        {(['hanafi', 'shafi'] as const).map(item => <Pressable key={item} onPress={() => chooseSettings(method, item)} accessibilityRole="button" accessibilityState={{ selected: madhab === item }} style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: madhab === item ? t.accentSoft12 : t.surface, borderWidth: 1, borderColor: madhab === item ? t.accent : t.line }}><Text style={{ color: madhab === item ? t.accent : t.text2 }}>{item === 'hanafi' ? 'Hanafi Asr' : 'Standard Asr'}</Text></Pressable>)}
+      </View>
+      <Text style={{ color: t.text3, fontSize: 11, marginBottom: 8 }}>Calculated estimates; select your local calculation method and verify with your mosque, especially at high latitudes.</Text>
+      {!schedule && <Text style={{ color: t.text2, fontSize: 12, marginBottom: 8 }}>{compass.position ? 'Prayer times could not be calculated for this location.' : 'Prayer times are unavailable until a location fix is obtained.'}</Text>}
       {salahRows.map((row) => (
         <View
           key={row.name}
@@ -687,7 +709,7 @@ function QiblaSalahSegment() {
             {row.arabic}
           </Text>
           <Text style={[styles.salahTime, { color: t.accent, fontFamily: t.fonts.uiBold }]}>
-            {row.time}
+            {schedule?.[row.key] ? schedule[row.key]!.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Unavailable'}
           </Text>
         </View>
       ))}
@@ -699,17 +721,20 @@ function QiblaSalahSegment() {
 function HijriSegment() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const appState = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
+    return () => { clearInterval(timer); appState.remove(); };
+  }, []);
   const hijriFormatted = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date());
+      const formatter = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
+      return formatter.resolvedOptions().calendar === 'islamic-umalqura' ? formatter.format(now) : 'Hijri date unavailable on this device';
     } catch {
-      return 'Jumada al-Akhirah 1448 AH';
+      return 'Hijri date unavailable on this device';
     }
-  }, []);
+  }, [now]);
 
   const events = [
     { name: 'Ayyam al-Beed (White Days)', date: '13–15 of every Hijri month', note: 'Recommended Sunnah fasting days' },

@@ -14,31 +14,40 @@ export interface StatsShape {
 }
 
 export async function loadRaw(): Promise<StatsShape> {
-  try {
-    const parsed = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}');
-    return {
-      listening: parsed?.listening ?? {},
-      plays: parsed?.plays ?? {},
-      meta: parsed?.meta ?? {},
-    };
-  } catch {
-    return { listening: {}, plays: {}, meta: {} };
-  }
+  const parsed = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '{}');
+  return {
+    listening: parsed?.listening ?? {},
+    plays: parsed?.plays ?? {},
+    meta: parsed?.meta ?? {},
+  };
+}
+
+// Serialize read-modify-write operations so a completion and a timer tick
+// cannot overwrite each other.
+let pendingWrite: Promise<void> = Promise.resolve();
+function updateStats(update: (raw: StatsShape) => void): Promise<void> {
+  const operation = pendingWrite.then(async () => {
+    const raw = await loadRaw();
+    update(raw);
+    await AsyncStorage.setItem(KEY, JSON.stringify(raw));
+  });
+  pendingWrite = operation.catch(() => {});
+  return operation;
 }
 
 export async function addListenSeconds(track: { id: string; title: string; artist: string }, seconds: number): Promise<void> {
   if (seconds <= 0) return;
-  const raw = await loadRaw();
-  raw.listening[track.id] = (raw.listening[track.id] ?? 0) + seconds;
-  raw.meta[track.id] = { title: track.title, artist: track.artist };
-  await AsyncStorage.setItem(KEY, JSON.stringify(raw));
+  return updateStats(raw => {
+    raw.listening[track.id] = (raw.listening[track.id] ?? 0) + seconds;
+    raw.meta[track.id] = { title: track.title, artist: track.artist };
+  });
 }
 
 export async function addPlay(track: { id: string; title: string; artist: string }): Promise<void> {
-  const raw = await loadRaw();
-  raw.plays[track.id] = (raw.plays[track.id] ?? 0) + 1;
-  raw.meta[track.id] = { title: track.title, artist: track.artist };
-  await AsyncStorage.setItem(KEY, JSON.stringify(raw));
+  return updateStats(raw => {
+    raw.plays[track.id] = (raw.plays[track.id] ?? 0) + 1;
+    raw.meta[track.id] = { title: track.title, artist: track.artist };
+  });
 }
 
 export interface StatsSummary {

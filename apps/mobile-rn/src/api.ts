@@ -487,12 +487,6 @@ export async function searchCatalog(query: string, page = 1, limit = 24, sort = 
 export async function getTrending(limit = 24): Promise<OnlinePage> {
   const { status, text } = await rawRequest('GET', `/api/catalog/trending?limit=${limit}`);
   if (status >= 200 && status <= 299) return parsePage(text);
-  // The production deployment does not serve /api/catalog/trending yet —
-  // degrade to the newest catalog entries so the screen never dead-ends.
-  if (status === 404 || status === 405) {
-    const fallback = await rawRequest('GET', `/api/catalog/tracks?page=1&limit=${limit}&sort=recent`);
-    if (fallback.status >= 200 && fallback.status <= 299) return parsePage(fallback.text);
-  }
   throw new ApiException(status, errorMessage(text, 'The catalog request failed.'));
 }
 
