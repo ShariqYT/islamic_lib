@@ -1015,12 +1015,52 @@ async fn upload_file(
 /// wallpaper, so Acrylic is preferred; fall back to Mica (Win11 22H2+), then
 /// to no-op. On macOS use the native NSVisualEffect (HudWindow).
 #[cfg(target_os = "windows")]
+fn apply_native_effects_with_options(
+    window: &tauri::WebviewWindow,
+    mode: Option<&str>,
+    power_mode: Option<&str>,
+    surface_material: Option<&str>,
+) {
+    use window_vibrancy::{apply_acrylic, apply_mica, clear_acrylic, clear_mica};
+    let is_light = matches!(mode, Some("light"));
+    let is_opaque = matches!(power_mode, Some("power-saver"))
+        || matches!(surface_material, Some("solid"));
+    if is_opaque {
+        let _ = clear_acrylic(window);
+        let _ = clear_mica(window);
+        // Apply an opaque tint matching the mode so no desktop bleed occurs.
+        let tint = if is_light {
+            (246, 244, 239, 255)
+        } else {
+            (18, 20, 26, 255)
+        };
+        let _ = apply_acrylic(window, Some(tint));
+        return;
+    }
+    let tint = if is_light {
+        // Warm high-clarity ivory tint for Light Mode so dark text stays crisp
+        (246, 244, 239, 215)
+    } else {
+        // Deep translucent tint for Dark Mode
+        (20, 24, 32, 125)
+    };
+    let _ = apply_acrylic(window, Some(tint))
+        .or_else(|_| apply_mica(window, Some(!is_light)));
+}
+
+#[cfg(target_os = "windows")]
 fn apply_native_effects(window: &tauri::WebviewWindow) {
-    use window_vibrancy::{apply_acrylic, apply_mica};
-    // Keep the acrylic tint light/translucent so the blurred desktop behind
-    // the window stays visible (liquid-glass feel).
-    let _ = apply_acrylic(window, Some((20, 24, 32, 110)))
-        .or_else(|_| apply_mica(window, Some(true)));
+    apply_native_effects_with_options(window, Some("dark"), Some("balanced"), Some("acrylic"));
+}
+
+#[cfg(target_os = "macos")]
+fn apply_native_effects_with_options(
+    window: &tauri::WebviewWindow,
+    _mode: Option<&str>,
+    _power_mode: Option<&str>,
+    _surface_material: Option<&str>,
+) {
+    apply_native_effects(window);
 }
 
 #[cfg(target_os = "macos")]
@@ -1037,16 +1077,154 @@ fn apply_native_effects(window: &tauri::WebviewWindow) {
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn apply_native_effects_with_options(
+    _window: &tauri::WebviewWindow,
+    _mode: Option<&str>,
+    _power_mode: Option<&str>,
+    _surface_material: Option<&str>,
+) {
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn apply_native_effects(_window: &tauri::WebviewWindow) {}
 
 /// The DWM/acrylic composition can be dropped when a frameless transparent
-/// window toggles maximize/fullscreen (the backdrop silently stops painting
-/// and the window falls back to unblurred transparency until it is restored).
-/// The frontend calls this right after those transitions — and again on a
-/// short debounce after resize events settle — to re-apply the backdrop.
+/// window toggles maximize/fullscreen or changes light/dark mode or power mode.
 #[tauri::command]
-fn reapply_window_effects(window: tauri::WebviewWindow) {
-    apply_native_effects(&window);
+fn reapply_window_effects(
+    window: tauri::WebviewWindow,
+    mode: Option<String>,
+    power_mode: Option<String>,
+    surface_material: Option<String>,
+) {
+    apply_native_effects_with_options(
+        &window,
+        mode.as_deref(),
+        power_mode.as_deref(),
+        surface_material.as_deref(),
+    );
+}
+
+/// Query Windows master output volume as a percentage (0.0..=100.0) using
+/// Core Audio `IAudioEndpointVolume::GetMasterVolumeLevelScalar`.
+#[tauri::command]
+fn get_system_volume() -> Option<f32> {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        use std::ffi::c_void;
+        #[repr(C)]
+        struct Guid {
+            data1: u32,
+            data2: u16,
+            data3: u16,
+            data4: [u8; 8],
+        }
+        #[link(name = "ole32")]
+        extern "system" {
+            fn CoInitializeEx(pv_reserved: *mut c_void, dw_co_init: u32) -> i32;
+            fn CoCreateInstance(
+                rclsid: *const Guid,
+                p_unk_outer: *mut c_void,
+                dw_cls_context: u32,
+                riid: *const Guid,
+                ppv: *mut *mut c_void,
+            ) -> i32;
+        }
+        const CLSID_MMDEVICE_ENUMERATOR: Guid = Guid {
+            data1: 0xBCDE0395,
+            data2: 0xE52F,
+            data3: 0x467C,
+            data4: [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E],
+        };
+        const IID_IMMDEVICE_ENUMERATOR: Guid = Guid {
+            data1: 0xA95664D2,
+            data2: 0x9614,
+            data3: 0x4F35,
+            data4: [0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6],
+        };
+        const IID_IAUDIO_ENDPOINT_VOLUME: Guid = Guid {
+            data1: 0x5CDF2C82,
+            data2: 0x841E,
+            data3: 0x4546,
+            data4: [0x97, 0x22, 0x0C, 0xF7, 0x40, 0x78, 0x22, 0x9A],
+        };
+        let _ = CoInitializeEx(std::ptr::null_mut(), 0x2); // COINIT_APARTMENTTHREADED
+        let mut enumerator: *mut c_void = std::ptr::null_mut();
+        let hr = CoCreateInstance(
+            &CLSID_MMDEVICE_ENUMERATOR,
+            std::ptr::null_mut(),
+            0x17, // CLSCTX_ALL
+            &IID_IMMDEVICE_ENUMERATOR,
+            &mut enumerator,
+        );
+        if hr < 0 || enumerator.is_null() {
+            return Some(100.0);
+        }
+        type ReleaseFn = unsafe extern "system" fn(*mut c_void) -> u32;
+        type GetDefaultAudioEndpointFn =
+            unsafe extern "system" fn(*mut c_void, u32, u32, *mut *mut c_void) -> i32;
+        type ActivateFn = unsafe extern "system" fn(
+            *mut c_void,
+            *const Guid,
+            u32,
+            *const c_void,
+            *mut *mut c_void,
+        ) -> i32;
+        type GetMasterVolumeLevelScalarFn =
+            unsafe extern "system" fn(*mut c_void, *mut f32) -> i32;
+
+        let enum_vtbl = *(enumerator as *const *const usize);
+        let get_endpoint: GetDefaultAudioEndpointFn =
+            std::mem::transmute(*enum_vtbl.add(4));
+        let release_enum: ReleaseFn = std::mem::transmute(*enum_vtbl.add(2));
+
+        let mut device: *mut c_void = std::ptr::null_mut();
+        // eRender = 0, eMultimedia = 1
+        let hr_dev = get_endpoint(enumerator, 0, 1, &mut device);
+        if hr_dev < 0 || device.is_null() {
+            release_enum(enumerator);
+            return Some(100.0);
+        }
+
+        let dev_vtbl = *(device as *const *const usize);
+        let activate: ActivateFn = std::mem::transmute(*dev_vtbl.add(3));
+        let release_dev: ReleaseFn = std::mem::transmute(*dev_vtbl.add(2));
+
+        let mut endpoint_vol: *mut c_void = std::ptr::null_mut();
+        let hr_act = activate(
+            device,
+            &IID_IAUDIO_ENDPOINT_VOLUME,
+            0x17,
+            std::ptr::null(),
+            &mut endpoint_vol,
+        );
+        if hr_act < 0 || endpoint_vol.is_null() {
+            release_dev(device);
+            release_enum(enumerator);
+            return Some(100.0);
+        }
+
+        let vol_vtbl = *(endpoint_vol as *const *const usize);
+        let get_scalar: GetMasterVolumeLevelScalarFn =
+            std::mem::transmute(*vol_vtbl.add(9));
+        let release_vol: ReleaseFn = std::mem::transmute(*vol_vtbl.add(2));
+
+        let mut scalar: f32 = 1.0;
+        let hr_vol = get_scalar(endpoint_vol, &mut scalar);
+
+        release_vol(endpoint_vol);
+        release_dev(device);
+        release_enum(enumerator);
+
+        if hr_vol >= 0 {
+            return Some((scalar * 100.0).clamp(0.0, 100.0));
+        }
+        Some(100.0)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Some(100.0)
+    }
 }
 
 pub fn run() {
@@ -1081,7 +1259,8 @@ pub fn run() {
             delete_download,
             pick_file,
             upload_file,
-            reapply_window_effects
+            reapply_window_effects,
+            get_system_volume
         ])
         .on_window_event(|window, event| {
             // Exit the whole process when the user closes the player window.

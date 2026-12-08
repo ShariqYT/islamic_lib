@@ -16,6 +16,7 @@ import {
   Mic2,
   Play,
   Plus,
+  Trash2,
 } from "lucide-react";
 import { absoluteUrl, notify, revealDownloadedFile } from "../services/api";
 import { isNativeDesktop } from "../services/adapters";
@@ -49,6 +50,7 @@ export function TrackContextMenu({
   const setPageIntent = usePlayer((state) => state.setPageIntent);
   const playlists = usePlayer((state) => state.playlists);
   const addToPlaylist = usePlayer((state) => state.addToPlaylist);
+  const removeTracksFromLibrary = usePlayer((state) => state.removeTracksFromLibrary);
   const favorites = usePlayer((state) => state.favorites);
   const downloads = usePlayer((state) => state.downloads);
 
@@ -251,6 +253,19 @@ export function TrackContextMenu({
               <ContextMenu.Item className="track-context-item" onSelect={clearSelection}>
                 <ListX size={15} /> Clear selection
               </ContextMenu.Item>
+              <ContextMenu.Separator className="track-context-separator" />
+              <ContextMenu.Item
+                className="track-context-item track-context-danger"
+                onSelect={() => {
+                  const ids = orderedSelection();
+                  const count = removeTracksFromLibrary(ids);
+                  if (count > 0) {
+                    notify(`Removed ${count} ${count === 1 ? "recording" : "recordings"} from your library`);
+                  }
+                }}
+              >
+                <Trash2 size={14} /> Remove selection from library ({resolvedSelection.length})
+              </ContextMenu.Item>
             </>
           ) : (
             <>
@@ -380,6 +395,18 @@ export function TrackContextMenu({
                   <ListX size={15} /> Clear selection ({resolvedSelection.length})
                 </ContextMenu.Item>
               )}
+              <ContextMenu.Separator className="track-context-separator" />
+              <ContextMenu.Item
+                className="track-context-item track-context-danger"
+                onSelect={() => {
+                  const count = removeTracksFromLibrary([track.id]);
+                  if (count > 0) {
+                    notify(`Removed “${track.title}” from your library`);
+                  }
+                }}
+              >
+                <Trash2 size={14} /> Remove from library
+              </ContextMenu.Item>
             </>
           )}
         </ContextMenu.Content>

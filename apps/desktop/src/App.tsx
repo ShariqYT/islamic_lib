@@ -17,6 +17,7 @@ import {
   Heart,
   Home,
   ListMusic,
+  ListOrdered,
   MoonStar,
   Pause,
   Play,
@@ -26,11 +27,13 @@ import {
   User,
   X,
 } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { Stage } from "./components/Stage";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 import { ExpandedStage } from "./components/NowPlayingDeck";
 import { ZenMode } from "./components/ZenMode";
+import { MiniPlayerPiP } from "./components/MiniPlayerPiP";
 import { SelectionBar } from "./components/SelectionBar";
 import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
@@ -70,6 +73,7 @@ const routePages: PageId[] = [
   "playlists",
   "favorites",
   "recent",
+  "queue",
   "stats",
   "folders",
   "settings",
@@ -91,6 +95,7 @@ const pageCommands: { id: PageId; title: string; icon: typeof Home }[] = [
   { id: "reciters", title: "Browse reciters", icon: Headphones },
   { id: "playlists", title: "Open playlists", icon: ListMusic },
   { id: "favorites", title: "Open favorites", icon: Heart },
+  { id: "queue", title: "Open play queue", icon: ListOrdered },
   { id: "stats", title: "View listening insights", icon: BarChart3 },
   { id: "settings", title: "Open settings", icon: Settings },
 ];
@@ -133,6 +138,7 @@ export function App() {
   const theme = usePlayer((s) => s.theme);
   const surfaceMaterial = usePlayer((s) => s.surfaceMaterial);
   const appearanceMode = usePlayer((s) => s.appearanceMode);
+  const powerMode = usePlayer((s) => s.powerMode);
   const setTheme = usePlayer((s) => s.setTheme);
   const tick = usePlayer((s) => s.tick);
   const location = useLocation();
@@ -154,19 +160,38 @@ export function App() {
       window.clearInterval(timer);
     };
   }, [tick]);
+
+  // URL -> Store sync (only when URL pathname itself changes)
   useEffect(() => {
     const id = location.pathname.split("/").filter(Boolean)[0] as
       | PageId
       | undefined;
-    if (id && routePages.includes(id) && id !== page)
+    const current = usePlayer.getState().page;
+    if (id && routePages.includes(id) && id !== current) {
       usePlayer.getState().setPage(id);
-  }, [location.pathname, page]);
+    }
+  }, [location.pathname]);
+
+  // Store -> URL sync (ensures setPage() from any button updates URL and scrolls to top)
+  useEffect(() => {
+    const id = location.pathname.split("/").filter(Boolean)[0] as
+      | PageId
+      | undefined;
+    if (id !== page) {
+      navigate(`/${page}`, { replace: true });
+    }
+    const scroller = document.querySelector<HTMLElement>(".canvas-scroll");
+    if (scroller) scroller.scrollTop = 0;
+  }, [page, location.pathname, navigate]);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.material = surfaceMaterial;
+    document.documentElement.dataset.power = powerMode;
     document.documentElement.dataset.native = String(isNativeDesktop);
     document.documentElement.style.setProperty("--accent", accent);
-  }, [theme, accent, surfaceMaterial]);
+  }, [theme, accent, surfaceMaterial, powerMode]);
+
   useEffect(() => {
     const root = document.documentElement;
     const preference = window.matchMedia("(prefers-color-scheme: dark)");
@@ -178,17 +203,22 @@ export function App() {
             : "light"
           : appearanceMode;
       root.dataset.mode = effective;
-      // The mode decides the palette family: if the persisted theme can't
-      // honour the effective mode, swap to a sensible default for it.
       const current = usePlayer.getState().theme;
       if (themeMode(current) !== effective)
         usePlayer.getState().setTheme(effective === "light" ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME);
+      if (isNativeDesktop) {
+        void invoke("reapply_window_effects", {
+          mode: effective,
+          powerMode,
+          surfaceMaterial,
+        }).catch(() => {});
+      }
     };
     applyMode();
     if (appearanceMode === "system")
       preference.addEventListener("change", applyMode);
     return () => preference.removeEventListener("change", applyMode);
-  }, [appearanceMode, theme]);
+  }, [appearanceMode, theme, powerMode, surfaceMaterial]);
   useEffect(() => {
     const listener = (event: Event) => {
       setToast((event as CustomEvent<string>).detail);
@@ -359,8 +389,22 @@ export function App() {
           ? await nativeLibraryService.scanFiles(audioFiles)
           : [];
         const merged = new Map(state.tracks.map((track) => [track.id, track]));
-        for (const track of folderTracks) merged.set(track.id, track);
-        for (const track of fileTracks) merged.set(track.id, track);
+        const readdedPaths = new Set<string>();
+        for (const track of folderTracks) {
+          merged.set(track.id, track);
+          readdedPaths.add((track.path ?? track.id).replace(/\\/g, "/").toLowerCase());
+        }
+        for (const track of fileTracks) {
+          merged.set(track.id, track);
+          readdedPaths.add((track.path ?? track.id).replace(/\\/g, "/").toLowerCase());
+        }
+        if (readdedPaths.size > 0 && state.excludedPaths.length > 0) {
+          usePlayer.setState({
+            excludedPaths: state.excludedPaths.filter(
+              (p) => !readdedPaths.has(p.replace(/\\/g, "/").toLowerCase()),
+            ),
+          });
+        }
         if (addedFolders.length) {
           state.setFolders([...new Set([...state.folders, ...addedFolders])]);
         }
@@ -425,7 +469,18 @@ export function App() {
       const found = await nativeLibraryService.scanFolder(folder);
       const state = usePlayer.getState();
       const merged = new Map(state.tracks.map((track) => [track.id, track]));
-      found.forEach((track) => merged.set(track.id, track));
+      const readdedPaths = new Set<string>();
+      found.forEach((track) => {
+        merged.set(track.id, track);
+        readdedPaths.add((track.path ?? track.id).replace(/\\/g, "/").toLowerCase());
+      });
+      if (readdedPaths.size > 0 && state.excludedPaths.length > 0) {
+        usePlayer.setState({
+          excludedPaths: state.excludedPaths.filter(
+            (p) => !readdedPaths.has(p.replace(/\\/g, "/").toLowerCase()),
+          ),
+        });
+      }
       state.setFolders([...new Set([...state.folders, folder])]);
       state.setTracks([...merged.values()]);
       setToast(
@@ -461,8 +516,18 @@ export function App() {
       const lists = await Promise.all(
         roots.map((path) => nativeLibraryService.scanFolder(path)),
       );
+      const excluded = new Set(
+        usePlayer
+          .getState()
+          .excludedPaths.map((p) => p.replace(/\\/g, "/").toLowerCase()),
+      );
       const unique = new Map(
-        [...lists.flat(), ...loose].map((track) => [track.id, track]),
+        [...lists.flat(), ...loose]
+          .filter((track) => {
+            const p = (track.path ?? track.id).replace(/\\/g, "/").toLowerCase();
+            return !excluded.has(p);
+          })
+          .map((track) => [track.id, track]),
       );
       state.setFolders(roots);
       state.setTracks([...unique.values()]);
@@ -497,10 +562,18 @@ export function App() {
           <motion.div
             key={page}
             className="page"
-            initial={{ opacity: 0, y: 8 }}
+            initial={powerMode === "power-saver" ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }}
-            transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
+            exit={
+              powerMode === "power-saver"
+                ? { opacity: 0, transition: { duration: 0 } }
+                : { opacity: 0, y: -5, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }
+            }
+            transition={
+              powerMode === "power-saver"
+                ? { duration: 0 }
+                : { duration: 0.42, ease: [0.32, 0.72, 0, 1] }
+            }
           >
             <Pages onImportFolder={() => void importFolder()} />
           </motion.div>
@@ -508,6 +581,7 @@ export function App() {
       </Stage>
       <ExpandedStage />
       <ZenMode />
+      <MiniPlayerPiP />
       <SelectionBar />
       <CommandPalette
         open={paletteOpen}

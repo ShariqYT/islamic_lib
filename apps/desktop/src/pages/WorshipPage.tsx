@@ -36,6 +36,7 @@ import {
   hanafiSources,
   isPrayerMethod,
   islamicEvents,
+  nearestKnownPlaceLabel,
   nextPrayer,
   nextReminderFire,
   prayerGuides,
@@ -46,6 +47,7 @@ import {
   qiblaDirection,
   reminderIsDue,
   reminderPresets,
+  resolvePlaceLabelFromCoords,
   toHijri,
   upcomingIslamicEvents,
   type AsrMadhab,
@@ -104,9 +106,38 @@ function useResolvedPlace() {
   const setCustom = usePlayer((s) => s.setPrayerCustom);
   const [geoError, setGeoError] = useState("");
 
+  // Repair any legacy persisted "My location" label by resolving real city/region.
+  useEffect(() => {
+    if (!custom) return;
+    if (custom.label && custom.label !== "My location") return;
+    const fallback = nearestKnownPlaceLabel(custom.latitude, custom.longitude);
+    setCustom({ ...custom, label: fallback });
+    let cancelled = false;
+    void resolvePlaceLabelFromCoords(custom.latitude, custom.longitude).then((resolved) => {
+      if (!cancelled && resolved && resolved !== "My location") {
+        setCustom({ latitude: custom.latitude, longitude: custom.longitude, label: resolved });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [custom, setCustom]);
+
   const place: ResolvedPlace = useMemo(() => {
     if (custom) {
-      return { id: "custom", label: custom.label, latitude: custom.latitude, longitude: custom.longitude, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, method: "MuslimWorldLeague", madhab: "hanafi" };
+      const safeLabel =
+        custom.label && custom.label !== "My location"
+          ? custom.label
+          : nearestKnownPlaceLabel(custom.latitude, custom.longitude);
+      return {
+        id: "custom",
+        label: safeLabel,
+        latitude: custom.latitude,
+        longitude: custom.longitude,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        method: "MuslimWorldLeague",
+        madhab: "hanafi",
+      };
     }
     const preset: PrayerPlace | undefined = prayerPlaces.find((p) => p.id === placeId);
     return preset ?? prayerPlaces[0]!;
@@ -121,26 +152,12 @@ function useResolvedPlace() {
       (pos) => {
         const { latitude, longitude } = pos.coords;
         setGeoError("");
-        // Show the place as "City, State/Region, Country", not coordinates.
+        const initialLabel = nearestKnownPlaceLabel(latitude, longitude);
+        setCustom({ latitude, longitude, label: initialLabel });
         void (async () => {
-          try {
-            const response = await fetch(
-              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`,
-            );
-            const info = (await response.json()) as {
-              city?: string;
-              locality?: string;
-              principalSubdivision?: string;
-              countryName?: string;
-            };
-            const place = [info.city || info.locality, info.principalSubdivision, info.countryName]
-              .map((part) => part?.trim())
-              .filter((part): part is string => Boolean(part));
-            setCustom({ latitude, longitude, label: place.length ? place.join(", ") : "My location" });
-          } catch {
-            setCustom({ latitude, longitude, label: "My location" });
-          }
-          notify("Using your device location for prayer times and Qibla.");
+          const resolvedLabel = await resolvePlaceLabelFromCoords(latitude, longitude);
+          setCustom({ latitude, longitude, label: resolvedLabel || initialLabel });
+          notify(`Location set to ${resolvedLabel || initialLabel}.`);
         })();
       },
       () => setGeoError("Location permission was denied. Pick a preset place instead."),
@@ -148,7 +165,40 @@ function useResolvedPlace() {
     );
   };
 
-  return { place, placeId: custom ? "custom" : place.id, setPlaceId, custom, geoError, useMyLocation };
+  const handleSelectPlace = (id: string) => {
+    if (id === "custom") {
+      if (!custom) {
+        useMyLocation();
+      }
+      return;
+    }
+    setPlaceId(id);
+  };
+
+  const placeOptions = useMemo(
+    () => [
+      ...prayerPlaces.map((p) => ({ value: p.id, label: p.label })),
+      {
+        value: "custom",
+        label: custom
+          ? custom.label && custom.label !== "My location"
+            ? custom.label
+            : nearestKnownPlaceLabel(custom.latitude, custom.longitude)
+          : "Detect device location…",
+      },
+    ],
+    [custom],
+  );
+
+  return {
+    place,
+    placeId: custom ? "custom" : place.id,
+    setPlaceId: handleSelectPlace,
+    placeOptions,
+    custom,
+    geoError,
+    useMyLocation,
+  };
 }
 
 function usePrayerSettings(place: ResolvedPlace) {
@@ -162,7 +212,7 @@ function usePrayerSettings(place: ResolvedPlace) {
 }
 
 function PrayerTimesTab() {
-  const { place, placeId, setPlaceId, custom, geoError, useMyLocation } = useResolvedPlace();
+  const { place, placeId, setPlaceId, placeOptions, geoError, useMyLocation } = useResolvedPlace();
   const { method, setMethod, madhab, setMadhab } = usePrayerSettings(place);
   const prayerAlerts = usePlayer((s) => s.prayerAlerts);
   const setPrayerAlerts = usePlayer((s) => s.setPrayerAlerts);
@@ -184,7 +234,7 @@ function PrayerTimesTab() {
     <>
       <div className="prayer-hero">
         <div className="prayer-next">
-          <span className="eyebrow">NEXT PRAYER</span>
+          <span className="eyebrow">NEXT PRAYER · {place.label.toUpperCase()}</span>
           <h2>{next ? prayerLabels[next.name].label : "—"}</h2>
           <p className="prayer-countdown" aria-live="off">{next ? formatCountdown(next.at.getTime() - now.getTime()) : "—"}</p>
           <p className="online-count">
@@ -194,7 +244,7 @@ function PrayerTimesTab() {
         <div className="prayer-settings">
           <label>
             Place
-            <Select ariaLabel="Prayer place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: custom ? custom.label : "My location" }]} />
+            <Select ariaLabel="Prayer place" value={placeId} onValueChange={setPlaceId} options={placeOptions} />
           </label>
           <label>
             Calculation method
@@ -234,7 +284,7 @@ function PrayerTimesTab() {
 }
 
 function QiblaTab() {
-  const { place, placeId, setPlaceId, custom, geoError, useMyLocation } = useResolvedPlace();
+  const { place, placeId, setPlaceId, placeOptions, custom, geoError, useMyLocation } = useResolvedPlace();
   const [heading, setHeading] = useState<number | null>(null);
   const [compassError, setCompassError] = useState("");
 
@@ -291,7 +341,7 @@ function QiblaTab() {
         <p className="online-count">from true north · ≈ {distanceKm.toLocaleString()} km to the Ka'bah</p>
         <label>
           Place
-          <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={[...prayerPlaces.map((p) => ({ value: p.id, label: p.label })), { value: "custom", label: custom ? custom.label : "My location" }]} />
+          <Select ariaLabel="Qibla place" value={placeId} onValueChange={setPlaceId} options={placeOptions} />
         </label>
         <Button variant="ghost" size="sm" onClick={useMyLocation}><Compass size={14} /> Use my location</Button>
         {geoError && <p className="form-error">{geoError}</p>}

@@ -5,10 +5,10 @@ import {
   connectAudioAnalysis,
   connectStreamAnalysis,
   connectRemoteProbe,
-  detachEqContext,
-  isElementCapturedByEq,
   pauseRemoteProbe,
   setAudioEqualizer,
+  setAudioSpeedSmoothing,
+  setMasterGraphGain,
 } from "../services/audioGraph";
 import {
   absoluteUrl,
@@ -30,6 +30,18 @@ function currentTrack(): Track | undefined {
   return state.tracks.find((item) => item.id === state.currentId);
 }
 
+function peekNextTrack(): Track | undefined {
+  const state = usePlayer.getState();
+  if (state.repeatMode === "one") return currentTrack();
+  const q = state.queue.filter((id) => state.tracks.some((t) => t.id === id));
+  if (q.length <= 1) return undefined;
+  const i = q.indexOf(state.currentId);
+  if (i >= q.length - 1 && state.repeatMode === "off") return undefined;
+  const nextIdx = (i + 1 + q.length) % q.length;
+  const nextId = q[nextIdx];
+  return state.tracks.find((t) => t.id === nextId);
+}
+
 const FLAT_EQ: number[] = [0, 0, 0, 0, 0];
 
 function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
@@ -39,15 +51,27 @@ function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
     webkitPreservesPitch?: boolean;
     mozPreservesPitch?: boolean;
   };
-  // At 0.5x–2x on the native hardware AudioRendererSink, pitch preservation
-  // runs on full hardware buffers cleanly; below 0.5x (0.25x), WSOLA would
-  // repeat 20ms grains 4x per window, so continuous resampling is cleaner.
   const preserve = clamped >= 0.5;
   pitchPinned.preservesPitch = preserve;
   pitchPinned.webkitPreservesPitch = preserve;
   pitchPinned.mozPreservesPitch = preserve;
   audio.defaultPlaybackRate = clamped;
   audio.playbackRate = clamped;
+  setAudioSpeedSmoothing(clamped);
+}
+
+async function resolveTrackSource(
+  track: Track,
+): Promise<{ src: string; remote: boolean; viaLoopbackProxy: boolean }> {
+  if (track.path) {
+    return { src: await nativeMediaUrl(track), remote: false, viaLoopbackProxy: false };
+  }
+  const media = await getMediaUrl(track.slug!);
+  const proxied = isNativeDesktop ? await loopbackRemoteMediaUrl(media.audioUrl) : null;
+  if (proxied) {
+    return { src: proxied, remote: true, viaLoopbackProxy: true };
+  }
+  return { src: media.audioUrl, remote: true, viaLoopbackProxy: false };
 }
 
 /**
@@ -55,6 +79,19 @@ function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
  */
 export function NativeAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Secondary deck used for overlapping audio crossfade into the next track
+  const xfadeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const xfadeStateRef = useRef<{
+    nextTrackId: string;
+    started: boolean;
+    handOffTime: number;
+  } | null>(null);
+
+  // Only restore persisted `elapsed` once on initial app launch for the single
+  // active track in the bottom player. Every subsequent track selection or skip
+  // starts at 0:00.
+  const initialLaunchRestoredRef = useRef(false);
+
   const listenersRef = useRef<{
     onTime: () => void;
     onProgress: () => void;
@@ -73,32 +110,29 @@ export function NativeAudio() {
     () => (equalizerEnabled ? equalizer : FLAT_EQ),
     [equalizer, equalizerEnabled],
   );
-  const eqHasGain = useMemo(
-    () => equalizerEnabled && equalizer.some((b) => Math.abs(Number(b) || 0) > 0.01),
-    [equalizer, equalizerEnabled],
-  );
-  // Chromium's MediaElementAudioSourceNode pulls 128-frame (2.67 ms) slices
-  // per WebAudio render quantum, which starves WSOLA at non-1x rates. Only
-  // route through MediaElementAudioSourceNode when EQ has non-zero gain at 1x;
-  // at non-1x speeds (or flat EQ), keep the element on its native hardware
-  // AudioRendererSink and tap captureStream() for the visualizer.
-  const useEqNode = eqHasGain && Math.abs(speed - 1) < 0.001;
 
   const queue = usePlayer((s) => s.queue);
   const shuffle = usePlayer((s) => s.shuffle);
   const repeatMode = usePlayer((s) => s.repeatMode);
   const signedInEmail = usePlayer((s) => s.signedInEmail);
 
-  const setElapsed = (elapsed: number, force = false) => {
-    const whole = Math.max(0, Math.floor(elapsed));
-    const s = usePlayer.getState();
-    if (!force && s.elapsed === whole) return;
-    const id = s.currentId;
-    usePlayer.setState({
-      elapsed: whole,
-      elapsedFloat: elapsed,
-      ...(id && whole > 0 ? { positions: { ...s.positions, [id]: whole } } : {}),
-    });
+  const stopCrossfadeDeck = () => {
+    xfadeStateRef.current = null;
+    const xfade = xfadeAudioRef.current;
+    if (xfade) {
+      try {
+        xfade.pause();
+        xfade.removeAttribute("src");
+        xfade.load();
+      } catch {
+        /* ignore */
+      }
+    }
+    setMasterGraphGain(1, 0.04);
+  };
+
+  const setElapsed = (elapsed: number, isSeek = false) => {
+    usePlayer.getState().recordPlaybackProgress(elapsed, isSeek);
   };
 
   const publishBuffered = () => {
@@ -126,12 +160,86 @@ export function NativeAudio() {
     audioRef.current = audio;
     setLiveAudioElement(audio);
 
+    const xfade = new Audio();
+    xfade.preload = "auto";
+    xfade.crossOrigin = "anonymous";
+    xfade.volume = 0;
+    xfadeAudioRef.current = xfade;
+
     const onTime = () => {
       const active = audioRef.current;
       if (!active) return;
-      setElapsed(active.currentTime || 0);
+      const curTime = active.currentTime || 0;
+      setElapsed(curTime, false);
       publishBuffered();
+
+      // Real Crossfade engine
+      const st = usePlayer.getState();
+      const cf = st.crossfade;
+      const dur = active.duration;
+      const baseVol = Math.max(0, Math.min(1, st.volume / 100));
+
+      if (
+        st.playing &&
+        cf.enabled &&
+        cf.seconds >= 1 &&
+        Number.isFinite(dur) &&
+        dur > cf.seconds + 3
+      ) {
+        const remaining = dur - curTime;
+        if (remaining > 0 && remaining <= cf.seconds) {
+          // Equal-power crossfade curve (0 -> 1 as track finishes)
+          const progress = Math.max(0, Math.min(1, 1 - remaining / cf.seconds));
+          const outGain = Math.cos(progress * Math.PI * 0.5);
+          const inGain = Math.sin(progress * Math.PI * 0.5);
+
+          active.volume = Math.max(0, Math.min(1, baseVol * outGain));
+          setMasterGraphGain(outGain, 0.05);
+
+          const nextTrack = peekNextTrack();
+          const xf = xfadeAudioRef.current;
+          if (
+            nextTrack &&
+            nextTrack.id !== st.currentId &&
+            xf &&
+            (!xfadeStateRef.current || xfadeStateRef.current.nextTrackId !== nextTrack.id)
+          ) {
+            xfadeStateRef.current = {
+              nextTrackId: nextTrack.id,
+              started: false,
+              handOffTime: 0,
+            };
+            void resolveTrackSource(nextTrack)
+              .then(({ src, remote, viaLoopbackProxy }) => {
+                if (xfadeStateRef.current?.nextTrackId !== nextTrack.id) return;
+                if (remote && !viaLoopbackProxy) xf.removeAttribute("crossorigin");
+                else xf.crossOrigin = "anonymous";
+                xf.src = src;
+                applyPlaybackRate(xf, usePlayer.getState().speed);
+                xf.volume = Math.max(0, Math.min(1, baseVol * inGain));
+                xf.currentTime = 0;
+                void xf.play().then(() => {
+                  if (xfadeStateRef.current?.nextTrackId === nextTrack.id) {
+                    xfadeStateRef.current.started = true;
+                  }
+                }).catch(() => undefined);
+              })
+              .catch(() => undefined);
+          } else if (xf && xfadeStateRef.current?.started) {
+            xf.volume = Math.max(0, Math.min(1, baseVol * inGain));
+            xfadeStateRef.current.handOffTime = xf.currentTime || 0;
+          }
+          return;
+        }
+      }
+
+      // Outside crossfade window: ensure normal volume & master gain
+      if (Math.abs(active.volume - baseVol) > 0.01) {
+        active.volume = baseVol;
+      }
+      setMasterGraphGain(1, 0.05);
     };
+
     const onProgress = () => publishBuffered();
     const onEnded = () => {
       const active = audioRef.current;
@@ -145,6 +253,7 @@ export function NativeAudio() {
           true,
         ).catch(() => undefined);
       }
+      stopCrossfadeDeck();
       if (state.repeatMode === "one" && active) {
         active.currentTime = 0;
         setElapsed(0, true);
@@ -202,6 +311,7 @@ export function NativeAudio() {
       const active = audioRef.current;
       const value = (event as CustomEvent<number>).detail;
       if (!active || !Number.isFinite(value)) return;
+      stopCrossfadeDeck();
       const dur = active.duration;
       const target = Number.isFinite(dur) && dur > 0 ? Math.min(Math.max(value, 0), dur) : Math.max(value, 0);
       try {
@@ -214,6 +324,7 @@ export function NativeAudio() {
     window.addEventListener("nasheed-seek", onSeek);
 
     return () => {
+      stopCrossfadeDeck();
       const active = audioRef.current;
       if (active) {
         active.pause();
@@ -226,6 +337,7 @@ export function NativeAudio() {
       }
       window.removeEventListener("nasheed-seek", onSeek);
       audioRef.current = null;
+      xfadeAudioRef.current = null;
       setLiveAudioElement(null);
       void closeAudioAnalysis();
     };
@@ -239,66 +351,10 @@ export function NativeAudio() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    // If this element was previously bound to createMediaElementSource (when
-    // EQ was active at 1x) and the user is now switching to a non-1x speed,
-    // swap to a fresh untainted element so playback returns to Chromium's
-    // native hardware AudioRendererSink instead of the 128-frame WebAudio pull.
-    if (Math.abs(speed - 1) >= 0.001 && isElementCapturedByEq(audio) && audio.src) {
-      const wasPlaying = !audio.paused && usePlayer.getState().playing;
-      const src = audio.src;
-      const trackId = audio.dataset.trackId ?? "";
-      const pos = audio.currentTime || usePlayer.getState().elapsed || 0;
-      const crossOrigin = audio.crossOrigin;
-      const listeners = listenersRef.current;
-      if (listeners) {
-        audio.removeEventListener("timeupdate", listeners.onTime);
-        audio.removeEventListener("progress", listeners.onProgress);
-        audio.removeEventListener("ended", listeners.onEnded);
-        audio.removeEventListener("error", listeners.onError);
-      }
-      audio.pause();
-      audio.removeAttribute("src");
-      void detachEqContext();
-
-      const fresh = new Audio();
-      fresh.preload = "auto";
-      if (crossOrigin) fresh.crossOrigin = crossOrigin;
-      fresh.volume = Math.max(0, Math.min(1, usePlayer.getState().volume / 100));
-      applyPlaybackRate(fresh, speed);
-      fresh.src = src;
-      fresh.dataset.trackId = trackId;
-      if (listeners) {
-        fresh.addEventListener("timeupdate", listeners.onTime);
-        fresh.addEventListener("progress", listeners.onProgress);
-        fresh.addEventListener("ended", listeners.onEnded);
-        fresh.addEventListener("error", listeners.onError);
-      }
-      audioRef.current = fresh;
-      setLiveAudioElement(fresh);
-      fresh.addEventListener(
-        "loadedmetadata",
-        () => {
-          applyPlaybackRate(fresh, usePlayer.getState().speed);
-          if (pos > 0) {
-            try {
-              fresh.currentTime = pos;
-            } catch {
-              /* ignore */
-            }
-          }
-          if (wasPlaying) {
-            void connectStreamAnalysis(fresh).then((activeAnalyser) => {
-              if (activeAnalyser) window.dispatchEvent(new Event("nasheed-analyser-ready"));
-              void fresh.play().catch(() => undefined);
-            });
-          }
-        },
-        { once: true },
-      );
-      fresh.load();
-      return;
-    }
     applyPlaybackRate(audio, speed);
+    if (xfadeAudioRef.current) {
+      applyPlaybackRate(xfadeAudioRef.current, speed);
+    }
   }, [speed]);
 
   useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
@@ -363,6 +419,7 @@ export function NativeAudio() {
     if (!playing) {
       audio.pause();
       pauseRemoteProbe();
+      stopCrossfadeDeck();
       return;
     }
     if (audio.dataset.trackId === currentId && audio.src) {
@@ -377,32 +434,37 @@ export function NativeAudio() {
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
       const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
-      if (isNativeDesktop && (!remote || proxiedRemote) && (useEqNode || isElementCapturedByEq(audio))) {
+      if (isNativeDesktop && (!remote || proxiedRemote)) {
         void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
       } else if (track?.source === "online" && !/127\.0\.0\.1|localhost/.test(audio.src)) {
-        void connectRemoteProbe(audio.src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio)).then((activeAnalyser) => {
-          if (activeAnalyser)
-            window.dispatchEvent(new Event("nasheed-analyser-ready"));
-          start();
-        });
+        void connectRemoteProbe(audio.src)
+          .then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio))
+          .then((activeAnalyser) => {
+            if (activeAnalyser)
+              window.dispatchEvent(new Event("nasheed-analyser-ready"));
+            start();
+          });
       } else {
-        void connectStreamAnalysis(audio).then((activeAnalyser) => {
-          if (activeAnalyser)
-            window.dispatchEvent(new Event("nasheed-analyser-ready"));
-          start();
-        });
+        void connectAudioAnalysis(audio, effectiveEqualizer)
+          .then((a) => a ?? connectStreamAnalysis(audio))
+          .then((activeAnalyser) => {
+            if (activeAnalyser)
+              window.dispatchEvent(new Event("nasheed-analyser-ready"));
+            start();
+          });
       }
     }
-  }, [playing, currentId, useEqNode, effectiveEqualizer]);
+  }, [playing, currentId, effectiveEqualizer]);
 
   useEffect(() => {
     const audio = audioRef.current;
     const track = currentTrack();
     if (!audio) return;
+    stopCrossfadeDeck();
     if (!track || (!track.path && !(isNativeDesktop && track.source === "online" && track.slug))) {
       audio.pause();
       pauseRemoteProbe();
@@ -413,14 +475,19 @@ export function NativeAudio() {
     let cancelled = false;
     audio.pause();
     audio.dataset.trackId = "";
-    const resolve = async (): Promise<{ src: string; remote: boolean; viaLoopbackProxy: boolean }> => {
-      if (track.path) return { src: await nativeMediaUrl(track), remote: false, viaLoopbackProxy: false };
-      const media = await getMediaUrl(track.slug!);
-      const proxied = isNativeDesktop ? await loopbackRemoteMediaUrl(media.audioUrl) : null;
-      if (proxied) return { src: proxied, remote: true, viaLoopbackProxy: true };
-      return { src: media.audioUrl, remote: true, viaLoopbackProxy: false };
-    };
-    resolve()
+
+    // Only restore saved elapsed position on the very first hydration after app launch
+    // (when the app starts paused with the last active track in the bottom mini-player).
+    // Any subsequent track selection or skip starts at 0:00.
+    const isInitialHydration = !initialLaunchRestoredRef.current;
+    initialLaunchRestoredRef.current = true;
+    const sAtStart = usePlayer.getState();
+    const initialResumeSeconds =
+      isInitialHydration && !sAtStart.playing && sAtStart.elapsed > 0
+        ? Math.floor(sAtStart.elapsed)
+        : 0;
+
+    resolveTrackSource(track)
       .then(({ src, remote, viaLoopbackProxy }) => {
         const active = audioRef.current;
         if (
@@ -436,25 +503,32 @@ export function NativeAudio() {
         }
         active.src = src;
         active.dataset.trackId = currentId;
+        active.volume = Math.max(0, Math.min(1, usePlayer.getState().volume / 100));
         applyPlaybackRate(active, usePlayer.getState().speed);
         usePlayer.setState({ buffered: 0 });
         active.load();
         applyPlaybackRate(active, usePlayer.getState().speed);
 
-        // Resume where the user left off — the store carries the position
-        // (persisted across quits, or from the positions map on replay).
-        const sNow = usePlayer.getState();
-        const resumeTo = Math.floor(sNow.elapsed > 0 ? sNow.elapsed : (sNow.positions[currentId] ?? 0));
         const onMeta = () => {
           applyPlaybackRate(active, usePlayer.getState().speed);
-          if (resumeTo > 1) {
+          if (initialResumeSeconds > 0) {
             const duration = active.duration;
-            const target = Number.isFinite(duration) && duration > 0 ? Math.min(resumeTo, Math.max(0, duration - 1)) : resumeTo;
+            const target =
+              Number.isFinite(duration) && duration > 0
+                ? Math.min(initialResumeSeconds, Math.max(0, duration - 1))
+                : initialResumeSeconds;
             try {
               active.currentTime = target;
               usePlayer.setState({ elapsed: target, elapsedFloat: target });
             } catch {
               /* seek before metadata is best-effort */
+            }
+          } else {
+            try {
+              active.currentTime = 0;
+              usePlayer.setState({ elapsed: 0, elapsedFloat: 0 });
+            } catch {
+              /* ignore */
             }
           }
           active.removeEventListener("loadedmetadata", onMeta);
@@ -462,6 +536,13 @@ export function NativeAudio() {
         active.addEventListener("loadedmetadata", onMeta);
 
         if (usePlayer.getState().playing) {
+          const cf = usePlayer.getState().crossfade;
+          if (cf.enabled && cf.seconds > 0) {
+            setMasterGraphGain(0.18, 0);
+            window.setTimeout(() => setMasterGraphGain(1, Math.min(1.2, cf.seconds * 0.35)), 30);
+          } else {
+            setMasterGraphGain(1, 0);
+          }
           const start = () => {
             applyPlaybackRate(active, usePlayer.getState().speed);
             active.play().catch((error) => {
@@ -472,24 +553,25 @@ export function NativeAudio() {
             });
           };
           const s = usePlayer.getState();
-          const wantEq = s.equalizerEnabled && s.equalizer.some((b) => Math.abs(Number(b) || 0) > 0.01) && Math.abs((s.speed || 1) - 1) < 0.001;
-          if ((!remote || viaLoopbackProxy) && (wantEq || isElementCapturedByEq(active))) {
+          if (!remote || viaLoopbackProxy) {
             void connectAudioAnalysis(
               active,
               s.equalizerEnabled ? s.equalizer : FLAT_EQ,
-            ).then(start);
-          } else if (remote && !viaLoopbackProxy) {
-            void connectRemoteProbe(src).then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(active)).then((activeAnalyser) => {
-              if (activeAnalyser)
-                window.dispatchEvent(new Event("nasheed-analyser-ready"));
-              start();
-            });
+            )
+              .then((a) => a ?? connectStreamAnalysis(active))
+              .then((activeAnalyser) => {
+                if (activeAnalyser)
+                  window.dispatchEvent(new Event("nasheed-analyser-ready"));
+                start();
+              });
           } else {
-            void connectStreamAnalysis(active).then((activeAnalyser) => {
-              if (activeAnalyser)
-                window.dispatchEvent(new Event("nasheed-analyser-ready"));
-              start();
-            });
+            void connectRemoteProbe(src)
+              .then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(active))
+              .then((activeAnalyser) => {
+                if (activeAnalyser)
+                  window.dispatchEvent(new Event("nasheed-analyser-ready"));
+                start();
+              });
           }
         }
       })

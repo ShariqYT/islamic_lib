@@ -7,6 +7,7 @@ import {
   ListMusic,
   Play,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { notify } from "../services/api";
@@ -27,6 +28,7 @@ export function SelectionBar() {
   const clearSelection = usePlayer((s) => s.clearSelection);
   const setFavoriteMany = usePlayer((s) => s.setFavoriteMany);
   const addToPlaylist = usePlayer((s) => s.addToPlaylist);
+  const removeTracksFromLibrary = usePlayer((s) => s.removeTracksFromLibrary);
   const [playlistOpen, setPlaylistOpen] = useState(false);
 
   // Prune ids that no longer resolve to a track (library re-scan removed
@@ -44,15 +46,34 @@ export function SelectionBar() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      // Let open menus / dialogs handle Escape themselves.
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      // Let open menus / dialogs handle Escape/Delete themselves.
       if (document.querySelector('.track-context-menu, [role="dialog"], [role="menu"]')) {
         return;
       }
       const state = usePlayer.getState();
-      if (state.selection.length) {
+      if (event.key === "Escape" && state.selection.length) {
         event.preventDefault();
         state.clearSelection();
+        return;
+      }
+      if (event.key === "Delete" && state.selection.length) {
+        event.preventDefault();
+        const count = state.removeTracksFromLibrary(state.selection);
+        if (count > 0) {
+          notify(
+            `Removed ${count} ${count === 1 ? "recording" : "recordings"} from your library`,
+          );
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -175,6 +196,20 @@ export function SelectionBar() {
         )}
         <button className="selection-bar-btn" onClick={copyTitles} title="Copy titles and reciters">
           <Copy size={14} /> Copy
+        </button>
+        <button
+          className="selection-bar-btn selection-bar-danger"
+          onClick={() => {
+            const count = removeTracksFromLibrary(orderedIds);
+            if (count > 0) {
+              notify(
+                `Removed ${count} ${count === 1 ? "recording" : "recordings"} from your library`,
+              );
+            }
+          }}
+          title="Remove selected recordings from library (Delete)"
+        >
+          <Trash2 size={14} /> Remove
         </button>
         <span className="selection-bar-divider" aria-hidden />
         <button className="selection-bar-clear" onClick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">

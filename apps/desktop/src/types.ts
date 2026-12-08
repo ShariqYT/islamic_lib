@@ -95,6 +95,7 @@ export type ThemeId =
   | "mint";
 export type SurfaceMaterial = "soft" | "glass" | "acrylic" | "frost" | "clay" | "paper" | "prismatic" | "slate" | "walnut";
 export type AppearanceMode = "system" | "light" | "dark";
+export type PowerMode = "power-saver" | "balanced" | "performance";
 export type VisualizerQuality = "efficient" | "balanced" | "high";
 export type VisualizerFps = "auto" | 15 | 30 | 60 | 75 | 90 | 120 | 144 | 200 | 240 | 360;
 export type SleepTimer =
@@ -111,6 +112,7 @@ export type PageId =
   | "playlists"
   | "favorites"
   | "recent"
+  | "queue"
   | "folders"
   | "stats"
   | "settings"

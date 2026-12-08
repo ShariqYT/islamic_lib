@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
+  AlertTriangle,
   SlidersHorizontal,
   Cast,
   ChevronUp,
   Heart,
   ListMusic,
   Pause,
+  PictureInPicture2,
   Play,
   Repeat2,
   Shuffle,
@@ -16,6 +18,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
+import { useHearingProtection } from "../lib/hearingProtection";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
@@ -55,11 +58,15 @@ export function BottomPlayer() {
     equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
     setExpanded = usePlayer((s) => s.setExpanded),
     setQueueOpen = usePlayer((s) => s.setQueueOpen),
-    toggleZenMode = usePlayer((s) => s.toggleZenMode);
+    toggleZenMode = usePlayer((s) => s.toggleZenMode),
+    miniPlayer = usePlayer((s) => s.miniPlayer),
+    toggleMiniPlayer = usePlayer((s) => s.toggleMiniPlayer);
   const toggle = usePlayer((s) => s.toggle),
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setVolume = usePlayer((s) => s.setVolume);
+  const { isEarRisk, showWarningBanner, dismissWarning, lowerToSafeVolume } =
+    useHearingProtection();
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
@@ -251,21 +258,74 @@ export function BottomPlayer() {
             <Feather size={16} strokeWidth={1.9} />
           </button>
         </HintTooltip>
-        <span className="bp-divider" aria-hidden="true" />
-        <HintTooltip label={`Volume ${volume}%`} side="top">
-          <div className="bp-volume">
-          {volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
-          <input
-            aria-label="Volume"
-            type="range"
-            min={0} step={0.01}
-            max={100}
-            value={volume}
-            onChange={(e) => setVolume(Number(e.target.value))}
-            style={RangeStyle(volume, 100)}
-          />
-          </div>
+        <HintTooltip label="Mini player (P)" side="top">
+          <button
+            className={`tool-btn ${miniPlayer ? "active" : ""}`}
+            onClick={toggleMiniPlayer}
+            aria-label="Toggle compact mini player"
+            aria-pressed={miniPlayer}
+          >
+            <PictureInPicture2 size={16} strokeWidth={1.9} />
+          </button>
         </HintTooltip>
+        <span className="bp-divider" aria-hidden="true" />
+        <div className="bp-volume-wrap" style={{ position: "relative" }}>
+          {showWarningBanner && (
+            <div className="ear-warning-popover" role="alert">
+              <div className="ear-warning-head">
+                <AlertTriangle size={15} />
+                <b>Hearing Protection Alert ({Math.round(volume)}%)</b>
+              </div>
+              <p>
+                Windows volume is ≥80% and player volume is above 50%. Listening at high volume for long periods can cause ear damage.
+              </p>
+              <div className="ear-warning-actions">
+                <button type="button" className="btn btn-primary btn-xs" onClick={lowerToSafeVolume}>
+                  Safe 50%
+                </button>
+                <button type="button" className="btn btn-ghost btn-xs" onClick={dismissWarning}>
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+          <HintTooltip
+            label={
+              isEarRisk
+                ? `Volume ${Math.round(volume)}% — High volume (hearing risk)`
+                : `Volume ${Math.round(volume)}%`
+            }
+            side="top"
+          >
+            <div
+              className={`bp-volume ${isEarRisk ? "bp-volume-warn" : ""}`}
+              onWheel={(e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 1 : -1;
+                setVolume(Math.round(volume) + delta);
+              }}
+            >
+              {volume === 0 ? (
+                <VolumeX size={15} />
+              ) : isEarRisk ? (
+                <AlertTriangle size={14} className="ear-warn-icon" />
+              ) : (
+                <Volume2 size={15} />
+              )}
+              <input
+                aria-label="Volume"
+                type="range"
+                min={0}
+                step={1}
+                max={100}
+                value={Math.round(volume)}
+                onChange={(e) => setVolume(Math.round(Number(e.target.value)))}
+                style={RangeStyle(Math.round(volume), 100)}
+              />
+              <span className="vol-value">{Math.round(volume)}%</span>
+            </div>
+          </HintTooltip>
+        </div>
         <span className="bp-divider" aria-hidden="true" />
         <HintTooltip label="Full-screen player" side="top">
           <button className="tool-btn bp-expand" onClick={openExpanded} aria-label="Full-screen player">

@@ -25,15 +25,18 @@ export function StatsPage() {
   const snapshots = usePlayer((s) => s.trackSnapshots);
   // Insights stay offline-only; online streams are a catalog concern.
   const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
-  // Recordings whose folder was removed still count toward your history —
-  // they are resolved from persisted snapshots and flagged fileMissing.
+  // Recordings whose folder was removed or streamed online still count toward
+  // your history — resolved from live tracks and persisted snapshots.
   const offline = useMemo(() => {
-    const liveIds = new Set(tracks.map((track) => track.id));
-    const missing = offlineSnapshots(snapshots)
-      .filter((snap) => !liveIds.has(snap.id))
+    const liveIds = new Set(allTracks.map((track) => track.id));
+    const missing = [
+      ...offlineSnapshots(snapshots),
+      ...Object.values(snapshots),
+    ]
+      .filter((snap, idx, arr) => !liveIds.has(snap.id) && arr.findIndex((x) => x.id === snap.id) === idx)
       .map(snapshotToTrack);
-    return [...tracks, ...missing];
-  }, [tracks, snapshots]);
+    return [...allTracks, ...missing];
+  }, [allTracks, snapshots]);
   const playCounts = usePlayer((s) => s.playCounts);
   const listening = usePlayer((s) => s.listeningSeconds);
   const favorites = usePlayer((s) => s.favorites);
@@ -41,38 +44,46 @@ export function StatsPage() {
   const setPage = usePlayer((s) => s.setPage);
 
   const stats = useMemo(() => {
-    const offlineIds = new Set(offline.map((t) => t.id));
-    const sumWhere = (record: Record<string, number>) =>
-      Object.entries(record).reduce(
-        (acc, [id, value]) => (offlineIds.has(id) ? acc + value : acc),
-        0,
-      );
-    const totalPlays = sumWhere(playCounts);
-    const totalSeconds = sumWhere(listening);
-    const favoriteIds = new Set(favorites.filter((id) => offlineIds.has(id)));
+    const knownIds = new Set(offline.map((t) => t.id));
+    const favoriteIds = new Set(favorites.filter((id) => knownIds.has(id)));
 
     const ranked = offline
-      .map((t): [Track, number, number, boolean] => [
-        t,
-        playCounts[t.id] ?? 0,
-        listening[t.id] ?? 0,
-        favoriteIds.has(t.id),
-      ])
+      .map((t): [Track, number, number, boolean] => {
+        const plays = playCounts[t.id] ?? 0;
+        const rawSecs = listening[t.id] ?? 0;
+        const effectiveSecs =
+          rawSecs > 0
+            ? rawSecs
+            : plays > 0
+              ? Math.min(Math.max(t.duration || 180, 30), plays * 45)
+              : 0;
+        return [t, plays, effectiveSecs, favoriteIds.has(t.id)];
+      })
       .sort((a, b) => b[2] - a[2] || b[1] - a[1]);
 
-    const top = ranked.slice(0, 5);
+    const totalPlays = ranked.reduce((acc, [, plays]) => acc + plays, 0);
+    const totalSeconds = ranked.reduce((acc, [, , secs]) => acc + secs, 0);
+
+    const top = ranked.filter(([, plays, secs]) => secs > 0 || plays > 0).slice(0, 5);
     const totalDuration = offline.reduce((sum, t) => sum + (t.duration || 0), 0);
     const completion =
       totalDuration > 0
         ? Math.min(100, Math.round((totalSeconds / totalDuration) * 100))
         : 0;
-    const avgSession = totalPlays > 0 ? Math.round(totalSeconds / totalPlays) : 0;
+    const avgSession =
+      totalPlays > 0
+        ? Math.round(totalSeconds / totalPlays)
+        : totalSeconds > 0
+          ? totalSeconds
+          : 0;
 
     const groupBy = (key: (t: Track) => string) => {
       const map = new Map<string, number>();
       ranked.forEach(([track, , secs]) => {
         if (!secs) return;
-        map.set(key(track), (map.get(key(track)) ?? 0) + secs);
+        const label = key(track);
+        if (!label) return;
+        map.set(label, (map.get(label) ?? 0) + secs);
       });
       return [...map.entries()]
         .map(([name, secs]) => ({ name, secs }))
@@ -95,16 +106,16 @@ export function StatsPage() {
       albumStats,
       maxReciter,
       maxAlbum,
-      librarySize: tracks.length,
+      librarySize: tracks.length || allTracks.length,
       favoriteCount: favoriteIds.size,
     };
-  }, [offline, tracks.length, playCounts, listening, favorites]);
+  }, [offline, tracks.length, allTracks.length, playCounts, listening, favorites]);
 
-  const recent = stats.ranked.filter(([, , secs]) => secs > 0).slice(0, 8);
+  const recent = stats.ranked.filter(([, plays, secs]) => secs > 0 || plays > 0).slice(0, 8);
   const maxBar = Math.max(1, ...stats.top.map(([, , secs]) => secs));
   const circumference = 2 * Math.PI * 52;
   const dashOffset = circumference * (1 - stats.completion / 100);
-  const isEmpty = stats.totalPlays === 0;
+  const isEmpty = stats.totalPlays === 0 && stats.totalSeconds === 0;
 
   return (
     <>

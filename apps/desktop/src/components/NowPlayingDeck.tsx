@@ -4,8 +4,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   BarChart3,
   Cast,
+  ChevronDown,
+  ChevronUp,
   Gauge,
   Heart,
+  ListOrdered,
   Minimize2,
   Pause,
   Play,
@@ -19,6 +22,7 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
@@ -52,6 +56,7 @@ export function ExpandedStage() {
     viz = usePlayer((s) => s.viz),
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     visualizerFps = usePlayer((s) => s.visualizerFps),
+    powerMode = usePlayer((s) => s.powerMode),
     setViz = usePlayer((s) => s.setViz),
     favorites = usePlayer((s) => s.favorites),
     toggleFavorite = usePlayer((s) => s.toggleFavorite),
@@ -98,16 +103,24 @@ export function ExpandedStage() {
           <motion.div
             className="expanded-stage"
             key="expanded"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
+            initial={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.65 }}
+            animate={{ y: "0%", opacity: 1 }}
+            exit={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.45 }}
+            transition={
+              powerMode === "power-saver"
+                ? { duration: 0 }
+                : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
+            }
           >
             <div className="expanded-ambient" aria-hidden />
-            <div className="expanded-viz-bg" aria-hidden>
-              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
-            </div>
-            <Particles className="expanded-particles" density={56} />
+            {powerMode !== "power-saver" && (
+              <div className="expanded-viz-bg" aria-hidden>
+                <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+              </div>
+            )}
+            {powerMode === "performance" && (
+              <Particles className="expanded-particles" density={56} />
+            )}
             <div className="expanded-grain" aria-hidden />
 
             <header className="expanded-top">
@@ -255,17 +268,27 @@ export function ExpandedStage() {
                       options={[...VISUALIZER_OPTIONS]}
                     />
                   </span>
-                  <div className="expanded-volume" aria-hidden={false}>
+                  <div
+                    className="expanded-volume"
+                    aria-hidden={false}
+                    onWheel={(e) => {
+                      e.preventDefault();
+                      const delta = e.deltaY < 0 ? 1 : -1;
+                      setVolume(Math.round(volume) + delta);
+                    }}
+                  >
                     {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
                     <input
                       aria-label="Volume"
                       type="range"
-                      min={0} step={0.01}
+                      min={0}
+                      step={1}
                       max={100}
-                      value={volume}
-                      onChange={(e) => setVolume(Number(e.target.value))}
-                      style={RangeStyle(volume, 100)}
+                      value={Math.round(volume)}
+                      onChange={(e) => setVolume(Math.round(Number(e.target.value)))}
+                      style={RangeStyle(Math.round(volume), 100)}
                     />
+                    <span className="vol-value">{Math.round(volume)}%</span>
                   </div>
                 </div>
 
@@ -283,10 +306,15 @@ function ExpandedTabs() {
   const setLyricsOpen = usePlayer((s) => s.setLyricsOpen);
   const queueOpen = usePlayer((s) => s.queueOpen);
   const setQueueOpen = usePlayer((s) => s.setQueueOpen);
+  const setExpanded = usePlayer((s) => s.setExpanded);
+  const setPage = usePlayer((s) => s.setPage);
   const currentId = usePlayer((s) => s.currentId);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
   const queue = usePlayer((s) => s.queue);
+  const removeQueued = usePlayer((s) => s.removeQueued);
+  const moveInQueue = usePlayer((s) => s.moveInQueue);
+  const shuffleQueue = usePlayer((s) => s.shuffleQueue);
   const clearQueue = usePlayer((s) => s.clearQueue);
   const queued = queue
     .map((id) => allTracks.find((t) => t.id === id))
@@ -298,16 +326,81 @@ function ExpandedTabs() {
 
   return (
     <div className="expanded-tabs-wrap">
-      <div className="expanded-tabs" role="tablist" aria-label="Player panels">
-        <button role="tab" aria-selected={active === "lyrics"} className={active === "lyrics" ? "active" : ""} onClick={() => { setEqTab(false); setLyricsOpen(true); setQueueOpen(false); }}>
-          Lyrics
-        </button>
-        <button role="tab" aria-selected={active === "queue"} className={active === "queue" ? "active" : ""} onClick={() => { setEqTab(false); setQueueOpen(true); setLyricsOpen(false); }}>
-          Queue ({queued.length})
-        </button>
-        <button role="tab" aria-selected={active === "eq"} className={active === "eq" ? "active" : ""} onClick={() => { setEqTab(true); setLyricsOpen(false); setQueueOpen(false); }}>
-          Equalizer
-        </button>
+      <div className="expanded-tabs-bar">
+        <div className="expanded-tabs" role="tablist" aria-label="Player panels">
+          <button
+            role="tab"
+            aria-selected={active === "lyrics"}
+            className={active === "lyrics" ? "active" : ""}
+            onClick={() => {
+              setEqTab(false);
+              setLyricsOpen(true);
+              setQueueOpen(false);
+            }}
+          >
+            Lyrics
+          </button>
+          <button
+            role="tab"
+            aria-selected={active === "queue"}
+            className={active === "queue" ? "active" : ""}
+            onClick={() => {
+              setEqTab(false);
+              setQueueOpen(true);
+              setLyricsOpen(false);
+            }}
+          >
+            Queue ({queued.length})
+          </button>
+          <button
+            role="tab"
+            aria-selected={active === "eq"}
+            className={active === "eq" ? "active" : ""}
+            onClick={() => {
+              setEqTab(true);
+              setLyricsOpen(false);
+              setQueueOpen(false);
+            }}
+          >
+            Equalizer
+          </button>
+        </div>
+
+        {active === "queue" && (
+          <div className="expanded-queue-toolbar">
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => {
+                setExpanded(false);
+                setPage("queue");
+              }}
+              title="Open dedicated Play Queue page"
+            >
+              <ListOrdered size={13} /> Manage Queue
+            </button>
+            {queued.length > 2 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={shuffleQueue}
+                title="Shuffle upcoming tracks"
+              >
+                <Shuffle size={13} /> Shuffle
+              </button>
+            )}
+            {queued.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={clearQueue}
+                title="Clear entire queue"
+              >
+                <Trash2 size={13} /> Clear
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="expanded-tab-panel" role="tabpanel">
@@ -319,11 +412,30 @@ function ExpandedTabs() {
               <div className="deck-empty">Your queue is empty.</div>
             ) : (
               queued.map((t, i) => (
-                <button
+                <div
                   key={`${t.id}-${i}`}
                   className={`queue-row ${t.id === currentId ? "queue-active" : ""}`}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => usePlayer.getState().play(t.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      usePlayer.getState().play(t.id);
+                    }
+                  }}
                 >
+                  <span className="q-index">
+                    {t.id === currentId ? (
+                      <span className="playing-bars">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    ) : (
+                      String(i + 1).padStart(2, "0")
+                    )}
+                  </span>
                   <div className="q-art">
                     <Artwork track={t} />
                   </div>
@@ -332,13 +444,42 @@ function ExpandedTabs() {
                     <small>{t.reciter}</small>
                   </div>
                   <span className="q-time">{formatTime(t.duration)}</span>
-                </button>
+                  <div
+                    className="q-row-actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="tool-btn q-action-btn"
+                      disabled={i === 0}
+                      title="Move up in queue"
+                      aria-label={`Move ${t.title} up`}
+                      onClick={() => moveInQueue(i, i - 1)}
+                    >
+                      <ChevronUp size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="tool-btn q-action-btn"
+                      disabled={i === queued.length - 1}
+                      title="Move down in queue"
+                      aria-label={`Move ${t.title} down`}
+                      onClick={() => moveInQueue(i, i + 1)}
+                    >
+                      <ChevronDown size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="tool-btn q-action-btn q-remove-btn"
+                      title="Remove from queue"
+                      aria-label={`Remove ${t.title} from queue`}
+                      onClick={() => removeQueued(t.id)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
               ))
-            )}
-            {queued.length > 0 && (
-              <button className="btn btn-ghost btn-sm" style={{ marginTop: 8, width: "100%" }} onClick={() => clearQueue()}>
-                <Trash2 size={14} /> Clear queue
-              </button>
             )}
           </div>
         )}
