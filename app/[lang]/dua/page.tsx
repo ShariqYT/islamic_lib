@@ -1,9 +1,19 @@
+import type { Metadata } from "next";
 import { WorshipShell } from "@/app/ui/worship-shell";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { DuaLibrary } from "./dua-library";
-import { languageAlternates } from "@/lib/seo/site";
-export const metadata = { title: "Dua & Dua of the Day", description: "A quiet space for Qur’anic supplications, with Arabic, transliteration, meanings and references.", alternates: { ...languageAlternates("/dua"), types: { "application/rss+xml": "/rss.xml" } } };
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/dua",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Dua & Dua of the Day",
+    description: "A quiet space for Qur’anic supplications, with Arabic, transliteration, meanings and references.",
+  });
+}
 async function Library() {
   await connection();
   return <DuaLibrary initialDate={new Date().toISOString().slice(0, 10)} />;

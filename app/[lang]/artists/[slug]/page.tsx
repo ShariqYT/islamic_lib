@@ -14,16 +14,17 @@ import { Pagination } from "@/app/ui/pagination";
 import { parsePageParam } from "@/lib/ui/page-window";
 import { JsonLd } from "@/app/ui/json-ld";
 import { absoluteUrl, pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph } from "@/lib/seo/json-ld";
 
 const getArtist = cache((slug: string) => getPublishedArtistBySlug(slug));
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ lang: string; slug: string }> };
 type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
 const tracksPerPage = 24;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const { lang, slug } = await params;
   await io();
   const artist = await getArtist(slug);
   if (!artist) return { title: "Artist not found", robots: { index: false, follow: false } };
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     path: `/artists/${encodeURIComponent(artist.slug)}`,
     title: artist.name,
     description: artist.biography?.slice(0, 160) || `Explore published devotional recordings by ${artist.name} on IslamicLib.`,
+    locale: isLocale(lang) ? lang : undefined,
     image: null,
   });
 }

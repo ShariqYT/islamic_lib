@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { privatePathPrefixes, resolveSiteUrl, sitemapUrls } from "@/lib/seo/site";
+import { privatePathPrefixes, resolveSiteUrl } from "@/lib/seo/site";
 
 /**
  * robots.txt
@@ -38,8 +38,9 @@ export default function robots(): MetadataRoute.Robots {
         disallow,
       },
     ],
-    // One `Sitemap:` line per content group; each carries hreflang alternates.
-    sitemap: sitemapUrls(base),
+    // One address for both consoles: the index lists every content group, and
+    // each child carries hreflang alternates for all ten languages.
+    sitemap: `${base}/sitemap.xml`,
     host: base,
   };
 }

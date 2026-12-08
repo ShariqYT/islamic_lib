@@ -61,7 +61,7 @@ import robots from "@/app/robots";
 import manifest from "@/app/manifest";
 import { llmsFullTxt, llmsTxt } from "@/lib/seo/llms";
 import { rssXml } from "@/lib/seo/rss";
-import { pageMetadata, resolveSiteUrl } from "@/lib/seo/site";
+import { isPrivatePath, pageMetadata, privatePathPrefixes, resolveSiteUrl, sitemapIndexXml } from "@/lib/seo/site";
 import { breadcrumbNode, jsonLdGraph, musicRecordingNode, organizationNode, websiteNode } from "@/lib/seo/json-ld";
 
 const ORIGIN = resolveSiteUrl();
@@ -121,19 +121,14 @@ describe("sitemap groups", () => {
 });
 
 describe("robots.txt", () => {
-  it("lists every child sitemap and disallows every private prefix", () => {
+  it("points at the sitemap index (one URL for both consoles) and disallows every private prefix", () => {
     const result = robots();
-    // Next.js does not build an index for `generateSitemaps`, so robots.txt
-    // enumerates each group; Google reads every Sitemap: line.
-    expect(result.sitemap).toEqual([
-      `${ORIGIN}/sitemap/pages.xml`,
-      `${ORIGIN}/sitemap/artists.xml`,
-      `${ORIGIN}/sitemap/albums.xml`,
-      `${ORIGIN}/sitemap/tracks.xml`,
-      `${ORIGIN}/sitemap/playlists.xml`,
-      `${ORIGIN}/sitemap/creators.xml`,
-      `${ORIGIN}/sitemap/quran.xml`,
-    ]);
+    // Next.js builds no index for `generateSitemaps`, so /sitemap.xml is a rewrite
+    // to /sitemap-index.xml; Search Console and Bing both accept that one address.
+    expect(result.sitemap).toBe(`${ORIGIN}/sitemap.xml`);
+    expect(sitemapIndexXml()).toContain(`${ORIGIN}/sitemap/pages.xml`);
+    expect(sitemapIndexXml()).toContain(`${ORIGIN}/sitemap/quran.xml`);
+    expect(sitemapIndexXml().match(/<sitemap>/g)).toHaveLength(7);
     const wildcard = Array.isArray(result.rules) ? result.rules[0] : result.rules;
     const disallow = (wildcard.disallow ?? []) as string[];
     for (const prefix of ["/api/", "/admin/", "/library/", "/settings/", "/creator/", "/verify-email/"]) {
@@ -172,6 +167,31 @@ describe("llms.txt", () => {
   });
 });
 
+describe("private surfaces stay out of the index", () => {
+  it("keeps the X-Robots-Tag source list in step with privatePathPrefixes", async () => {
+    // Two lists that disagree is how a private page ends up indexed: the header
+    // rule is a regex in next.config.ts, the crawl rules come from lib/seo/site.
+    const { default: nextConfig } = await import("@/next.config");
+    const rules = await nextConfig.headers?.();
+    const privateRule = rules?.find((rule) => rule.source.includes("library"));
+    const source = privateRule?.source ?? "";
+    for (const prefix of privatePathPrefixes) {
+      if (prefix === "/api") continue; // covered by the same alternation group
+      const segment = prefix.replace(/^\//, "").replace(/\/$/, "");
+      expect(source, `next.config.ts is missing ${prefix}`).toContain(segment);
+    }
+  });
+
+  it("classifies account, admin and token paths as private but keeps public pages crawlable", () => {
+    for (const path of ["/library", "/ur/settings", "/admin/tracks", "/verify-email", "/copyright/report", "/email/unsubscribed", "/creator/releases"]) {
+      expect(isPrivatePath(path), path).toBe(true);
+    }
+    for (const path of ["/", "/explore", "/quran/1", "/tracks/subhan-allah", "/ur/explore", "/app", "/about"]) {
+      expect(isPrivatePath(path), path).toBe(false);
+    }
+  });
+});
+
 describe("rss feed", () => {
   it("emits valid RSS with escaped titles and canonical links", async () => {
     const xml = await rssXml();
@@ -185,7 +205,32 @@ describe("rss feed", () => {
   });
 });
 
-describe("metadata alternates", () => {
+describe("metadata alternates (Search Console requirements)", () => {
+  it("canonicalises every language to itself so the hreflang cluster is valid", () => {
+    // Google drops a whole hreflang set when any member is not self-canonical.
+    for (const [locale, expected] of [
+      ["en", "/explore"],
+      ["ur", "/explore?lang=ur"],
+      ["ar", "/explore?lang=ar"],
+      ["zh", "/explore?lang=zh"],
+    ] as const) {
+      const meta = pageMetadata({ path: "/explore", locale, title: "Explore", description: "Browse." });
+      expect(meta.alternates.canonical).toBe(expected);
+      // ...and the canonical is one of the declared alternates.
+      expect(Object.values(meta.alternates.languages)).toContain(expected === "/explore" ? `${ORIGIN}/explore` : `${ORIGIN}${expected}`);
+    }
+  });
+
+  it("declares a reciprocal alternate set for every language", () => {
+    const meta = pageMetadata({ path: "/quran/1", locale: "ur", title: "Surah", description: "Read." });
+    const languages = meta.alternates.languages as Record<string, string>;
+    expect(Object.keys(languages)).toHaveLength(11);
+    expect(languages["en-US"]).toBe(`${ORIGIN}/quran/1`);
+    expect(languages["ur-PK"]).toBe(`${ORIGIN}/quran/1?lang=ur`);
+    expect(languages["x-default"]).toBe(`${ORIGIN}/quran/1`);
+  });
+
+
   it("gives each page one canonical and every language alternate", () => {
     const meta = pageMetadata({ path: "/explore", title: "Explore", description: "Browse recordings." });
     expect(meta.alternates.canonical).toBe("/explore");

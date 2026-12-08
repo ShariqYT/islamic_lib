@@ -23,21 +23,22 @@ import { SupportCreatorButton } from "@/app/[lang]/creators/support-dialog";
 import { TrackSoundTags } from "@/app/catalog/track-sound-tags";
 import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph, musicRecordingNode } from "@/lib/seo/json-ld";
 
 const getTrack = cache((slug: string) => getPublishedTrackBySlug(slug));
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ lang: string; slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const { lang, slug } = await params;
   await io();
   const track = await getTrack(slug);
   if (!track) return { title: "Track not found", robots: { index: false, follow: false } };
   const path = `/tracks/${encodeURIComponent(track.slug)}`;
   const description = track.description?.slice(0, 160) || `${track.title} by ${track.primaryArtist.name}. Listen to this reviewed ${track.language} ${track.recordingType === "NAAT" ? "naat" : "nasheed"} on IslamicLib.`;
   return {
-    ...pageMetadata({ path, title: track.title, description, image: null }),
+    ...pageMetadata({ path, title: track.title, description, locale: isLocale(lang) ? lang : undefined, image: null }),
     openGraph: {
       type: "music.song",
       siteName: "IslamicLib",

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -9,13 +10,18 @@ import { io } from "next/cache";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { listPublicPlaylists } from "@/lib/library/service";
 import { publicPlaylistSearchSchema } from "@/lib/validation/library";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Public playlists",
-  description: "Browse public community playlists of reviewed nasheeds.",
-  alternates: { ...languageAlternates("/playlists"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/playlists",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Public playlists",
+    description: "Browse public community playlists of reviewed nasheeds.",
+  });
+}
 
 type Props = { searchParams: Promise<{ page?: string | string[]; q?: string | string[] }> };
 

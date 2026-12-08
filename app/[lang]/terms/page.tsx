@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata: Metadata = {
-  title: "Terms of use",
-  description: "Rules for accounts, listening, playlists, and content submissions on IslamicLib.",
-  alternates: { ...languageAlternates("/terms"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/terms",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Terms of use",
+    description: "Rules for accounts, listening, playlists, and content submissions on IslamicLib.",
+  });
+}
 
 export default function TermsPage() {
   return (

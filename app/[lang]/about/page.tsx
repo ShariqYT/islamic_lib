@@ -1,11 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Our purpose",
-  description: "Learn why IslamicLib is being built and how its catalog will be cared for.",
-  alternates: { ...languageAlternates("/about"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/about",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Our purpose",
+    description: "Learn why IslamicLib is being built and how its catalog will be cared for.",
+  });
+}
 
 export default function AboutPage() {
   return (

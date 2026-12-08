@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Apple,
@@ -26,14 +27,18 @@ import {
 } from "@/lib/releases/download-availability";
 import { JsonLd } from "@/app/ui/json-ld";
 import { breadcrumbNode, jsonLdGraph, webApplicationNode } from "@/lib/seo/json-ld";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Get the app — Windows Desktop & Android",
-  description:
-    "Download IslamicLib for Windows Desktop (.exe / .msi) and Android (.apk) — 5-band Equalizer, live Visualizer, offline listening, Qur'an reader and worship tools.",
-  alternates: { ...languageAlternates("/app"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/app",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Get the app — Windows Desktop & Android",
+    description: "Download IslamicLib for Windows Desktop (.exe / .msi) and Android (.apk) — 5-band Equalizer, live Visualizer, offline listening, Qur'an reader and worship tools.",
+  });
+}
 
 export default async function GetTheAppPage() {
   const release = await getLatestReleaseCached();

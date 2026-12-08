@@ -10,6 +10,7 @@ repository — there are no hand-maintained XML files to drift out of sync.
 | Page metadata (title, description, canonical, hreflang, Open Graph, Twitter) | `lib/seo/site.ts` (`pageMetadata`, `languageAlternates`) and `app/[lang]/layout.tsx` | static |
 | Structured data (JSON-LD) | `lib/seo/json-ld.ts` + `app/ui/json-ld.tsx` | static |
 | Sitemaps | `app/sitemap.ts` (`generateSitemaps`) | request-time (`io()`) |
+| Sitemap index | `app/sitemap-index.xml/route.ts` + rewrite in `next.config.ts` | 1 h |
 | robots.txt | `app/robots.ts` | static |
 | RSS | `app/rss.xml/route.ts` → `lib/seo/rss.ts` | 1 h (`use cache`) |
 | llms.txt | `app/llms.txt/route.ts` → `lib/seo/llms.ts` | 1 h (`use cache`) |
@@ -49,19 +50,31 @@ at `/sitemap/<group>.xml`:
 Each `<url>` carries `<xhtml:link rel="alternate" hreflang="…">` for all ten
 interface languages plus `x-default`.
 
-Two things worth knowing:
+Next.js generates the child files for a `generateSitemaps` route but **not** an
+index, and a Route Handler cannot live at `/sitemap.xml` because that collides with
+the `sitemap.ts` metadata route (`Conflicting route and metadata at /sitemap.xml`).
+So:
 
-- **There is no `/sitemap.xml`.** Next.js generates the child files for a
-  `generateSitemaps` route but not an index, and a Route Handler at
-  `/sitemap.xml` collides with the `sitemap.ts` metadata route
-  (`Conflicting route and metadata at /sitemap.xml`). `robots.txt` therefore
-  lists every child sitemap on its own `Sitemap:` line, which Google reads the
-  same way.
-- The file is generated per request on purpose (`io()`): the catalogue queries are
-  Mongo aggregations over tens of thousands of rows, and prerendering them at
-  build time is both slow and immediately stale. Response caching is handled by
-  the platform, not by an `export const revalidate` (unsupported with
-  `cacheComponents`).
+- the index is served at `/sitemap-index.xml` (`app/sitemap-index.xml/route.ts`);
+- `next.config.ts` rewrites `/sitemap.xml` → `/sitemap-index.xml`.
+
+That gives Search Console and Bing the single conventional URL they expect, while
+the file itself is always a valid `<sitemapindex>`. `robots.txt` also advertises
+`/sitemap.xml`. A user only ever submits one address; both consoles then read the
+index and discover the seven children.
+
+Each child is generated per request on purpose (`io()`): the catalogue queries are
+Mongo aggregations over tens of thousands of rows, and prerendering them at build
+time is both slow and immediately stale. Response caching is the platform's job,
+not an `export const revalidate` (unsupported with `cacheComponents`).
+
+A briefly unavailable database yields an **empty group with HTTP 200**, never a
+5xx — Search Console reports a 5xx as *"Couldn't fetch"* and can drop the whole
+file, whereas an empty list simply re-crawls next time.
+
+`lastmod` for static pages and the Qur'an is derived from the release version, not
+the request time. A `lastmod` that moves on every crawl teaches Google to ignore
+the field.
 
 ## Language alternates
 
@@ -128,10 +141,44 @@ The `next build` route table should show `○` (static) for `robots.txt`,
 `llms.txt`, `llms-full.txt`, `rss.xml` and `manifest.webmanifest`, and `ƒ` for
 `/sitemap/[__metadata_id__]`.
 
-## Search Console setup
+## Search Console / Bing Webmaster setup
 
-1. Set `NEXT_PUBLIC_SITE_URL` (or `AUTH_URL`) to the production origin.
-2. Set `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` — the meta tag
-   appears automatically on every page.
-3. Submit each `/sitemap/<group>.xml` URL once (or submit `robots.txt`, which
-   lists them all).
+Verification is supported three ways, so any of them works:
+
+1. **HTML file (Google, already in the repo).** `public/google9a656a2d77e60f48.html`
+   is served at the site root.
+2. **Meta tag.** Set `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` /
+   `YANDEX_VERIFICATION` and redeploy. The tag is rendered on every page.
+   ⚠️ These are read at **build time** (like every `metadata` export), so set the
+   variable in Vercel *before* the deployment you verify against — adding it to a
+   running deployment does nothing until the next build.
+3. **DNS record.** No code involved.
+
+Then:
+
+- Set `NEXT_PUBLIC_SITE_URL` (or `AUTH_URL`) to the production origin before you
+  submit anything: every canonical, alternate and sitemap URL is derived from it,
+  and `localhost:3000` in a submitted sitemap is rejected.
+- Submit **one** sitemap URL: `https://<origin>/sitemap.xml`. Both consoles read
+  the index and discover the seven children.
+- Bing: "Submit URL" / IndexNow is not wired up; the sitemap is the supported path.
+
+### What both consoles check, and where this app satisfies it
+
+| Requirement | Where |
+| --- | --- |
+| `robots.txt` reachable and not blocking the sitemap | `app/robots.ts` |
+| Sitemap is valid XML, ≤ 50k URLs / file | `app/sitemap.ts` (7 groups) |
+| Every sitemap URL returns 200, canonical and indexable | detail pages + `publicPaths` |
+| No `noindex` on an advertised URL | `tests/seo-discoverability.test.ts` |
+| Self-referencing canonical per language | `languageAlternates(path, locale)` |
+| Reciprocal `hreflang` set on every alternate | `pageMetadata` + proxy `?lang=` |
+| Structured data parses (no invented fields) | `lib/seo/json-ld.ts` |
+| Private paths `noindex` *and* disallowed | `privatePathPrefixes` → robots, headers, proxy |
+
+The last row matters: blocking a URL *without* a `noindex` produces
+"Indexed, though blocked by robots.txt" in Search Console. `next.config.ts` sends
+`X-Robots-Tag: noindex, nofollow` for the public private paths, and `proxy.ts`
+mirrors it for the localized paths it rewrites to internally (`/ur/library`),
+which the Next.js header rule never sees. A test asserts the header list matches
+`privatePathPrefixes`.

@@ -5,22 +5,24 @@ import { QuranReader } from "@/app/[lang]/quran/[surah]/quran-reader";
 import { QuranAttribution } from "@/app/[lang]/quran/quran-attribution";
 import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 import { breadcrumbNode, jsonLdGraph, quranChapterNode } from "@/lib/seo/json-ld";
 
-type Props = { params: Promise<{ surah: string }> };
+type Props = { params: Promise<{ lang: string; surah: string }> };
 
 function surahNumber(raw: string) {
   return /^\d{1,3}$/.test(raw) ? Number(raw) : Number.NaN;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { surah: raw } = await params;
+  const { lang, surah: raw } = await params;
   const surah = await getSurah(surahNumber(raw));
   if (!surah) return { title: "Surah not found", robots: { index: false, follow: false } };
   return pageMetadata({
     path: `/quran/${surah.id}`,
     title: `Surah ${surah.transliteration} (${surah.translation})`,
     description: `Read Surah ${surah.transliteration} — ${surah.totalVerses} verses — in Arabic with transliteration and translation, and listen verse by verse.`,
+    locale: isLocale(lang) ? lang : undefined,
     image: null,
   });
 }

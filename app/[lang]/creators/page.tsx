@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -11,13 +12,18 @@ import { listPublicCreatorProfiles, type PublicCreatorSort } from "@/lib/creator
 import { SelectField } from "@/app/ui/select";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 import { Pagination } from "@/app/ui/pagination";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata = {
-  title: "Verified creators",
-  description: "Meet IslamicLib creators whose profiles have been reviewed and verified.",
-  alternates: { ...languageAlternates("/creators"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/creators",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Verified creators",
+    description: "Meet IslamicLib creators whose profiles have been reviewed and verified.",
+  });
+}
 
 const pageSchema = z.coerce.number().int().min(1).max(10_000);
 const sortSchema = z.enum(["name", "recent", "releases"]).catch("name");

@@ -1,12 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { languageAlternates } from "@/lib/seo/site";
+import { pageMetadata } from "@/lib/seo/site";
+import { isLocale } from "@/lib/i18n/locales";
 
-export const metadata: Metadata = {
-  title: "Copyright and rights",
-  description: "How to submit a copyright or ownership concern about a IslamicLib recording.",
-  alternates: { ...languageAlternates("/copyright"), types: { "application/rss+xml": "/rss.xml" } },
-};
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return pageMetadata({
+    path: "/copyright",
+    locale: isLocale(lang) ? lang : undefined,
+    title: "Copyright and rights",
+    description: "How to submit a copyright or ownership concern about a IslamicLib recording.",
+  });
+}
 
 export default function CopyrightPage() {
   return (
