@@ -20,6 +20,10 @@ website's Vercel Hobby plan.
 The MSI is now the recommended Windows package on the site and inside the
 desktop update checker; the NSIS setup remains available as the alternative.
 
+> Only the newest release carries installers. The v1.0 binaries are removed
+> from that tag once these files are attached here — links to `v1.0.0` keep
+> working for notes and source, but its `.msi` / `.exe` / `.apk` are gone.
+
 ---
 
 ## Android (`apps/mobile-rn`)

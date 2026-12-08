@@ -61,30 +61,61 @@ echo Updating GitHub Repository About, Description, Homepage ^& Topics...
 gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
 
 set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
+set "USE_GENERATED_NOTES="
 if not exist "%NOTES_FILE%" (
   echo   [INFO]  %NOTES_FILE% not found - GitHub will generate the notes.
-  set "NOTES_FILE=RELEASE_NOTES_v1.1.0.md"
-)
-
-echo Removing stale installers from older releases (only the newest release keeps binaries)...
-for /f "usebackq delims=" %%T in (`gh release list --limit 100 --json tagName --jq ".[] | select(.tagName != \"%TAG%\") | .tagName"`) do (
-  for /f "usebackq delims=" %%A in (`gh release view %%T --json assets --jq ".assets[] | select(.name | test(\"\\.(apk|exe|msi|json)$\")) | .name"`) do (
-    echo   Removing %%A from %%T
-    gh release delete-asset %%T %%A --yes >nul 2>nul
-  )
+  set "USE_GENERATED_NOTES=1"
 )
 
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
-  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --latest
+  echo   Creating %TAG%...
+  if defined USE_GENERATED_NOTES (
+    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --generate-notes --latest
+  ) else (
+    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --latest
+  )
 ) else (
+  echo   %TAG% already exists - uploading installers...
   if not "!FILES!"=="" (
     gh release upload "%TAG%" !FILES! "public\releases\latest.json" --clobber
   ) else (
     gh release upload "%TAG%" "public\releases\latest.json" --clobber
   )
-  if exist "!NOTES_FILE!" gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest >nul 2>nul
+  if defined USE_GENERATED_NOTES (
+    gh release edit "%TAG%" --latest >nul 2>nul
+  ) else (
+    gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest >nul 2>nul
+  )
+)
+if errorlevel 1 (
+  echo.
+  echo ERROR: Publishing %TAG% failed. Older releases were left untouched,
+  echo        so existing downloads keep working. Fix the error above and re-run.
+  pause
+  exit /b 1
+)
+
+rem Older releases may only lose their binaries once the new tag really carries
+rem them - a failed upload must never leave the project with zero downloads.
+set "NEW_BINARY_COUNT="
+for /f "usebackq delims=" %%N in (`gh release view "%TAG%" --json assets --jq "([.assets[].name | select(test(\\"\\.(apk|exe|msi)$\\"))] | length)"`) do set "NEW_BINARY_COUNT=%%N"
+if not defined NEW_BINARY_COUNT set "NEW_BINARY_COUNT=0"
+
+if "!NEW_BINARY_COUNT!"=="0" (
+  echo.
+  echo   [WARN] %TAG% carries no installers yet - older releases left intact.
+  echo          Build them, drop them in dist-releases\ and re-run this script.
+) else (
+  echo.
+  echo Removing stale installers from older releases ^(only %TAG% keeps binaries^)...
+  for /f "usebackq delims=" %%T in (`gh release list --limit 100 --json tagName --jq ".[] | select(.tagName != \\"%TAG%\\") | .tagName"`) do (
+    for /f "usebackq delims=" %%A in (`gh release view %%T --json assets --jq ".assets[] | select(.name | test(\\"\\.(apk|exe|msi|json)$\\")) | .name"`) do (
+      echo   Removing %%A from %%T
+      gh release delete-asset %%T %%A --yes >nul 2>nul
+    )
+  )
 )
 
 echo.
