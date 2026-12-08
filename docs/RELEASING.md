@@ -50,6 +50,19 @@ apps\mobile-rn\build-android-release.bat
 
 Produces `app-release.apk` → stage as `IslamicLib-Android-latest.apk`.
 
+Pull the latest packages before the first build after a dependency change.
+`expo-location` and `expo-sensors` are declared as `app.json` config plugins, so
+a `node_modules` without them fails Gradle's `createReleaseExpoConfig` task with
+`PluginError: Failed to resolve plugin for module "expo-location"`. The build
+script now checks this up front and stops with the fix:
+
+```bat
+cd apps\mobile-rn && npm install
+```
+
+Keep `package-lock.json` and never install with pnpm or yarn here: the lockfile
+is what pins `react-native-reanimated` 4.8.1 with `react-native-worklets` 0.13.2.
+
 Copy all three (plus `latest.json`) into `dist-releases\` at the repo root.
 `publish-release.bat` reads exactly that folder.
 
