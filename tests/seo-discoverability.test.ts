@@ -167,6 +167,26 @@ describe("llms.txt", () => {
   });
 });
 
+describe("canonical origin", () => {
+  it("never ships localhost canonicals from a production build", () => {
+    // A console rejects a sitemap or canonical that points at localhost, and the
+    // fallback used to be localhost unconditionally.
+    const saved = { ...process.env };
+    try {
+      delete process.env.AUTH_URL;
+      delete process.env.NEXT_PUBLIC_SITE_URL;
+      delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+      vi.stubEnv("NODE_ENV", "production");
+      expect(resolveSiteUrl()).toBe("https://islamiclib.vercel.app");
+      process.env.VERCEL_PROJECT_PRODUCTION_URL = "islamiclib.example";
+      expect(resolveSiteUrl()).toBe("https://islamiclib.example");
+    } finally {
+      vi.unstubAllEnvs();
+      process.env = saved;
+    }
+  });
+});
+
 describe("private surfaces stay out of the index", () => {
   it("keeps the X-Robots-Tag source list in step with privatePathPrefixes", async () => {
     // Two lists that disagree is how a private page ends up indexed: the header
