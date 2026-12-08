@@ -11,8 +11,23 @@ import { defaultLocale, localeDetails, locales, type Locale } from "@/lib/i18n/l
  */
 const LOCAL_ORIGIN = "http://localhost:3000";
 
+/**
+ * The deployed origin, used when neither `AUTH_URL` nor `NEXT_PUBLIC_SITE_URL` is
+ * set. A production build that silently fell back to `localhost:3000` would
+ * advertise a sitemap of unreachable URLs and canonicals pointing at a machine
+ * that is not the site — both rejected outright by the consoles. Locally the
+ * fallback stays localhost so previews, e2e and tests keep working.
+ *
+ * Read per call, not at module load: a preview deployment must advertise itself.
+ */
+function deployedOrigin(): string {
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return vercelHost ? `https://${vercelHost}` : "https://islamiclib.vercel.app";
+}
+
 export function resolveSiteUrl(): string {
-  const raw = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim() || LOCAL_ORIGIN;
+  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const raw = configured || (process.env.NODE_ENV === "production" ? deployedOrigin() : LOCAL_ORIGIN);
   try {
     return new URL(raw).origin;
   } catch {
