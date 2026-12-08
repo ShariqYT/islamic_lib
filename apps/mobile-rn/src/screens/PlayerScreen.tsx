@@ -36,57 +36,6 @@ import { Surface } from '../components/Surface';
 
 const REMOVED_TRACKS_KEY = 'il.removed_tracks.v1';
 
-const SHOWCASE_LIBRARY_SAMPLES: PlayerTrack[] = [
-  {
-    id: 'preview-1',
-    title: 'Abdulla AlSinani - Ya Quluban',
-    artist: 'Ya Quluban E Sab... · Nasheeds',
-    durationMs: 336000,
-    source: { type: 'local', uri: '' },
-    seed: 'A|Abdulla AlSinani',
-  },
-  {
-    id: 'preview-2',
-    title: 'Abu Ubaydah - Maula Ya Salli',
-    artist: 'Maula Ya Salli... · Nasheeds',
-    durationMs: 332000,
-    source: { type: 'local', uri: '' },
-    seed: 'A|Abu Ubaydah',
-  },
-  {
-    id: 'preview-3',
-    title: 'Ahmed Bukhatir - Tawbe',
-    artist: 'Tawbe A Qareeb... · Nasheeds',
-    durationMs: 348000,
-    source: { type: 'local', uri: '' },
-    seed: 'A|Ahmed Bukhatir',
-  },
-  {
-    id: 'preview-4',
-    title: 'Al Rifai - Abdullah',
-    artist: 'My Dunya · Nasheeds',
-    durationMs: 319000,
-    source: { type: 'local', uri: '' },
-    seed: 'A|Al Rifai',
-  },
-  {
-    id: 'preview-5',
-    title: 'Nidaa (نشيدة جديدة)',
-    artist: 'Rijal Al Fajr · Nasheeds',
-    durationMs: 232000,
-    source: { type: 'local', uri: '' },
-    seed: 'N|Nidaa',
-  },
-  {
-    id: 'preview-6',
-    title: 'Soldier of Allah',
-    artist: 'Muhammad Al Muqit · Nasheeds',
-    durationMs: 266000,
-    source: { type: 'local', uri: '' },
-    seed: 'S|Soldier of Allah',
-  },
-];
-
 export function PlayerScreen({
   onBackHome,
   onOpenSettings,
@@ -141,8 +90,8 @@ export function PlayerScreen({
     try {
       if (Platform.OS === 'web') {
         setPermission('granted');
-        setTracks(SHOWCASE_LIBRARY_SAMPLES);
-        setArtistOf(Object.fromEntries(SHOWCASE_LIBRARY_SAMPLES.map((t2) => [t2.id, t2.artist])));
+        setTracks([]);
+        setArtistOf({});
         return;
       }
       const perm = await MediaLibrary.getPermissionsAsync();
@@ -272,7 +221,7 @@ export function PlayerScreen({
     let list = allTracks;
     if (favoritesOnly) list = list.filter((tr) => favoriteIds.has(tr.id));
     if (downloadedOnly) {
-      list = list.filter((tr) => tr.id.startsWith('dl:') || tr.id.startsWith('imp-') || tr.id.startsWith('preview-'));
+      list = list.filter((tr) => tr.id.startsWith('dl:') || tr.id.startsWith('imp-'));
     }
     const q = query.trim().toLowerCase();
     if (q) {

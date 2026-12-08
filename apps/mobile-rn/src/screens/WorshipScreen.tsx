@@ -558,7 +558,7 @@ function QiblaSalahSegment() {
         ]}
       >
         <Text style={[styles.qiblaTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Precision Qibla Compass
+          Qibla Compass
         </Text>
         <Text style={[styles.qiblaSub, { color: t.text2, fontFamily: t.fonts.ui }]}>
           Ka&apos;bah Bearing:{' '}
@@ -571,11 +571,11 @@ function QiblaSalahSegment() {
             : ''}
         </Text>
         <Text style={{ color: t.text2, fontSize: 12, marginTop: 6 }}>Location: {locationText}</Text>
-        {compass.position && <Text style={{ color: t.text3, fontSize: 11, marginTop: 3 }}>Same location is used for prayer times. Refresh after travelling. Location stays on this device.</Text>}
+        {compass.position && <Text style={{ color: t.text3, fontSize: 11, marginTop: 3 }}>Fix received {new Date(compass.position.timestamp).toLocaleTimeString()}. Same location is used for prayer times. Refresh after travelling. Calculations are on-device; system location services may use network providers.</Text>}
         {compassStatus !== 'ready' && (
           <Text style={{ color: t.text3, fontSize: 11, marginTop: 4 }}>
             {compassStatus === 'no-sensor'
-              ? 'This device has no magnetometer, so the needle stays fixed.'
+              ? 'No compass reading is available. Move the phone slowly, calibrate it, and retry. The location-based bearing is still shown.'
               : compassStatus === 'locating'
                 ? 'Reading compass and location — hold the phone flat and away from metal.'
                 : compassStatus === 'permission-denied'
@@ -721,17 +721,20 @@ function QiblaSalahSegment() {
 function HijriSegment() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const appState = AppState.addEventListener('change', state => { if (state === 'active') setNow(new Date()); });
+    return () => { clearInterval(timer); appState.remove(); };
+  }, []);
   const hijriFormatted = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date());
+      const formatter = new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
+      return formatter.resolvedOptions().calendar === 'islamic-umalqura' ? formatter.format(now) : 'Hijri date unavailable on this device';
     } catch {
-      return 'Jumada al-Akhirah 1448 AH';
+      return 'Hijri date unavailable on this device';
     }
-  }, []);
+  }, [now]);
 
   const events = [
     { name: 'Ayyam al-Beed (White Days)', date: '13–15 of every Hijri month', note: 'Recommended Sunnah fasting days' },

@@ -129,7 +129,7 @@ export function EcosystemPanel({
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.overline}>ECOSYSTEM & CONNECTIVITY</Text>
-          <Text style={styles.title}>Cast, CarPlay / Auto & Watch</Text>
+          <Text style={styles.title}>Playback & connectivity</Text>
         </View>
         <Pressable
           onPress={onClose}
@@ -153,7 +153,7 @@ export function EcosystemPanel({
             <Ionicons name="car-sport" size={18} color="#101014" />
           </View>
           <Text style={styles.ecoTileTitle}>Car Mode</Text>
-          <Text style={styles.ecoTileSub}>Android Auto & CarPlay UI</Text>
+          <Text style={styles.ecoTileSub}>In-app driving view</Text>
         </Pressable>
 
         <Pressable
@@ -174,7 +174,7 @@ export function EcosystemPanel({
             <Ionicons name="watch-outline" size={18} color="#22c55e" />
           </View>
           <Text style={styles.ecoTileTitle}>WearOS / Watch</Text>
-          <Text style={[styles.ecoTileSub, { color: '#22c55e' }]}>Wrist Media Active</Text>
+          <Text style={[styles.ecoTileSub, { color: '#22c55e' }]}>Device support varies</Text>
         </View>
       </View>
 

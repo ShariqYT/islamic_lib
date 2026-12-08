@@ -30,7 +30,6 @@ import { useFavorites } from '../favorites';
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
 import { usePlaybackSeconds } from '../player/playbackClock';
-import { EqPanel } from './EqPanel';
 import { EcosystemPanel, CarModeModal } from './EcosystemPanel';
 import { RadialGlow } from './ui';
 import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
@@ -510,10 +509,10 @@ export function NowPlayingModal() {
         <Pressable
           onPress={() => { setEqOpen((v) => !v); setConnectOpen(false); setQueueOpen(false); setLyricsOpen(false); }}
           hitSlop={8}
-          style={[styles.speedPill, (player.eq.enabled || eqOpen) && styles.toolButtonActive]}
+          style={[styles.speedPill, eqOpen && styles.toolButtonActive]}
         >
-          <Ionicons name="options-outline" size={14} color={player.eq.enabled || eqOpen ? t.accent : t.text2} />
-          <Text style={[styles.speedText, (player.eq.enabled || eqOpen) && { color: t.accent }]}>EQ</Text>
+          <Ionicons name="options-outline" size={14} color={eqOpen ? t.accent : t.text2} />
+          <Text style={[styles.speedText, eqOpen && { color: t.accent }]}>EQ</Text>
         </Pressable>
 
         <Pressable
@@ -605,15 +604,9 @@ export function NowPlayingModal() {
               <Ionicons name="chevron-down" size={20} color={t.text2} />
             </Pressable>
           </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-            <EqPanel
-              snapshot={player.eq}
-              onSetBand={player.setEqBand}
-              onApplyPreset={player.applyEqPreset}
-              onSetEnabled={player.setEqEnabled}
-              onReset={player.resetEq}
-            />
-          </ScrollView>
+          <Text style={{ color: t.text2, lineHeight: 20, paddingVertical: 16 }}>
+            Audio equalizer controls are not available in this Android player yet. Changing visual animations does not change the sound.
+          </Text>
         </View>
       )}
         {lyricsOpen && (

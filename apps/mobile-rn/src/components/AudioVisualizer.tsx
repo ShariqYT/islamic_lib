@@ -346,12 +346,12 @@ export function AudioVisualizer({
         },
       ]}
       accessibilityRole={onPressMode ? 'button' : undefined}
-      accessibilityLabel={`Audio visualizer: ${mode}. Tap to switch style`}
+      accessibilityLabel={`Decorative animation: ${mode}. Not live audio analysis. Tap to switch style`}
     >
       {content()}
       <View style={styles.badge} pointerEvents="none">
         <Text style={[styles.badgeText, { color: t.text3, fontFamily: t.fonts.uiBold }]}>
-          {mode.toUpperCase()}
+          {mode.toUpperCase()} · ANIMATION
         </Text>
       </View>
     </Pressable>

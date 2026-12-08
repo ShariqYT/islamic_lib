@@ -5,7 +5,7 @@
  * 2. OnboardingModal (Screen 2):
  *    - Top-left Cross (✕) button so users who don't want to sign in can dismiss immediately
  *    - 3D floating hero cards + headphones emblem
- *    - Expanded feature showcase (Nasheeds & 5-Band EQ, 114 Surahs & Tafsir, Dhikr & Qibla)
+ *    - Expanded feature showcase (Nasheeds & 5-Band EQ, 114 Surahs & Translation, Dhikr & Qibla)
  *    - Complete details of Sign-In & Cloud Sync features + optional inline Sign-In form
  *    - "Get Started →" and "Already have an account? Log in"
  * 3. GuidedTourModal (Desktop-parity spotlight walkthrough):
@@ -137,13 +137,13 @@ export function StartupSplash({ onFinish }: { onFinish?: () => void } = {}) {
 const ONBOARD_FEATURES = [
   {
     icon: 'musical-notes' as const,
-    title: 'Pure Vocal Nasheeds & Studio EQ',
-    desc: 'Stream & import percussion-free nasheeds with a 5-band Equalizer, Sound Modes (Vocals, Warm, Spacious), Queue Snapshots, and 60fps Audio Visualizers.',
+    title: 'Nasheeds & Player',
+    desc: 'Stream available recordings, import audio files, and manage your listening queue.',
   },
   {
     icon: 'book' as const,
     title: "The Noble Qur'an (114 Surahs)",
-    desc: 'Read Uthmani Arabic script alongside English translation and Ibn Kathir Tafsir, with verse-by-verse recitation, bookmarks, and Auto-Next Surah.',
+    desc: 'Read Uthmani Arabic script alongside translations, with verse-by-verse recitation, bookmarks, and Auto-Next Surah.',
   },
   {
     icon: 'moon' as const,
@@ -156,22 +156,22 @@ const SIGN_IN_BENEFITS = [
   {
     icon: 'cloud-done-outline' as const,
     title: 'Cross-Device Cloud Sync',
-    desc: 'Sync your favorite nasheeds, custom playlists, and saved Queue Snapshots seamlessly between Android and Windows Desktop.',
+    desc: 'Sign in to access supported online catalog and playback sync features.',
   },
   {
     icon: 'bookmark-outline' as const,
     title: "Qur'an Bookmarks & Progress Backup",
-    desc: 'Keep your bookmarked Surahs, last-read ayah, and preferred reciter backed up across all your devices.',
+    desc: 'Save surah bookmarks on this device for later.',
   },
   {
     icon: 'flame-outline' as const,
     title: 'Daily Practice & Dhikr History',
-    desc: 'Preserve your cumulative Dhikr counter totals and Morning/Evening Adhkar streaks in your personal account.',
+    desc: 'Use the Dhikr counter and explore daily practice guides.',
   },
   {
     icon: 'cloud-download-outline' as const,
     title: 'Verified Offline Library & Releases',
-    desc: 'Download high-bitrate vocal recordings for airplane-mode listening and receive updates from catalog artists.',
+    desc: 'Download eligible recordings for offline listening.',
   },
 ];
 
@@ -352,7 +352,7 @@ export function OnboardingModal({
           {/* Section 1: What's Inside IslamicLib */}
           <View style={styles.sectionBlock}>
             <Text style={[styles.sectionEyebrow, { color: t.accent, fontFamily: t.fonts.uiBold }]}>
-              EVERYTHING INCLUDED · NO ACCOUNT REQUIRED
+              EXPLORE ISLAMICLIB
             </Text>
             {ONBOARD_FEATURES.map((feat, i) => (
               <View
@@ -566,16 +566,16 @@ export const GUIDED_TOUR_STEPS: GuidedTourStep[] = [
     icon: 'compass-outline',
     targetHint: 'Browse Tab · Online Catalog',
     title: 'Explore the Online Catalog',
-    body: 'Filter pure-vocal nasheeds by All, Artists, Albums, or Playlists. Tap the download icon on any recording to cache it for offline airplane-mode listening.',
+    body: 'Browse published recordings and the trending chart. Tap the download icon on any recording to cache it for offline airplane-mode listening.',
     position: 'middle',
   },
   {
     id: 'quran',
     route: "Qur'an",
     icon: 'book-outline',
-    targetHint: "Qur'an Tab · 114 Surahs & Tafsir",
-    title: "The Noble Qur'an & Tafsir",
-    body: 'Browse all 114 Surahs by Meccan, Medinan, or Bookmarked. Tap any Surah for Uthmani Arabic script, English translation, Ibn Kathir Tafsir, and Auto-Next Surah recitation.',
+    targetHint: "Qur'an Tab · 114 Surahs & Translation",
+    title: "The Noble Qur'an",
+    body: 'Browse all 114 Surahs by Meccan, Medinan, or Bookmarked. Tap any Surah for Uthmani Arabic script, translation, and Auto-Next Surah recitation.',
     position: 'middle',
   },
   {
@@ -592,8 +592,8 @@ export const GUIDED_TOUR_STEPS: GuidedTourStep[] = [
     route: 'Library',
     icon: 'options-outline',
     targetHint: 'MiniPlayer · Seek Bar, EQ & Queue',
-    title: 'Transport, Seek Bar & 5-Band EQ',
-    body: 'Scrub audio directly on the MiniPlayer seek bar, or tap it to open Now Playing with the 5-Band Equalizer, Sound Modes, Queue Snapshots, Lyrics, and 1% Volume Hearing Safety.',
+    title: 'Transport, Seek Bar & Queue',
+    body: 'Scrub audio directly on the MiniPlayer seek bar, or tap it to open Now Playing with Queue Snapshots, Lyrics, and volume controls.',
     position: 'bottom',
   },
   {

@@ -33,11 +33,13 @@ export function InsightsModal({ visible, onClose, trackCount, favoriteCount }: {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const [summary, setSummary] = useState<StatsSummary | null>(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
     setSummary(null);
-    summarize().then(setSummary).catch(() => setSummary({ totalSeconds: 0, totalPlays: 0, top: [] }));
+    setError(false);
+    summarize().then(setSummary).catch(() => setError(true));
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onClose();
       return true;
@@ -54,14 +56,16 @@ export function InsightsModal({ visible, onClose, trackCount, favoriteCount }: {
           <View>
             <Text style={styles.overline}>INSIGHTS</Text>
             <Text style={styles.title}>Insights</Text>
-            <Text style={styles.subtitle}>A quiet record of how you listen, kept on this device.</Text>
+            <Text style={styles.subtitle}>Approximate listening time in 15-second intervals; plays count completed recordings. Kept on this device.</Text>
           </View>
           <Pressable onPress={onClose} hitSlop={12} style={styles.ghost} accessibilityLabel="Close">
             <Ionicons name="close" size={22} color={t.text2} />
           </Pressable>
         </View>
 
-        {!summary ? (
+        {error ? (
+          <Text style={styles.empty}>Could not read listening statistics from this device.</Text>
+        ) : !summary ? (
           <ActivityIndicator color={t.accent} style={{ marginVertical: 28 }} />
         ) : (
           <ScrollView showsVerticalScrollIndicator={false}>

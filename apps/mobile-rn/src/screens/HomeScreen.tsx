@@ -35,49 +35,6 @@ import { Artwork } from '../components/Artwork';
 
 const formatDuration = (ms: number) => formatTime(Math.max(0, ms / 1000));
 
-const SHOWCASE_TRENDING: PlayerTrack[] = [
-  {
-    id: 'showcase-nidaa',
-    title: 'Nidaa (نشيدة جديدة)',
-    artist: 'Rijal Al Fajr',
-    durationMs: 232000,
-    source: { type: 'local', uri: '' },
-    seed: 'nidaa|Rijal Al Fajr',
-  },
-  {
-    id: 'showcase-soldier',
-    title: 'Soldier of Allah',
-    artist: 'Muhammad Al Muqit',
-    durationMs: 266000,
-    source: { type: 'local', uri: '' },
-    seed: 'soldier|Muhammad Al Muqit',
-  },
-  {
-    id: 'showcase-fiya',
-    title: 'Fiya Hubban Nasheed',
-    artist: 'Ahmed al Muqit',
-    durationMs: 219000,
-    source: { type: 'local', uri: '' },
-    seed: 'fiya|Ahmed al Muqit',
-  },
-  {
-    id: 'showcase-mydunya',
-    title: 'My Dunya',
-    artist: 'Abdullah Al Rifai',
-    durationMs: 319000,
-    source: { type: 'local', uri: '' },
-    seed: 'mydunya|Abdullah Al Rifai',
-  },
-  {
-    id: 'showcase-assubhu',
-    title: '04 Assubhu Bada',
-    artist: "Al-Mu'allim Ensemble",
-    durationMs: 215000,
-    source: { type: 'local', uri: '' },
-    seed: 'assubhu|Al-Muallim',
-  },
-];
-
 export function HomeScreen({
   onNavigate,
   onOpenSettings,
@@ -96,42 +53,34 @@ export function HomeScreen({
   const { isFavorite, toggleFavorite } = useFavorites();
   const [search, setSearch] = useState('');
   const [onlineTrending, setOnlineTrending] = useState<PlayerTrack[]>([]);
+  const [trendingStatus, setTrendingStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {
     let cancelled = false;
     getTrending()
       .then((page) => {
-        if (cancelled || !page.items?.length) return;
+        if (cancelled) return;
         const mapped: PlayerTrack[] = page.items.slice(0, 6).map((item: OnlineTrack) => ({
           id: item.id,
           title: item.title,
           artist: item.artist,
-          durationMs: Math.round((item.durationSeconds ?? 210) * 1000),
+          durationMs: Math.round((item.durationSeconds ?? 0) * 1000),
           source: { type: 'remote', slug: item.slug },
           seed: `${item.id}|${item.title}`,
           onlineId: item.id,
           onlineSlug: item.slug,
         }));
         setOnlineTrending(mapped);
+        setTrendingStatus('ready');
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setTrendingStatus('error'); });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Pre-seed the MiniPlayer on first mount if the queue is empty so the bottom
-  // MiniPlayer is immediately ready like Screen 3 of the showcase.
-  useEffect(() => {
-    if (player.queue.length === 0 && Platform.OS === 'web') {
-      player.playQueue(SHOWCASE_TRENDING, 0);
-      player.pause();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const trendingList = useMemo(() => {
-    const base = onlineTrending.length > 0 ? onlineTrending : SHOWCASE_TRENDING;
+    const base = onlineTrending;
     const q = search.trim().toLowerCase();
     if (!q) return base;
     return base.filter(
@@ -423,6 +372,7 @@ export function HomeScreen({
         </View>
 
         <View style={styles.trendingList}>
+          {trendingList.length === 0 && <Text style={{ color: t.text2, paddingVertical: 12 }}>{trendingStatus === 'loading' ? 'Loading trending recordings…' : trendingStatus === 'error' ? 'Trending recordings are unavailable. Check your connection.' : search.trim() ? 'No matching trending recordings.' : 'No trending recordings yet.'}</Text>}
           {trendingList.map((item, idx) => {
             const active = player.currentTrack?.id === item.id;
             return (
@@ -453,7 +403,7 @@ export function HomeScreen({
                     style={[styles.trendingSub, { color: t.text2, fontFamily: t.fonts.ui }]}
                     numberOfLines={1}
                   >
-                    {item.artist} · {formatDuration(item.durationMs / 1000)}
+                    {item.artist} · {formatDuration(item.durationMs)}
                   </Text>
                 </View>
 

@@ -6,11 +6,11 @@
  *   Surah list rows with number badge, transliteration, English translation + verse count,
  *   and right-aligned Arabic calligraphy.
  * - Screen 9: Header ("< Al-Fātiḥah · 7 verses · Meccan" + circular gradient Play button),
- *   Segmented tabs (Arabic | Translation | Tafsir),
+ *   Segmented tabs (Arabic | Translation),
  *   Verse cards with verse number badge, Uthmani Arabic, transliteration & translation,
  *   Floating bottom reader bar (Close ✕ | Play/Pause ▶ | Font size Aa | Bookmark 🔖 | Auto-Advance).
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -46,7 +46,7 @@ import { usePlayer } from '../player/PlayerContext';
 const QURAN_BOOKMARKS_KEY = 'il.quran_bookmarks.v1';
 
 type SurahFilter = 'All' | 'Meccan' | 'Medinan' | 'Bookmarked';
-type ReaderMode = 'Arabic' | 'Translation' | 'Tafsir';
+type ReaderMode = 'Arabic' | 'Translation';
 
 export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
   const player = usePlayer();
@@ -63,7 +63,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [fontScale, setFontScale] = useState<number>(1);
   const [autoAdvance, setAutoAdvance] = useState<boolean>(true);
-  const [bookmarkedSurahs, setBookmarkedSurahs] = useState<Set<number>>(new Set([1, 18, 36, 67]));
+  const [bookmarkedSurahs, setBookmarkedSurahs] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     AsyncStorage.getItem(QURAN_BOOKMARKS_KEY)
@@ -104,22 +104,27 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
     );
   }, [list, surahFilter, bookmarkedSurahs, query]);
 
+  const loadSequence = useRef(0);
   const load = useCallback(async (id: number, trCode: string) => {
+    const sequence = ++loadSequence.current;
+    setSurah(null);
     setLoading(true);
     setError(null);
     try {
       const s = await chapter(id, trCode);
-      setSurah(s);
+      if (sequence === loadSequence.current) setSurah(s);
     } catch (e: any) {
+      if (sequence !== loadSequence.current) return;
       setError(e?.message ?? 'Could not load this surah. Check your connection.');
       setSurah(null);
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (openSurah != null) load(openSurah, translation);
+    return () => { loadSequence.current++; };
   }, [openSurah, translation, load]);
 
   const playReciter = useCallback(
@@ -139,7 +144,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
           id: `quran-${openSurah}-${verse}`,
           title: `${summary.transliteration} ${openSurah}:${verse}`,
           artist: 'Mishary Al-Afasy · Qur’an Recitation',
-          durationMs: 12000,
+          durationMs: 0,
           source: { type: 'remote' as const, url },
           seed: `quran-${openSurah}-${verse}`,
         })),
@@ -147,7 +152,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
           id: `quran-${nextSurahId}-${verse}`,
           title: `${nextSummary!.transliteration} ${nextSurahId}:${verse}`,
           artist: 'Mishary Al-Afasy · Qur’an Recitation',
-          durationMs: 12000,
+          durationMs: 0,
           source: { type: 'remote' as const, url },
           seed: `quran-${nextSurahId}-${verse}`,
         })),
@@ -325,9 +330,9 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
             </Pressable>
           </View>
 
-          {/* Segmented Mode Pills: Arabic | Translation | Tafsir */}
+          {/* Segmented Mode Pills: Arabic | Translation */}
           <View style={styles.modeTabsRow}>
-            {(['Arabic', 'Translation', 'Tafsir'] as ReaderMode[]).map((m) => {
+            {(['Arabic', 'Translation'] as ReaderMode[]).map((m) => {
               const active = readerMode === m;
               return (
                 <Pressable
@@ -471,21 +476,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
                   >
                     {v.translation}
                   </Text>
-                  {readerMode === 'Tafsir' && (
-                    <View
-                      style={[
-                        styles.tafsirNote,
-                        { backgroundColor: t.surface, borderColor: t.line },
-                      ]}
-                    >
-                      <Text style={{ color: t.accent, fontSize: 11, fontFamily: t.fonts.uiBold }}>
-                        Reflection · Ayah {v.number}
-                      </Text>
-                      <Text style={{ color: t.text2, fontSize: 12, lineHeight: 18, marginTop: 3 }}>
-                        Recite with presence of heart. Tap any verse card to listen to its audio recitation.
-                      </Text>
-                    </View>
-                  )}
+
                 </Pressable>
               ))}
               <View style={{ height: 96 }} />
