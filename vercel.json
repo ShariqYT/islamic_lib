@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "//": "Vercel Hobby cost controls: one function region close to the database, short maxDuration, and long-lived edge caching for static assets so HTML/API responses do not re-invoke functions.",
   "regions": [
     "bom1"
   ],
