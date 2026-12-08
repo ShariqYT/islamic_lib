@@ -43,6 +43,12 @@ import { Artwork } from '../components/Artwork';
 import { SearchField, IconBtn } from '../components/ui';
 
 type FilterTab = 'All' | 'Artists' | 'Albums' | 'Playlists';
+/**
+ * "All" is the whole published catalogue (paged, unbounded by the 50-row page
+ * limit); "Trending" is its own view backed by the play-history chart. They used
+ * to be one list, so the catalogue looked like it held only a couple of tracks.
+ */
+type CatalogView = 'All' | 'Trending';
 
 const SHOWCASE_ONLINE_TRACKS: OnlineTrack[] = [
   {
@@ -127,6 +133,10 @@ export function OnlineScreen({
   const session = useSession();
   const player = usePlayer();
   const [filterTab, setFilterTab] = useState<FilterTab>('All');
+  const [view, setView] = useState<CatalogView>('All');
+  const [itemsPage, setItemsPage] = useState(1);
+  const [itemsPages, setItemsPages] = useState(1);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<OnlineTrack[]>([]);
@@ -184,22 +194,44 @@ export function OnlineScreen({
   const loadTrending = useCallback(async () => {
     setLoading(true);
     setError(null);
-    // Two different questions, two different feeds. "Trending Now" ranks by play
-    // history, which on a young catalogue is a couple of rows; "All Recordings"
-    // must be the whole published catalogue, not that same short list.
+    // Two different questions, two different feeds. "All" is the complete
+    // published catalogue, paged (the API caps a page at 50 rows, so a single
+    // request could never be "all"); "Trending" is the separate chart ranked by
+    // play history and lives on its own view.
     const [trendingResult, catalogueResult] = await Promise.allSettled([
-      getTrending(10),
+      getTrending(20),
       getAllTracks(1, 50),
     ]);
     const trending =
       trendingResult.status === 'fulfilled' ? trendingResult.value.items : [];
-    const catalogue =
-      catalogueResult.status === 'fulfilled' ? catalogueResult.value.items : [];
-    const all = catalogue.length > 0 ? catalogue : trending;
-    setTrendingItems(trending.length > 0 ? trending : all);
-    setItems(all.length > 0 ? all : SHOWCASE_ONLINE_TRACKS);
+    const cataloguePage =
+      catalogueResult.status === 'fulfilled' ? catalogueResult.value : null;
+    const catalogue = cataloguePage?.items ?? [];
+    setTrendingItems(trending.length > 0 ? trending : catalogue);
+    setItems(catalogue.length > 0 ? catalogue : SHOWCASE_ONLINE_TRACKS);
+    setItemsPage(1);
+    setItemsPages(Math.max(1, cataloguePage?.pages ?? 1));
     setLoading(false);
   }, []);
+
+  /** Next page of the catalogue, appended to what is already on screen. */
+  const loadMoreItems = useCallback(async () => {
+    if (loadingMore || loading || itemsPage >= itemsPages) return;
+    setLoadingMore(true);
+    try {
+      const next = await getAllTracks(itemsPage + 1, 50);
+      setItems((prev) => {
+        const seen = new Set(prev.map((tr) => tr.id));
+        return [...prev, ...next.items.filter((tr) => !seen.has(tr.id))];
+      });
+      setItemsPage(next.page);
+      setItemsPages(Math.max(1, next.pages));
+    } catch {
+      // A failed page leaves the already-loaded rows intact.
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [itemsPage, itemsPages, loading, loadingMore]);
 
   const runSearch = useCallback(
     async (q: string) => {
@@ -370,15 +402,68 @@ export function OnlineScreen({
         <View style={{ flex: 1 }}>
           <SearchField
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => {
+              setQuery(text);
+              // Clearing the field must bring the catalogue back, not leave the
+              // previous search results on screen.
+              if (text.trim().length === 0) {
+                setView('All');
+                loadTrending();
+              }
+            }}
             placeholder="Search nasheeds, artists, albums..."
             onSubmitEditing={() => runSearch(query)}
           />
         </View>
       </View>
 
-      {/* Filter Pills: All | Artists | Albums | Playlists. Scrollable so a fifth
-          filter or a narrow screen never clips the row. */}
+      {/* View switcher. Trending is a separate page in the catalogue's IA, not a
+          filter of the same list: one is the whole library, the other is the
+          play-history chart. */}
+      <View style={styles.viewSwitchRow}>
+        {(['All', 'Trending'] as CatalogView[]).map((option) => {
+          const active = view === option;
+          return (
+            <Pressable
+              key={option}
+              onPress={() => {
+                setView(option);
+                // Trending has no pages to fetch; returning to All keeps what is
+                // already loaded.
+                if (option === 'Trending' && trendingItems.length === 0) loadTrending();
+              }}
+              style={[
+                styles.viewSwitchBtn,
+                {
+                  backgroundColor: active ? t.accentSoft12 : 'transparent',
+                  borderColor: active ? t.accent : t.line,
+                },
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+            >
+              <Ionicons
+                name={option === 'Trending' ? 'trending-up' : 'grid-outline'}
+                size={13}
+                color={active ? t.accent : t.text3}
+              />
+              <Text
+                style={{
+                  color: active ? t.accent : t.text2,
+                  fontSize: 11.5,
+                  fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium,
+                }}
+              >
+                {option === 'Trending' ? 'Trending' : 'All Recordings'}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Kind filters apply to the All view only. Scrollable so a fifth filter or
+          a narrow screen never clips the row. */}
+      {view === 'All' && (
       <HorizontalScrollRow contentContainerStyle={styles.filterPillsRow}>
         {(['All', 'Artists', 'Albums', 'Playlists'] as FilterTab[]).map((tab) => {
           const active = filterTab === tab;
@@ -409,20 +494,39 @@ export function OnlineScreen({
           );
         })}
       </HorizontalScrollRow>
+      )}
 
       <FlatList
-        data={filteredItems}
+        // All -> the paged catalogue; Trending -> the play-history chart, and the
+        // shelf is omitted there because the list itself *is* the chart.
+        data={view === 'Trending' ? trendingItems : filteredItems}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (view === 'All' && !query.trim()) loadMoreItems();
+        }}
         ListHeaderComponent={
           <View style={styles.headerSections}>
             {/* Trending Now 2-Column Featured Cards (Screen 7) */}
-            {featuredCards.length > 0 && (
+            {view === 'All' && featuredCards.length > 0 && (
               <>
-                <Text style={[styles.subHeading, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-                  Trending Now
-                </Text>
+                <View style={styles.sectionHeadingRow}>
+                  <Text style={[styles.subHeading, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+                    Trending Now
+                  </Text>
+                  <Pressable
+                    onPress={() => setView('Trending')}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open the trending page"
+                  >
+                    <Text style={{ color: t.accent, fontSize: 11.5, fontFamily: t.fonts.uiBold }}>
+                      See all
+                    </Text>
+                  </Pressable>
+                </View>
                 <View style={styles.featuredGrid}>
                   {featuredCards.map((card, cIdx) => {
                     const art = artworkUrl(card);
@@ -691,6 +795,27 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingBottom: 8,
       flexDirection: 'row',
       alignItems: 'center',
+    },
+    viewSwitchRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingTop: 4,
+      paddingBottom: 8,
+    },
+    viewSwitchBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+    },
+    sectionHeadingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
     filterPillsRow: {
       flexDirection: 'row',
