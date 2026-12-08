@@ -46,7 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
-          INPUT_VER: ${{ github.event.inputs.version || '1.0.0' }}
+          INPUT_VER: ${{ github.event.inputs.version || '1.1.0' }}
         run: |
           RAW="${REL_TAG:-v${INPUT_VER#v}}"
           VER="${RAW#v}"
@@ -277,13 +277,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           KEEP_TAG: ${{ needs.check.outputs.tag }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isLatest \
-            --jq '.[] | select(.tagName != "'"$KEEP_TAG"'") | .tagName' | while read -r tag; do
-              [ -z "$tag" ] && continue
-              assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
-                --jq '.assets[] | select(.name | test("\\.(apk|exe|msi|json)$")) | .name' 2>/dev/null || true)
-              for asset in $assets; do
-                echo "Removing $asset from $tag"
-                gh release delete-asset "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
-              done
+          # Never strip the old downloads before the new tag demonstrably has
+          # its own: a half-finished upload would otherwise leave the project
+          # with nothing to install.
+          published=$(gh release view "$KEEP_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '[.assets[].name | select(test("\\.(apk|exe|msi)$"))] | length' 2>/dev/null || echo 0)
+          if [ "${published:-0}" = "0" ]; then
+            echo "$KEEP_TAG has no installers attached - leaving older releases intact."
+            exit 0
+          fi
+
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+              --jq '.[].tagName'); do
+            if [ "$tag" = "$KEEP_TAG" ]; then
+              continue
+            fi
+            assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[] | select(.name | test("\\.(apk|exe|msi|json)$")) | .name' 2>/dev/null || true)
+            for asset in $assets; do
+              echo "Removing $asset from $tag"
+              gh release delete-asset "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
             done
+          done
