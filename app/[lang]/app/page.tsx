@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ReleaseMarkdown } from "@/app/ui/release-markdown";
 import Link from "next/link";
 import {
   Apple,
@@ -332,8 +333,8 @@ export default async function GetTheAppPage() {
 
         {release.notes ? (
           <div className="app-release-notes">
-            <strong>Release notes ({release.tagName})</strong>
-            <p>{release.notes}</p>
+            <strong className="app-release-notes-label">Release notes ({release.tagName})</strong>
+            <ReleaseMarkdown notes={release.notes} />
           </div>
         ) : null}
       </section>

@@ -82,13 +82,14 @@ export async function startSubmission(input: {
   userId: string;
   request: Request;
   data: SubmissionUpload;
+  adminDirect?: boolean;
 }) {
   getR2Environment();
   const allowed = await consumeAuthAttempt({
-    purpose: "submission",
+    purpose: input.adminDirect ? "admin-bulk-upload" : "submission",
     email: input.userId,
     request: input.request,
-    limit: 5,
+    limit: input.adminDirect ? 150 : 5,
     windowSeconds: 60 * 60,
   });
   if (!allowed) throw new SubmissionResourceError(429, "Upload limit reached. Try again later.");
@@ -119,6 +120,7 @@ export async function startSubmission(input: {
       await SubmissionModel.create([{
         _id: submissionId,
         uploader,
+        adminDirect: input.adminDirect === true,
         title: input.data.title,
         artistName: input.data.artistName,
         albumTitle: input.data.albumTitle,
@@ -223,7 +225,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
   await connectToDatabase();
   const filter = { _id: objectId(submissionId), uploader: objectId(userId), cleanupClaimToken: { $exists: false } };
   const submission = await SubmissionModel.findOne(filter)
-    .select("uploader title status +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
+    .select("uploader title status +adminDirect +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
     .lean();
   if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
   if (submission.status !== "UPLOADING" && submission.status !== "PENDING") {
@@ -316,7 +318,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
         }], { session });
       }
 
-      await ensureReviewNotifications({
+      if (!submission.adminDirect) await ensureReviewNotifications({
         session,
         submissionId: objectId(submissionId),
         uploader: submission.uploader,
@@ -502,7 +504,7 @@ export async function reviewSubmission(input: {
     await session.withTransaction(async () => {
       rejectedStorageKeys = [];
       const submission = await SubmissionModel.findById(submissionObjectId)
-        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage recordingType rightsDeclaration offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods status reviewer +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey +durationSeconds")
+        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage recordingType rightsDeclaration offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods status reviewer +adminDirect +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey +durationSeconds")
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
@@ -629,7 +631,7 @@ export async function reviewSubmission(input: {
       );
       if (!changed.modifiedCount) throw new SubmissionResourceError(409, "Submission changed while the decision was being saved.");
 
-      await ensureDecisionNotification({
+      if (!submission.adminDirect) await ensureDecisionNotification({
         session,
         submissionId: submissionObjectId,
         uploader: submission.uploader,
@@ -649,14 +651,14 @@ export async function reviewSubmission(input: {
           action: "TRACK_CREATED",
           subjectType: "Track",
           subjectId: publishedTrack._id,
-          summary: "A track record was created from an approved submission.",
+          summary: submission.adminDirect ? "A track record was created from a direct administrator upload." : "A track record was created from an approved submission.",
         }], { session });
         await AuditLogModel.create([{
           actor: reviewer,
           action: "TRACK_PUBLISHED",
           subjectType: "Track",
           subjectId: publishedTrack._id,
-          summary: "A reviewed track was published to the public catalog.",
+          summary: submission.adminDirect ? "An administrator published a verified upload to the public catalog." : "A reviewed track was published to the public catalog.",
         }], { session });
       }
       outcome = {

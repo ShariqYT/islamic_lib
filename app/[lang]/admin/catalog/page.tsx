@@ -43,6 +43,7 @@ async function CatalogManagerContent({ searchParams }: PageProps) {
         title="Catalog management"
         description="Edit every detail of reviewed recordings — titles, credits, artist links, lyrics, translations, cover art, audio, offline access, and visibility. Deleting a recording also deletes its files from storage."
         actions={<>
+          <Link className="ui-btn" href="/admin/catalog/bulk-upload">Bulk upload</Link>
           {hasPermission(session.user.role, "submission:review") ? <Link className="ui-btn ui-btn-secondary" href="/admin/submissions"><FileCheck size={15} aria-hidden="true" /> Submissions</Link> : null}
           <Link className="ui-btn ui-btn-secondary" href="/admin/playlists"><ListMusic size={15} aria-hidden="true" /> Playlists</Link>
         </>}

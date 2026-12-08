@@ -580,8 +580,16 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
   background: color-mix(in srgb, var(--ui-primary-soft) 35%, transparent);
   font-size: 13px; line-height: 1.55;
 }
-.app-release-notes strong { display: block; margin-bottom: 4px; font-size: 12.5px; }
-.app-release-notes p { margin: 0; color: var(--muted); white-space: pre-line; }
+.app-release-notes-label { display: block; margin-bottom: 12px; font-size: 12.5px; }
+.app-release-markdown { color: var(--muted); overflow-wrap: anywhere; }
+.app-release-markdown :is(h1, h2, h3, h4) { color: var(--text); margin: 1.2em 0 .5em; }
+.app-release-markdown p { margin: .6em 0; white-space: normal; }
+.app-release-markdown :is(ul, ol) { padding-left: 1.5em; }
+.app-release-markdown li { margin: .4em 0; }
+.app-release-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.app-release-markdown :is(th, td) { border: 1px solid var(--line); padding: .5em .75em; text-align: left; }
+.app-release-markdown a { color: var(--accent); }
+.app-release-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 @media (max-width: 860px) {
   .app-release-cards { grid-template-columns: minmax(0, 1fr); }
 }
