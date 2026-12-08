@@ -651,3 +651,13 @@ export function formatTime(totalSeconds: number): string {
 export function sanitizeFilename(name: string): string {
   return name.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'track.mp3';
 }
+
+export interface AccountNotification { id: string; title: string; body: string; readAt: string | null }
+export async function listAccountNotifications(page: number): Promise<{ items: AccountNotification[]; page: number; pages: number; unread: number }> {
+  const { json } = await apiJsonObject('GET', `/api/notifications?page=${page}&limit=25`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  return { items: items.map((item: any) => ({ id: String(item._id), title: String(item.title ?? ''), body: String(item.body ?? ''), readAt: typeof item.readAt === 'string' ? item.readAt : null })), page: Number(json.page ?? 1), pages: Number(json.pages ?? 0), unread: Number(json.unread ?? 0) };
+}
+export async function markAccountNotificationsRead(): Promise<void> { await apiJsonObject('PATCH', '/api/notifications', { all: true }); }
+export async function revokeAccountSessions(): Promise<void> { await apiJsonObject('POST', '/api/account/sessions/revoke', {}); }
+export async function deleteOwnAccount(currentPassword: string): Promise<void> { await apiJsonObject('POST', '/api/account/delete', { currentPassword, confirmation: 'DELETE' }); }

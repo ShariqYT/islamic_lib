@@ -38,6 +38,7 @@ import {
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useSession } from '../auth/SessionContext';
 import { Artwork } from '../components/Artwork';
+import { AccountSettings } from '../components/AccountSettings';
 import {
   APP_VERSION,
   checkForMobileUpdates,
@@ -46,6 +47,7 @@ import {
 
 export type SettingsSubScreen =
   | 'main'
+  | 'account'
   | 'appearance'
   | 'material'
   | 'accent'
@@ -351,6 +353,13 @@ export function SettingsScreen({
       )}
     </View>
   );
+
+  if (subScreen === 'account') {
+    return <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {renderSubHeader('Account')}
+      {signedIn ? <AccountSettings /> : <Text style={styles.menuRowSub}>Sign in to manage your account.</Text>}
+    </ScrollView>;
+  }
 
   // ============================================================================
   // SCREEN 13: APPEARANCE / SELECT THEME
@@ -1006,6 +1015,12 @@ export function SettingsScreen({
           </Text>
         </Pressable>
       </View>
+
+      {signedIn && <Pressable onPress={() => setSubScreen('account')} style={styles.menuRow} accessibilityRole="button">
+        <View style={styles.menuIconWrap}><Ionicons name="person-circle-outline" size={20} color={t.accent} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.menuRowTitle}>Account settings</Text><Text style={styles.menuRowSub}>Profile, security and notifications</Text></View>
+        <Ionicons name="chevron-forward" size={18} color={t.text3} />
+      </Pressable>}
 
       <Text style={styles.sectionLabel}>CUSTOMIZATION</Text>
       <View style={{ gap: 8 }}>
