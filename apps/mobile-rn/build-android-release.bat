@@ -46,21 +46,69 @@ if /I not "%ARCH%"=="arm64-v8a" if /I not "%ARCH%"=="x86_64" if /I not "%ARCH%"=
 )
 
 rem 0x5AF (ERROR_COMMITMENT_LIMIT) is Windows refusing a memory commit, not a
-rem toolchain bug: each NDK clang++ instance commits ~1.5-2 GB, so two ABIs plus a
-rem 4 GB Gradle daemon and Metro can exceed a default pagefile on a 16 GB machine.
-rem Phones are arm64, x86_64 only serves emulators, and the Kotlin daemon can share
-rem the Gradle heap instead of reserving a second one.
+rem toolchain bug: every NDK clang++ instance commits a gigabyte or two, and this
+rem must fit in RAM + pagefile together with everything else on the machine.
+rem
+rem Budget is derived from installed RAM: each architecture adds a C++ compile
+rem wave, and the bundler (Metro, a Node child of the Gradle daemon) runs at the
+rem same time. A fixed 4 GB heap on an 8 GB laptop is what killed the build.
+for /f %%R in ('powershell -NoProfile -Command "[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB)" 2^>nul') do set "RAM_GB=%%R"
+echo %RAM_GB%| findstr /R /X "[0-9][0-9]*" >nul || set "RAM_GB=8"
+
+if %RAM_GB% LEQ 8 (
+  rem 8 GB: one compile wave at a time, no parallel workers, Metro on a small heap.
+  set "GRADLE_XMX=2560m"
+  set "METASPACE=512m"
+  set "KOTLIN_XMX=1024m"
+  set "WORKERS=1"
+  set "METRO_XMX=2048"
+) else if %RAM_GB% LEQ 16 (
+  set "GRADLE_XMX=3072m"
+  set "METASPACE=512m"
+  set "KOTLIN_XMX=1536m"
+  set "WORKERS=2"
+  set "METRO_XMX=3072"
+) else (
+  set "GRADLE_XMX=4096m"
+  set "METASPACE=768m"
+  set "KOTLIN_XMX=2048m"
+  set "WORKERS=4"
+  set "METRO_XMX=4096"
+)
+
+if %RAM_GB% LEQ 8 if /I "%ARCH%"=="arm64-v8a,x86_64" (
+  rem Two compile waves on 8 GB is exactly what produced the commitment limit.
+  if defined ALLOW_BOTH_ABIS (
+    echo    [INFO] %RAM_GB% GB RAM with two architectures - continuing because ALLOW_BOTH_ABIS is set.
+  ) else (
+    echo    [WARN] %RAM_GB% GB RAM with two architectures is what caused the 0x5AF crash.
+    echo           Building arm64-v8a only. Override with: set ALLOW_BOTH_ABIS=1
+    set "ARCH=arm64-v8a"
+  )
+)
+echo    Memory budget for %RAM_GB% GB RAM: Gradle %GRADLE_XMX%, Kotlin %KOTLIN_XMX%, %WORKERS% worker^(s^), Metro %METRO_XMX%m
+echo    Tip: close Chrome, Teams, Docker Desktop and Android Studio before building.
+
 findstr /C:"org.gradle.vfs.watch=false" android\gradle.properties >nul 2>nul
 if errorlevel 1 (
   echo.>>android\gradle.properties
   echo org.gradle.vfs.watch=false>>android\gradle.properties
 )
 rem Rewrite the memory lines on every run so an old 4 GB value cannot linger.
-findstr /V /B /C:"org.gradle.jvmargs=" /C:"kotlin.daemon.jvmargs=" /C:"reactNativeArchitectures=" android\gradle.properties >"%TEMP%\il-gradle.properties"
+findstr /V /B /C:"org.gradle.jvmargs=" /C:"kotlin.daemon.jvmargs=" /C:"reactNativeArchitectures=" /C:"org.gradle.workers.max=" android\gradle.properties >"%TEMP%\il-gradle.properties"
 copy /Y "%TEMP%\il-gradle.properties" android\gradle.properties >nul
-echo org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=512m>>android\gradle.properties
-echo kotlin.daemon.jvmargs=-Xmx1536m>>android\gradle.properties
+echo org.gradle.jvmargs=-Xmx%GRADLE_XMX% -XX:MaxMetaspaceSize=%METASPACE%>>android\gradle.properties
+echo kotlin.daemon.jvmargs=-Xmx%KOTLIN_XMX%>>android\gradle.properties
+echo org.gradle.workers.max=%WORKERS%>>android\gradle.properties
 echo reactNativeArchitectures=%ARCH%>>android\gradle.properties
+
+rem Metro is started by the Gradle bundling task as a plain node process and would
+rem otherwise inherit a default heap and compete with the compilers for commit.
+if defined NODE_OPTIONS (
+  set "NODE_OPTIONS=%NODE_OPTIONS% --max-old-space-size=%METRO_XMX%"
+) else (
+  set "NODE_OPTIONS=--max-old-space-size=%METRO_XMX%"
+)
 
 echo [5/5] Assembling standalone Release APK for %ARCH%...
 if /I not "%ARCH%"=="arm64-v8a" echo     Tip: phones are all arm64-v8a; build "both" only when you need an emulator APK.
