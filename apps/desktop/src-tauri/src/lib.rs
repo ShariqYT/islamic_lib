@@ -1404,6 +1404,105 @@ fn show_main_window(window: tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
+// The update path intentionally obtains its own GitHub release metadata rather
+// than accepting a URL, filename or checksum from the webview.
+static UPDATE_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static UPDATE_CANCELLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Clone, serde::Serialize)]
+struct UpdateProgress { downloaded: u64, total: u64 }
+
+#[tauri::command]
+fn cancel_installer_download() {
+    UPDATE_CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn download_and_open_installer(app: tauri::AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    if UPDATE_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+        return Err("An update download is already running.".into());
+    }
+    UPDATE_CANCELLED.store(false, Ordering::SeqCst);
+    let result = tauri::async_runtime::spawn_blocking(move || download_installer_inner(&app)).await;
+    UPDATE_RUNNING.store(false, Ordering::SeqCst);
+    result.map_err(|e| format!("Update worker failed: {e}"))?
+}
+
+fn download_installer_inner(app: &tauri::AppHandle) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::sync::atomic::Ordering;
+    const MAX: u64 = 250 * 1024 * 1024;
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("IslamicLib-Desktop-Updater")
+        .timeout(Duration::from_secs(600))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let u = attempt.url();
+            if attempt.previous().len() < 8 && u.scheme() == "https" &&
+                matches!(u.host_str(), Some("github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com")) {
+                attempt.follow()
+            } else { attempt.stop() }
+        }))
+        .build().map_err(|e| e.to_string())?;
+    let response = client.get("https://api.github.com/repos/ShariqYT/islamic_lib/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send().map_err(|e| format!("Release check failed: {e}"))?
+        .error_for_status().map_err(|e| format!("Release check failed: {e}"))?;
+    let release: serde_json::Value = response.json().map_err(|e| format!("Invalid release metadata: {e}"))?;
+    let asset = release["assets"].as_array().and_then(|assets| assets.iter().find(|a| {
+        a["name"].as_str().map(|s| s.eq_ignore_ascii_case("IslamicLib-Windows.msi")).unwrap_or(false)
+    })).ok_or("The latest release has no MSI installer.")?;
+    let url = asset["browser_download_url"].as_str().ok_or("MSI download URL is missing.")?;
+    let parsed = url::Url::parse(url).map_err(|_| "Invalid MSI download URL.")?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") || parsed.port().is_some() ||
+       !parsed.username().is_empty() || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() ||
+       !parsed.path().starts_with("/ShariqYT/islamic_lib/releases/download/") || !parsed.path().ends_with("/IslamicLib-Windows.msi") {
+        return Err("The MSI URL is not an official release asset.".into());
+    }
+    let digest = asset["digest"].as_str().and_then(|s| s.strip_prefix("sha256:"))
+        .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .ok_or("The MSI release checksum is missing.")?.to_ascii_lowercase();
+    let total = asset["size"].as_u64().filter(|n| *n > 0 && *n <= MAX).ok_or("Invalid MSI size.")?;
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    let target = dir.join(format!("IslamicLib-update-{stamp}.msi"));
+    let result = (|| -> Result<(), String> {
+        let mut response = client.get(parsed).send().map_err(|e| format!("Download failed: {e}"))?
+            .error_for_status().map_err(|e| format!("Download failed: {e}"))?;
+        let mut output = File::create(&target).map_err(|e| e.to_string())?;
+        let mut hasher = Sha256::new();
+        let mut written = 0u64;
+        let mut buffer = [0u8; 65536];
+        loop {
+            if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+            let n = response.read(&mut buffer).map_err(|e| e.to_string())?;
+            if n == 0 { break; }
+            written += n as u64;
+            if written > total || written > MAX { return Err("MSI exceeds the expected size.".into()); }
+            output.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
+            hasher.update(&buffer[..n]);
+            let _ = app.emit("installer-download-progress", UpdateProgress { downloaded: written, total });
+        }
+        output.flush().map_err(|e| e.to_string())?;
+        drop(output);
+        if written != total || format!("{:x}", hasher.finalize()) != digest { return Err("The MSI did not match the release checksum.".into()); }
+        if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+        #[cfg(target_os = "windows")]
+        {
+            let system_root = std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable.")?;
+            std::process::Command::new(PathBuf::from(system_root).join("System32").join("msiexec.exe"))
+                .arg("/i").arg(&target).spawn().map_err(|e| format!("Could not open Windows Installer: {e}"))?;
+            Ok(())
+        }
+        #[cfg(not(target_os = "windows"))]
+        { Err("The MSI installer can only be opened on Windows.".into()) }
+    })();
+    if result.is_err() { let _ = std::fs::remove_file(target); }
+    result
+}
+
 // Explorer launches the same executable for each Open with action. Keep the
 // files until the frontend has subscribed and finished restoring its library.
 #[derive(Default)]
@@ -1478,6 +1577,8 @@ pub fn run() {
             scan_folder,
             scan_files,
             take_open_files,
+            download_and_open_installer,
+            cancel_installer_download,
             pick_folder,
             reveal_file,
             default_music_folder,

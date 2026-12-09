@@ -15,12 +15,16 @@ export type MobileUpdateCheckResult = {
   hasUpdate: boolean;
   releaseUrl: string;
   androidApkUrl: string | null;
+  androidApkDigest: string | null;
+  androidApkSize: number | null;
   checkedAt: number;
 };
 
 type GhAsset = {
   name?: string;
   browser_download_url?: string;
+  digest?: string | null;
+  size?: number;
 };
 
 type GhRelease = {
@@ -67,20 +71,10 @@ function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
   const tagName = rel.tag_name?.trim() || `v${latestVersion}`;
   const assets = Array.isArray(rel.assets) ? rel.assets : [];
 
-  const apk =
-    assets.find(
-      (a) =>
-        a.name &&
-        a.browser_download_url &&
-        a.name.toLowerCase().endsWith('.apk') &&
-        a.name.toLowerCase().includes('latest'),
-    ) ??
-    assets.find(
-      (a) =>
-        a.name &&
-        a.browser_download_url &&
-        a.name.toLowerCase().endsWith('.apk'),
-    );
+  // Only the published Android installer, never an arbitrary APK in a release.
+  const apk = assets.find((a) =>
+    a.name === 'IslamicLib-Android-latest.apk' && !!a.browser_download_url,
+  );
 
   return {
     currentVersion: APP_VERSION,
@@ -95,6 +89,8 @@ function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
     // the update sheet explains that the APK is not published yet instead of
     // pointing at a download that cannot succeed.
     androidApkUrl: apk?.browser_download_url ?? null,
+    androidApkDigest: apk?.digest ?? null,
+    androidApkSize: apk?.size ?? null,
     checkedAt: Date.now(),
   };
 }
@@ -159,6 +155,8 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
         hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
         releaseUrl: data.htmlUrl || `${BASE}/app`,
         androidApkUrl: resolveUrl(data.androidApk?.url),
+        androidApkDigest: null,
+        androidApkSize: null,
         checkedAt: Date.now(),
       };
       return cachedCheck;
@@ -177,6 +175,8 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
     hasUpdate: false,
     releaseUrl: `${BASE}/app`,
     androidApkUrl: null,
+    androidApkDigest: null,
+    androidApkSize: null,
     checkedAt: Date.now(),
   };
   return cachedCheck;
