@@ -1,4 +1,7 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+/* The website does not use the native app source trees or generated artifacts. */
+@source "../app";
+@source "../lib";
 
 :root {
   --paper: #f5f7fc;
