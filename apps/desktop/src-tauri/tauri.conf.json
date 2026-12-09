@@ -23,7 +23,8 @@
         "visible": false,
         "decorations": false,
         "transparent": true,
-        "backgroundColor": "#00000000"
+        "backgroundColor": "#00000000",
+        "browserAcceleratorKeys": false
       }
     ],
     "security": {
@@ -44,7 +45,7 @@
       "icons/icon.ico"
     ],
     "category": "Music",
-    "shortDescription": "IslamicLib player for Windows \u2014 local files, online catalog, Qur’an and prayer tools",
+    "shortDescription": "IslamicLib player for Windows — local files, online catalog, Qur’an and prayer tools",
     "longDescription": "IslamicLib desktop player: play nasheeds from your own folders and stream the full IslamicLib catalog (islamiclib.vercel.app) with your account library synced. Includes a complete Qur’an reader with recitation and tafsir, prayer times with alerts, Qibla compass, Hisn al-Muslim, du'as, dhikr counter, reminders, offline downloads and listening insights.",
     "publisher": "Mohammad Shariq",
     "copyright": "Copyright (c) 2026 Mohammad Shariq (https://shariqmohammad.vercel.app). All Rights Reserved.",
@@ -54,6 +55,24 @@
         "bannerPath": "wix/banner.bmp",
         "dialogImagePath": "wix/dialog.bmp"
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "wav",
+          "ogg",
+          "oga",
+          "opus",
+          "flac",
+          "m4a",
+          "aac",
+          "wma"
+        ],
+        "name": "IslamicLib Audio",
+        "description": "Audio recording",
+        "role": "Viewer"
+      }
+    ]
   }
 }

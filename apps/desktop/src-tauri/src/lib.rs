@@ -11,10 +11,10 @@ use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
@@ -1405,6 +1405,47 @@ fn show_main_window(window: tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
+// Explorer launches the same executable for each Open with action. Keep the
+// files until the frontend has subscribed and finished restoring its library.
+#[derive(Default)]
+struct PendingOpenFiles(Mutex<Vec<String>>);
+
+fn open_audio_arguments(args: &[String], cwd: &str) -> Vec<String> {
+    args.iter().skip(1).filter_map(|arg| {
+        if arg.starts_with('-') || arg.contains('\0') { return None; }
+        let path = PathBuf::from(arg);
+        let path = if path.is_absolute() { path } else { PathBuf::from(cwd).join(path) };
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if !AUDIO_EXTENSIONS.contains(&extension.as_str()) || !path.is_file() { return None; }
+        let value = path.to_string_lossy().into_owned();
+        safe_media_path(&value).map(|_| value)
+    }).take(100).collect()
+}
+
+#[cfg(test)]
+mod open_file_tests {
+    use super::*;
+
+    #[test]
+    fn ignores_flags_directories_and_non_audio_files() {
+        let cwd = std::env::temp_dir();
+        let file = cwd.join(format!("islamiclib-open-test-{}.MP3", std::process::id()));
+        std::fs::write(&file, b"test").unwrap();
+        let args = vec!["app".into(), "--flag".into(), cwd.to_string_lossy().into_owned(), file.to_string_lossy().into_owned()];
+        let result = open_audio_arguments(&args, &cwd.to_string_lossy());
+        assert_eq!(result, vec![file.to_string_lossy().into_owned()]);
+        std::fs::remove_file(file).unwrap();
+    }
+}
+
+#[tauri::command]
+fn take_open_files(state: tauri::State<'_, PendingOpenFiles>) -> Vec<String> {
+    match state.0.lock() {
+        Ok(mut pending) => std::mem::take(&mut *pending),
+        Err(_) => Vec::new(),
+    }
+}
+
 pub fn run() {
     // Keep the command name `media_server_base` unshadowed: Tauri's
     // generate_handler! resolves the command function by that identifier.
@@ -1413,8 +1454,19 @@ pub fn run() {
         .set(media_server_url)
         .expect("local audio server may only start once");
 
+    let initial_args: Vec<String> = std::env::args().collect();
+    let initial_cwd = std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned();
+    let pending = PendingOpenFiles(Mutex::new(open_audio_arguments(&initial_args, &initial_cwd)));
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .manage(pending)
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            let files = open_audio_arguments(&args, &cwd);
+            if !files.is_empty() {
+                if let Ok(mut pending) = app.state::<PendingOpenFiles>().0.lock() {
+                    pending.extend(files.into_iter().take(100));
+                }
+                let _ = app.emit("open-files-available", ());
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -1426,6 +1478,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             scan_files,
+            take_open_files,
             pick_folder,
             reveal_file,
             default_music_folder,

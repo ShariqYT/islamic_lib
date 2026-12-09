@@ -19,7 +19,8 @@
  * 16. Accent Color — SettingsScreen ('accent')
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { importOpenedAudio } from './src/imports';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -182,6 +183,28 @@ function AppShell() {
   const [showTour, setShowTour] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [needsFirstRunFlow, setNeedsFirstRunFlow] = useState(false);
+
+  const playOpenedRef = useRef(player.playTrack);
+  playOpenedRef.current = player.playTrack;
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let active = true;
+    let chain = Promise.resolve();
+    const open = (uri: string) => {
+      if (!/^(content|file):\/\//i.test(uri)) return;
+      chain = chain.then(async () => {
+        const track = await importOpenedAudio(uri);
+        if (!active) return;
+        if (track) playOpenedRef.current(track);
+        else Alert.alert('Unable to open audio', 'The file could not be copied. Try importing it from the library.');
+      }).catch(() => {
+        if (active) Alert.alert('Unable to open audio', 'The file could not be copied. Try importing it from the library.');
+      });
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => open(url));
+    void Linking.getInitialURL().then(url => { if (active && url) open(url); }).catch(() => {});
+    return () => { active = false; subscription.remove(); };
+  }, []);
 
   useEffect(() => {
     Promise.all([checkOnboardingSeen(), checkTourSeen()]).then(([seenOnboard, seenTour]) => {

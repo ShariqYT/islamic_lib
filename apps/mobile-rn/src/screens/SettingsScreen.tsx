@@ -923,6 +923,9 @@ export function SettingsScreen({
             </Pressable>
           </View>
 
+          <Text style={[styles.menuRowSub, { marginTop: 12 }]}>
+            Coming soon: advanced video playback is planned for a future release. Video playback is not available yet.
+          </Text>
           {updateInfo?.notes ? (
             <View
               style={{

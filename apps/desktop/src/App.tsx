@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
@@ -351,6 +352,19 @@ export function App() {
   }, [signedInEmail]);
 
   useEffect(() => {
+    if (!isNativeDesktop) return;
+    // Capture refresh before web content or browser defaults can consume it.
+    const preventReload = (event: KeyboardEvent) => {
+      if (event.key === "F5" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", preventReload, true);
+    return () => window.removeEventListener("keydown", preventReload, true);
+  }, []);
+
+  useEffect(() => {
     const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", suppressBrowserMenu);
     return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
@@ -539,7 +553,45 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!isNativeDesktop) return;
-    void rescan();
+    let cancelled = false;
+    let ready = false;
+    let draining = false;
+    let unlisten: (() => void) | undefined;
+    const drain = async () => {
+      if (!ready || draining || cancelled) return;
+      draining = true;
+      try {
+        while (!cancelled) {
+          const paths = await invoke<string[]>("take_open_files");
+          if (!paths.length) break;
+          const found = await nativeLibraryService.scanFiles(paths);
+          if (cancelled) break;
+          if (!found.length) { setToast("The selected audio file could not be opened."); continue; }
+          const current = usePlayer.getState();
+          const tracks = new Map(current.tracks.map(track => [track.id, track]));
+          found.forEach(track => tracks.set(track.id, track));
+          current.addAddedFiles(found.map(track => track.path).filter((path): path is string => !!path));
+          const openedPaths = new Set(found.map(track => (track.path ?? track.id).replace(/\\/g, "/").toLowerCase()));
+          usePlayer.setState({ excludedPaths: current.excludedPaths.filter(path => !openedPaths.has(path.replace(/\\/g, "/").toLowerCase())) });
+          current.setTracks([...tracks.values()]);
+          usePlayer.getState().play(found[0].id);
+        }
+      } catch {
+        if (!cancelled) setToast("Could not open the selected recording.");
+      } finally { draining = false; }
+    };
+    void (async () => {
+      try {
+        const stop = await listen("open-files-available", () => void drain());
+        if (cancelled) { stop(); return; }
+        unlisten = stop;
+        await rescan();
+        if (cancelled) return;
+        ready = true;
+        await drain();
+      } catch { if (!cancelled) setToast("Could not initialize file opening."); }
+    })();
+    return () => { cancelled = true; unlisten?.(); };
   }, [rescan]);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
 

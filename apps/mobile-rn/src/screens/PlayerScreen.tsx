@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   FlatList,
   Linking,
   Platform,
@@ -151,7 +152,10 @@ export function PlayerScreen({
     const unsubscribe = onDownloadsChanged(() => {
       loadDownloadedTracks().then(setDownloadedTracks).catch(() => {});
     });
-    return unsubscribe;
+    const importsSubscription = DeviceEventEmitter.addListener('islamiclib-imports-changed', () => {
+      loadImportedTracks().then(setImportedTracks).catch(() => {});
+    });
+    return () => { unsubscribe(); importsSubscription.remove(); };
   }, [loadLibrary]);
 
   const handleImport = useCallback(async () => {

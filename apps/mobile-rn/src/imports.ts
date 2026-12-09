@@ -6,6 +6,7 @@
  * AsyncStorage so they appear in the library across restarts.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { DeviceEventEmitter } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { parseFileName } from './theme';
@@ -122,8 +123,18 @@ async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[];
   if (added.length === 0) return { tracks: await loadImportedTracks(), added: 0 };
   const next = [...entries, ...added];
   await writeStore(next);
+  DeviceEventEmitter.emit('islamiclib-imports-changed');
   const tracks = await loadImportedTracks();
   return { tracks, added: added.length };
+}
+
+/** Import an Android ACTION_VIEW content/file URI while its temporary grant is valid. */
+export async function importOpenedAudio(uri: string): Promise<PlayerTrack | null> {
+  if (!/^(content|file):\/\//i.test(uri)) return null;
+  let name = 'Opened audio';
+  try { name = fileNameFromUri(uri) || name; } catch { /* opaque provider URI */ }
+  const result = await ingest([{ uri, name }]);
+  return result.added ? result.tracks[result.tracks.length - 1] ?? null : null;
 }
 
 /**

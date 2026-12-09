@@ -2037,6 +2037,10 @@ function SettingsPage() {
             </div>
             <UpdateChecker />
             <div className="about-credit">
+              <span className="overline">Coming soon</span>
+              <p>Advanced video playback is planned for a future release. Video playback is not available yet.</p>
+            </div>
+            <div className="about-credit">
               <span className="overline">Built by</span>
               <div className="about-credit-row">
                 <div className="about-credit-avatar" aria-hidden="true">MS</div>
