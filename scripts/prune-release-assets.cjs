@@ -3,14 +3,19 @@
 // release has all three expected installers and the manifest. Never delete releases or tags.
 const { execFileSync } = require('node:child_process');
 
-const REQUIRED = ['IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
+function requiredFor(tag) {
+  const match = /^v(\d+\.\d+\.\d+)$/.exec(tag);
+  if (!match) throw new Error('Expected a stable vX.Y.Z tag; no assets removed.');
+  const v = match[1];
+  return [`IslamicLib-Android-v${v}.apk`, `IslamicLib_${v}_x64_en-US.msi`, `IslamicLib_${v}_x64-setup.exe`, 'latest.json'];
+}
 
 function plan(latest, releases, expectedTag) {
   if (!latest || latest.draft || latest.prerelease || latest.tag_name !== expectedTag || !latest.published_at) {
     throw new Error(`${expectedTag} is not the latest published stable release; no assets removed.`);
   }
   const assets = latest.assets || [];
-  const missing = REQUIRED.filter(name => !assets.some(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0));
+  const missing = requiredFor(expectedTag).filter(name => !assets.some(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0));
   if (missing.length) throw new Error(`Latest release is missing complete installers: ${missing.join(', ')}; no assets removed.`);
   const date = Date.parse(latest.published_at);
   if (!Number.isFinite(date)) throw new Error('Invalid latest release publication date; no assets removed.');
@@ -45,4 +50,4 @@ function main(tag) {
 if (require.main === module) {
   try { main(process.argv[2]); } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { plan, REQUIRED };
+module.exports = { plan, requiredFor };

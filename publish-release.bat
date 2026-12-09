@@ -41,20 +41,12 @@ for %%F in ("!EXE!" "!MSI!" "!APK!") do (
     exit /b 1
   )
 )
-rem Legacy updater versions require fixed GitHub asset names. Create those
-rem compatibility copies in a temporary staging folder, never in dist-releases.
-set "LEGACY=%TEMP%\IslamicLib-release-%VERSION%"
-if not exist "!LEGACY!" mkdir "!LEGACY!"
-copy /Y "!EXE!" "!LEGACY!\IslamicLib-Windows-Setup.exe" >nul || exit /b 1
-copy /Y "!MSI!" "!LEGACY!\IslamicLib-Windows.msi" >nul || exit /b 1
-copy /Y "!APK!" "!LEGACY!\IslamicLib-Android-latest.apk" >nul || exit /b 1
-set "FILES="!EXE!" "!MSI!" "!APK!" "!LEGACY!\IslamicLib-Windows-Setup.exe" "!LEGACY!\IslamicLib-Windows.msi" "!LEGACY!\IslamicLib-Android-latest.apk""
+set "FILES="!EXE!" "!MSI!" "!APK!""
 echo   Found all three versioned installers.
-echo   Legacy unversioned copies will also be uploaded for existing app updaters.
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...
-node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');"
+node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.windowsExeName='IslamicLib_%VERSION%_x64-setup.exe';j.windowsMsiName='IslamicLib_%VERSION%_x64_en-US.msi';j.androidApkName='IslamicLib-Android-v%VERSION%.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');"
 
 echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...

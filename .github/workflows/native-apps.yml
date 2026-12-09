@@ -141,7 +141,6 @@ jobs:
           mkdir -p ../dist-apk
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_PATH" "../dist-apk/IslamicLib-Android-v${VERSION}.apk"
-          cp "$APK_PATH" "../dist-apk/IslamicLib-Android-latest.apk"
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
@@ -208,12 +207,10 @@ jobs:
           EXE=$(find src-tauri/target/release/bundle/nsis -name "*.exe" 2>/dev/null | head -n 1 || true)
           MSI=$(find src-tauri/target/release/bundle/msi -name "*.msi" 2>/dev/null | head -n 1 || true)
           if [ -n "$EXE" ]; then
-            cp "$EXE" "dist-win/IslamicLib-Windows-v${VERSION}-Setup.exe"
-            cp "$EXE" "dist-win/IslamicLib-Windows-Setup.exe"
+            cp "$EXE" "dist-win/IslamicLib_${VERSION}_x64-setup.exe"
           fi
           if [ -n "$MSI" ]; then
-            cp "$MSI" "dist-win/IslamicLib-Windows-v${VERSION}.msi"
-            cp "$MSI" "dist-win/IslamicLib-Windows.msi"
+            cp "$MSI" "dist-win/IslamicLib_${VERSION}_x64_en-US.msi"
           fi
 
       - name: Upload Windows installers
@@ -249,9 +246,9 @@ jobs:
             "version": "${VERSION}",
             "tagName": "${RELEASE_TAG}",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "windowsExe": "IslamicLib-Windows-Setup.exe",
-            "windowsMsi": "IslamicLib-Windows.msi",
-            "androidApk": "IslamicLib-Android-latest.apk"
+            "windowsExe": "IslamicLib_${VERSION}_x64-setup.exe",
+            "windowsMsi": "IslamicLib_${VERSION}_x64_en-US.msi",
+            "androidApk": "IslamicLib-Android-v${VERSION}.apk"
           }
           JSON
 

@@ -10,7 +10,7 @@ This update improves playback queues, navigation, audio opening and Windows setu
 | Windows — alternative | `IslamicLib_1.2.0_x64_en-US.msi` |
 | Android | `IslamicLib-Android-v1.2.0.apk` |
 
-Unversioned compatibility copies may also be attached for older in-app updaters. The APK architecture depends on the build; the local build defaults to arm64-v8a. Download only from the official release or the [download page](https://islamiclib.vercel.app/app).
+Older app versions that expect unversioned files must update manually using this release. The APK architecture depends on the build; the local build defaults to arm64-v8a. Download only from the official release or the [download page](https://islamiclib.vercel.app/app).
 
 ### What's new
 

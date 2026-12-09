@@ -1449,14 +1449,22 @@ fn download_installer_inner(app: &tauri::AppHandle) -> Result<(), String> {
         .send().map_err(|e| format!("Release check failed: {e}"))?
         .error_for_status().map_err(|e| format!("Release check failed: {e}"))?;
     let release: serde_json::Value = response.json().map_err(|e| format!("Invalid release metadata: {e}"))?;
+    let tag = release["tag_name"].as_str().ok_or("Release tag is missing.")?;
+    let version = tag.strip_prefix('v').ok_or("Invalid release tag.")?;
+    let components: Vec<&str> = version.split('.').collect();
+    if components.len() != 3 || components.iter().any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit())) {
+        return Err("Invalid release version.".into());
+    }
+    let expected_name = format!("IslamicLib_{version}_x64-setup.exe");
     let asset = release["assets"].as_array().and_then(|assets| assets.iter().find(|a| {
-        a["name"].as_str().map(|s| s.eq_ignore_ascii_case("IslamicLib-Windows-Setup.exe")).unwrap_or(false)
-    })).ok_or("The latest release has no NSIS setup installer.")?;
+        a["name"].as_str() == Some(expected_name.as_str())
+    })).ok_or("The latest release has no versioned NSIS setup installer.")?;
     let url = asset["browser_download_url"].as_str().ok_or("NSIS setup download URL is missing.")?;
     let parsed = url::Url::parse(url).map_err(|_| "Invalid NSIS setup download URL.")?;
+    let expected_path = format!("/ShariqYT/islamic_lib/releases/download/{tag}/{expected_name}");
     if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") || parsed.port().is_some() ||
        !parsed.username().is_empty() || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() ||
-       !parsed.path().starts_with("/ShariqYT/islamic_lib/releases/download/") || !parsed.path().ends_with("/IslamicLib-Windows-Setup.exe") {
+       parsed.path() != expected_path {
         return Err("The NSIS setup URL is not an official release asset.".into());
     }
     let digest = asset["digest"].as_str().and_then(|s| s.strip_prefix("sha256:"))
