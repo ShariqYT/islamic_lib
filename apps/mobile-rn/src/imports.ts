@@ -9,7 +9,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DeviceEventEmitter } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library/legacy';
+import { createAudioPlayer } from 'expo-audio';
 import { parseFileName } from './theme';
+import { sameAudioSource } from './openedAudioIdentity';
 import type { PlayerTrack } from './player/PlayerContext';
 
 const KEY = 'il.imported.v1';
@@ -26,6 +29,9 @@ export interface ImportedEntry {
   artist: string;
   size: number;
   addedAt: number;
+  durationMs?: number;
+  sourceUri?: string;
+  md5?: string;
 }
 
 async function readStore(): Promise<ImportedEntry[]> {
@@ -42,6 +48,29 @@ async function writeStore(entries: ImportedEntry[]) {
   await AsyncStorage.setItem(KEY, JSON.stringify(entries));
 }
 
+// Probe local files without starting playback. Providers may not expose a duration;
+// keep the unknown value rather than blocking the library indefinitely.
+async function audioDuration(uri: string): Promise<number> {
+  try {
+    const player = createAudioPlayer({ uri });
+    return await new Promise<number>((resolve) => {
+      let finished = false;
+      const finish = (seconds: number) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        listener.remove();
+        player.remove();
+        resolve(Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0);
+      };
+      const listener = player.addListener('playbackStatusUpdate', status => {
+        if (status.isLoaded) finish(status.duration);
+      });
+      const timer = setTimeout(() => finish(player.duration), 2500);
+    });
+  } catch { return 0; }
+}
+
 /** Imported files as PlayerTrack[] — tolerant of deleted files. */
 export async function loadImportedTracks(): Promise<PlayerTrack[]> {
   const entries = await readStore();
@@ -54,17 +83,17 @@ export async function loadImportedTracks(): Promise<PlayerTrack[]> {
     } catch {
       // can't verify — keep it and let playback surface the error
     }
+    if (!entry.durationMs) entry.durationMs = await audioDuration(entry.uri);
     alive.push(entry);
     tracks.push({
       id: entry.id,
       title: entry.title,
       artist: entry.artist,
-      durationMs: 0,
+      durationMs: entry.durationMs ?? 0,
       source: { type: 'local', uri: entry.uri },
       seed: entry.id,
     });
   }
-  if (alive.length !== entries.length) writeStore(alive).catch(() => {});
   return tracks;
 }
 
@@ -101,6 +130,8 @@ async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[];
   const added: ImportedEntry[] = [];
 
   for (const src of sources) {
+    const existing = [...entries, ...added].find(entry => entry.sourceUri === src.uri || entry.uri === src.uri);
+    if (existing) continue;
     const safeName = sanitizeFileName(src.name);
     const dest = `${DIR}${Date.now()}-${Math.floor(Math.random() * 1e6)}-${safeName}`;
     try {
@@ -109,6 +140,19 @@ async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[];
       // Some content providers can't be copied — skip this file.
       continue;
     }
+    const info = await FileSystem.getInfoAsync(dest, { md5: true });
+    const md5 = info.exists ? info.md5 : undefined;
+    let duplicate = false;
+    if (md5) {
+      for (const entry of [...entries, ...added]) {
+        if (!entry.md5) {
+          const old = await FileSystem.getInfoAsync(entry.uri, { md5: true }).catch(() => null);
+          if (old?.exists) entry.md5 = old.md5;
+        }
+        if (entry.md5 === md5) { entry.sourceUri = src.uri; duplicate = true; break; }
+      }
+    }
+    if (duplicate) { await FileSystem.deleteAsync(dest, { idempotent: true }); continue; }
     const { artist, title } = parseFileName(src.name);
     added.push({
       id: `imp-${dest.split('/').pop()}`,
@@ -117,10 +161,13 @@ async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[];
       artist,
       size: src.size ?? 0,
       addedAt: Date.now(),
+      sourceUri: src.uri,
+      md5,
+      durationMs: await audioDuration(dest),
     });
   }
 
-  if (added.length === 0) return { tracks: await loadImportedTracks(), added: 0 };
+  if (added.length === 0) { await writeStore(entries); return { tracks: await loadImportedTracks(), added: 0 }; }
   const next = [...entries, ...added];
   await writeStore(next);
   DeviceEventEmitter.emit('islamiclib-imports-changed');
@@ -131,10 +178,29 @@ async function ingest(sources: PickedSource[]): Promise<{ tracks: PlayerTrack[];
 /** Import an Android ACTION_VIEW content/file URI while its temporary grant is valid. */
 export async function importOpenedAudio(uri: string): Promise<PlayerTrack | null> {
   if (!/^(content|file):\/\//i.test(uri)) return null;
+  try {
+    const permission = await MediaLibrary.getPermissionsAsync();
+    if (permission.status === 'granted') {
+      const page = await MediaLibrary.getAssetsAsync({ mediaType: MediaLibrary.MediaType.audio, first: 500 });
+      for (const asset of page.assets) {
+        const directMatch = sameAudioSource(uri, asset.uri, asset.uri, asset.id);
+        const needsPath = !directMatch && (/^file:/i.test(uri) || uri.includes('externalstorage.documents'));
+        const info = (directMatch || needsPath) ? await MediaLibrary.getAssetInfoAsync(asset.id).catch(() => null) : null;
+        const localUri = info?.localUri ?? info?.uri ?? asset.uri;
+        if (directMatch || (needsPath && sameAudioSource(uri, asset.uri, localUri, asset.id))) {
+          const { artist, title } = parseFileName(asset.filename ?? asset.id);
+          return { id: asset.id, title, artist, durationMs: Math.round((asset.duration ?? 0) * 1000), source: { type: 'local', uri: localUri }, seed: `${asset.id}|${title}` };
+        }
+      }
+    }
+  } catch { /* Fall back to importing while the URI grant is valid. */ }
   let name = 'Opened audio';
   try { name = fileNameFromUri(uri) || name; } catch { /* opaque provider URI */ }
   const result = await ingest([{ uri, name }]);
-  return result.added ? result.tracks[result.tracks.length - 1] ?? null : null;
+  if (result.added) return result.tracks[result.tracks.length - 1] ?? null;
+  const entries = await readStore();
+  const matched = entries.find(entry => entry.sourceUri === uri || entry.uri === uri);
+  return result.tracks.find(track => track.id === matched?.id) ?? null;
 }
 
 /**

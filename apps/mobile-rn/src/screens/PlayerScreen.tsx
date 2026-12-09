@@ -164,7 +164,7 @@ export function PlayerScreen({
       const result = await importAudioFiles();
       if (!result) return;
       if (result.added === 0) {
-        Alert.alert('Nothing imported', 'Those files could not be read. Try different audio files.');
+        Alert.alert('Nothing new imported', 'The selected files may already be imported or could not be read.');
         return;
       }
       setImportedTracks(result.tracks);
