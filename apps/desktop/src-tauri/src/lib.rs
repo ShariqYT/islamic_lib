@@ -823,7 +823,6 @@ fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body:
 // ---------------------------------------------------------------------------
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 struct CookieJar {
     map: Mutex<HashMap<String, String>>,
