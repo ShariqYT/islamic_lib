@@ -8,8 +8,8 @@ import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/discl
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { loadDraft, saveDraft } from "./draft-store";
 import { packFile, unpackFile, type SavedFile } from "./draft-files";
+import { audioTypes, validateRecording } from "./validation";
 
-const audioTypes: Record<string, string> = { aac: "audio/aac", flac: "audio/flac", m4a: "audio/mp4", mp4: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", webm: "audio/webm" };
 type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
 
 type SavedRow = Omit<Row, "file" | "artwork"> & { file: SavedFile; artwork?: SavedFile };
@@ -44,7 +44,6 @@ export function BulkUpload({ userId }: { userId: string }) {
   const writes = useRef<Promise<void>>(Promise.resolve());
   const [loadingDraft, setLoadingDraft] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
   const pendingWrites = useRef(0);
   const pendingBatch = useRef<{ snapshot: SavedRow[]; waiters: Array<{ resolve: () => void; reject: (error: unknown) => void }> } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,7 +74,7 @@ export function BulkUpload({ userId }: { userId: string }) {
     }, error => {
       setStorageError("Could not save this batch locally. Check browser storage space and retry before publishing.");
       batch.waiters.forEach(waiter => waiter.reject(error));
-    }).finally(() => { pendingWrites.current -= 1; if (!pendingWrites.current) setSavingDraft(false); });
+    }).finally(() => { pendingWrites.current -= 1;  });
   }
   function storeRows(next: Row[], immediate = false) {
     rowsRef.current = next;
@@ -84,7 +83,6 @@ export function BulkUpload({ userId }: { userId: string }) {
     if (!pendingBatch.current) {
       pendingBatch.current = { snapshot, waiters: [] };
       pendingWrites.current += 1;
-      setSavingDraft(true);
     } else pendingBatch.current.snapshot = snapshot;
     const result = new Promise<void>((resolve, reject) => pendingBatch.current!.waiters.push({ resolve, reject }));
     // Most edits are fire-and-forget; checkpoint callers still receive the failure.
@@ -127,9 +125,9 @@ export function BulkUpload({ userId }: { userId: string }) {
         if (row.state === "published") continue;
         const language = row.language || defaultLanguage;
         const contentType = audioTypes[row.file.name.split(".").pop()?.toLowerCase() ?? ""];
-        const duplicate = initial.some(other => other.id !== row.id && other.title.trim().toLowerCase() === row.title.trim().toLowerCase() && other.artist.trim().toLowerCase() === row.artist.trim().toLowerCase());
-        if (!row.title.trim() || !row.artist.trim() || !language || (row.translation.trim() && !row.translationLanguage) || !contentType || row.file.size < 8192 || row.file.size > 100 * 1024 * 1024 || duplicate) {
-          update(row.id, { state: "failed", note: duplicate ? "Duplicate title and artist in this batch; remove or correct it." : "Title, artist, language, translation language when translating, and a supported audio file (8 KB–100 MB) are required." });
+        const issues = validateRecording(row, defaultLanguage, initial);
+        if (issues.length) {
+          void update(row.id, { state: "failed", note: `Please fix: ${issues.join(" ")}` });
           continue;
         }
         void update(row.id, { state: "working", note: "Checking upload status…" });
@@ -181,7 +179,6 @@ export function BulkUpload({ userId }: { userId: string }) {
       <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
     </div>
     {loadingDraft && <p role="status">Loading saved batch…</p>}
-    {savingDraft && <p className="bulk-help" role="status">Saving batch to this browser…</p>}
     {storageError && <p className="bulk-alert" role="alert">{storageError}</p>}
     <div className="bulk-settings"><div className="bulk-default"><span className="bulk-label">Default recording language</span><span className="bulk-help">Used when a recording has no language selected.</span><SelectField aria-label="Default recording language" value={defaultLanguage} disabled={busy} onValueChange={setDefaultLanguage} options={[{ value: "", label: "Choose language" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></div>
       <div className="bulk-rights"><span className="bulk-label">Permissions</span>
