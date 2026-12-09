@@ -6,8 +6,7 @@ const { execFileSync } = require('node:child_process');
 function requiredFor(tag) {
   const match = /^v(\d+\.\d+\.\d+)$/.exec(tag);
   if (!match) throw new Error('Expected a stable vX.Y.Z tag; no assets removed.');
-  const v = match[1];
-  return [`IslamicLib-Android-v${v}.apk`, `IslamicLib_${v}_x64_en-US.msi`, `IslamicLib_${v}_x64-setup.exe`, 'IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
+  return ['IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
 }
 
 function plan(latest, releases, expectedTag) {

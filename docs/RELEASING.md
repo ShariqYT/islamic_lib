@@ -50,7 +50,7 @@ apps\mobile-rn\build-android-release.bat
 
 Produces `app-release.apk` → stage as `IslamicLib-Android-v<version>.apk`. The build checks that the generated native project's version and versionCode match `app.json`.
 
-Versioned installers and fixed-name compatibility copies are uploaded to GitHub. The fixed names let older updaters find the files; the operating system still controls installation. The fixed-name copies are staged in a temporary folder, not in `dist-releases`.
+Only fixed-name installers are uploaded to GitHub for updater compatibility; versioned local files remain in `dist-releases`. The operating system still controls installation.
 
 If `android/` already exists, configuration changes such as the new orientation
 setting are not applied automatically by the build script. Back up any manual
@@ -112,8 +112,8 @@ installers it builds. Its final step runs the same stale-asset cleanup, verifyin
 
 ```bash
 gh release view v1.1.0 --json assets --jq '.assets[].name'
-# IslamicLib_1.1.0_x64-setup.exe, IslamicLib_1.1.0_x64_en-US.msi,
-# IslamicLib-Android-v1.1.0.apk, latest.json
+# IslamicLib-Windows-Setup.exe, IslamicLib-Windows.msi,
+# IslamicLib-Android-latest.apk, latest.json
 
 gh release view v1.0.0 --json assets --jq '.assets[].name'
 # expected: (no installer assets)

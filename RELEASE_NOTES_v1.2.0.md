@@ -8,9 +8,9 @@ Welcome to **IslamicLib v1.2.0**, an update to playback, audio opening and the i
 
 | Platform | File / Link | Architecture & Requirements |
 | :--- | :--- | :--- |
-| **Windows Desktop (Installer)** | `IslamicLib_1.2.0_x64-setup.exe` | Windows 10 / 11, 64-bit (NSIS; recommended) |
-| **Windows Desktop (MSI)** | `IslamicLib_1.2.0_x64_en-US.msi` | Windows 10 / 11, 64-bit |
-| **Android App (APK)** | `IslamicLib-Android-v1.2.0.apk` | Android 8.0+; verify the APK's supported architecture |
+| **Windows Desktop (Installer)** | `IslamicLib-Windows-Setup.exe` | Windows 10 / 11, 64-bit (NSIS; recommended) |
+| **Windows Desktop (MSI)** | `IslamicLib-Windows.msi` | Windows 10 / 11, 64-bit |
+| **Android App (APK)** | `IslamicLib-Android-latest.apk` | Android 8.0+; verify the APK's supported architecture |
 | **Web & PWA** | [islamiclib.vercel.app](https://islamiclib.vercel.app) | Current web version |
 | **Download Center** | [islamiclib.vercel.app/app](https://islamiclib.vercel.app/app) | Installer availability and safety guidance |
 
@@ -49,7 +49,7 @@ Welcome to **IslamicLib v1.2.0**, an update to playback, audio opening and the i
 #### 4. Builds & Release Tooling
 
 - Windows and Android local builds stage versioned filenames. The Android build checks that the generated native project's version matches its Expo configuration.
-- Release tooling keeps versioned installer assets and adds fixed-name compatibility copies for existing updaters. Previous release assets are removed only after the latest release passes the required-asset checks; release entries and tags remain.
+- Local builds keep versioned filenames; release tooling publishes fixed-name installers for updater compatibility. Previous release assets are removed only after the latest release passes the required-asset checks; release entries and tags remain.
 
 ---
 
