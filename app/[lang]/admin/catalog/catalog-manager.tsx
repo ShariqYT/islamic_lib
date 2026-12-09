@@ -254,7 +254,7 @@ function CatalogRecord({ entity, item, open, onUpdated, onDeleted }: { entity: E
 function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entity: Entity; item: CatalogItem; status: Status; title: string; onDeleted: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const deletable = status === "DRAFT" || status === "HIDDEN";
-  // Published tracks can be removed in one step: they are hidden first (the server only deletes hidden or draft records).
+  // The server checks rights and deletes published tracks in one transaction.
   const unpublishAndDelete = entity === "tracks" && status === "PUBLISHED";
 
   async function remove() {
@@ -265,22 +265,17 @@ function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entit
         : "Artist follows are removed too. Artists with albums, tracks, or submissions can’t be deleted.";
     if (!await confirmAction({
       title: unpublishAndDelete ? `Unpublish and permanently delete “${title}”?` : `Permanently delete “${title}”?`,
-      description: `${unpublishAndDelete ? "The recording is taken off the public catalog first. " : ""}${detail} This can’t be undone.`,
+      description: `${detail} This can’t be undone.`,
       confirmLabel: unpublishAndDelete ? "Unpublish and delete" : `Delete ${entityLabels[entity].singular}`,
       tone: "danger",
     })) return;
     setDeleting(true);
     try {
-      if (unpublishAndDelete) {
-        const hide = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "HIDDEN" }) });
-        const hidden: { error?: string } = await hide.json().catch(() => ({}));
-        if (!hide.ok) throw new Error(hidden.error ?? "Could not unpublish this track before deleting it.");
-      }
       const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "DELETE" });
       const result: { deleted?: boolean; affectedPlaylists?: number; cleanupFailures?: number; error?: string } = await response.json();
       if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this record.");
-      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some files could not be removed from storage yet. Check the R2 bucket for orphaned objects.", duration: 8000 });
-      else showToast(`“${title}” was deleted`, "success", { description: [entity === "tracks" ? "Audio and cover art removed from storage." : null, result.affectedPlaylists ? `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` : null].filter(Boolean).join(" ") || undefined });
+      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some files could not be removed yet. Cleanup will be retried during scheduled maintenance.", duration: 8000 });
+      else showToast(`“${title}” was deleted`, "success", { description: [entity === "tracks" ? "Audio and cover art cleanup scheduled; shared files are preserved." : null, result.affectedPlaylists ? `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` : null].filter(Boolean).join(" ") || undefined });
       onDeleted();
     } catch (deleteError) {
       showToast(deleteError instanceof Error ? deleteError.message : "Could not delete this record.", "error");

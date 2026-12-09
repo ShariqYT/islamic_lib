@@ -14,7 +14,10 @@ import { ListeningHistoryModel } from "@/models/listening-history";
 import { LyricModel } from "@/models/lyric";
 import { PlaylistModel } from "@/models/playlist";
 import { SubmissionModel } from "@/models/submission";
-import { createPrivateAudioReadUrl, deletePrivateAudioObject } from "@/lib/storage/r2";
+import { createPrivateAudioReadUrl } from "@/lib/storage/r2";
+import { enqueueStorageCleanup, processStorageCleanup } from "@/lib/storage/cleanup";
+import { UserPlayerStateModel } from "@/models/user-player-state";
+import { removeDeletedTrackFromQueue } from "@/lib/player/remove-deleted-track";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import { connectToDatabase } from "@/lib/db/connect";
 import { canChangeCatalogStatus, canDeleteCatalogRecord, catalogSlugBase, type AdminCatalogEntity } from "@/lib/catalog/admin-rules";
@@ -482,7 +485,7 @@ export async function deleteAdminCatalogEntity(input: { entity: AdminCatalogEnti
         const track = await TrackModel.findById(id).select("status +mediaObjectKey +artworkObjectKey").session(session).lean();
         if (!track) throw new CatalogAdminError(404, "Track not found.");
         status = track.status;
-        if (!canDeleteCatalogRecord(status)) throw new CatalogAdminError(409, "Published or rights-taken-down tracks cannot be deleted. Hide an eligible track first.");
+        if (!canDeleteCatalogRecord(status) && status !== "PUBLISHED") throw new CatalogAdminError(409, "Rights-taken-down tracks cannot be deleted from the catalog.");
         if (await CopyrightReportModel.exists({ track: id }).session(session)) throw new CatalogAdminError(409, "A copyright report references this track. Keep it for rights-review history.");
 
         const playlists = await PlaylistModel.find({ "tracks.track": id }).select("tracks +revision").session(session).lean();
@@ -501,37 +504,40 @@ export async function deleteAdminCatalogEntity(input: { entity: AdminCatalogEnti
         await FavoriteModel.deleteMany({ track: id }, { session });
         await ListeningHistoryModel.deleteMany({ track: id }, { session });
         await LyricModel.deleteMany({ track: id }, { session });
+        const playerStates = await UserPlayerStateModel.find({ tracks: id }).select("tracks currentIndex positionSeconds").session(session).lean();
+        for (const state of playerStates) {
+          const { tracks, currentIndex, currentRemoved } = removeDeletedTrackFromQueue(state.tracks, state.currentIndex, id.toString());
+          await UserPlayerStateModel.updateOne({ _id: state._id }, { $set: { tracks, currentIndex, ...(currentRemoved ? { positionSeconds: 0 } : {}) } }, { session });
+        }
         // The originating submission may still point at earlier files (for example cover art replaced later);
         // purge those too so deleting a recording leaves nothing behind in R2.
-        const sourceSubmissions = await SubmissionModel.find({ publishedTrack: id }).select("+audioObjectKey +artworkObjectKey").session(session).lean();
+        const sourceSubmissions = await SubmissionModel.find({ publishedTrack: id }).select("+audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey").session(session).lean();
         await SubmissionModel.updateMany(
           { publishedTrack: id },
-          { $set: { publishedTrack: null }, $unset: { audioObjectKey: "", artworkObjectKey: "" } },
+          { $set: { publishedTrack: null }, $unset: { audioObjectKey: "", artworkObjectKey: "", uploadObjectKey: "", uploadArtworkObjectKey: "" } },
           { session },
         );
         storageKeys = [
           track.mediaObjectKey,
           track.artworkObjectKey,
-          ...sourceSubmissions.flatMap((submission) => [submission.audioObjectKey, submission.artworkObjectKey]),
+          ...sourceSubmissions.flatMap((submission) => [submission.audioObjectKey, submission.artworkObjectKey, submission.uploadObjectKey, submission.uploadArtworkObjectKey]),
         ].filter((key): key is string => Boolean(key));
         subjectType = "Track";
         action = "TRACK_DELETED";
-        summary = `Unreferenced-rights draft or hidden track deleted; ${affectedPlaylists} playlist${affectedPlaylists === 1 ? "" : "s"} updated.`;
+        summary = `Track without a copyright report deleted; ${affectedPlaylists} playlist${affectedPlaylists === 1 ? "" : "s"} updated.`;
         const deleted = await TrackModel.deleteOne({ _id: id, status }, { session });
         if (deleted.deletedCount !== 1) throw new CatalogAdminError(409, "This track changed during deletion. Reload and retry.");
       }
 
+      await enqueueStorageCleanup(storageKeys, session);
       await AuditLogModel.create([{ actor: actorId, action, subjectType, subjectId: id, summary }], { session });
     });
   } finally {
     await session.endSession();
   }
 
-  let cleanupFailures = 0;
-  const uniqueKeys = [...new Set(storageKeys)];
-  for (let offset = 0; offset < uniqueKeys.length; offset += 25) {
-    const results = await Promise.allSettled(uniqueKeys.slice(offset, offset + 25).map((key) => deletePrivateAudioObject(key)));
-    cleanupFailures += results.filter((result) => result.status === "rejected").length;
-  }
-  return { deleted: true, affectedPlaylists, cleanupFailures };
+  // The transaction has already saved every task, so a crash or R2 failure is retryable.
+  const cleanup = await processStorageCleanup().catch(() => null);
+  return { deleted: true, affectedPlaylists, cleanupFailures: cleanup ? cleanup.failed : 1, cleanupQueued: storageKeys.length > 0 };
+
 }
