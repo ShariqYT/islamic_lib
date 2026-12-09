@@ -246,8 +246,10 @@ export function TrackList({
   onAdd,
   onRemove,
   allowRemoveFromLibrary = true,
+  playbackContext,
 }: {
   items: Track[];
+  playbackContext?: readonly string[];
   onAdd?: (track: Track) => void;
   onRemove?: (track: Track) => void;
   allowRemoveFromLibrary?: boolean;
@@ -333,7 +335,7 @@ export function TrackList({
             notify(hint);
             return;
           }
-          play(track.id);
+          play(track.id, playbackContext);
         };
         const rowSelected = selection.includes(track.id);
         const categoryLabel =
@@ -346,7 +348,7 @@ export function TrackList({
               : "Nasheed");
 
         return (
-          <TrackContextMenu key={track.id} track={track} selectAllIds={ids}>
+          <TrackContextMenu key={track.id} track={track} selectAllIds={ids} playbackContext={playbackContext}>
             <div
               className={`list-row list-row-enhanced ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""} ${rowSelected ? "is-selected" : ""}`}
               role="button"

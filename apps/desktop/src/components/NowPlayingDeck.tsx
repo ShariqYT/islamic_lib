@@ -417,11 +417,11 @@ function ExpandedTabs() {
                   className={`queue-row ${t.id === currentId ? "queue-active" : ""}`}
                   role="button"
                   tabIndex={0}
-                  onClick={() => usePlayer.getState().play(t.id)}
+                  onClick={() => usePlayer.getState().playQueued(t.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      usePlayer.getState().play(t.id);
+                      usePlayer.getState().playQueued(t.id);
                     }
                   }}
                 >

@@ -102,8 +102,7 @@ export function SelectionBar() {
 
   const playSelection = () => {
     if (!orderedIds.length) return;
-    usePlayer.setState({ queue: orderedIds });
-    usePlayer.getState().play(orderedIds[0]!);
+    usePlayer.getState().play(orderedIds[0]!, orderedIds);
     notify(`Playing ${orderedIds.length} selected recordings`);
   };
   const queueSelection = () => {

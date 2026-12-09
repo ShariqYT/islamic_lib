@@ -899,10 +899,10 @@ export function SettingsScreen({
           </View>
         ) : (
           <View style={{ gap: 8, marginTop: 10 }}>
-            {filteredDownloads.map((item, idx) => (
+            {filteredDownloads.map((item) => (
               <Pressable
                 key={item.id}
-                onPress={() => player.playQueue(filteredDownloads, idx)}
+                onPress={() => player.playTrack(item)}
                 style={styles.menuRow}
               >
                 <Artwork seed={item.seed} label={item.title} size={42} radius={10} />

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { playbackQueue } from "../lib/playbackQueue";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   AppearanceMode,
@@ -164,7 +165,8 @@ type Store = {
   recordPlaybackProgress: (elapsedFloat: number, isSeek?: boolean) => void;
   setLibraryLoading: (loading: boolean) => void;
   setLibraryError: (error: string | null) => void;
-  play: (id: string) => void;
+  play: (id: string, context?: readonly string[]) => void;
+  playQueued: (id: string) => void;
   toggle: () => void;
   next: () => void;
   previous: () => void;
@@ -447,9 +449,7 @@ export const usePlayer = create<Store>()(
           trackSnapshots: snapshots,
           libraryLoading: false,
           libraryError: null,
-          queue: existingQueue.length
-            ? existingQueue
-            : merged.map((track) => track.id),
+          queue: existingQueue,
           currentId: merged.some((track) => track.id === get().currentId)
             ? get().currentId
             : "",
@@ -600,7 +600,7 @@ export const usePlayer = create<Store>()(
       setLibraryLoading: (libraryLoading) => set({ libraryLoading }),
       setLibraryError: (libraryError) =>
         set({ libraryError, libraryLoading: false }),
-      play: (id) => {
+      play: (id, context) => {
         const state = get();
         if (!state.tracks.some((item) => item.id === id)) {
           if (typeof window !== "undefined") {
@@ -628,12 +628,16 @@ export const usePlayer = create<Store>()(
           elapsed: 0,
           elapsedFloat: 0,
           positions: {},
-          queue: [id, ...state.queue.filter((item) => item !== id)],
+          queue: playbackQueue(id, context?.filter((item) => state.tracks.some((track) => track.id === item))),
           recentIds: [
             id,
             ...state.recentIds.filter((item) => item !== id),
           ].slice(0, 100),
         });
+      },
+      playQueued: (id) => {
+        const state = get();
+        if (state.queue.includes(id)) state.play(id, state.queue);
       },
       toggle: () => {
         const state = get();

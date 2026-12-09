@@ -368,8 +368,7 @@ function LibrarySection() {
   const playAll = (list: Track[]) => {
     if (!list.length) return;
     usePlayer.getState().addOnlineTracks(list);
-    usePlayer.setState({ queue: list.map((t) => t.id) });
-    usePlayer.getState().play(list[0]!.id);
+    usePlayer.getState().play(list[0]!.id, list.map((t) => t.id));
   };
 
   const unfavorite = (track: Track) => {
@@ -435,6 +434,7 @@ function LibrarySection() {
         </div>
         <TrackList
           items={openPlaylist.tracks}
+          playbackContext={openPlaylist.tracks.map(track => track.id)}
           onRemove={(track) => {
             if (!track.onlineId) return;
             void removeTrackFromServerPlaylist(openPlaylist.id, track.onlineId)
