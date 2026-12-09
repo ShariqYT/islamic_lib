@@ -3,6 +3,7 @@
   WriteRegStr SHCTX "Software\RegisteredApplications" "IslamicLib NSIS" "Software\IslamicLib\Capabilities\NSIS"
   WriteRegStr SHCTX "Software\IslamicLib\Capabilities\NSIS" "ApplicationName" "IslamicLib"
   WriteRegStr SHCTX "Software\IslamicLib\Capabilities\NSIS" "ApplicationDescription" "IslamicLib audio player"
+  WriteRegStr SHCTX "Software\IslamicLib\Capabilities\NSIS" "ApplicationIcon" '$"$INSTDIR\${MAINBINARYNAME}.exe$",0'
   WriteRegStr SHCTX "Software\Classes\IslamicLib.NSIS.Audio" "" "IslamicLib audio recording"
   WriteRegStr SHCTX "Software\Classes\IslamicLib.NSIS.Audio" "FriendlyTypeName" "IslamicLib audio recording"
   WriteRegStr SHCTX "Software\Classes\IslamicLib.NSIS.Audio\DefaultIcon" "" '$"$INSTDIR\${MAINBINARYNAME}.exe$",0'
