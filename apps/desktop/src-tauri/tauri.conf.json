@@ -53,26 +53,17 @@
       "wix": {
         "language": "en-US",
         "bannerPath": "wix/banner.bmp",
-        "dialogImagePath": "wix/dialog.bmp"
-      }
-    },
-    "fileAssociations": [
-      {
-        "ext": [
-          "mp3",
-          "wav",
-          "ogg",
-          "oga",
-          "opus",
-          "flac",
-          "m4a",
-          "aac",
-          "wma"
+        "dialogImagePath": "wix/dialog.bmp",
+        "fragmentPaths": [
+          "wix/open-with.wxs"
         ],
-        "name": "IslamicLib Audio",
-        "description": "Audio recording",
-        "role": "Viewer"
+        "componentRefs": [
+          "IslamicLibOpenWith"
+        ]
+      },
+      "nsis": {
+        "installerHooks": "nsis/open-with.nsh"
       }
-    ]
+    }
   }
 }

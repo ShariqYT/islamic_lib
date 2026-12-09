@@ -4,8 +4,8 @@ These features require newly built and installed native apps; the web preview an
 
 ## Windows
 
-1. Build and install the desktop MSI or NSIS installer. In Explorer, right-click an MP3 and choose **Open with** → IslamicLib. Verify it imports and plays on a cold launch.
-2. With IslamicLib already running, open another supported audio file in the same way; verify the window comes forward and plays it. Repeat with a path containing spaces and non-English characters.
+1. Build and install the desktop MSI or NSIS installer. Check **Settings → Apps → Default apps** for IslamicLib, and check Explorer's **Open with → Choose another app** list for an MP3. Verify that the existing default player has not changed.
+2. Open the MP3 with IslamicLib on a cold launch, then open another supported audio file while IslamicLib is already running. Verify the window comes forward and plays it. Repeat with a path containing spaces and non-English characters. Windows may take time to refresh its app lists; test after signing out and back in if necessary.
 3. Restart the app and check that the opened recording remains in the library. Try a missing or unsupported file and verify it is not treated as audio.
 4. Press Ctrl+R, Ctrl+Shift+R and F5 while playing, including while a text field is focused. Playback and the app should not reload. Check ordinary app shortcuts still work.
 5. Test both installer formats and uninstall/reinstall. Windows chooses which applications to list, and existing file defaults are managed in Windows settings. Playback also depends on the codecs available in the Windows WebView.
