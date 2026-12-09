@@ -131,7 +131,7 @@ Var VersionCompareResult
 !include "shortcuts.nsh"
 
 Name "${PRODUCTNAME}"
-BrandingText "${COPYRIGHT}"
+BrandingText "IslamicLib Setup"
 OutFile "${OUTFILE}"
 
 ; We don't actually use this value as default install path,
@@ -255,7 +255,11 @@ Page custom PremiumDirectory PremiumDirectoryLeave
 !endif
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 7. Installation page
+; 7. Keep NSIS's actual progress and error log, with coordinated colors.
+!define MUI_INSTFILESPAGE_PROGRESSBAR "colored"
+!define MUI_INSTFILESPAGE_COLORS "665231 F8F5EE"
+!define MUI_PAGE_HEADER_TEXT "Installing IslamicLib"
+!define MUI_PAGE_HEADER_SUBTEXT "Preparing your listening room."
 !insertmacro MUI_PAGE_INSTFILES
 
 ; 8. Custom finish page (launch and desktop shortcut remain explicit choices).
@@ -293,6 +297,8 @@ LangString choowHowToInstall 0 ""
 {{/each}}
 
 Function .onInit
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\premium-brand.bmp "${TAURIDIR}\nsis\brand.bmp"
   StrCpy $PremiumShortcut 1
   ${GetOptions} $CMDLINE "/P" $PassiveMode
   ${IfNot} ${Errors}

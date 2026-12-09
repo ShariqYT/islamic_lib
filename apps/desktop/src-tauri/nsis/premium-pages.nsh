@@ -10,6 +10,7 @@ Var PremiumShortcut
 Var PremiumShortcutControl
 Var PremiumLaunchControl
 Var PremiumLaunch
+Var PremiumBrandBitmap
 Var PremiumFont
 Var PremiumTitleFont
 
@@ -29,7 +30,8 @@ Var PremiumTitleFont
 
 ; Controls use dialog units so Windows scales them with system font and DPI.
 !macro PremiumShell STEP
-  nsDialogs::Create 1018
+  ; 1044 is the full welcome/finish area, avoiding a stale MUI header.
+  nsDialogs::Create 1044
   Pop $PremiumDialog
   ${If} $PremiumDialog == error
     Abort
@@ -40,23 +42,39 @@ Var PremiumTitleFont
   ${NSD_CreateLabel} 0 0 96u 100% ""
   Pop $PremiumControl
   SetCtlColors $PremiumControl E7D095 17213B
-  !insertmacro PremiumLabel 10u 10u 78u 14u "ISLAMICLIB" E7D095 17213B
-  !insertmacro PremiumLabel 10u 27u 78u 12u "DESKTOP PLAYER" ADB8D3 17213B
-  !insertmacro PremiumLabel 10u 49u 78u 13u "01   Welcome" E7D095 17213B
-  !insertmacro PremiumLabel 10u 66u 78u 13u "02   Preferences" E7D095 17213B
-  !insertmacro PremiumLabel 10u 83u 78u 13u "03   Installation" E7D095 17213B
-  !insertmacro PremiumLabel 10u 100u 78u 13u "04   All set" E7D095 17213B
-  !insertmacro PremiumLabel 10u 126u 78u 12u "MADE FOR STILLNESS" ADB8D3 17213B
+  ${NSD_CreateBitmap} 8u 8u 27u 27u ""
+  Pop $PremiumControl
+  ${NSD_SetStretchedImage} $PremiumControl "$PLUGINSDIR\premium-brand.bmp" $PremiumBrandBitmap
+  !insertmacro PremiumLabel 39u 10u 53u 13u "IslamicLib" E7D095 17213B
+  !insertmacro PremiumLabel 39u 24u 53u 18u "DESKTOP PLAYER" ADB8D3 17213B
+  !if ${STEP} == 1
+    !insertmacro PremiumLabel 10u 55u 78u 13u "01   Welcome" F7D987 17213B
+  !else
+    !insertmacro PremiumLabel 10u 55u 78u 13u "01   Welcome" ADB8D3 17213B
+  !endif
+  !if ${STEP} == 2
+    !insertmacro PremiumLabel 10u 75u 78u 13u "02   Preferences" F7D987 17213B
+  !else
+    !insertmacro PremiumLabel 10u 75u 78u 13u "02   Preferences" ADB8D3 17213B
+  !endif
+  !insertmacro PremiumLabel 10u 95u 78u 13u "03   Installation" ADB8D3 17213B
+  !if ${STEP} == 4
+    !insertmacro PremiumLabel 10u 115u 78u 13u "04   All set" F7D987 17213B
+  !else
+    !insertmacro PremiumLabel 10u 115u 78u 13u "04   All set" ADB8D3 17213B
+  !endif
+  !insertmacro PremiumLabel 10u 150u 78u 12u "MADE FOR STILLNESS" ADB8D3 17213B
 !macroend
 
 Function PremiumWelcome
   Call SkipIfPassive
   !insertmacro PremiumShell 1
   !insertmacro PremiumLabel 111u 9u 178u 13u "A QUIETER SPACE TO LISTEN" A47833 F8F5EE
-  !insertmacro PremiumHeading 111u 25u 178u 27u "Welcome to IslamicLib." 
-  !insertmacro PremiumLabel 111u 57u 180u 32u "Bring your recordings, Qur'an and daily practice together in one thoughtful space." 4F586B F8F5EE
-  !insertmacro PremiumLabel 111u 104u 178u 24u "YOUR LISTENING ROOM$\r$\nA calmer place for what matters." 80632D F8F5EE
+  !insertmacro PremiumHeading 111u 27u 178u 40u "Welcome to$\r$\nIslamicLib."
+  !insertmacro PremiumLabel 111u 74u 180u 32u "Bring your recordings, Qur'an and daily practice together in one thoughtful space." 4F586B F8F5EE
+  !insertmacro PremiumLabel 111u 126u 178u 24u "YOUR LISTENING ROOM$\r$\nA calmer place for what matters." 80632D F8F5EE
   nsDialogs::Show
+  ${NSD_FreeImage} $PremiumBrandBitmap
 FunctionEnd
 
 Function PremiumBrowse
@@ -89,6 +107,7 @@ Function PremiumDirectory
   ${EndIf}
   !insertmacro PremiumLabel 111u 123u 178u 13u "Your existing files and preferences stay yours." 697286 F8F5EE
   nsDialogs::Show
+  ${NSD_FreeImage} $PremiumBrandBitmap
 FunctionEnd
 
 Function PremiumDirectoryLeave
@@ -131,6 +150,7 @@ Function PremiumFinish
   GetDlgItem $0 $HWNDPARENT 2
   EnableWindow $0 0
   nsDialogs::Show
+  ${NSD_FreeImage} $PremiumBrandBitmap
 FunctionEnd
 
 Function PremiumFinishLeave
