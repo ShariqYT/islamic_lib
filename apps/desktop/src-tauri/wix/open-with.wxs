@@ -9,8 +9,9 @@
         <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI" Name="ApplicationDescription" Type="string" Value="IslamicLib audio player" />
         <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio" Type="string" Value="IslamicLib audio recording" />
         <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio" Name="FriendlyTypeName" Type="string" Value="IslamicLib audio recording" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\DefaultIcon" Type="string" Value="&quot;[#Path]&quot;,0" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\shell\open\command" Type="string" Value="&quot;[#Path]&quot; &quot;%1&quot;" />
+        <!-- INSTALLDIR resolves at install time without a cross-feature file reference. -->
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]islamiclib-desktop.exe&quot;,0" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]islamiclib-desktop.exe&quot; &quot;%1&quot;" />
         <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".mp3" Type="string" Value="IslamicLib.MSI.Audio" />
         <RegistryValue Root="HKMU" Key="Software\Classes\.mp3\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
         <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".wav" Type="string" Value="IslamicLib.MSI.Audio" />
