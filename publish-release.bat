@@ -15,6 +15,12 @@ if "%VERSION%"=="" for /f "delims=" %%V in ('node -p "require('./apps/desktop/sr
 set "VERSION=%VERSION:v=%"
 set "TAG=v%VERSION%"
 
+rem Create a new release tag at this checked-out commit, never implicitly on main.
+for /f "delims=" %%C in ('git rev-parse HEAD') do set "TARGET_COMMIT=%%C"
+if not defined TARGET_COMMIT ( echo ERROR: Could not determine the checked-out commit. & exit /b 1 )
+echo Release tag target: %TARGET_COMMIT%
+echo Ensure this commit is pushed before publishing.
+
 where gh >nul 2>nul
 if errorlevel 1 (
   echo ERROR: GitHub CLI ^(gh^) not found on PATH.
@@ -66,9 +72,9 @@ gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
   echo   Creating %TAG%...
   if defined USE_GENERATED_NOTES (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --generate-notes --latest
+    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --generate-notes --target "%TARGET_COMMIT%" --latest
   ) else (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --latest
+    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --target "%TARGET_COMMIT%" --latest
   )
 ) else (
   echo   %TAG% already exists - uploading installers...
