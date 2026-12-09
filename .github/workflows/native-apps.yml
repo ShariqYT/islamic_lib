@@ -252,11 +252,14 @@ jobs:
           }
           JSON
 
+      - name: Validate release notes format
+        run: node scripts/check-release-notes.cjs "$VERSION"
+
       - name: Publish release with installers attached
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
+          generate_release_notes: false
           # The hand-written notes are used when the file exists, so every
           # release explains what changed instead of relying on commit titles.
           body_path: ${{ hashFiles(format('RELEASE_NOTES_v{0}.md', env.VERSION)) != '' && format('RELEASE_NOTES_v{0}.md', env.VERSION) || '' }}

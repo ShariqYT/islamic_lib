@@ -53,21 +53,13 @@ echo Updating GitHub Repository About, Description, Homepage ^& Topics...
 gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
 
 set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
-set "USE_GENERATED_NOTES="
-if not exist "%NOTES_FILE%" (
-  echo   [INFO]  %NOTES_FILE% not found - GitHub will generate the notes.
-  set "USE_GENERATED_NOTES=1"
-)
+node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
 
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
   echo   Creating %TAG%...
-  if defined USE_GENERATED_NOTES (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --generate-notes --target "%TARGET_COMMIT%" --latest
-  ) else (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --target "%TARGET_COMMIT%" --latest
-  )
+  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --target "%TARGET_COMMIT%" --latest
 ) else (
   echo   %TAG% already exists - uploading installers...
   if not "!FILES!"=="" (
@@ -79,11 +71,7 @@ if errorlevel 1 (
     echo ERROR: Asset upload failed. Older releases left untouched.
     exit /b 1
   )
-  if defined USE_GENERATED_NOTES (
-    gh release edit "%TAG%" --latest >nul 2>nul
-  ) else (
-    gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest >nul 2>nul
-  )
+  gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest
 )
 if errorlevel 1 (
   echo.
