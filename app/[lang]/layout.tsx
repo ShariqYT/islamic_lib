@@ -49,7 +49,6 @@ import "../styles/typography.css";
 import "../styles/performance.css";
 // Load once, after theme/component layers, for consistent direct and client navigation.
 import "../styles/worship.css";
-import "../styles/home-editorial.css";
 
 const OG_IMAGE = {
   url: "/brand/islamiclib-opengraph.png?v=islamiclib",
