@@ -62,6 +62,13 @@ gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed str
 set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
 node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
 
+rem Snapshot before --clobber can delete/replace same-tag assets. Fail closed.
+node scripts\snapshot-release-downloads.cjs
+if errorlevel 1 (
+  echo ERROR: Could not preserve download counts. Release assets were not replaced.
+  exit /b 1
+)
+
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (

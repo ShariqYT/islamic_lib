@@ -3,6 +3,7 @@ import { authorizeCronRequest } from "@/lib/cron/authorization";
 import { cleanupStaleSubmissionUploads } from "@/lib/submissions/stale-upload-cleanup";
 import { processNotificationEmailOutbox } from "@/lib/email/outbox";
 import { processCopyrightReportEmailOutbox } from "@/lib/email/copyright-outbox";
+import { syncReleaseDownloads } from "@/lib/stats/downloads";
 import { processWeeklyDigests } from "@/lib/email/digest";
 
 async function runJob<T>(work: () => Promise<T>) {
@@ -23,8 +24,9 @@ export async function GET(request: Request) {
     const copyrightEmails = await runJob(() => processCopyrightReportEmailOutbox(25));
     // Each listener's digest goes out once per ISO week, on the first daily run of the week.
     const weeklyDigests = await runJob(() => processWeeklyDigests({ limit: 100 }));
-    const failedJobs = [staleUploads, submissionEmails, copyrightEmails, weeklyDigests].filter((job) => !job.ok).length;
-    return Response.json({ staleUploads, submissionEmails, copyrightEmails, weeklyDigests, failedJobs }, {
+    const downloadCounts = await runJob(() => syncReleaseDownloads());
+    const failedJobs = [staleUploads, submissionEmails, copyrightEmails, weeklyDigests, downloadCounts].filter((job) => !job.ok).length;
+    return Response.json({ staleUploads, submissionEmails, copyrightEmails, weeklyDigests, downloadCounts, failedJobs }, {
       status: failedJobs ? 500 : 200,
       headers: { "Cache-Control": "no-store" },
     });

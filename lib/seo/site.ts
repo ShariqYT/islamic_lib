@@ -61,6 +61,7 @@ export const publicPaths = [
   "/dua",
   "/ramadan",
   "/app",
+  "/stats",
   "/about",
   "/feedback",
   "/privacy",

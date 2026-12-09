@@ -30,7 +30,7 @@ export async function SiteFooter() {
         </nav>
         <nav className="footer-link-group" aria-label={f.information}>
           <h2>{f.information}</h2>
-          <Link href="/copyright">{f.copyright}</Link><Link href="/feedback">{f.feedback}</Link><Link href="/copyright/report">{f.report}</Link><Link href="/privacy">{f.privacy}</Link><Link href="/terms">{f.terms}</Link>
+          <Link href="/copyright">{f.copyright}</Link><Link href="/feedback">{f.feedback}</Link><Link href="/copyright/report">{f.report}</Link><Link href="/stats">Statistics</Link><Link href="/privacy">{f.privacy}</Link><Link href="/terms">{f.terms}</Link>
         </nav>
       </div>
       <div className="footer-bottom page-width"><span>© IslamicLib</span><LanguageSwitcher variant="inline" /><span className="footer-bottom-note"><span aria-hidden="true">✦</span> {f.madeFor}</span></div>

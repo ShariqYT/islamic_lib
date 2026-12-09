@@ -1,3 +1,5 @@
+import { WebsiteStatsPanel } from "@/app/ui/website-stats";
+import { StatsRefresh } from "@/app/ui/stats-refresh";
 import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -114,6 +116,8 @@ async function AdminDashboardContent() {
           {queue.submissions ? <Link className="ui-btn" href="/admin/submissions"><ShieldCheck size={15} aria-hidden="true" /> Review queue{queue.submissions.pending ? <span className="admin-btn-count">{queue.submissions.pending}</span> : null}</Link> : null}
         </>}
       />
+
+      {scope.catalog && scope.accounts && <section className="ui-card admin-panel" aria-label="Website statistics"><header className="admin-panel-header"><div><h2>Website statistics</h2><p>Recorded totals and the current public catalog</p></div><StatsRefresh /></header><Suspense fallback={<p>Loading statistics…</p>}><WebsiteStatsPanel detailed /></Suspense></section>}
 
       {kpis.length ? (
         <section className="admin-kpis" aria-label="Key metrics for the last 30 days">

@@ -85,6 +85,17 @@ installer is already attached, so attach them locally and CI stays idle.
 > the workflow cannot build anything, so build locally with the two scripts
 > above and publish with `publish-release.bat`.
 
+## Download count protection
+
+The publisher saves GitHub installer download counts in MongoDB before replacing any assets, and the cleanup script refreshes each installer count immediately before deletion. If the snapshot or database fails, the publisher/cleanup stops rather than deleting the affected assets. The database must be the **same one used by the website**:
+
+- Local Windows publishing: install the root dependencies and set `MONGODB_URI` in the environment or your ignored `.env.local` (never commit it).
+- GitHub Actions publishing: configure `MONGODB_URI` as a repository Actions secret. The workflow fails closed if it is missing or unreachable.
+
+After deploying the statistics feature, use **Refresh download counts** on the admin dashboard once to capture existing assets, then verify the counts on `/stats`. The daily maintenance cron also snapshots them when configured. Counts saved by asset ID remain in the database after deletion or replacement and are not counted twice. Back up the database as usual; losing the database loses the saved history.
+
+Deleting or replacing an asset or release directly in GitHub bypasses these safeguards. In that case only the last successful snapshot survives; downloads between that snapshot and manual deletion cannot be recovered. Counts for assets deleted before snapshotting began cannot be reconstructed. Downloads may arrive between a final API read and deletion, so even guarded deletion cannot guarantee the exact last increment. Counts reflect downloads, not installations or unique people.
+
 ## 3. Publish
 
 **Locally, zero Actions minutes:**

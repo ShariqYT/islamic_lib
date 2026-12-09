@@ -255,6 +255,18 @@ jobs:
       - name: Validate release notes format
         run: node scripts/check-release-notes.cjs "$VERSION"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+      - name: Install release snapshot dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Preserve download counts before replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: node scripts/snapshot-release-downloads.cjs
+
       - name: Publish release with installers attached
         uses: softprops/action-gh-release@v2
         with:
@@ -273,4 +285,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP_TAG: ${{ needs.check.outputs.tag }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: node scripts/prune-release-assets.cjs "$KEEP_TAG"

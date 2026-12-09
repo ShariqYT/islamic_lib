@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { performanceTierScript } from "@/lib/perf/tier";
 import type { Viewport } from "next";
+import { VisitorStatsTracker } from "@/app/ui/visitor-stats";
 import { SiteFooter } from "@/app/ui/site-footer";
 import { SiteHeader } from "@/app/ui/site-header";
 import { DeferredPlayerShell } from "@/app/player/deferred-player-shell";
@@ -38,6 +39,7 @@ import "../styles/account.css";
 import "../styles/discovery.css";
 import "../styles/collections.css";
 import "../styles/admin.css";
+import "../styles/website-stats.css";
 import "../styles/navigation.css";
 import "../styles/player.css";
 import "../styles/quran.css";
@@ -196,6 +198,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <AuthSessionProvider>
           <SiteHeader />
           <ServiceWorkerRegistration />
+          <VisitorStatsTracker />
           <div id="main-content">{children}</div>
           <SiteFooter />
           <DeferredPlayerShell />
