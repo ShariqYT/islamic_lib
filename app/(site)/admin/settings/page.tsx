@@ -2,7 +2,7 @@ import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { Activity, CheckCircle2, CircleDashed, Clock3, Database, HardDrive, KeyRound, Lock, Mail, Settings2, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, Clock3, Database, HardDrive, KeyRound, Lock, Mail, Settings2, XCircle } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
 import { AdminPageHeader } from "@/app/(site)/admin/admin-ui";
@@ -25,7 +25,6 @@ async function AdminSettingsContent() {
     { name: "Gmail SMTP", description: "Verification, password reset, submission, and rights-report emails.", variables: ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"], ready: Boolean(env.SMTP_HOST && env.SMTP_PORT && env.SMTP_USER && env.SMTP_PASS && env.SMTP_FROM), required: true, icon: <Mail size={18} /> },
     { name: "Private Cloudflare R2", description: "Private storage for submitted audio, artwork, and rights evidence.", variables: ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME", "R2_ENDPOINT"], ready: Boolean(env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET_NAME && env.R2_ENDPOINT), required: true, icon: <HardDrive size={18} /> },
     { name: "Protected scheduled maintenance", description: "Authorizes cron jobs that send queued email and clean up stale uploads (16+ characters).", variables: ["CRON_SECRET"], ready: Boolean(env.CRON_SECRET && env.CRON_SECRET.length >= 16), required: true, icon: <Clock3 size={18} /> },
-    { name: "Sentry error monitoring", description: "Optional privacy-filtered error reporting.", variables: ["SENTRY_DSN"], ready: Boolean(env.SENTRY_DSN), required: false, icon: <Activity size={18} /> },
   ];
   const required = checks.filter((check) => check.required);
   const readyRequired = required.filter((check) => check.ready).length;

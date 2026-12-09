@@ -62,7 +62,7 @@ Defined once in `next.config.ts` and asserted by `tests/security-headers.test.ts
 
 | Header | Value |
 | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`; connect limited to Sentry, jsDelivr, and R2 storage origins; media/images allow `https:` for the signed R2 and hisnmuslim.com audio hosts; `upgrade-insecure-requests` in production |
+| `Content-Security-Policy` | `default-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`; connect limited to jsDelivr and R2 storage origins; media/images allow `https:` for the signed R2 and hisnmuslim.com audio hosts; `upgrade-insecure-requests` in production |
 | `X-Frame-Options` | `DENY` (non-development) |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
@@ -78,7 +78,7 @@ Defined once in `next.config.ts` and asserted by `tests/security-headers.test.ts
   ignored. No access keys, private keys or tokens are present in the tree
   (checked with a pattern scan for AWS/GitHub/Slack/private-key formats).
 * `NEXT_PUBLIC_*` values are limited to non-secret configuration (app store
-  URLs, GitHub repo slug, Sentry DSN — a public ingestion identifier).
+  URLs and GitHub repo slug).
 * Release downloads redirect through `/api/releases/download/[platform]`, so
   the GitHub token stays on the server and never reaches a browser.
 * Cron requires `CRON_SECRET`; email requires SMTP credentials; R2 requires

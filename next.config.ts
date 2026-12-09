@@ -22,7 +22,7 @@ function contentSecurityPolicy() {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com ${configuredStorageOrigins.join(" ")}`.trim(),
+    `connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com ${configuredStorageOrigins.join(" ")}`.trim(),
     "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -101,9 +101,6 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
-  // Sentry DSNs are public ingestion identifiers. Expose only this public key
-  // to the browser so one SENTRY_DSN setting enables client and server capture.
-  env: { NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? "" },
 };
 
 export default nextConfig;

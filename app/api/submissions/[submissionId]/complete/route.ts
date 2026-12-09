@@ -1,5 +1,4 @@
 import { after } from "next/server";
-import * as Sentry from "@sentry/nextjs";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { processNotificationEmailOutbox } from "@/lib/email/outbox";
@@ -24,8 +23,8 @@ export async function POST(request: Request, context: RouteContext) {
     after(async () => {
       try {
         await autoGenerateSubmissionLyrics(id.data);
-      } catch (error) {
-        Sentry.captureException(error, { tags: { feature: "automatic-lyrics" } });
+      } catch {
+        console.error("Automatic lyrics generation failed.");
       }
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

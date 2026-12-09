@@ -46,7 +46,6 @@
     "@radix-ui/react-switch": "^1.4.1",
     "@radix-ui/react-tabs": "^1.2.1",
     "@radix-ui/react-toggle": "^1.2.1",
-    "@sentry/nextjs": "11.23.0",
     "adhan": "4.4.6",
     "gsap": "^3.15.1",
     "lucide-react": "^1.87.0",
