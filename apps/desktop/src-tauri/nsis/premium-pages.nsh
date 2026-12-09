@@ -60,6 +60,8 @@ Function PremiumWelcome
 FunctionEnd
 
 Function PremiumBrowse
+  ; nsDialogs click callbacks pass the control handle on the stack.
+  Pop $0
   nsDialogs::SelectFolderDialog "Choose where IslamicLib will be installed" "$INSTDIR"
   Pop $0
   ${If} $0 != error
