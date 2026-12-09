@@ -248,7 +248,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         if (payload.total > 0) setDownloadProgress(Math.min(100, Math.floor(payload.downloaded * 100 / payload.total)));
       });
       await invoke("download_and_open_installer");
-      notify("Windows Installer has opened. Follow its prompts to complete the update.");
+      notify("NSIS setup has opened. Follow its prompts to complete the update.");
     } catch (error) {
       notify(`Update download failed: ${String(error)}. You can also use the GitHub release page.`);
     } finally { unlisten?.(); setDownloadProgress(null); setCancelling(false); }
@@ -323,6 +323,9 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
 
+        {result?.hasUpdate && isNativeDesktop ? (
+          <p>NSIS is recommended for new installations. If you installed IslamicLib using MSI, use the MSI from the GitHub release page to update instead; NSIS may create a separate installation. Keep your existing installation and data until you have verified the update.</p>
+        ) : null}
         <div className="update-checker-actions">
           <Button
             size="sm"
@@ -340,17 +343,16 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
               disabled={cancelling}
               onClick={() => void downloadInstaller()}
             >
-              <Download size={13} /> {downloadProgress === null ? `Download ${result.tagName}` : cancelling ? "Cancelling…" : `Cancel download · ${downloadProgress}%`}
+              <Download size={13} /> {downloadProgress === null ? `Download NSIS ${result.tagName}` : cancelling ? "Cancelling…" : `Cancel download · ${downloadProgress}%`}
             </Button>
-          ) : (
-            <Button
+          ) : null}
+          <Button
               size="sm"
               variant="ghost"
               onClick={() => openExternal(result?.releaseUrl ?? GITHUB_RELEASES_URL)}
             >
-              <ExternalLink size={13} /> GitHub release
+              <ExternalLink size={13} /> GitHub release (MSI alternative)
             </Button>
-          )}
         </div>
       </div>
 

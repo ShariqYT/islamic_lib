@@ -1,7 +1,7 @@
 # Native update release checks
 
 The in-app updater needs a newer GitHub release containing the exact assets
-`IslamicLib-Windows.msi` and `IslamicLib-Android-latest.apk`, with GitHub's
+`IslamicLib-Windows-Setup.exe` and `IslamicLib-Android-latest.apk`, with GitHub's
 SHA-256 digest and size populated in the release API. The downloaded bytes
 must match that metadata; missing metadata or mismatched content fails closed.
 A checksum from the same release service detects corruption but is not an
@@ -18,8 +18,9 @@ Do not replace production assets just to perform a test.
 * Check download progress, cancellation, interrupted/offline downloads,
   insufficient space and a retry. An absent digest, wrong size or checksum must
   never launch an installer. Verify the GitHub release-page fallback is usable.
-* On Windows, check MSI handoff, UAC/security prompts and app-in-use handling.
-  MSI and NSIS installations may be separate; test the actual upgrade path.
+* On Windows, check NSIS handoff, UAC/security prompts and app-in-use handling.
+  MSI and NSIS installations may be separate; test each upgrade path. MSI users
+  should use the MSI alternative on the release page rather than assume a cross-format upgrade.
 * On Android, check permission denied and allowed for installing unknown apps,
   the OS installer prompt and cancellation. Try again after granting permission.
   A different APK signing key will prevent an in-place update; do not uninstall
