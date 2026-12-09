@@ -34,7 +34,19 @@ async function uploadFile(url: string, file: File, contentType: string, label: s
   catch { throw new Error(`${label} could not reach storage. Check your connection and the storage bucket's CORS settings for this site origin, then retry.`); }
 }
 
-export function BulkUpload({ userId }: { userId: string }) {
+async function removeSubmission(id: string) {
+  const response = await fetch(`/api/submissions/${id}`, { method: "DELETE" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "Could not withdraw this submission.") as Error & { status?: number };
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: "admin" | "creator" }) {
+  const creator = mode === "creator";
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -50,7 +62,7 @@ export function BulkUpload({ userId }: { userId: string }) {
   const pendingBatch = useRef<{ snapshot: SavedRow[]; waiters: Array<{ resolve: () => void; reject: (error: unknown) => void }> } | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [storageError, setStorageError] = useState("");
-  const draftKey = `admin:${userId}`;
+  const draftKey = `${mode}:${userId}`;
   useEffect(() => {
     let active = true;
     void loadDraft<SavedRow[]>(draftKey).then(async saved => {
@@ -122,18 +134,18 @@ export function BulkUpload({ userId }: { userId: string }) {
   }
   async function finishPublished(row: Row) {
     // First checkpoint the confirmed outcome, so an interrupted cleanup never duplicates an upload.
-    await update(row.id, { state: "published", note: "Published to the catalog." });
+    await update(row.id, { state: "published", note: creator ? "Submitted for review." : "Published to the catalog." });
     await storeRows(rowsRef.current.filter(item => item.id !== row.id), true);
-    showToast("Published to the catalog", "success", { description: row.title });
+    showToast(creator ? "Submitted for review" : "Published to the catalog", "success", { description: row.title });
   }
-  async function publish() {
+  async function publish(onlyId?: string) {
     if (!rights || busy || reading || loadingDraft || loadFailed) return;
     setBusy(true);
     try {
       await checkpoint();
       const initial = rowsRef.current;
       for (const row of initial) {
-        if (row.state === "published") continue;
+        if (row.state === "published" || (onlyId && row.id !== onlyId)) continue;
         const language = row.language || defaultLanguage;
         const contentType = audioTypes[row.file.name.split(".").pop()?.toLowerCase() ?? ""];
         const issues = validateRecording(row, defaultLanguage, initial);
@@ -146,14 +158,14 @@ export function BulkUpload({ userId }: { userId: string }) {
           const id = row.submissionId ?? Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
           // Persist the stable identifier before any server request: a lost response can be retried safely.
           await update(row.id, { submissionId: id, language, offlinePermission: row.offlinePermission ?? offline, downloadPermission: row.downloadPermission ?? downloads });
-          const created = await post("/api/admin/bulk-upload", { submissionId: id, title: row.title, artistName: row.artist, albumTitle: row.album, language, lyrics: row.lyrics, translation: row.translation, ...(row.translationLanguage ? { translationLanguage: row.translationLanguage } : {}), transliteration: row.transliteration, credits: row.credits, description: row.description, recordingType: row.type, ...(row.instrumentation ? { instrumentation: row.instrumentation } : {}), moods: row.moods, rightsDeclaration: true, offlinePermissionDeclaration: row.offlinePermission ?? offline, downloadPermissionDeclaration: row.downloadPermission ?? downloads, audio: { filename: row.file.name, contentType, sizeBytes: row.file.size }, ...(row.artwork ? { artwork: { filename: row.artwork.name, contentType: row.artwork.type, sizeBytes: row.artwork.size } } : {}) });
-          if (created.status === "APPROVED" && created.trackId) {
+          const created = await post(creator ? "/api/creator/bulk-upload" : "/api/admin/bulk-upload", { submissionId: id, title: row.title, artistName: row.artist, albumTitle: row.album, language, lyrics: row.lyrics, translation: row.translation, ...(row.translationLanguage ? { translationLanguage: row.translationLanguage } : {}), transliteration: row.transliteration, credits: row.credits, description: row.description, recordingType: row.type, ...(row.instrumentation ? { instrumentation: row.instrumentation } : {}), moods: row.moods, rightsDeclaration: true, offlinePermissionDeclaration: row.offlinePermission ?? offline, downloadPermissionDeclaration: row.downloadPermission ?? downloads, audio: { filename: row.file.name, contentType, sizeBytes: row.file.size }, ...(row.artwork ? { artwork: { filename: row.artwork.name, contentType: row.artwork.type, sizeBytes: row.artwork.size } } : {}) });
+          if ((creator && created.status && !["UPLOADING", "DRAFT"].includes(created.status)) || (!creator && created.status === "APPROVED" && created.trackId)) {
             await finishPublished(row);
             continue;
           }
-          if (created.status && !["UPLOADING", "PENDING", "IN_REVIEW"].includes(created.status)) throw new Error("This upload is no longer publishable. Check its status in submissions.");
+          if (created.status && !["UPLOADING", "PENDING", "IN_REVIEW"].includes(created.status)) throw new Error("This upload cannot be resumed. Check its status in submissions.");
           if (!created.status || created.status === "UPLOADING") {
-            const links = created.uploadUrl ? created : await post(`/api/admin/bulk-upload/${id}`, { action: "refresh" });
+            const links = created.uploadUrl ? created : creator ? await post(`/api/submissions/${id}/upload-url`, {}) : await post(`/api/admin/bulk-upload/${id}`, { action: "refresh" });
             if (!links.uploadUrl) throw new Error("The upload URL is unavailable.");
             const upload = await uploadFile(links.uploadUrl, row.file, contentType, "Audio");
             if (!upload.ok) throw new Error("Audio upload failed. Retry this item.");
@@ -163,8 +175,9 @@ export function BulkUpload({ userId }: { userId: string }) {
               if (!artUpload.ok) throw new Error("Artwork upload failed. Retry this item.");
             }
           }
-          await update(row.id, { uploaded: true, note: "Verifying and publishing…" });
-          await post(`/api/admin/bulk-upload/${id}`, { action: "publish" });
+          await update(row.id, { uploaded: true, note: creator ? "Verifying and submitting…" : "Verifying and publishing…" });
+          if (creator) await post(`/api/submissions/${id}/complete`, {});
+          else await post(`/api/admin/bulk-upload/${id}`, { action: "publish" });
           await finishPublished(row);
         } catch (error) {
           const current = rowsRef.current.find(item => item.id === row.id);
@@ -175,28 +188,28 @@ export function BulkUpload({ userId }: { userId: string }) {
   }
   async function cancelRow(row: Row) {
     if (!row.submissionId || busy) return;
-    if (!await confirmAction({ title: "Withdraw this upload?", description: "Its details will be unlocked and uploaded files removed where possible. Published tracks cannot be withdrawn here.", confirmLabel: "Withdraw upload", tone: "danger" })) return;
+    if (!await confirmAction({ title: "Withdraw this upload?", description: creator ? "Its details will be unlocked and uploaded files removed where possible. Submissions already in review cannot be withdrawn here." : "Its details will be unlocked and uploaded files removed where possible. Published tracks cannot be withdrawn here.", confirmLabel: "Withdraw upload", tone: "danger" })) return;
     setBusy(true);
     try {
-      const result = await post(`/api/admin/bulk-upload/${row.submissionId}`, { action: "cancel" });
-      update(row.id, { submissionId: undefined, uploaded: false, offlinePermission: undefined, downloadPermission: undefined, state: "ready", note: result.cleanupFailures ? "Upload withdrawn, but some stored files could not be cleaned up. Contact an administrator." : "Upload withdrawn. Correct the details or files before publishing again." });
+      const result = creator ? await removeSubmission(row.submissionId) : await post(`/api/admin/bulk-upload/${row.submissionId}`, { action: "cancel" });
+      update(row.id, { submissionId: undefined, uploaded: false, offlinePermission: undefined, downloadPermission: undefined, state: "ready", note: result.cleanupFailures ? "Upload withdrawn, but some stored files could not be cleaned up. Contact an administrator." : "Upload withdrawn. Correct the details or files before trying again." });
     } catch (error) {
       if (error instanceof Error && "status" in error && error.status === 404) {
-        void update(row.id, { submissionId: undefined, uploaded: false, offlinePermission: undefined, downloadPermission: undefined, state: "ready", note: "No unfinished upload was found. Check the catalog before starting again." });
+        void update(row.id, { submissionId: undefined, uploaded: false, offlinePermission: undefined, downloadPermission: undefined, state: "ready", note: "No unfinished upload was found. Check your submissions before starting again." });
       } else {
         void update(row.id, { state: "failed", note: error instanceof Error ? error.message : "Could not withdraw this upload. Check its status before retrying." });
       }
     } finally { setBusy(false); }
   }
   return <section className="bulk-upload">
-    <div className="bulk-intro"><div><h2>Build your batch</h2><p>Choose audio files and review their details before publishing. Files upload one at a time. Published recordings leave this batch automatically.</p><p className="bulk-help">This batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p></div>
+    <div className="bulk-intro"><div><h2>Build your batch</h2><p>{creator ? "Choose audio files and review their details before submitting. Each recording is reviewed before it can be published. Submitted recordings leave this batch automatically." : "Choose audio files and review their details before publishing. Files upload one at a time. Published recordings leave this batch automatically."}</p><p className="bulk-help">This batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p></div>
       <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
     </div>
     {loadingDraft && <p role="status">Loading saved batch…</p>}
     {storageError && <p className="bulk-alert" role="alert">{storageError}</p>}
     <div className="bulk-settings"><div className="bulk-default"><span className="bulk-label">Default recording language</span><span className="bulk-help">Used when a recording has no language selected.</span><SelectField aria-label="Default recording language" value={defaultLanguage} disabled={busy} onValueChange={setDefaultLanguage} options={[{ value: "", label: "Choose language" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></div>
       <div className="bulk-rights"><span className="bulk-label">Permissions</span>
-        <div className="bulk-check"><Checkbox id="bulk-rights" checked={rights} disabled={busy} onCheckedChange={setRights} /><label htmlFor="bulk-rights">I am authorized to publish all selected recordings, lyrics and artwork. <strong>Required</strong></label></div>
+        <div className="bulk-check"><Checkbox id="bulk-rights" checked={rights} disabled={busy} onCheckedChange={setRights} /><label htmlFor="bulk-rights">I am authorized to submit and publish all selected recordings, lyrics and artwork. <strong>Required</strong></label></div>
         <div className="bulk-check"><Checkbox id="bulk-offline" checked={offline} disabled={busy} onCheckedChange={setOffline} /><label htmlFor="bulk-offline">Rights holders permit offline listening.</label></div>
         <div className="bulk-check"><Checkbox id="bulk-download" checked={downloads} disabled={busy} onCheckedChange={setDownloads} /><label htmlFor="bulk-download">Rights holders permit audio downloads.</label></div>
       </div>
@@ -223,10 +236,10 @@ export function BulkUpload({ userId }: { userId: string }) {
         <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file }); e.target.value = ""; }} /></label>
         </DisclosureContent></Disclosure>
       </fieldset>
-      <div className="bulk-card-actions">{!row.submissionId && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove</button>}
+      <div className="bulk-card-actions">{row.state === "failed" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || !rights || reading || loadingDraft || loadFailed} onClick={() => void publish(row.id)}>Retry this recording</button>} {!row.submissionId && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove</button>}
       {row.state === "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove from saved batch</button>}
       {row.submissionId && row.state !== "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void cancelRow(row)}>Withdraw upload and unlock details</button>}</div>
     </article>)}</div>
-    <div className="bulk-footer"><span className="bulk-help">{rights ? "Ready to publish or retry eligible recordings." : "Confirm publishing rights to continue."}</span><button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? "Publishing…" : "Publish / retry recordings"}</button></div>
+    <div className="bulk-footer"><span className="bulk-help">{rights ? (creator ? "Ready to submit or retry eligible recordings for review." : "Ready to publish or retry eligible recordings.") : "Confirm publishing rights to continue."}</span><button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? (creator ? "Submitting…" : "Publishing…") : (creator ? "Submit / retry recordings" : "Publish / retry recordings")}</button></div>
   </section>;
 }

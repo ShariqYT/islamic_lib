@@ -48,6 +48,7 @@ async function CreatorDashboardContent() {
         <p className="subpage-lede">Follow your submissions through review, see how published recordings are being heard, and keep your creator profile current.</p>
         <div className="library-actions">
           <Link className="ui-btn ui-btn-lg" href="/upload"><CloudUpload size={16} aria-hidden="true" /> New submission</Link>
+          <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/creator/bulk-upload"><CloudUpload size={16} aria-hidden="true" /> Bulk submit</Link>
           {profile?.status === "VERIFIED" ? <Link className="ui-btn ui-btn-secondary ui-btn-lg" href={`/creators/${profile.id}`}><ExternalLink size={16} aria-hidden="true" /> View public profile</Link> : null}
         </div>
       </div>

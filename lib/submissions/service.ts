@@ -84,14 +84,15 @@ export async function startSubmission(input: {
   request: Request;
   data: SubmissionUpload;
   adminDirect?: boolean;
+  creatorBulk?: boolean;
   submissionId?: string;
 }) {
   getR2Environment();
   const allowed = await consumeAuthAttempt({
-    purpose: input.adminDirect ? "admin-bulk-upload" : "submission",
+    purpose: input.adminDirect ? "admin-bulk-upload" : input.creatorBulk ? "creator-bulk-upload" : "submission",
     email: input.userId,
     request: input.request,
-    limit: input.adminDirect ? 150 : 5,
+    limit: input.adminDirect ? 150 : input.creatorBulk ? 30 : 5,
     windowSeconds: 60 * 60,
   });
   if (!allowed) throw new SubmissionResourceError(429, "Upload limit reached. Try again later.");
