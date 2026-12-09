@@ -8,3 +8,18 @@
   .step-enter > * { animation: none; }
   .steps button,.buttons button,.browse { transition: none; }
 }
+/* Reference-based proportions. Real Windows controls and title-bar colours vary. */
+.titlebar{height:25px;background:#7562c8;color:#fff;padding:0 6px}
+.titlebar img{width:16px;height:16px}.window-actions{font-size:13px;color:#edeafa}
+.wizard-content{height:312px;background:#f0f0f0}
+.wizard-footer{height:47px;background:#f0f0f0;border-color:#d2d2d2}
+.footer-left{visibility:hidden}.buttons button{border-radius:4px;background:#fafafa;padding:3px 8px;min-width:72px}
+.buttons button.primary{border-color:#0078d7;background:#f6f6f6}
+.visual-welcome{background:#fafafa}.msi-art,.nsis-art{width:33.5%;height:100%}
+.msi-art{background-size:auto 100%;background-position:left center}.nsis-art{background-size:100% 100%}
+.wizard-copy{padding:26px 15px 10px}.wizard-copy h4{font-size:16px;line-height:1.25;margin:0;font-weight:400;white-space:nowrap;letter-spacing:-.3px}
+.visual-welcome.nsis .wizard-copy h4{font-weight:700}.wizard-copy p{font-size:11px;line-height:1.22;margin:60px 0 0}.visual-welcome.nsis .wizard-copy p{margin:36px 0 0}.visual-welcome.nsis .wizard-copy p+p{margin-top:12px}
+.wizard-copy label{font-size:11px;display:block;margin-top:22px}.wizard-copy input{vertical-align:middle;margin:0 4px 0 0}.wizard-copy .finish-check{margin-top:150px;background:#f0f0f0;padding:16px 2px}
+.reference-banner{height:60px;border-bottom:1px solid #b99b59;position:relative;background-color:#fff;font-size:11px;overflow:hidden}.reference-banner b{font-size:12px}.reference-banner span{display:block;margin-top:7px;font-size:11px}.msi-banner{padding:10px 20px;background-image:url('assets/msi-banner.png');background-size:100% 100%}.msi-banner span{padding-left:12px;white-space:nowrap}.nsis-banner{display:flex;justify-content:space-between;border-color:#aaa}.nsis-banner div{padding:9px 15px}.nsis-banner span{padding-left:8px}.nsis-banner img{width:150px;height:57px}
+.reference-body{font-size:11px;line-height:1.25;color:#0a0a0a}.msi-body{padding:20px 26px}.msi-body p{margin:0 0 40px}.msi-path{background:#fff;border:1px solid #bababa;padding:3px;margin-bottom:5px;box-shadow:inset 0 1px 1px #ccc}.browse{border-radius:5px;padding:3px 15px;cursor:pointer}.msi-ready{padding:35px}.nsis-body{padding:15px 23px}.nsis-body p{margin:0}.nsis-body fieldset{margin:90px 0 15px;border:1px solid #d4d4d4;padding:12px 14px}.nsis-body legend{padding:0 3px}.nsis-progress{padding:16px 23px}.nsis-progress p{margin:0 0 4px}.progress-bar{height:17px;border:1px solid #999;background:#fff;margin-bottom:8px}.progress-bar span{display:block;width:100%;height:100%;background:#008000}
+@media(max-width:560px){.wizard-copy{padding:18px 10px}.wizard-copy h4{font-size:13px;white-space:normal}.wizard-copy p{font-size:10px}.nsis-banner img{width:30%}.steps button{min-width:0}.steps button span{font-size:9px}}
