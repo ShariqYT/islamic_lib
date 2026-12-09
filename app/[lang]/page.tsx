@@ -10,7 +10,7 @@ import { fill } from "@/lib/i18n/fill";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search, TrendingUp } from "lucide-react";
+import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { CollectionCard } from "@/app/ui/collection-card";
 import { PlayTrackButton } from "@/app/player/play-track-button";
@@ -71,11 +71,11 @@ export async function HomeDiscovery() {
         <div className="editorial-hero-inner">
           <div className="editorial-hero-copy">
             <p className="editorial-hero-kicker"><span>01 / THE LISTENING SPACE</span><span>ISLAMICLIB</span></p>
-            <h1 id="home-title"><span>{h.titleLine1}</span><span>{h.titleLine2}</span></h1>
-            <p className="editorial-hero-description">{h.description}</p>
+            <h1 id="home-title"><span>Listen</span><span>with</span><span>intention.</span></h1>
+            <p className="editorial-hero-description">A home for Islamic devotional recordings, meaningful words, and the voices behind them.</p>
             <div className="editorial-hero-actions"><Link href="/explore" className="editorial-primary">{h.findYourSound} <ArrowRight size={18} aria-hidden="true" /></Link><Link href="/about" className="editorial-secondary">{h.whyHere} <ArrowRight size={15} aria-hidden="true" /></Link></div>
           </div>
-          <div className="editorial-hero-side" aria-hidden="true"><span>THE ART OF</span><strong>LISTENING<br />WITH CARE.</strong><span>DEVOTIONAL SOUND / EVERY DAY</span></div>
+          <div className="editorial-hero-side" aria-hidden="true"><span>AN OPEN LIBRARY FOR</span><strong>MEANINGFUL<br />LISTENING.</strong><span>RECORDINGS / WORDS / VOICES</span></div>
           <div className="editorial-hero-bottom">
             <div className="editorial-hero-signature"><span>MADE FOR MEANINGFUL LISTENING</span><strong>{h.promiseLine1}</strong></div>
             {feature ? <div className="editorial-feature">
@@ -86,21 +86,16 @@ export async function HomeDiscovery() {
         </div>
       </section>
 
-      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
-        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
-        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
-      </section>
-
       <section className="discovery-statement" aria-label={h.statementLabel}>
-        <p data-motion="words-scrub">{h.statement}</p>
+        <span className="editorial-section-index">01 / ABOUT THE LIBRARY</span><p>Real voices.<br />Meaningful words.<br /><span>Made to be heard.</span></p><div className="editorial-statement-aside"><p>Discover devotional recordings, explore their lyrics, and find space for reflection.</p><Link href="/about">About IslamicLib <ArrowRight size={16} aria-hidden="true" /></Link></div>
       </section>
 
       <nav className="discovery-browse" aria-label={h.browseLabel}>
         <div><span className="discovery-eyebrow">{h.browseEyebrow}</span><h2>{h.browseTitle}</h2></div>
-        <Link href="/explore"><AudioLines size={19} /><span>{h.allRecordings}</span><ArrowRight size={15} /></Link>
-        <Link href="/trending"><TrendingUp size={19} /><span>{h.trendingNow}</span><ArrowRight size={15} /></Link>
-        <Link href="/new-releases"><ArrowRight size={19} /><span>{h.freshReleases}</span><ArrowRight size={15} /></Link>
-        <Link href="/playlists"><Headphones size={19} /><span>{h.playlists}</span><ArrowRight size={15} /></Link>
+        <Link href="/explore"><small>01</small><span>{h.allRecordings}</span><ArrowRight size={18} /></Link>
+        <Link href="/trending"><small>02</small><span>{h.trendingNow}</span><ArrowRight size={18} /></Link>
+        <Link href="/new-releases"><small>03</small><span>{h.freshReleases}</span><ArrowRight size={18} /></Link>
+        <Link href="/playlists"><small>04</small><span>{h.playlists}</span><ArrowRight size={18} /></Link>
       </nav>
 
       <section className="discovery-recordings" aria-labelledby="home-trending-title">
@@ -160,6 +155,11 @@ export async function HomeDiscovery() {
           <span>{h.remindersBody}</span>
           <span className="discovery-companion-link">{h.remindersLink} <ArrowRight size={15} aria-hidden="true" /></span>
         </Link>
+      </section>
+
+      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
+        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
       </section>
 
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">{h.invitationEyebrow}</p><h2>{h.invitationLine1}<br /><em>{h.invitationLine2}</em></h2><p>{h.invitationBody}</p></div><Link className="button" href="/creators">{h.meetVoices} <ArrowRight size={16} /></Link></section>
