@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { formatTime, usePlayerUi } from "@/app/player/player-context";
 import { showToast } from "@/app/ui/toast-viewport";
-import { AddToPlaylistDialog } from "@/app/[lang]/explore/add-to-playlist-dialog";
+import { AddToPlaylistDialog } from "@/app/(site)/explore/add-to-playlist-dialog";
 import type { PlayerTrack } from "@/lib/player/types";
 import type { SleepTimerMode } from "@/lib/player/sleep-timer";
 

@@ -11,9 +11,25 @@ describe("English-only website routing", () => {
   });
   it("ignores old language cookies and removes non-English language query parameters", () => {
     const response = proxy(new NextRequest("https://example.com/explore", { headers: { cookie: "nl-lang=ar" } }));
-    expect(response.headers.get("x-middleware-rewrite")).toBe("https://example.com/en/explore");
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
     const redirect = proxy(new NextRequest("https://example.com/explore?lang=ur&sort=new"));
     expect(redirect.headers.get("location")).toBe("https://example.com/explore?sort=new");
     expect(proxy(new NextRequest("https://example.com/explore?lang=en")).headers.get("location")).toBe("https://example.com/explore");
   });
+  it("passes nested clean routes through without rewriting", () => {
+    for (const path of ["/", "/app", "/quran/1/1", "/prayer-guide/fajr"]) {
+      const response = proxy(new NextRequest(`https://example.com${path}`));
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    }
+  });
+  it("redirects nested legacy routes and keeps private routes out of search indexes", () => {
+    const legacy = proxy(new NextRequest("https://example.com/en/admin/catalog?tab=tracks"));
+    expect(legacy.headers.get("location")).toBe("https://example.com/admin/catalog?tab=tracks");
+    expect(legacy.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(proxy(new NextRequest("https://example.com/admin/catalog")).headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(proxy(new NextRequest("https://example.com/ur/quran/1/1?verse=3")).headers.get("location")).toBe("https://example.com/quran/1/1?verse=3");
+  });
+
 });

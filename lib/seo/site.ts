@@ -162,8 +162,8 @@ export function localizedUrl(path: string, _locale: Locale, base = resolveSiteUr
  *
  * The layout cannot read the request, so this is the site root's set only.
  * Every page adds its own path-specific set with `languageAlternates` in its
- * `generateMetadata`, because the canonical URL of a page under `app/[lang]` is
- * the clean, locale-free path the proxy rewrites to.
+ * `generateMetadata`, because the canonical URL of a page under `app/(site)` is
+ * its clean public path.
  */
 export function siteLanguageAlternates(path = "/"): Record<string, string> {
   const languages: Record<string, string> = {};

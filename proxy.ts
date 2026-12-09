@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { defaultLocale, isLegacyLocale } from "@/lib/i18n/locales";
+import { isLegacyLocale } from "@/lib/i18n/locales";
 import { isPrivatePath } from "@/lib/seo/site";
 
 /** Serve the English interface and redirect previously shared localized links to their clean paths. */
@@ -15,6 +15,7 @@ export function proxy(request: NextRequest) {
   if (isLegacyLocale(first)) {
     const rest = pathname.slice(first.length + 1) || "/";
     const response = NextResponse.redirect(new URL(`${rest}${search}`, request.url));
+    if (isPrivatePath(rest)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
     return response;
   }
 
@@ -28,14 +29,8 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  const locale = defaultLocale;
-  const url = request.nextUrl.clone();
-  // The locale is consumed here, so it is removed from the URL the page sees.
-  url.searchParams.delete("lang");
-  url.pathname = `/${locale}${pathname === "/" ? "" : pathname}`;
-  const response = NextResponse.rewrite(url);
-  // The proxy rewrites /library to /en/library, so the Next.js header rule (which
-  // matches the public path only) never fires. Mirror it here from the same list.
+  const response = NextResponse.next();
+  // Keep private pages out of search indexes, including legacy redirects.
   if (isPrivatePath(pathname)) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }

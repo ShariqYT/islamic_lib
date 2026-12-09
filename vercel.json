@@ -7,7 +7,7 @@
     "app/api/**/route.ts": {
       "maxDuration": 10
     },
-    "app/[lang]/**/page.tsx": {
+    "app/**/page.tsx": {
       "maxDuration": 15
     },
     "app/**/opengraph-image.tsx": {

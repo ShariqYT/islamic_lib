@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { packFile, unpackFile, type SavedFile } from "@/app/[lang]/admin/catalog/bulk-upload/draft-files";
-import { loadDraft, saveDraft } from "@/app/[lang]/admin/catalog/bulk-upload/draft-store";
+import { packFile, unpackFile, type SavedFile } from "@/app/(site)/admin/catalog/bulk-upload/draft-files";
+import { loadDraft, saveDraft } from "@/app/(site)/admin/catalog/bulk-upload/draft-store";
 
 describe("bulk upload local recovery", () => {
   it("restores saved rows and audio bytes, scoped to the admin", async () => {

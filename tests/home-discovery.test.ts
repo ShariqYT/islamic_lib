@@ -49,7 +49,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockResolvedValue(trending);
     listPublishedTracksMock.mockResolvedValue(published);
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("FEATURED RECORDING · ARABIC");
@@ -76,7 +76,7 @@ describe("HomeDiscovery when backend is connected", () => {
     ]);
     listPublishedTracksMock.mockResolvedValue([]);
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
     const artistShelf = html.split('class="discovery-artist-grid"')[1]?.split("</ul>")[0] ?? "";
 
@@ -92,7 +92,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new DatabaseConfigurationError());
     listPublishedTracksMock.mockRejectedValue(new DatabaseConfigurationError());
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("YOUR DAILY RESET");
@@ -104,7 +104,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new Error("connection timeout"));
     listPublishedTracksMock.mockRejectedValue(new Error("connection timeout"));
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("A brief pause in listening.");

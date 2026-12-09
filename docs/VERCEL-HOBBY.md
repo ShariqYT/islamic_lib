@@ -15,7 +15,7 @@ exist and to fall back to an anchor (`/app#app-steps-title`) when GitHub was
 unreachable or the repo was private. That produced buttons which silently did
 nothing.
 
-Now (`app/[lang]/app/page.tsx`, `lib/releases/download-availability.ts`):
+Now (`app/(site)/app/page.tsx`, `lib/releases/download-availability.ts`):
 
 * **MSI is the recommendation.** `RECOMMENDED_WINDOWS_FORMAT = "msi"` drives the
   primary button, the card label and the desktop update checker; the NSIS
@@ -71,8 +71,7 @@ avatars), which is what the layouts use anyway.
 
 * `optimizePackageImports: ["lucide-react"]` keeps icon barrels tree-shaken, so
   each route fetches only the chunks it renders.
-* `cacheComponents` + `partialPrefetching` stay enabled: HTML is edge-cached per
-  locale and prefetched links reuse the same payload.
+* `cacheComponents` + `partialPrefetching` stay enabled: eligible HTML shells can be cached and prefetched links reuse the same payload.
 * `/api/catalog/*` responses keep `s-maxage` (60 s) + `stale-while-revalidate`
   (300 s), so browsing does not re-query MongoDB per keystroke.
 
@@ -82,9 +81,7 @@ avatars), which is what the layouts use anyway.
   declares just the daily maintenance job. Reminder fan-out (`/api/cron/reminders`)
   must be triggered by an external scheduler on Hobby; it is *not* in the cron
   list, because a sub-daily expression fails the deploy on Hobby.
-* **Per-page dynamic streaming** — the `[lang]` segment is delivered as partial
-  prerender (`◐`): the shell is cached, but locale and auth-dependent fragments
-  still execute per request. `next build` shows them in the route table so the
+* **Per-page dynamic streaming** — eligible pages use partial prerender (`◐`): the shell is cached, but auth-dependent and other dynamic fragments still execute per request. `next build` shows them in the route table so the
   count of dynamic pages stays visible.
 * **Cloudflare** — nothing in the app requires Cloudflare; all caching above is
   standard `Cache-Control`/`s-maxage`, which any CDN in front of Vercel will

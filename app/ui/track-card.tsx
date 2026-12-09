@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
-import { TrackActions } from "@/app/[lang]/explore/track-actions";
+import { TrackActions } from "@/app/(site)/explore/track-actions";
 import { usePlayerStore } from "@/lib/player/store";
 import { languageTag } from "@/lib/i18n/language";
 import type { PlayerTrack } from "@/lib/player/types";

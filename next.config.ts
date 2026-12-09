@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Generate static pages in parallel: the default is cores - 1 (1 worker on a 2-core
-  // machine), which turns a large multi-locale prerender into a long serial build.
+  // machine), which turns a large prerender into a long serial build.
   // The Qur'an pages read their text from the quran-json package at runtime. Keys are picomatch globs,
   // so the brackets of dynamic segments are escaped to match literally.
   outputFileTracingIncludes: {
@@ -87,8 +87,7 @@ const nextConfig: NextConfig = {
       // Private endpoints should not be indexed; the marketing pages stay
       // crawlable, so this is scoped to the account and API surfaces. The list
       // matches `privatePathPrefixes` in lib/seo/site.ts (asserted by a test), and
-      // the proxy mirrors it for the localized paths it rewrites to internally
-      // (/ur/library and friends), which these Next.js rules never see.
+      // the proxy also handles redirects from old localized paths.
       source:
         "/(api|admin|account|settings|profile|library|history|notifications|upload|my-submissions|creator|recommendations|login|register|forgot-password|reset-password|verify-email|email|copyright/report|feedback/report|offline)/:path*",
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
