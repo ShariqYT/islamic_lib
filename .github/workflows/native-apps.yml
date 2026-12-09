@@ -241,14 +241,14 @@ jobs:
       - name: Generate latest-release.json manifest
         run: |
           mkdir -p dist
-          cat > dist/latest-release.json <<JSON
+          cat > dist/latest.json <<JSON
           {
             "version": "${VERSION}",
             "tagName": "${RELEASE_TAG}",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "windowsExe": "IslamicLib_${VERSION}_x64-setup.exe",
-            "windowsMsi": "IslamicLib_${VERSION}_x64_en-US.msi",
-            "androidApk": "IslamicLib-Android-v${VERSION}.apk"
+            "windowsExeName": "IslamicLib_${VERSION}_x64-setup.exe",
+            "windowsMsiName": "IslamicLib_${VERSION}_x64_en-US.msi",
+            "androidApkName": "IslamicLib-Android-v${VERSION}.apk"
           }
           JSON
 
@@ -264,7 +264,7 @@ jobs:
             dist/islamiclib-android-apk/*.apk
             dist/islamiclib-windows-installers/*.exe
             dist/islamiclib-windows-installers/*.msi
-            dist/latest-release.json
+            dist/latest.json
 
       - name: Remove assets from older releases
         env:
