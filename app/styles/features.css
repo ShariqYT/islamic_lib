@@ -740,3 +740,25 @@ html #main-content .feedback-tip { display: flex; gap: 8px; margin: 18px 0 0; pa
 .performance-option-copy { display: grid; gap: 3px; }
 .performance-option-copy strong { font-size: 14px; font-weight: 750; }
 .performance-option-copy small { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+/* Clear, responsive download warning guidance */
+.app-safety-link { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 18px 0 0; font-size: 13.5px; color: var(--muted); }
+.app-safety-link svg { color: var(--ui-primary); flex: none; }
+.app-safety-link a, .app-safety a { color: var(--ui-primary); font-weight: 700; }
+.app-safety { scroll-margin-top: 90px; margin: 34px 0; padding: clamp(20px, 4vw, 32px); border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); }
+.app-safety h2 { margin: 12px 0; font-size: clamp(22px, 3vw, 30px); }
+.app-safety p, .app-safety li { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.app-safety strong { color: var(--ink); }
+.app-safety a svg { vertical-align: middle; }
+.app-safety-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+.app-safety-cards article { min-width: 0; padding: 18px; border: 1px solid var(--glass-border); border-radius: 18px; }
+.app-safety h3 { display: flex; gap: 8px; align-items: center; font-size: 16px; line-height: 1.4; margin: 0 0 12px; }
+.app-safety h3 svg { flex: none; color: var(--ui-primary); }
+.app-safety figure { margin: 0 0 15px; }
+.app-safety figure img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.app-safety figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.app-safety ol { display: grid; gap: 10px; margin: 0; padding-inline-start: 20px; }
+.app-safety-verify { margin-top: 18px; padding: 18px; border-radius: 16px; background: var(--ui-primary-soft); }
+.app-safety-verify p:last-child { margin-bottom: 0; }
+.app-safety code { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .app-safety-cards { grid-template-columns: minmax(0, 1fr); } }

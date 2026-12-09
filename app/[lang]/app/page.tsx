@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ReleaseMarkdown } from "@/app/ui/release-markdown";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Apple,
   BellRing,
@@ -13,6 +14,7 @@ import {
   Package,
   Smartphone,
   Sparkles,
+  ShieldAlert,
   WifiOff,
 } from "lucide-react";
 import { InstallAppButton, InstallStatusNote } from "@/app/ui/install-app";
@@ -127,6 +129,7 @@ export default async function GetTheAppPage() {
         <p className="subpage-lede">
           Download the native Windows Desktop player or Android app — or install IslamicLib directly from your browser. Every new GitHub release automatically updates the installers below.
         </p>
+        <p className="app-safety-link"><ShieldAlert size={16} aria-hidden="true" /> Download warnings can appear on Windows and Android. <a href="#download-safety">Read the safety guide before installing</a>.</p>
         <div className="app-page-actions">
           {windows.enabled ? (
             // Same tab, verified first: the button checks that the asset really
@@ -340,6 +343,42 @@ export default async function GetTheAppPage() {
             <ReleaseMarkdown notes={release.notes} />
           </div>
         ) : null}
+      </section>
+
+      <section id="download-safety" className="app-safety" aria-labelledby="download-safety-title">
+        <div className="app-safety-intro">
+          <span className="app-release-badge"><ShieldAlert size={14} aria-hidden="true" /> DOWNLOAD SAFETY</span>
+          <h2 id="download-safety-title">What to expect before you install</h2>
+          <p>Windows and Android may warn about downloads outside an app store. A warning alone does not prove a file is malicious, but it is not proof that it is safe either. We cannot guarantee any download is 100% safe.</p>
+          <p><strong>Start with the official source:</strong> use the download buttons above or the <a href={GITHUB_RELEASES_PAGE} target="_blank" rel="noopener noreferrer">IslamicLib GitHub releases page <ExternalLink size={13} aria-hidden="true" /></a>. Check the release and filename before opening a file. If the source or warning is unexpected, cancel and investigate.</p>
+        </div>
+        <div className="app-safety-cards">
+          <article>
+            <h3><MonitorDown size={18} aria-hidden="true" /> Windows: publisher and SmartScreen warnings</h3>
+            <figure><Image unoptimized src="/images/download-guide/windows-warning.svg" alt="Illustrative example of a Windows unknown publisher warning" width="720" height="360" loading="lazy" /><figcaption>Illustration only; your Windows dialog may look different.</figcaption></figure>
+            <ol>
+              <li>The current direct Windows installers may be unsigned. Windows can therefore show <strong>Unknown Publisher</strong> or a SmartScreen reputation warning. These are different checks; neither verifies the developer for an unsigned installer.</li>
+              <li>Download the installer from the official release and compare its filename and version with the release page. Scan it with your security software before opening it.</li>
+              <li>Read any Windows warning carefully. If it reports malware, the source is unexpected, or you are unsure, <strong>do not run the file</strong>. Only proceed if you have verified the download and accept the risk; Windows may still require confirmation.</li>
+              <li>For an existing MSI installation, use the MSI update. NSIS and MSI may install separately; keep your data and existing installation until you verify the update.</li>
+            </ol>
+          </article>
+          <article>
+            <h3><Smartphone size={18} aria-hidden="true" /> Android: browser, installation and Play Protect</h3>
+            <figure><Image unoptimized src="/images/download-guide/android-warning.svg" alt="Illustrative example of an Android browser warning about an APK" width="720" height="360" loading="lazy" /><figcaption>Illustration only; wording and options vary by browser and device.</figcaption></figure>
+            <ol>
+              <li>Your browser may warn that an APK could be harmful. Check the official source, version and filename; cancel if you are uncertain.</li>
+              <li>Opening an APK may require Android&apos;s <strong>Install unknown apps</strong> permission for the browser or file manager. Grant it only to a source you trust, then turn it off again after installation if you no longer need it.</li>
+              <li>Google Play Protect is a separate security check. If it flags or blocks the file, stop and investigate; <strong>do not disable Play Protect</strong> to bypass a warning.</li>
+              <li>Updates require the same signing key as the installed app. If an update is rejected, do not uninstall the existing app without first backing up data.</li>
+            </ol>
+          </article>
+        </div>
+        <div className="app-safety-verify">
+          <h3>Optional: compare a SHA-256 checksum</h3>
+          <p>On Windows, run <code>Get-FileHash -Algorithm SHA256 &quot;C:\path\to\your\download&quot;</code> in PowerShell, replacing the path with the downloaded file. Compare its hash to the <code>sha256:</code> digest for that exact asset in the <a href="https://api.github.com/repos/ShariqYT/islamic_lib/releases/latest" target="_blank" rel="noopener noreferrer">latest GitHub release metadata <ExternalLink size={13} aria-hidden="true" /></a>. You can compare an Android APK on a computer the same way.</p>
+          <p>A matching checksum checks that the file matches the release metadata; it is <strong>not an independent signature or a guarantee of safety</strong>. If a digest is missing or does not match, do not install. The browser-based web app remains an alternative that does not require an EXE or APK.</p>
+        </div>
       </section>
 
       <section className="app-page-grid" aria-label="Why install">
