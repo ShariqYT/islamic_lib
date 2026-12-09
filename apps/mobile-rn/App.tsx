@@ -19,7 +19,8 @@
  * 16. Accent Color — SettingsScreen ('accent')
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Easing, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from './src/accessibility/useReducedMotion';
 import { importOpenedAudio } from './src/imports';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -109,59 +110,51 @@ const AmbientScene = React.memo(function AmbientScene() {
 
 /* ---------------- Bottom 5-Tab Bar (Apple-rounded squircle tiles) ---------------- */
 
+function TabItem({ name, focused, onPress, reduceMotion }: {
+  name: RouteName; focused: boolean; onPress: () => void; reduceMotion: boolean;
+}) {
+  const t = useTheme();
+  const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    progress.stopAnimation();
+    if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
+    const animation = Animated.timing(progress, {
+      toValue: focused ? 1 : 0, duration: 260,
+      easing: Easing.out(Easing.cubic), useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [focused, progress, reduceMotion]);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button"
+      accessibilityState={focused ? { selected: true } : {}} accessibilityLabel={name}
+      style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.72 }]}>
+      <Animated.View style={[styles.tabIconTile, {
+        backgroundColor: focused ? t.accent : t.surface2,
+        borderColor: focused ? withAlpha(t.accent, 0.75) : t.line,
+        transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }],
+      }]}>
+        {focused && <LinearGradient colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
+          start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: 12 }]} />}
+        <Ionicons name={TAB_ICONS[name]} size={16} color={focused ? '#ffffff' : t.text2} />
+      </Animated.View>
+      <Text style={[styles.tabLabel, { color: focused ? t.accent : t.text3 }]} numberOfLines={1}>{name}</Text>
+    </Pressable>
+  );
+}
+
 function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number) => void }) {
   const t = useTheme();
+  const { powerMode } = useThemeActions();
+  const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: t.bgElev }]}>
       <MiniPlayer />
       <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        {ROUTES.map((name, i) => {
-          const focused = index === i;
-          return (
-            <Pressable
-              key={name}
-              onPress={() => onSelect(i)}
-              accessibilityRole="button"
-              accessibilityState={focused ? { selected: true } : {}}
-              accessibilityLabel={name}
-              style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.72 }]}
-            >
-              <View
-                style={[
-                  styles.tabIconTile,
-                  {
-                    backgroundColor: focused ? t.accent : t.surface2,
-                    borderColor: focused ? withAlpha(t.accent, 0.75) : t.line,
-                  },
-                ]}
-              >
-                {focused && (
-                  <LinearGradient
-                    colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
-                    start={{ x: 0.2, y: 0 }}
-                    end={{ x: 0.8, y: 1 }}
-                    style={[StyleSheet.absoluteFill, { borderRadius: 12 }]}
-                  />
-                )}
-                <Ionicons
-                  name={TAB_ICONS[name]}
-                  size={16}
-                  color={focused ? '#ffffff' : t.text2}
-                />
-              </View>
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: focused ? t.accent : t.text3 },
-                ]}
-                numberOfLines={1}
-              >
-                {name}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {ROUTES.map((name, i) => <TabItem key={name} name={name} focused={index === i}
+          onPress={() => onSelect(i)} reduceMotion={reducedMotion || powerMode === 'power-saver'} />)}
       </View>
     </View>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Bug,
@@ -140,6 +140,8 @@ export function App() {
   const surfaceMaterial = usePlayer((s) => s.surfaceMaterial);
   const appearanceMode = usePlayer((s) => s.appearanceMode);
   const powerMode = usePlayer((s) => s.powerMode);
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerMode === "power-saver" || reducedMotion === true;
   const setTheme = usePlayer((s) => s.setTheme);
   const tick = usePlayer((s) => s.tick);
   const location = useLocation();
@@ -614,15 +616,15 @@ export function App() {
           <motion.div
             key={page}
             className="page"
-            initial={powerMode === "power-saver" ? false : { opacity: 0, y: 8 }}
+            initial={quietMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={
-              powerMode === "power-saver"
+              quietMotion
                 ? { opacity: 0, transition: { duration: 0 } }
                 : { opacity: 0, y: -5, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }
             }
             transition={
-              powerMode === "power-saver"
+              quietMotion
                 ? { duration: 0 }
                 : { duration: 0.42, ease: [0.32, 0.72, 0, 1] }
             }
@@ -651,9 +653,10 @@ export function App() {
             className="toast"
             role="status"
             onClick={() => setToast("")}
-            initial={{ opacity: 0, y: 10 }}
+            initial={quietMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8 }}
+            transition={quietMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
           >
             {toast}
           </motion.div>

@@ -7137,3 +7137,14 @@ textarea,
 }
 
 
+
+/* A quiet, responsive finish for common controls; don't delay the action. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-power="power-saver"]) .btn {
+    transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .28s ease,
+      background .24s ease, border-color .24s ease, color .24s ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .sidebar a, .sidebar button, .toast { transition: none !important; }
+}

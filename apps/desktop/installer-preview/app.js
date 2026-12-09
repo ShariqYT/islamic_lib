@@ -12,7 +12,11 @@ const content = (kind) => {
 function render() {
   document.querySelectorAll('.steps button').forEach(b => { b.classList.toggle('active', b.dataset.step === step); b.setAttribute('aria-pressed', String(b.dataset.step === step)); });
   document.querySelectorAll('.wizard').forEach(w => {
-    w.querySelector('.wizard-content').innerHTML = content(w.dataset.kind);
+    const panel = w.querySelector('.wizard-content');
+    panel.innerHTML = content(w.dataset.kind);
+    panel.classList.remove('step-enter');
+    void panel.offsetWidth; // restart the small transition when changing steps
+    panel.classList.add('step-enter');
     w.querySelector('.back').disabled = step === 'welcome';
     w.querySelector('.next').textContent = step === 'finish' ? 'Finish' : 'Next >';
     w.querySelector('.back').onclick = () => { step = stages[Math.max(0, stages.indexOf(step) - 1)]; render(); };
