@@ -62,7 +62,7 @@ Defined once in `next.config.ts` and asserted by `tests/security-headers.test.ts
 
 | Header | Value |
 | --- | --- |
-| `Content-Security-Policy` | `default-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`; connect limited to Sentry + jsDelivr; media/images allow `https:` for the signed R2 and hisnmuslim.com audio hosts; `upgrade-insecure-requests` in production |
+| `Content-Security-Policy` | `default-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'`; `base-uri 'self'`; `form-action 'self'`; connect limited to Sentry, jsDelivr, and R2 storage origins; media/images allow `https:` for the signed R2 and hisnmuslim.com audio hosts; `upgrade-insecure-requests` in production |
 | `X-Frame-Options` | `DENY` (non-development) |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |

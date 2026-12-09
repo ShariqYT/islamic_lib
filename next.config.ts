@@ -6,11 +6,13 @@ import type { NextConfig } from "next";
  * `'unsafe-inline'` is required for Next.js's bootstrap script and the small
  * first-paint theme/performance scripts. Development additionally permits
  * `unsafe-eval` for React debugging; production never does. Everything else is restricted to the
- * app's own origin plus the three services the site actually calls (Sentry for
- * error reports, jsDelivr for the public tafsir API, and the historical
- * hisnmuslim.com audio host for Hisn al-Muslim recitations).
+ * app's own origin and required service origins, including R2 for direct uploads.
  */
 function contentSecurityPolicy() {
+  const configuredStorageOrigins = [process.env.R2_ENDPOINT, process.env.R2_PUBLIC_BASE_URL].flatMap((value) => {
+    if (!value) return [];
+    try { const url = new URL(value); return url.protocol === "https:" ? [url.origin] : []; } catch { return []; }
+  });
   const directives = [
     "default-src 'self'",
     process.env.NODE_ENV === "development"
@@ -20,7 +22,7 @@ function contentSecurityPolicy() {
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io https://cdn.jsdelivr.net",
+    `connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com ${configuredStorageOrigins.join(" ")}`.trim(),
     "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
