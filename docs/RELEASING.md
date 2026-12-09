@@ -39,8 +39,8 @@ apps\desktop\build-windows.bat
 
 Produces, in `apps/desktop/src-tauri/target/release/bundle/`:
 
-- `msi\IslamicLib_<version>_x64_en-US.msi` → stage as `IslamicLib-Windows.msi`
-- `nsis\IslamicLib_<version>_x64-setup.exe` → stage as `IslamicLib-Windows-Setup.exe`
+- `msi\IslamicLib_<version>_x64_en-US.msi` → staged with the same versioned filename
+- `nsis\IslamicLib_<version>_x64-setup.exe` → staged with the same versioned filename
 
 **Android (on a machine with the Android SDK):**
 
@@ -48,7 +48,9 @@ Produces, in `apps/desktop/src-tauri/target/release/bundle/`:
 apps\mobile-rn\build-android-release.bat
 ```
 
-Produces `app-release.apk` → stage as `IslamicLib-Android-latest.apk`.
+Produces `app-release.apk` → stage as `IslamicLib-Android-v<version>.apk`. The build checks that the generated native project's version and versionCode match `app.json`.
+
+The local publisher also uploads temporary unversioned compatibility copies to GitHub Releases for existing in-app updaters. Those aliases are not placed in `dist-releases`.
 
 If `android/` already exists, configuration changes such as the new orientation
 setting are not applied automatically by the build script. Back up any manual

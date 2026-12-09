@@ -167,14 +167,14 @@ cd apps/mobile-rn
 npm install
 npx expo start
 ```
-Or run **`apps/mobile-rn/build-android-release.bat`** on Windows to build the standalone production APK (`dist-releases/IslamicLib-Android-latest.apk`).
+Or run **`apps/mobile-rn/build-android-release.bat`** on Windows to build the standalone production APK (`dist-releases/IslamicLib-Android-v<version>.apk`).
 
 ### Publishing a New Release (0 GitHub Actions Minutes or Automated CI)
 
 * **Option A — Local Zero-Minutes Publisher (Recommended when Actions quota is paused)**:
-  1. Run `apps\desktop\build-windows.bat` (stages `dist-releases\IslamicLib-Windows-Setup.exe` & `.msi`).
-  2. Run `apps\mobile-rn\build-android-release.bat` (stages `dist-releases\IslamicLib-Android-latest.apk`).
-  3. Run **`publish-release.bat 1.0.0`** in the repo root — it updates `public/releases/latest.json` and uploads the installers directly to GitHub Releases via `gh release` using **0 GitHub Actions minutes**.
+  1. Run `apps\desktop\build-windows.bat` (stages versioned `IslamicLib_<version>_x64-setup.exe` and `IslamicLib_<version>_x64_en-US.msi`).
+  2. Run `apps\mobile-rn\build-android-release.bat` (stages `dist-releases\IslamicLib-Android-v<version>.apk`).
+  3. Run **`publish-release.bat 1.2.0`** in the repo root — it updates `public/releases/latest.json` and uploads the installers directly to GitHub Releases via `gh release` using **0 GitHub Actions minutes**.
 * **Option B — Automated GitHub Actions (`.github/workflows/native-apps.yml`)**:
   * When a new GitHub Release is published without binaries attached (or triggered via `workflow_dispatch`), GitHub Actions automatically stamps the version, compiles the Windows `.exe`/`.msi` and Android `.apk`, and attaches them to the release.
   * Both the website's `/app` page and the in-app **Check for updates** buttons in Desktop and Android immediately serve the new release.

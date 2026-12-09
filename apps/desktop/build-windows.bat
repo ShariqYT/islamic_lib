@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableExtensions
 title Build IslamicLib for Windows (Tauri)
 cd /d %~dp0
 
@@ -35,19 +36,24 @@ echo Building the Windows installers (.exe NSIS + .msi)...
 call npm run build
 if errorlevel 1 ( echo ERROR: build failed - see messages above. & pause & exit /b 1 )
 
+rem Preserve Tauri's versioned bundle names and reject stale other-version builds.
+for /f "delims=" %%V in ('node -p "require('./src-tauri/tauri.conf.json').version"') do set "VERSION=%%V"
+if not defined VERSION ( echo ERROR: Could not read desktop version. & exit /b 1 )
+set "NSIS=%~dp0src-tauri\target\release\bundle\nsis\IslamicLib_%VERSION%_x64-setup.exe"
+set "MSI=%~dp0src-tauri\target\release\bundle\msi\IslamicLib_%VERSION%_x64_en-US.msi"
+if not exist "%NSIS%" ( echo ERROR: Expected NSIS bundle not found: %NSIS% & exit /b 1 )
+if not exist "%MSI%" ( echo ERROR: Expected MSI bundle not found: %MSI% & exit /b 1 )
 if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
-for %%F in ("%~dp0src-tauri\target\release\bundle\nsis\*.exe") do (
-  copy /Y "%%~fF" "%~dp0..\..\dist-releases\IslamicLib-Windows-Setup.exe" >nul
-)
-for %%F in ("%~dp0src-tauri\target\release\bundle\msi\*.msi") do (
-  copy /Y "%%~fF" "%~dp0..\..\dist-releases\IslamicLib-Windows.msi" >nul
-)
+copy /Y "%NSIS%" "%~dp0..\..\dist-releases\IslamicLib_%VERSION%_x64-setup.exe" >nul || exit /b 1
+copy /Y "%MSI%" "%~dp0..\..\dist-releases\IslamicLib_%VERSION%_x64_en-US.msi" >nul || exit /b 1
 
 echo.
 echo ============================================================
 echo  DONE! Installers copied to:
-echo    %~dp0..\..\dist-releases\IslamicLib-Windows-Setup.exe
-echo    %~dp0..\..\dist-releases\IslamicLib-Windows.msi
+echo    %~dp0..\..\dist-releases\IslamicLib_%VERSION%_x64-setup.exe
+echo    %~dp0..\..\dist-releases\IslamicLib_%VERSION%_x64_en-US.msi
+echo  Previous unversioned files, if present, were not removed.
 echo ============================================================
 start "" "%~dp0src-tauri\target\release\bundle"
 pause
+endlocal

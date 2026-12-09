@@ -11,7 +11,7 @@ echo ============================================================
 echo.
 
 set "VERSION=%~1"
-if "%VERSION%"=="" set "VERSION=1.1.0"
+if "%VERSION%"=="" for /f "delims=" %%V in ('node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version"') do set "VERSION=%%V"
 set "VERSION=%VERSION:v=%"
 set "TAG=v%VERSION%"
 
@@ -25,27 +25,26 @@ if errorlevel 1 (
 
 if not exist "dist-releases" mkdir "dist-releases"
 
-echo Checking dist-releases\ for built installers...
-set "FILES="
-if exist "dist-releases\IslamicLib-Windows-Setup.exe" (
-  echo   [FOUND] dist-releases\IslamicLib-Windows-Setup.exe
-  set "FILES=!FILES! "dist-releases\IslamicLib-Windows-Setup.exe""
-) else (
-  echo   [INFO]  dist-releases\IslamicLib-Windows-Setup.exe not built yet ^(run apps\desktop\build-windows.bat^)
+echo Checking versioned installers for %TAG%...
+set "EXE=dist-releases\IslamicLib_%VERSION%_x64-setup.exe"
+set "MSI=dist-releases\IslamicLib_%VERSION%_x64_en-US.msi"
+set "APK=dist-releases\IslamicLib-Android-v%VERSION%.apk"
+for %%F in ("!EXE!" "!MSI!" "!APK!") do (
+  if not exist "%%~F" (
+    echo ERROR: Missing %%~F. Build all three installers before publishing.
+    exit /b 1
+  )
 )
-
-if exist "dist-releases\IslamicLib-Windows.msi" (
-  echo   [FOUND] dist-releases\IslamicLib-Windows.msi
-  set "FILES=!FILES! "dist-releases\IslamicLib-Windows.msi""
-)
-
-if exist "dist-releases\IslamicLib-Android-latest.apk" (
-  echo   [FOUND] dist-releases\IslamicLib-Android-latest.apk
-  set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
-) else (
-  echo   [INFO]  dist-releases\IslamicLib-Android-latest.apk not built yet ^(run apps\mobile-rn\build-android-release.bat^)
-
-)
+rem Legacy updater versions require fixed GitHub asset names. Create those
+rem compatibility copies in a temporary staging folder, never in dist-releases.
+set "LEGACY=%TEMP%\IslamicLib-release-%VERSION%"
+if not exist "!LEGACY!" mkdir "!LEGACY!"
+copy /Y "!EXE!" "!LEGACY!\IslamicLib-Windows-Setup.exe" >nul || exit /b 1
+copy /Y "!MSI!" "!LEGACY!\IslamicLib-Windows.msi" >nul || exit /b 1
+copy /Y "!APK!" "!LEGACY!\IslamicLib-Android-latest.apk" >nul || exit /b 1
+set "FILES="!EXE!" "!MSI!" "!APK!" "!LEGACY!\IslamicLib-Windows-Setup.exe" "!LEGACY!\IslamicLib-Windows.msi" "!LEGACY!\IslamicLib-Android-latest.apk""
+echo   Found all three versioned installers.
+echo   Legacy unversioned copies will also be uploaded for existing app updaters.
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...

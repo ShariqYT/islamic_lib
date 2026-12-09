@@ -3,7 +3,7 @@ setlocal EnableExtensions
 rem ============================================================
 rem  IslamicLib Player — Local Production Release APK build
 rem  Uses 0 GitHub Actions minutes!
-rem  Outputs: ..\..\dist-releases\IslamicLib-Android-latest.apk
+rem  Outputs: ..\..\dist-releases\IslamicLib-Android-v^<version^>.apk
 rem ============================================================
 cd /d "%~dp0"
 
@@ -34,6 +34,9 @@ if not exist "android\gradlew.bat" (
   echo     Running initial expo prebuild...
   call npx expo prebuild --platform android --no-install || exit /b 1
 )
+
+rem An existing native project can retain an older version after app.json changes.
+node scripts\verify-native-version.cjs || exit /b 1
 
 echo [5/6] Configuring short CMake object paths and staging dir...
 node scripts\prepare-android-build.cjs || exit /b 1
@@ -133,14 +136,18 @@ cd android
 call gradlew.bat assembleRelease || exit /b 1
 cd ..
 
+rem Use the app version in the staged filename; never relabel an older APK.
+for /f "delims=" %%V in ('node -p "require('./app.json').expo.version"') do set "VERSION=%%V"
+if not defined VERSION ( echo ERROR: Could not read Android version. & exit /b 1 )
+set "APK=%~dp0android\app\build\outputs\apk\release\app-release.apk"
+if not exist "%APK%" ( echo ERROR: Expected release APK not found: %APK% & exit /b 1 )
 if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
-for %%F in ("%~dp0android\app\build\outputs\apk\release\*.apk") do (
-  copy /Y "%%~fF" "%~dp0..\..\dist-releases\IslamicLib-Android-latest.apk" >nul
-)
+copy /Y "%APK%" "%~dp0..\..\dist-releases\IslamicLib-Android-v%VERSION%.apk" >nul || exit /b 1
 
 echo.
 echo ============================================================
 echo  DONE! Release APK copied to:
-echo    %~dp0..\..\dist-releases\IslamicLib-Android-latest.apk
+echo    %~dp0..\..\dist-releases\IslamicLib-Android-v%VERSION%.apk
+echo  Previous unversioned files, if present, were not removed.
 echo ============================================================
 endlocal
