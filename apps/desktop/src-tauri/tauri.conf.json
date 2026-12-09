@@ -62,7 +62,11 @@
         ]
       },
       "nsis": {
-        "installerHooks": "nsis/open-with.nsh"
+        "installerHooks": "nsis/open-with.nsh",
+        "headerImage": "nsis/header.bmp",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
       }
     }
   }
