@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
+import { WebsiteStatsPanel } from "@/app/ui/website-stats";
 import type { CSSProperties } from "react";
 import { SeasonBanner } from "@/app/ui/season-banner";
 import { StationArt } from "@/app/[lang]/stations/station-art";
@@ -165,6 +166,11 @@ export async function HomeDiscovery() {
           <span>{h.remindersBody}</span>
           <span className="discovery-companion-link">{h.remindersLink} <ArrowRight size={15} aria-hidden="true" /></span>
         </Link>
+      </section>
+
+      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
+        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
       </section>
 
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">{h.invitationEyebrow}</p><h2>{h.invitationLine1}<br /><em>{h.invitationLine2}</em></h2><p>{h.invitationBody}</p></div><Link className="button" href="/creators">{h.meetVoices} <ArrowRight size={16} /></Link></section>

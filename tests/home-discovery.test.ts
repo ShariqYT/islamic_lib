@@ -7,6 +7,8 @@ import type { PlayerTrack } from "@/lib/player/types";
 const listPublishedTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 const listTrendingTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 
+vi.mock("@/app/ui/website-stats", () => ({ WebsiteStatsPanel: () => createElement("div", null, "Public website statistics") }));
+
 vi.mock("@/lib/i18n/server", async () => {
   const { en } = await import("@/lib/i18n/dictionaries/en");
   return { getDictionary: async () => en, getLocale: async () => "en" };
@@ -60,6 +62,9 @@ describe("HomeDiscovery when backend is connected", () => {
     expect(html).toContain("Dawn Over Madinah");
     expect(html).toContain("Quiet Remembrance");
     expect(html).toContain("IN THE LISTENING SPOTLIGHT");
+    expect(html).toContain('id="website-statistics"');
+    expect(html).toContain("IslamicLib in numbers");
+    expect(html).toContain("Public website statistics");
   });
 
   it("shows a deduplicated artist shelf linking each featured voice to its artist page", async () => {
