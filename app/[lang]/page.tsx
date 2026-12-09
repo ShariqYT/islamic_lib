@@ -67,33 +67,22 @@ export async function HomeDiscovery() {
     <main className="discovery-home page-width">
       <div className="discovery-topline"><span><span className="eyebrow-dot" /> {h.topline}</span><span>{h.toplineNote}</span></div>
       <SeasonBanner />
-      <section className="discovery-hero" aria-labelledby="home-title">
-        <div className="discovery-intro">
-          <p className="discovery-eyebrow">{h.eyebrow}</p>
-          <h1 id="home-title">{h.titleLine1}<br /><em>{h.titleLine2}</em></h1>
-          <p className="discovery-description">{h.description}</p>
-          <div className="discovery-actions"><Link className="button button-dark" href="/explore"><Headphones size={17} /> {h.findYourSound} <ArrowRight size={17} /></Link><Link className="discovery-text-link" href="/about">{h.whyHere} <ArrowRight size={15} /></Link></div>
-          <div className="discovery-promise"><span className="discovery-wave"><AudioLines size={21} /></span><span>{h.promiseLine1}<br /><strong>{h.promiseLine2}</strong></span></div>
-        </div>
-        <div className="discovery-art" aria-label={h.artLabel} data-motion="parallax" data-speed="0.06">
-          <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
-          <span className="floating-tag">{h.floatingTag}</span>
-          <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>ISLAMIC<br />LIB</span><i /></div></div>
-          {feature ? (
-            <div className="glass-listening-card">
-              <div className="listening-card-top"><span className="live-dot" /> {h.spotlightKicker} · {feature.language.toUpperCase()} <Headphones size={16} /></div>
-              <h2><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2>
-              <p className="listening-card-artist"><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {formatDuration(feature.durationSeconds)}</p>
-              <div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div>
-              <div className="listening-card-footer">
-                <Link href={`/tracks/${feature.slug}`}>{h.openRecording} <ArrowRight size={15} /></Link>
-                <PlayTrackButton track={feature} label={fill(t.common.playTitle, { title: feature.title })} className="home-feature-play" />
-              </div>
-            </div>
-          ) : (
-            <div className="glass-listening-card"><div className="listening-card-top"><span className="live-dot" /> {h.dailyReset} <Headphones size={16} /></div><h2>{h.closerLine1}<br />{h.closerLine2}</h2><div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div><Link href="/explore">{t.footer.findNextListen} <span><ArrowRight size={18} /></span></Link></div>
-          )}
-          <span className="floating-note">{h.floatingNote}</span>
+      <section className="editorial-hero" aria-labelledby="home-title">
+        <div className="editorial-hero-inner">
+          <div className="editorial-hero-copy">
+            <p className="editorial-hero-kicker"><span>01 / THE LISTENING SPACE</span><span>ISLAMICLIB</span></p>
+            <h1 id="home-title"><span>{h.titleLine1}</span><span>{h.titleLine2}</span></h1>
+            <p className="editorial-hero-description">{h.description}</p>
+            <div className="editorial-hero-actions"><Link href="/explore" className="editorial-primary">{h.findYourSound} <ArrowRight size={18} aria-hidden="true" /></Link><Link href="/about" className="editorial-secondary">{h.whyHere} <ArrowRight size={15} aria-hidden="true" /></Link></div>
+          </div>
+          <div className="editorial-hero-side" aria-hidden="true"><span>THE ART OF</span><strong>LISTENING<br />WITH CARE.</strong><span>DEVOTIONAL SOUND / EVERY DAY</span></div>
+          <div className="editorial-hero-bottom">
+            <div className="editorial-hero-signature"><span>MADE FOR MEANINGFUL LISTENING</span><strong>{h.promiseLine1}</strong></div>
+            {feature ? <div className="editorial-feature">
+              <div><span className="editorial-feature-label">{h.spotlightKicker} · {feature.language.toUpperCase()}</span><strong><Link href={`/tracks/${feature.slug}`}>{feature.title}</Link></strong><small><Link href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {formatDuration(feature.durationSeconds)}</small></div>
+              <PlayTrackButton track={feature} label={fill(t.common.playTitle, { title: feature.title })} className="editorial-feature-play" />
+            </div> : <div className="editorial-hero-note"><span>{h.dailyReset}</span><strong>{h.closerLine1} {h.closerLine2}</strong></div>}
+          </div>
         </div>
       </section>
 
