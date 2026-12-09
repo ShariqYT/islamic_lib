@@ -6,9 +6,11 @@ import { SelectField } from "@/app/ui/select";
 import { Checkbox } from "@/app/ui/checkbox";
 import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/disclosure";
 import { confirmAction } from "@/app/ui/confirm-dialog";
+import { showToast } from "@/app/ui/toast-viewport";
 import { loadDraft, saveDraft } from "./draft-store";
 import { packFile, unpackFile, type SavedFile } from "./draft-files";
 import { audioTypes, validateRecording } from "./validation";
+import { unfinishedRows } from "./batch-policy";
 
 type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
 
@@ -51,9 +53,12 @@ export function BulkUpload({ userId }: { userId: string }) {
   const draftKey = `admin:${userId}`;
   useEffect(() => {
     let active = true;
-    void loadDraft<SavedRow[]>(draftKey).then(saved => {
+    void loadDraft<SavedRow[]>(draftKey).then(async saved => {
       if (!active) return;
-      const restored: Row[] = Array.isArray(saved) ? saved.map(row => ({ ...row, file: unpackFile(row.file), artwork: row.artwork ? unpackFile(row.artwork) : undefined, ...(row.state === "working" ? { state: "failed" as const, note: "Upload interrupted. Retry to check its server status." } : {}) })) : [];
+      const unfinished = Array.isArray(saved) ? unfinishedRows(saved) : [];
+      if (Array.isArray(saved) && unfinished.length !== saved.length) await saveDraft(draftKey, unfinished);
+      if (!active) return;
+      const restored: Row[] = unfinished.map(row => ({ ...row, file: unpackFile(row.file), artwork: row.artwork ? unpackFile(row.artwork) : undefined, ...(row.state === "working" ? { state: "failed" as const, note: "Upload interrupted. Retry to check its server status." } : {}) }));
       rowsRef.current = restored;
       setRows(restored);
     }).catch(() => { if (active) { setLoadFailed(true); setStorageError("Unable to open local draft storage. Reload this page before making changes or publishing."); } })
@@ -115,6 +120,12 @@ export function BulkUpload({ userId }: { userId: string }) {
       }
     } finally { setReading(false); }
   }
+  async function finishPublished(row: Row) {
+    // First checkpoint the confirmed outcome, so an interrupted cleanup never duplicates an upload.
+    await update(row.id, { state: "published", note: "Published to the catalog." });
+    await storeRows(rowsRef.current.filter(item => item.id !== row.id), true);
+    showToast("Published to the catalog", "success", { description: row.title });
+  }
   async function publish() {
     if (!rights || busy || reading || loadingDraft || loadFailed) return;
     setBusy(true);
@@ -137,7 +148,7 @@ export function BulkUpload({ userId }: { userId: string }) {
           await update(row.id, { submissionId: id, language, offlinePermission: row.offlinePermission ?? offline, downloadPermission: row.downloadPermission ?? downloads });
           const created = await post("/api/admin/bulk-upload", { submissionId: id, title: row.title, artistName: row.artist, albumTitle: row.album, language, lyrics: row.lyrics, translation: row.translation, ...(row.translationLanguage ? { translationLanguage: row.translationLanguage } : {}), transliteration: row.transliteration, credits: row.credits, description: row.description, recordingType: row.type, ...(row.instrumentation ? { instrumentation: row.instrumentation } : {}), moods: row.moods, rightsDeclaration: true, offlinePermissionDeclaration: row.offlinePermission ?? offline, downloadPermissionDeclaration: row.downloadPermission ?? downloads, audio: { filename: row.file.name, contentType, sizeBytes: row.file.size }, ...(row.artwork ? { artwork: { filename: row.artwork.name, contentType: row.artwork.type, sizeBytes: row.artwork.size } } : {}) });
           if (created.status === "APPROVED" && created.trackId) {
-            await update(row.id, { state: "published", note: "Published to the catalog." });
+            await finishPublished(row);
             continue;
           }
           if (created.status && !["UPLOADING", "PENDING", "IN_REVIEW"].includes(created.status)) throw new Error("This upload is no longer publishable. Check its status in submissions.");
@@ -154,8 +165,11 @@ export function BulkUpload({ userId }: { userId: string }) {
           }
           await update(row.id, { uploaded: true, note: "Verifying and publishing…" });
           await post(`/api/admin/bulk-upload/${id}`, { action: "publish" });
-          await update(row.id, { state: "published", note: "Published to the catalog." });
-        } catch (error) { void update(row.id, { state: "failed", note: error instanceof Error ? error.message : "Upload failed." }); }
+          await finishPublished(row);
+        } catch (error) {
+          const current = rowsRef.current.find(item => item.id === row.id);
+          if (current && current.state !== "published") void update(row.id, { state: "failed", note: error instanceof Error ? error.message : "Upload failed." });
+        }
       }
     } catch { /* The storage error is displayed; never start without a saved checkpoint. */ } finally { setBusy(false); }
   }
@@ -175,7 +189,7 @@ export function BulkUpload({ userId }: { userId: string }) {
     } finally { setBusy(false); }
   }
   return <section className="bulk-upload">
-    <div className="bulk-intro"><div><h2>Build your batch</h2><p>Choose audio files and review their details before publishing. Files upload one at a time.</p><p className="bulk-help">This batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p></div>
+    <div className="bulk-intro"><div><h2>Build your batch</h2><p>Choose audio files and review their details before publishing. Files upload one at a time. Published recordings leave this batch automatically.</p><p className="bulk-help">This batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p></div>
       <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
     </div>
     {loadingDraft && <p role="status">Loading saved batch…</p>}
@@ -187,7 +201,7 @@ export function BulkUpload({ userId }: { userId: string }) {
         <div className="bulk-check"><Checkbox id="bulk-download" checked={downloads} disabled={busy} onCheckedChange={setDownloads} /><label htmlFor="bulk-download">Rights holders permit audio downloads.</label></div>
       </div>
     </div>
-    <div className="bulk-list-heading"><div><h2>Recordings</h2><p>{rows.length} selected · {rows.filter(r => r.state === "published").length} published</p></div></div>
+    <div className="bulk-list-heading"><div><h2>Recordings</h2><p>{rows.length} in this batch</p></div></div>
     {!rows.length && !loadingDraft && <div className="bulk-empty">No recordings added yet. Choose audio files to get started.</div>}
     <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
       <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3 title={row.file.name}>{row.file.name}</h3><span className="bulk-help">{(row.file.size / (1024 * 1024)).toFixed(1)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>

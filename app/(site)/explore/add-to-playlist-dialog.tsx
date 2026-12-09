@@ -7,8 +7,8 @@ import { Check, ListMusic, LoaderCircle, Lock, Globe2, Link2, Plus, X } from "lu
 import type { PlayerTrack } from "@/lib/player/types";
 import { showToast } from "@/app/ui/toast-viewport";
 
-type PlaylistOption = { id: string; title: string; trackCount: number; visibility: "PUBLIC" | "UNLISTED" | "PRIVATE" };
-type PlaylistPage = { items?: Array<{ id?: string; _id?: string; title: string; trackCount?: number; visibility?: PlaylistOption["visibility"] }>; page?: number; pages?: number; error?: string };
+type PlaylistOption = { id: string; title: string; trackCount: number; visibility: "PUBLIC" | "UNLISTED" | "PRIVATE"; containsTrack: boolean };
+type PlaylistPage = { items?: Array<{ id?: string; _id?: string; title: string; trackCount?: number; visibility?: PlaylistOption["visibility"]; containsTrack?: boolean }>; page?: number; pages?: number; error?: string };
 
 const visibilityIcon = { PUBLIC: Globe2, UNLISTED: Link2, PRIVATE: Lock } as const;
 const visibilityLabel = { PUBLIC: "Public", UNLISTED: "Unlisted", PRIVATE: "Private" } as const;
@@ -16,14 +16,14 @@ const visibilityLabel = { PUBLIC: "Public", UNLISTED: "Unlisted", PRIVATE: "Priv
 type PlaylistPageResult = { items: PlaylistOption[]; page: number; pages: number };
 
 /** Fetches one page of the listener's playlists. Resolves to null when the session has expired. */
-async function requestPlaylistPage(page: number, signal?: AbortSignal): Promise<PlaylistPageResult | null> {
-  const response = await fetch(`/api/library/playlists?page=${page}&limit=24`, { cache: "no-store", signal });
+async function requestPlaylistPage(page: number, trackId: string, signal?: AbortSignal): Promise<PlaylistPageResult | null> {
+  const response = await fetch(`/api/library/playlists?page=${page}&limit=24&trackId=${encodeURIComponent(trackId)}`, { cache: "no-store", signal });
   const result: PlaylistPage = await response.json().catch(() => ({}));
   if (response.status === 401) return null;
   if (!response.ok) throw new Error(result.error ?? "Could not load your playlists.");
   const items = (result.items ?? []).flatMap((playlist) => {
     const id = playlist.id ?? playlist._id;
-    return id ? [{ id, title: playlist.title, trackCount: playlist.trackCount ?? 0, visibility: playlist.visibility ?? "PRIVATE" }] : [];
+    return id ? [{ id, title: playlist.title, trackCount: playlist.trackCount ?? 0, visibility: playlist.visibility ?? "PRIVATE", containsTrack: playlist.containsTrack === true }] : [];
   });
   return { items, page: result.page ?? page, pages: result.pages ?? page };
 }
@@ -44,7 +44,7 @@ export function AddToPlaylistDialog({ track, open, onOpenChange, onSignInRequire
           </Dialog.Close>
           <span className="ui-dialog-icon" aria-hidden="true"><ListMusic size={22} /></span>
           <Dialog.Title className="ui-dialog-title">Add to playlist</Dialog.Title>
-          <Dialog.Description className="ui-dialog-description">Choose where “{track.title}” should go.</Dialog.Description>
+          <Dialog.Description className="ui-dialog-description">Choose a playlist to add or remove “{track.title}”.</Dialog.Description>
           {/* Content unmounts when the dialog closes, so every opening starts fresh. */}
           <PlaylistPicker track={track} onOpenChange={onOpenChange} onSignInRequired={onSignInRequired} />
         </Dialog.Content>
@@ -64,7 +64,6 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pendingId, setPendingId] = useState("");
-  const [addedIds, setAddedIds] = useState<string[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -81,7 +80,7 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
 
   useEffect(() => {
     const controller = new AbortController();
-    requestPlaylistPage(1, controller.signal)
+    requestPlaylistPage(1, track.id, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         if (!result) requireSignIn();
@@ -98,13 +97,13 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [track.id]);
 
   async function loadMore() {
     setLoading(true);
     setError("");
     try {
-      const result = await requestPlaylistPage(page + 1);
+      const result = await requestPlaylistPage(page + 1, track.id);
       if (!result) {
         onOpenChange(false);
         onSignInRequired();
@@ -118,22 +117,20 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
     }
   }
 
-  async function addTo(playlist: PlaylistOption) {
+  async function togglePlaylist(playlist: PlaylistOption) {
     setPendingId(playlist.id);
     setError("");
     try {
-      const response = await fetch(`/api/library/playlists/${playlist.id}/tracks`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackId: track.id }),
-      });
+      const url = `/api/library/playlists/${playlist.id}/tracks`;
+      const response = await fetch(playlist.containsTrack ? `${url}?trackId=${encodeURIComponent(track.id)}` : url, playlist.containsTrack
+        ? { method: "DELETE" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trackId: track.id }) });
       const result: { error?: string } = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error ?? "Could not add this track to the playlist.");
-      setAddedIds((current) => [...current, playlist.id]);
-      setPlaylists((current) => current.map((item) => item.id === playlist.id ? { ...item, trackCount: item.trackCount + 1 } : item));
-      showToast(`Added to ${playlist.title}`, "success", { description: track.title });
+      if (!response.ok) throw new Error(result.error ?? (playlist.containsTrack ? "Could not remove this track from the playlist." : "Could not add this track to the playlist."));
+      setPlaylists((current) => current.map((item) => item.id === playlist.id ? { ...item, containsTrack: !playlist.containsTrack, trackCount: Math.max(0, item.trackCount + (playlist.containsTrack ? -1 : 1)) } : item));
+      showToast(playlist.containsTrack ? `Removed from ${playlist.title}` : `Added to ${playlist.title}`, "success", { description: track.title });
     } catch (addError) {
-      const message = addError instanceof Error ? addError.message : "Could not add this track to the playlist.";
+      const message = addError instanceof Error ? addError.message : "Could not update this playlist.";
       setError(message);
       showToast(message, "error");
     } finally {
@@ -155,10 +152,10 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
       });
       const result: { playlist?: { id: string; title: string }; error?: string } = await response.json().catch(() => ({}));
       if (!response.ok || !result.playlist) throw new Error(result.error ?? "Could not create this playlist.");
-      const created: PlaylistOption = { id: result.playlist.id, title: result.playlist.title, trackCount: 0, visibility: "PRIVATE" };
+      const created: PlaylistOption = { id: result.playlist.id, title: result.playlist.title, trackCount: 0, visibility: "PRIVATE", containsTrack: false };
       setPlaylists((current) => [created, ...current]);
       setNewTitle("");
-      await addTo(created);
+      await togglePlaylist(created);
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Could not create this playlist.");
     } finally {
@@ -178,9 +175,9 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
       <div className="playlist-dialog-list" aria-busy={loading}>
         {playlists.map((playlist) => {
           const VisibilityIcon = visibilityIcon[playlist.visibility];
-          const added = addedIds.includes(playlist.id);
+          const added = playlist.containsTrack;
           return (
-            <button key={playlist.id} type="button" className="playlist-dialog-option" data-added={added ? "true" : undefined} disabled={pendingId !== "" || added} onClick={() => void addTo(playlist)}>
+            <button key={playlist.id} type="button" className="playlist-dialog-option" data-added={added ? "true" : undefined} disabled={pendingId !== ""} aria-label={`${added ? "Remove from" : "Add to"} ${playlist.title}`} onClick={() => void togglePlaylist(playlist)}>
               <span className="playlist-dialog-art" aria-hidden="true"><ListMusic size={17} /></span>
               <span className="playlist-dialog-copy">
                 <strong>{playlist.title}</strong>
@@ -189,7 +186,7 @@ function PlaylistPicker({ track, onOpenChange, onSignInRequired }: {
               <span className="playlist-dialog-state" aria-hidden="true">
                 {pendingId === playlist.id ? <LoaderCircle className="ui-spinner" size={16} /> : added ? <Check size={17} /> : <Plus size={17} />}
               </span>
-              <span className="visually-hidden">{added ? "Added" : "Add"}</span>
+              <span className="visually-hidden">{added ? "Remove" : "Add"}</span>
             </button>
           );
         })}

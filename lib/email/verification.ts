@@ -141,7 +141,7 @@ function renderBrandedEmail(input: {
               </td>
             </tr></table>
           </td></tr>
-          <tr><td class="email-card-pad" bgcolor="#ffffff" style="padding:40px 44px;background:#ffffff;border:1px solid #e0e4ef;border-top:3px solid #e2bc63;border-radius:24px;box-shadow:0 18px 48px rgba(23,29,60,.08);">
+          <tr><td class="email-card-pad" bgcolor="#ffffff" style="padding:40px 44px;background:#ffffff;border:1px solid #e0e4ef;border-top:3px solid #beebd7;border-radius:24px;box-shadow:0 18px 48px rgba(23,29,60,.08);">
             <div style="display:inline-block;margin-bottom:18px;padding:7px 11px;border:1px solid #e0e5f1;border-radius:999px;background:#f3f5fb;color:#46517b;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.eyebrow ?? "ACCOUNT UPDATE")}</div>
             <h1 class="email-title" style="margin:0 0 21px;color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:400;line-height:1.2;">${escapeHtml(input.title)}</h1>
             ${greetingMarkup}${paragraphMarkup}${codeMarkup}${detailMarkup}${itemsMarkup}${actionMarkup}${footnoteMarkup}${noticeMarkup}

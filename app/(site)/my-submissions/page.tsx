@@ -18,7 +18,7 @@ const filters: Array<{ key: FilterKey; label: string; statuses?: SubmissionStatu
   { key: "all", label: "All" },
   { key: "active", label: "In progress", statuses: ["DRAFT", "UPLOADING", "PENDING", "IN_REVIEW"] },
   { key: "changes", label: "Needs changes", statuses: ["CHANGES_REQUESTED"] },
-  { key: "approved", label: "Published", statuses: ["APPROVED"] },
+  { key: "approved", label: "Approved", statuses: ["APPROVED"] },
   { key: "closed", label: "Not approved", statuses: ["REJECTED", "TAKEN_DOWN"] },
 ];
 
@@ -70,7 +70,7 @@ async function MySubmissionsContent({ searchParams }: Props) {
     { label: "Total submissions", value: countFor(), icon: FileAudio, tone: "primary" },
     { label: "In progress", value: countFor(filters[1].statuses), icon: Clock3, tone: "info" },
     { label: "Needs changes", value: countFor(filters[2].statuses), icon: PencilLine, tone: "warning" },
-    { label: "Published", value: countFor(filters[3].statuses), icon: CircleCheck, tone: "success" },
+    { label: "Approved", value: countFor(filters[3].statuses), icon: CircleCheck, tone: "success" },
   ];
 
   return (
@@ -79,7 +79,7 @@ async function MySubmissionsContent({ searchParams }: Props) {
         <div className="ui-page-header-copy">
           <p className="ui-page-eyebrow"><FileCheck size={14} aria-hidden="true" /> Your submissions · private to you</p>
           <h1 className="ui-page-title">Your work, handled with care.</h1>
-          <p className="ui-page-description">Follow every recording from upload to review decision. Every submission is checked before it joins the public catalog.</p>
+          <p className="ui-page-description">Follow every recording from upload to review decision. Submission history remains even if a recording is later removed from the catalog.</p>
         </div>
         <div className="ui-page-actions">
           <Link className="ui-btn" href="/upload"><Plus size={16} aria-hidden="true" /> Submit a nasheed</Link>
@@ -106,7 +106,10 @@ async function MySubmissionsContent({ searchParams }: Props) {
       {result.items.length ? (
         <div className="submission-items">
           {result.items.map((submission) => {
-            const meta = statusMeta[submission.status];
+            const catalogStatus = submission.publishedTrack?.status;
+            const meta = submission.status === "APPROVED" && catalogStatus !== "PUBLISHED"
+              ? { label: "Approved · not public", tone: "warning" as const, description: catalogStatus === "TAKEN_DOWN" ? "This submission was approved, but the recording was taken down after a rights review." : catalogStatus ? "This submission was approved, but its recording is not currently public." : "This submission was approved, but its recording has since been deleted. The submission remains as review history." }
+              : statusMeta[submission.status];
             const StatusIcon = meta.tone === "success" ? CircleCheck : meta.tone === "danger" ? CircleX : meta.tone === "warning" ? CircleAlert : Clock3;
             return (
               <article className="submission-item" data-status={submission.status.toLowerCase()} key={String(submission._id)}>
