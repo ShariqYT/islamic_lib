@@ -42,7 +42,7 @@ const LINK_GROUPS: Array<{ title: string; items: Array<{ path: string; note: str
     title: "About the project",
     items: [
       { path: "/", note: "Home page." },
-      { path: "/app", note: "Download IslamicLib for Windows (MSI, recommended, or the NSIS setup) and Android (APK)." },
+      { path: "/app", note: "Download IslamicLib for Windows (NSIS setup, recommended, or MSI) and Android (APK)." },
       { path: "/about", note: "What IslamicLib is and how the catalogue is reviewed." },
       { path: "/creators", note: "Verified creators and the Sadaqah support programme." },
       { path: "/feedback", note: "Report a problem or send feedback." },

@@ -3,11 +3,16 @@ import {
   RECOMMENDED_WINDOWS_FORMAT,
   isSafeDownloadUrl,
   resolveDownload,
+  selectWindowsFormat,
 } from "@/lib/releases/download-availability";
 
 describe("release download availability", () => {
-  it("recommends the MSI installer over the NSIS setup", () => {
-    expect(RECOMMENDED_WINDOWS_FORMAT).toBe("msi");
+  it("recommends NSIS and uses MSI when NSIS is absent", () => {
+    expect(RECOMMENDED_WINDOWS_FORMAT).toBe("exe");
+    expect(selectWindowsFormat(true, true)).toBe("exe");
+    expect(selectWindowsFormat(true, false)).toBe("exe");
+    expect(selectWindowsFormat(false, true)).toBe("msi");
+    expect(selectWindowsFormat(false, false)).toBe("exe");
   });
 
   it("only enables a download when the asset exists and the URL is safe", () => {

@@ -23,8 +23,8 @@ import {
   GITHUB_RELEASES_PAGE,
 } from "@/lib/releases";
 import {
-  RECOMMENDED_WINDOWS_FORMAT,
   resolveDownload,
+  selectWindowsFormat,
 } from "@/lib/releases/download-availability";
 import { JsonLd } from "@/app/ui/json-ld";
 import { breadcrumbNode, jsonLdGraph, webApplicationNode } from "@/lib/seo/json-ld";
@@ -46,19 +46,22 @@ export default async function GetTheAppPage() {
   const playStoreUrl = process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim();
   const appStoreUrl = process.env.NEXT_PUBLIC_APP_STORE_URL?.trim();
 
-  // Windows recommends the MSI; the .exe is offered as the alternative.
+  // Prefer NSIS when present; an MSI-only release must use the MSI route and label.
   const privateRepo = release.unavailable === "private-repo";
+  const exeAvailable = resolveDownload({ kind: "windows", privateRepo, assetPresent: Boolean(release.windowsExe), url: release.windowsExe?.url });
+  const msiAvailable = resolveDownload({ kind: "windows", privateRepo, assetPresent: Boolean(release.windowsMsi), url: release.windowsMsi?.url });
+  const windowsFormat = selectWindowsFormat(exeAvailable.enabled, msiAvailable.enabled);
   const windows = resolveDownload({
     kind: "windows",
     privateRepo,
-    assetPresent: Boolean(release.windowsMsi ?? release.windowsExe),
+    assetPresent: Boolean(windowsFormat === "msi" ? release.windowsMsi : release.windowsExe),
     url:
-      RECOMMENDED_WINDOWS_FORMAT === "msi"
-        ? release.windowsMsi?.url ?? release.windowsExe?.url
-        : release.windowsExe?.url ?? release.windowsMsi?.url,
+      windowsFormat === "msi"
+        ? release.windowsMsi?.url
+        : release.windowsExe?.url,
   });
   const windowsAlternative =
-    RECOMMENDED_WINDOWS_FORMAT === "msi"
+    windowsFormat === "msi"
       ? resolveDownload({
           kind: "windows",
           privateRepo,
@@ -78,15 +81,15 @@ export default async function GetTheAppPage() {
     url: release.androidApk?.url,
   });
   const recommendedWindowsLabel =
-    RECOMMENDED_WINDOWS_FORMAT === "msi" ? "Download for Windows (.msi)" : "Download for Windows (.exe)";
+    windowsFormat === "msi" ? "Download for Windows (.msi)" : "Download for Windows (.exe)";
   const windowsFileName =
-    RECOMMENDED_WINDOWS_FORMAT === "msi"
-      ? release.windowsMsi?.name ?? release.windowsExe?.name
-      : release.windowsExe?.name ?? release.windowsMsi?.name;
+    windowsFormat === "msi"
+      ? release.windowsMsi?.name
+      : release.windowsExe?.name;
   const windowsSize =
-    RECOMMENDED_WINDOWS_FORMAT === "msi"
-      ? release.windowsMsi?.sizeBytes ?? release.windowsExe?.sizeBytes
-      : release.windowsExe?.sizeBytes ?? release.windowsMsi?.sizeBytes;
+    windowsFormat === "msi"
+      ? release.windowsMsi?.sizeBytes
+      : release.windowsExe?.sizeBytes;
   const publishedDate = release.publishedAt
     ? new Date(release.publishedAt).toLocaleDateString("en-US", {
         year: "numeric",
@@ -130,7 +133,7 @@ export default async function GetTheAppPage() {
             // exists, then starts a normal browser download on our own origin.
             <DownloadButton
               className="ui-btn ui-btn-lg"
-              platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-msi" : "windows-exe"}
+              platform={windowsFormat === "msi" ? "windows-msi" : "windows-exe"}
               label={`${recommendedWindowsLabel} (${release.tagName})`}
               fileName={windowsFileName}
             />
@@ -253,11 +256,11 @@ export default async function GetTheAppPage() {
             <div className="app-release-card-actions">
               {windows.enabled ? (
                 <DownloadButton
-                  platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-msi" : "windows-exe"}
+                  platform={windowsFormat === "msi" ? "windows-msi" : "windows-exe"}
                   label={`${
-                    RECOMMENDED_WINDOWS_FORMAT === "msi"
-                      ? "Download MSI installer (recommended)"
-                      : "Download EXE installer (recommended)"
+                    windowsFormat === "msi"
+                      ? "Download MSI installer (alternative)"
+                      : "Download NSIS setup (recommended)"
                   }${windowsSize ? ` · ${formatBytes(windowsSize)}` : ""}`}
                   fileName={windowsFileName}
                 />
@@ -269,16 +272,16 @@ export default async function GetTheAppPage() {
               {windowsAlternative.enabled ? (
                 <DownloadButton
                   className="ui-btn ui-btn-secondary"
-                  platform={RECOMMENDED_WINDOWS_FORMAT === "msi" ? "windows-exe" : "windows-msi"}
+                  platform={windowsFormat === "msi" ? "windows-exe" : "windows-msi"}
                   fileName={
-                    RECOMMENDED_WINDOWS_FORMAT === "msi" ? release.windowsExe?.name : release.windowsMsi?.name
+                    windowsFormat === "msi" ? release.windowsExe?.name : release.windowsMsi?.name
                   }
                   label={`${
-                    RECOMMENDED_WINDOWS_FORMAT === "msi"
+                    windowsFormat === "msi"
                       ? "Also available: NSIS setup (.exe"
                       : "Also available: MSI package (.msi"
                   }${
-                    RECOMMENDED_WINDOWS_FORMAT === "msi"
+                    windowsFormat === "msi"
                       ? release.windowsExe?.sizeBytes
                         ? ` · ${formatBytes(release.windowsExe.sizeBytes)}`
                         : ""
