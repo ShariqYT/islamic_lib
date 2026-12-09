@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const m = vi.hoisted(() => ({ permission: vi.fn(), origin: vi.fn(), connect: vi.fn(), start: vi.fn(), complete: vi.fn(), review: vi.fn(), refresh: vi.fn(), find: vi.fn(), artist: vi.fn(), track: vi.fn() }));
+const m = vi.hoisted(() => ({ permission: vi.fn(), origin: vi.fn(), connect: vi.fn(), start: vi.fn(), complete: vi.fn(), review: vi.fn(), refresh: vi.fn(), cancel: vi.fn(), find: vi.fn(), artist: vi.fn(), track: vi.fn() }));
 vi.mock("@/lib/auth/require-permission", () => ({ requirePermission: m.permission }));
 vi.mock("@/lib/auth/same-origin", () => ({ sameOriginFailureResponse: m.origin }));
 vi.mock("@/lib/api/errors", () => ({ apiErrorResponse: (error: Error) => Response.json({ error: error.message }, { status: 403 }) }));
 vi.mock("@/lib/db/connect", () => ({ connectToDatabase: m.connect }));
-vi.mock("@/lib/submissions/service", () => ({ startSubmission: m.start, completeSubmissionUpload: m.complete, reviewSubmission: m.review, refreshSubmissionUploadUrl: m.refresh }));
+vi.mock("@/lib/submissions/service", () => ({ startSubmission: m.start, completeSubmissionUpload: m.complete, reviewSubmission: m.review, refreshSubmissionUploadUrl: m.refresh, cancelOwnSubmission: m.cancel }));
 vi.mock("@/models/submission", () => ({ SubmissionModel: { findOne: m.find } }));
 vi.mock("@/models/artist", () => ({ ArtistModel: { findOne: m.artist } }));
 vi.mock("@/models/track", () => ({ TrackModel: { exists: m.track } }));
@@ -34,5 +34,21 @@ describe("direct admin bulk upload", () => {
     expect(m.review).not.toHaveBeenCalled();
   });
   it("does not publish a different or ordinary submission", async () => { m.find.mockReturnValue(query(null)); expect((await finish(request({ action: "publish" }), ctx)).status).toBe(404); expect(m.review).not.toHaveBeenCalled(); });
+  it("withdraws only the admin's own direct upload", async () => {
+    m.cancel.mockResolvedValue({ cancelled: true, cleanupFailures: 0 });
+    expect((await finish(request({ action: "cancel" }), ctx)).status).toBe(200);
+    expect(m.find).toHaveBeenCalledWith({ _id: id, uploader: id, adminDirect: true });
+    expect(m.cancel).toHaveBeenCalledWith(id, id);
+  });
+  it("does not withdraw another or ordinary submission", async () => {
+    m.find.mockReturnValue(query(null));
+    expect((await finish(request({ action: "cancel" }), ctx)).status).toBe(404);
+    expect(m.cancel).not.toHaveBeenCalled();
+  });
+  it("does not unlock when withdrawal fails", async () => {
+    m.cancel.mockRejectedValue(new Error("Already in review"));
+    expect((await finish(request({ action: "cancel" }), ctx)).status).toBe(403);
+    expect(m.review).not.toHaveBeenCalled();
+  });
   it("retries an already published upload without creating another track", async () => { m.find.mockReturnValue(query({ status: "APPROVED", publishedTrack: id })); expect((await finish(request({ action: "publish" }), ctx)).status).toBe(200); expect(m.review).not.toHaveBeenCalled(); expect(m.complete).not.toHaveBeenCalled(); });
 });
