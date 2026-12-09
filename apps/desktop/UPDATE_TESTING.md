@@ -1,7 +1,7 @@
 # Native update release checks
 
 The in-app updater needs a newer GitHub release containing the exact assets
-`IslamicLib_<version>_x64-setup.exe` and `IslamicLib-Android-v<version>.apk`, with GitHub's
+`IslamicLib-Windows-Setup.exe` and `IslamicLib-Android-latest.apk` (or the matching versioned assets in newer clients), with GitHub's
 SHA-256 digest and size populated in the release API. The downloaded bytes
 must match that metadata; missing metadata or mismatched content fails closed.
 A checksum from the same release service detects corruption but is not an

@@ -41,8 +41,15 @@ for %%F in ("!EXE!" "!MSI!" "!APK!") do (
     exit /b 1
   )
 )
-set "FILES="!EXE!" "!MSI!" "!APK!""
-echo   Found all three versioned installers.
+rem Stable release aliases allow already-installed apps to find updates.
+rem Copies are created outside dist-releases so local filenames retain versions.
+set "LEGACY=%TEMP%\IslamicLib-release-%VERSION%"
+if not exist "!LEGACY!" mkdir "!LEGACY!"
+copy /Y "!EXE!" "!LEGACY!\IslamicLib-Windows-Setup.exe" >nul || exit /b 1
+copy /Y "!MSI!" "!LEGACY!\IslamicLib-Windows.msi" >nul || exit /b 1
+copy /Y "!APK!" "!LEGACY!\IslamicLib-Android-latest.apk" >nul || exit /b 1
+set "FILES="!EXE!" "!MSI!" "!APK!" "!LEGACY!\IslamicLib-Windows-Setup.exe" "!LEGACY!\IslamicLib-Windows.msi" "!LEGACY!\IslamicLib-Android-latest.apk""
+echo   Found all versioned installers and staged updater compatibility copies.
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...

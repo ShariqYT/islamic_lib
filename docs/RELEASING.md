@@ -50,7 +50,7 @@ apps\mobile-rn\build-android-release.bat
 
 Produces `app-release.apk` → stage as `IslamicLib-Android-v<version>.apk`. The build checks that the generated native project's version and versionCode match `app.json`.
 
-Only versioned installers are uploaded. Older app updaters that expect unversioned filenames require a manual update from the release page.
+Versioned installers and fixed-name compatibility copies are uploaded to GitHub. The fixed names let older updaters find the files; the operating system still controls installation. The fixed-name copies are staged in a temporary folder, not in `dist-releases`.
 
 If `android/` already exists, configuration changes such as the new orientation
 setting are not applied automatically by the build script. Back up any manual

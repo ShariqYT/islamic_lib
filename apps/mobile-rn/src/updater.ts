@@ -72,9 +72,8 @@ function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
   const assets = Array.isArray(rel.assets) ? rel.assets : [];
 
   // Only the published Android installer, never an arbitrary APK in a release.
-  const apk = assets.find((a) =>
-    a.name === `IslamicLib-Android-v${latestVersion}.apk` && !!a.browser_download_url,
-  );
+  const apk = assets.find((a) => a.name === 'IslamicLib-Android-latest.apk' && !!a.browser_download_url)
+    ?? assets.find((a) => a.name === `IslamicLib-Android-v${latestVersion}.apk` && !!a.browser_download_url);
 
   return {
     currentVersion: APP_VERSION,

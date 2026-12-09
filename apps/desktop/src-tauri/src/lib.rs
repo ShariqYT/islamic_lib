@@ -1455,10 +1455,12 @@ fn download_installer_inner(app: &tauri::AppHandle) -> Result<(), String> {
     if components.len() != 3 || components.iter().any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit())) {
         return Err("Invalid release version.".into());
     }
-    let expected_name = format!("IslamicLib_{version}_x64-setup.exe");
-    let asset = release["assets"].as_array().and_then(|assets| assets.iter().find(|a| {
-        a["name"].as_str() == Some(expected_name.as_str())
-    })).ok_or("The latest release has no versioned NSIS setup installer.")?;
+    let versioned_name = format!("IslamicLib_{version}_x64-setup.exe");
+    let asset = release["assets"].as_array().and_then(|assets| {
+        assets.iter().find(|a| a["name"].as_str() == Some("IslamicLib-Windows-Setup.exe"))
+            .or_else(|| assets.iter().find(|a| a["name"].as_str() == Some(versioned_name.as_str())))
+    }).ok_or("The latest release has no NSIS setup installer.")?;
+    let expected_name = asset["name"].as_str().ok_or("Installer name is missing.")?;
     let url = asset["browser_download_url"].as_str().ok_or("NSIS setup download URL is missing.")?;
     let parsed = url::Url::parse(url).map_err(|_| "Invalid NSIS setup download URL.")?;
     let expected_path = format!("/ShariqYT/islamic_lib/releases/download/{tag}/{expected_name}");

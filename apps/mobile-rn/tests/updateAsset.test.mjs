@@ -6,6 +6,7 @@ const digest = `sha256:${'a'.repeat(64)}`;
 describe('Android installer metadata', () => {
   it('accepts a bounded official release with a SHA-256', () => {
     expect(isTrustedApkMetadata(url, digest, 12345)).toBe(true);
+    expect(isTrustedApkMetadata(url.replace('IslamicLib-Android-v1.2.0.apk', 'IslamicLib-Android-latest.apk'), digest, 12345)).toBe(true);
     expect(isTrustedApkMetadata(url.replace('v1.2.0.apk', 'v1.3.0.apk'), digest, 12345)).toBe(false);
   });
   it('rejects untrusted hosts, modified paths, credentials, and query strings', () => {

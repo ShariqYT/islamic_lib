@@ -21,7 +21,7 @@ Welcome to **IslamicLib v1.2.0**, an update to playback, audio opening and the i
 - The APK architecture depends on the build; the local Android build defaults to arm64-v8a. Verify that the signing key matches the existing installation before updating. Do not uninstall an existing app without backing up its data.
 - Windows installers may show an unknown publisher warning. Checksums detect corruption but are not independent publisher signatures. Investigate unexpected or malware warnings.
 - MSI and NSIS may install separately. Existing MSI users should update with MSI and verify their data before removing an installation.
-- Native installer, Open with, Default apps, playback and update behavior require testing on real Windows and Android devices. Older app versions that only recognize unversioned filenames require a manual update from the release page.
+- Native installer, Open with, Default apps, playback and update behavior require testing on real Windows and Android devices. Original v1.1.0 app update buttons open the browser for downloading; the operating system handles installation. Updater behavior depends on the installed build.
 
 ---
 
@@ -49,7 +49,7 @@ Welcome to **IslamicLib v1.2.0**, an update to playback, audio opening and the i
 #### 4. Builds & Release Tooling
 
 - Windows and Android local builds stage versioned filenames. The Android build checks that the generated native project's version matches its Expo configuration.
-- Release tooling uses versioned installer assets. Previous release assets are removed only after the latest release passes the required-asset checks; release entries and tags remain.
+- Release tooling keeps versioned installer assets and adds fixed-name compatibility copies for existing updaters. Previous release assets are removed only after the latest release passes the required-asset checks; release entries and tags remain.
 
 ---
 
