@@ -147,6 +147,8 @@ describe("robots.txt", () => {
 describe("llms.txt", () => {
   it("describes the site in the llmstxt.org format with absolute links", () => {
     const text = llmsTxt();
+    expect(text).toContain("Website interface language: English");
+    expect(text).not.toContain("?lang=<code>");
     expect(text.startsWith("# IslamicLib")).toBe(true);
     expect(text).toContain(`> ${"IslamicLib"} is a calm`);
     expect(text).toContain(`## Listen`);

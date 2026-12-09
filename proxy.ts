@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { defaultLocale, isLocale, isLegacyLocale, localeCookie } from "@/lib/i18n/locales";
+import { defaultLocale, isLegacyLocale } from "@/lib/i18n/locales";
 import { isPrivatePath } from "@/lib/seo/site";
 
 /** Serve the English interface and redirect previously shared localized links to their clean paths. */
@@ -15,14 +15,12 @@ export function proxy(request: NextRequest) {
   if (isLegacyLocale(first)) {
     const rest = pathname.slice(first.length + 1) || "/";
     const response = NextResponse.redirect(new URL(`${rest}${search}`, request.url));
-    response.cookies.set(localeCookie, defaultLocale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
     return response;
   }
 
   const requested = request.nextUrl.searchParams.get("lang");
-  if (requested && !isLocale(requested)) {
-    // Drop an invalid language rather than rendering an unlocalized page with a
-    // misleading URL that a crawler would then index.
+  if (requested !== null) {
+    // Old interface-language query parameters have no effect; keep one clean URL.
     const url = request.nextUrl.clone();
     url.searchParams.delete("lang");
     const response = NextResponse.redirect(url);

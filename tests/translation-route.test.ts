@@ -41,10 +41,9 @@ describe("guarded translation route", () => {
     expect(await response.json()).toMatchObject({ lines: ["नमस्ते"], totalBatches: 1, generated: true });
     expect(mocks.translate).toHaveBeenCalledWith(["مرحبا"], "hi", "ar");
   });
-  it("uses English as the source language for an interface preview", async () => {
-    const response = await POST(request({ scope: "interface", target: "fr", batch: 0 }));
-    expect(response.status).toBe(200);
-    expect(mocks.translate).toHaveBeenCalledWith(expect.any(Array), "fr", "en");
+  it("rejects interface translations while retaining lyric translation", async () => {
+    expect((await POST(request({ scope: "interface", target: "fr", batch: 0 }))).status).toBe(400);
+    expect(mocks.translate).not.toHaveBeenCalled();
   });
   it("rejects stale source revisions before translation", async () => {
     expect((await POST(request({ scope: "lyrics", slug: "test", target: "hi", batch: 0, revision: "0".repeat(64) }))).status).toBe(409);

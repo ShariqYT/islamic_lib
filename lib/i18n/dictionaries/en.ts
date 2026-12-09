@@ -1,6 +1,5 @@
 /**
- * English interface strings — the source of truth for every interface locale; each dictionary provides the same
- * complete key set. Placeholders such as {count} are filled with `fill()`.
+ * English interface strings. Placeholders such as {count} are filled with `fill()`.
  */
 export const en = {
   meta: {
@@ -29,11 +28,6 @@ export const en = {
     oneRecording: "1 recording",
     comingSoon: "Coming soon",
     home: "Back to home",
-  },
-  language: {
-    label: "Language",
-    choose: "Choose language",
-    changed: "Language changed",
   },
   nav: {
     main: "Main navigation",

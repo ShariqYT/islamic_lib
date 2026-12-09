@@ -140,7 +140,6 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    alternateLocale: locales.filter((locale) => locale !== "en").map((locale) => localeDetails[locale].ogLocale),
     siteName: "IslamicLib",
     title: "IslamicLib — Discover devotional recordings",
     description: SITE_DESCRIPTION,

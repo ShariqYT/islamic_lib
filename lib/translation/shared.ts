@@ -1,4 +1,3 @@
-import { en } from "@/lib/i18n/dictionaries/en";
 export const translationLanguages = [
   { id: "hi", name: "Hindi", dir: "ltr" }, { id: "bn", name: "Bengali", dir: "ltr" },
   { id: "ur", name: "Urdu", dir: "rtl" }, { id: "ar", name: "Arabic", dir: "rtl" },
@@ -8,20 +7,6 @@ export const translationLanguages = [
 ] as const;
 export type TranslationLanguage = (typeof translationLanguages)[number]["id"];
 export function translationLanguage(id: string) { return translationLanguages.find((language) => language.id === id); }
-export function flattenStrings(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (!value || typeof value !== "object") return [];
-  return Object.values(value).flatMap(flattenStrings);
-}
-export const interfaceText = flattenStrings(en);
-export function replaceInterfaceStrings(strings: string[]): typeof en {
-  let index = 0;
-  function walk(value: unknown): unknown {
-    if (typeof value === "string") return strings[index++] ?? value;
-    return Object.fromEntries(Object.entries(value as object).map(([key, child]) => [key, walk(child)]));
-  }
-  return walk(en) as typeof en;
-}
 export type TranslatableLyrics = { lines: Array<{ text: string }>; unsyncedText?: string };
 export function lyricsText(lyrics: TranslatableLyrics) { return [...lyrics.lines.map((line) => line.text), ...(lyrics.unsyncedText ? [lyrics.unsyncedText] : [])]; }
 export function translationBatches(strings: string[]) {

@@ -152,17 +152,9 @@ export function hreflangFor(locale: Locale): string {
   return localeDetails[locale].ogLocale.replace("_", "-");
 }
 
-/**
- * The site serves one URL per language through a cookie, so there is exactly one
- * canonical URL per path and language alternates are expressed with `?lang=`.
- * `proxy.ts` honours that query parameter (it is also what the language switcher
- * links to), which keeps every alternate resolvable by a crawler that never
- * sends cookies.
- */
-export function localizedUrl(path: string, locale: Locale, base = resolveSiteUrl()): string {
-  const url = new URL(absoluteUrl(path, base));
-  if (locale !== defaultLocale) url.searchParams.set("lang", locale);
-  return url.toString();
+/** The single public English URL; old localized URLs redirect to it. */
+export function localizedUrl(path: string, _locale: Locale, base = resolveSiteUrl()): string {
+  return new URL(absoluteUrl(path, base)).toString();
 }
 
 /**
@@ -180,23 +172,13 @@ export function siteLanguageAlternates(path = "/"): Record<string, string> {
   return languages;
 }
 
-/** The public URL of one path in one language (the shape `hreflang` uses). */
+/** Public paths do not carry an interface language. */
 export function localizedPath(path: string, locale: Locale): string {
-  if (locale === defaultLocale) return path;
-  const separator = path.includes("?") ? "&" : "?";
-  return `${path}${separator}lang=${locale}`;
+  void locale;
+  return path;
 }
 
-/**
- * `alternates` block for `generateMetadata`: canonical + every language alternate.
- *
- * `locale` is the language *this* response is in, so `/explore?lang=ur`
- * canonicalises to `/explore?lang=ur` — a self-referencing canonical. Google
- * requires every URL named in an `hreflang` set to be its own canonical; without
- * that it discards the whole cluster ("no self-referencing canonical") and none of
- * the language alternates are honoured. The path itself stays locale-free, so
- * there is still exactly one canonical per language per page.
- */
+/** Canonical English URL and default alternate. */
 export function languageAlternates(path: string, locale: Locale = defaultLocale, base = resolveSiteUrl()) {
   const languages: Record<string, string> = {};
   for (const item of locales) languages[hreflangFor(item)] = localizedUrl(path, item, base);
@@ -213,8 +195,7 @@ export function sitemapAlternates(path: string, base = resolveSiteUrl()) {
 }
 
 /**
- * Metadata block for one page: canonical path, `hreflang` set for all ten
- * languages, and the Open Graph/Twitter copy that should follow it.
+ * Metadata block for one page: the English canonical path and social preview.
  *
  * Pages call `pageMetadata({ path, title, description })` and spread the result,
  * so the canonical, the alternates and the social preview are never edited

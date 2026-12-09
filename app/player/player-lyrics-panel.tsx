@@ -177,7 +177,7 @@ export function PlayerLyricsPanel({
             </>}
     </div>
     {showingGoogle && <p className="player-lyrics-sync-note">{translationLanguage(generated.target)?.name} · Google translation / unreviewed. Timings follow original lines, not translated word timestamps.</p>}
-    {lyrics && !loading && !error && <GoogleTranslationControl scope="lyrics" slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("google"); }} onReset={() => setSelectedLanguage("original")} />}
+    {lyrics && !loading && !error && <GoogleTranslationControl slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("google"); }} onReset={() => setSelectedLanguage("original")} />}
     {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Automatic word pacing is an estimate; manually captured line starts are closer. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}
   </section>;
 }

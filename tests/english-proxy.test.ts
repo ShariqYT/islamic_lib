@@ -7,12 +7,13 @@ describe("English-only website routing", () => {
     const response = proxy(new NextRequest("https://example.com/ur/explore?sort=new"));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("https://example.com/explore?sort=new");
-    expect(response.cookies.get("nl-lang")?.value).toBe("en");
+    expect(response.cookies.get("nl-lang")).toBeUndefined();
   });
   it("ignores old language cookies and removes non-English language query parameters", () => {
     const response = proxy(new NextRequest("https://example.com/explore", { headers: { cookie: "nl-lang=ar" } }));
     expect(response.headers.get("x-middleware-rewrite")).toBe("https://example.com/en/explore");
     const redirect = proxy(new NextRequest("https://example.com/explore?lang=ur&sort=new"));
     expect(redirect.headers.get("location")).toBe("https://example.com/explore?sort=new");
+    expect(proxy(new NextRequest("https://example.com/explore?lang=en")).headers.get("location")).toBe("https://example.com/explore");
   });
 });
