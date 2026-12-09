@@ -1487,7 +1487,8 @@ fn download_installer_inner(app: &tauri::AppHandle) -> Result<(), String> {
         }
         output.flush().map_err(|e| e.to_string())?;
         drop(output);
-        if written != total || format!("{:x}", hasher.finalize()) != digest { return Err("The NSIS setup did not match the release checksum.".into()); }
+        let actual_digest: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+        if written != total || actual_digest != digest { return Err("The NSIS setup did not match the release checksum.".into()); }
         if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
         #[cfg(target_os = "windows")]
         {
