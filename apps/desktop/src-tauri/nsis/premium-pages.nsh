@@ -14,14 +14,14 @@ Var PremiumFont
 Var PremiumTitleFont
 
 !macro PremiumLabel X Y W H TEXT COLOR BG
-  ${NSD_CreateLabel} ${X} ${Y} ${W} ${H} ${TEXT}
+  ${NSD_CreateLabel} ${X} ${Y} ${W} ${H} "${TEXT}"
   Pop $PremiumControl
   SetCtlColors $PremiumControl ${COLOR} ${BG}
   SendMessage $PremiumControl ${WM_SETFONT} $PremiumFont 1
 !macroend
 
 !macro PremiumHeading X Y W H TEXT
-  ${NSD_CreateLabel} ${X} ${Y} ${W} ${H} ${TEXT}
+  ${NSD_CreateLabel} ${X} ${Y} ${W} ${H} "${TEXT}"
   Pop $PremiumControl
   SetCtlColors $PremiumControl 1B2441 F8F5EE
   SendMessage $PremiumControl ${WM_SETFONT} $PremiumTitleFont 1
