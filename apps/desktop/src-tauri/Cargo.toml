@@ -1,6 +1,6 @@
 [package]
 name = "islamiclib-desktop"
-version = "1.1.0"
+version = "1.2.0"
 description = "IslamicLib — nasheed media player for Windows (online streaming, offline playback)"
 authors = ["Mohammad Shariq <shariqmohd737@gmail.com> (https://shariqmohammad.vercel.app)"]
 publish = false
