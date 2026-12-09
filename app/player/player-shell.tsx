@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerTrack } from "@/lib/player/types";
 import { showToast } from "@/app/ui/toast-viewport";
 import { useRemotePlayback } from "@/app/player/use-remote-playback";
-import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { usePlayerStore } from "@/lib/player/store";
 import { isSleepTimerExpired } from "@/lib/player/sleep-timer";
@@ -61,7 +60,6 @@ export function PlayerShell() {
   const serverUpdatedAt = usePlayerStore((state) => state.serverUpdatedAt);
   const syncedUserId = usePlayerStore((state) => state.syncedUserId);
   const hydrateSyncedState = usePlayerStore((state) => state.hydrateSyncedState);
-  const pathname = usePathname();
   const { data: authSession, status: sessionStatus } = useSession();
   // Only accounts with a personal library sync playback and record listening history;
   // skipping the requests for everyone else avoids guaranteed 401/403 responses.
@@ -155,14 +153,14 @@ export function PlayerShell() {
       return;
     }
     void refreshSyncedPlayer();
-  }, [pathname, refreshSyncedPlayer, canSyncLibrary]);
+  }, [refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
     if (!canSyncLibrary) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshSyncedPlayer();
     };
-    const interval = window.setInterval(refreshWhenVisible, 30_000);
+    const interval = window.setInterval(refreshWhenVisible, 60_000);
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {

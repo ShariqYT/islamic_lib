@@ -29,7 +29,7 @@ export function WebsiteStatsView({ stats, latest, detailed = false }: { stats: S
   return <>
     {!stats && <p role="status" className="website-stats-note">Some statistics are unavailable because the database could not be reached. No values have been estimated.</p>}
     <div className="website-stats-grid">{cards.map(card => <article className="website-stat-card" key={card.label}><span>{card.label}</span><strong>{card.value === null ? "Unavailable" : number(card.value)}</strong><small>{card.hint}</small></article>)}</div>
-    <p className="website-stats-note">Downloads may update daily and are not installs or unique people. Deleted assets not previously recorded are excluded. Plays include listens of at least 30 seconds or completed listens in retained signed-in history; deleted history and offline or unrecorded plays are excluded. Visitor counts are approximate and start when tracking is enabled.</p>
+    <p className="website-stats-note">Statistics can be up to several minutes old. Downloads may update daily and are not installs or unique people. Deleted assets not previously recorded are excluded. Plays include listens of at least 30 seconds or completed listens in retained signed-in history; deleted history and offline or unrecorded plays are excluded. Visitor counts are approximate and start when tracking is enabled.</p>
     {stats?.downloads.lastObserved && <p className="website-stats-note">Latest recorded download observation: {stats.downloads.lastObserved.toISOString().slice(0, 10)} UTC.</p>}
   </>;
 }

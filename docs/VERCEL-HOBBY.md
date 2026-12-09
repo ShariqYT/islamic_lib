@@ -1,10 +1,8 @@
 # Vercel Hobby — cost & performance profile
 
-Everything here is enforced by code in this repository, not by dashboard
-settings. It targets the four Hobby meters that matter: **Fluid Active CPU**,
+These measures are in the repository; Vercel behavior and dashboard settings also affect the results. They target four important Hobby meters: **Fluid Active CPU**,
 **Image Optimization (transformations + cache writes)**, **Fast Origin
-Transfer**, and **CDN Requests**. All 344 unit tests and `next build` pass with
-this configuration.
+Transfer**, and **CDN Requests**. Actual savings depend on traffic and cache hit rates; compare the Vercel dashboard before and after deployment.
 
 ---
 
@@ -30,7 +28,7 @@ Now (`app/(site)/app/page.tsx`, `lib/releases/download-availability.ts`):
   `/api/releases/download/<platform>?format=json` whether the file exists, then
   triggers a single same-tab navigation (no `target="_blank"`, so no pop-up
   blocker kills it).
-* **Streamed through our origin.** The download route resolves the asset (and a
+* **Not streamed through our origin.** The download route resolves the asset (and a
   short-lived signed URL when a token is configured) and redirects once; the
   browser saves the file without a second window.
 
@@ -38,7 +36,7 @@ Now (`app/(site)/app/page.tsx`, `lib/releases/download-availability.ts`):
 
 | Before | After |
 | --- | --- |
-| `getLatestRelease()` called `api.github.com` on **every** `/app` render and every `/api/releases/latest` hit | `getLatestReleaseCached()` / `fetchGithubReleaseStateCached()` use `"use cache" + cacheLife("hours") + cacheTag("github-release")`; one invocation per hour covers all visitors |
+| `getLatestRelease()` called `api.github.com` on **every** `/app` render and every `/api/releases/latest` hit | `getLatestReleaseCached()` / `fetchGithubReleaseStateCached()` use `"use cache" + cacheLife("hours") + cacheTag("github-release")`; hourly lifetime, subject to per-instance cache eviction and revalidation |
 | `/app` revalidated every **5 min** (build output showed `Revalidate 5m`) | **1 h** (`1h / 1d` in the build table) |
 | Hisn al-Muslim proxy refetched upstream on every open, `no-store` | Upstream `revalidate: 86400`, response `s-maxage=86400, stale-while-revalidate=604800` |
 | OG cards re-rendered (Satori + resvg WASM) per crawler hit | `Cache-Control: s-maxage=2592000, stale-while-revalidate=604800` set inside `ogCard()` |
@@ -52,8 +50,7 @@ Now (`app/(site)/app/page.tsx`, `lib/releases/download-availability.ts`):
 
 Every `<Image>` in the app already passed `unoptimized`; the config now makes it
 global. No transformations are billed and **no optimizer cache writes** are
-created. Artwork is served at its source size (600×600 catalogue tiles, 96 px
-avatars), which is what the layouts use anyway.
+created. Artwork is served at its original uploaded size, not resized by Vercel. Large uploaded covers can still use significant browser bandwidth and R2 egress; choose suitably sized images before upload.
 
 ## 4. Fast Origin Transfer
 
@@ -64,18 +61,34 @@ avatars), which is what the layouts use anyway.
   only bytes that cross the function boundary are JSON.
 * Downloads redirect to the asset instead of streaming the installer through a
   function.
-* OG images and Hisn JSON are the only image/text payloads still produced by a
-  function, both now with month/day edge lifetimes.
+* Generated OG images and Hisn JSON use month/day edge lifetimes. Other dynamic responses still use functions.
+* Static word-by-word Qur’an JSON and prayer illustrations have bounded browser and CDN caching. Changes to these files may take up to a day or a week respectively to reach all caches.
 
-## 5. CDN Requests
+## 5. Lower repeated application work
+
+* Public home/admin aggregate statistics are cached for five minutes per warm
+  function instance; the UI identifies them as potentially a few minutes old.
+  Missing database results still show as unavailable, not fabricated totals.
+  This is not a shared durable cache, so cold starts and multiple instances may
+  each recompute. No authenticated data is placed in this cache.
+* Cross-device player state polls once per minute while visible rather than
+  twice, and still refreshes when the window regains focus. Sync across two
+  active devices may take up to a minute; listening history and qualifying-play
+  tracking retain their existing intervals.
+* Catalog track cards no longer prefetch each visible track, artist and album.
+  This can reduce speculative function work and transferred RSC payloads, at
+  the cost of slightly slower first navigation to those links.
+* Brand PNGs are compressed losslessly. On-the-fly image optimization remains
+  disabled; artwork redirects, signed media and rights checks remain uncached.
+
+## 6. CDN Requests
 
 * `optimizePackageImports: ["lucide-react"]` keeps icon barrels tree-shaken, so
   each route fetches only the chunks it renders.
 * `cacheComponents` + `partialPrefetching` stay enabled: eligible HTML shells can be cached and prefetched links reuse the same payload.
-* `/api/catalog/*` responses keep `s-maxage` (60 s) + `stale-while-revalidate`
-  (300 s), so browsing does not re-query MongoDB per keystroke.
+* Selected public catalog lists use `s-maxage=60` and `stale-while-revalidate=300`; private or permission-sensitive endpoints remain uncached.
 
-## 6. Known limits on Hobby (documented, not hidden)
+## 7. Known limits on Hobby (documented, not hidden)
 
 * **Cron frequency** — Hobby allows daily crons only. `vercel.json` therefore
   declares just the daily maintenance job. Reminder fan-out (`/api/cron/reminders`)
@@ -88,10 +101,10 @@ avatars), which is what the layouts use anyway.
   honour. If Cloudflare sits in front, keep its cache level at *Standard* and do
   not enable “Cache Everything”, or authenticated pages would be shared.
 
-## 7. Verifying after a deploy
+## 8. Verifying after a deploy
 
 ```bash
-# should be a single GitHub-backed render, then cache hits
+# check the release response cache policy (cache misses may still invoke the function)
 curl -sI https://islamiclib.vercel.app/api/releases/latest | grep -i cache-control
 # should be a redirect (302) to a real asset, or a 404/409/503 with JSON
 curl -s "https://islamiclib.vercel.app/api/releases/download/windows-msi?format=json"

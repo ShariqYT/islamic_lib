@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { connectToDatabase } from "@/lib/db/connect";
 import { TrackModel } from "@/models/track";
 import { ArtistModel } from "@/models/artist";
@@ -9,7 +10,10 @@ import { ListeningHistoryModel } from "@/models/listening-history";
 import { WebsiteVisitorModel } from "@/models/website-visitor";
 import { getDownloadTotals } from "./downloads";
 
+/** Public aggregate counts only; failures propagate so unavailable values are never fabricated. */
 export async function getWebsiteStats() {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 300, expire: 600 });
   await connectToDatabase();
   const [recordings, artists, albums, playlists, users, visitors, listening, downloads] = await Promise.all([
     TrackModel.countDocuments({ status: "PUBLISHED" }), ArtistModel.countDocuments({ status: "PUBLISHED" }),

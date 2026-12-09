@@ -64,14 +64,14 @@ export function TrackCard({ track, position, positionLabel, tags = [], note, met
           <span className="tc-eq" aria-hidden="true"><i /><i /><i /></span>
         </span>
       ) : null}
-      <Link className="tc-art-link" href={`/tracks/${track.slug}`} tabIndex={-1} aria-hidden="true">
+      <Link prefetch={false} className="tc-art-link" href={`/tracks/${track.slug}`} tabIndex={-1} aria-hidden="true">
         <CatalogArtwork src={track.artworkUrl} title={track.title} className="tc-art" />
       </Link>
       <div className="tc-main">
-        <Heading className="tc-title" lang={languageTag(track.language)}><Link href={`/tracks/${track.slug}`} dir="auto">{track.title}</Link></Heading>
+        <Heading className="tc-title" lang={languageTag(track.language)}><Link prefetch={false} href={`/tracks/${track.slug}`} dir="auto">{track.title}</Link></Heading>
         <p className="tc-sub">
-          {track.primaryArtist.slug ? <Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> : <span>{track.primaryArtist.name}</span>}
-          {albumTitle ? <>{" "}<span aria-hidden="true">·</span>{" "}{albumSlug ? <Link href={`/albums/${albumSlug}`}>{albumTitle}</Link> : <span>{albumTitle}</span>}</> : null}
+          {track.primaryArtist.slug ? <Link prefetch={false} href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link> : <span>{track.primaryArtist.name}</span>}
+          {albumTitle ? <>{" "}<span aria-hidden="true">·</span>{" "}{albumSlug ? <Link prefetch={false} href={`/albums/${albumSlug}`}>{albumTitle}</Link> : <span>{albumTitle}</span>}</> : null}
           {detail ? <>{" "}<span aria-hidden="true">·</span>{" "}{detail}</> : null}
         </p>
         {note ? <p className="tc-note">{note}</p> : null}
