@@ -1,3 +1,4 @@
+import { canCancelDirectReview } from "@/lib/submissions/direct-upload-policy";
 import "server-only";
 import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
@@ -83,6 +84,7 @@ export async function startSubmission(input: {
   request: Request;
   data: SubmissionUpload;
   adminDirect?: boolean;
+  submissionId?: string;
 }) {
   getR2Environment();
   const allowed = await consumeAuthAttempt({
@@ -94,7 +96,7 @@ export async function startSubmission(input: {
   });
   if (!allowed) throw new SubmissionResourceError(429, "Upload limit reached. Try again later.");
 
-  const submissionId = new Types.ObjectId();
+  const submissionId = input.submissionId ? objectId(input.submissionId) : new Types.ObjectId();
   const uploader = objectId(input.userId);
   const uploadObjectKey = `upload-staging/${input.userId}/${submissionId.toString()}/audio`;
   const uploadArtworkObjectKey = input.data.artwork
@@ -345,7 +347,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
   return { submissionId, status: "PENDING" as const };
 }
 
-export async function cancelOwnSubmission(userId: string, submissionId: string) {
+export async function cancelOwnSubmission(userId: string, submissionId: string, options?: { directReview?: boolean }) {
   await connectToDatabase();
   const submissionObjectId = objectId(submissionId);
   const uploader = objectId(userId);
@@ -355,11 +357,12 @@ export async function cancelOwnSubmission(userId: string, submissionId: string) 
   try {
     await session.withTransaction(async () => {
       const submission = await SubmissionModel.findOne({ _id: submissionObjectId, uploader })
-        .select("status +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey")
+        .select("status reviewer +adminDirect +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey")
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
-      if (!canUploaderCancelSubmission(submission.status)) {
+      const ownDirectReview = canCancelDirectReview({ enabled: options?.directReview, adminDirect: submission.adminDirect, status: submission.status, reviewerId: submission.reviewer?.toString(), uploaderId: userId });
+      if (!canUploaderCancelSubmission(submission.status) && !ownDirectReview) {
         throw new SubmissionResourceError(409, "A submission can only be withdrawn while it is a draft, uploading, or waiting for review.");
       }
 
@@ -376,7 +379,7 @@ export async function cancelOwnSubmission(userId: string, submissionId: string) 
         action: "SUBMISSION_CANCELLED",
         subjectType: "NasheedSubmission",
         subjectId: submissionObjectId,
-        summary: "The uploader withdrew the submission before a reviewer started work.",
+        summary: ownDirectReview ? "The administrator withdrew their own direct upload during review." : "The uploader withdrew the submission before a reviewer started work.",
       }], { session });
 
       storageKeys = [submission.uploadObjectKey, submission.audioObjectKey, submission.uploadArtworkObjectKey, submission.artworkObjectKey]

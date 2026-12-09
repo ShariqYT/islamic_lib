@@ -20,7 +20,7 @@ export async function POST(request: Request, context: Context) {
     const existing = await SubmissionModel.findOne({ _id: id.data, uploader: actor.id, adminDirect: true }).select("status reviewer publishedTrack").lean();
     if (!existing) return Response.json({ error: "Admin upload not found." }, { status: 404 });
     if (data.action === "cancel") {
-      const result = await cancelOwnSubmission(actor.id, id.data);
+      const result = await cancelOwnSubmission(actor.id, id.data, { directReview: true });
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     }
     if (data.action === "refresh") return Response.json(await refreshSubmissionUploadUrl(actor.id, id.data), { headers: { "Cache-Control": "no-store" } });
