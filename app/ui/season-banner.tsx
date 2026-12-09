@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
-import { ArrowRight, MoonStar, PartyPopper, Sparkles } from "lucide-react";
+import { ArrowRight, MoonStar, PartyPopper, Sun } from "lucide-react";
 import { currentSeason, toHijri } from "@/lib/hijri/calendar";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { useNow } from "@/app/ui/use-now";
@@ -19,7 +19,7 @@ export function SeasonBanner() {
   const copy = season.kind === "ramadan"
     ? { icon: MoonStar, title: t.season.ramadanTitle, detail: fill(t.season.ramadanDetail, { day: season.day }), tone: "ramadan" }
     : season.kind === "dhul-hijjah"
-      ? { icon: Sparkles, title: t.season.hajjTitle, detail: season.day === 9 ? t.season.arafahToday : fill(t.season.hajjDay, { day: season.day }), tone: "hajj" }
+      ? { icon: Sun, title: t.season.hajjTitle, detail: season.day === 9 ? t.season.arafahToday : fill(t.season.hajjDay, { day: season.day }), tone: "hajj" }
       : { icon: PartyPopper, title: season.kind === "eid-al-fitr" ? t.season.eidFitr : t.season.eidAdha, detail: t.season.eidDetail, tone: "eid" };
   const Icon = copy.icon;
   return (

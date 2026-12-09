@@ -1,4 +1,4 @@
-import { defaultLocale, localeDetails, locales, type Locale } from "@/lib/i18n/locales";
+import { defaultLocale, isLegacyLocale, localeDetails, locales, type Locale } from "@/lib/i18n/locales";
 
 /**
  * Canonical origin and the one place every crawler-facing surface reads it from.
@@ -110,7 +110,7 @@ export function isPrivatePath(path: string): boolean {
 /** `/ur/explore` → `/explore`; leaves non-locale paths untouched. */
 export function stripLocale(path: string): string {
   const [first, ...rest] = path.split("/").filter(Boolean);
-  if (first && (locales as readonly string[]).includes(first)) return `/${rest.join("/")}`;
+  if (first && isLegacyLocale(first)) return `/${rest.join("/")}`;
   return path.startsWith("/") ? path : `/${path}`;
 }
 

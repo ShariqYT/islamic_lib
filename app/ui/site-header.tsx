@@ -5,13 +5,11 @@ import { BrandLogo } from "@/app/ui/brand-logo";
 import { SiteNavigation } from "@/app/ui/site-navigation";
 import { ThemeToggle } from "@/app/ui/theme-toggle";
 import { HeaderAuthActions } from "@/app/ui/header-auth-actions";
-import { LanguageSwitcher } from "@/app/ui/language-switcher";
-import { getDictionary, getLocale } from "@/lib/i18n/server";
-import { localeDetails } from "@/lib/i18n/locales";
+import { getDictionary } from "@/lib/i18n/server";
 
 /** Rendered inside the root layout's AuthSessionProvider. */
 export async function SiteHeader() {
-  const [t, locale] = await Promise.all([getDictionary(), getLocale()]);
+  const t = await getDictionary();
   return (
     <>
     <header className="site-header">
@@ -22,7 +20,6 @@ export async function SiteHeader() {
         </Suspense>
         <div className="header-actions">
           <Link className="header-search" href="/search" aria-label={t.header.searchLibrary}><Search size={17} aria-hidden="true" /><span>{t.nav.search}</span></Link>
-          <LanguageSwitcher />
           <ThemeToggle />
           <Suspense fallback={<span className="header-auth-placeholder" aria-hidden="true" />}>
             <HeaderAuthActions />
@@ -30,12 +27,6 @@ export async function SiteHeader() {
         </div>
       </div>
     </header>
-    {!localeDetails[locale].reviewed ? (
-      <aside className="language-review-banner" lang="en" dir="ltr" aria-label="Translation review status">
-        <strong>Machine-translated · unreviewed</strong>
-        <span>{localeDetails[locale].english} interface first pass. Some sections may remain in English.</span>
-      </aside>
-    ) : null}
     </>
   );
 }

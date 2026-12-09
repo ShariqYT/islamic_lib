@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight, AudioLines } from "lucide-react";
 import { BrandLogo } from "@/app/ui/brand-logo";
 import { FooterAccountLink } from "@/app/ui/footer-account-link";
-import { LanguageSwitcher } from "@/app/ui/language-switcher";
 import { getDictionary } from "@/lib/i18n/server";
 
 export async function SiteFooter() {
@@ -33,7 +32,7 @@ export async function SiteFooter() {
           <Link href="/copyright">{f.copyright}</Link><Link href="/feedback">{f.feedback}</Link><Link href="/copyright/report">{f.report}</Link><Link href="/#website-statistics">Statistics</Link><Link href="/privacy">{f.privacy}</Link><Link href="/terms">{f.terms}</Link>
         </nav>
       </div>
-      <div className="footer-bottom page-width"><span>© IslamicLib</span><LanguageSwitcher variant="inline" /><span className="footer-bottom-note"><span aria-hidden="true">✦</span> {f.madeFor}</span></div>
+      <div className="footer-bottom page-width"><span>© IslamicLib</span><span className="footer-bottom-note">{f.madeFor}</span></div>
     </footer>
   );
 }

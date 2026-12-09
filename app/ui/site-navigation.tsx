@@ -6,17 +6,16 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
-import { BellRing, BookOpen, ChevronDown, Compass, Copyright, Disc3, FileText, Flame, Info, Library, ListMusic, LogIn, Menu, MessageSquare, Mic2, Moon, PartyPopper, Radio, Search, ShieldCheck, Smartphone, Sparkles, UploadCloud, UserPlus, X } from "lucide-react";
+import { BellRing, BookOpen, ChevronDown, Compass, Copyright, Disc3, FileText, Flame, Info, Library, ListMusic, LogIn, Menu, MessageSquare, Mic2, Moon, PartyPopper, Radio, Search, ShieldCheck, Smartphone, UploadCloud, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import { InstallAppButton } from "@/app/ui/install-app";
-import { LanguageSwitcher } from "@/app/ui/language-switcher";
 import { useI18n } from "@/app/ui/i18n";
 import { isNavigationPathActive } from "@/lib/navigation/path";
 
 /** Shown in the desktop bar and as the first tiles of the mobile menu. */
 const primaryLinks = [
-  { href: "/", key: "discover", icon: Sparkles },
+  { href: "/", key: "discover", icon: Compass },
   { href: "/explore", key: "explore", icon: Compass },
   { href: "/trending", key: "trending", icon: Flame },
   { href: "/new-releases", key: "newReleases", icon: Disc3 },
@@ -56,7 +55,7 @@ export function SiteNavigation() {
     {
       title: t.footer.discover,
       links: [
-        { href: "/", label: t.nav.discover, icon: Sparkles },
+        { href: "/", label: t.nav.discover, icon: Compass },
         { href: "/explore", label: t.footer.allRecordings, icon: Compass },
         { href: "/trending", label: t.footer.trending, icon: Flame },
         { href: "/new-releases", label: t.footer.newReleases, icon: Disc3 },
@@ -205,7 +204,6 @@ export function SiteNavigation() {
           {/* The header's Admin pill is hidden on phones to keep the bar on one line, so staff reach it here. */}
           {canOpenAdmin ? <Link className="ui-btn ui-btn-secondary" href="/admin" onClick={() => setOpenPathname(null)}><ShieldCheck size={16} aria-hidden="true" /> {t.nav.adminWorkspace}</Link> : null}
         </div> : null}
-        <div className="mobile-nav-language"><LanguageSwitcher variant="inline" /></div>
         <div className="mobile-nav-install"><InstallAppButton className="ui-btn ui-btn-ghost ui-btn-sm" label={t.nav.installApp} /></div>
       </nav>
     </div></Collapsible.Content>

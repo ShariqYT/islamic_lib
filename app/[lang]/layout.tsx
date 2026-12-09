@@ -168,9 +168,7 @@ export const viewport: Viewport = {
 };
 
 /**
- * Prerender only the locales whose strings have been reviewed (en, ur, ar). The remaining
- * locales stay fully functional — Next.js renders them on demand at request time, so the
- * build generates far fewer static pages without dropping any language.
+ * Prerender the English interface. Older localized links are redirected by the proxy.
  */
 export function generateStaticParams() {
   return locales.filter((lang) => localeDetails[lang].reviewed).map((lang) => ({ lang }));
@@ -194,7 +192,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       </head>
       <body>
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <I18nProvider locale={lang} dictionary={dictionaries[lang]}>
+        <I18nProvider locale={lang} dictionary={dictionaries.en}>
         <AuthSessionProvider>
           <SiteHeader />
           <ServiceWorkerRegistration />

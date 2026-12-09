@@ -1,6 +1,10 @@
 /** Interface languages. Content (titles, lyrics) keeps its own language; this only changes the site's chrome. */
-export const locales = ["en", "hi", "bn", "ur", "ar", "id", "tr", "fr", "es", "zh"] as const;
-export type Locale = (typeof locales)[number];
+export const legacyLocales = ["en", "hi", "bn", "ur", "ar", "id", "tr", "fr", "es", "zh"] as const;
+export type Locale = (typeof legacyLocales)[number];
+export const locales: readonly Locale[] = ["en"];
+export function isLegacyLocale(value: unknown): value is Locale {
+  return typeof value === "string" && (legacyLocales as readonly string[]).includes(value);
+}
 export const defaultLocale: Locale = "en";
 export const localeCookie = "nl-lang";
 

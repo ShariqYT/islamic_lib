@@ -10,7 +10,7 @@ import { fill } from "@/lib/i18n/fill";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search, Sparkles } from "lucide-react";
+import { ArrowRight, AudioLines, BellRing, BookOpenText, Headphones, Search, TrendingUp } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { CollectionCard } from "@/app/ui/collection-card";
 import { PlayTrackButton } from "@/app/player/play-track-button";
@@ -69,7 +69,7 @@ export async function HomeDiscovery() {
       <SeasonBanner />
       <section className="discovery-hero" aria-labelledby="home-title">
         <div className="discovery-intro">
-          <p className="discovery-eyebrow">✦  {h.eyebrow}</p>
+          <p className="discovery-eyebrow">{h.eyebrow}</p>
           <h1 id="home-title">{h.titleLine1}<br /><em>{h.titleLine2}</em></h1>
           <p className="discovery-description">{h.description}</p>
           <div className="discovery-actions"><Link className="button button-dark" href="/explore"><Headphones size={17} /> {h.findYourSound} <ArrowRight size={17} /></Link><Link className="discovery-text-link" href="/about">{h.whyHere} <ArrowRight size={15} /></Link></div>
@@ -77,7 +77,7 @@ export async function HomeDiscovery() {
         </div>
         <div className="discovery-art" aria-label={h.artLabel} data-motion="parallax" data-speed="0.06">
           <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
-          <span className="floating-tag"><Sparkles size={14} /> {h.floatingTag}</span>
+          <span className="floating-tag">{h.floatingTag}</span>
           <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>ISLAMIC<br />LIB</span><i /></div></div>
           {feature ? (
             <div className="glass-listening-card">
@@ -93,8 +93,13 @@ export async function HomeDiscovery() {
           ) : (
             <div className="glass-listening-card"><div className="listening-card-top"><span className="live-dot" /> {h.dailyReset} <Headphones size={16} /></div><h2>{h.closerLine1}<br />{h.closerLine2}</h2><div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div><Link href="/explore">{t.footer.findNextListen} <span><ArrowRight size={18} /></span></Link></div>
           )}
-          <span className="floating-note"><span>✦</span> {h.floatingNote}</span>
+          <span className="floating-note">{h.floatingNote}</span>
         </div>
+      </section>
+
+      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
+        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
       </section>
 
       <section className="discovery-statement" aria-label={h.statementLabel}>
@@ -104,7 +109,7 @@ export async function HomeDiscovery() {
       <nav className="discovery-browse" aria-label={h.browseLabel}>
         <div><span className="discovery-eyebrow">{h.browseEyebrow}</span><h2>{h.browseTitle}</h2></div>
         <Link href="/explore"><AudioLines size={19} /><span>{h.allRecordings}</span><ArrowRight size={15} /></Link>
-        <Link href="/trending"><Sparkles size={19} /><span>{h.trendingNow}</span><ArrowRight size={15} /></Link>
+        <Link href="/trending"><TrendingUp size={19} /><span>{h.trendingNow}</span><ArrowRight size={15} /></Link>
         <Link href="/new-releases"><ArrowRight size={19} /><span>{h.freshReleases}</span><ArrowRight size={15} /></Link>
         <Link href="/playlists"><Headphones size={19} /><span>{h.playlists}</span><ArrowRight size={15} /></Link>
       </nav>
@@ -161,16 +166,11 @@ export async function HomeDiscovery() {
         </Link>
         <Link className="discovery-companion discovery-companion-reminders" href="/reminders">
           <span className="discovery-companion-art" aria-hidden="true"><BellRing size={64} strokeWidth={1.1} /></span>
-          <span className="discovery-eyebrow"><Sparkles size={13} aria-hidden="true" /> {h.remindersEyebrow}</span>
+          <span className="discovery-eyebrow">{h.remindersEyebrow}</span>
           <strong>{h.remindersTitle}</strong>
           <span>{h.remindersBody}</span>
           <span className="discovery-companion-link">{h.remindersLink} <ArrowRight size={15} aria-hidden="true" /></span>
         </Link>
-      </section>
-
-      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
-        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
-        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
       </section>
 
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">{h.invitationEyebrow}</p><h2>{h.invitationLine1}<br /><em>{h.invitationLine2}</em></h2><p>{h.invitationBody}</p></div><Link className="button" href="/creators">{h.meetVoices} <ArrowRight size={16} /></Link></section>

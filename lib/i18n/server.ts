@@ -10,5 +10,5 @@ export async function getLocale(): Promise<Locale> {
 
 /** The current request's dictionary, usable from any Server Component without prop drilling. */
 export async function getDictionary(): Promise<Dictionary> {
-  return dictionaries[await getLocale()];
+  return dictionaries.en;
 }
