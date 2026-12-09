@@ -4,7 +4,8 @@ import type { NextConfig } from "next";
  * Content-Security-Policy for the website.
  *
  * `'unsafe-inline'` is required for Next.js's bootstrap script and the small
- * first-paint theme/performance scripts; everything else is restricted to the
+ * first-paint theme/performance scripts. Development additionally permits
+ * `unsafe-eval` for React debugging; production never does. Everything else is restricted to the
  * app's own origin plus the three services the site actually calls (Sentry for
  * error reports, jsDelivr for the public tafsir API, and the historical
  * hisnmuslim.com audio host for Hisn al-Muslim recitations).
@@ -12,7 +13,9 @@ import type { NextConfig } from "next";
 function contentSecurityPolicy() {
   const directives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    process.env.NODE_ENV === "development"
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
