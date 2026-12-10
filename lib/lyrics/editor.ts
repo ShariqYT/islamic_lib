@@ -35,3 +35,44 @@ function formatLrcTimestamp(milliseconds: number) {
   const centiseconds = Math.floor((milliseconds % 1_000) / 10);
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}.${String(centiseconds).padStart(2, "0")}`;
 }
+
+export type LyricWordTimes = Array<Array<number | null | undefined>>;
+
+/** Manual cues are emitted only for complete lines so partial work is never mistaken for exact timing. */
+export function incompleteWordTiming(value: string, times: LyricWordTimes) {
+  return parseLyricEditorLines(value).some((line, i) => {
+    const cues = times[i] ?? [];
+    return cues.some((time) => typeof time === "number") && line.text.split(/\s+/u).some((_, j) => typeof cues[j] !== "number");
+  });
+}
+
+export function serializeLyricsWithWordTimes(value: string, lineTimes: Array<number | undefined>, wordTimes: LyricWordTimes) {
+  const withLines = serializeLyricsWithLineTimes(value, lineTimes);
+  let index = 0;
+  return withLines.split(/\r?\n/u).map((rawLine) => {
+    if (!parseLyricEditorLines(rawLine).length) return rawLine;
+    const cues = wordTimes[index++] ?? [];
+    const text = parseLyricEditorLines(rawLine)[0].text;
+    const words = text.split(/\s+/u);
+    if (!words.every((_, i) => typeof cues[i] === "number")) return rawLine;
+    return `[${formatLrcTimestamp(cues[0] as number)}]` + words.map((word, i) => `<${formatLrcTimestamp(cues[i] as number)}>${word}`).join(" ");
+  }).join("\n");
+}
+
+/** Reject contradictory cues, including previously entered line and word timestamps. */
+export function wordTimingError(value: string, lineTimes: Array<number | undefined>, wordTimes: LyricWordTimes) {
+  if (!wordTimes.some((line) => line?.some((time) => typeof time === "number"))) return "";
+  if (incompleteWordTiming(value, wordTimes)) return "Finish capturing every word in the started line, or clear its captures before submitting.";
+  const serialized = serializeLyricsWithWordTimes(value, lineTimes, wordTimes);
+  let previous = 0;
+  for (const raw of serialized.split(/\r?\n/u)) {
+    if (!parseLyricEditorLines(raw).length) continue;
+    const tags = [...raw.matchAll(/(?:\[|<)(\d{1,3}):([0-5]\d)(?:\.(\d{1,3}))?(?:\]|>)/gu)];
+    for (const tag of tags) {
+      const time = (Number(tag[1]) * 60 + Number(tag[2])) * 1000 + Number((tag[3] ?? "0").padEnd(3, "0"));
+      if (time < previous) return "Lyric timestamps must be in playback order. Recapture the out-of-order words or clear their captures.";
+      previous = time;
+    }
+  }
+  return "";
+}

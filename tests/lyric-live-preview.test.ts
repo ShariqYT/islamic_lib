@@ -30,12 +30,16 @@ describe("live upload lyric preview", () => {
     expect(html).toMatch(/data-word-state="active">line/);
     expect(html).toContain("Word timing is estimated");
   });
+  it("previews a fully captured line at the captured word times", () => {
+    const html = renderToStaticMarkup(createElement(LyricLivePreview, { lyricsText: "First second\nThird fourth", manualLineTimes: [], manualWordTimes: [[1000, 8000]], durationSeconds: 20, currentTimeSeconds: 8.5 }));
+    expect(html).toMatch(/data-word-state="active">second/);
+  });
   it("includes the same preview inside the shared timing tools and respects locked edits", () => {
     const html = renderToStaticMarkup(createElement(LyricTimingTools, { lyricsText: timedArabic, manualLineTimes: [1000], durationSeconds: 10, currentTimeSeconds: 1.5, readOnly: true, onSeek: () => {}, onSetManualLineTimes: () => {} }));
     expect(html).toContain("Live lyrics preview");
-    expect(html).toMatch(/disabled=""[^>]*title="Capture this line/);
+    expect(html).toMatch(/disabled=""[^>]*title="Capture this word/);
     expect(html).toMatch(/data-word-state="active">فيَّ/);
-    expect(html).toContain('class="upload-lyric-line-text" dir="auto"');
+    expect(html).toContain('class="upload-word-list" dir="auto"');
     expect(html).toMatch(/aria-label="Lyric lines and timing"[^>]*tabindex="0"/i);
   });
 });

@@ -2,17 +2,18 @@
 
 import { Fragment, useMemo } from "react";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
-import { serializeLyricsWithLineTimes } from "@/lib/lyrics/editor";
+import { serializeLyricsWithWordTimes } from "@/lib/lyrics/editor";
 import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
 
 /** Uses the same parsed and estimated word cues as the published player. */
-export function LyricLivePreview({ lyricsText, manualLineTimes, durationSeconds, currentTimeSeconds }: {
+export function LyricLivePreview({ lyricsText, manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds }: {
   lyricsText: string;
   manualLineTimes: Array<number | undefined>;
+  manualWordTimes?: import("@/lib/lyrics/editor").LyricWordTimes;
   durationSeconds: number;
   currentTimeSeconds: number;
 }) {
-  const lines = useMemo(() => parseSubmissionLyrics(serializeLyricsWithLineTimes(lyricsText, manualLineTimes), undefined, durationSeconds).lines, [lyricsText, manualLineTimes, durationSeconds]);
+  const lines = useMemo(() => parseSubmissionLyrics(serializeLyricsWithWordTimes(lyricsText, manualLineTimes, manualWordTimes), undefined, durationSeconds).lines, [lyricsText, manualLineTimes, manualWordTimes, durationSeconds]);
   let activeIndex = -1;
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].startMs <= currentTimeSeconds * 1000) activeIndex = i;
@@ -39,6 +40,6 @@ export function LyricLivePreview({ lyricsText, manualLineTimes, durationSeconds,
           const state = current < activeWord ? "spoken" : current === activeWord ? "active" : "upcoming";
           return <span key={`word-${index}`} className="upload-live-lyrics-word" data-word-state={state}>{part}</span>;
         })}</p>}
-    <p className="upload-live-lyrics-note">Word timing is estimated unless word timestamps are provided. Capturing line starts can improve the match.</p>
+    <p className="upload-live-lyrics-note">Word timing is estimated unless word timestamps are provided. Captured words are used when their entire line is complete.</p>
   </section>;
 }

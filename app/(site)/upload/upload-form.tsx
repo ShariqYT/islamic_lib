@@ -11,7 +11,7 @@ import { useI18n } from "@/app/ui/i18n";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, Info, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
 import { LyricTimingTools } from "@/app/ui/lyric-timing-tools";
-import { parseLyricEditorLines, serializeLyricsWithLineTimes } from "@/lib/lyrics/editor";
+import { parseLyricEditorLines, serializeLyricsWithWordTimes, wordTimingError, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
@@ -52,6 +52,7 @@ export function UploadForm() {
   const [instrumentation, setInstrumentation] = useState("");
   const [moods, setMoods] = useState<Mood[]>([]);
   const [openSections, setOpenSections] = useState<string[]>([]);
+  const [manualWordTimes, setManualWordTimes] = useState<LyricWordTimes>([]);
   const [manualLineTimes, setManualLineTimes] = useState<Array<number | undefined>>([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadedBytes, setUploadedBytes] = useState(0);
@@ -83,6 +84,8 @@ export function UploadForm() {
     }
     audioPreviewRef.current = nextFile ? URL.createObjectURL(nextFile) : "";
     setAudioPreviewUrl(audioPreviewRef.current);
+    setManualLineTimes([]);
+    setManualWordTimes([]);
     setAudioDuration(null);
     setPreviewPositionSeconds(0);
     setFile(nextFile);
@@ -107,6 +110,7 @@ export function UploadForm() {
     setTranslation("");
     setTranslationLanguage("English");
     setManualLineTimes([]);
+    setManualWordTimes([]);
     setOpenSections([]);
   }
 
@@ -179,6 +183,9 @@ export function UploadForm() {
       return;
     }
 
+    const timingError = wordTimingError(lyricsText, manualLineTimes, manualWordTimes);
+    const timedLyrics = serializeLyricsWithWordTimes(lyricsText, manualLineTimes, manualWordTimes);
+    if (timingError || timedLyrics.length > 20_000) { setError(timingError || "Lyrics including timestamps must be at most 20,000 characters."); setStep(2); return; }
     setPending(true);
     setError("");
     setMessage("Preparing a private upload…");
@@ -197,7 +204,7 @@ export function UploadForm() {
           language: form.get("language"),
           description: description.trim() || undefined,
           credits: credits.trim() || undefined,
-          lyrics: serializeLyricsWithLineTimes(lyricsText, manualLineTimes) || undefined,
+          lyrics: timedLyrics || undefined,
           translation: translation.trim() || undefined,
           translationLanguage: translationLanguage || undefined,
           recordingType,
@@ -403,8 +410,8 @@ export function UploadForm() {
                 <div className="ui-accordion-body">
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-lyrics">Lyrics <small>{parseLyricEditorLines(lyricsText).length} lines</small></label>
-                    <textarea id="upload-lyrics" className="ui-textarea" dir="auto" lang={languageTag(summary.language)} maxLength={20_000} rows={6} value={lyricsText} onChange={(event) => { setLyricsText(event.currentTarget.value); setManualLineTimes([]); }} placeholder="Write or paste the lyrics, one line at a time." disabled={locked} />
-                    <p className="ui-hint">No timestamps required. Live lyric timing is estimated from the recording length, and you can capture line starts in the audio preview on the next step.</p>
+                    <textarea id="upload-lyrics" className="ui-textarea" dir="auto" lang={languageTag(summary.language)} maxLength={20_000} rows={6} value={lyricsText} onChange={(event) => { setLyricsText(event.currentTarget.value); setManualLineTimes([]); setManualWordTimes([]); }} placeholder="Write or paste the lyrics, one line at a time." disabled={locked} />
+                    <p className="ui-hint">No timestamps required. Live lyric timing is estimated from the recording length, and you can capture each word in the audio preview on the next step.</p>
                   </div>
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-translation">Translation <small>Optional</small></label>
@@ -460,6 +467,9 @@ export function UploadForm() {
           <LyricTimingTools
             lyricsText={lyricsText}
             manualLineTimes={manualLineTimes}
+            manualWordTimes={manualWordTimes}
+            onSetManualWordTimes={setManualWordTimes}
+            getCurrentTime={() => audioElementRef.current?.currentTime ?? previewPositionSeconds}
             durationSeconds={audioDuration ?? 0}
             currentTimeSeconds={previewPositionSeconds}
             readOnly={locked}
@@ -473,7 +483,7 @@ export function UploadForm() {
           <p className="ui-hint">JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
         </div>
         {artworkPreviewUrl && <figure className="upload-artwork-preview"><Image src={artworkPreviewUrl} alt="Selected cover artwork preview" width={176} height={176} unoptimized /><figcaption><ImagePlus size={14} aria-hidden="true" /> Cover preview <span>{artworkFile ? formatBytes(artworkFile.size) : ""}</span></figcaption></figure>}
-        <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. You can tighten it by capturing the start of each line in the preview. Word highlighting is paced automatically between lines, so you never need to timestamp every word.</p>
+        <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. Capture the start of each word in the audio preview for exact word timing. Complete every word in a started line or clear that line before submitting.</p>
       </fieldset>
 
       <fieldset className="upload-step" data-upload-step="3" hidden={step !== 3}>
