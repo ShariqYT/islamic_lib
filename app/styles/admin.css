@@ -683,3 +683,5 @@ html #main-content .admin-config-copy p { margin: 0; color: var(--muted); font-s
 @media (max-width:700px) { .bulk-rows { max-height:60dvh; padding:8px; } .bulk-footer { bottom:6px; } }
 body:has(.np-mini) .bulk-footer { bottom:110px; }
 @media (max-width:700px) { body:has(.np-mini) .bulk-footer { bottom:96px; } }
+.bulk-audio-preview > div { width:100%; }
+.bulk-audio-preview audio { width:min(100%, 640px); }

@@ -331,3 +331,17 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .upload-live-lyrics-word[data-word-state="upcoming"] { color:var(--muted); }
 .upload-live-lyrics-wait, .upload-live-lyrics-note { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
 @media (prefers-reduced-motion:reduce) { .upload-live-lyrics-word { transition:none; } }
+
+/* Timing rows must retain their natural height inside the capped scroller. */
+.upload-lyric-timing { min-width:0; }
+.upload-lyric-timing-heading strong { font-size:14px; }
+.upload-lyric-timing-heading span, .upload-lyric-capture > span, .upload-lyric-timing-footnote { font-size:12px; }
+.upload-lyric-capture-button { min-height:44px; font-size:13px; }
+.upload-lyric-reset { min-height:36px; font-size:12px; }
+.upload-lyric-timing-list { grid-auto-rows:minmax(52px, max-content); align-content:start; min-height:0; max-height:300px; overscroll-behavior:contain; }
+.upload-lyric-timing-list:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+.upload-lyric-timing-list li > button { min-height:52px; grid-template-columns:62px minmax(0,1fr) auto; gap:12px; padding:9px 12px; }
+.upload-lyric-time { font-size:12px; }
+.upload-lyric-line-text { white-space:normal; overflow-wrap:anywhere; font-size:15px; line-height:1.75; }
+.upload-lyric-timing-list small { font-size:11px; }
+@media (max-width:600px) { .upload-lyric-timing-list li > button { grid-template-columns:54px minmax(0,1fr); gap:4px 9px; } .upload-lyric-timing-list small { grid-column:2; } }

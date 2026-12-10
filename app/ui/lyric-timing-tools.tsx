@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
 import { estimateLyricTimeline } from "@/lib/lyrics/auto-timing";
 import { parseLyricEditorLines } from "@/lib/lyrics/editor";
@@ -24,10 +24,10 @@ export function LyricTimingTools({
   readOnly?: boolean;
 }) {
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
+  const listRef = useRef<HTMLOListElement>(null);
+  const userScrolledAt = useRef(0);
   const lines = useMemo(() => parseLyricEditorLines(lyricsText), [lyricsText]);
   const estimates = useMemo(() => estimateLyricTimeline(lines.map((line) => ({ text: line.text, startMs: line.startMs })), durationSeconds * 1_000), [durationSeconds, lines]);
-  if (!lines.length) return null;
-
   const selectedIndex = Math.min(selectedLineIndex, lines.length - 1);
   const selectedLine = lines[selectedIndex];
   let activeLineIndex = -1;
@@ -36,6 +36,19 @@ export function LyricTimingTools({
     if (lineTime !== undefined && lineTime <= currentTimeSeconds * 1_000) activeLineIndex = index;
     else break;
   }
+  // Follow playback only inside the list. Give a user who scrolls manually time to inspect lines.
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="time"]');
+    if (!list || !active || Date.now() - userScrolledAt.current < 4000) return;
+    const bounds = list.getBoundingClientRect();
+    const line = active.getBoundingClientRect();
+    if (line.top < bounds.top) list.scrollTop += line.top - bounds.top;
+    else if (line.bottom > bounds.bottom) list.scrollTop += line.bottom - bounds.bottom;
+  }, [activeLineIndex]);
+
+  if (!lines.length) return null;
+
   const stampCurrentLine = () => {
     if (!selectedLine || durationSeconds <= 0) return;
     const updated = [...manualLineTimes];
@@ -59,7 +72,7 @@ export function LyricTimingTools({
       </button>
       <span>{formatLyricClock(currentTimeSeconds)} / {formatLyricClock(durationSeconds)} · press Enter repeatedly while listening</span>
     </div>
-    <ol className="upload-lyric-timing-list" aria-label="Lyric lines and timing">
+    <ol ref={listRef} className="upload-lyric-timing-list" aria-label="Lyric lines and timing" tabIndex={0} onWheel={() => { userScrolledAt.current = Date.now(); }} onTouchMove={() => { userScrolledAt.current = Date.now(); }} onPointerDown={() => { userScrolledAt.current = Date.now(); }} onKeyDown={(event) => { if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) userScrolledAt.current = Date.now(); }}>
       {lines.map((line, index) => {
         const manuallyCaptured = manualLineTimes[index] !== undefined;
         const timeMs = manualLineTimes[index] ?? line.startMs ?? estimates[index]?.startMs;
@@ -68,7 +81,7 @@ export function LyricTimingTools({
         return <li key={`${index}-${line.text}`} className={classes || undefined} aria-current={index === activeLineIndex ? "time" : undefined}>
           <button type="button" onClick={() => { setSelectedLineIndex(index); if (timeMs !== undefined) onSeek(timeMs / 1_000); }} aria-label={`Select line ${index + 1}: ${line.text}`}>
             <span className="upload-lyric-time">{timeMs === undefined ? "--:--" : formatLyricClock(timeMs / 1_000)}</span>
-            <span className="upload-lyric-line-text">{line.text}</span>
+            <span className="upload-lyric-line-text" dir="auto">{line.text}</span>
             <small>{source}</small>
           </button>
         </li>;

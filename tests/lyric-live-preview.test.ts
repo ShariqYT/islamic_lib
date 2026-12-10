@@ -35,5 +35,7 @@ describe("live upload lyric preview", () => {
     expect(html).toContain("Live lyrics preview");
     expect(html).toMatch(/disabled=""[^>]*title="Capture this line/);
     expect(html).toMatch(/data-word-state="active">فيَّ/);
+    expect(html).toContain('class="upload-lyric-line-text" dir="auto"');
+    expect(html).toMatch(/aria-label="Lyric lines and timing"[^>]*tabindex="0"/i);
   });
 });
