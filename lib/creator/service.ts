@@ -166,13 +166,17 @@ export async function saveOwnCreatorProfile(userId: string, input: CreatorProfil
         {
           $set: {
             displayName: input.displayName,
-            biography: input.biography,
-            websiteUrl: input.websiteUrl,
+            ...(input.biography === undefined ? {} : { biography: input.biography }),
+            ...(input.websiteUrl === undefined ? {} : { websiteUrl: input.websiteUrl }),
             socialLinks: input.socialLinks,
             support: input.support && (input.support.links.length || input.support.upiId) ? input.support : null,
             ...(returnToReview ? { status: "PENDING", verifiedAt: null } : {}),
           },
-          $setOnInsert: { user, status: "PENDING", verifiedAt: null },
+          $unset: {
+            ...(input.biography === undefined ? { biography: 1 } : {}),
+            ...(input.websiteUrl === undefined ? { websiteUrl: 1 } : {}),
+          },
+          $setOnInsert: { user, ...(returnToReview ? {} : { status: "PENDING", verifiedAt: null }) },
         },
         { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true, session },
       ).select("displayName biography websiteUrl socialLinks support status verifiedAt updatedAt").lean();
