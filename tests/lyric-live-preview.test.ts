@@ -34,6 +34,14 @@ describe("live upload lyric preview", () => {
     const html = renderToStaticMarkup(createElement(LyricLivePreview, { lyricsText: "First second\nThird fourth", manualLineTimes: [], manualWordTimes: [[1000, 8000]], durationSeconds: 20, currentTimeSeconds: 8.5 }));
     expect(html).toMatch(/data-word-state="active">second/);
   });
+  it("shows progress and playback helpers for timing words", () => {
+    const html = renderToStaticMarkup(createElement(LyricTimingTools, { lyricsText: "First second", manualLineTimes: [], manualWordTimes: [[1000]], durationSeconds: 10, currentTimeSeconds: 1.5, onSeek: () => {}, onSetManualLineTimes: () => {}, onSetManualWordTimes: () => {}, onSetPlaybackRate: () => {} }));
+    expect(html).toContain("1 / 2");
+    expect(html).toContain("Rewind 3 seconds");
+    expect(html).toContain("Undo last capture");
+    expect(html).toContain("0.75×");
+    expect(html).toContain("Playback speed does not change the saved timestamps");
+  });
   it("includes the same preview inside the shared timing tools and respects locked edits", () => {
     const html = renderToStaticMarkup(createElement(LyricTimingTools, { lyricsText: timedArabic, manualLineTimes: [1000], manualWordTimes: [[1000, 2000]], durationSeconds: 10, currentTimeSeconds: 1.5, readOnly: true, onSeek: () => {}, onSetManualLineTimes: () => {} }));
     expect(html).toContain("Live lyrics preview");

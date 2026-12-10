@@ -1,22 +1,32 @@
 "use client";
 
-import { Fragment, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import { serializeLyricsWithWordTimes } from "@/lib/lyrics/editor";
 import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
 
 /** Uses the same parsed and estimated word cues as the published player. */
-export function LyricLivePreview({ lyricsText, manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds }: {
+export function LyricLivePreview({ lyricsText, manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds, getCurrentTime }: {
   lyricsText: string;
   manualLineTimes: Array<number | undefined>;
   manualWordTimes?: import("@/lib/lyrics/editor").LyricWordTimes;
   durationSeconds: number;
   currentTimeSeconds: number;
+  getCurrentTime?: () => number;
 }) {
+  // Native timeupdate events can be hundreds of milliseconds apart. Sampling
+  // the media clock keeps the preview closer to the captured word boundaries.
+  const [sampledTime, setSampledTime] = useState(currentTimeSeconds);
+  useEffect(() => {
+    if (!getCurrentTime) return;
+    const timer = window.setInterval(() => setSampledTime(getCurrentTime()), 50);
+    return () => window.clearInterval(timer);
+  }, [getCurrentTime]);
+  const position = getCurrentTime ? sampledTime : currentTimeSeconds;
   const lines = useMemo(() => parseSubmissionLyrics(serializeLyricsWithWordTimes(lyricsText, manualLineTimes, manualWordTimes), undefined, durationSeconds).lines, [lyricsText, manualLineTimes, manualWordTimes, durationSeconds]);
   let activeIndex = -1;
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i].startMs <= currentTimeSeconds * 1000) activeIndex = i;
+    if (lines[i].startMs <= position * 1000) activeIndex = i;
     else break;
   }
   const line = lines[activeIndex];
@@ -28,7 +38,7 @@ export function LyricLivePreview({ lyricsText, manualLineTimes, manualWordTimes 
     wordCount: words.length,
     explicitStartMs: line.wordStartMs,
   }) : [];
-  const activeWord = getCurrentWordIndex(starts, currentTimeSeconds * 1000);
+  const activeWord = getCurrentWordIndex(starts, position * 1000);
   let wordIndex = 0;
   return <section className="upload-live-lyrics" aria-label="Live word-by-word lyrics preview">
     <div className="upload-live-lyrics-heading"><strong>Live lyrics preview</strong><span>Original lyrics · word-by-word</span></div>

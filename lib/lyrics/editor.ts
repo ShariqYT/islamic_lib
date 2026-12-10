@@ -38,6 +38,28 @@ function formatLrcTimestamp(milliseconds: number) {
 
 export type LyricWordTimes = Array<Array<number | null | undefined>>;
 
+export type LyricWordCapture = { text: string; line: number; word: number; time: number; previous: number | null | undefined };
+
+/** Undo only the capture that is still present; never overwrite newer edits. */
+export function undoLyricWordCapture(times: LyricWordTimes, capture: LyricWordCapture, lyricsText: string): LyricWordTimes | null {
+  if (capture.text !== lyricsText || times[capture.line]?.[capture.word] !== capture.time) return null;
+  const updated = times.slice();
+  updated[capture.line] = times[capture.line].slice();
+  updated[capture.line][capture.word] = capture.previous;
+  return updated;
+}
+
+export function lyricWordCaptureProgress(lines: Array<{ text: string }>, times: LyricWordTimes) {
+  let total = 0;
+  let captured = 0;
+  for (const [lineIndex, line] of lines.entries()) {
+    const words = line.text.trim().split(/\s+/u).filter(Boolean);
+    total += words.length;
+    captured += words.filter((_, wordIndex) => typeof times[lineIndex]?.[wordIndex] === "number").length;
+  }
+  return { total, captured };
+}
+
 /** Clear one manual cue without changing any of the surrounding captures. */
 export function clearLyricWordTime(times: LyricWordTimes, lineIndex: number, wordIndex: number): LyricWordTimes {
   if (typeof times[lineIndex]?.[wordIndex] !== "number") return times;

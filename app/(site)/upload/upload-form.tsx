@@ -470,6 +470,7 @@ export function UploadForm() {
             manualWordTimes={manualWordTimes}
             onSetManualWordTimes={setManualWordTimes}
             getCurrentTime={() => audioElementRef.current?.currentTime ?? previewPositionSeconds}
+            onSetPlaybackRate={(rate) => { if (audioElementRef.current) audioElementRef.current.playbackRate = rate; }}
             durationSeconds={audioDuration ?? 0}
             currentTimeSeconds={previewPositionSeconds}
             readOnly={locked}

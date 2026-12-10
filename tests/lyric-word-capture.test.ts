@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { clearLyricWordTime, incompleteWordTiming, serializeLyricsWithWordTimes, wordTimingError } from "@/lib/lyrics/editor";
+import { clearLyricWordTime, incompleteWordTiming, lyricWordCaptureProgress, undoLyricWordCapture, parseLyricEditorLines, serializeLyricsWithWordTimes, wordTimingError } from "@/lib/lyrics/editor";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import { validateRecording } from "@/app/(site)/admin/catalog/bulk-upload/validation";
 
 const text = "في حب\n\nSecond line\nLast line";
 describe("word capture persistence", () => {
+  it("undoes the last capture or restores its previous timing without overwriting newer edits", () => {
+    const capture = { text, line: 0, word: 1, time: 1800, previous: 1500 };
+    const original = [[1000, 1800], [4000, 5000]];
+    expect(undoLyricWordCapture(original, capture, text)).toEqual([[1000, 1500], [4000, 5000]]);
+    expect(original[0][1]).toBe(1800);
+    expect(undoLyricWordCapture(original, { ...capture, previous: undefined }, text)).toEqual([[1000, undefined], [4000, 5000]]);
+    expect(undoLyricWordCapture(original, capture, "Changed lyrics")).toBeNull();
+    expect(undoLyricWordCapture([[1000, 1900]], capture, text)).toBeNull();
+  });
+  it("counts only actual manually captured words, including sparse and cleared cues", () => {
+    const lines = parseLyricEditorLines(text);
+    expect(lyricWordCaptureProgress(lines, [[0, undefined], [], [9000, 10500, 99999]])).toEqual({ captured: 3, total: 6 });
+    expect(lyricWordCaptureProgress(lines, [])).toEqual({ captured: 0, total: 6 });
+  });
   it("writes complete captures as enhanced LRC and keeps translation alignment", () => {
     const output = serializeLyricsWithWordTimes(text, [], [[1000, 1800], [], [9000, 10500]]);
     expect(output).toBe("[00:01.00]<00:01.00>في <00:01.80>حب\n\nSecond line\n[00:09.00]<00:09.00>Last <00:10.50>line");

@@ -33,7 +33,7 @@ function AudioPlayer({ file, lyrics = "", lineTimes = [], onLineTimesChange, wor
   return url ? <div>
     <audio ref={audio} controls preload="metadata" src={url} aria-label={`Audio preview for ${file.name}`} onLoadedMetadata={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} />
     <p className="bulk-help">Preview is local to your browser. Playback depends on your browser’s supported formats.</p>
-    {lyrics.trim() && onLineTimesChange && <LyricTimingTools lyricsText={lyrics} manualLineTimes={lineTimes} manualWordTimes={wordTimes} onSetManualWordTimes={onWordTimesChange} getCurrentTime={() => audio.current?.currentTime ?? position} durationSeconds={duration} currentTimeSeconds={position} readOnly={locked} onSetManualLineTimes={onLineTimesChange} onSeek={seconds => { if (audio.current) { audio.current.currentTime = seconds; setPosition(seconds); } }} />}
+    {lyrics.trim() && onLineTimesChange && <LyricTimingTools lyricsText={lyrics} manualLineTimes={lineTimes} manualWordTimes={wordTimes} onSetManualWordTimes={onWordTimesChange} getCurrentTime={() => audio.current?.currentTime ?? position} onSetPlaybackRate={rate => { if (audio.current) audio.current.playbackRate = rate; }} durationSeconds={duration} currentTimeSeconds={position} readOnly={locked} onSetManualLineTimes={onLineTimesChange} onSeek={seconds => { if (audio.current) { audio.current.currentTime = seconds; setPosition(seconds); } }} />}
     {lyrics.trim() && locked && <p className="bulk-help">Timing is locked for an upload already started. Withdraw it in review to edit.</p>}
   </div> : null;
 }
