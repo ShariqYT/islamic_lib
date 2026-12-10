@@ -354,3 +354,6 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .upload-word-list button.is-selected { outline:2px solid var(--ui-primary); outline-offset:1px; }
 .upload-word-list small { color:var(--muted); font-size:10px; direction:ltr; }
 .upload-word-list button:focus-visible, .upload-word-line-heading button:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+.upload-lyric-clear-word { justify-self:center; min-height:36px; padding:6px 14px; border:1px solid var(--glass-line); border-radius:999px; background:var(--surface); color:var(--ink); font-size:12px; cursor:pointer; }
+.upload-lyric-clear-word:disabled { opacity:.55; cursor:not-allowed; }
+.upload-lyric-clear-word:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }

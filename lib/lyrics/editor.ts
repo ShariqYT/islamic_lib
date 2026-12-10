@@ -38,6 +38,15 @@ function formatLrcTimestamp(milliseconds: number) {
 
 export type LyricWordTimes = Array<Array<number | null | undefined>>;
 
+/** Clear one manual cue without changing any of the surrounding captures. */
+export function clearLyricWordTime(times: LyricWordTimes, lineIndex: number, wordIndex: number): LyricWordTimes {
+  if (typeof times[lineIndex]?.[wordIndex] !== "number") return times;
+  const updated = times.slice();
+  updated[lineIndex] = times[lineIndex].slice();
+  updated[lineIndex][wordIndex] = undefined;
+  return updated;
+}
+
 /** Manual cues are emitted only for complete lines so partial work is never mistaken for exact timing. */
 export function incompleteWordTiming(value: string, times: LyricWordTimes) {
   return parseLyricEditorLines(value).some((line, i) => {

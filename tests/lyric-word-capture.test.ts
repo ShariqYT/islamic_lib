@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { incompleteWordTiming, serializeLyricsWithWordTimes, wordTimingError } from "@/lib/lyrics/editor";
+import { clearLyricWordTime, incompleteWordTiming, serializeLyricsWithWordTimes, wordTimingError } from "@/lib/lyrics/editor";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import { validateRecording } from "@/app/(site)/admin/catalog/bulk-upload/validation";
 
@@ -13,6 +13,14 @@ describe("word capture persistence", () => {
     expect(parsed.lines[2].wordStartMs).toEqual([9000, 10500]);
     expect(parsed.lines.map(line => line.translation)).toEqual(["one", "two", "three"]);
     expect(wordTimingError(text, [], [[1000, 1800], [], [9000, 10500]])).toBe("");
+  });
+  it("clears only one word and requires it to be recaptured before submission", () => {
+    const original = [[1000, 1800], [4000, 5000]];
+    const cleared = clearLyricWordTime(original, 0, 1);
+    expect(cleared).toEqual([[1000, undefined], [4000, 5000]]);
+    expect(original[0][1]).toBe(1800);
+    expect(wordTimingError(text, [], cleared)).toContain("Finish capturing");
+    expect(clearLyricWordTime(cleared, 0, 1)).toBe(cleared);
   });
   it("never silently saves partial captures", () => {
     expect(incompleteWordTiming(text, [[1000]])).toBe(true);

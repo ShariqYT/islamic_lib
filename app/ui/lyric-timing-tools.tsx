@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
-import { parseLyricEditorLines, incompleteWordTiming, type LyricWordTimes } from "@/lib/lyrics/editor";
+import { parseLyricEditorLines, incompleteWordTiming, clearLyricWordTime, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { LyricLivePreview } from "@/app/ui/lyric-live-preview";
 
 export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds, getCurrentTime, onSetManualLineTimes, onSetManualWordTimes, onSeek, readOnly = false }: {
@@ -63,10 +63,11 @@ export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes 
   const anyCaptured = manualWordTimes.some((line) => line?.some((time) => typeof time === "number"));
   return <section className="upload-lyric-timing" aria-label="Optional lyric timing editor">
     <LyricLivePreview lyricsText={lyricsText} manualLineTimes={manualLineTimes} manualWordTimes={manualWordTimes} durationSeconds={durationSeconds} currentTimeSeconds={currentTimeSeconds} />
-    <div className="upload-lyric-timing-heading"><div><strong>Capture word timing</strong><span>Play the audio and press the capture button as each word begins. Select a word to redo it.</span></div>
+    <div className="upload-lyric-timing-heading"><div><strong>Capture word timing</strong><span>Play the audio and press the capture button as each word begins. Select a captured word to redo or clear it.</span></div>
       {(anyCaptured || manualLineTimes.some((t) => t !== undefined)) && <button type="button" className="upload-lyric-reset" disabled={readOnly} onClick={() => { onSetManualWordTimes?.([]); onSetManualLineTimes([]); setError(""); }}><RotateCcw size={13} aria-hidden="true" /> Clear captures</button>}</div>
     <div className="upload-lyric-capture"><button className="upload-lyric-capture-button" type="button" onClick={capture} disabled={readOnly || durationSeconds <= 0 || !onSetManualWordTimes} title="Capture this word's start at the current audio time"><Clock3 size={16} aria-hidden="true" /> Capture word {wordIndex + 1} of line {lineIndex + 1}: <b dir="auto">{currentWord}</b></button>
-      <span>{formatLyricClock(currentTimeSeconds)} / {formatLyricClock(durationSeconds)} · press Enter repeatedly while listening</span></div>
+      <span>{formatLyricClock(currentTimeSeconds)} / {formatLyricClock(durationSeconds)} · press Enter repeatedly while listening</span>
+      {typeof manualWordTimes[lineIndex]?.[wordIndex] === "number" && <button className="upload-lyric-clear-word" type="button" disabled={readOnly} onClick={() => { onSetManualWordTimes?.(clearLyricWordTime(manualWordTimes, lineIndex, wordIndex)); setError(""); }}>Clear selected word: <b dir="auto">{currentWord}</b></button>}</div>
     {error && <p role="alert" className="upload-lyric-timing-footnote">{error}</p>}
     {incompleteWordTiming(lyricsText, manualWordTimes) && <p role="status" className="upload-lyric-timing-footnote">Finish every word in a started line to use its captures in the preview and submission, or clear that line.</p>}
     <ol ref={listRef} className="upload-word-timing-list" aria-label="Lyric lines and timing" tabIndex={0}>
