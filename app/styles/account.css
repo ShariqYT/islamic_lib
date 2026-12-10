@@ -318,3 +318,16 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 /* The entire account menu must remain reachable above mobile browser chrome/keyboards. */
 .profile-menu { max-height:min(var(--radix-dropdown-menu-content-available-height, 80dvh), calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
 @media(max-width:768px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }
+
+/* Preview the same word cues used by the published lyrics player. */
+.upload-live-lyrics { display:grid; gap:12px; padding:18px; border:1px solid color-mix(in srgb, var(--ui-primary) 25%, var(--glass-border)); border-radius:18px; background:var(--surface-muted); }
+.upload-live-lyrics-heading { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 12px; }
+.upload-live-lyrics-heading strong { color:var(--ink); font-size:13px; }
+.upload-live-lyrics-heading span { color:var(--muted); font-size:11px; }
+.upload-live-lyrics-line { margin:0; color:var(--muted); font-size:clamp(19px, 2vw, 25px); font-weight:700; line-height:1.8; overflow-wrap:anywhere; unicode-bidi:plaintext; }
+.upload-live-lyrics-word { transition:color .16s ease, background-color .16s ease; border-radius:4px; }
+.upload-live-lyrics-word[data-word-state="spoken"] { color:var(--ink); }
+.upload-live-lyrics-word[data-word-state="active"] { color:var(--ui-primary-ink); background:var(--ui-primary); }
+.upload-live-lyrics-word[data-word-state="upcoming"] { color:var(--muted); }
+.upload-live-lyrics-wait, .upload-live-lyrics-note { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
+@media (prefers-reduced-motion:reduce) { .upload-live-lyrics-word { transition:none; } }

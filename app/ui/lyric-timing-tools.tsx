@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
 import { estimateLyricTimeline } from "@/lib/lyrics/auto-timing";
 import { parseLyricEditorLines } from "@/lib/lyrics/editor";
+import { LyricLivePreview } from "@/app/ui/lyric-live-preview";
 
 export function LyricTimingTools({
   lyricsText,
@@ -12,6 +13,7 @@ export function LyricTimingTools({
   currentTimeSeconds,
   onSetManualLineTimes,
   onSeek,
+  readOnly = false,
 }: {
   lyricsText: string;
   manualLineTimes: Array<number | undefined>;
@@ -19,6 +21,7 @@ export function LyricTimingTools({
   currentTimeSeconds: number;
   onSetManualLineTimes: (times: Array<number | undefined>) => void;
   onSeek: (seconds: number) => void;
+  readOnly?: boolean;
 }) {
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
   const lines = useMemo(() => parseLyricEditorLines(lyricsText), [lyricsText]);
@@ -45,12 +48,13 @@ export function LyricTimingTools({
   };
 
   return <section className="upload-lyric-timing" aria-label="Optional lyric timing editor">
+    <LyricLivePreview lyricsText={lyricsText} manualLineTimes={manualLineTimes} durationSeconds={durationSeconds} currentTimeSeconds={currentTimeSeconds} />
     <div className="upload-lyric-timing-heading">
       <div><strong>Live lyric timing</strong><span>{durationSeconds > 0 ? "Automatic estimates are ready. For a closer match, capture only the line starts." : "Waiting for the recording duration before estimating line times."}</span></div>
-      {manualLineTimes.some((time) => time !== undefined) && <button className="upload-lyric-reset" type="button" onClick={() => onSetManualLineTimes([])}><RotateCcw size={13} aria-hidden="true" /> Use estimates</button>}
+      {manualLineTimes.some((time) => time !== undefined) && <button className="upload-lyric-reset" type="button" disabled={readOnly} onClick={() => onSetManualLineTimes([])}><RotateCcw size={13} aria-hidden="true" /> Use estimates</button>}
     </div>
     <div className="upload-lyric-capture">
-      <button className="upload-lyric-capture-button" type="button" onClick={stampCurrentLine} disabled={!selectedLine || durationSeconds <= 0} title="Capture this line's start at the current preview time. Press Enter repeatedly while audio plays.">
+      <button className="upload-lyric-capture-button" type="button" onClick={stampCurrentLine} disabled={readOnly || !selectedLine || durationSeconds <= 0} title="Capture this line's start at the current preview time. Press Enter repeatedly while audio plays.">
         <Clock3 size={16} aria-hidden="true" /> Capture current time for line {selectedIndex + 1}
       </button>
       <span>{formatLyricClock(currentTimeSeconds)} / {formatLyricClock(durationSeconds)} · press Enter repeatedly while listening</span>

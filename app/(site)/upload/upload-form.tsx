@@ -462,6 +462,7 @@ export function UploadForm() {
             manualLineTimes={manualLineTimes}
             durationSeconds={audioDuration ?? 0}
             currentTimeSeconds={previewPositionSeconds}
+            readOnly={locked}
             onSetManualLineTimes={setManualLineTimes}
             onSeek={(seconds) => { if (audioElementRef.current) audioElementRef.current.currentTime = seconds; }}
           />
