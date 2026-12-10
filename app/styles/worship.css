@@ -4,7 +4,9 @@
 .worship-shell .worship-page { width:100%; max-width:none; margin:0; padding:12px 0 24px; min-width:0; }
 .worship-sidebar { position:sticky; top:110px; padding:22px 14px; border:1px solid var(--line); border-radius:var(--ui-radius-lg); background:var(--surface); }
 .worship-sidebar h2 { font-size:23px; font-weight:600; line-height:1.3; letter-spacing:-.04em; margin:16px 0 24px; }
-.worship-sidebar nav { display:grid; gap:6px; }
+.worship-sidebar nav { display:grid; gap:16px; }
+.worship-sidebar nav section { display:grid; gap:6px; }
+.worship-sidebar nav h3 { margin:0; padding:0 9px; color:var(--muted); font-size:9px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
 .worship-sidebar nav a { display:flex; gap:10px; align-items:center; font-size:12px; padding:12px 9px; border-radius:var(--ui-radius-sm); line-height:1.5; }
 .worship-sidebar nav a svg { flex-shrink:0; }
 .worship-sidebar nav a:hover { background:var(--ui-hover); }
@@ -155,6 +157,8 @@
   .worship-sidebar { position:static; margin-bottom:22px; padding:9px; }
   .worship-sidebar>h2,.worship-sidebar>p,.worship-sidebar>.worship-eyebrow { display:none; }
   .worship-sidebar nav { display:flex; overflow-x:auto; scrollbar-width:thin; }
+  .worship-sidebar nav section { display:flex; flex-shrink:0; gap:6px; }
+  .worship-sidebar nav h3 { display:none; }
   .worship-sidebar nav a { flex-shrink:0; white-space:nowrap; }
   .prayer-blocks { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, MessageSquareWarning, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bell, BookOpen, Disc3, FileCheck, Flag, History, LayoutDashboard, ListMusic, LoaderCircle, LogOut, MessageSquareWarning, FolderUp, Settings2, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { activeWorkspaceHref } from "@/lib/navigation/workspace";
 import type { UserRole } from "@/models/user";
 import { UserAvatar } from "@/app/ui/user-avatar";
 
@@ -38,6 +39,7 @@ export function AdminSidebarNav({ role, name, email, image, counts, permissions 
 }) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
   const sections: Array<{ title: string; links: NavLink[] }> = [
     { title: "Workspace", links: [
       { href: "/admin", label: "Overview", icon: LayoutDashboard, visible: true },
@@ -48,6 +50,7 @@ export function AdminSidebarNav({ role, name, email, image, counts, permissions 
     ] },
     { title: "Library", links: [
       { href: "/admin/catalog", label: "Catalog", icon: Disc3, visible: permissions.catalog },
+      { href: "/admin/catalog/bulk-upload", label: "Bulk upload", icon: FolderUp, visible: permissions.catalog },
       { href: "/admin/playlists", label: "Public playlists", icon: ListMusic, visible: permissions.catalog },
       { href: "/admin/creators", label: "Creator profiles", icon: BookOpen, count: counts.creators, visible: permissions.users },
     ] },
@@ -59,6 +62,15 @@ export function AdminSidebarNav({ role, name, email, image, counts, permissions 
     ] },
   ];
   const displayName = name || email || "Administrator";
+  const activeHref = activeWorkspaceHref(pathname, sections.flatMap((section) => section.links.filter((link) => link.visible).map((link) => link.href)), ["/admin"]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>("a[aria-current='page']");
+    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollLeft = Math.max(0, offset - (nav.clientWidth - active.getBoundingClientRect().width) / 2);
+  }, [pathname]);
 
   return (
     <aside className="workspace-sidebar admin-sidebar">
@@ -66,7 +78,7 @@ export function AdminSidebarNav({ role, name, email, image, counts, permissions 
         <span><ShieldCheck size={20} aria-hidden="true" /></span>
         <div><strong>Library operations</strong><small>Role-restricted workspace</small></div>
       </div>
-      <nav aria-label="Administration navigation">
+      <nav ref={navRef} aria-label="Administration navigation">
         {sections.map((section) => {
           const links = section.links.filter((link) => link.visible);
           if (!links.length) return null;
@@ -74,7 +86,7 @@ export function AdminSidebarNav({ role, name, email, image, counts, permissions 
             <section key={section.title}>
               <h2>{section.title}</h2>
               {links.map(({ href, label, icon: Icon, count }) => {
-                const active = pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`));
+                const active = href === activeHref;
                 return (
                   <Link key={href} href={href} prefetch={false} aria-current={active ? "page" : undefined}>
                     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
