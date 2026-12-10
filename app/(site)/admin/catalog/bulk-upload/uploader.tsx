@@ -12,8 +12,9 @@ import { packFile, unpackFile, type SavedFile } from "./draft-files";
 import { audioTypes, validateRecording } from "./validation";
 import { unfinishedRows } from "./batch-policy";
 import { AudioPreview, ArtworkPreview } from "./media-preview";
+import { parseLyricEditorLines, serializeLyricsWithLineTimes } from "@/lib/lyrics/editor";
 
-type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
+type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; lyricLineTimes?: Array<number | undefined>; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
 
 type SavedRow = Omit<Row, "file" | "artwork"> & { file: SavedFile; artwork?: SavedFile };
 
@@ -160,7 +161,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
           const id = row.submissionId ?? Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("");
           // Persist the stable identifier before any server request: a lost response can be retried safely.
           await update(row.id, { submissionId: id, language, offlinePermission: row.offlinePermission ?? offline, downloadPermission: row.downloadPermission ?? downloads });
-          const created = await post(creator ? "/api/creator/bulk-upload" : "/api/admin/bulk-upload", { submissionId: id, title: row.title, artistName: row.artist, albumTitle: row.album, language, lyrics: row.lyrics, translation: row.translation, ...(row.translationLanguage ? { translationLanguage: row.translationLanguage } : {}), transliteration: row.transliteration, credits: row.credits, description: row.description, recordingType: row.type, ...(row.instrumentation ? { instrumentation: row.instrumentation } : {}), moods: row.moods, rightsDeclaration: true, offlinePermissionDeclaration: row.offlinePermission ?? offline, downloadPermissionDeclaration: row.downloadPermission ?? downloads, audio: { filename: row.file.name, contentType, sizeBytes: row.file.size }, ...(row.artwork ? { artwork: { filename: row.artwork.name, contentType: row.artwork.type, sizeBytes: row.artwork.size } } : {}) });
+          const created = await post(creator ? "/api/creator/bulk-upload" : "/api/admin/bulk-upload", { submissionId: id, title: row.title, artistName: row.artist, albumTitle: row.album, language, lyrics: serializeLyricsWithLineTimes(row.lyrics, row.lyricLineTimes ?? []), translation: row.translation, ...(row.translationLanguage ? { translationLanguage: row.translationLanguage } : {}), transliteration: row.transliteration, credits: row.credits, description: row.description, recordingType: row.type, ...(row.instrumentation ? { instrumentation: row.instrumentation } : {}), moods: row.moods, rightsDeclaration: true, offlinePermissionDeclaration: row.offlinePermission ?? offline, downloadPermissionDeclaration: row.downloadPermission ?? downloads, audio: { filename: row.file.name, contentType, sizeBytes: row.file.size }, ...(row.artwork ? { artwork: { filename: row.artwork.name, contentType: row.artwork.type, sizeBytes: row.artwork.size } } : {}) });
           if ((creator && created.status && !["UPLOADING", "DRAFT"].includes(created.status)) || (!creator && created.status === "APPROVED" && created.trackId)) {
             await finishPublished(row);
             continue;
@@ -220,9 +221,9 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
         <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
       </div>
       <div className="bulk-settings bulk-default-settings"><div className="bulk-default"><span className="bulk-label">Default recording language</span><span className="bulk-help">Used when a recording has no language selected.</span><SelectField aria-label="Default recording language" value={defaultLanguage} disabled={busy} onValueChange={setDefaultLanguage} options={[{ value: "", label: "Choose language" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></div></div>
-      <div className="bulk-list-heading"><div><h2>Recording details</h2><p>{rows.length} in this batch · title, artist and language are required</p></div></div>
+      <div className="bulk-list-heading"><div><h2>Recording details</h2><p>{rows.length} in this batch · title, artist and language are required · scroll inside the list</p></div></div>
       {!rows.length && !loadingDraft && <div className="bulk-empty">No recordings added yet. Choose audio files to get started.</div>}
-      <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
+      <div className="bulk-rows" role="region" aria-label="Scrollable recording list" tabIndex={0}>{rows.map((row, index) => <article className="bulk-card" key={row.id}>
         <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3 title={row.file.name}>{row.file.name}</h3><span className="bulk-help">{(row.file.size / (1024 * 1024)).toFixed(2)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
         {row.note && <p className={row.state === "failed" ? "bulk-alert" : "bulk-notice"} role="status">{row.note}</p>}
         {row.submissionId && row.state !== "published" && <p className="bulk-help">Details are locked to prevent duplicate uploads. Retry or withdraw this item in the review step.</p>}
@@ -239,7 +240,9 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
             <label className="bulk-field">Credits<textarea className="ui-textarea" rows={5} maxLength={2000} dir="auto" value={row.credits} onChange={e => update(row.id, { credits: e.target.value })} /></label>
           </DisclosureContent></Disclosure>
           <Disclosure className="bulk-details"><DisclosureTrigger>Lyrics &amp; translation</DisclosureTrigger><DisclosureContent className="bulk-details-body">
-            <label className="bulk-field">Lyrics<textarea className="ui-textarea" rows={6} maxLength={20000} dir="auto" value={row.lyrics} onChange={e => update(row.id, { lyrics: e.target.value })} /></label>
+            <div className="bulk-lyric-help"><strong>How to add lyrics &amp; translation</strong><ol><li>Paste one lyric line per row, in the order heard. Repeat lines when they repeat in the audio.</li><li>For translation, write one matching line per lyric line in the same order, and choose its language. Mismatched line counts are kept as an unsynchronized translation.</li><li>In Audio &amp; artwork, choose Preview audio and capture each line’s start for closer timing. Without captures, timing is estimated from recording length and text—not recognized from audio.</li></ol><p>Optional: paste lyrics with timestamps such as <code>[00:12.50] First line</code>. Word timing is estimated between line starts. Editing lyrics or replacing audio clears captured line starts.</p></div>
+            <label className="bulk-field">Lyrics<textarea className="ui-textarea" rows={6} maxLength={20000} dir="auto" value={row.lyrics} onChange={e => update(row.id, { lyrics: e.target.value, lyricLineTimes: [] })} /></label>
+            {row.lyrics.trim() && row.translation.trim() && parseLyricEditorLines(row.lyrics).length !== parseLyricEditorLines(row.translation).length && <p className="bulk-alert" role="status">Lyrics and translation have different line counts. Match one translation line to each lyric line for line-by-line display; otherwise the translation remains unsynchronized.</p>}
             <label className="bulk-field">Translation language<SelectField aria-label={`Translation language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.translationLanguage} onValueChange={value => update(row.id, { translationLanguage: value })} options={[{ value: "", label: "Not specified" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map(l => ({ value: l, label: l }))]} /></label>
             <label className="bulk-field">Translation<textarea className="ui-textarea" rows={5} maxLength={20000} dir="auto" value={row.translation} onChange={e => update(row.id, { translation: e.target.value })} /></label>
             <label className="bulk-field">Transliteration<input className="ui-input" maxLength={300} value={row.transliteration} onChange={e => update(row.id, { transliteration: e.target.value })} /></label>
@@ -253,12 +256,12 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
       </article>)}</div>
     </>}
 
-    {step === 2 && <><div className="bulk-list-heading"><div><h2>Audio &amp; artwork</h2><p>Preview each recording when you choose. Artwork is optional.</p></div></div>
-      <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
+    {step === 2 && <><div className="bulk-list-heading"><div><h2>Audio &amp; artwork</h2><p>Preview each recording when you choose. Capture lyric line starts while listening for a closer match. Artwork is optional.</p></div></div>
+      <div className="bulk-rows" role="region" aria-label="Scrollable recording list" tabIndex={0}>{rows.map((row, index) => <article className="bulk-card" key={row.id}>
         <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3>{row.title || row.file.name}</h3><span className="bulk-help">{row.file.name} · {(row.file.size / (1024 * 1024)).toFixed(2)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
-        <AudioPreview file={row.file} />
+        <AudioPreview file={row.file} lyrics={row.lyrics} lineTimes={row.lyricLineTimes ?? []} locked={busy || !!row.submissionId || row.state === "published"} onLineTimesChange={times => { void update(row.id, { lyricLineTimes: times }); }} />
         <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
-          <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file }); e.target.value = ""; }} /></label>
+          <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file, lyricLineTimes: [] }); e.target.value = ""; }} /></label>
           <label className="bulk-field">Cover artwork (optional)<input className="bulk-native-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { artwork: file }); e.target.value = ""; }} /></label>
           <p className="bulk-help">JPEG, PNG or WebP · maximum 5 MB. Square artwork is recommended.</p>
           {row.artwork && <button className="ui-btn ui-btn-secondary ui-btn-sm bulk-remove-art" type="button" onClick={() => update(row.id, { artwork: undefined })}>Remove artwork</button>}
@@ -269,7 +272,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
     </>}
 
     {step === 3 && <><div className="bulk-list-heading"><div><h2>Review &amp; {creator ? "submit" : "publish"}</h2><p>{creator ? "Each recording is submitted separately for review; none are published automatically." : "Valid recordings are uploaded and published one at a time."} Completed items leave the batch automatically.</p></div></div>
-      <div className="bulk-rows">{rows.map((row, index) => {
+      <div className="bulk-rows" role="region" aria-label="Scrollable recording list" tabIndex={0}>{rows.map((row, index) => {
         const issues = validateRecording(row, defaultLanguage, rows);
         return <article className="bulk-card" key={row.id}>
           <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3>{row.title || row.file.name}</h3><span className="bulk-help">{row.artist || "Artist not provided"} · {row.language || defaultLanguage || "Language not selected"}</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>

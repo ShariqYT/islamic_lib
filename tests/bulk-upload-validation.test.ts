@@ -24,6 +24,10 @@ describe("bulk recording validation", () => {
       expect(validateRecording({ ...withArt, artwork }, "English", [withArt])).toContain("Artwork must be a JPEG, PNG or WebP image with a matching filename, between 8 bytes and 5 MB.");
     }
   });
+  it("checks the serialized length after timing markers are added", () => {
+    const timed = { ...row, lyrics: "x".repeat(19_998), lyricLineTimes: [1_000] };
+    expect(validateRecording(timed, "English", [timed])).toContain("Lyrics including captured timestamps must be at most 20,000 characters. Shorten the lyrics or use estimated timing.");
+  });
   it("only flags duplicates when both title and artist are present", () => {
     expect(validateRecording(row, "English", [row, { ...row, id: "2", title: " delete test a " }])).toEqual(["Another recording in this batch has the same title and artist."]);
     const empty = { ...row, title: "", artist: "" };
