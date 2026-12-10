@@ -252,7 +252,7 @@ function CopyrightReportCard({ item, reviewerId, onUpdated, onStarted }: { item:
         <div className="admin-review-decision">
           <div className="ui-field">
             <label className="ui-label" htmlFor={`copyright-note-${item._id}`}>Resolution note <small>{note.length.toLocaleString("en")} / 4,000 · required for every decision</small></label>
-            <textarea className="ui-textarea" id={`copyright-note-${item._id}`} rows={3} maxLength={4_000} value={note} placeholder="Summarize the evidence and your decision. The claimant receives this note." onChange={(event) => setNote(event.currentTarget.value)} />
+            <textarea className="ui-textarea" id={`copyright-note-${item._id}`} rows={5} maxLength={4_000} value={note} placeholder="Summarize the evidence and your decision. The claimant receives this note." onChange={(event) => setNote(event.currentTarget.value)} />
           </div>
           <div className="admin-decision-bar">
             <p className="ui-hint">{noteReady ? <><CheckCircle2 size={13} aria-hidden="true" /> Ready to record a decision.</> : <><Info size={13} aria-hidden="true" /> Write at least 10 characters to enable the decisions.</>}</p>

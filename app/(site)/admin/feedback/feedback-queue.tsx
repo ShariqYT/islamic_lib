@@ -184,7 +184,7 @@ function FeedbackCard({ item, canEditCatalog, onUpdated }: { item: FeedbackItem;
       <div className="admin-review-decision">
         <div className="ui-field">
           <label className="ui-label" htmlFor={`feedback-note-${item.id}`}>Reviewer note <small>{note.length.toLocaleString("en")} / 2,000 · shared with a signed-in reporter</small></label>
-          <textarea className="ui-textarea" id={`feedback-note-${item.id}`} rows={2} maxLength={2_000} value={note} placeholder="What did you verify and change? For example: checked against the Madinah mushaf; corrected the word in verse 2:255." onChange={(event) => setNote(event.currentTarget.value)} />
+          <textarea className="ui-textarea" id={`feedback-note-${item.id}`} rows={5} maxLength={2_000} value={note} placeholder="What did you verify and change? For example: checked against the Madinah mushaf; corrected the word in verse 2:255." onChange={(event) => setNote(event.currentTarget.value)} />
         </div>
         <div className="admin-decision-bar">
           <p className="ui-hint"><Info size={13} aria-hidden="true" /> {item.target.type === "track" ? "Fix lyrics, translation or credits in the catalog editor, then mark it corrected." : "Verify against an established mushaf, translation or tafsir before changing anything."}</p>

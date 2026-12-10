@@ -94,14 +94,14 @@ export function CreatorProfileForm({ initialProfile, fallbackName }: { initialPr
         </div>
         <div className="ui-field">
           <label className="ui-label" htmlFor="creator-social"><span>Social and artist links</span><small>{linkCount} / 10 · one HTTPS link per line</small></label>
-          <textarea id="creator-social" className="ui-textarea" name="socialLinks" rows={4} value={socialLinks} onChange={(event) => setSocialLinks(event.currentTarget.value)} disabled={disabled} placeholder={"https://instagram.com/your-name\nhttps://youtube.com/@your-channel"} />
+          <textarea id="creator-social" className="ui-textarea" name="socialLinks" rows={5} value={socialLinks} onChange={(event) => setSocialLinks(event.currentTarget.value)} disabled={disabled} placeholder={"https://instagram.com/your-name\nhttps://youtube.com/@your-channel"} />
         </div>
         <fieldset className="studio-support" disabled={disabled}>
           <legend><HandHeart size={16} aria-hidden="true" /> Sadaqah jar <small>Optional</small></legend>
           <p className="ui-hint">Let listeners support you directly. Payments go to you through the provider — IslamicLib never handles the money. Links are reviewed with your profile.</p>
           <div className="ui-field">
             <label className="ui-label" htmlFor="creator-support-message"><span>Message</span><small>{supportMessage.length} / 280</small></label>
-            <textarea id="creator-support-message" className="ui-textarea" rows={2} maxLength={280} value={supportMessage} onChange={(event) => setSupportMessage(event.currentTarget.value)} placeholder="Your support helps me record more nasheeds." />
+            <textarea id="creator-support-message" className="ui-textarea" rows={5} maxLength={280} value={supportMessage} onChange={(event) => setSupportMessage(event.currentTarget.value)} placeholder="Your support helps me record more nasheeds." />
           </div>
           <div className="ui-field">
             <span className="ui-label" id="creator-support-links-label"><span>Donation links</span><small>{supportLinks.length} / {maxSupportLinks} · HTTPS only</small></span>

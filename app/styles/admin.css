@@ -647,3 +647,23 @@ html #main-content .admin-config-copy p { margin: 0; color: var(--muted); font-s
 .bulk-card-actions:empty { display:none; }
 .bulk-footer { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
 @media (max-width:700px) { .bulk-settings { grid-template-columns:1fr; } .bulk-intro, .bulk-settings, .bulk-card { padding:16px; } .bulk-footer .ui-btn { width:100%; } }
+
+/* Bulk submissions follow the same three-step structure as the single uploader. */
+.bulk-stepper { margin-bottom:4px; }
+.bulk-default-settings, .bulk-review-settings { grid-template-columns:minmax(0,1fr); }
+.bulk-default-settings .bulk-default { max-width:420px; }
+.bulk-card-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.bulk-footer { padding-top:18px; border-top:1px solid var(--line); }
+.bulk-footer > :last-child { margin-left:auto; }
+.bulk-audio-preview { display:grid; gap:10px; justify-items:start; min-width:0; }
+.bulk-audio-preview > div { display:grid; gap:6px; width:min(100%, 540px); }
+.bulk-audio-preview audio { width:100%; max-width:100%; }
+.bulk-audio-preview p, .bulk-fields > p { margin:0; }
+.bulk-remove-art { justify-self:start; }
+.bulk-artwork-preview { display:flex; align-items:center; flex-wrap:wrap; gap:16px; margin:0; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--surface-muted); }
+.bulk-artwork-preview img, .bulk-artwork-placeholder { display:block; width:176px; height:176px; max-width:100%; object-fit:contain; border-radius:12px; background:var(--surface); }
+.bulk-artwork-placeholder { display:grid; place-items:center; padding:12px; color:var(--muted); font-size:12px; text-align:center; }
+.bulk-artwork-preview figcaption { display:grid; gap:5px; min-width:0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.bulk-artwork-preview figcaption strong { color:var(--ink); font-size:13px; }
+.bulk-alert ul { margin:8px 0 0; padding-inline-start:20px; }
+@media (max-width:700px) { .bulk-footer > * { width:100%; } .bulk-artwork-preview img, .bulk-artwork-placeholder { width:144px; height:144px; } }

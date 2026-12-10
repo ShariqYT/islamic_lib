@@ -174,7 +174,7 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
           </div>
           <div className="ui-field ui-field-wide">
             <label className="ui-label" htmlFor="playlist-description"><span>Description</span><small>{description.length.toLocaleString("en")} / 2,000</small></label>
-            <textarea id="playlist-description" className="ui-textarea" value={description} onChange={(event) => setDescription(event.currentTarget.value)} maxLength={2_000} rows={3} placeholder="What is this playlist for?" />
+            <textarea id="playlist-description" className="ui-textarea" value={description} onChange={(event) => setDescription(event.currentTarget.value)} maxLength={2_000} rows={5} placeholder="What is this playlist for?" />
           </div>
         </div>
         <div className="playlist-details-actions">

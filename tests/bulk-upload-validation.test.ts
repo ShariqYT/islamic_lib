@@ -17,6 +17,13 @@ describe("bulk recording validation", () => {
       "Audio must be between 8 KB and 100 MB.",
     ]);
   });
+  it("checks optional artwork before starting an upload", () => {
+    const withArt = { ...row, artwork: { name: "cover.png", type: "image/png", size: 1024 } };
+    expect(validateRecording(withArt, "English", [withArt])).toEqual([]);
+    for (const artwork of [{ ...withArt.artwork, size: 0 }, { ...withArt.artwork, size: 6 * 1024 * 1024 }, { ...withArt.artwork, name: "cover.jpg" }, { ...withArt.artwork, type: "image/gif" }]) {
+      expect(validateRecording({ ...withArt, artwork }, "English", [withArt])).toContain("Artwork must be a JPEG, PNG or WebP image with a matching filename, between 8 bytes and 5 MB.");
+    }
+  });
   it("only flags duplicates when both title and artist are present", () => {
     expect(validateRecording(row, "English", [row, { ...row, id: "2", title: " delete test a " }])).toEqual(["Another recording in this batch has the same title and artist."]);
     const empty = { ...row, title: "", artist: "" };

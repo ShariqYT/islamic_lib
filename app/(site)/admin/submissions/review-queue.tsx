@@ -567,8 +567,8 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
                       <div className="ui-field"><label className="ui-label" id={idFor("translation-language-label")}><span>Translation language</span></label><SelectField aria-labelledby={idFor("translation-language-label")} value={draft.translationLanguage} onValueChange={(value) => setDraft((current) => ({ ...current, translationLanguage: value }))} options={translationLanguages} /></div>
                       <div className="ui-field"><label className="ui-label" id={idFor("instrumentation-label")}><span>Performance</span> <small>Optional</small></label><InstrumentationSelect labelledBy={idFor("instrumentation-label")} value={draft.instrumentation} onChange={(value) => setDraft((current) => ({ ...current, instrumentation: value }))} /></div>
                       <div className="ui-field"><span className="ui-label" id={idFor("moods-label")}><span>Mood &amp; occasion</span> <small>Up to 4</small></span><MoodPicker labelledBy={idFor("moods-label")} value={draft.moods} onChange={(moods) => setDraft((current) => ({ ...current, moods }))} /></div>
-                      <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("description")}><span>Description</span> <small>{draft.description.length.toLocaleString("en")} / 4,000</small></label><textarea className="ui-textarea" id={idFor("description")} dir="auto" rows={3} maxLength={4_000} value={draft.description} onChange={field("description")} /></div>
-                      <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("credits")}><span>Credits</span></label><textarea className="ui-textarea" id={idFor("credits")} dir="auto" rows={2} maxLength={2_000} value={draft.credits} onChange={field("credits")} /></div>
+                      <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("description")}><span>Description</span> <small>{draft.description.length.toLocaleString("en")} / 4,000</small></label><textarea className="ui-textarea" id={idFor("description")} dir="auto" rows={5} maxLength={4_000} value={draft.description} onChange={field("description")} /></div>
+                      <div className="ui-field admin-form-wide"><label className="ui-label" htmlFor={idFor("credits")}><span>Credits</span></label><textarea className="ui-textarea" id={idFor("credits")} dir="auto" rows={5} maxLength={2_000} value={draft.credits} onChange={field("credits")} /></div>
                       <div className="ui-field admin-form-wide">
                         <div className="admin-field-head">
                           <label className="ui-label" htmlFor={idFor("lyrics")}><span>Lyrics</span></label>
@@ -619,7 +619,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
         <div className="admin-review-decision">
           <div className="ui-field">
             <label className="ui-label" htmlFor={idFor("note")}><span>Review note</span> <small>{note.length.toLocaleString("en")} / 4,000 · required to reject or request changes</small></label>
-            <textarea className="ui-textarea" id={idFor("note")} rows={3} maxLength={4_000} value={note} placeholder="Explain your decision. The submitter sees this note." onChange={(event) => setNote(event.currentTarget.value)} />
+            <textarea className="ui-textarea" id={idFor("note")} rows={5} maxLength={4_000} value={note} placeholder="Explain your decision. The submitter sees this note." onChange={(event) => setNote(event.currentTarget.value)} />
           </div>
           <div className="admin-decision-bar">
             {!audioUrl ? <p className="ui-hint"><Info size={13} aria-hidden="true" /> Load the private preview and listen before approving.</p> : <p className="ui-hint"><CheckCircle2 size={13} aria-hidden="true" /> Preview loaded. Approving publishes immediately.</p>}

@@ -380,11 +380,11 @@ export function UploadForm() {
                   </div>
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-description">Description <small>{description.length.toLocaleString("en")} / 4,000</small></label>
-                    <textarea id="upload-description" className="ui-textarea" dir="auto" maxLength={4_000} rows={3} value={description} onChange={(event) => setDescription(event.currentTarget.value)} disabled={locked} placeholder="The story, occasion, or meaning behind the recording" />
+                    <textarea id="upload-description" className="ui-textarea" dir="auto" maxLength={4_000} rows={5} value={description} onChange={(event) => setDescription(event.currentTarget.value)} disabled={locked} placeholder="The story, occasion, or meaning behind the recording" />
                   </div>
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-credits">Credits <small>Optional</small></label>
-                    <textarea id="upload-credits" className="ui-textarea" dir="auto" maxLength={2_000} rows={2} value={credits} onChange={(event) => setCredits(event.currentTarget.value)} placeholder="Composer, lyricist, performers, production…" disabled={locked} />
+                    <textarea id="upload-credits" className="ui-textarea" dir="auto" maxLength={2_000} rows={5} value={credits} onChange={(event) => setCredits(event.currentTarget.value)} placeholder="Composer, lyricist, performers, production…" disabled={locked} />
                   </div>
                 </div>
               </Accordion.Content>
@@ -407,7 +407,7 @@ export function UploadForm() {
                   </div>
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-translation">Translation <small>Optional</small></label>
-                    <textarea id="upload-translation" className="ui-textarea" dir="auto" lang={languageTag(translationLanguage)} maxLength={20_000} rows={4} value={translation} onChange={(event) => setTranslation(event.currentTarget.value)} disabled={locked} placeholder="A verified translation, line by line" />
+                    <textarea id="upload-translation" className="ui-textarea" dir="auto" lang={languageTag(translationLanguage)} maxLength={20_000} rows={5} value={translation} onChange={(event) => setTranslation(event.currentTarget.value)} disabled={locked} placeholder="A verified translation, line by line" />
                   </div>
                   <div className="ui-field upload-field-narrow">
                     <label className="ui-label" htmlFor="upload-translation-language">Translation language</label>

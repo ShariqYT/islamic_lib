@@ -11,6 +11,7 @@ import { loadDraft, saveDraft } from "./draft-store";
 import { packFile, unpackFile, type SavedFile } from "./draft-files";
 import { audioTypes, validateRecording } from "./validation";
 import { unfinishedRows } from "./batch-policy";
+import { AudioPreview, ArtworkPreview } from "./media-preview";
 
 type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
 
@@ -48,6 +49,7 @@ async function removeSubmission(id: string) {
 export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: "admin" | "creator" }) {
   const creator = mode === "creator";
   const [rows, setRows] = useState<Row[]>([]);
+  const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [rights, setRights] = useState(false);
@@ -201,45 +203,96 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
       }
     } finally { setBusy(false); }
   }
-  return <section className="bulk-upload">
-    <div className="bulk-intro"><div><h2>Build your batch</h2><p>{creator ? "Choose audio files and review their details before submitting. Each recording is reviewed before it can be published. Submitted recordings leave this batch automatically." : "Choose audio files and review their details before publishing. Files upload one at a time. Published recordings leave this batch automatically."}</p><p className="bulk-help">This batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p></div>
-      <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
-    </div>
+  const stepTitles = ["The details", "Audio & artwork", creator ? "Review & submit" : "Review & publish"];
+  return <section className="bulk-upload" aria-label="Bulk recording upload">
+    <nav className="upload-stepper bulk-stepper" aria-label="Bulk upload steps">
+      {stepTitles.map((title, index) => {
+        const number = index + 1;
+        const state = step > number ? "done" : step === number ? "current" : "upcoming";
+        return <button key={title} type="button" data-state={state} aria-current={state === "current" ? "step" : undefined} disabled={busy || reading || loadingDraft || loadFailed || (number > 1 && rows.length === 0)} onClick={() => setStep(number)}><span className="upload-stepper-dot">{`0${number}`}</span><span className="upload-stepper-copy"><small>Step {number}</small><strong>{title}</strong></span></button>;
+      })}
+    </nav>
     {loadingDraft && <p role="status">Loading saved batch…</p>}
     {storageError && <p className="bulk-alert" role="alert">{storageError}</p>}
-    <div className="bulk-settings"><div className="bulk-default"><span className="bulk-label">Default recording language</span><span className="bulk-help">Used when a recording has no language selected.</span><SelectField aria-label="Default recording language" value={defaultLanguage} disabled={busy} onValueChange={setDefaultLanguage} options={[{ value: "", label: "Choose language" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></div>
-      <div className="bulk-rights"><span className="bulk-label">Permissions</span>
+
+    {step === 1 && <>
+      <div className="bulk-intro"><div><h2>Start with the details</h2><p>{creator ? "Choose recordings and review their details before submitting each one for review." : "Choose recordings and review their details before publishing to the catalog."}</p><p className="bulk-help">Your unfinished batch is saved in this browser, subject to available storage. Use one tab and confirm rights again after returning.</p><p className="bulk-help">AAC, FLAC, M4A, MP4, MP3, OGG, OGA, OPUS, WAV or WEBM · 8 KB–100 MB each.</p></div>
+        <label className="ui-btn ui-btn-secondary bulk-file-button">{reading ? "Reading tags…" : "+ Choose audio files"}<input type="file" multiple accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" hidden disabled={busy || reading || loadingDraft || loadFailed} onChange={e => { void addFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} /></label>
+      </div>
+      <div className="bulk-settings bulk-default-settings"><div className="bulk-default"><span className="bulk-label">Default recording language</span><span className="bulk-help">Used when a recording has no language selected.</span><SelectField aria-label="Default recording language" value={defaultLanguage} disabled={busy} onValueChange={setDefaultLanguage} options={[{ value: "", label: "Choose language" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></div></div>
+      <div className="bulk-list-heading"><div><h2>Recording details</h2><p>{rows.length} in this batch · title, artist and language are required</p></div></div>
+      {!rows.length && !loadingDraft && <div className="bulk-empty">No recordings added yet. Choose audio files to get started.</div>}
+      <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
+        <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3 title={row.file.name}>{row.file.name}</h3><span className="bulk-help">{(row.file.size / (1024 * 1024)).toFixed(2)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
+        {row.note && <p className={row.state === "failed" ? "bulk-alert" : "bulk-notice"} role="status">{row.note}</p>}
+        {row.submissionId && row.state !== "published" && <p className="bulk-help">Details are locked to prevent duplicate uploads. Retry or withdraw this item in the review step.</p>}
+        <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
+          <div className="bulk-grid">
+            <label className="bulk-field">Recording type<SelectField aria-label={`Recording type for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.type} onValueChange={value => update(row.id, { type: value })} options={[{ value: "NASHEED", label: "Nasheed" }, { value: "NAAT", label: "Naat" }]} /></label>
+            {([ ["title", "Recording title (required)", 180], ["artist", "Artist name (required)", 120] ] as const).map(([key,label,max]) => <label className="bulk-field" key={key}>{label}<input className="ui-input" maxLength={max} value={row[key]} onChange={e => update(row.id, { [key]: e.target.value })} /></label>)}
+            <label className="bulk-field">Language (required)<SelectField aria-label={`Language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.language} onValueChange={value => update(row.id, { language: value })} options={[{ value: "", label: "Use default" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></label>
+          </div>
+          <div className="upload-optional-heading"><strong>Optional details</strong><span>Add context, lyrics and sound information for this recording.</span></div>
+          <Disclosure className="bulk-details"><DisclosureTrigger>Release details · Album, description and credits</DisclosureTrigger><DisclosureContent className="bulk-details-body">
+            <label className="bulk-field">Album<input className="ui-input" maxLength={180} value={row.album} onChange={e => update(row.id, { album: e.target.value })} placeholder="Leave empty for a single release" /></label>
+            <label className="bulk-field">Description<textarea className="ui-textarea" rows={5} maxLength={4000} dir="auto" value={row.description} onChange={e => update(row.id, { description: e.target.value })} /></label>
+            <label className="bulk-field">Credits<textarea className="ui-textarea" rows={5} maxLength={2000} dir="auto" value={row.credits} onChange={e => update(row.id, { credits: e.target.value })} /></label>
+          </DisclosureContent></Disclosure>
+          <Disclosure className="bulk-details"><DisclosureTrigger>Lyrics &amp; translation</DisclosureTrigger><DisclosureContent className="bulk-details-body">
+            <label className="bulk-field">Lyrics<textarea className="ui-textarea" rows={6} maxLength={20000} dir="auto" value={row.lyrics} onChange={e => update(row.id, { lyrics: e.target.value })} /></label>
+            <label className="bulk-field">Translation language<SelectField aria-label={`Translation language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.translationLanguage} onValueChange={value => update(row.id, { translationLanguage: value })} options={[{ value: "", label: "Not specified" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map(l => ({ value: l, label: l }))]} /></label>
+            <label className="bulk-field">Translation<textarea className="ui-textarea" rows={5} maxLength={20000} dir="auto" value={row.translation} onChange={e => update(row.id, { translation: e.target.value })} /></label>
+            <label className="bulk-field">Transliteration<input className="ui-input" maxLength={300} value={row.transliteration} onChange={e => update(row.id, { transliteration: e.target.value })} /></label>
+          </DisclosureContent></Disclosure>
+          <Disclosure className="bulk-details"><DisclosureTrigger>Sound &amp; mood</DisclosureTrigger><DisclosureContent className="bulk-details-body">
+            <label className="bulk-field">Performance<SelectField aria-label={`Performance for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.instrumentation} onValueChange={value => update(row.id, { instrumentation: value })} options={[{ value: "", label: "Not specified" }, { value: "VOCALS_ONLY", label: "Vocals only" }, { value: "DAFF", label: "Daff" }, { value: "INSTRUMENTS", label: "Instruments" }]} /></label>
+            <fieldset className="bulk-moods"><legend>Moods / occasions <span className="bulk-help">(up to four)</span></legend><div>{moodValues.map(mood => <div className="bulk-check" key={mood}><Checkbox id={`${row.id}-${mood}`} checked={row.moods.includes(mood)} disabled={busy || !!row.submissionId || (!row.moods.includes(mood) && row.moods.length >= 4)} onCheckedChange={checked => update(row.id, { moods: checked ? [...row.moods, mood] : row.moods.filter(m => m !== mood) })} /><label htmlFor={`${row.id}-${mood}`}>{mood}</label></div>)}</div></fieldset>
+          </DisclosureContent></Disclosure>
+        </fieldset>
+        {!row.submissionId && <div className="bulk-card-actions"><button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove recording</button></div>}
+      </article>)}</div>
+    </>}
+
+    {step === 2 && <><div className="bulk-list-heading"><div><h2>Audio &amp; artwork</h2><p>Preview each recording when you choose. Artwork is optional.</p></div></div>
+      <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
+        <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3>{row.title || row.file.name}</h3><span className="bulk-help">{row.file.name} · {(row.file.size / (1024 * 1024)).toFixed(2)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
+        <AudioPreview file={row.file} />
+        <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
+          <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file }); e.target.value = ""; }} /></label>
+          <label className="bulk-field">Cover artwork (optional)<input className="bulk-native-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { artwork: file }); e.target.value = ""; }} /></label>
+          <p className="bulk-help">JPEG, PNG or WebP · maximum 5 MB. Square artwork is recommended.</p>
+          {row.artwork && <button className="ui-btn ui-btn-secondary ui-btn-sm bulk-remove-art" type="button" onClick={() => update(row.id, { artwork: undefined })}>Remove artwork</button>}
+        </fieldset>
+        {row.artwork && <ArtworkPreview file={row.artwork} />}
+        {row.submissionId && <p className="bulk-help">Files are locked while this upload is in progress. Withdraw it in the review step to change them.</p>}
+      </article>)}</div>
+    </>}
+
+    {step === 3 && <><div className="bulk-list-heading"><div><h2>Review &amp; {creator ? "submit" : "publish"}</h2><p>{creator ? "Each recording is submitted separately for review; none are published automatically." : "Valid recordings are uploaded and published one at a time."} Completed items leave the batch automatically.</p></div></div>
+      <div className="bulk-rows">{rows.map((row, index) => {
+        const issues = validateRecording(row, defaultLanguage, rows);
+        return <article className="bulk-card" key={row.id}>
+          <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3>{row.title || row.file.name}</h3><span className="bulk-help">{row.artist || "Artist not provided"} · {row.language || defaultLanguage || "Language not selected"}</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
+          <p className="bulk-help">Audio: {row.file.name} · Artwork: {row.artwork?.name || "None"}</p>
+          {row.note && <p className={row.state === "failed" ? "bulk-alert" : "bulk-notice"} role="status">{row.note}</p>}
+          {issues.length > 0 && <div className="bulk-alert"><strong>Check this recording before uploading:</strong><ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
+          <div className="bulk-card-actions">{row.state === "failed" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || !rights || reading || loadingDraft || loadFailed} onClick={() => void publish(row.id)}>Retry this recording</button>}
+            {!row.submissionId && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove</button>}
+            {row.state === "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove from saved batch</button>}
+            {row.submissionId && row.state !== "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void cancelRow(row)}>Withdraw upload and unlock details</button>}
+          </div>
+        </article>;
+      })}</div>
+      <div className="bulk-settings bulk-review-settings"><div className="bulk-rights"><span className="bulk-label">Rights &amp; permissions</span>
         <div className="bulk-check"><Checkbox id="bulk-rights" checked={rights} disabled={busy} onCheckedChange={setRights} /><label htmlFor="bulk-rights">I am authorized to submit and publish all selected recordings, lyrics and artwork. <strong>Required</strong></label></div>
         <div className="bulk-check"><Checkbox id="bulk-offline" checked={offline} disabled={busy} onCheckedChange={setOffline} /><label htmlFor="bulk-offline">Rights holders permit offline listening.</label></div>
         <div className="bulk-check"><Checkbox id="bulk-download" checked={downloads} disabled={busy} onCheckedChange={setDownloads} /><label htmlFor="bulk-download">Rights holders permit audio downloads.</label></div>
-      </div>
+        <p className="bulk-help">Permissions are locked per recording once its upload starts. Withdraw an unfinished upload to change them.</p>
+      </div></div>
+    </>}
+    <div className="bulk-footer">
+      {step > 1 && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || reading} onClick={() => setStep(step - 1)}>Back</button>}
+      {step < 3 ? <button className="ui-btn" type="button" disabled={!rows.length || busy || reading || loadingDraft || loadFailed} onClick={() => setStep(step + 1)}>Continue to {step === 1 ? "audio & artwork" : "review"}</button> : <button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? (creator ? "Submitting…" : "Publishing…") : (creator ? "Submit / retry recordings" : "Publish / retry recordings")}</button>}
     </div>
-    <div className="bulk-list-heading"><div><h2>Recordings</h2><p>{rows.length} in this batch</p></div></div>
-    {!rows.length && !loadingDraft && <div className="bulk-empty">No recordings added yet. Choose audio files to get started.</div>}
-    <div className="bulk-rows">{rows.map((row, index) => <article className="bulk-card" key={row.id}>
-      <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3 title={row.file.name}>{row.file.name}</h3><span className="bulk-help">{(row.file.size / (1024 * 1024)).toFixed(1)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
-      {row.note && <p className={row.state === "failed" ? "bulk-alert" : "bulk-notice"} role="status">{row.note}</p>}
-      {row.submissionId && row.state !== "published" && <p className="bulk-help">Details are locked to prevent duplicate uploads. Retry this item, or withdraw it to edit.</p>}
-      <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
-        <div className="bulk-grid">
-          {([ ["title", "Title (required)"], ["artist", "Artist (required)"], ["album", "Album"] ] as const).map(([key,label]) => <label className="bulk-field" key={key}>{label}<input className="ui-input" value={row[key]} onChange={e => update(row.id, { [key]: e.target.value })} /></label>)}
-          <label className="bulk-field">Language<SelectField aria-label={`Language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.language} onValueChange={value => update(row.id, { language: value })} options={[{ value: "", label: "Use default" }, ...catalogLanguages.map(l => ({ value: l, label: l }))]} /></label>
-          <label className="bulk-field">Recording type<SelectField aria-label={`Recording type for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.type} onValueChange={value => update(row.id, { type: value })} options={[{ value: "NASHEED", label: "Nasheed" }, { value: "NAAT", label: "Naat" }]} /></label>
-          <label className="bulk-field">Performance<SelectField aria-label={`Performance for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.instrumentation} onValueChange={value => update(row.id, { instrumentation: value })} options={[{ value: "", label: "Not specified" }, { value: "VOCALS_ONLY", label: "Vocals only" }, { value: "DAFF", label: "Daff" }, { value: "INSTRUMENTS", label: "Instruments" }]} /></label>
-        </div>
-        <Disclosure className="bulk-details"><DisclosureTrigger>Optional details, lyrics &amp; artwork</DisclosureTrigger><DisclosureContent className="bulk-details-body"><div className="bulk-grid">
-          <label className="bulk-field">Transliteration<input className="ui-input" value={row.transliteration} onChange={e => update(row.id, { transliteration: e.target.value })} /></label>
-          <label className="bulk-field">Translation language<SelectField aria-label={`Translation language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.translationLanguage} onValueChange={value => update(row.id, { translationLanguage: value })} options={[{ value: "", label: "Not specified" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map(l => ({ value: l, label: l }))]} /></label>
-          {([ ["credits", "Credits"], ["description", "Description"], ["lyrics", "Lyrics"], ["translation", "Translation"] ] as const).map(([key,label]) => <label className="bulk-field" key={key}>{label}<textarea className="ui-textarea" rows={3} value={row[key]} onChange={e => update(row.id, { [key]: e.target.value })} /></label>)}
-        </div><fieldset className="bulk-moods"><legend>Moods / occasions <span className="bulk-help">(up to four)</span></legend><div>{moodValues.map(mood => <div className="bulk-check" key={mood}><Checkbox id={`${row.id}-${mood}`} checked={row.moods.includes(mood)} disabled={busy || !!row.submissionId || (!row.moods.includes(mood) && row.moods.length >= 4)} onCheckedChange={checked => update(row.id, { moods: checked ? [...row.moods, mood] : row.moods.filter(m => m !== mood) })} /><label htmlFor={`${row.id}-${mood}`}>{mood}</label></div>)}</div></fieldset>
-        <label className="bulk-field">Artwork {row.artwork ? `(${row.artwork.name})` : "(optional)"}<input className="bulk-native-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => update(row.id, { artwork: e.target.files?.[0] })} /></label>{row.artwork && <button className="ui-btn ui-btn-secondary" type="button" onClick={() => update(row.id, { artwork: undefined })}>Remove artwork</button>}
-        <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file }); e.target.value = ""; }} /></label>
-        </DisclosureContent></Disclosure>
-      </fieldset>
-      <div className="bulk-card-actions">{row.state === "failed" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || !rights || reading || loadingDraft || loadFailed} onClick={() => void publish(row.id)}>Retry this recording</button>} {!row.submissionId && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove</button>}
-      {row.state === "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void storeRows(rowsRef.current.filter(item => item.id !== row.id))}>Remove from saved batch</button>}
-      {row.submissionId && row.state !== "published" && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy} onClick={() => void cancelRow(row)}>Withdraw upload and unlock details</button>}</div>
-    </article>)}</div>
-    <div className="bulk-footer"><span className="bulk-help">{rights ? (creator ? "Ready to submit or retry eligible recordings for review." : "Ready to publish or retry eligible recordings.") : "Confirm publishing rights to continue."}</span><button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? (creator ? "Submitting…" : "Publishing…") : (creator ? "Submit / retry recordings" : "Publish / retry recordings")}</button></div>
   </section>;
 }

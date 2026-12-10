@@ -274,7 +274,7 @@ export function ReminderManager({ initialItems, signedIn, serverNow }: { initial
               </fieldset>
               <div className="ui-field">
                 <label className="ui-label" htmlFor="reminder-note"><span>Note</span><small>Optional</small></label>
-                <textarea id="reminder-note" className="ui-input" rows={2} maxLength={240} value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="A line to read when it rings" />
+                <textarea id="reminder-note" className="ui-input" rows={5} maxLength={240} value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} placeholder="A line to read when it rings" />
               </div>
               <div className="ui-dialog-actions">
                 <Dialog.Close asChild><button className="ui-btn ui-btn-ghost" type="button">Cancel</button></Dialog.Close>

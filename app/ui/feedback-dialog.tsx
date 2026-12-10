@@ -102,7 +102,7 @@ export function FeedbackForm({ target, defaultKind, onSent, onCancel, inline = f
         <textarea
           className="ui-textarea"
           id={`${id}-message`}
-          rows={4}
+          rows={5}
           maxLength={2_000}
           required
           dir="auto"
@@ -115,7 +115,7 @@ export function FeedbackForm({ target, defaultKind, onSent, onCancel, inline = f
       </div>
       <div className="ui-field">
         <label className="ui-label" htmlFor={`${id}-suggestion`}>{f.suggestion}<small>{f.optional}</small></label>
-        <textarea className="ui-textarea" id={`${id}-suggestion`} rows={3} maxLength={4_000} dir="auto" value={suggestion} placeholder={f.suggestionPlaceholder} onChange={(event) => setSuggestion(event.currentTarget.value)} />
+        <textarea className="ui-textarea" id={`${id}-suggestion`} rows={5} maxLength={4_000} dir="auto" value={suggestion} placeholder={f.suggestionPlaceholder} onChange={(event) => setSuggestion(event.currentTarget.value)} />
       </div>
       {signedIn ? (
         <p className="ui-hint feedback-hint"><BellRing size={13} aria-hidden="true" /> {f.signedInHint}</p>
