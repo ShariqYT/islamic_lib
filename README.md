@@ -144,6 +144,8 @@ cp .env.example .env.local
 pnpm dev
 ```
 
+The pnpm lockfile applies a small patch to Next.js 16.5.1's development route watcher: it watches the website's `app` directory without mistaking the sibling `apps` directory for a child. Keep `patches/next@16.5.1.patch` when installing; review or remove it when upgrading Next.js. It does not disable the desktop or mobile projects or change production behavior.
+
 * `pnpm lint` — Run ESLint
 * `pnpm test` — Run Vitest unit & business-rule tests
 * `pnpm build` — Build production Next.js bundle

@@ -181,6 +181,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  next@16.5.1: 20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7
+
 importers:
 
   .:
@@ -265,10 +268,10 @@ importers:
         version: 13.0.5
       next:
         specifier: 16.5.1
-        version: 16.5.1(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.1(patch_hash=20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7)(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-auth:
         specifier: 5.0.0-beta.32
-        version: 5.0.0-beta.32(next@16.5.1(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.3)(react@19.3.1)
+        version: 5.0.0-beta.32(next@16.5.1(patch_hash=20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7)(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.3)(react@19.3.1)
       nodemailer:
         specifier: ^10.6.3
         version: 10.6.3
@@ -7230,15 +7233,15 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next-auth@5.0.0-beta.32(next@16.5.1(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.3)(react@19.3.1):
+  next-auth@5.0.0-beta.32(next@16.5.1(patch_hash=20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7)(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(nodemailer@10.6.3)(react@19.3.1):
     dependencies:
       '@auth/core': 0.41.3(nodemailer@10.6.3)
-      next: 16.5.1(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 16.5.1(patch_hash=20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7)(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
       nodemailer: 10.6.3
 
-  next@16.5.1(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.1(patch_hash=20aefc353a2447e6d139b3367932f011933c9b7edb8a44bef4c50b02abd0b8a7)(@babel/core@7.29.17)(@playwright/test@1.65.2)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.1
       '@next/safe-image-optimization': 0.0.5
