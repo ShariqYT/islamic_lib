@@ -57,6 +57,7 @@ vi.mock("next/cache", async () => {
 });
 
 import { generateSitemaps, default as sitemap } from "@/app/sitemap";
+import { connectToDatabase } from "@/lib/db/connect";
 import robots from "@/app/robots";
 import manifest from "@/app/manifest";
 import { llmsFullTxt, llmsTxt } from "@/lib/seo/llms";
@@ -113,6 +114,17 @@ describe("sitemap groups", () => {
     expect(creators[0]?.url).toBe(`${ORIGIN}/creators/65f0000000000000000000aa`);
   });
 
+  it("does not advertise invented modification dates for static content", async () => {
+    expect((await sitemapFor("pages"))[0].lastModified).toBeUndefined();
+    expect((await sitemapFor("quran"))[0].lastModified).toBeUndefined();
+    expect(sitemapIndexXml()).not.toContain("<lastmod>");
+  });
+
+  it("does not turn a database outage into a successful empty catalogue sitemap", async () => {
+    vi.mocked(connectToDatabase).mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(sitemapFor("tracks")).rejects.toThrow("database unavailable");
+  });
+
   it("rejects an unknown group instead of returning the creators list", async () => {
     await expect(sitemapFor("nope")).rejects.toBeTruthy();
   });
@@ -132,6 +144,9 @@ describe("robots.txt", () => {
     for (const prefix of ["/api/", "/admin/", "/library/", "/settings/", "/creator/", "/verify-email/"]) {
       expect(disallow).toContain(prefix);
     }
+    expect(disallow).toContain("/admin$");
+    expect(disallow).toContain("/creator$");
+    expect(disallow).not.toContain("/creator");
     expect(wildcard.allow).toEqual(["/"]);
   });
 
@@ -180,6 +195,13 @@ describe("canonical origin", () => {
       expect(resolveSiteUrl()).toBe("https://islamiclib.vercel.app");
       process.env.VERCEL_PROJECT_PRODUCTION_URL = "islamiclib.example";
       expect(resolveSiteUrl()).toBe("https://islamiclib.example");
+      process.env.AUTH_URL = "http://localhost:3000";
+      process.env.NEXT_PUBLIC_SITE_URL = "https://public.example";
+      expect(resolveSiteUrl()).toBe("https://public.example");
+      process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+      expect(resolveSiteUrl()).toBe("https://islamiclib.example");
+      process.env.AUTH_URL = "https://actual.example";
+      expect(resolveSiteUrl()).toBe("https://actual.example");
     } finally {
       vi.unstubAllEnvs();
       process.env = saved;

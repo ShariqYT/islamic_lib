@@ -77,10 +77,8 @@ const SITE_KEYWORDS = [
 /**
  * Site-wide metadata.
  *
- * `alternates.languages` is static here because it cannot read the request; the
- * per-path `hreflang` set is added by `generateMetadata` below, which knows the
- * current pathname. Both use `localizedHref`, so the canonical URL, the
- * `hreflang` links, the sitemap and llms.txt can never disagree.
+ * Root alternates are static here. Public pages provide their own path-specific
+ * metadata with the shared SEO helpers, keeping canonical and sitemap URLs aligned.
  */
 export const metadata: Metadata = {
   metadataBase: new URL(resolveSiteUrl()),

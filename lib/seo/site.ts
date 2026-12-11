@@ -26,13 +26,17 @@ function deployedOrigin(): string {
 }
 
 export function resolveSiteUrl(): string {
-  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const raw = configured || (process.env.NODE_ENV === "production" ? deployedOrigin() : LOCAL_ORIGIN);
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return LOCAL_ORIGIN;
+  const candidates = [process.env.AUTH_URL?.trim(), process.env.NEXT_PUBLIC_SITE_URL?.trim(), process.env.NODE_ENV === "production" ? deployedOrigin() : LOCAL_ORIGIN];
+  for (const value of candidates) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) continue;
+      if (process.env.NODE_ENV === "production" && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname.toLowerCase())) continue;
+      return url.origin;
+    } catch { /* Try the next configured origin. */ }
   }
+  return process.env.NODE_ENV === "production" ? "https://islamiclib.vercel.app" : LOCAL_ORIGIN;
 }
 
 /** Absolute URL for a site-relative path. Keeps one spelling of every canonical. */
@@ -129,9 +133,9 @@ export type SitemapGroup = (typeof sitemapGroups)[number];
 
 /** The sitemap index, served at /sitemap-index.xml and rewritten to /sitemap.xml. */
 export function sitemapIndexXml(base = resolveSiteUrl()): string {
-  const today = new Date().toISOString().slice(0, 10);
+  // Do not claim the index changed daily when no reliable modification time exists.
   const entries = sitemapGroups
-    .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n    <lastmod>${today}</lastmod>\n  </sitemap>`)
+    .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n  </sitemap>`)
     .join("\n");
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
