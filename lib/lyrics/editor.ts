@@ -38,6 +38,18 @@ function formatLrcTimestamp(milliseconds: number) {
 
 export type LyricWordTimes = Array<Array<number | null | undefined>>;
 
+/** Resume at the first uncaptured word after reopening the timing editor. */
+export function nextUncapturedLyricWord(value: string, times: LyricWordTimes) {
+  const lines = parseLyricEditorLines(value);
+  for (let line = 0; line < lines.length; line += 1) {
+    const words = lines[line].text.split(/\s+/u);
+    for (let word = 0; word < words.length; word += 1) {
+      if (typeof times[line]?.[word] !== "number") return { line, word };
+    }
+  }
+  return { line: 0, word: 0 };
+}
+
 export type LyricWordCapture = { text: string; line: number; word: number; time: number; previous: number | null | undefined };
 
 /** Undo only the capture that is still present; never overwrite newer edits. */

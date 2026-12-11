@@ -11,7 +11,7 @@ import { useI18n } from "@/app/ui/i18n";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, Info, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
 import { LyricTimingTools } from "@/app/ui/lyric-timing-tools";
-import { parseLyricEditorLines, serializeLyricsWithWordTimes, wordTimingError, type LyricWordTimes } from "@/lib/lyrics/editor";
+import { parseLyricEditorLines, serializeLyricsWithWordTimes, wordTimingError, lyricWordCaptureProgress, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { catalogLanguages } from "@/lib/validation/catalog";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
@@ -68,6 +68,10 @@ export function UploadForm() {
   const releaseDetailsCount = [albumTitle, description, credits].filter((value) => value.trim()).length;
   const lyricsDetailsCount = [lyricsText, translation].filter((value) => value.trim()).length;
   const soundDetailsCount = (instrumentation ? 1 : 0) + (moods.length ? 1 : 0);
+
+  useEffect(() => {
+    if (step !== 2) audioElementRef.current?.pause();
+  }, [step]);
 
   useEffect(() => {
     return () => {
@@ -410,6 +414,7 @@ export function UploadForm() {
                 <div className="ui-accordion-body">
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-lyrics">Lyrics <small>{parseLyricEditorLines(lyricsText).length} lines</small></label>
+                    {lyricWordCaptureProgress(parseLyricEditorLines(lyricsText), manualWordTimes).captured > 0 && <p className="ui-hint" role="status">{lyricWordCaptureProgress(parseLyricEditorLines(lyricsText), manualWordTimes).captured} word timestamps captured. They are kept separately from this text and added on submission. Editing lyrics clears them.</p>}
                     <textarea id="upload-lyrics" className="ui-textarea" dir="auto" lang={languageTag(summary.language)} maxLength={20_000} rows={6} value={lyricsText} onChange={(event) => { setLyricsText(event.currentTarget.value); setManualLineTimes([]); setManualWordTimes([]); }} placeholder="Write or paste the lyrics, one line at a time." disabled={locked} />
                     <p className="ui-hint">No timestamps required. Live lyric timing is estimated from the recording length, and you can capture each word in the audio preview on the next step.</p>
                   </div>

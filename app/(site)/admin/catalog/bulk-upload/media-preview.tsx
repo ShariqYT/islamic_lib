@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import type { LyricWordTimes } from "@/lib/lyrics/editor";
+import { lyricWordCaptureProgress, parseLyricEditorLines, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { LyricTimingTools } from "@/app/ui/lyric-timing-tools";
 
 function formatSize(bytes: number) {
@@ -23,13 +23,14 @@ function useLocalUrl(file: File | undefined, enabled: boolean) {
   return enabled && preview && preview.file === file ? preview.url : "";
 }
 
-type AudioPreviewProps = { file: File; lyrics?: string; lineTimes?: Array<number | undefined>; onLineTimesChange?: (times: Array<number | undefined>) => void; wordTimes?: LyricWordTimes; onWordTimesChange?: (times: LyricWordTimes) => void; locked?: boolean };
+type AudioPreviewProps = { file: File; active?: boolean; lyrics?: string; lineTimes?: Array<number | undefined>; onLineTimesChange?: (times: Array<number | undefined>) => void; wordTimes?: LyricWordTimes; onWordTimesChange?: (times: LyricWordTimes) => void; locked?: boolean };
 
-function AudioPlayer({ file, lyrics = "", lineTimes = [], onLineTimesChange, wordTimes = [], onWordTimesChange, locked }: AudioPreviewProps) {
+function AudioPlayer({ file, active = true, lyrics = "", lineTimes = [], onLineTimesChange, wordTimes = [], onWordTimesChange, locked }: AudioPreviewProps) {
   const url = useLocalUrl(file, true);
   const audio = useRef<HTMLAudioElement>(null);
   const [duration, setDuration] = useState(0);
   const [position, setPosition] = useState(0);
+  useEffect(() => { if (!active) audio.current?.pause(); }, [active]);
   return url ? <div>
     <audio ref={audio} controls preload="metadata" src={url} aria-label={`Audio preview for ${file.name}`} onLoadedMetadata={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} />
     <p className="bulk-help">Preview is local to your browser. Playback depends on your browser’s supported formats.</p>
@@ -42,6 +43,7 @@ export function AudioPreview(props: AudioPreviewProps) {
   const [open, setOpen] = useState(false);
   return <div className="bulk-audio-preview">
     <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "Close audio preview" : "Preview audio"}</button>
+    {!open && lyricWordCaptureProgress(parseLyricEditorLines(props.lyrics ?? ""), props.wordTimes ?? []).captured > 0 && <p className="bulk-help" role="status">{lyricWordCaptureProgress(parseLyricEditorLines(props.lyrics ?? ""), props.wordTimes ?? []).captured} word timestamps retained in this draft.</p>}
     {open && <AudioPlayer {...props} />}
   </div>;
 }

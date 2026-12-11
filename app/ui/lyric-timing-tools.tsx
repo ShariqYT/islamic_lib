@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
-import { parseLyricEditorLines, incompleteWordTiming, clearLyricWordTime, lyricWordCaptureProgress, undoLyricWordCapture, type LyricWordCapture, type LyricWordTimes } from "@/lib/lyrics/editor";
+import { parseLyricEditorLines, incompleteWordTiming, clearLyricWordTime, lyricWordCaptureProgress, nextUncapturedLyricWord, undoLyricWordCapture, type LyricWordCapture, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { LyricLivePreview } from "@/app/ui/lyric-live-preview";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 
@@ -19,7 +19,7 @@ export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes 
   onSeek: (seconds: number) => void;
   readOnly?: boolean;
 }) {
-  const [selection, setSelection] = useState({ line: 0, word: 0 });
+  const [selection, setSelection] = useState(() => nextUncapturedLyricWord(lyricsText, manualWordTimes));
   const [error, setError] = useState("");
   const [playbackRate, setPlaybackRate] = useState(1);
   const [lastCapture, setLastCapture] = useState<LyricWordCapture | null>(null);

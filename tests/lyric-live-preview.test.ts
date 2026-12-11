@@ -43,7 +43,7 @@ describe("live upload lyric preview", () => {
     expect(html).toContain("Playback speed does not change the saved timestamps");
   });
   it("includes the same preview inside the shared timing tools and respects locked edits", () => {
-    const html = renderToStaticMarkup(createElement(LyricTimingTools, { lyricsText: timedArabic, manualLineTimes: [1000], manualWordTimes: [[1000, 2000]], durationSeconds: 10, currentTimeSeconds: 1.5, readOnly: true, onSeek: () => {}, onSetManualLineTimes: () => {} }));
+    const html = renderToStaticMarkup(createElement(LyricTimingTools, { lyricsText: timedArabic, manualLineTimes: [1000], manualWordTimes: [[1000, 2000], [5000, 6000]], durationSeconds: 10, currentTimeSeconds: 1.5, readOnly: true, onSeek: () => {}, onSetManualLineTimes: () => {} }));
     expect(html).toContain("Live lyrics preview");
     expect(html).toMatch(/class="upload-lyric-clear-word"[^>]*disabled=""/);
     expect(html).toMatch(/disabled=""[^>]*title="Capture this word/);

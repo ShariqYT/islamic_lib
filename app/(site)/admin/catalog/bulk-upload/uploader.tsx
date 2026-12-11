@@ -12,7 +12,7 @@ import { packFile, unpackFile, type SavedFile } from "./draft-files";
 import { audioTypes, validateRecording } from "./validation";
 import { unfinishedRows } from "./batch-policy";
 import { AudioPreview, ArtworkPreview } from "./media-preview";
-import { parseLyricEditorLines, serializeLyricsWithWordTimes, type LyricWordTimes } from "@/lib/lyrics/editor";
+import { parseLyricEditorLines, serializeLyricsWithWordTimes, lyricWordCaptureProgress, type LyricWordTimes } from "@/lib/lyrics/editor";
 
 type Row = { id: string; file: File; title: string; artist: string; album: string; language: string; lyrics: string; lyricLineTimes?: Array<number | undefined>; lyricWordTimes?: LyricWordTimes; translation: string; translationLanguage: string; transliteration: string; moods: string[]; credits: string; description: string; type: string; instrumentation: string; artwork?: File; note: string; submissionId?: string; uploaded?: boolean; offlinePermission?: boolean; downloadPermission?: boolean; state: "ready" | "working" | "failed" | "published" };
 
@@ -51,6 +51,8 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
   const creator = mode === "creator";
   const [rows, setRows] = useState<Row[]>([]);
   const [step, setStep] = useState(1);
+  const [visitedAudioStep, setVisitedAudioStep] = useState(false);
+  function changeStep(next: number) { if (next === 2) setVisitedAudioStep(true); setStep(next); }
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [rights, setRights] = useState(false);
@@ -210,7 +212,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
       {stepTitles.map((title, index) => {
         const number = index + 1;
         const state = step > number ? "done" : step === number ? "current" : "upcoming";
-        return <button key={title} type="button" data-state={state} aria-current={state === "current" ? "step" : undefined} disabled={busy || reading || loadingDraft || loadFailed || (number > 1 && rows.length === 0)} onClick={() => setStep(number)}><span className="upload-stepper-dot">{`0${number}`}</span><span className="upload-stepper-copy"><small>Step {number}</small><strong>{title}</strong></span></button>;
+        return <button key={title} type="button" data-state={state} aria-current={state === "current" ? "step" : undefined} disabled={busy || reading || loadingDraft || loadFailed || (number > 1 && rows.length === 0)} onClick={() => changeStep(number)}><span className="upload-stepper-dot">{`0${number}`}</span><span className="upload-stepper-copy"><small>Step {number}</small><strong>{title}</strong></span></button>;
       })}
     </nav>
     {loadingDraft && <p role="status">Loading saved batch…</p>}
@@ -241,6 +243,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
           </DisclosureContent></Disclosure>
           <Disclosure className="bulk-details"><DisclosureTrigger>Lyrics &amp; translation</DisclosureTrigger><DisclosureContent className="bulk-details-body">
             <div className="bulk-lyric-help"><strong>How to add lyrics &amp; translation</strong><ol><li>Paste one lyric line per row, in the order heard. Repeat lines when they repeat in the audio.</li><li>For translation, write one matching line per lyric line in the same order, and choose its language. Mismatched line counts are kept as an unsynchronized translation.</li><li>In Audio &amp; artwork, choose Preview audio and capture each word’s start for closer timing. Without captures, timing is estimated from recording length and text—not recognized from audio.</li></ol><p>Optional: paste lyrics with timestamps such as <code>[00:12.50] First line</code>. Complete every word in a started line, or clear that line before submitting. Editing lyrics or replacing audio clears captures.</p></div>
+            {lyricWordCaptureProgress(parseLyricEditorLines(row.lyrics), row.lyricWordTimes ?? []).captured > 0 && <p className="bulk-help" role="status">{lyricWordCaptureProgress(parseLyricEditorLines(row.lyrics), row.lyricWordTimes ?? []).captured} word timestamps captured. They are kept separately from this text and added on submission. Editing lyrics clears them.</p>}
             <label className="bulk-field">Lyrics<textarea className="ui-textarea" rows={6} maxLength={20000} dir="auto" value={row.lyrics} onChange={e => update(row.id, { lyrics: e.target.value, lyricLineTimes: [], lyricWordTimes: [] })} /></label>
             {row.lyrics.trim() && row.translation.trim() && parseLyricEditorLines(row.lyrics).length !== parseLyricEditorLines(row.translation).length && <p className="bulk-alert" role="status">Lyrics and translation have different line counts. Match one translation line to each lyric line for line-by-line display; otherwise the translation remains unsynchronized.</p>}
             <label className="bulk-field">Translation language<SelectField aria-label={`Translation language for ${row.file.name}`} disabled={busy || !!row.submissionId} value={row.translationLanguage} onValueChange={value => update(row.id, { translationLanguage: value })} options={[{ value: "", label: "Not specified" }, ...["English", "Hindi", "Urdu", "Bengali", "Other"].map(l => ({ value: l, label: l }))]} /></label>
@@ -256,10 +259,10 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
       </article>)}</div>
     </>}
 
-    {step === 2 && <><div className="bulk-list-heading"><div><h2>Audio &amp; artwork</h2><p>Preview each recording when you choose. Capture lyric words while listening for a closer match. Artwork is optional.</p></div></div>
+    {visitedAudioStep && <div className="bulk-audio-step" hidden={step !== 2}><div className="bulk-list-heading"><div><h2>Audio &amp; artwork</h2><p>Preview each recording when you choose. Capture lyric words while listening for a closer match. Artwork is optional.</p></div></div>
       <div className="bulk-rows" role="region" aria-label="Scrollable recording list" tabIndex={0}>{rows.map((row, index) => <article className="bulk-card" key={row.id}>
         <div className="bulk-card-header"><div><span className="bulk-help">RECORDING {index + 1}</span><h3>{row.title || row.file.name}</h3><span className="bulk-help">{row.file.name} · {(row.file.size / (1024 * 1024)).toFixed(2)} MB</span></div><span className={`bulk-status bulk-status-${row.state}`}>{row.state}</span></div>
-        <AudioPreview file={row.file} lyrics={row.lyrics} lineTimes={row.lyricLineTimes ?? []} wordTimes={row.lyricWordTimes ?? []} onWordTimesChange={times => { void update(row.id, { lyricWordTimes: times }); }} locked={busy || !!row.submissionId || row.state === "published"} onLineTimesChange={times => { void update(row.id, { lyricLineTimes: times }); }} />
+        <AudioPreview active={step === 2} file={row.file} lyrics={row.lyrics} lineTimes={row.lyricLineTimes ?? []} wordTimes={row.lyricWordTimes ?? []} onWordTimesChange={times => { void update(row.id, { lyricWordTimes: times }); }} locked={busy || !!row.submissionId || row.state === "published"} onLineTimesChange={times => { void update(row.id, { lyricLineTimes: times }); }} />
         <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
           <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file, lyricLineTimes: [], lyricWordTimes: [] }); e.target.value = ""; }} /></label>
           <label className="bulk-field">Cover artwork (optional)<input className="bulk-native-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { artwork: file }); e.target.value = ""; }} /></label>
@@ -269,7 +272,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
         {row.artwork && <ArtworkPreview file={row.artwork} />}
         {row.submissionId && <p className="bulk-help">Files are locked while this upload is in progress. Withdraw it in the review step to change them.</p>}
       </article>)}</div>
-    </>}
+    </div>}
 
     {step === 3 && <><div className="bulk-list-heading"><div><h2>Review &amp; {creator ? "submit" : "publish"}</h2><p>{creator ? "Each recording is submitted separately for review; none are published automatically." : "Valid recordings are uploaded and published one at a time."} Completed items leave the batch automatically.</p></div></div>
       <div className="bulk-rows" role="region" aria-label="Scrollable recording list" tabIndex={0}>{rows.map((row, index) => {
@@ -294,8 +297,8 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
       </div></div>
     </>}
     <div className="bulk-footer">
-      {step > 1 && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || reading} onClick={() => setStep(step - 1)}>Back</button>}
-      {step < 3 ? <button className="ui-btn" type="button" disabled={!rows.length || busy || reading || loadingDraft || loadFailed} onClick={() => setStep(step + 1)}>Continue to {step === 1 ? "audio & artwork" : "review"}</button> : <button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? (creator ? "Submitting…" : "Publishing…") : (creator ? "Submit / retry recordings" : "Publish / retry recordings")}</button>}
+      {step > 1 && <button className="ui-btn ui-btn-secondary" type="button" disabled={busy || reading} onClick={() => changeStep(step - 1)}>Back</button>}
+      {step < 3 ? <button className="ui-btn" type="button" disabled={!rows.length || busy || reading || loadingDraft || loadFailed} onClick={() => changeStep(step + 1)}>Continue to {step === 1 ? "audio & artwork" : "review"}</button> : <button type="button" className="ui-btn" disabled={!rows.length || busy || reading || loadingDraft || loadFailed || !rights} onClick={() => void publish()}>{busy ? (creator ? "Submitting…" : "Publishing…") : (creator ? "Submit / retry recordings" : "Publish / retry recordings")}</button>}
     </div>
   </section>;
 }
