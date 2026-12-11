@@ -14,7 +14,7 @@ describe("themed email templates", () => {
     expect(message.html).toContain("Second");
     expect(message.text).toContain("1. First <track> — Artist");
     expect(message.text).toContain("2. Second");
-    expect(message.html).toContain("Recordings · 2");
+    expect(message.html).toContain("Recordings &nbsp;·&nbsp; 2");
     expect(message.html).not.toContain("<img");
   });
   it("avoids localhost links in production and uses the configured public site", async () => {
@@ -24,7 +24,7 @@ describe("themed email templates", () => {
     expect(message.html).toContain("https://example.com/my-submissions");
     expect(message.html).not.toContain("localhost");
     expect(message.html).not.toContain("<img");
-    expect(message.html).toContain(">IL</td>");
+    expect(message.html).toContain('Islamic<span style="color:#b5d9c5;font-weight:400;">Lib</span>');
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", "");
     expect(getSmtpConfiguration().baseUrl).toBe("https://islamiclib.vercel.app");
@@ -36,7 +36,7 @@ describe("themed email templates", () => {
     await sendVerificationCodeEmail({ email: "recipient@example.com", name: "A <B>", code: "123456" });
     await sendPasswordResetEmail({ email: "recipient@example.com", name: "A <B>", token: "token" });
     for (const call of mocks.sendMail.mock.calls.slice(-2)) {
-      expect(call[0].html).toContain("border-top:3px solid #beebd7");
+      expect(call[0].html).toContain('bgcolor="#101c2d"');
       expect(call[0].html).toContain("Islamic");
       expect(call[0].html).toContain("A &lt;B&gt;");
     }
