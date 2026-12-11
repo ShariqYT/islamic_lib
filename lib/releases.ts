@@ -6,6 +6,9 @@ export type ReleaseAssetInfo = {
   name: string;
   url: string;
   apiAssetUrl?: string;
+  /** GitHub URL and digest are used by native apps to verify release downloads. */
+  browserDownloadUrl?: string;
+  digest?: string | null;
   sizeBytes: number;
   downloadCount: number;
   updatedAt: string;
@@ -48,6 +51,7 @@ type GhAsset = {
   name?: string;
   url?: string;
   browser_download_url?: string;
+  digest?: string | null;
   size?: number;
   download_count?: number;
   updated_at?: string;
@@ -101,6 +105,8 @@ function mapAsset(a: GhAsset): ReleaseAssetInfo | null {
     name: a.name,
     url: a.browser_download_url,
     apiAssetUrl: a.url,
+    browserDownloadUrl: a.browser_download_url,
+    digest: typeof a.digest === "string" && /^sha256:[a-f0-9]{64}$/i.test(a.digest) ? a.digest : null,
     sizeBytes: typeof a.size === "number" ? a.size : 0,
     downloadCount: typeof a.download_count === "number" ? a.download_count : 0,
     updatedAt: a.updated_at ?? "",

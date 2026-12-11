@@ -27,6 +27,8 @@ These changes are in the source tree and require a new deployment or app build. 
 
 ### Android
 
+- Preserve and verify GitHub APK checksum metadata when the update checker falls back to the website.
+
 - Added available recording artwork and artwork-based backgrounds to the mini-player and Now Playing, with the theme as a fallback.
 - Added a build-specific change summary alongside published release notes in About & updates.
 

@@ -291,7 +291,7 @@ export function SettingsScreen({
     if (!updateInfo || updateTask.current) return;
     const { androidApkUrl: url, androidApkDigest: digest, androidApkSize: size } = updateInfo;
     if (!isTrustedApkMetadata(url, digest, size)) {
-      Alert.alert('Update unavailable', 'A GitHub APK with a valid SHA-256 digest is required.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Release page', onPress: () => { void Linking.openURL(updateInfo.releaseUrl).catch(() => {}); } }]); return;
+      Alert.alert('Update unavailable', 'Verified APK details could not be loaded. Try checking for updates again or open the release page.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Release page', onPress: () => { void Linking.openURL(updateInfo.releaseUrl).catch(() => {}); } }]); return;
     }
     if (!FileSystem.cacheDirectory) { Alert.alert('Update unavailable', 'App storage is unavailable.'); return; }
     const expectedSize = size!;
@@ -354,6 +354,9 @@ export function SettingsScreen({
       if (!silent && !res.hasUpdate) {
         Alert.alert('Up to Date', `IslamicLib v${res.currentVersion} is the latest release.`);
       }
+    } catch {
+      setUpdateInfo(null);
+      if (!silent) Alert.alert('Update check unavailable', 'Could not check for updates. Check your connection and try again.');
     } finally {
       setCheckingUpdate(false);
     }
