@@ -355,7 +355,7 @@ body:has(.np-mini-error) [data-sonner-toaster][data-y-position="bottom"] { --off
 [data-sonner-toaster] [data-sonner-toast].nl-toast-info { --nl-toast-accent: var(--ui-info); }
 [data-sonner-toaster] [data-sonner-toast].nl-toast-warning { --nl-toast-accent: var(--ui-warning); }
 [data-sonner-toaster] [data-sonner-toast].nl-toast [data-icon].nl-toast-icon {
-  display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; margin: 0; border-radius: 10px;
+  display: grid; flex: 0 0 30px; place-items: center; place-content: center; width: 30px; height: 30px; margin: 0; border-radius: 10px;
   background: color-mix(in srgb, var(--nl-toast-accent, var(--ui-primary)) 14%, transparent); color: var(--nl-toast-accent, var(--ui-primary));
 }
 [data-sonner-toaster] [data-sonner-toast].nl-toast [data-icon].nl-toast-icon svg { display: block; flex: 0 0 auto; margin: 0; }
