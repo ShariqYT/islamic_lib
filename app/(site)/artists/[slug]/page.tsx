@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import { Disc3, Mic2, Search } from "lucide-react";
-import { CatalogTrackList, collectionLanguages, formatListeningTime, formatReleaseDate, languageSummary } from "@/app/catalog/catalog-track-list";
+import { CatalogTrackList, formatListeningTime, formatReleaseDate, languageSummary } from "@/app/catalog/catalog-track-list";
 import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
 import { CollectionCard, CollectionCover, CollectionGrid, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
@@ -16,10 +16,10 @@ import { JsonLd } from "@/app/ui/json-ld";
 import { absoluteUrl, pageMetadata } from "@/lib/seo/site";
 import { breadcrumbNode, jsonLdGraph } from "@/lib/seo/json-ld";
 
-const getArtist = cache((slug: string) => getPublishedArtistBySlug(slug));
+const getArtist = cache((slug: string, page = 1, albumPage = 1) => getPublishedArtistBySlug(slug, page, albumPage));
 
 type Props = { params: Promise<{ slug: string }> };
-type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
+type PageProps = Props & { searchParams: Promise<{ page?: string | string[]; albumPage?: string | string[] }> };
 const tracksPerPage = 24;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -38,14 +38,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 async function ArtistContent({ params, searchParams }: PageProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   await io();
-  const artist = await getArtist(slug);
+  const artist = await getArtist(slug, parsePageParam(query.page), parsePageParam(query.albumPage));
   if (!artist) notFound();
-  const pages = Math.max(1, Math.ceil(artist.tracks.length / tracksPerPage));
-  const page = Math.min(parsePageParam(query.page), pages);
-  const pageTracks = artist.tracks.slice((page - 1) * tracksPerPage, page * tracksPerPage);
-
-  const totalSeconds = artist.tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
-  const languages = collectionLanguages(artist.tracks);
+  const { page, pages, pageTracks } = artist;
+  const totalSeconds = artist.summary.seconds;
+  const languages = artist.summary.languages;
 
   return (
     <main className="subpage page-width catalog-detail-page collection-page">
@@ -82,13 +79,13 @@ async function ArtistContent({ params, searchParams }: PageProps) {
         byline={artist.aliases.length > 0 ? <>Also known as {artist.aliases.join(" · ")}</> : undefined}
         description={artist.biography || undefined}
         stats={[
-          { label: artist.albums.length === 1 ? "Published release" : "Published releases", value: artist.albums.length },
-          { label: artist.tracks.length === 1 ? "Recording" : "Recordings", value: artist.tracks.length },
+          { label: artist.albumCount === 1 ? "Published release" : "Published releases", value: artist.albumCount },
+          { label: artist.summary.count === 1 ? "Recording" : "Recordings", value: artist.summary.count },
           { label: "Total length", value: totalSeconds ? formatListeningTime(totalSeconds) : "—" },
           ...(languages.length ? [{ label: languageSummary(languages), value: languages.length }] : []),
         ]}
         actions={<>
-          <PlayAllButton tracks={artist.tracks} context={artist.name} />
+          <PlayAllButton tracks={artist.tracks} context={artist.name} label={artist.summary.count > artist.tracks.length ? `Play & queue first ${artist.tracks.length}` : undefined} />
           <SaveToLibraryButton entity="artist" id={artist.id} name={artist.name} size="lg" />
           <CopyLinkButton label="Copy link" copiedMessage="Artist link copied" />
         </>}
@@ -100,11 +97,18 @@ async function ArtistContent({ params, searchParams }: PageProps) {
             <CollectionCard kind="album" href={`/albums/${album.slug}`} title={album.title} subtitle={formatReleaseDate(album.releaseDate)} />
           </li>)}
         </CollectionGrid> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Disc3 size={24} aria-hidden="true" /></span><h3>No published albums yet.</h3><p>Singles by {artist.name} are listed under recordings below.</p></div>}
+        {artist.albumPages > 1 && <nav className="ui-pagination ui-pager" aria-label={`${artist.name} release pages`}>
+          <span className="ui-pager-summary">Page {artist.albumPage} of {artist.albumPages} · {artist.albumCount} releases</span>
+          <div className="ui-pager-controls">
+            {artist.albumPage > 1 && <Link className="ui-pager-step" href={`/artists/${encodeURIComponent(artist.slug)}?albumPage=${artist.albumPage - 1}${page > 1 ? `&page=${page}` : ""}#artist-releases`}>Previous</Link>}
+            {artist.albumPage < artist.albumPages && <Link className="ui-pager-step" href={`/artists/${encodeURIComponent(artist.slug)}?albumPage=${artist.albumPage + 1}${page > 1 ? `&page=${page}` : ""}#artist-releases`}>Next</Link>}
+          </div>
+        </nav>}
       </section>
       <section className="track-section" aria-labelledby="artist-tracks">
-        <SectionHeader id="artist-tracks" title="Recordings" description="Approved and available to listen" aside={<span className="ui-badge library-section-count">{artist.tracks.length} {artist.tracks.length === 1 ? "recording" : "recordings"}</span>} />
+        <SectionHeader id="artist-tracks" title="Recordings" description="Approved and available to listen" aside={<span className="ui-badge library-section-count">{artist.summary.count} {artist.summary.count === 1 ? "recording" : "recordings"}</span>} />
         <CatalogTrackList tracks={pageTracks} startIndex={(page - 1) * tracksPerPage} label={`${artist.name} recordings`} />
-        <Pagination href={`/artists/${encodeURIComponent(artist.slug)}`} page={page} pages={pages} label={`${artist.name} recordings`} total={artist.tracks.length} noun={["recording", "recordings"]} anchor="artist-tracks" />
+        <Pagination href={`/artists/${encodeURIComponent(artist.slug)}`} page={page} pages={pages} params={{ albumPage: artist.albumPage > 1 ? String(artist.albumPage) : undefined }} label={`${artist.name} recordings`} total={artist.summary.count} noun={["recording", "recordings"]} anchor="artist-tracks" />
       </section>
     </main>
   );

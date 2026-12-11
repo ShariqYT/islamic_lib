@@ -22,9 +22,9 @@ export function WebsiteStatsView({ stats, latest, detailed = false }: { stats: S
     { icon: Clock3, label: "Listening hours", value: stats?.hours ?? null, hint: "Time across qualifying plays" },
     { icon: UsersRound, label: "Registered users", value: stats?.users ?? null, hint: "Currently active accounts" },
     { icon: Globe2, label: "Visitors", value: stats?.visitors ?? null, hint: "Approximate browsers since tracking began" },
-    { icon: AudioLines, label: "Recordings", value: stats?.recordings ?? null, hint: "Currently published" },
+    { icon: AudioLines, label: "Recordings", value: stats?.recordings ?? null, hint: "Visible published recordings" },
     { icon: Mic2, label: "Artists", value: stats?.artists ?? null, hint: "Currently published" },
-    { icon: Disc3, label: "Albums", value: stats?.albums ?? null, hint: "Currently published" },
+    { icon: Disc3, label: "Albums", value: stats?.albums ?? null, hint: "Published with a visible artist" },
     { icon: ListMusic, label: "Playlists", value: stats?.playlists ?? null, hint: "Public and active" },
   ];
   return <>

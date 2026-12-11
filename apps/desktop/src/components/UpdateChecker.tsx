@@ -361,6 +361,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         <ul className="md-ul">
           <li>Player bar, Now Playing and Zen mode use available recording artwork for their backgrounds.</li>
           <li>The theme remains visible when artwork is unavailable.</li>
+          <li>Insights now shows recent activity and library exploration based on the stored data, without creating new listening-time estimates.</li>
         </ul>
       </div>}
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { connectToDatabase } from "@/lib/db/connect";
-import { TrackModel } from "@/models/track";
+import { countPublicRecordings } from "@/lib/catalog/service";
 import { ArtistModel } from "@/models/artist";
 import { AlbumModel } from "@/models/album";
 import { PlaylistModel } from "@/models/playlist";
@@ -16,8 +16,13 @@ export async function getWebsiteStats() {
   cacheLife({ stale: 60, revalidate: 300, expire: 600 });
   await connectToDatabase();
   const [recordings, artists, albums, playlists, users, visitors, listening, downloads] = await Promise.all([
-    TrackModel.countDocuments({ status: "PUBLISHED" }), ArtistModel.countDocuments({ status: "PUBLISHED" }),
-    AlbumModel.countDocuments({ status: "PUBLISHED" }), PlaylistModel.countDocuments({ visibility: "PUBLIC", $or: [{ moderationStatus: "ACTIVE" }, { moderationStatus: { $exists: false } }] }),
+    countPublicRecordings(), ArtistModel.countDocuments({ status: "PUBLISHED" }),
+    AlbumModel.aggregate<{ count: number }>([
+      { $match: { status: "PUBLISHED" } },
+      { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+      { $match: { "artist.status": "PUBLISHED" } },
+      { $count: "count" },
+    ]).then((rows) => rows[0]?.count ?? 0), PlaylistModel.countDocuments({ visibility: "PUBLIC", $or: [{ moderationStatus: "ACTIVE" }, { moderationStatus: { $exists: false } }] }),
     UserModel.countDocuments({ status: "ACTIVE" }), WebsiteVisitorModel.countDocuments(),
     ListeningHistoryModel.aggregate<{ plays: number; seconds: number }>([
       { $match: { $or: [{ secondsPlayed: { $gte: 30 } }, { completed: true }] } },

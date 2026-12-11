@@ -7,6 +7,8 @@ These changes are in the source tree and require a new deployment or app build. 
 ### Website
 
 - Updated the About page to describe the current catalog, creator submissions, worship resources and platform availability.
+- Corrected public recording and album totals to follow catalog visibility, and paginated artist and album details with complete totals.
+- Clarified queue limits and report only recordings actually added.
 - Added an opt-in five-band equalizer with presets and a playback fallback for unsupported streams.
 - Improved artwork-based player colors, lyric highlighting and playback progress movement.
 - Corrected lyric sharing controls and content, and redesigned recording share cards to include artwork when available.
@@ -17,6 +19,7 @@ These changes are in the source tree and require a new deployment or app build. 
 
 - Added artwork-based backgrounds to the player bar, Now Playing and Zen mode, with the theme as a fallback.
 - Added a build-specific change summary alongside published release notes in About & updates.
+- Corrected Insights exploration and recent activity, stopped generating new listening-time estimates, and disclosed that older data may contain estimates.
 
 ### Android
 

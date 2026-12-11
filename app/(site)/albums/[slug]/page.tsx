@@ -5,18 +5,21 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import { Disc3 } from "lucide-react";
-import { CatalogTrackList, collectionLanguages, formatListeningTime, languageSummary } from "@/app/catalog/catalog-track-list";
+import { CatalogTrackList, formatListeningTime, languageSummary } from "@/app/catalog/catalog-track-list";
 import { SaveToLibraryButton } from "@/app/catalog/save-to-library-button";
 import { CollectionCover, CollectionHero, SectionHeader } from "@/app/ui/collection-card";
 import { CopyLinkButton, PlayAllButton } from "@/app/ui/collection-actions";
 import { getPublishedAlbumBySlug } from "@/lib/catalog/service";
+import { Pagination } from "@/app/ui/pagination";
+import { parsePageParam } from "@/lib/ui/page-window";
 import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
 import { breadcrumbNode, jsonLdGraph, musicAlbumNode } from "@/lib/seo/json-ld";
 
-const getAlbum = cache((slug: string) => getPublishedAlbumBySlug(slug));
+const getAlbum = cache((slug: string, page = 1) => getPublishedAlbumBySlug(slug, page));
 
 type Props = { params: Promise<{ slug: string }> };
+type PageProps = Props & { searchParams: Promise<{ page?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -26,19 +29,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMetadata({
     path: `/albums/${encodeURIComponent(album.slug)}`,
     title: album.title,
-    description: `${album.title} by ${album.artist.name} — ${album.tracks.length} reviewed ${album.tracks.length === 1 ? "recording" : "recordings"} on IslamicLib.`,
+    description: `${album.title} by ${album.artist.name} — ${album.summary.count} reviewed ${album.summary.count === 1 ? "recording" : "recordings"} on IslamicLib.`,
     image: null,
   });
 }
 
-async function AlbumContent({ params }: Props) {
-  const { slug } = await params;
+async function AlbumContent({ params, searchParams }: PageProps) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   await io();
-  const album = await getAlbum(slug);
+  const album = await getAlbum(slug, parsePageParam(query.page));
   if (!album) notFound();
 
-  const totalSeconds = album.tracks.reduce((sum, track) => sum + track.durationSeconds, 0);
-  const languages = collectionLanguages(album.tracks);
+  const totalSeconds = album.summary.seconds;
+  const languages = album.summary.languages;
   const coverArtwork = album.tracks.find((track) => track.artworkUrl)?.artworkUrl ?? null;
 
   return (
@@ -69,20 +72,21 @@ async function AlbumContent({ params }: Props) {
         title={album.title}
         byline={<>by <Link href={`/artists/${album.artist.slug}`}>{album.artist.name}</Link></>}
         stats={[
-          { label: album.tracks.length === 1 ? "Recording" : "Recordings", value: album.tracks.length },
+          { label: album.summary.count === 1 ? "Recording" : "Recordings", value: album.summary.count },
           { label: "Total length", value: totalSeconds ? formatListeningTime(totalSeconds) : "—" },
           { label: "Released", value: album.releaseDate ? new Date(album.releaseDate).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "—" },
           ...(languages.length ? [{ label: languageSummary(languages), value: languages.length }] : []),
         ]}
         actions={<>
-          <PlayAllButton tracks={album.tracks} context={`${album.title} · ${album.artist.name}`} />
+          <PlayAllButton tracks={album.tracks} context={`${album.title} · ${album.artist.name}`} label={album.summary.count > album.tracks.length ? `Play & queue first ${album.tracks.length}` : undefined} />
           <SaveToLibraryButton entity="album" id={album.id} name={album.title} size="lg" />
           <CopyLinkButton label="Copy link" copiedMessage="Album link copied" />
         </>}
       />
       <section className="track-section" aria-labelledby="album-tracks">
-        <SectionHeader id="album-tracks" title="Track list" description="Every recording on this release has been reviewed and approved." aside={<span className="ui-badge library-section-count">{album.tracks.length} {album.tracks.length === 1 ? "recording" : "recordings"}</span>} />
-        <CatalogTrackList tracks={album.tracks} label={`${album.title} track list`} />
+        <SectionHeader id="album-tracks" title="Track list" description="Every recording on this release has been reviewed and approved." aside={<span className="ui-badge library-section-count">{album.summary.count} {album.summary.count === 1 ? "recording" : "recordings"}</span>} />
+        <CatalogTrackList tracks={album.pageTracks} startIndex={(album.page - 1) * 24} label={`${album.title} track list`} />
+        <Pagination href={`/albums/${encodeURIComponent(album.slug)}`} page={album.page} pages={album.pages} label={`${album.title} recordings`} total={album.summary.count} noun={["recording", "recordings"]} anchor="album-tracks" />
       </section>
     </main>
   );
@@ -92,6 +96,6 @@ function AlbumLoading() {
   return <PageLoading variant="catalog" label="Finding your next listen" />;
 }
 
-export default function AlbumPage({ params }: Props) {
-  return <Suspense fallback={<AlbumLoading />}><AlbumContent params={params} /></Suspense>;
+export default function AlbumPage({ params, searchParams }: PageProps) {
+  return <Suspense fallback={<AlbumLoading />}><AlbumContent params={params} searchParams={searchParams} /></Suspense>;
 }

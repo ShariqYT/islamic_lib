@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { centeredLyricScroll } from "@/lib/player/lyrics-scroll";
 import { SelectField } from "@/app/ui/select";
-import { usePlayerUi } from "@/app/player/player-context";
+import { PlayerUiContext } from "@/app/player/player-context";
 import { usePlaybackFrame } from "@/app/player/use-playback-frame";
 import { hasArabicScript, isRightToLeft, languageTag } from "@/lib/i18n/language";
 
@@ -48,7 +48,12 @@ export function PlayerLyricsPanel({
   const [selectedLanguage, setSelectedLanguage] = useState("original");
   const lineRefs = useRef(new Map<number, HTMLButtonElement>());
   const activeLineRef = useRef<HTMLLIElement | null>(null);
-  const { audioRef, audioKey, playing, buffering } = usePlayerUi();
+  const player = useContext(PlayerUiContext);
+  const fallbackAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioRef = player?.audioRef ?? fallbackAudioRef;
+  const audioKey = player?.audioKey ?? "";
+  const playing = player?.playing ?? false;
+  const buffering = player?.buffering ?? false;
   const onEmptyRef = useRef(onEmpty);
   useEffect(() => { onEmptyRef.current = onEmpty; }, [onEmpty]);
 
@@ -94,6 +99,13 @@ export function PlayerLyricsPanel({
       ? Math.max(0, Math.min(1, (seconds * 1000 - activeLine.startMs) / (nextLineStart - activeLine.startMs))) : 0;
     activeLineRef.current?.style.setProperty("--lyric-progress", `${progress * 100}%`);
   }, [activeLine, nextLineStart, audioRef]);
+
+  useEffect(() => {
+    if (audioRef.current) return;
+    const progress = activeLine && nextLineStart !== undefined && nextLineStart > activeLine.startMs
+      ? Math.max(0, Math.min(1, (positionSeconds * 1000 - activeLine.startMs) / (nextLineStart - activeLine.startMs))) : 0;
+    activeLineRef.current?.style.setProperty("--lyric-progress", `${progress * 100}%`);
+  }, [activeLine, nextLineStart, audioRef, positionSeconds]);
 
   const hasTranslation = Boolean(lyrics?.unsyncedTranslation || lyrics?.lines.some((line) => line.translation));
   const translationLabel = lyrics?.translationLanguage || "Translation";

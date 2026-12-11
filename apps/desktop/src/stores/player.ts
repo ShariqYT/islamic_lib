@@ -1110,18 +1110,7 @@ export const usePlayer = create<Store>()(
         merged.volume = Math.round(
           Math.max(0, Math.min(100, Number.isFinite(merged.volume) ? merged.volume : 72)),
         );
-        // Backfill listeningSeconds for any track that recorded plays before native desktop
-        // listeningSeconds accumulation was wired up, so Insights never shows "0 min" for played tracks.
-        const nextListening = { ...(merged.listeningSeconds ?? {}) };
-        for (const [id, plays] of Object.entries(merged.playCounts ?? {})) {
-          if (plays > 0 && !(nextListening[id] && nextListening[id]! > 0)) {
-            const meta = existingFiltered.get(id) ?? merged.trackSnapshots?.[id];
-            const dur = meta?.duration && meta.duration > 10 ? meta.duration : 180;
-            const effectivePlays = Math.min(plays, 20);
-            nextListening[id] = Math.round(effectivePlays * Math.max(35, Math.min(150, dur * 0.55)));
-          }
-        }
-        merged.listeningSeconds = nextListening;
+        // Older installs may contain estimated listening time; preserve it, but do not invent more.
         return merged;
       },
       migrate: (persistedState, version) => {
