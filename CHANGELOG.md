@@ -17,6 +17,8 @@ These changes are in the source tree and require a new deployment or app build. 
 
 ### Release tooling
 
+- Finalize published releases with a `latest.json` containing the actual release notes, then remove earlier release assets after required-asset checks and download-count snapshots.
+
 - Local builders stage installers with stable filenames and record build versions for the local publisher. Existing files with those names are overwritten.
 
 ### Windows desktop

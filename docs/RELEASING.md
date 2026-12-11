@@ -71,11 +71,11 @@ cd apps\mobile-rn && npm install
 Keep `package-lock.json` and never install with pnpm or yarn here: the lockfile
 is what pins `react-native-reanimated` 4.8.1 with `react-native-worklets` 0.13.2.
 
-Both builders stage the three installers in `dist-releases\`; no manual copying is needed. `publish-release.bat` uploads the manifest from `public\releases\latest.json`.
+Both builders stage the three installers in `dist-releases\`; no manual copying is needed. `publish-release.bat` uploads `latest.json` with the release notes and then finalizes it using the published release metadata.
 
 **Or let CI build them:** publishing the release triggers
 `.github/workflows/native-apps.yml`; its `check` job skips any platform whose
-installer is already attached, so attach them locally and CI stays idle.
+installers are already attached, native builds are skipped. The finalization job still runs to publish the manifest and clean older assets.
 
 > **Check CI billing first.** GitHub Actions does not start jobs on an account
 > with a failed payment or a spent-included-minutes spending limit — the v1.0.0
@@ -109,9 +109,17 @@ It:
 2. rewrites `public\releases\latest.json`;
 3. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
    `RELEASE_NOTES_v<version>.md` (the publisher stops if the file is missing or fails its format check);
-4. **only then** deletes assets from earlier published releases, provided GitHub confirms this is the latest stable release and all three named installers and `latest.json` are uploaded and nonempty. Tags and release entries are retained.
+4. runs `scripts/finalize-release.cjs`, which requires the latest stable release, three nonempty installers and valid release notes, snapshots counts, uploads `latest.json` containing the actual published notes, then deletes assets from earlier published releases. Tags and release entries are retained.
 
 If any required installer is missing from the latest release, cleanup fails and **leaves older releases untouched**. The publisher does not substitute a debug APK. Build and test all three installers and `latest.json` before publishing.
+
+**After publishing manually with `gh release create`:** the `gh` command alone does not delete older assets. Run the finalizer from a checkout containing this script:
+
+```bat
+node scripts\finalize-release.cjs vX.Y.Z
+```
+
+It uses the published release's actual notes and publication time. It stops if the latest release, installers, notes, database snapshot, or manifest upload cannot be verified. A failed cleanup can leave some older assets already removed; review the output before retrying. If GitHub Actions are enabled and configured, the release workflow also runs finalization; a manual `gh` release alone cannot guarantee that a disabled or failed workflow will run.
 
 **Through CI:** create the release yourself (GitHub UI or `gh release create
 vX.Y.Z --notes-file RELEASE_NOTES_vX.Y.Z.md`) and the workflow attaches the

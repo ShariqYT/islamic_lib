@@ -20,7 +20,7 @@ on:
     types: [published]
 
 # The release job uses the hand-written notes file for the version it builds
-# (RELEASE_NOTES_v<version>.md) and falls back to GitHub's generated notes.
+# (RELEASE_NOTES_v<version>.md); missing or invalid notes stop finalization.
 
 permissions:
   contents: write
@@ -44,6 +44,7 @@ jobs:
         id: inspect
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           REL_TAG: ${{ github.event.release.tag_name }}
           INPUT_VER: ${{ github.event.inputs.version || '1.1.0' }}
@@ -59,15 +60,15 @@ jobs:
             exit 0
           fi
 
-          ASSETS=$(gh release view "v$VER" --json assets --jq '.assets[].name' 2>/dev/null || true)
-          if echo "$ASSETS" | grep -qi '\.apk$'; then
+          ASSETS=$(gh release view "v$VER" --json assets --jq '.assets[].name')
+          if echo "$ASSETS" | grep -Fxq 'IslamicLib-Android-latest.apk'; then
             echo "Android APK already attached to v$VER — skipping CI Android build."
             echo "needs_android=false" >> "$GITHUB_OUTPUT"
           else
             echo "needs_android=true" >> "$GITHUB_OUTPUT"
           fi
 
-          if echo "$ASSETS" | grep -qiE '\.(exe|msi)$'; then
+          if echo "$ASSETS" | grep -Fxq 'IslamicLib-Windows-Setup.exe' && echo "$ASSETS" | grep -Fxq 'IslamicLib-Windows.msi'; then
             echo "Windows installer already attached to v$VER — skipping CI Windows build."
             echo "needs_windows=false" >> "$GITHUB_OUTPUT"
           else
@@ -224,7 +225,7 @@ jobs:
   release:
     name: Attach installers to GitHub Release
     needs: [check, android, windows]
-    if: ${{ always() && (needs.check.outputs.needs_android == 'true' || needs.check.outputs.needs_windows == 'true') && (needs.android.result == 'success' || needs.android.result == 'skipped') && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
+    if: ${{ always() && needs.check.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -233,24 +234,13 @@ jobs:
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
       - name: Download built apps
+        if: ${{ needs.check.outputs.needs_android == 'true' || needs.check.outputs.needs_windows == 'true' }}
         uses: actions/download-artifact@v4
         with:
           path: dist
-
-      - name: Generate latest-release.json manifest
-        run: |
-          mkdir -p dist
-          cat > dist/latest.json <<JSON
-          {
-            "version": "${VERSION}",
-            "tagName": "${RELEASE_TAG}",
-            "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "windowsExeName": "IslamicLib-Windows-Setup.exe",
-            "windowsMsiName": "IslamicLib-Windows.msi",
-            "androidApkName": "IslamicLib-Android-latest.apk"
-          }
-          JSON
 
       - name: Validate release notes format
         run: node scripts/check-release-notes.cjs "$VERSION"
@@ -279,11 +269,10 @@ jobs:
             dist/islamiclib-android-apk/*.apk
             dist/islamiclib-windows-installers/*.exe
             dist/islamiclib-windows-installers/*.msi
-            dist/latest.json
 
-      - name: Remove assets from older releases
+      - name: Publish release manifest and remove older assets
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP_TAG: ${{ needs.check.outputs.tag }}
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
-        run: node scripts/prune-release-assets.cjs "$KEEP_TAG"
+        run: node scripts/finalize-release.cjs "$KEEP_TAG"
