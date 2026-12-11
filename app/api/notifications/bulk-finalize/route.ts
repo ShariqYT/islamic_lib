@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     const user = await requirePermission(data.data.type === "submission" ? "creator:manage-own" : "submission:review", request);
     await connectToDatabase();
     await releaseBulkNotifications(user.id, data.data.batchId, data.data.type);
-    after(async () => { await processNotificationEmailOutbox(25).catch(() => undefined); });
+    after(async () => { await processNotificationEmailOutbox(25, { ownerId: user.id, batchId: data.data.batchId, type: data.data.type }).catch(() => undefined); });
     return Response.json({ queued: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiErrorResponse(error, "Could not queue the batch email."); }
 }

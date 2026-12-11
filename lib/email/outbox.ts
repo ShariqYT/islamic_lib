@@ -4,11 +4,14 @@ import { sendNotificationEmail } from "@/lib/email/verification";
 import { notificationEmailMaxAttempts, notificationEmailRetryDelay, safeEmailErrorCode } from "@/lib/email/outbox-policy";
 import { NotificationModel } from "@/models/notification";
 import { UserModel } from "@/models/user";
+import { Types } from "mongoose";
 
 const leaseDurationMs = 5 * 60_000;
 
-export async function processNotificationEmailOutbox(maxItems = 10) {
+export async function processNotificationEmailOutbox(maxItems = 10, batch?: { ownerId: string; batchId: string; type: "submission" | "approval" }) {
   await connectToDatabase();
+  // Finalizing a batch should not spend its limited processing budget on older, unrelated mail.
+  const batchFilter = batch ? { emailBatchOwner: new Types.ObjectId(batch.ownerId), emailBatchId: batch.batchId, kind: { $in: batch.type === "submission" ? ["SUBMISSION_RECEIVED", "SUBMISSION_REVIEW"] as const : ["SUBMISSION_APPROVED"] as const } } : {};
   const limit = Math.max(1, Math.min(25, Math.floor(maxItems)));
   let sent = 0;
   let failed = 0;
@@ -16,6 +19,7 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
   const staleClaim = new Date(Date.now() - leaseDurationMs);
   const exhausted = await NotificationModel.updateMany(
     {
+      ...batchFilter,
       emailState: "SENDING",
       emailAttemptCount: { $gte: notificationEmailMaxAttempts },
       $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lte: staleClaim } }],
@@ -28,7 +32,7 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
     const now = new Date();
     const reclaimBefore = new Date(now.getTime() - leaseDurationMs);
     const notification = await NotificationModel.findOneAndUpdate(
-      { emailAttemptCount: { $lt: notificationEmailMaxAttempts }, $or: [
+      { ...batchFilter, emailAttemptCount: { $lt: notificationEmailMaxAttempts }, $or: [
         { emailState: "QUEUED", $or: [{ emailNextAttemptAt: null }, { emailNextAttemptAt: { $lte: now } }] },
         { emailState: "SENDING", $or: [{ emailClaimedAt: null }, { emailClaimedAt: { $lte: reclaimBefore } }] },
       ] },
@@ -90,6 +94,6 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
     }
   }
 
-  const remaining = await NotificationModel.countDocuments({ emailState: "QUEUED" });
+  const remaining = await NotificationModel.countDocuments({ ...batchFilter, emailState: "QUEUED" });
   return { sent, failed, remaining };
 }
