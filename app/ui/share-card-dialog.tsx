@@ -16,7 +16,7 @@ export type ShareRequest = { title: string; text?: string; path: string; card: O
 export function ShareCardDialog({ request, onClose }: { request: ShareRequest | null; onClose: () => void }) {
   const [image, setImage] = useState<{ key: string; url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
-  const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}` : "";
+  const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}|${request.card.artworkUrl ?? ""}` : "";
 
   useEffect(() => {
     if (!request) return;

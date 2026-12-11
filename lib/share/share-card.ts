@@ -17,6 +17,8 @@ export type ShareCardInput = {
   tone: "quran" | "nasheed";
   /** Recording cards use the dedicated title-led layout. */
   layout?: "recording";
+  /** Optional cover, loaded with CORS so that image export remains safe. */
+  artworkUrl?: string | null;
 };
 
 const WIDTH = 1080;
@@ -78,7 +80,8 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Images can't be created in this browser.");
   if (input.layout === "recording") {
-    drawRecordingCard(context, input);
+    const artwork = await loadArtwork(input.artworkUrl);
+    drawRecordingCard(context, input, artwork);
     return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The image could not be created.")), "image/png"));
   }
   const accent = input.tone === "quran" ? "#e2bf74" : "#9fd8cf";
@@ -184,8 +187,30 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The image could not be created.")), "image/png"));
 }
 
+/** CORS failures and unavailable covers must never prevent sharing. */
+function loadArtwork(src?: string | null): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    let finished = false;
+    const finish = (result: HTMLImageElement | null) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      image.onload = null;
+      image.onerror = null;
+      resolve(result);
+    };
+    const timeout = setTimeout(() => finish(null), 8000);
+    image.onload = () => finish(image.naturalWidth && image.naturalHeight ? image : null);
+    image.onerror = () => finish(null);
+    image.src = src;
+  });
+}
+
 /** Title-led recording card. The full URL belongs in the share payload, not on the image. */
-function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardInput) {
+function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardInput, artwork: HTMLImageElement | null) {
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
   background.addColorStop(0, "#192039");
   background.addColorStop(0.62, "#111727");
@@ -218,17 +243,34 @@ function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardIn
   context.font = `700 23px ${fontStacks.latin}`;
   context.fillText("RECORDING", WIDTH - 96, 145);
 
+  if (artwork) {
+    const size = 250;
+    const x = (WIDTH - size) / 2;
+    const y = 225;
+    const crop = Math.min(artwork.naturalWidth, artwork.naturalHeight);
+    context.save();
+    context.shadowColor = "rgba(0, 0, 0, 0.45)";
+    context.shadowBlur = 35;
+    context.fillStyle = "#192039";
+    context.beginPath();
+    context.roundRect(x, y, size, size, 28);
+    context.fill();
+    context.shadowColor = "transparent";
+    context.clip();
+    context.drawImage(artwork, (artwork.naturalWidth - crop) / 2, (artwork.naturalHeight - crop) / 2, crop, crop, x, y, size, size);
+    context.restore();
+  }
   context.fillStyle = "#aab8ef";
-  context.fillRect(WIDTH / 2 - 35, 365, 70, 6);
+  context.fillRect(WIDTH / 2 - 35, artwork ? 515 : 365, 70, 6);
   context.textAlign = "center";
   const primary = input.primary;
   if (primary) {
     context.direction = primary.script === "latin" ? "ltr" : "rtl";
     const height = primary.script === "urdu" ? 1.9 : primary.script === "arabic" ? 1.65 : 1.28;
-    const { size, lines } = fitLines(context, primary.text, fontStacks[primary.script], primary.script === "latin" ? 700 : 400, [76, 68, 60, 54, 48, 42, 36], 850, 420, height);
+    const { size, lines } = fitLines(context, primary.text, fontStacks[primary.script], primary.script === "latin" ? 700 : 400, [76, 68, 60, 54, 48, 42, 36], 850, artwork ? 300 : 420, height);
     context.fillStyle = "#f8f9ff";
     const total = lines.length * size * height;
-    let y = 660 - total / 2 + size;
+    let y = (artwork ? 710 : 660) - total / 2 + size;
     for (const line of lines) {
       context.fillText(line, WIDTH / 2, y, 850);
       y += size * height;

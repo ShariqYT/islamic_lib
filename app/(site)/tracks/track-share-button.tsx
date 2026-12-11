@@ -3,7 +3,7 @@
 import { ShareButton, scriptOf } from "@/app/ui/share-button";
 
 /** Share a recording link or a title-led picture card. */
-export function TrackShareButton({ track }: { track: { slug: string; title: string; transliteration: string; artist: string; language: string; firstLine: { text: string; translation?: string } | null } }) {
+export function TrackShareButton({ track }: { track: { slug: string; title: string; transliteration: string; artist: string; language: string; artworkUrl?: string | null } }) {
   // Mixed-script titles follow their first strong character rather than switching
   // the whole title to RTL merely because it contains Arabic in parentheses.
   const firstStrong = track.title.match(/[A-Za-z\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/u)?.[0] ?? "";
@@ -16,6 +16,7 @@ export function TrackShareButton({ track }: { track: { slug: string; title: stri
       filename: `${track.slug}.png`,
       card: {
         layout: "recording",
+        artworkUrl: track.artworkUrl ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork/share` : null,
         kicker: "Recording",
         primary: { text: track.title, script: titleScript },
         secondary: track.transliteration || undefined,

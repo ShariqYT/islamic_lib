@@ -106,7 +106,7 @@ async function TrackContent({ params }: Props) {
           <TrackActions track={track} showLabel />
           {creatorSupport ? <SupportCreatorButton name={creatorSupport.displayName}><SadaqahJar name={creatorSupport.displayName} support={creatorSupport.support} headingId="track-support-title" /></SupportCreatorButton> : null}
           {track.downloadAllowed ? <DownloadTrackButton slug={track.slug} title={track.title} /> : null}
-          <TrackShareButton track={{ slug: track.slug, title: track.title, transliteration: track.transliteration ?? "", artist: track.primaryArtist.name, language: track.language, firstLine: track.lyrics?.lines?.[0] ? { text: track.lyrics.lines[0].text, translation: track.lyrics.lines[0].translation } : null }} />
+          <TrackShareButton track={{ slug: track.slug, title: track.title, transliteration: track.transliteration ?? "", artist: track.primaryArtist.name, language: track.language, artworkUrl: track.artworkUrl }} />
         </>}
       >
         <TrackSoundTags instrumentation={track.instrumentation} moods={track.moods} />
