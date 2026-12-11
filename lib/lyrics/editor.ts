@@ -104,8 +104,12 @@ export function serializeLyricsWithWordTimes(value: string, lineTimes: Array<num
 
 /** Reject contradictory cues, including previously entered line and word timestamps. */
 export function wordTimingError(value: string, lineTimes: Array<number | undefined>, wordTimes: LyricWordTimes) {
-  if (!wordTimes.some((line) => line?.some((time) => typeof time === "number"))) return "";
+  if (!lineTimes.some((time) => typeof time === "number") && !wordTimes.some((line) => line?.some((time) => typeof time === "number"))) return "";
   if (incompleteWordTiming(value, wordTimes)) return "Finish capturing every word in the started line, or clear its captures before submitting.";
+  return lyricTimestampOrderError(value, lineTimes, wordTimes);
+}
+
+export function lyricTimestampOrderError(value: string, lineTimes: Array<number | undefined>, wordTimes: LyricWordTimes) {
   const serialized = serializeLyricsWithWordTimes(value, lineTimes, wordTimes);
   let previous = 0;
   for (const raw of serialized.split(/\r?\n/u)) {

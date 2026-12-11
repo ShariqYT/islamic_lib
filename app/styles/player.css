@@ -394,3 +394,6 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
 .np-progress .ui-slider-fill,.np-volume .ui-slider-fill { background:var(--np-ink); }
 .np-progress .ui-slider-thumb,.np-volume .ui-slider-thumb { background:#fff; }
 :is(.np-progress,.np-volume):hover .ui-slider-fill { background:var(--np-accent); }
+.player-lyrics-lines .lyric-active .player-lyric-translation { color:inherit; opacity:.9; }
+.player-lyrics-embedded .player-lyrics-lines .lyric-active .player-lyric-translation { color:var(--np-ink); }
+.player-lyrics-embedded .player-lyrics-lines button[data-rtl] .player-lyric-translation { text-align:start; }

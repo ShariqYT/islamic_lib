@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseLyricEditorLines, serializeLyricsWithLineTimes } from "@/lib/lyrics/editor";
+import { lyricTimestampOrderError, parseLyricEditorLines, serializeLyricsWithLineTimes, wordTimingError } from "@/lib/lyrics/editor";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 
 describe("bulk lyric timing and translation", () => {
+  it("rejects captured line starts that go backwards, including conflicts with existing word cues", () => {
+    expect(wordTimingError("First\nSecond", [5000, 2000], [])).toContain("playback order");
+    expect(lyricTimestampOrderError("[00:01.00]<00:01.00>First <00:04.00>line\nSecond", [undefined, 3000], [])).toContain("playback order");
+    expect(wordTimingError("First\nSecond", [1000, 5000], [])).toBe("");
+  });
   it("preserves line order and applies captured line starts to the submitted lyrics", () => {
     const lyrics = "First line\n\nSecond line";
     const serialized = serializeLyricsWithLineTimes(lyrics, [2500, 9100]);

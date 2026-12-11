@@ -224,3 +224,4 @@ html #main-content .studio-steps-note { margin: 16px 0 0; padding-top: 14px; bor
 @media (max-width: 720px) {
   .admin-dashboard-grid.studio-grid > .studio-side { grid-template-columns: minmax(0, 1fr); }
 }
+.lyrics-card .synced-lyrics li.lyric-active :is(.lyric-text, small) { color:var(--ui-primary); }

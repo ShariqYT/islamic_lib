@@ -2156,6 +2156,7 @@ input[type="range"]::-moz-range-thumb {
 .lyric-line.active { background: var(--accent-soft); color: var(--text); }
 .lyric-text { font-size: 16px; font-weight: 600; }
 .lyric-sub { font-size: 12.5px; color: var(--text-3); }
+.lyric-line.active .lyric-sub { color: var(--text); }
 .lyrics-plain { padding: 8px 12px; color: var(--text-2); line-height: 1.7; }
 .lyrics-translation-block { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 

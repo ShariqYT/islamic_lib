@@ -41,6 +41,7 @@ describe("bulk timing across step switches", () => {
     Object.defineProperty(audio, "duration", { configurable: true, value: 10 });
     Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 1.23 });
     await act(async () => { audio.dispatchEvent(new Event("loadedmetadata", { bubbles: true })); });
+    await act(async () => { button("Word by word").click(); });
     await act(async () => { button("Capture word 1").click(); });
     expect(container.textContent).toContain("1 / 4");
     expect(container.textContent).toContain("Capture word 2 of line 1");
@@ -57,6 +58,7 @@ describe("bulk timing across step switches", () => {
     await act(async () => { button("Close audio preview").click(); });
     expect(container.textContent).toContain("1 word timestamps retained");
     await act(async () => { button("Preview audio").click(); });
+    await act(async () => { button("Word by word").click(); });
     expect(container.textContent).toContain("1 / 4");
     expect(container.textContent).toContain("Capture word 2 of line 1");
     await act(async () => { await wait(350); });
@@ -69,8 +71,43 @@ describe("bulk timing across step switches", () => {
     expect(container.textContent).toContain("1 word timestamps captured");
     await act(async () => { button("Continue to audio").click(); });
     await act(async () => { button("Preview audio").click(); });
+    await act(async () => { button("Word by word").click(); });
     // The editor starts at the next uncaptured word after the saved draft is reopened.
     expect(container.textContent).toContain("1 / 4");
     expect(container.textContent).toContain("Capture word 2 of line 1");
   });
+  it.each(["admin", "creator"] as const)("retains %s line timestamps across steps and submits synchronized lines", async mode => {
+    const id = `line-${mode}`;
+    const file = new File(["audio"], "song.mp3", { type: "audio/mpeg" });
+    const row = { id: "row-1", file: packFile(file), title: "Song", artist: "Artist", album: "", language: "English", lyrics: "First line\nSecond line", translation: "Translation one\nTranslation two", translationLanguage: "English", transliteration: "", moods: [], credits: "", description: "", type: "NASHEED", instrumentation: "", note: "", state: "ready" };
+    await saveDraft(`${mode}:${id}`, [row]);
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:audio"), revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    container = document.createElement("div"); document.body.appendChild(container); root = createRoot(container);
+    await act(async () => { root!.render(createElement(BulkUpload, { userId: id, mode })); await wait(25); });
+    await act(async () => { await wait(25); });
+    await act(async () => { button("Continue to audio").click(); });
+    await act(async () => { button("Preview audio").click(); });
+    const audio = container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, value: 10 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 1.23 });
+    await act(async () => { audio.dispatchEvent(new Event("loadedmetadata", { bubbles: true })); });
+    await act(async () => { button("Capture line 1").click(); });
+    audio.currentTime = 5.5;
+    await act(async () => { button("Capture line 2").click(); });
+    expect(container.textContent).toContain("2 / 2");
+    await act(async () => { button("The details").click(); });
+    expect(container.textContent).toContain("2 line starts captured");
+    await act(async () => { button("Audio & artwork").click(); });
+    expect(container.textContent).toContain("2 / 2");
+    await act(async () => { await wait(350); });
+    const saved = await loadDraft<Array<typeof row & { lyricLineTimes: number[] }>>(`${mode}:${id}`);
+    expect(saved?.[0].lyricLineTimes).toEqual([1230, 5500]);
+    const { serializeLyricsWithWordTimes } = await import("@/lib/lyrics/editor");
+    const { parseSubmissionLyrics } = await import("@/lib/lyrics/parse-submission");
+    const serialized = serializeLyricsWithWordTimes(row.lyrics, saved![0].lyricLineTimes, []);
+    const parsed = parseSubmissionLyrics(serialized, row.translation, 10);
+    expect(parsed.lines.map(line => [line.startMs, line.translation])).toEqual([[1230, "Translation one"], [5500, "Translation two"]]);
+  });
+
 });

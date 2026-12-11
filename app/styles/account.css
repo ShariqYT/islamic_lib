@@ -369,3 +369,18 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 .upload-live-lyrics-word { transition:none; }
 .upload-word-speed { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--muted); font-size:12px; }
 .upload-word-speed button[aria-pressed="true"] { border-color:var(--ui-primary); color:var(--ui-primary); font-weight:700; }
+.upload-timing-mode { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.upload-timing-mode button { min-height:38px; padding:7px 12px; border:1px solid var(--glass-line); border-radius:10px; background:var(--surface); color:var(--ink); cursor:pointer; }
+.upload-timing-mode button[aria-pressed="true"] { border-color:var(--ui-primary); color:var(--ui-primary); font-weight:700; }
+.upload-timing-mode button:focus-visible, .upload-line-list button:focus-visible { outline:2px solid var(--ui-primary); outline-offset:2px; }
+.upload-line-timing { display:grid; gap:10px; min-width:0; }
+.upload-line-list { display:grid; align-content:start; gap:7px; max-height:320px; overflow:auto; overscroll-behavior:contain; padding:3px; margin:0; list-style:none; }
+.upload-line-list li { display:flex; align-items:center; gap:8px; padding:4px; border:1px solid var(--glass-line); border-radius:12px; background:var(--surface); }
+.upload-line-list li.is-selected { border-color:var(--ui-primary); }
+.upload-line-list li > button:first-child { display:grid; grid-template-columns:90px minmax(0,1fr); align-items:start; gap:10px; flex:1; min-width:0; min-height:48px; padding:8px; border:0; background:transparent; color:var(--ink); text-align:start; cursor:pointer; font-size:15px; line-height:1.6; }
+.upload-line-list li > button:last-child:not(:first-child) { padding:8px; border:0; background:transparent; color:var(--ui-primary); cursor:pointer; }
+.upload-line-list small { display:block; color:var(--muted); font-size:12px; }
+.upload-live-lyrics-active { padding:10px 12px; border-inline-start:3px solid var(--ui-primary); background:var(--surface); border-radius:8px; }
+.upload-live-lyrics-line { color:var(--ink); }
+.upload-live-lyrics-translation { margin:5px 0 0; color:var(--ink); font-size:14px; line-height:1.6; }
+.upload-live-lyrics-active .upload-live-lyrics-translation { color:var(--ink); }

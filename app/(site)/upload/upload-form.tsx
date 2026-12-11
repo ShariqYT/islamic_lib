@@ -414,12 +414,14 @@ export function UploadForm() {
                 <div className="ui-accordion-body">
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-lyrics">Lyrics <small>{parseLyricEditorLines(lyricsText).length} lines</small></label>
+                    {manualLineTimes.some(time => typeof time === "number") && <p className="ui-hint" role="status">{manualLineTimes.filter(time => typeof time === "number").length} line starts captured. They are kept separately from this text and added on submission. Editing lyrics clears them.</p>}
                     {lyricWordCaptureProgress(parseLyricEditorLines(lyricsText), manualWordTimes).captured > 0 && <p className="ui-hint" role="status">{lyricWordCaptureProgress(parseLyricEditorLines(lyricsText), manualWordTimes).captured} word timestamps captured. They are kept separately from this text and added on submission. Editing lyrics clears them.</p>}
                     <textarea id="upload-lyrics" className="ui-textarea" dir="auto" lang={languageTag(summary.language)} maxLength={20_000} rows={6} value={lyricsText} onChange={(event) => { setLyricsText(event.currentTarget.value); setManualLineTimes([]); setManualWordTimes([]); }} placeholder="Write or paste the lyrics, one line at a time." disabled={locked} />
-                    <p className="ui-hint">No timestamps required. Live lyric timing is estimated from the recording length, and you can capture each word in the audio preview on the next step.</p>
+                    <p className="ui-hint">No timestamps required. Live lyric timing is estimated from the recording length, and you can capture each line or word in the audio preview on the next step.</p>
                   </div>
                   <div className="ui-field">
                     <label className="ui-label" htmlFor="upload-translation">Translation <small>Optional</small></label>
+                    {lyricsText.trim() && translation.trim() && parseLyricEditorLines(lyricsText).length !== parseLyricEditorLines(translation).length && <p className="ui-hint" role="status">Match one translation line to each lyric line for synchronized display. Otherwise the translation remains unsynchronized.</p>}
                     <textarea id="upload-translation" className="ui-textarea" dir="auto" lang={languageTag(translationLanguage)} maxLength={20_000} rows={5} value={translation} onChange={(event) => setTranslation(event.currentTarget.value)} disabled={locked} placeholder="A verified translation, line by line" />
                   </div>
                   <div className="ui-field upload-field-narrow">
@@ -471,6 +473,7 @@ export function UploadForm() {
           <audio ref={audioElementRef} controls preload="metadata" src={audioPreviewUrl} onLoadedMetadata={(event) => { const duration = event.currentTarget.duration; if (Number.isFinite(duration)) setAudioDuration(duration); }} onTimeUpdate={(event) => setPreviewPositionSeconds(event.currentTarget.currentTime)} />
           <LyricTimingTools
             lyricsText={lyricsText}
+            translationText={translation}
             manualLineTimes={manualLineTimes}
             manualWordTimes={manualWordTimes}
             onSetManualWordTimes={setManualWordTimes}
@@ -489,7 +492,7 @@ export function UploadForm() {
           <p className="ui-hint">JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
         </div>
         {artworkPreviewUrl && <figure className="upload-artwork-preview"><Image src={artworkPreviewUrl} alt="Selected cover artwork preview" width={176} height={176} unoptimized /><figcaption><ImagePlus size={14} aria-hidden="true" /> Cover preview <span>{artworkFile ? formatBytes(artworkFile.size) : ""}</span></figcaption></figure>}
-        <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. Capture the start of each word in the audio preview for exact word timing. Complete every word in a started line or clear that line before submitting.</p>
+        <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. Capture each line start for faster synchronization, or choose word timing. Translations follow matching lyric lines.</p>
       </fieldset>
 
       <fieldset className="upload-step" data-upload-step="3" hidden={step !== 3}>

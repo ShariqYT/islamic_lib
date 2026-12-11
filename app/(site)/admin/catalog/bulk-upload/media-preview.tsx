@@ -23,9 +23,9 @@ function useLocalUrl(file: File | undefined, enabled: boolean) {
   return enabled && preview && preview.file === file ? preview.url : "";
 }
 
-type AudioPreviewProps = { file: File; active?: boolean; lyrics?: string; lineTimes?: Array<number | undefined>; onLineTimesChange?: (times: Array<number | undefined>) => void; wordTimes?: LyricWordTimes; onWordTimesChange?: (times: LyricWordTimes) => void; locked?: boolean };
+type AudioPreviewProps = { file: File; active?: boolean; lyrics?: string; translation?: string; lineTimes?: Array<number | undefined>; onLineTimesChange?: (times: Array<number | undefined>) => void; wordTimes?: LyricWordTimes; onWordTimesChange?: (times: LyricWordTimes) => void; locked?: boolean };
 
-function AudioPlayer({ file, active = true, lyrics = "", lineTimes = [], onLineTimesChange, wordTimes = [], onWordTimesChange, locked }: AudioPreviewProps) {
+function AudioPlayer({ file, active = true, lyrics = "", translation = "", lineTimes = [], onLineTimesChange, wordTimes = [], onWordTimesChange, locked }: AudioPreviewProps) {
   const url = useLocalUrl(file, true);
   const audio = useRef<HTMLAudioElement>(null);
   const [duration, setDuration] = useState(0);
@@ -34,7 +34,7 @@ function AudioPlayer({ file, active = true, lyrics = "", lineTimes = [], onLineT
   return url ? <div>
     <audio ref={audio} controls preload="metadata" src={url} aria-label={`Audio preview for ${file.name}`} onLoadedMetadata={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} />
     <p className="bulk-help">Preview is local to your browser. Playback depends on your browser’s supported formats.</p>
-    {lyrics.trim() && onLineTimesChange && <LyricTimingTools lyricsText={lyrics} manualLineTimes={lineTimes} manualWordTimes={wordTimes} onSetManualWordTimes={onWordTimesChange} getCurrentTime={() => audio.current?.currentTime ?? position} onSetPlaybackRate={rate => { if (audio.current) audio.current.playbackRate = rate; }} durationSeconds={duration} currentTimeSeconds={position} readOnly={locked} onSetManualLineTimes={onLineTimesChange} onSeek={seconds => { if (audio.current) { audio.current.currentTime = seconds; setPosition(seconds); } }} />}
+    {lyrics.trim() && onLineTimesChange && <LyricTimingTools lyricsText={lyrics} translationText={translation} manualLineTimes={lineTimes} manualWordTimes={wordTimes} onSetManualWordTimes={onWordTimesChange} getCurrentTime={() => audio.current?.currentTime ?? position} onSetPlaybackRate={rate => { if (audio.current) audio.current.playbackRate = rate; }} durationSeconds={duration} currentTimeSeconds={position} readOnly={locked} onSetManualLineTimes={onLineTimesChange} onSeek={seconds => { if (audio.current) { audio.current.currentTime = seconds; setPosition(seconds); } }} />}
     {lyrics.trim() && locked && <p className="bulk-help">Timing is locked for an upload already started. Withdraw it in review to edit.</p>}
   </div> : null;
 }
@@ -43,6 +43,7 @@ export function AudioPreview(props: AudioPreviewProps) {
   const [open, setOpen] = useState(false);
   return <div className="bulk-audio-preview">
     <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? "Close audio preview" : "Preview audio"}</button>
+    {!open && (props.lineTimes ?? []).some(time => typeof time === "number") && <p className="bulk-help" role="status">{(props.lineTimes ?? []).filter(time => typeof time === "number").length} line timestamps retained in this draft.</p>}
     {!open && lyricWordCaptureProgress(parseLyricEditorLines(props.lyrics ?? ""), props.wordTimes ?? []).captured > 0 && <p className="bulk-help" role="status">{lyricWordCaptureProgress(parseLyricEditorLines(props.lyrics ?? ""), props.wordTimes ?? []).captured} word timestamps retained in this draft.</p>}
     {open && <AudioPlayer {...props} />}
   </div>;

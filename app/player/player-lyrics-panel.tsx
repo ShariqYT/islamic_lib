@@ -1,10 +1,9 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GoogleTranslationControl } from "@/app/ui/google-translation-control";
 import { lyricsText, translationLanguage, type TranslationLanguage } from "@/lib/translation/shared";
 import { Captions, LoaderCircle, X } from "lucide-react";
-import { buildWordStartTimes, getCurrentWordIndex } from "@/lib/lyrics/word-timing";
 import { centeredLyricScroll } from "@/lib/player/lyrics-scroll";
 import { SelectField } from "@/app/ui/select";
 import { hasArabicScript, isRightToLeft, languageTag } from "@/lib/i18n/language";
@@ -86,23 +85,6 @@ export function PlayerLyricsPanel({
   const showingTranslation = selectedLanguage !== "original";
   const showingGoogle = selectedLanguage === "google" && generated !== null;
   const textFor = (line: LyricLine, index: number) => showingGoogle ? generated.lines[index] : showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
-  const activeLine = activeIndex >= 0 ? lyrics?.lines[activeIndex] : undefined;
-  const activeText = activeLine
-    ? textFor(activeLine, activeIndex)
-    : "";
-  const activeWords = splitLyricWords(activeText);
-  const previousDurationMs = activeIndex > 0 && lyrics?.lines[activeIndex - 1]
-    ? activeLine!.startMs - lyrics.lines[activeIndex - 1].startMs
-    : undefined;
-  const activeWordStartMs = activeLine ? buildWordStartTimes({
-    startMs: activeLine.startMs,
-    endMs: lyrics?.lines[activeIndex + 1]?.startMs,
-    previousDurationMs,
-    wordCount: activeWords.length,
-    explicitStartMs: showingGoogle ? undefined : showingTranslation ? activeLine.translationWordStartMs : activeLine.wordStartMs,
-  }) : [];
-  const activeWordIndex = getCurrentWordIndex(activeWordStartMs, positionSeconds * 1_000);
-
   const contentRef = useRef<HTMLDivElement>(null);
   const userScrolledAt = useRef(0);
 
@@ -137,7 +119,7 @@ export function PlayerLyricsPanel({
             value={selectedLanguage}
             onValueChange={setSelectedLanguage}
             options={[
-              { value: "original", label: `Original${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
+              { value: "original", label: `Original${lyrics?.lines.some(line => line.translation) ? " + translation" : ""}${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
               ...(hasTranslation ? [{ value: "translation", label: translationLabel }] : []),
               ...(generated ? [{ value: "google", label: `${translationLanguage(generated.target)?.name} · Google · unreviewed` }] : []),
             ]}
@@ -159,13 +141,8 @@ export function PlayerLyricsPanel({
                   <button ref={(element) => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index); }} type="button" data-rtl={lyricsRtl || undefined} onClick={() => onSeek(line.startMs / 1_000)} aria-label={`Seek to ${formatLyricTime(line.startMs)}: ${lineText}`}>
                     <span className="player-lyric-time">{formatLyricTime(line.startMs)}</span>
                     <span className="player-lyric-copy">
-                      <span className="player-lyric-words" dir="auto" lang={lyricLang}>{renderWordTokens(lineText, (wordIndex) => index < activeIndex
-                        ? "completed"
-                        : index > activeIndex
-                          ? "upcoming"
-                          : wordIndex < activeWordIndex
-                            ? "spoken"
-                            : wordIndex === activeWordIndex ? "active" : "upcoming")}</span>
+                      <span className="player-lyric-words" dir="auto" lang={lyricLang}>{lineText}</span>
+                      {!showingTranslation && line.translation && <small className="player-lyric-translation" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{line.translation}</small>}
                       {!showingTranslation && line.transliteration && <small dir="ltr" lang={lyricLang ? `${lyricLang}-Latn` : undefined}>{line.transliteration}</small>}
                     </span>
                   </button>
@@ -178,22 +155,8 @@ export function PlayerLyricsPanel({
     </div>
     {showingGoogle && <p className="player-lyrics-sync-note">{translationLanguage(generated.target)?.name} · Google translation / unreviewed. Timings follow original lines, not translated word timestamps.</p>}
     {lyrics && !loading && !error && <GoogleTranslationControl slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("google"); }} onReset={() => setSelectedLanguage("original")} />}
-    {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Automatic word pacing is an estimate; manually captured line starts are closer. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}
+    {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Lyrics and matching translations highlight together by line. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}
   </section>;
-}
-
-function splitLyricWords(text: string) {
-  return text.trim() ? text.trim().split(/\s+/u) : [];
-}
-
-function renderWordTokens(text: string, getState: (wordIndex: number) => "completed" | "spoken" | "active" | "upcoming") {
-  let wordIndex = 0;
-  return text.split(/(\s+)/u).map((part, partIndex) => {
-    if (/^\s+$/u.test(part)) return <Fragment key={`space-${partIndex}`}>{part}</Fragment>;
-    const state = getState(wordIndex);
-    wordIndex += 1;
-    return <span className="player-lyric-word" data-word-state={state} key={`word-${partIndex}`}>{part}</span>;
-  });
 }
 
 function formatLyricTime(milliseconds: number) {

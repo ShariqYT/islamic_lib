@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, RotateCcw } from "lucide-react";
 import { parseLyricEditorLines, incompleteWordTiming, clearLyricWordTime, lyricWordCaptureProgress, nextUncapturedLyricWord, undoLyricWordCapture, type LyricWordCapture, type LyricWordTimes } from "@/lib/lyrics/editor";
+import { LyricLineTiming } from "@/app/ui/lyric-line-timing";
 import { LyricLivePreview } from "@/app/ui/lyric-live-preview";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 
-export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds, getCurrentTime, onSetPlaybackRate, onSetManualLineTimes, onSetManualWordTimes, onSeek, readOnly = false }: {
+export function LyricTimingTools({ lyricsText, translationText = "", manualLineTimes, manualWordTimes = [], durationSeconds, currentTimeSeconds, getCurrentTime, onSetPlaybackRate, onSetManualLineTimes, onSetManualWordTimes, onSeek, readOnly = false }: {
   lyricsText: string;
+  translationText?: string;
   manualLineTimes: Array<number | undefined>;
   manualWordTimes?: LyricWordTimes;
   durationSeconds: number;
@@ -19,6 +21,7 @@ export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes 
   onSeek: (seconds: number) => void;
   readOnly?: boolean;
 }) {
+  const [mode, setMode] = useState<"line" | "word">("line");
   const [selection, setSelection] = useState(() => nextUncapturedLyricWord(lyricsText, manualWordTimes));
   const [error, setError] = useState("");
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -79,7 +82,10 @@ export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes 
   const progress = lyricWordCaptureProgress(lines, manualWordTimes);
   const anyCaptured = manualWordTimes.some((line) => line?.some((time) => typeof time === "number"));
   return <section className="upload-lyric-timing" aria-label="Optional lyric timing editor">
-    <LyricLivePreview lyricsText={lyricsText} manualLineTimes={manualLineTimes} manualWordTimes={manualWordTimes} getCurrentTime={getCurrentTime} durationSeconds={durationSeconds} currentTimeSeconds={currentTimeSeconds} />
+    <LyricLivePreview lyricsText={lyricsText} translationText={translationText} manualLineTimes={manualLineTimes} manualWordTimes={manualWordTimes} getCurrentTime={getCurrentTime} durationSeconds={durationSeconds} currentTimeSeconds={currentTimeSeconds} />
+    {incompleteWordTiming(lyricsText, manualWordTimes) && mode === "line" && <p className="upload-lyric-timing-footnote" role="status">Some word captures are incomplete. Finish or clear those lines in Word by word mode before submitting.</p>}
+    <div className="upload-timing-mode" aria-label="Timing method"><span>Timing method</span><button type="button" aria-pressed={mode === "line"} onClick={() => setMode("line")}>Line by line · faster</button><button type="button" aria-pressed={mode === "word"} onClick={() => setMode("word")}>Word by word</button></div>
+    {mode === "line" ? <LyricLineTiming lyricsText={lyricsText} translationText={translationText} lineTimes={manualLineTimes} wordTimes={manualWordTimes} durationSeconds={durationSeconds} currentTimeSeconds={currentTimeSeconds} getCurrentTime={getCurrentTime} onSetLineTimes={onSetManualLineTimes} onSetPlaybackRate={onSetPlaybackRate} onSeek={onSeek} readOnly={readOnly} /> : <>
     <div className="upload-lyric-timing-heading"><div><strong>Capture word timing</strong><span>Play the audio and press the capture button as each word begins. Select a captured word to redo or clear it.</span></div>
       {(anyCaptured || manualLineTimes.some((t) => t !== undefined)) && <button type="button" className="upload-lyric-reset" disabled={readOnly} onClick={async () => { if (!await confirmAction({ title: "Clear all captured timings?", description: "This cannot be undone. Pasted timestamps will not be changed.", confirmLabel: "Clear captures", tone: "warning" })) return; onSetManualWordTimes?.([]); onSetManualLineTimes([]); setLastCapture(null); setSelection({ line: 0, word: 0 }); setError(""); }}><RotateCcw size={13} aria-hidden="true" /> Clear captures</button>}</div>
     <div className="upload-word-progress"><span><strong>{progress.captured} / {progress.total}</strong> words captured manually</span><progress value={progress.captured} max={progress.total} aria-label="Words captured manually" /></div>
@@ -96,6 +102,7 @@ export function LyricTimingTools({ lyricsText, manualLineTimes, manualWordTimes 
       </div></li>)}
     </ol>
     <p className="upload-lyric-timing-footnote">Completed lines use your captured word timestamps; other lines use entered timestamps or estimates. Timing depends on when you tap, not speech recognition. Editing lyrics or replacing audio clears captures.</p>
+    </>}
   </section>;
 }
 
