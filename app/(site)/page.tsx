@@ -15,7 +15,7 @@ import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { CollectionCard } from "@/app/ui/collection-card";
 import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
-import { listPublishedTracks, listTrendingTracks } from "@/lib/catalog/service";
+import { listPublishedTracks, listTrendingTracks, publishedArtistRecordingCounts } from "@/lib/catalog/service";
 import type { PlayerTrack } from "@/lib/player/types";
 import { pageMetadata } from "@/lib/seo/site";
 
@@ -53,6 +53,7 @@ export async function HomeDiscovery() {
       : { slug, name: track.primaryArtist.name, count: 1 });
   }
   const homeArtists = [...artistCounts.values()].slice(0, 4);
+  const recordingCounts = await publishedArtistRecordingCounts(homeArtists.map((artist) => artist.slug)).catch(() => ({} as Record<string, number>));
   const anyUnavailable = [publishedResult, trendingResult].some((result) =>
     result.status === "rejected" && !(result.reason instanceof DatabaseConfigurationError),
   );
@@ -138,7 +139,7 @@ export async function HomeDiscovery() {
                   kind="artist"
                   href={`/artists/${encodeURIComponent(artist.slug)}`}
                   title={artist.name}
-                  meta={fill(artist.count === 1 ? h.artistOneRecording : h.artistRecordings, { count: artist.count })}
+                  meta={recordingCounts[artist.slug] === undefined ? undefined : fill(recordingCounts[artist.slug] === 1 ? h.artistOneRecording : h.artistRecordings, { count: recordingCounts[artist.slug] })}
                 />
               </li>
             ))}

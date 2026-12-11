@@ -21,6 +21,7 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/catalog/service", () => ({
   listPublishedTracks: () => listPublishedTracksMock(),
   listTrendingTracks: () => listTrendingTracksMock(),
+  publishedArtistRecordingCounts: async () => ({ "layth-al-madani": 5, "maryam-noor": 1 }),
 }));
 
 const sampleTrack = (index: number, overrides: Partial<PlayerTrack> = {}): PlayerTrack => ({
@@ -84,7 +85,7 @@ describe("HomeDiscovery when backend is connected", () => {
     expect(artistShelf).toContain('href="/artists/layth-al-madani"');
     expect(artistShelf.match(/href="\/artists\/layth-al-madani"/g)).toHaveLength(1);
     expect(artistShelf).toContain("Layth al-Madani");
-    expect(artistShelf).toContain("2 featured recordings");
+    expect(artistShelf).toContain("5 recordings");
     expect(artistShelf).toContain('href="/artists/maryam-noor"');
   });
 

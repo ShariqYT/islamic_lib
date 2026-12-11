@@ -218,6 +218,25 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
   return items as CatalogTrackSummary[];
 }
 
+/** Complete published recording counts for a small set of artist slugs, with the same visibility rules as artist pages. */
+export async function publishedArtistRecordingCounts(slugs: string[]): Promise<Record<string, number>> {
+  const unique = [...new Set(slugs)].slice(0, 4);
+  if (!unique.length) return {};
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    { $match: { status: "PUBLISHED" } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED", "artist.slug": { $in: unique } } },
+    { $set: { albumId: "$album" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "albumId", foreignField: "_id", as: "album" } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+    { $group: { _id: "$artist.slug", count: { $sum: 1 } } },
+  ]);
+  return Object.fromEntries(rows.map((row: { _id: string; count: number }) => [row._id, row.count]));
+}
+
 export async function getPublishedArtistBySlug(slug: string) {
   await connectToDatabase();
   const artist = await ArtistModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
