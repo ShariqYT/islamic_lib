@@ -51,16 +51,16 @@ if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker doe
 set "FILES="!EXE!" "!MSI!" "!APK!""
 echo   Found default installer filenames with matching build markers.
 
+set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
+node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
+
 echo.
 echo Updating public\releases\latest.json to %TAG%...
-node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.windowsExeName='IslamicLib-Windows-Setup.exe';j.windowsMsiName='IslamicLib-Windows.msi';j.androidApkName='IslamicLib-Android-latest.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');"
+node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.notes=fs.readFileSync('RELEASE_NOTES_v%VERSION%.md','utf8');j.windowsExeName='IslamicLib-Windows-Setup.exe';j.windowsMsiName='IslamicLib-Windows.msi';j.androidApkName='IslamicLib-Android-latest.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');" || exit /b 1
 
 echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...
 gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
-
-set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
-node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
 
 rem Snapshot before --clobber can delete/replace same-tag assets. Fail closed.
 node scripts\snapshot-release-downloads.cjs
@@ -97,9 +97,9 @@ if errorlevel 1 (
 
 rem Verify this really is the latest release with all three installers and latest.json before
 rem deleting any previous release assets. The helper fails closed on API errors.
-node scripts\prune-release-assets.cjs "%TAG%"
+node scripts\finalize-release.cjs "%TAG%"
 if errorlevel 1 (
-  echo ERROR: Cleanup was not completed. Check the message above before retrying.
+  echo ERROR: Finalization was not completed. Review the message and retry; some older assets may already have been removed.
   exit /b 1
 )
 
