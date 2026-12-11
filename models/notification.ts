@@ -18,6 +18,7 @@ export interface NotificationRecord {
   actionPath?: string;
   readAt?: Date | null;
   dedupeKey?: string;
+  inAppHidden?: boolean;
   emailState: "NOT_QUEUED" | "QUEUED" | "SENDING" | "SENT" | "FAILED";
   emailAttemptCount: number;
   emailNextAttemptAt?: Date;
@@ -40,6 +41,7 @@ const notificationSchema = new Schema<NotificationRecord>(
     actionPath: { type: String, maxlength: 300 },
     readAt: { type: Date, default: null },
     dedupeKey: { type: String, maxlength: 200 },
+    inAppHidden: { type: Boolean, default: false, select: false },
     emailState: { type: String, enum: ["NOT_QUEUED", "QUEUED", "SENDING", "SENT", "FAILED"], default: "NOT_QUEUED" },
     emailAttemptCount: { type: Number, default: 0, min: 0, max: 100 },
     emailNextAttemptAt: { type: Date, default: Date.now, select: false },
@@ -64,5 +66,5 @@ notificationSchema.index({ emailBatchOwner: 1, emailBatchId: 1, emailState: 1 })
 // Use a distinct model name for the schema that includes batch metadata. A cached
 // pre-batch Notification model can silently strip those fields from updates.
 // The collection name stays unchanged for existing notifications and indexes.
-export const NotificationModel: Model<NotificationRecord> = models.NotificationBatchV2 as Model<NotificationRecord> ??
-  model<NotificationRecord>("NotificationBatchV2", notificationSchema, "notifications");
+export const NotificationModel: Model<NotificationRecord> = models.NotificationBatchV3 as Model<NotificationRecord> ??
+  model<NotificationRecord>("NotificationBatchV3", notificationSchema, "notifications");

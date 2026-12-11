@@ -36,7 +36,7 @@ describe("captured word timestamp persistence through submission and approval", 
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("groups approval emails while preserving individual in-app notifications", async () => {
+  it("groups bulk approval emails and in-app notifications", async () => {
     const id = new Types.ObjectId(); const batchId = new Types.ObjectId().toString();
     const submission = { _id: id, uploader: user, reviewer, title: "First", artistName: "Artist", language: "English", status: "IN_REVIEW", rightsDeclaration: true, audioObjectKey: "verified/audio", durationSeconds: 10 };
     const q = { select: vi.fn(), session: vi.fn(), lean: vi.fn(async () => submission) };
@@ -44,6 +44,8 @@ describe("captured word timestamp persistence through submission and approval", 
     await reviewSubmission({ submissionId: id.toString(), reviewerId: reviewer.toString(), reviewerRole: "MODERATOR", decision: { action: "approve" }, emailBatchId: batchId });
     expect(m.notificationUpdate).toHaveBeenCalledTimes(2);
     expect(m.notificationUpdate.mock.calls[0][1].$setOnInsert.emailState).toBe("NOT_QUEUED");
+    expect(m.notificationUpdate.mock.calls[0][1].$setOnInsert.inAppHidden).toBe(true);
+    expect(m.notificationUpdate.mock.calls[1][1].$setOnInsert.inAppHidden).not.toBe(true);
     expect(m.notificationUpdate.mock.calls[1][1].$addToSet.emailBatchItems).toEqual({ submissionId: id.toString(), title: "First", artistName: "Artist" });
     expect(m.notificationUpdate.mock.calls[1][1].$setOnInsert.emailBatchId).toBe(batchId);
   });

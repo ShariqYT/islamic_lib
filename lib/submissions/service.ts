@@ -222,7 +222,7 @@ async function ensureReviewNotifications(input: {
     const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}${kind === "SUBMISSION_REVIEW" && id.equals(input.uploader) ? ":review" : ""}`;
     const notification = await NotificationModel.updateOne(
       { user: id, dedupeKey },
-      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
+      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, inAppHidden: Boolean(input.emailBatchId), emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
       { upsert: true, session: input.session },
     );
     if (input.emailBatchId && notification.upsertedCount) await queueBulkNotification({ owner: input.uploader, batchId: input.emailBatchId, recipient: id, kind,
@@ -500,7 +500,7 @@ async function ensureDecisionNotification(input: {
   const dedupeKey = `submission:${input.submissionId.toString()}:${input.status.toLowerCase()}`;
   await NotificationModel.updateOne(
     { user: input.uploader, dedupeKey },
-    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
+    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, inAppHidden: Boolean(input.emailBatchId), emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
     { upsert: true, session: input.session },
   );
   if (input.emailBatchId && input.batchOwner) await queueBulkNotification({ owner: input.batchOwner, batchId: input.emailBatchId, recipient: input.uploader, kind: content.kind,

@@ -38,7 +38,8 @@ describe("bulk submission emails", () => {
     expect(individual).toHaveLength(4);
     const uploaderKeys = individual.filter(call => call[0].user.equals(uploader)).map(call => call[0].dedupeKey);
     expect(new Set(uploaderKeys).size).toBe(2);
-    expect(individual.every(call => call[1].$setOnInsert.emailState === "NOT_QUEUED")).toBe(true);
+    expect(individual.every(call => call[1].$setOnInsert.emailState === "NOT_QUEUED" && call[1].$setOnInsert.inAppHidden === true)).toBe(true);
+    expect(groups.every(call => !call[1].$setOnInsert.inAppHidden)).toBe(true);
     expect(groups.map(call => call[1].$setOnInsert.kind)).toEqual(["SUBMISSION_RECEIVED", "SUBMISSION_REVIEW", "SUBMISSION_REVIEW", "SUBMISSION_REVIEW"]);
     expect(groups.every(call => call[1].$setOnInsert.emailBatchId === batch)).toBe(true);
   });
@@ -53,6 +54,6 @@ describe("bulk submission emails", () => {
     m.findOne.mockReturnValue(query({ uploader, title: "Track", artistName: "Artist", status: "PENDING", audioObjectKey: "audio", audioContentType: "audio/mpeg", audioSizeBytes: 10000, durationSeconds: 10 }));
     await completeSubmissionUpload(uploader.toString(), new Types.ObjectId().toString());
     expect(m.notificationUpdate).toHaveBeenCalledTimes(4);
-    expect(m.notificationUpdate.mock.calls.every(call => call[1].$setOnInsert.emailState === "QUEUED")).toBe(true);
+    expect(m.notificationUpdate.mock.calls.every(call => call[1].$setOnInsert.emailState === "QUEUED" && call[1].$setOnInsert.inAppHidden === false)).toBe(true);
   });
 });
