@@ -140,7 +140,6 @@ jobs:
           ./gradlew assembleRelease
           mkdir -p ../dist-apk
           APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          cp "$APK_PATH" "../dist-apk/IslamicLib-Android-v${VERSION}.apk"
           cp "$APK_PATH" "../dist-apk/IslamicLib-Android-latest.apk"
 
       - name: Upload Android APK artifact
@@ -208,11 +207,9 @@ jobs:
           EXE=$(find src-tauri/target/release/bundle/nsis -name "*.exe" 2>/dev/null | head -n 1 || true)
           MSI=$(find src-tauri/target/release/bundle/msi -name "*.msi" 2>/dev/null | head -n 1 || true)
           if [ -n "$EXE" ]; then
-            cp "$EXE" "dist-win/IslamicLib-Windows-v${VERSION}-Setup.exe"
             cp "$EXE" "dist-win/IslamicLib-Windows-Setup.exe"
           fi
           if [ -n "$MSI" ]; then
-            cp "$MSI" "dist-win/IslamicLib-Windows-v${VERSION}.msi"
             cp "$MSI" "dist-win/IslamicLib-Windows.msi"
           fi
 
@@ -244,22 +241,37 @@ jobs:
       - name: Generate latest-release.json manifest
         run: |
           mkdir -p dist
-          cat > dist/latest-release.json <<JSON
+          cat > dist/latest.json <<JSON
           {
             "version": "${VERSION}",
             "tagName": "${RELEASE_TAG}",
             "publishedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "windowsExe": "IslamicLib-Windows-Setup.exe",
-            "windowsMsi": "IslamicLib-Windows.msi",
-            "androidApk": "IslamicLib-Android-latest.apk"
+            "windowsExeName": "IslamicLib-Windows-Setup.exe",
+            "windowsMsiName": "IslamicLib-Windows.msi",
+            "androidApkName": "IslamicLib-Android-latest.apk"
           }
           JSON
+
+      - name: Validate release notes format
+        run: node scripts/check-release-notes.cjs "$VERSION"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+      - name: Install release snapshot dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Preserve download counts before replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: node scripts/snapshot-release-downloads.cjs
 
       - name: Publish release with installers attached
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
+          generate_release_notes: false
           # The hand-written notes are used when the file exists, so every
           # release explains what changed instead of relying on commit titles.
           body_path: ${{ hashFiles(format('RELEASE_NOTES_v{0}.md', env.VERSION)) != '' && format('RELEASE_NOTES_v{0}.md', env.VERSION) || '' }}
@@ -267,10 +279,11 @@ jobs:
             dist/islamiclib-android-apk/*.apk
             dist/islamiclib-windows-installers/*.exe
             dist/islamiclib-windows-installers/*.msi
-            dist/latest-release.json
+            dist/latest.json
 
       - name: Remove assets from older releases
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP_TAG: ${{ needs.check.outputs.tag }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
         run: node scripts/prune-release-assets.cjs "$KEEP_TAG"

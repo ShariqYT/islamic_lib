@@ -1,7 +1,7 @@
 import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { createPlaylist, listPlaylists } from "@/lib/library/service";
-import { createPlaylistSchema, libraryPageSchema } from "@/lib/validation/library";
+import { createPlaylistSchema, libraryPageSchema, objectIdSchema } from "@/lib/validation/library";
 import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 export async function GET(request: Request) {
@@ -9,7 +9,10 @@ export async function GET(request: Request) {
     const user = await requirePermission("library:manage-own", request);
     const query = libraryPageSchema.safeParse(Object.fromEntries(new URL(request.url).searchParams.entries()));
     if (!query.success) return Response.json({ error: "Invalid pagination." }, { status: 400 });
-    return Response.json(await listPlaylists(user.id, query.data.page, query.data.limit), { headers: { "Cache-Control": "private, no-store" } });
+    const trackParam = new URL(request.url).searchParams.get("trackId");
+    const trackId = trackParam === null ? undefined : objectIdSchema.safeParse(trackParam);
+    if (trackId && !trackId.success) return Response.json({ error: "Invalid track identifier." }, { status: 400 });
+    return Response.json(await listPlaylists(user.id, query.data.page, query.data.limit, trackId?.data), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return apiErrorResponse(error, "Could not load your playlists.");
   }

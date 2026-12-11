@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <!-- HKMU follows the install scope; no extension default or UserChoice is changed. -->
+      <Component Id="IslamicLibOpenWith" Guid="A7D4AD2F-D789-486E-87C6-089503A39AD7">
+        <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="IslamicLib" Type="string" Value="Software\IslamicLib\Capabilities\MSI" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI" Name="ApplicationName" Type="string" Value="IslamicLib" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI" Name="ApplicationDescription" Type="string" Value="IslamicLib audio player" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI" Name="ApplicationIcon" Type="string" Value="&quot;[INSTALLDIR]islamiclib-desktop.exe&quot;,0" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio" Type="string" Value="IslamicLib audio recording" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio" Name="FriendlyTypeName" Type="string" Value="IslamicLib audio recording" />
+        <!-- INSTALLDIR resolves at install time without a cross-feature file reference. -->
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\DefaultIcon" Type="string" Value="&quot;[INSTALLDIR]islamiclib-desktop.exe&quot;,0" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\IslamicLib.MSI.Audio\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]islamiclib-desktop.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".mp3" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.mp3\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".wav" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.wav\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".ogg" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.ogg\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".oga" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.oga\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".opus" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.opus\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".flac" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.flac\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".m4a" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.m4a\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".aac" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.aac\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+        <RegistryValue Root="HKMU" Key="Software\IslamicLib\Capabilities\MSI\FileAssociations" Name=".wma" Type="string" Value="IslamicLib.MSI.Audio" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\.wma\OpenWithProgids" Name="IslamicLib.MSI.Audio" Type="string" Value="" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

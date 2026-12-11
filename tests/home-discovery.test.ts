@@ -7,6 +7,8 @@ import type { PlayerTrack } from "@/lib/player/types";
 const listPublishedTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 const listTrendingTracksMock = vi.fn<() => Promise<PlayerTrack[]>>();
 
+vi.mock("@/app/ui/website-stats", () => ({ WebsiteStatsPanel: () => createElement("div", null, "Public website statistics") }));
+
 vi.mock("@/lib/i18n/server", async () => {
   const { en } = await import("@/lib/i18n/dictionaries/en");
   return { getDictionary: async () => en, getLocale: async () => "en" };
@@ -19,6 +21,7 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/catalog/service", () => ({
   listPublishedTracks: () => listPublishedTracksMock(),
   listTrendingTracks: () => listTrendingTracksMock(),
+  publishedArtistRecordingCounts: async () => ({ "layth-al-madani": 5, "maryam-noor": 1 }),
 }));
 
 const sampleTrack = (index: number, overrides: Partial<PlayerTrack> = {}): PlayerTrack => ({
@@ -47,7 +50,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockResolvedValue(trending);
     listPublishedTracksMock.mockResolvedValue(published);
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("FEATURED RECORDING · ARABIC");
@@ -60,6 +63,9 @@ describe("HomeDiscovery when backend is connected", () => {
     expect(html).toContain("Dawn Over Madinah");
     expect(html).toContain("Quiet Remembrance");
     expect(html).toContain("IN THE LISTENING SPOTLIGHT");
+    expect(html).toContain('id="website-statistics"');
+    expect(html).toContain("IslamicLib in numbers");
+    expect(html).toContain("Public website statistics");
   });
 
   it("shows a deduplicated artist shelf linking each featured voice to its artist page", async () => {
@@ -71,7 +77,7 @@ describe("HomeDiscovery when backend is connected", () => {
     ]);
     listPublishedTracksMock.mockResolvedValue([]);
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
     const artistShelf = html.split('class="discovery-artist-grid"')[1]?.split("</ul>")[0] ?? "";
 
@@ -79,7 +85,7 @@ describe("HomeDiscovery when backend is connected", () => {
     expect(artistShelf).toContain('href="/artists/layth-al-madani"');
     expect(artistShelf.match(/href="\/artists\/layth-al-madani"/g)).toHaveLength(1);
     expect(artistShelf).toContain("Layth al-Madani");
-    expect(artistShelf).toContain("2 featured recordings");
+    expect(artistShelf).toContain("5 recordings");
     expect(artistShelf).toContain('href="/artists/maryam-noor"');
   });
 
@@ -87,7 +93,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new DatabaseConfigurationError());
     listPublishedTracksMock.mockRejectedValue(new DatabaseConfigurationError());
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("YOUR DAILY RESET");
@@ -99,7 +105,7 @@ describe("HomeDiscovery when backend is connected", () => {
     listTrendingTracksMock.mockRejectedValue(new Error("connection timeout"));
     listPublishedTracksMock.mockRejectedValue(new Error("connection timeout"));
 
-    const { HomeDiscovery } = await import("@/app/[lang]/page");
+    const { HomeDiscovery } = await import("@/app/(site)/page");
     const html = renderToStaticMarkup(await HomeDiscovery());
 
     expect(html).toContain("A brief pause in listening.");

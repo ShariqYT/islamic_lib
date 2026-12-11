@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Bug,
@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
@@ -139,6 +140,8 @@ export function App() {
   const surfaceMaterial = usePlayer((s) => s.surfaceMaterial);
   const appearanceMode = usePlayer((s) => s.appearanceMode);
   const powerMode = usePlayer((s) => s.powerMode);
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerMode === "power-saver" || reducedMotion === true;
   const setTheme = usePlayer((s) => s.setTheme);
   const tick = usePlayer((s) => s.tick);
   const location = useLocation();
@@ -351,6 +354,19 @@ export function App() {
   }, [signedInEmail]);
 
   useEffect(() => {
+    if (!isNativeDesktop) return;
+    // Capture refresh before web content or browser defaults can consume it.
+    const preventReload = (event: KeyboardEvent) => {
+      if (event.key === "F5" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("keydown", preventReload, true);
+    return () => window.removeEventListener("keydown", preventReload, true);
+  }, []);
+
+  useEffect(() => {
     const suppressBrowserMenu = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("contextmenu", suppressBrowserMenu);
     return () => window.removeEventListener("contextmenu", suppressBrowserMenu);
@@ -539,7 +555,45 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!isNativeDesktop) return;
-    void rescan();
+    let cancelled = false;
+    let ready = false;
+    let draining = false;
+    let unlisten: (() => void) | undefined;
+    const drain = async () => {
+      if (!ready || draining || cancelled) return;
+      draining = true;
+      try {
+        while (!cancelled) {
+          const paths = await invoke<string[]>("take_open_files");
+          if (!paths.length) break;
+          const found = await nativeLibraryService.scanFiles(paths);
+          if (cancelled) break;
+          if (!found.length) { setToast("The selected audio file could not be opened."); continue; }
+          const current = usePlayer.getState();
+          const tracks = new Map(current.tracks.map(track => [track.id, track]));
+          found.forEach(track => tracks.set(track.id, track));
+          current.addAddedFiles(found.map(track => track.path).filter((path): path is string => !!path));
+          const openedPaths = new Set(found.map(track => (track.path ?? track.id).replace(/\\/g, "/").toLowerCase()));
+          usePlayer.setState({ excludedPaths: current.excludedPaths.filter(path => !openedPaths.has(path.replace(/\\/g, "/").toLowerCase())) });
+          current.setTracks([...tracks.values()]);
+          usePlayer.getState().play(found[0].id);
+        }
+      } catch {
+        if (!cancelled) setToast("Could not open the selected recording.");
+      } finally { draining = false; }
+    };
+    void (async () => {
+      try {
+        const stop = await listen("open-files-available", () => void drain());
+        if (cancelled) { stop(); return; }
+        unlisten = stop;
+        await rescan();
+        if (cancelled) return;
+        ready = true;
+        await drain();
+      } catch { if (!cancelled) setToast("Could not initialize file opening."); }
+    })();
+    return () => { cancelled = true; unlisten?.(); };
   }, [rescan]);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
 
@@ -562,15 +616,15 @@ export function App() {
           <motion.div
             key={page}
             className="page"
-            initial={powerMode === "power-saver" ? false : { opacity: 0, y: 8 }}
+            initial={quietMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={
-              powerMode === "power-saver"
+              quietMotion
                 ? { opacity: 0, transition: { duration: 0 } }
                 : { opacity: 0, y: -5, transition: { duration: 0.2, ease: [0.32, 0.72, 0, 1] } }
             }
             transition={
-              powerMode === "power-saver"
+              quietMotion
                 ? { duration: 0 }
                 : { duration: 0.42, ease: [0.32, 0.72, 0, 1] }
             }
@@ -599,9 +653,10 @@ export function App() {
             className="toast"
             role="status"
             onClick={() => setToast("")}
-            initial={{ opacity: 0, y: 10 }}
+            initial={quietMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8 }}
+            transition={quietMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
           >
             {toast}
           </motion.div>

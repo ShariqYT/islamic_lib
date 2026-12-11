@@ -1,4 +1,7 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+/* The website does not use the native app source trees or generated artifacts. */
+@source "../app";
+@source "../lib";
 
 :root {
   --paper: #f5f7fc;
@@ -573,8 +576,8 @@ html[data-theme="dark"] .offline-library-link { color: var(--forest); }
 .synced-lyrics li { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); font-family: var(--font-serif); font-size: 17px; line-height: 1.6; }
 .synced-lyrics li > span:last-child { display: grid; gap: 4px; }
 .synced-lyrics li { display: block; padding: 0; }
-.synced-lyrics li button { display: grid; width: 100%; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; padding: 13px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.synced-lyrics li button > span:last-child { display: grid; gap: 4px; }
+.synced-lyrics li .lyric-play { display: grid; width: 100%; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; padding: 13px 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.synced-lyrics li .lyric-play > span:last-child { display: grid; gap: 4px; }
 .synced-lyrics li.lyric-active { border-color: #8d92a9; background: rgba(101, 107, 139, .08); }
 .synced-lyrics li.lyric-active .lyric-time { color: var(--forest); font-weight: 700; }
 .synced-lyrics small { color: var(--muted); font-family: var(--font-sans); font-size: 11px; }

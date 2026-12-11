@@ -11,10 +11,10 @@ use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
@@ -823,7 +823,6 @@ fn write_plain_response(stream: &mut TcpStream, status: u16, reason: &str, body:
 // ---------------------------------------------------------------------------
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 struct CookieJar {
     map: Mutex<HashMap<String, String>>,
@@ -1405,6 +1404,156 @@ fn show_main_window(window: tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
+// The update path intentionally obtains its own GitHub release metadata rather
+// than accepting a URL, filename or checksum from the webview.
+static UPDATE_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static UPDATE_CANCELLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[derive(Clone, serde::Serialize)]
+struct UpdateProgress { downloaded: u64, total: u64 }
+
+#[tauri::command]
+fn cancel_installer_download() {
+    UPDATE_CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn download_and_open_installer(app: tauri::AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    if UPDATE_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+        return Err("An update download is already running.".into());
+    }
+    UPDATE_CANCELLED.store(false, Ordering::SeqCst);
+    let result = tauri::async_runtime::spawn_blocking(move || download_installer_inner(&app)).await;
+    UPDATE_RUNNING.store(false, Ordering::SeqCst);
+    result.map_err(|e| format!("Update worker failed: {e}"))?
+}
+
+fn download_installer_inner(app: &tauri::AppHandle) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::sync::atomic::Ordering;
+    const MAX: u64 = 250 * 1024 * 1024;
+    let client = reqwest::blocking::Client::builder()
+        .user_agent("IslamicLib-Desktop-Updater")
+        .timeout(Duration::from_secs(600))
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let u = attempt.url();
+            if attempt.previous().len() < 8 && u.scheme() == "https" &&
+                matches!(u.host_str(), Some("github.com" | "release-assets.githubusercontent.com" | "objects.githubusercontent.com")) {
+                attempt.follow()
+            } else { attempt.stop() }
+        }))
+        .build().map_err(|e| e.to_string())?;
+    let response = client.get("https://api.github.com/repos/ShariqYT/islamic_lib/releases/latest")
+        .header("Accept", "application/vnd.github+json")
+        .send().map_err(|e| format!("Release check failed: {e}"))?
+        .error_for_status().map_err(|e| format!("Release check failed: {e}"))?;
+    let release: serde_json::Value = response.json().map_err(|e| format!("Invalid release metadata: {e}"))?;
+    let tag = release["tag_name"].as_str().ok_or("Release tag is missing.")?;
+    let version = tag.strip_prefix('v').ok_or("Invalid release tag.")?;
+    let components: Vec<&str> = version.split('.').collect();
+    if components.len() != 3 || components.iter().any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit())) {
+        return Err("Invalid release version.".into());
+    }
+    let versioned_name = format!("IslamicLib_{version}_x64-setup.exe");
+    let asset = release["assets"].as_array().and_then(|assets| {
+        assets.iter().find(|a| a["name"].as_str() == Some("IslamicLib-Windows-Setup.exe"))
+            .or_else(|| assets.iter().find(|a| a["name"].as_str() == Some(versioned_name.as_str())))
+    }).ok_or("The latest release has no NSIS setup installer.")?;
+    let expected_name = asset["name"].as_str().ok_or("Installer name is missing.")?;
+    let url = asset["browser_download_url"].as_str().ok_or("NSIS setup download URL is missing.")?;
+    let parsed = url::Url::parse(url).map_err(|_| "Invalid NSIS setup download URL.")?;
+    let expected_path = format!("/ShariqYT/islamic_lib/releases/download/{tag}/{expected_name}");
+    if parsed.scheme() != "https" || parsed.host_str() != Some("github.com") || parsed.port().is_some() ||
+       !parsed.username().is_empty() || parsed.password().is_some() || parsed.query().is_some() || parsed.fragment().is_some() ||
+       parsed.path() != expected_path {
+        return Err("The NSIS setup URL is not an official release asset.".into());
+    }
+    let digest = asset["digest"].as_str().and_then(|s| s.strip_prefix("sha256:"))
+        .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .ok_or("The NSIS setup release checksum is missing.")?.to_ascii_lowercase();
+    let total = asset["size"].as_u64().filter(|n| *n > 0 && *n <= MAX).ok_or("Invalid NSIS setup size.")?;
+    if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+    let dir = app.path().app_cache_dir().map_err(|e| e.to_string())?.join("updates");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    let target = dir.join(format!("IslamicLib-update-{stamp}.exe"));
+    let result = (|| -> Result<(), String> {
+        let mut response = client.get(parsed).send().map_err(|e| format!("Download failed: {e}"))?
+            .error_for_status().map_err(|e| format!("Download failed: {e}"))?;
+        let mut output = File::create(&target).map_err(|e| e.to_string())?;
+        let mut hasher = Sha256::new();
+        let mut written = 0u64;
+        let mut buffer = [0u8; 65536];
+        loop {
+            if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+            let n = response.read(&mut buffer).map_err(|e| e.to_string())?;
+            if n == 0 { break; }
+            written += n as u64;
+            if written > total || written > MAX { return Err("NSIS setup exceeds the expected size.".into()); }
+            output.write_all(&buffer[..n]).map_err(|e| e.to_string())?;
+            hasher.update(&buffer[..n]);
+            let _ = app.emit("installer-download-progress", UpdateProgress { downloaded: written, total });
+        }
+        output.flush().map_err(|e| e.to_string())?;
+        drop(output);
+        let actual_digest: String = hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+        if written != total || actual_digest != digest { return Err("The NSIS setup did not match the release checksum.".into()); }
+        if UPDATE_CANCELLED.load(Ordering::SeqCst) { return Err("Download cancelled.".into()); }
+        #[cfg(target_os = "windows")]
+        {
+            std::process::Command::new(&target)
+                .spawn().map_err(|e| format!("Could not open the NSIS setup: {e}"))?;
+            Ok(())
+        }
+        #[cfg(not(target_os = "windows"))]
+        { Err("The NSIS setup installer can only be opened on Windows.".into()) }
+    })();
+    if result.is_err() { let _ = std::fs::remove_file(target); }
+    result
+}
+
+// Explorer launches the same executable for each Open with action. Keep the
+// files until the frontend has subscribed and finished restoring its library.
+#[derive(Default)]
+struct PendingOpenFiles(Mutex<Vec<String>>);
+
+fn open_audio_arguments(args: &[String], cwd: &str) -> Vec<String> {
+    args.iter().skip(1).filter_map(|arg| {
+        if arg.starts_with('-') || arg.contains('\0') { return None; }
+        let path = PathBuf::from(arg);
+        let path = if path.is_absolute() { path } else { PathBuf::from(cwd).join(path) };
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if !AUDIO_EXTENSIONS.contains(&extension.as_str()) || !path.is_file() { return None; }
+        let value = path.to_string_lossy().into_owned();
+        safe_media_path(&value).map(|_| value)
+    }).take(100).collect()
+}
+
+#[cfg(test)]
+mod open_file_tests {
+    use super::*;
+
+    #[test]
+    fn ignores_flags_directories_and_non_audio_files() {
+        let cwd = std::env::temp_dir();
+        let file = cwd.join(format!("islamiclib-open-test-{}.MP3", std::process::id()));
+        std::fs::write(&file, b"test").unwrap();
+        let args = vec!["app".into(), "--flag".into(), cwd.to_string_lossy().into_owned(), file.to_string_lossy().into_owned()];
+        let result = open_audio_arguments(&args, &cwd.to_string_lossy());
+        assert_eq!(result, vec![file.to_string_lossy().into_owned()]);
+        std::fs::remove_file(file).unwrap();
+    }
+}
+
+#[tauri::command]
+fn take_open_files(state: tauri::State<'_, PendingOpenFiles>) -> Vec<String> {
+    match state.0.lock() {
+        Ok(mut pending) => std::mem::take(&mut *pending),
+        Err(_) => Vec::new(),
+    }
+}
+
 pub fn run() {
     // Keep the command name `media_server_base` unshadowed: Tauri's
     // generate_handler! resolves the command function by that identifier.
@@ -1413,8 +1562,19 @@ pub fn run() {
         .set(media_server_url)
         .expect("local audio server may only start once");
 
+    let initial_args: Vec<String> = std::env::args().collect();
+    let initial_cwd = std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned();
+    let pending = PendingOpenFiles(Mutex::new(open_audio_arguments(&initial_args, &initial_cwd)));
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .manage(pending)
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            let files = open_audio_arguments(&args, &cwd);
+            if !files.is_empty() {
+                if let Ok(mut pending) = app.state::<PendingOpenFiles>().0.lock() {
+                    pending.extend(files.into_iter().take(100));
+                }
+                let _ = app.emit("open-files-available", ());
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -1426,6 +1586,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_folder,
             scan_files,
+            take_open_files,
+            download_and_open_installer,
+            cancel_installer_download,
             pick_folder,
             reveal_file,
             default_music_folder,

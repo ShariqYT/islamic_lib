@@ -1,6 +1,5 @@
 /**
- * English interface strings — the source of truth for every interface locale; each dictionary provides the same
- * complete key set. Placeholders such as {count} are filled with `fill()`.
+ * English interface strings. Placeholders such as {count} are filled with `fill()`.
  */
 export const en = {
   meta: {
@@ -29,11 +28,6 @@ export const en = {
     oneRecording: "1 recording",
     comingSoon: "Coming soon",
     home: "Back to home",
-  },
-  language: {
-    label: "Language",
-    choose: "Choose language",
-    changed: "Language changed",
   },
   nav: {
     main: "Main navigation",
@@ -169,8 +163,8 @@ export const en = {
     recentTitle: "Newly added recordings",
     artistsEyebrow: "VOICES BEHIND THE RECORDINGS",
     artistsTitle: "Meet the artists",
-    artistOneRecording: "1 featured recording",
-    artistRecordings: "{count} featured recordings",
+    artistOneRecording: "1 recording",
+    artistRecordings: "{count} recordings",
     browseCatalog: "Browse full catalog",
     spotlightLabel: "Featured recording",
     spotlightEyebrow: "IN THE LISTENING SPOTLIGHT",
@@ -429,6 +423,14 @@ export const en = {
     yourSpace: "YOUR SPACE",
     makeItYours: "MAKE IT YOURS",
     yourStudio: "YOUR STUDIO",
+    activity: "ACTIVITY",
+    contribute: "CONTRIBUTE",
+    learnReflect: "LEARN & REFLECT",
+    account: "ACCOUNT",
+    submissions: "SUBMISSIONS",
+    bulkSubmission: "Bulk submissions",
+    prayerGuide: "Prayer / Namaz guide",
+    duaReflection: "Dua & daily reflection",
     overview: "Overview",
     liked: "Liked nasheeds",
     playlists: "Your playlists",

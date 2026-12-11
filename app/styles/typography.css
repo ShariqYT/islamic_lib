@@ -80,3 +80,18 @@ time,
   direction: rtl;
   text-align: right;
 }
+
+/* Keep multiline fields comfortably readable while limiting their maximum
+   resized height. Scrolling remains available for longer text. */
+html body textarea,
+html body .ui-textarea,
+html body .ui-input:is(textarea),
+html body .review-refine-grid textarea,
+html body .playlist-edit-form textarea,
+html body .catalog-record-form textarea {
+  box-sizing: border-box;
+  min-height: calc(5lh + 2em);
+  max-height: calc(15lh + 2em);
+  overflow-y: auto;
+  resize: vertical;
+}

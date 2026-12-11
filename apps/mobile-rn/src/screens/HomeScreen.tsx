@@ -30,7 +30,7 @@ import { mix, withAlpha } from '../theme/tokens';
 import { useSession } from '../auth/SessionContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
-import { formatTime, getTrending, type OnlineTrack } from '../api';
+import { artworkUrl, formatTime, getTrending, type OnlineTrack } from '../api';
 import { Artwork } from '../components/Artwork';
 
 const formatDuration = (ms: number) => formatTime(Math.max(0, ms / 1000));
@@ -67,6 +67,7 @@ export function HomeScreen({
           durationMs: Math.round((item.durationSeconds ?? 0) * 1000),
           source: { type: 'remote', slug: item.slug },
           seed: `${item.id}|${item.title}`,
+          artworkUrl: artworkUrl(item),
           onlineId: item.id,
           onlineSlug: item.slug,
         }));
@@ -102,7 +103,7 @@ export function HomeScreen({
     .slice(0, 2)
     .toUpperCase();
 
-  const openTrackMenu = (track: PlayerTrack, index: number) => {
+  const openTrackMenu = (track: PlayerTrack) => {
     const fav = isFavorite(track.id);
     const options = [
       'Play now',
@@ -114,14 +115,14 @@ export function HomeScreen({
       ActionSheetIOS.showActionSheetWithOptions(
         { options, cancelButtonIndex: 3, title: track.title },
         (i) => {
-          if (i === 0) player.playQueue(trendingList, index);
+          if (i === 0) player.playTrack(track);
           if (i === 1) player.addToQueue(track);
           if (i === 2) toggleFavorite(track.id);
         },
       );
     } else {
       Alert.alert(track.title, track.artist, [
-        { text: 'Play Now', onPress: () => player.playQueue(trendingList, index) },
+        { text: 'Play Now', onPress: () => player.playTrack(track) },
         { text: 'Add to Queue', onPress: () => player.addToQueue(track) },
         {
           text: fav ? 'Remove Favorite' : 'Add to Favorites',
@@ -373,12 +374,12 @@ export function HomeScreen({
 
         <View style={styles.trendingList}>
           {trendingList.length === 0 && <Text style={{ color: t.text2, paddingVertical: 12 }}>{trendingStatus === 'loading' ? 'Loading trending recordings…' : trendingStatus === 'error' ? 'Trending recordings are unavailable. Check your connection.' : search.trim() ? 'No matching trending recordings.' : 'No trending recordings yet.'}</Text>}
-          {trendingList.map((item, idx) => {
+          {trendingList.map((item) => {
             const active = player.currentTrack?.id === item.id;
             return (
               <Pressable
                 key={item.id}
-                onPress={() => player.playQueue(trendingList, idx)}
+                onPress={() => player.playTrack(item)}
                 style={({ pressed }) => [
                   styles.trendingRow,
                   {
@@ -408,7 +409,7 @@ export function HomeScreen({
                 </View>
 
                 <Pressable
-                  onPress={() => player.playQueue(trendingList, idx)}
+                  onPress={() => player.playTrack(item)}
                   style={[
                     styles.trendingPlayBtn,
                     { backgroundColor: active ? t.accent : withAlpha(t.text, 0.1) },
@@ -424,7 +425,7 @@ export function HomeScreen({
                 </Pressable>
 
                 <Pressable
-                  onPress={() => openTrackMenu(item, idx)}
+                  onPress={() => openTrackMenu(item)}
                   hitSlop={8}
                   style={styles.moreBtn}
                 >

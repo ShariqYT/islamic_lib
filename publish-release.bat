@@ -11,9 +11,15 @@ echo ============================================================
 echo.
 
 set "VERSION=%~1"
-if "%VERSION%"=="" set "VERSION=1.1.0"
+if "%VERSION%"=="" for /f "delims=" %%V in ('node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version"') do set "VERSION=%%V"
 set "VERSION=%VERSION:v=%"
 set "TAG=v%VERSION%"
+
+rem Create a new release tag at this checked-out commit, never implicitly on main.
+for /f "delims=" %%C in ('git rev-parse HEAD') do set "TARGET_COMMIT=%%C"
+if not defined TARGET_COMMIT ( echo ERROR: Could not determine the checked-out commit. & exit /b 1 )
+echo Release tag target: %TARGET_COMMIT%
+echo Ensure this commit is pushed before publishing.
 
 where gh >nul 2>nul
 if errorlevel 1 (
@@ -25,52 +31,49 @@ if errorlevel 1 (
 
 if not exist "dist-releases" mkdir "dist-releases"
 
-echo Checking dist-releases\ for built installers...
-set "FILES="
-if exist "dist-releases\IslamicLib-Windows-Setup.exe" (
-  echo   [FOUND] dist-releases\IslamicLib-Windows-Setup.exe
-  set "FILES=!FILES! "dist-releases\IslamicLib-Windows-Setup.exe""
-) else (
-  echo   [INFO]  dist-releases\IslamicLib-Windows-Setup.exe not built yet ^(run apps\desktop\build-windows.bat^)
+echo Checking installers and build versions for %TAG%...
+node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile-rn/app.json').expo.version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
+set "EXE=dist-releases\IslamicLib-Windows-Setup.exe"
+set "MSI=dist-releases\IslamicLib-Windows.msi"
+set "APK=dist-releases\IslamicLib-Android-latest.apk"
+for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "dist-releases\android-build-version.txt") do (
+  if not exist "%%~F" (
+    echo ERROR: Missing %%~F. Build both platforms with the current scripts before publishing.
+    exit /b 1
+  )
 )
-
-if exist "dist-releases\IslamicLib-Windows.msi" (
-  echo   [FOUND] dist-releases\IslamicLib-Windows.msi
-  set "FILES=!FILES! "dist-releases\IslamicLib-Windows.msi""
-)
-
-if exist "dist-releases\IslamicLib-Android-latest.apk" (
-  echo   [FOUND] dist-releases\IslamicLib-Android-latest.apk
-  set "FILES=!FILES! "dist-releases\IslamicLib-Android-latest.apk""
-) else (
-  echo   [INFO]  dist-releases\IslamicLib-Android-latest.apk not built yet ^(run apps\mobile-rn\build-android-release.bat^)
-
-)
+set "WINDOWS_BUILT="
+set "ANDROID_BUILT="
+set /p WINDOWS_BUILT=<"dist-releases\windows-build-version.txt"
+set /p ANDROID_BUILT=<"dist-releases\android-build-version.txt"
+if not "!WINDOWS_BUILT!"=="!VERSION!" ( echo ERROR: Windows installer marker does not match %TAG%. Rebuild Windows. & exit /b 1 )
+if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker does not match %TAG%. Rebuild Android. & exit /b 1 )
+set "FILES="!EXE!" "!MSI!" "!APK!""
+echo   Found default installer filenames with matching build markers.
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...
-node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');"
+node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.windowsExeName='IslamicLib-Windows-Setup.exe';j.windowsMsiName='IslamicLib-Windows.msi';j.androidApkName='IslamicLib-Android-latest.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');"
 
 echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...
 gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
 
 set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
-set "USE_GENERATED_NOTES="
-if not exist "%NOTES_FILE%" (
-  echo   [INFO]  %NOTES_FILE% not found - GitHub will generate the notes.
-  set "USE_GENERATED_NOTES=1"
+node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
+
+rem Snapshot before --clobber can delete/replace same-tag assets. Fail closed.
+node scripts\snapshot-release-downloads.cjs
+if errorlevel 1 (
+  echo ERROR: Could not preserve download counts. Release assets were not replaced.
+  exit /b 1
 )
 
 echo Creating / updating GitHub Release %TAG% on ShariqYT/islamic_lib...
 gh release view "%TAG%" >nul 2>nul
 if errorlevel 1 (
   echo   Creating %TAG%...
-  if defined USE_GENERATED_NOTES (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --generate-notes --latest
-  ) else (
-    gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --latest
-  )
+  gh release create "%TAG%" !FILES! "public\releases\latest.json" --title "IslamicLib %TAG% - Official Production Release (Windows & Android)" --notes-file "!NOTES_FILE!" --target "%TARGET_COMMIT%" --latest
 ) else (
   echo   %TAG% already exists - uploading installers...
   if not "!FILES!"=="" (
@@ -82,11 +85,7 @@ if errorlevel 1 (
     echo ERROR: Asset upload failed. Older releases left untouched.
     exit /b 1
   )
-  if defined USE_GENERATED_NOTES (
-    gh release edit "%TAG%" --latest >nul 2>nul
-  ) else (
-    gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest >nul 2>nul
-  )
+  gh release edit "%TAG%" --notes-file "!NOTES_FILE!" --latest
 )
 if errorlevel 1 (
   echo.

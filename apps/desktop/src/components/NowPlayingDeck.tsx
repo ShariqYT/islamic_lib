@@ -113,6 +113,7 @@ export function ExpandedStage() {
             }
           >
             <div className="expanded-ambient" aria-hidden />
+            {track.artworkUrl && <div className="expanded-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
             {powerMode !== "power-saver" && (
               <div className="expanded-viz-bg" aria-hidden>
                 <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
@@ -417,11 +418,11 @@ function ExpandedTabs() {
                   className={`queue-row ${t.id === currentId ? "queue-active" : ""}`}
                   role="button"
                   tabIndex={0}
-                  onClick={() => usePlayer.getState().play(t.id)}
+                  onClick={() => usePlayer.getState().playQueued(t.id)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      usePlayer.getState().play(t.id);
+                      usePlayer.getState().playQueued(t.id);
                     }
                   }}
                 >

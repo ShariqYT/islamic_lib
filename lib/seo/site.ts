@@ -1,4 +1,4 @@
-import { defaultLocale, localeDetails, locales, type Locale } from "@/lib/i18n/locales";
+import { defaultLocale, isLegacyLocale, localeDetails, locales, type Locale } from "@/lib/i18n/locales";
 
 /**
  * Canonical origin and the one place every crawler-facing surface reads it from.
@@ -26,13 +26,17 @@ function deployedOrigin(): string {
 }
 
 export function resolveSiteUrl(): string {
-  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const raw = configured || (process.env.NODE_ENV === "production" ? deployedOrigin() : LOCAL_ORIGIN);
-  try {
-    return new URL(raw).origin;
-  } catch {
-    return LOCAL_ORIGIN;
+  const candidates = [process.env.AUTH_URL?.trim(), process.env.NEXT_PUBLIC_SITE_URL?.trim(), process.env.NODE_ENV === "production" ? deployedOrigin() : LOCAL_ORIGIN];
+  for (const value of candidates) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) continue;
+      if (process.env.NODE_ENV === "production" && ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(url.hostname.toLowerCase())) continue;
+      return url.origin;
+    } catch { /* Try the next configured origin. */ }
   }
+  return process.env.NODE_ENV === "production" ? "https://islamiclib.vercel.app" : LOCAL_ORIGIN;
 }
 
 /** Absolute URL for a site-relative path. Keeps one spelling of every canonical. */
@@ -110,7 +114,7 @@ export function isPrivatePath(path: string): boolean {
 /** `/ur/explore` → `/explore`; leaves non-locale paths untouched. */
 export function stripLocale(path: string): string {
   const [first, ...rest] = path.split("/").filter(Boolean);
-  if (first && (locales as readonly string[]).includes(first)) return `/${rest.join("/")}`;
+  if (first && isLegacyLocale(first)) return `/${rest.join("/")}`;
   return path.startsWith("/") ? path : `/${path}`;
 }
 
@@ -129,9 +133,9 @@ export type SitemapGroup = (typeof sitemapGroups)[number];
 
 /** The sitemap index, served at /sitemap-index.xml and rewritten to /sitemap.xml. */
 export function sitemapIndexXml(base = resolveSiteUrl()): string {
-  const today = new Date().toISOString().slice(0, 10);
+  // Do not claim the index changed daily when no reliable modification time exists.
   const entries = sitemapGroups
-    .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n    <lastmod>${today}</lastmod>\n  </sitemap>`)
+    .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n  </sitemap>`)
     .join("\n");
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -152,17 +156,9 @@ export function hreflangFor(locale: Locale): string {
   return localeDetails[locale].ogLocale.replace("_", "-");
 }
 
-/**
- * The site serves one URL per language through a cookie, so there is exactly one
- * canonical URL per path and language alternates are expressed with `?lang=`.
- * `proxy.ts` honours that query parameter (it is also what the language switcher
- * links to), which keeps every alternate resolvable by a crawler that never
- * sends cookies.
- */
-export function localizedUrl(path: string, locale: Locale, base = resolveSiteUrl()): string {
-  const url = new URL(absoluteUrl(path, base));
-  if (locale !== defaultLocale) url.searchParams.set("lang", locale);
-  return url.toString();
+/** The single public English URL; old localized URLs redirect to it. */
+export function localizedUrl(path: string, _locale: Locale, base = resolveSiteUrl()): string {
+  return new URL(absoluteUrl(path, base)).toString();
 }
 
 /**
@@ -170,8 +166,8 @@ export function localizedUrl(path: string, locale: Locale, base = resolveSiteUrl
  *
  * The layout cannot read the request, so this is the site root's set only.
  * Every page adds its own path-specific set with `languageAlternates` in its
- * `generateMetadata`, because the canonical URL of a page under `app/[lang]` is
- * the clean, locale-free path the proxy rewrites to.
+ * `generateMetadata`, because the canonical URL of a page under `app/(site)` is
+ * its clean public path.
  */
 export function siteLanguageAlternates(path = "/"): Record<string, string> {
   const languages: Record<string, string> = {};
@@ -180,23 +176,13 @@ export function siteLanguageAlternates(path = "/"): Record<string, string> {
   return languages;
 }
 
-/** The public URL of one path in one language (the shape `hreflang` uses). */
+/** Public paths do not carry an interface language. */
 export function localizedPath(path: string, locale: Locale): string {
-  if (locale === defaultLocale) return path;
-  const separator = path.includes("?") ? "&" : "?";
-  return `${path}${separator}lang=${locale}`;
+  void locale;
+  return path;
 }
 
-/**
- * `alternates` block for `generateMetadata`: canonical + every language alternate.
- *
- * `locale` is the language *this* response is in, so `/explore?lang=ur`
- * canonicalises to `/explore?lang=ur` — a self-referencing canonical. Google
- * requires every URL named in an `hreflang` set to be its own canonical; without
- * that it discards the whole cluster ("no self-referencing canonical") and none of
- * the language alternates are honoured. The path itself stays locale-free, so
- * there is still exactly one canonical per language per page.
- */
+/** Canonical English URL and default alternate. */
 export function languageAlternates(path: string, locale: Locale = defaultLocale, base = resolveSiteUrl()) {
   const languages: Record<string, string> = {};
   for (const item of locales) languages[hreflangFor(item)] = localizedUrl(path, item, base);
@@ -213,8 +199,7 @@ export function sitemapAlternates(path: string, base = resolveSiteUrl()) {
 }
 
 /**
- * Metadata block for one page: canonical path, `hreflang` set for all ten
- * languages, and the Open Graph/Twitter copy that should follow it.
+ * Metadata block for one page: the English canonical path and social preview.
  *
  * Pages call `pageMetadata({ path, title, description })` and spread the result,
  * so the canonical, the alternates and the social preview are never edited

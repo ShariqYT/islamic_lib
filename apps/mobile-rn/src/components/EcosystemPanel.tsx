@@ -17,7 +17,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
-import type { OnlineTrack } from '../api';
+import { artworkUrl, type OnlineTrack } from '../api';
 
 function onlineToPlayerTrack(t: OnlineTrack): PlayerTrack {
   return {
@@ -27,6 +27,7 @@ function onlineToPlayerTrack(t: OnlineTrack): PlayerTrack {
     durationMs: (t.durationSeconds || 0) * 1000,
     source: { type: 'remote', slug: t.slug },
     seed: t.slug || t.id,
+    artworkUrl: artworkUrl(t),
     onlineId: t.id,
     onlineSlug: t.slug,
   };

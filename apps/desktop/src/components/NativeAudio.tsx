@@ -12,9 +12,7 @@ import {
 } from "../services/audioGraph";
 import {
   absoluteUrl,
-  apiTrackToTrack,
   ApiError,
-  getAutoplay,
   getMediaUrl,
   notify,
   savePlayerState,
@@ -258,31 +256,6 @@ export function NativeAudio() {
         active.currentTime = 0;
         setElapsed(0, true);
         void active.play();
-        return;
-      }
-      const queued = state.queue.filter((id) => state.tracks.some((t) => t.id === id));
-      const index = queued.indexOf(state.currentId);
-      const atEnd = index >= queued.length - 1;
-      if (atEnd && state.repeatMode === "off" && track?.onlineId && state.signedInEmail && isNativeDesktop) {
-        void (async () => {
-          try {
-            const exclude = queued
-              .map((id) => state.tracks.find((t) => t.id === id)?.onlineId)
-              .filter((id): id is string => Boolean(id));
-            const { items } = await getAutoplay(track.onlineId!, exclude);
-            if (items.length) {
-              const fresh = items.map(apiTrackToTrack);
-              usePlayer.getState().addOnlineTracks(fresh);
-              const freshIds = fresh.map((t) => t.id).filter((id) => !usePlayer.getState().queue.includes(id));
-              if (freshIds.length) {
-                usePlayer.setState((s) => ({ queue: [...s.queue, ...freshIds] }));
-              }
-            }
-          } catch {
-            /* autoplay is best-effort */
-          }
-          usePlayer.getState().next();
-        })();
         return;
       }
       state.next();

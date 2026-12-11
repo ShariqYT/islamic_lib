@@ -2,7 +2,7 @@
   "expo": {
     "name": "IslamicLib Player",
     "slug": "islamiclib-player",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "default",
     "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "app.islamiclib.player",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundImage": "./assets/brand/adaptive-background.png",
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
@@ -28,12 +28,31 @@
         "BLUETOOTH",
         "BLUETOOTH_CONNECT",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "REQUEST_INSTALL_PACKAGES"
       ],
       "blockedPermissions": [
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.ACCESS_MEDIA_LOCATION",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "audio/*"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "audio/*"
+            }
+          ],
+          "category": [
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "plugins": [

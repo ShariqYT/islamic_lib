@@ -69,7 +69,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ account, profile }) {
       if (!account || account.type === "credentials") return true;
       if ((account.type !== "oauth" && account.type !== "oidc") || (account.provider !== "google" && account.provider !== "github")) {
-        console.error("Invalid provider or account type:", account);
+        // OAuth account objects can contain access tokens; never write them to logs.
+        console.error("Invalid provider or account type.");
         return false;
       }
 

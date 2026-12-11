@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   FlatList,
   Linking,
   Platform,
@@ -151,7 +152,10 @@ export function PlayerScreen({
     const unsubscribe = onDownloadsChanged(() => {
       loadDownloadedTracks().then(setDownloadedTracks).catch(() => {});
     });
-    return unsubscribe;
+    const importsSubscription = DeviceEventEmitter.addListener('islamiclib-imports-changed', () => {
+      loadImportedTracks().then(setImportedTracks).catch(() => {});
+    });
+    return () => { unsubscribe(); importsSubscription.remove(); };
   }, [loadLibrary]);
 
   const handleImport = useCallback(async () => {
@@ -160,7 +164,7 @@ export function PlayerScreen({
       const result = await importAudioFiles();
       if (!result) return;
       if (result.added === 0) {
-        Alert.alert('Nothing imported', 'Those files could not be read. Try different audio files.');
+        Alert.alert('Nothing new imported', 'The selected files may already be imported or could not be read.');
         return;
       }
       setImportedTracks(result.tracks);
@@ -254,7 +258,8 @@ export function PlayerScreen({
 
   const handlePlay = useCallback(
     (index: number) => {
-      player.playQueue(visibleTracks, index);
+      const track = visibleTracks[index];
+      if (track) player.playTrack(track);
     },
     [player, visibleTracks],
   );
@@ -294,9 +299,9 @@ export function PlayerScreen({
   }, [selectedIds, removedIds, persistRemoved]);
 
   const handleLongPressTrack = useCallback(
-    (track: PlayerTrack, index: number) => {
+    (track: PlayerTrack, _index: number) => {
       Alert.alert(track.title, track.artist, [
-        { text: 'Play Now', onPress: () => player.playQueue(visibleTracks, index) },
+        { text: 'Play Now', onPress: () => player.playTrack(track) },
         { text: 'Add to Queue', onPress: () => player.addToQueue(track) },
         {
           text: 'Select Multiple',
@@ -313,7 +318,7 @@ export function PlayerScreen({
         { text: 'Cancel', style: 'cancel' },
       ]);
     },
-    [player, visibleTracks, removeSingleTrack],
+    [player, removeSingleTrack],
   );
 
   const sortLabel =
@@ -382,6 +387,7 @@ export function PlayerScreen({
 
       {/* Filter & Sort Pills (Screen 4) */}
       <View style={styles.sectionRow}>
+        <Chip label="Play all" onPress={() => player.playQueue(visibleTracks, 0)} icon="play" />
         <Chip label={sortLabel} onPress={cycleSort} icon="swap-vertical" />
         <Chip
           label="Downloaded"
@@ -432,6 +438,17 @@ export function PlayerScreen({
             {selectedIds.size} selected
           </Text>
           <View style={styles.selectionActions}>
+            <Pressable
+              disabled={selectedIds.size === 0}
+              accessibilityRole="button"
+              accessibilityLabel="Play selected recordings"
+              onPress={() => {
+                const selected = [...new Map([...visibleTracks, ...allTracks]
+                  .filter(track => selectedIds.has(track.id)).map(track => [track.id, track])).values()];
+                if (selected.length) player.playQueue(selected, 0);
+              }}
+              style={[styles.selBtn, { borderColor: t.lineStrong, opacity: selectedIds.size ? 1 : 0.45 }]}
+            ><Ionicons name="play" size={13} color={t.accent} /><Text style={{ color: t.text, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold }}>Play</Text></Pressable>
             <Pressable
               onPress={() => {
                 if (selectedIds.size === visibleTracks.length) {
@@ -616,6 +633,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
     },
     selectionCount: {
       fontSize: 12.5,
@@ -624,6 +643,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      flexWrap: 'wrap',
     },
     selBtn: {
       flexDirection: 'row',

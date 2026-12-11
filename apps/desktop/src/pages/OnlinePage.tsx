@@ -62,12 +62,11 @@ const STATIONS: { mood: string; label: string; description: string; colors: [str
   { mood: "EID", label: "Eid", description: "Joyful nasheeds for Eid al-Fitr and Eid al-Adha.", colors: ["#3f8f6b", "#e7c76a"], occasion: true },
 ];
 
-function playTracks(list: Track[]) {
+function playTracks(list: Track[], startId?: string) {
   if (!list.length) return;
   const state = usePlayer.getState();
   state.addOnlineTracks(list);
-  usePlayer.setState({ queue: list.map((t) => t.id) });
-  state.play(list[0]!.id);
+  state.play(startId ?? list[0]!.id, list.map((t) => t.id));
 }
 function playNextTrack(track: Track) {
   const state = usePlayer.getState();
@@ -571,7 +570,7 @@ function PublicPlaylistsSection({ onOpenTrack }: { onOpenTrack: (slug: string) =
                 <Artwork track={track} size="small" />
                 <span><b>{track.title}</b><small>{track.reciter} · {formatTime(track.duration)}</small></span>
               </button>
-              <Button variant="ghost" size="sm" onClick={() => playTracks([track, ...openTracks.filter((t) => t.id !== track.id)])}><Play size={14} /> Play</Button>
+              <Button variant="ghost" size="sm" onClick={() => playTracks(openTracks, track.id)}><Play size={14} /> Play</Button>
             </div>
           ))}
         </div>
@@ -732,7 +731,7 @@ function TrackDetailView({
           {detail.description && <p className="track-detail-desc">{detail.description}</p>}
           {detail.credits && <p className="track-detail-desc"><b>Credits:</b> {detail.credits}</p>}
           <div className="track-detail-actions">
-            <Button onClick={() => playTracks([track, ...related])}><Play size={15} fill="currentColor" /> Play</Button>
+            <Button onClick={() => playTracks([track])}><Play size={15} fill="currentColor" /> Play</Button>
             <Button variant="ghost" onClick={() => playNextTrack(track)}><ListPlus size={15} /> Play next</Button>
             <Button
               variant="ghost"

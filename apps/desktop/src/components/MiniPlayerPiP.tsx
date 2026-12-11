@@ -59,7 +59,6 @@ export function MiniPlayerPiP() {
   const tracks = usePlayer((s) => s.tracks);
   const queue = usePlayer((s) => s.queue);
   const removeQueued = usePlayer((s) => s.removeQueued);
-  const play = usePlayer((s) => s.play);
 
   const [showQueue, setShowQueue] = useState(false);
   const [windowDocked, setWindowDocked] = useState(false);
@@ -347,7 +346,7 @@ export function MiniPlayerPiP() {
                       <div
                         key={`${qt.id}-${idx}`}
                         className={`wmp-mini-q-row ${qt.id === currentId ? "is-active" : ""}`}
-                        onClick={() => play(qt.id)}
+                        onClick={() => usePlayer.getState().playQueued(qt.id)}
                       >
                         <span className="wmp-mini-q-title">{qt.title}</span>
                         <button

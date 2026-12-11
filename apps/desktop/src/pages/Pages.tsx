@@ -366,8 +366,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   const shuffleAll = () => {
     const ordered = [...available].sort(() => Math.random() - 0.5);
     if (!ordered.length) return;
-    usePlayer.setState({ queue: ordered.map((t) => t.id) });
-    play(ordered[0]!.id);
+    play(ordered[0]!.id, ordered.map((t) => t.id));
   };
 
   return (
@@ -677,6 +676,10 @@ function LibraryPage() {
     <>
       <Heading page="library">
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!itemIds.length}
+            onClick={() => itemIds[0] && usePlayer.getState().play(itemIds[0], itemIds)}>
+            <Play size={14} fill="currentColor" /> Play all
+          </button>
           <button
             type="button"
             className="btn btn-ghost btn-sm"
@@ -817,15 +820,14 @@ function AlbumsPage() {
             <h2 style={{ fontSize: 26 }}>{selected}</h2>
             <p>{first.reciter} · {allItems.length} recordings</p>
             <div className="hero-now-actions">
-              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(first.id)}>
+              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(first.id, allItems.map(t => t.id))}>
                 <Play size={15} fill="currentColor" /> Play album
               </button>
               <button
                 className="btn btn-ghost"
                 onClick={() => {
                   const ordered = [...allItems].sort(() => Math.random() - 0.5);
-                  usePlayer.setState({ queue: ordered.map((t) => t.id) });
-                  usePlayer.getState().play(ordered[0]!.id);
+                  usePlayer.getState().play(ordered[0]!.id, ordered.map((t) => t.id));
                 }}
               >
                 <Shuffle size={15} /> Shuffle
@@ -955,7 +957,7 @@ function RecitersPage() {
             <h2 style={{ fontSize: 26 }}>{selected}</h2>
             <p>{allItems.length} recordings in your local library.</p>
             <div className="hero-now-actions">
-              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(allItems[0]!.id)}>
+              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(allItems[0]!.id, allItems.map(t => t.id))}>
                 <Play size={15} fill="currentColor" /> Play collection
               </button>
             </div>
@@ -1115,7 +1117,7 @@ function PlaylistsPage() {
               <button
                 className="btn btn-primary"
                 disabled={!activeTracks.length}
-                onClick={() => activeTracks[0] && usePlayer.getState().play(activeTracks[0].id)}
+                onClick={() => activeTracks[0] && usePlayer.getState().play(activeTracks[0].id, activeTracks.map(t => t.id))}
               >
                 <Play size={15} fill="currentColor" /> Play playlist
               </button>
@@ -1135,7 +1137,7 @@ function PlaylistsPage() {
         )}
 
         {filteredActiveTracks.length ? (
-          <TrackList items={filteredActiveTracks} onRemove={(t) => removeTrack(selected.id, t.id)} />
+          <TrackList items={filteredActiveTracks} playbackContext={activeTracks.map(t => t.id)} onRemove={(t) => removeTrack(selected.id, t.id)} />
         ) : (
           <Empty
             title={playlistTrackQuery ? "No matching tracks in playlist" : "A fresh playlist"}
@@ -1312,8 +1314,7 @@ function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => {
-                usePlayer.setState({ queue: allItems.map((t) => t.id) });
-                usePlayer.getState().play(allItems[0]!.id);
+                usePlayer.getState().play(allItems[0]!.id, allItems.map((t) => t.id));
               }}
             >
               <Play size={14} fill="currentColor" /> Play all
@@ -1360,7 +1361,7 @@ function QueuePage() {
   const tracks = usePlayer((s) => s.tracks);
   const snapshots = usePlayer((s) => s.trackSnapshots);
   const currentId = usePlayer((s) => s.currentId);
-  const play = usePlayer((s) => s.play);
+  const play = usePlayer((s) => s.playQueued);
   const removeQueued = usePlayer((s) => s.removeQueued);
   const moveInQueue = usePlayer((s) => s.moveInQueue);
   const shuffleQueue = usePlayer((s) => s.shuffleQueue);
@@ -2036,6 +2037,10 @@ function SettingsPage() {
               <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
             </div>
             <UpdateChecker />
+            <div className="about-credit">
+              <span className="overline">Coming soon</span>
+              <p>Advanced video playback is planned for a future release. Video playback is not available yet.</p>
+            </div>
             <div className="about-credit">
               <span className="overline">Built by</span>
               <div className="about-credit-row">

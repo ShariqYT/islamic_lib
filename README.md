@@ -144,6 +144,8 @@ cp .env.example .env.local
 pnpm dev
 ```
 
+The pnpm lockfile applies a small patch to Next.js 16.5.1's development route watcher: it watches the website's `app` directory without mistaking the sibling `apps` directory for a child. Keep `patches/next@16.5.1.patch` when installing; review or remove it when upgrading Next.js. It does not disable the desktop or mobile projects or change production behavior.
+
 * `pnpm lint` — Run ESLint
 * `pnpm test` — Run Vitest unit & business-rule tests
 * `pnpm build` — Build production Next.js bundle
@@ -172,9 +174,9 @@ Or run **`apps/mobile-rn/build-android-release.bat`** on Windows to build the st
 ### Publishing a New Release (0 GitHub Actions Minutes or Automated CI)
 
 * **Option A — Local Zero-Minutes Publisher (Recommended when Actions quota is paused)**:
-  1. Run `apps\desktop\build-windows.bat` (stages `dist-releases\IslamicLib-Windows-Setup.exe` & `.msi`).
+  1. Run `apps\desktop\build-windows.bat` (stages `IslamicLib-Windows-Setup.exe` and `IslamicLib-Windows.msi`).
   2. Run `apps\mobile-rn\build-android-release.bat` (stages `dist-releases\IslamicLib-Android-latest.apk`).
-  3. Run **`publish-release.bat 1.0.0`** in the repo root — it updates `public/releases/latest.json` and uploads the installers directly to GitHub Releases via `gh release` using **0 GitHub Actions minutes**.
+  3. Run **`publish-release.bat <version>`** in the repo root — it checks the build markers, updates `public/releases/latest.json`, and uploads via `gh release`. **It can replace assets for the same tag and deletes older release assets after verification.**
 * **Option B — Automated GitHub Actions (`.github/workflows/native-apps.yml`)**:
   * When a new GitHub Release is published without binaries attached (or triggered via `workflow_dispatch`), GitHub Actions automatically stamps the version, compiles the Windows `.exe`/`.msi` and Android `.apk`, and attaches them to the release.
   * Both the website's `/app` page and the in-app **Check for updates** buttons in Desktop and Android immediately serve the new release.

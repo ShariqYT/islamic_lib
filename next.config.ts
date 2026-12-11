@@ -4,20 +4,25 @@ import type { NextConfig } from "next";
  * Content-Security-Policy for the website.
  *
  * `'unsafe-inline'` is required for Next.js's bootstrap script and the small
- * first-paint theme/performance scripts; everything else is restricted to the
- * app's own origin plus the three services the site actually calls (Sentry for
- * error reports, jsDelivr for the public tafsir API, and the historical
- * hisnmuslim.com audio host for Hisn al-Muslim recitations).
+ * first-paint theme/performance scripts. Development additionally permits
+ * `unsafe-eval` for React debugging; production never does. Everything else is restricted to the
+ * app's own origin and required service origins, including R2 for direct uploads.
  */
 function contentSecurityPolicy() {
+  const configuredStorageOrigins = [process.env.R2_ENDPOINT, process.env.R2_PUBLIC_BASE_URL].flatMap((value) => {
+    if (!value) return [];
+    try { const url = new URL(value); return url.protocol === "https:" ? [url.origin] : []; } catch { return []; }
+  });
   const directives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    process.env.NODE_ENV === "development"
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    "connect-src 'self' https://*.sentry.io https://*.ingest.sentry.io https://cdn.jsdelivr.net",
+    `connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com ${configuredStorageOrigins.join(" ")}`.trim(),
     "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
@@ -45,7 +50,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Generate static pages in parallel: the default is cores - 1 (1 worker on a 2-core
-  // machine), which turns a large multi-locale prerender into a long serial build.
+  // machine), which turns a large prerender into a long serial build.
   // The Qur'an pages read their text from the quran-json package at runtime. Keys are picomatch globs,
   // so the brackets of dynamic segments are escaped to match literally.
   outputFileTracingIncludes: {
@@ -84,8 +89,7 @@ const nextConfig: NextConfig = {
       // Private endpoints should not be indexed; the marketing pages stay
       // crawlable, so this is scoped to the account and API surfaces. The list
       // matches `privatePathPrefixes` in lib/seo/site.ts (asserted by a test), and
-      // the proxy mirrors it for the localized paths it rewrites to internally
-      // (/ur/library and friends), which these Next.js rules never see.
+      // the proxy also handles redirects from old localized paths.
       source:
         "/(api|admin|account|settings|profile|library|history|notifications|upload|my-submissions|creator|recommendations|login|register|forgot-password|reset-password|verify-email|email|copyright/report|feedback/report|offline)/:path*",
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
@@ -97,9 +101,6 @@ const nextConfig: NextConfig = {
       ],
     }];
   },
-  // Sentry DSNs are public ingestion identifiers. Expose only this public key
-  // to the browser so one SENTRY_DSN setting enables client and server capture.
-  env: { NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? "" },
 };
 
 export default nextConfig;

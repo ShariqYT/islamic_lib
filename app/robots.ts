@@ -16,7 +16,12 @@ import { privatePathPrefixes, resolveSiteUrl } from "@/lib/seo/site";
 export default function robots(): MetadataRoute.Robots {
   const base = resolveSiteUrl();
   const allow = ["/"];
-  const disallow = privatePathPrefixes.map((prefix) => (prefix.endsWith("/") ? prefix : `${prefix}/`));
+  // Cover both the exact route and its descendants without blocking public
+  // neighbours such as /creators when /creator is private.
+  const disallow = privatePathPrefixes.flatMap((prefix) => {
+    const base = prefix.replace(/\/+$/, "");
+    return [`${base}$`, `${base}/`];
+  });
 
   return {
     rules: [
@@ -39,7 +44,7 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     // One address for both consoles: the index lists every content group, and
-    // each child carries hreflang alternates for all ten languages.
+    // each child carries alternates for the English interface.
     sitemap: `${base}/sitemap.xml`,
     host: base,
   };

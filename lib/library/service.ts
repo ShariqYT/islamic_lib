@@ -1,3 +1,4 @@
+import { playlistContainsTrack } from "@/lib/library/playlist-membership";
 import "server-only";
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -218,7 +219,7 @@ export async function setTrackFavorite(userId: string, trackId: string, favorite
   return { favorited: false };
 }
 
-export async function listPlaylists(userId: string, page = 1, limit = 24) {
+export async function listPlaylists(userId: string, page = 1, limit = 24, trackId?: string) {
   await connectToDatabase();
   const filter = { owner: id(userId) };
   const [playlists, total] = await Promise.all([
@@ -231,7 +232,7 @@ export async function listPlaylists(userId: string, page = 1, limit = 24) {
     PlaylistModel.countDocuments(filter),
   ]);
   return {
-    items: playlists.map(({ tracks, _id, ...playlist }) => ({ ...playlist, id: _id.toString(), trackCount: tracks.length })),
+    items: playlists.map(({ tracks, _id, ...playlist }) => ({ ...playlist, id: _id.toString(), trackCount: tracks.length, ...(trackId ? { containsTrack: playlistContainsTrack(tracks, trackId) } : {}) })),
     page,
     limit,
     total,

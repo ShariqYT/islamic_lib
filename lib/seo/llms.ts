@@ -42,7 +42,7 @@ const LINK_GROUPS: Array<{ title: string; items: Array<{ path: string; note: str
     title: "About the project",
     items: [
       { path: "/", note: "Home page." },
-      { path: "/app", note: "Download IslamicLib for Windows (MSI, recommended, or the NSIS setup) and Android (APK)." },
+      { path: "/app", note: "Download IslamicLib for Windows (NSIS setup, recommended, or MSI) and Android (APK)." },
       { path: "/about", note: "What IslamicLib is and how the catalogue is reviewed." },
       { path: "/creators", note: "Verified creators and the Sadaqah support programme." },
       { path: "/feedback", note: "Report a problem or send feedback." },
@@ -66,10 +66,10 @@ export function llmsTxt(): string {
 
   lines.push("## Key facts", "");
   lines.push(`- Canonical origin: ${base}`);
-  lines.push(`- Interface languages: English, Hindi, Bengali, Urdu, Arabic, Indonesian, Turkish, French, Spanish and Simplified Chinese. Add \`?lang=<code>\` to any URL (for example \`/quran?lang=ur\`) — one canonical URL per path, language chosen by query parameter.`);
+  lines.push("- Website interface language: English. Recording languages and available Qur’an translations are described with their content.");
   lines.push("- Content is reviewed before publication; drafts and unpublished recordings are never listed.");
   lines.push("- The Qur'an text (Uthmani script, transliteration and translations) is bundled, not scraped at request time. Attribution: QuranEnc and Tanzil — see /quran for the per-translation credits.");
-  lines.push(`- Interfaces in every language: ${base.replace(/^https?:\/\//, "")}, plus the Windows and Android installers described at /app.`);
+  lines.push(`- Available on the web at ${base.replace(/^https?:\/\//, "")}, plus the Windows and Android installers described at /app.`);
   lines.push("");
 
   for (const group of LINK_GROUPS) {

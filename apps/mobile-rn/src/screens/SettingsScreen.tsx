@@ -7,7 +7,11 @@
  *  - Plus: Downloads & Storage with instant search, Audio & Playback, and About & Updates with
  *    authoritative GitHub Releases API check and formatted Markdown release notes.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as FileSystem from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
+import * as IntentLauncher from 'expo-intent-launcher';
+import { isTrustedApkMetadata } from '../updateAsset';
 import {
   ActivityIndicator,
   Alert,
@@ -275,6 +279,57 @@ export function SettingsScreen({
   // Updater state
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<MobileUpdateCheckResult | null>(null);
+  const [updateDownload, setUpdateDownload] = useState<number | null>(null);
+  const [updateVerifying, setUpdateVerifying] = useState(false);
+  const updateTask = useRef<ReturnType<typeof FileSystem.createDownloadResumable> | null>(null);
+  const updateCancelled = useRef(false);
+  useEffect(() => () => {
+    updateCancelled.current = true;
+    void updateTask.current?.cancelAsync().catch(() => {});
+  }, []);
+  const downloadUpdate = async () => {
+    if (!updateInfo || updateTask.current) return;
+    const { androidApkUrl: url, androidApkDigest: digest, androidApkSize: size } = updateInfo;
+    if (!isTrustedApkMetadata(url, digest, size)) {
+      Alert.alert('Update unavailable', 'A GitHub APK with a valid SHA-256 digest is required.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Release page', onPress: () => { void Linking.openURL(updateInfo.releaseUrl).catch(() => {}); } }]); return;
+    }
+    if (!FileSystem.cacheDirectory) { Alert.alert('Update unavailable', 'App storage is unavailable.'); return; }
+    const expectedSize = size!;
+    const target = `${FileSystem.cacheDirectory}islamiclib-update-${Date.now()}-${Math.floor(Math.random() * 100000)}.apk`;
+    updateCancelled.current = false;
+    setUpdateDownload(0);
+    const task = FileSystem.createDownloadResumable(url!, target, {}, ({ totalBytesWritten }) => {
+      if (totalBytesWritten > expectedSize) {
+        updateCancelled.current = true;
+        void updateTask.current?.cancelAsync().catch(() => {});
+        Alert.alert('Download stopped', 'The APK exceeded the expected release size.');
+        return;
+      }
+      setUpdateDownload(Math.min(99, Math.floor(totalBytesWritten * 100 / expectedSize)));
+    });
+    updateTask.current = task;
+    let handedOff = false;
+    try {
+      await FileSystem.deleteAsync(target, { idempotent: true });
+      const result = await task.downloadAsync();
+      if (updateCancelled.current) return;
+      if (!result || result.status !== 200) throw new Error('Download failed.');
+      setUpdateVerifying(true);
+      const file = new File(target);
+      if (file.size !== expectedSize || (await file.digest('SHA-256')).toLowerCase() !== digest!.slice(7).toLowerCase()) throw new Error('The APK did not match the release checksum.');
+      if (updateCancelled.current) return;
+      const contentUri = await FileSystem.getContentUriAsync(target);
+      await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+        data: contentUri, type: 'application/vnd.android.package-archive', flags: 1,
+      });
+      handedOff = true;
+    } catch (e) {
+      if (!updateCancelled.current) Alert.alert('Could not install update', `${e instanceof Error ? e.message : String(e)}\n\nCheck install permission for IslamicLib or use the release page.`);
+    } finally {
+      if (!handedOff) await FileSystem.deleteAsync(target, { idempotent: true }).catch(() => {});
+      updateTask.current = null; setUpdateDownload(null); setUpdateVerifying(false);
+    }
+  };
 
   useEffect(() => {
     setHexDraft((t.accent || '#a855f7').toUpperCase());
@@ -844,10 +899,10 @@ export function SettingsScreen({
           </View>
         ) : (
           <View style={{ gap: 8, marginTop: 10 }}>
-            {filteredDownloads.map((item, idx) => (
+            {filteredDownloads.map((item) => (
               <Pressable
                 key={item.id}
-                onPress={() => player.playQueue(filteredDownloads, idx)}
+                onPress={() => player.playTrack(item)}
                 style={styles.menuRow}
               >
                 <Artwork seed={item.seed} label={item.title} size={42} radius={10} />
@@ -902,7 +957,7 @@ export function SettingsScreen({
               <Text style={styles.menuRowSub} numberOfLines={2}>
                 {updateInfo?.hasUpdate
                   ? `Update available · v${updateInfo.latestVersion}`
-                  : 'Checked against GitHub Releases · ShariqYT/islamic_lib'}
+                  : updateInfo ? `Latest checked release · ${updateInfo.tagName}` : 'Update status not checked'}
               </Text>
             </View>
             <Pressable
@@ -923,6 +978,15 @@ export function SettingsScreen({
             </Pressable>
           </View>
 
+          <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.line }}>
+            <Text style={{ color: t.text, fontSize: 12.5, fontFamily: t.fonts.uiBold }}>Changes in this build</Text>
+            <Text style={[styles.menuRowSub, { marginTop: 6 }]}>
+              The mini-player and Now Playing show available recording artwork and use it for their backgrounds. When artwork is unavailable, the current theme remains visible.
+            </Text>
+          </View>
+          <Text style={[styles.menuRowSub, { marginTop: 12 }]}>
+            Video playback is not available in this app.
+          </Text>
           {updateInfo?.notes ? (
             <View
               style={{
@@ -942,11 +1006,10 @@ export function SettingsScreen({
           {updateInfo?.hasUpdate && (
             <Pressable
               onPress={() => {
-                // A missing APK means the release is not downloadable yet; open
-                // the release page (where the state is explained) instead of a
-                // download route that would fail.
-                const target = updateInfo.androidApkUrl || updateInfo.releaseUrl;
-                if (target) Linking.openURL(target).catch(() => {});
+                if (updateDownload !== null) {
+                  updateCancelled.current = true;
+                  void updateTask.current?.cancelAsync().catch(() => {});
+                } else void downloadUpdate();
               }}
               style={[
                 styles.applyHexBtn,
@@ -959,7 +1022,7 @@ export function SettingsScreen({
               ]}
             >
               <Text style={{ color: '#fff', fontSize: 12.5, fontFamily: t.fonts.uiBold }}>
-                Download & Install v{updateInfo.latestVersion}
+                {updateDownload !== null ? (updateVerifying ? 'Cancel verification' : `Cancel download · ${updateDownload}%`) : `Download & Install v${updateInfo.latestVersion}`}
               </Text>
             </Pressable>
           )}

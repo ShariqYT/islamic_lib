@@ -16,7 +16,7 @@ export type ShareRequest = { title: string; text?: string; path: string; card: O
 export function ShareCardDialog({ request, onClose }: { request: ShareRequest | null; onClose: () => void }) {
   const [image, setImage] = useState<{ key: string; url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
-  const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}` : "";
+  const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}|${request.card.artworkUrl ?? ""}` : "";
 
   useEffect(() => {
     if (!request) return;
@@ -99,7 +99,7 @@ export function ShareCardDialog({ request, onClose }: { request: ShareRequest | 
             <button className="ui-btn ui-btn-secondary" type="button" onClick={download} disabled={!current}><Download size={16} aria-hidden="true" /> Download</button>
             <button className="ui-btn ui-btn-secondary" type="button" onClick={() => void shareLink()}><Link2 size={16} aria-hidden="true" /> Share link</button>
           </div>
-          <p className="ui-hint share-card-hint">Links show a preview card in chats and social apps.</p>
+          <p className="ui-hint share-card-hint">Some apps show a link preview; its appearance is controlled by the receiving app.</p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

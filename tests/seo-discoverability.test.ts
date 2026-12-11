@@ -57,6 +57,7 @@ vi.mock("next/cache", async () => {
 });
 
 import { generateSitemaps, default as sitemap } from "@/app/sitemap";
+import { connectToDatabase } from "@/lib/db/connect";
 import robots from "@/app/robots";
 import manifest from "@/app/manifest";
 import { llmsFullTxt, llmsTxt } from "@/lib/seo/llms";
@@ -76,14 +77,12 @@ describe("sitemap groups", () => {
     expect(groups).toEqual(["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"]);
   });
 
-  it("lists every public page with a language alternate for all ten locales", async () => {
+  it("lists public pages with only English alternates", async () => {
     const entries = await sitemapFor("pages");
     const home = entries.find((entry) => entry.url === `${ORIGIN}/`);
     expect(home).toBeDefined();
     const languages = (home?.alternates?.languages ?? {}) as Record<string, string>;
-    expect(Object.keys(languages)).toEqual(expect.arrayContaining(["en-US", "ur-PK", "ar-SA", "hi-IN", "zh-CN", "x-default"]));
-    expect(Object.keys(languages)).toHaveLength(11);
-    expect(languages["ur-PK"]).toBe(`${ORIGIN}/?lang=ur`);
+    expect(languages).toEqual({ "en-US": `${ORIGIN}/`, "x-default": `${ORIGIN}/` });
     // Nothing private may appear in any sitemap group.
     const all = (await Promise.all(["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"].map(sitemapFor))).flat();
     for (const entry of all) {
@@ -107,12 +106,23 @@ describe("sitemap groups", () => {
     const tracks = await sitemapFor("tracks");
     expect(tracks[0]?.url).toBe(`${ORIGIN}/tracks/subhan-allah`);
     expect(tracks[0]?.priority).toBe(0.8);
-    expect((tracks[0]?.alternates?.languages as Record<string, string>)["ar-SA"]).toBe(`${ORIGIN}/tracks/subhan-allah?lang=ar`);
+    expect((tracks[0]?.alternates?.languages as Record<string, string>)["en-US"]).toBe(`${ORIGIN}/tracks/subhan-allah`);
     const surahs = await sitemapFor("quran");
     expect(surahs).toHaveLength(2);
     expect(surahs[1]?.url).toBe(`${ORIGIN}/quran/114`);
     const creators = await sitemapFor("creators");
     expect(creators[0]?.url).toBe(`${ORIGIN}/creators/65f0000000000000000000aa`);
+  });
+
+  it("does not advertise invented modification dates for static content", async () => {
+    expect((await sitemapFor("pages"))[0].lastModified).toBeUndefined();
+    expect((await sitemapFor("quran"))[0].lastModified).toBeUndefined();
+    expect(sitemapIndexXml()).not.toContain("<lastmod>");
+  });
+
+  it("does not turn a database outage into a successful empty catalogue sitemap", async () => {
+    vi.mocked(connectToDatabase).mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(sitemapFor("tracks")).rejects.toThrow("database unavailable");
   });
 
   it("rejects an unknown group instead of returning the creators list", async () => {
@@ -134,6 +144,9 @@ describe("robots.txt", () => {
     for (const prefix of ["/api/", "/admin/", "/library/", "/settings/", "/creator/", "/verify-email/"]) {
       expect(disallow).toContain(prefix);
     }
+    expect(disallow).toContain("/admin$");
+    expect(disallow).toContain("/creator$");
+    expect(disallow).not.toContain("/creator");
     expect(wildcard.allow).toEqual(["/"]);
   });
 
@@ -149,6 +162,8 @@ describe("robots.txt", () => {
 describe("llms.txt", () => {
   it("describes the site in the llmstxt.org format with absolute links", () => {
     const text = llmsTxt();
+    expect(text).toContain("Website interface language: English");
+    expect(text).not.toContain("?lang=<code>");
     expect(text.startsWith("# IslamicLib")).toBe(true);
     expect(text).toContain(`> ${"IslamicLib"} is a calm`);
     expect(text).toContain(`## Listen`);
@@ -180,6 +195,13 @@ describe("canonical origin", () => {
       expect(resolveSiteUrl()).toBe("https://islamiclib.vercel.app");
       process.env.VERCEL_PROJECT_PRODUCTION_URL = "islamiclib.example";
       expect(resolveSiteUrl()).toBe("https://islamiclib.example");
+      process.env.AUTH_URL = "http://localhost:3000";
+      process.env.NEXT_PUBLIC_SITE_URL = "https://public.example";
+      expect(resolveSiteUrl()).toBe("https://public.example");
+      process.env.NEXT_PUBLIC_SITE_URL = "http://127.0.0.1:3000";
+      expect(resolveSiteUrl()).toBe("https://islamiclib.example");
+      process.env.AUTH_URL = "https://actual.example";
+      expect(resolveSiteUrl()).toBe("https://actual.example");
     } finally {
       vi.unstubAllEnvs();
       process.env = saved;
@@ -226,37 +248,10 @@ describe("rss feed", () => {
 });
 
 describe("metadata alternates (Search Console requirements)", () => {
-  it("canonicalises every language to itself so the hreflang cluster is valid", () => {
-    // Google drops a whole hreflang set when any member is not self-canonical.
-    for (const [locale, expected] of [
-      ["en", "/explore"],
-      ["ur", "/explore?lang=ur"],
-      ["ar", "/explore?lang=ar"],
-      ["zh", "/explore?lang=zh"],
-    ] as const) {
-      const meta = pageMetadata({ path: "/explore", locale, title: "Explore", description: "Browse." });
-      expect(meta.alternates.canonical).toBe(expected);
-      // ...and the canonical is one of the declared alternates.
-      expect(Object.values(meta.alternates.languages)).toContain(expected === "/explore" ? `${ORIGIN}/explore` : `${ORIGIN}${expected}`);
-    }
-  });
-
-  it("declares a reciprocal alternate set for every language", () => {
-    const meta = pageMetadata({ path: "/quran/1", locale: "ur", title: "Surah", description: "Read." });
-    const languages = meta.alternates.languages as Record<string, string>;
-    expect(Object.keys(languages)).toHaveLength(11);
-    expect(languages["en-US"]).toBe(`${ORIGIN}/quran/1`);
-    expect(languages["ur-PK"]).toBe(`${ORIGIN}/quran/1?lang=ur`);
-    expect(languages["x-default"]).toBe(`${ORIGIN}/quran/1`);
-  });
-
-
-  it("gives each page one canonical and every language alternate", () => {
-    const meta = pageMetadata({ path: "/explore", title: "Explore", description: "Browse recordings." });
+  it("advertises only the English canonical and default", () => {
+    const meta = pageMetadata({ path: "/explore", locale: "en", title: "Explore", description: "Browse." });
     expect(meta.alternates.canonical).toBe("/explore");
-    expect(Object.keys(meta.alternates.languages)).toHaveLength(11);
-    expect(meta.alternates.languages["x-default"]).toBe(`${ORIGIN}/explore`);
-    expect(meta.alternates.languages["ur-PK"]).toBe(`${ORIGIN}/explore?lang=ur`);
+    expect(meta.alternates.languages).toEqual({ "en-US": `${ORIGIN}/explore`, "x-default": `${ORIGIN}/explore` });
     expect(meta.openGraph.url).toBe("/explore");
   });
 });
@@ -264,10 +259,10 @@ describe("metadata alternates (Search Console requirements)", () => {
 describe("structured data", () => {
   it("ties every page to one organisation and website entity", () => {
     const org = organizationNode();
-    const site = websiteNode("ur");
+    const site = websiteNode("en");
     expect(org["@id"]).toBe(`${ORIGIN}/#organization`);
     expect(site.publisher).toEqual({ "@id": `${ORIGIN}/#organization` });
-    expect(site.inLanguage).toBe("ur");
+    expect(site.inLanguage).toBe("en");
     expect(JSON.stringify(site.potentialAction)).toContain("/search?q={search_term_string}");
   });
 

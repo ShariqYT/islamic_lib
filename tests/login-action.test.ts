@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { signIn, MockAuthError } = vi.hoisted(() => ({ signIn: vi.fn(), MockAuthError: class extends Error {} }));
 vi.mock("next-auth", () => ({ AuthError: MockAuthError }));
 vi.mock("@/auth", () => ({ signIn }));
-import { loginAction } from "@/app/[lang]/login/actions";
+import { loginAction } from "@/app/(site)/login/actions";
 function form(callback = "/admin") {
   const data = new FormData();
   data.set("email", "admin@example.com");

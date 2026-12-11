@@ -3,18 +3,19 @@ import { Toggle } from "@/app/ui/toggle";
 
 
 import { isDismissSwipe } from "@/lib/player/lyrics-scroll";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
 import { Captions, ListMusic, Maximize2, SkipForward, X } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { Equalizer, LikeButton, PlayToggle, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { usePlayerUi } from "@/app/player/player-context";
+import { EqualizerControl } from "@/app/player/equalizer-control";
 import { languageTag } from "@/lib/i18n/language";
 
 /** The persistent player bar. On phones it collapses to artwork, title, play and next. */
 export function MiniPlayer({ hidden }: { hidden: boolean }) {
-  const { current, playing, loading, buffering, error, retry, next, drawer, openDrawer, closeDrawer, openSheet, clearQueue, queue, currentIndex } = usePlayerUi();
+  const { current, playing, loading, buffering, error, retry, next, drawer, openDrawer, closeDrawer, openSheet, clearQueue, queue, currentIndex, artworkHue } = usePlayerUi();
   const upcoming = Math.max(0, queue.length - currentIndex - 1);
   const { t } = useI18n();
   const status = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.playing : t.player.paused;
@@ -51,7 +52,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
   }
 
   return (
-    <div ref={rootRef} className="np-mini"
+    <div ref={rootRef} className="np-mini" style={{ "--np-hue": artworkHue } as CSSProperties}
       onPointerDown={(event) => {
         if (hidden || !isPhone() || event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest('input, .ui-slider, [role="slider"]')) return;
         swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -88,6 +89,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
         <ProgressBar variant="compact" />
       </div>
       <div className="np-mini-tools">
+        <EqualizerControl />
         <Toggle className="np-icon-button" type="button" aria-label={t.player.lyrics} pressed={drawer === "lyrics"} data-active={drawer === "lyrics" ? "true" : undefined} onClick={() => togglePanel("lyrics")}><Captions size={18} aria-hidden="true" /></Toggle>
         <Toggle className="np-icon-button np-queue-button" type="button" aria-label={upcoming ? fill(t.player.upNextQueued, { count: upcoming }) : t.player.upNext} pressed={drawer === "queue"} data-active={drawer === "queue" ? "true" : undefined} onClick={() => togglePanel("queue")}>
           <ListMusic size={18} aria-hidden="true" />{upcoming ? <span className="np-badge" aria-hidden="true">{upcoming > 99 ? "99+" : upcoming}</span> : null}

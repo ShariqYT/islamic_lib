@@ -6,8 +6,12 @@
  * - Visible interactive Seek Bar / Audio Progress Bar with elapsed & total time
  *   and draggable/tappable thumb.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from '../accessibility/useReducedMotion';
 import {
+  Animated,
+  Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -15,7 +19,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, useThemeActions } from '../theme/ThemeContext';
 import { mix, withAlpha } from '../theme/tokens';
 import { usePlayer } from '../player/PlayerContext';
 import { usePlaybackSeconds } from '../player/playbackClock';
@@ -28,6 +32,20 @@ export function MiniPlayer() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(260);
   const track = player.currentTrack;
+  const { powerMode } = useThemeActions();
+  const reduceMotion = useReducedMotion();
+  const reveal = useRef(new Animated.Value(1)).current;
+  const hasTrack = !!track;
+  useEffect(() => {
+    reveal.stopAnimation();
+    if (!hasTrack || reduceMotion || powerMode === 'power-saver') { reveal.setValue(1); return; }
+    reveal.setValue(0);
+    const animation = Animated.timing(reveal, {
+      toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [hasTrack, powerMode, reduceMotion, reveal]);
   // Only this component tracks the playhead; the rest of the tree does not
   // re-render as the clock advances. The bar follows the smooth clock, while
   // the elapsed label is quantised to whole seconds (its own 1 Hz tick) so the
@@ -46,21 +64,23 @@ export function MiniPlayer() {
   const fraction = duration > 0 ? Math.min(1, Math.max(0, positionSec / duration)) : 0;
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.card,
+        { opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] },
         {
           backgroundColor: t.surface2,
           borderColor: withAlpha(t.accent, 0.32),
         },
       ]}
     >
+      {track.artworkUrl ? <Image key={track.artworkUrl} source={{ uri: track.artworkUrl }} blurRadius={35} style={[StyleSheet.absoluteFill, { opacity: 0.22 }]} pointerEvents="none" /> : null}
       <Pressable
         style={styles.row}
         onPress={() => player.setExpanded(true)}
         accessibilityLabel="Open now playing"
       >
-        <Artwork seed={track.seed} label={track.title} size={42} radius={12} />
+        <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={42} radius={12} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}
@@ -168,7 +188,7 @@ export function MiniPlayer() {
         </View>
         <Text style={styles.timeLabel}>{formatTime(duration)}</Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

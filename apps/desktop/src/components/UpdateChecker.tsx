@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import { APP_VERSION } from "../lib/version";
 import { openExternal } from "../lib/openExternal";
-import { absoluteUrl, notify } from "../services/api";
+import { notify } from "../services/api";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { isNativeDesktop } from "../services/adapters";
 import {
   checkForAppUpdates,
   getLastUpdateCheck,
@@ -229,6 +232,27 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
   );
   const [checking, setChecking] = useState(false);
   const [notesExpanded, setNotesExpanded] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const downloadInstaller = async () => {
+    if (downloadProgress !== null) {
+      setCancelling(true);
+      try { await invoke("cancel_installer_download"); } catch { notify("Could not cancel the download."); }
+      return;
+    }
+    if (!isNativeDesktop) { openExternal(result?.releaseUrl ?? GITHUB_RELEASES_URL); return; }
+    setDownloadProgress(0);
+    let unlisten: (() => void) | undefined;
+    try {
+      unlisten = await listen<{ downloaded: number; total: number }>("installer-download-progress", ({ payload }) => {
+        if (payload.total > 0) setDownloadProgress(Math.min(100, Math.floor(payload.downloaded * 100 / payload.total)));
+      });
+      await invoke("download_and_open_installer");
+      notify("NSIS setup has opened. Follow its prompts to complete the update.");
+    } catch (error) {
+      notify(`Update download failed: ${String(error)}. You can also use the GitHub release page.`);
+    } finally { unlisten?.(); setDownloadProgress(null); setCancelling(false); }
+  };
 
   useEffect(() => {
     if (!result) {
@@ -261,15 +285,6 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
     }
   };
 
-  // The MSI is the recommended Windows package; the NSIS setup is the
-  // fallback, and only real assets count (no synthesised download URLs).
-  const downloadUrl =
-    result?.windowsMsiUrl ??
-    result?.windowsInstallerUrl ??
-    result?.releaseUrl ??
-    absoluteUrl("/app") ??
-    GITHUB_RELEASES_URL;
-
   return (
     <div className={`update-checker-card${compact ? " is-compact" : ""}`}>
       <div className="update-checker-top">
@@ -287,7 +302,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
                 </span>
               )
             ) : (
-              <span className="update-status-pill">Production build</span>
+              <span className="update-status-pill">Update status not checked</span>
             )}
           </div>
           <div className="update-checker-title">
@@ -308,6 +323,9 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
 
+        {result?.hasUpdate && isNativeDesktop ? (
+          <p>NSIS is recommended for new installations. If you installed IslamicLib using MSI, use the MSI from the GitHub release page to update instead; NSIS may create a separate installation. Keep your existing installation and data until you have verified the update.</p>
+        ) : null}
         <div className="update-checker-actions">
           <Button
             size="sm"
@@ -322,21 +340,30 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
             <Button
               size="sm"
               variant="default"
-              onClick={() => openExternal(downloadUrl)}
+              disabled={cancelling}
+              onClick={() => void downloadInstaller()}
             >
-              <Download size={13} /> Download {result.tagName}
+              <Download size={13} /> {downloadProgress === null ? `Download NSIS ${result.tagName}` : cancelling ? "Cancelling…" : `Cancel download · ${downloadProgress}%`}
             </Button>
-          ) : (
-            <Button
+          ) : null}
+          <Button
               size="sm"
               variant="ghost"
               onClick={() => openExternal(result?.releaseUrl ?? GITHUB_RELEASES_URL)}
             >
-              <ExternalLink size={13} /> GitHub release
+              <ExternalLink size={13} /> GitHub release (MSI alternative)
             </Button>
-          )}
         </div>
       </div>
+
+      {!compact && <div className="update-checker-notes">
+        <b>Changes in this build</b>
+        <ul className="md-ul">
+          <li>Player bar, Now Playing and Zen mode use available recording artwork for their backgrounds.</li>
+          <li>The theme remains visible when artwork is unavailable.</li>
+          <li>Insights now shows recent activity and library exploration based on the stored data, without creating new listening-time estimates.</li>
+        </ul>
+      </div>}
 
       {result?.notes ? (
         <div className="update-checker-notes">

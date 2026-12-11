@@ -116,6 +116,7 @@ export function BottomPlayer() {
     <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
     <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
     <footer className="bottom-player" aria-label="Now playing bar">
+      {track?.artworkUrl && <div className="bp-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
           the wide invisible hit area above it is a pointer-capturing slider) */}
       <div

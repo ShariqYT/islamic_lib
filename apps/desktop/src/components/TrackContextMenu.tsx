@@ -32,11 +32,13 @@ export function TrackContextMenu({
   track,
   children,
   selectAllIds,
+  playbackContext,
 }: {
   track: Track;
   children: ReactNode;
   /** Ids of every visible track, enabling "Select all" in the menu. */
   selectAllIds?: string[];
+  playbackContext?: readonly string[];
 }) {
   const play = usePlayer((state) => state.play);
   const playNext = usePlayer((state) => state.playNext);
@@ -83,8 +85,7 @@ export function TrackContextMenu({
   const playSelection = () => {
     const ids = orderedSelection();
     if (!ids.length) return;
-    usePlayer.setState({ queue: ids });
-    play(ids[0]!);
+    play(ids[0]!, ids);
     notify(`Playing ${ids.length} selected recordings`);
   };
 
@@ -272,7 +273,7 @@ export function TrackContextMenu({
               <div className="track-context-heading">NASHEED OPTIONS</div>
               <ContextMenu.Item
                 className="track-context-item"
-                onSelect={() => play(track.id)}
+                onSelect={() => play(track.id, playbackContext)}
               >
                 <Play size={14} /> Play now
               </ContextMenu.Item>

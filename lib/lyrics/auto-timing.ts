@@ -48,6 +48,19 @@ export function estimateLyricTimeline(input: LyricTimingLine[], durationMs: numb
     }
   }
 
+  // A captured line can continue well past its start. Do not estimate the next
+  // untimed line before its final explicit word, or the player would discard
+  // those word cues as overlapping the following line.
+  for (let index = 1; index < lines.length; index += 1) {
+    if (input[index].startMs !== undefined) continue;
+    const previous = lines[index - 1];
+    const lastWord = previous.wordStartMs?.at(-1);
+    const nextAnchor = input.slice(index + 1).find((line) => line.startMs !== undefined)?.startMs ?? durationMs;
+    const afterWord = lastWord === undefined ? 0 : Math.min(nextAnchor, lastWord + 1000);
+    const minimum = Math.max(previous.startMs ?? 0, afterWord);
+    lines[index].startMs = Math.max(lines[index].startMs ?? 0, minimum);
+  }
+
   return lines.map((line, index) => {
     const startMs = line.startMs ?? 0;
     const endMs = lines[index + 1]?.startMs ?? durationMs;

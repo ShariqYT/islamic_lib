@@ -7,7 +7,7 @@ repository — there are no hand-maintained XML files to drift out of sync.
 
 | Surface | File | Cached |
 | --- | --- | --- |
-| Page metadata (title, description, canonical, hreflang, Open Graph, Twitter) | `lib/seo/site.ts` (`pageMetadata`, `languageAlternates`) and `app/[lang]/layout.tsx` | static |
+| Page metadata (title, description, canonical, hreflang, Open Graph, Twitter) | `lib/seo/site.ts` (`pageMetadata`, `languageAlternates`) and `app/(site)/layout.tsx` | static |
 | Structured data (JSON-LD) | `lib/seo/json-ld.ts` + `app/ui/json-ld.tsx` | static |
 | Sitemaps | `app/sitemap.ts` (`generateSitemaps`) | request-time (`io()`) |
 | Sitemap index | `app/sitemap-index.xml/route.ts` + rewrite in `next.config.ts` | 1 h |

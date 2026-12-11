@@ -230,6 +230,7 @@ export function OnlineScreen({
           durationMs: Math.round((track.durationSeconds ?? 0) * 1000),
           source: { type: 'remote', url, slug: track.slug },
           seed: `${track.id}|${track.title}`,
+          artworkUrl: artworkUrl(track),
           onlineId: track.id,
           onlineSlug: track.slug,
         });

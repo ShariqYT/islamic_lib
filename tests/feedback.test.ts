@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { feedbackInputSchema, feedbackQuerySchema, feedbackUpdateSchema } from "@/lib/validation/feedback";
 import { feedbackKindLabels, feedbackKinds, feedbackTargetHref } from "@/lib/feedback/kinds";
 import { en } from "@/lib/i18n/dictionaries/en";
-import { ur } from "@/lib/i18n/dictionaries/ur";
-import { ar } from "@/lib/i18n/dictionaries/ar";
 
 describe("feedback reports", () => {
   it("accepts a verse correction with an optional suggestion", () => {
@@ -40,10 +38,10 @@ describe("feedback reports", () => {
     expect(feedbackTargetHref({ type: "page", ref: "/reminders" })).toBe("/reminders");
   });
 
-  it("labels every category in English, Urdu and Arabic", () => {
+  it("labels every category in English", () => {
     for (const kind of feedbackKinds) {
       expect(feedbackKindLabels[kind]).toBeTruthy();
-      for (const dictionary of [en, ur, ar]) expect(dictionary.feedback.kinds[kind]).toBeTruthy();
+      expect(en.feedback.kinds[kind]).toBeTruthy();
     }
   });
 });

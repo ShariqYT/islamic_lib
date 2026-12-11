@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
-import { offlineSnapshots, offlineTracks, snapshotToTrack } from "../lib/library";
+import { offlineSnapshots, snapshotToTrack } from "../lib/library";
 import { formatCompact, formatDuration, formatTime } from "../lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Artwork } from "../components/Artwork";
@@ -23,8 +23,7 @@ export function StatsPage() {
   const navigate = useNavigate();
   const allTracks = usePlayer((s) => s.tracks);
   const snapshots = usePlayer((s) => s.trackSnapshots);
-  // Insights stay offline-only; online streams are a catalog concern.
-  const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
+  // Library exploration uses currently indexed recordings.
   // Recordings whose folder was removed or streamed online still count toward
   // your history — resolved from live tracks and persisted snapshots.
   const offline = useMemo(() => {
@@ -38,6 +37,7 @@ export function StatsPage() {
     return [...allTracks, ...missing];
   }, [allTracks, snapshots]);
   const playCounts = usePlayer((s) => s.playCounts);
+  const recentIds = usePlayer((s) => s.recentIds);
   const listening = usePlayer((s) => s.listeningSeconds);
   const favorites = usePlayer((s) => s.favorites);
   const play = usePlayer((s) => s.play);
@@ -51,13 +51,7 @@ export function StatsPage() {
       .map((t): [Track, number, number, boolean] => {
         const plays = playCounts[t.id] ?? 0;
         const rawSecs = listening[t.id] ?? 0;
-        const effectiveSecs =
-          rawSecs > 0
-            ? rawSecs
-            : plays > 0
-              ? Math.min(Math.max(t.duration || 180, 30), plays * 45)
-              : 0;
-        return [t, plays, effectiveSecs, favoriteIds.has(t.id)];
+        return [t, plays, rawSecs, favoriteIds.has(t.id)];
       })
       .sort((a, b) => b[2] - a[2] || b[1] - a[1]);
 
@@ -65,11 +59,8 @@ export function StatsPage() {
     const totalSeconds = ranked.reduce((acc, [, , secs]) => acc + secs, 0);
 
     const top = ranked.filter(([, plays, secs]) => secs > 0 || plays > 0).slice(0, 5);
-    const totalDuration = offline.reduce((sum, t) => sum + (t.duration || 0), 0);
-    const completion =
-      totalDuration > 0
-        ? Math.min(100, Math.round((totalSeconds / totalDuration) * 100))
-        : 0;
+    const explored = allTracks.filter((track) => (playCounts[track.id] ?? 0) > 0 || (listening[track.id] ?? 0) > 0).length;
+    const completion = allTracks.length ? Math.round(explored / allTracks.length * 100) : 0;
     const avgSession =
       totalPlays > 0
         ? Math.round(totalSeconds / totalPlays)
@@ -106,12 +97,13 @@ export function StatsPage() {
       albumStats,
       maxReciter,
       maxAlbum,
-      librarySize: tracks.length || allTracks.length,
+      librarySize: allTracks.length,
       favoriteCount: favoriteIds.size,
     };
-  }, [offline, tracks.length, allTracks.length, playCounts, listening, favorites]);
+  }, [offline, allTracks, playCounts, listening, favorites]);
 
-  const recent = stats.ranked.filter(([, plays, secs]) => secs > 0 || plays > 0).slice(0, 8);
+  const rankedById = new Map(stats.ranked.map((entry) => [entry[0].id, entry]));
+  const recent = recentIds.map((id) => rankedById.get(id)).filter((entry): entry is [Track, number, number, boolean] => Boolean(entry)).slice(0, 8);
   const maxBar = Math.max(1, ...stats.top.map(([, , secs]) => secs));
   const circumference = 2 * Math.PI * 52;
   const dashOffset = circumference * (1 - stats.completion / 100);
@@ -123,7 +115,7 @@ export function StatsPage() {
         <div>
           <span className="eyebrow">YOUR LISTENING</span>
           <h1>Insights</h1>
-          <p>A quiet record of how you listen, kept entirely on this device.</p>
+          <p>Listening activity stored on this device. Older listening-time data may include estimates from previous versions.</p>
         </div>
       </div>
 
@@ -133,11 +125,11 @@ export function StatsPage() {
           <span className="eyebrow"><Clock size={12} aria-hidden /> TIME LISTENING</span>
           <h2 className="stats-hero-number">{formatDuration(stats.totalSeconds)}</h2>
           <p className="stats-hero-sub">
-            {formatCompact(stats.totalPlays)} plays across {stats.librarySize} recordings
+            {formatCompact(stats.totalPlays)} plays · {stats.librarySize} recordings in your library
             {stats.favoriteCount > 0 ? <> · <b>{stats.favoriteCount}</b> favorited</> : null}
           </p>
           <div className="stats-hero-chips">
-            <span><TrendingUp size={12} aria-hidden /> Avg session {formatTime(stats.avgSession)}</span>
+            <span><TrendingUp size={12} aria-hidden /> Time per play {stats.totalPlays ? formatTime(stats.avgSession) : "—"}</span>
             <span><Mic2 size={12} aria-hidden /> {stats.reciterStats[0]?.name ?? "No favorite voice yet"}</span>
           </div>
           {isEmpty && (

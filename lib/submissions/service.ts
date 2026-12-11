@@ -1,3 +1,4 @@
+import { canCancelDirectReview } from "@/lib/submissions/direct-upload-policy";
 import "server-only";
 import { normalizeMoods } from "@/lib/catalog/sound";
 import mongoose, { Types } from "mongoose";
@@ -13,6 +14,7 @@ import { UserModel } from "@/models/user";
 import { connectToDatabase } from "@/lib/db/connect";
 import { consumeAuthAttempt } from "@/lib/auth/rate-limit";
 import { getR2Environment } from "@/lib/config/r2";
+import { queueBulkNotification } from "@/lib/email/bulk-notifications";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import {
   copyPrivateAudioObject,
@@ -82,18 +84,21 @@ export async function startSubmission(input: {
   userId: string;
   request: Request;
   data: SubmissionUpload;
+  adminDirect?: boolean;
+  creatorBulk?: boolean;
+  submissionId?: string;
 }) {
   getR2Environment();
   const allowed = await consumeAuthAttempt({
-    purpose: "submission",
+    purpose: input.adminDirect ? "admin-bulk-upload" : input.creatorBulk ? "creator-bulk-upload" : "submission",
     email: input.userId,
     request: input.request,
-    limit: 5,
+    limit: input.adminDirect ? 150 : input.creatorBulk ? 30 : 5,
     windowSeconds: 60 * 60,
   });
   if (!allowed) throw new SubmissionResourceError(429, "Upload limit reached. Try again later.");
 
-  const submissionId = new Types.ObjectId();
+  const submissionId = input.submissionId ? objectId(input.submissionId) : new Types.ObjectId();
   const uploader = objectId(input.userId);
   const uploadObjectKey = `upload-staging/${input.userId}/${submissionId.toString()}/audio`;
   const uploadArtworkObjectKey = input.data.artwork
@@ -119,6 +124,7 @@ export async function startSubmission(input: {
       await SubmissionModel.create([{
         _id: submissionId,
         uploader,
+        adminDirect: input.adminDirect === true,
         title: input.data.title,
         artistName: input.data.artistName,
         albumTitle: input.data.albumTitle,
@@ -192,6 +198,8 @@ async function ensureReviewNotifications(input: {
   submissionId: Types.ObjectId;
   uploader: Types.ObjectId;
   title: string;
+  artistName: string;
+  emailBatchId?: string;
 }) {
   const reviewers = await UserModel.find({
     role: { $in: ["MODERATOR", "ADMIN", "SUPER_ADMIN"] },
@@ -210,20 +218,25 @@ async function ensureReviewNotifications(input: {
   ];
 
   for (const { id, kind, title, body, path } of recipients) {
-    const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}`;
-    await NotificationModel.updateOne(
+    // An uploader who is also a reviewer needs both distinct notification categories.
+    const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}${kind === "SUBMISSION_REVIEW" && id.equals(input.uploader) ? ":review" : ""}`;
+    const notification = await NotificationModel.updateOne(
       { user: id, dedupeKey },
-      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, inAppHidden: Boolean(input.emailBatchId), emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
       { upsert: true, session: input.session },
     );
+    if (input.emailBatchId && notification.upsertedCount) await queueBulkNotification({ owner: input.uploader, batchId: input.emailBatchId, recipient: id, kind,
+      title: kind === "SUBMISSION_RECEIVED" ? "Bulk submissions received" : "Bulk submissions ready for review",
+      body: kind === "SUBMISSION_RECEIVED" ? "These recordings were verified and are waiting for review." : "These recordings are waiting in the review queue.",
+      actionPath: path, submissionId: input.submissionId, submissionTitle: input.title, artistName: input.artistName, session: input.session });
   }
 }
 
-export async function completeSubmissionUpload(userId: string, submissionId: string) {
+export async function completeSubmissionUpload(userId: string, submissionId: string, emailBatchId?: string) {
   await connectToDatabase();
   const filter = { _id: objectId(submissionId), uploader: objectId(userId), cleanupClaimToken: { $exists: false } };
   const submission = await SubmissionModel.findOne(filter)
-    .select("uploader title status +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
+    .select("uploader title artistName status +adminDirect +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
     .lean();
   if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
   if (submission.status !== "UPLOADING" && submission.status !== "PENDING") {
@@ -316,11 +329,13 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
         }], { session });
       }
 
-      await ensureReviewNotifications({
+      if (!submission.adminDirect) await ensureReviewNotifications({
         session,
         submissionId: objectId(submissionId),
         uploader: submission.uploader,
         title: submission.title,
+        artistName: submission.artistName,
+        emailBatchId,
       });
     });
   } catch (error) {
@@ -343,7 +358,7 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
   return { submissionId, status: "PENDING" as const };
 }
 
-export async function cancelOwnSubmission(userId: string, submissionId: string) {
+export async function cancelOwnSubmission(userId: string, submissionId: string, options?: { directReview?: boolean }) {
   await connectToDatabase();
   const submissionObjectId = objectId(submissionId);
   const uploader = objectId(userId);
@@ -353,11 +368,12 @@ export async function cancelOwnSubmission(userId: string, submissionId: string) 
   try {
     await session.withTransaction(async () => {
       const submission = await SubmissionModel.findOne({ _id: submissionObjectId, uploader })
-        .select("status +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey")
+        .select("status reviewer +adminDirect +uploadObjectKey +audioObjectKey +uploadArtworkObjectKey +artworkObjectKey")
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
-      if (!canUploaderCancelSubmission(submission.status)) {
+      const ownDirectReview = canCancelDirectReview({ enabled: options?.directReview, adminDirect: submission.adminDirect, status: submission.status, reviewerId: submission.reviewer?.toString(), uploaderId: userId });
+      if (!canUploaderCancelSubmission(submission.status) && !ownDirectReview) {
         throw new SubmissionResourceError(409, "A submission can only be withdrawn while it is a draft, uploading, or waiting for review.");
       }
 
@@ -374,7 +390,7 @@ export async function cancelOwnSubmission(userId: string, submissionId: string) 
         action: "SUBMISSION_CANCELLED",
         subjectType: "NasheedSubmission",
         subjectId: submissionObjectId,
-        summary: "The uploader withdrew the submission before a reviewer started work.",
+        summary: ownDirectReview ? "The administrator withdrew their own direct upload during review." : "The uploader withdrew the submission before a reviewer started work.",
       }], { session });
 
       storageKeys = [submission.uploadObjectKey, submission.audioObjectKey, submission.uploadArtworkObjectKey, submission.artworkObjectKey]
@@ -471,6 +487,10 @@ async function ensureDecisionNotification(input: {
   uploader: Types.ObjectId;
   status: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
   note?: string;
+  emailBatchId?: string;
+  batchOwner?: Types.ObjectId;
+  submissionTitle: string;
+  artistName: string;
 }) {
   const content = {
     APPROVED: { kind: "SUBMISSION_APPROVED" as const, title: "Nasheed approved", body: "Your nasheed has been approved and added to the catalog." },
@@ -480,9 +500,12 @@ async function ensureDecisionNotification(input: {
   const dedupeKey = `submission:${input.submissionId.toString()}:${input.status.toLowerCase()}`;
   await NotificationModel.updateOne(
     { user: input.uploader, dedupeKey },
-    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, inAppHidden: Boolean(input.emailBatchId), emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
     { upsert: true, session: input.session },
   );
+  if (input.emailBatchId && input.batchOwner) await queueBulkNotification({ owner: input.batchOwner, batchId: input.emailBatchId, recipient: input.uploader, kind: content.kind,
+    title: "Bulk submissions approved", body: "These recordings were approved and added to the catalog.", actionPath: "/my-submissions",
+    submissionId: input.submissionId, submissionTitle: input.submissionTitle, artistName: input.artistName, session: input.session });
 }
 
 export async function reviewSubmission(input: {
@@ -490,6 +513,7 @@ export async function reviewSubmission(input: {
   reviewerId: string;
   reviewerRole: UserRole;
   decision: SubmissionReviewInput;
+  emailBatchId?: string;
 }) {
   await connectToDatabase();
   const submissionObjectId = objectId(input.submissionId);
@@ -502,7 +526,7 @@ export async function reviewSubmission(input: {
     await session.withTransaction(async () => {
       rejectedStorageKeys = [];
       const submission = await SubmissionModel.findById(submissionObjectId)
-        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage recordingType rightsDeclaration offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods status reviewer +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey +durationSeconds")
+        .select("uploader title artistName albumTitle language transliteration description credits lyrics translation translationLanguage recordingType rightsDeclaration offlinePermissionDeclaration downloadPermissionDeclaration instrumentation moods status reviewer +adminDirect +audioObjectKey +artworkObjectKey +uploadObjectKey +uploadArtworkObjectKey +durationSeconds")
         .session(session)
         .lean();
       if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
@@ -629,12 +653,16 @@ export async function reviewSubmission(input: {
       );
       if (!changed.modifiedCount) throw new SubmissionResourceError(409, "Submission changed while the decision was being saved.");
 
-      await ensureDecisionNotification({
+      if (!submission.adminDirect) await ensureDecisionNotification({
         session,
         submissionId: submissionObjectId,
         uploader: submission.uploader,
         status: nextStatus as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
         note: transition.reviewNote,
+        emailBatchId: input.decision.action === "approve" ? input.emailBatchId : undefined,
+        batchOwner: reviewer,
+        submissionTitle: submission.title,
+        artistName: submission.artistName,
       });
       await AuditLogModel.create([{
         actor: reviewer,
@@ -649,14 +677,14 @@ export async function reviewSubmission(input: {
           action: "TRACK_CREATED",
           subjectType: "Track",
           subjectId: publishedTrack._id,
-          summary: "A track record was created from an approved submission.",
+          summary: submission.adminDirect ? "A track record was created from a direct administrator upload." : "A track record was created from an approved submission.",
         }], { session });
         await AuditLogModel.create([{
           actor: reviewer,
           action: "TRACK_PUBLISHED",
           subjectType: "Track",
           subjectId: publishedTrack._id,
-          summary: "A reviewed track was published to the public catalog.",
+          summary: submission.adminDirect ? "An administrator published a verified upload to the public catalog." : "A reviewed track was published to the public catalog.",
         }], { session });
       }
       outcome = {

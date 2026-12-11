@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Image,
   BackHandler,
   Pressable,
   ScrollView,
@@ -239,6 +240,7 @@ export function NowPlayingModal() {
         locations={[0, 0.35]}
         style={StyleSheet.absoluteFill}
       />
+      {track.artworkUrl ? <Image key={track.artworkUrl} source={{ uri: track.artworkUrl }} blurRadius={70} style={[StyleSheet.absoluteFill, { opacity: 0.26 }]} pointerEvents="none" /> : null}
       <RadialGlow color={t.accentSoft12} size={440} style={styles.glowTop} />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -331,7 +333,7 @@ export function NowPlayingModal() {
       <View style={styles.artWrap}>
         <RadialGlow color={t.accentGlow} size={280} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} size={Math.max(120, Math.min(204, width - 80))} radius={24} />
+          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={Math.max(120, Math.min(204, width - 80))} radius={24} />
         </View>
       </View>
 

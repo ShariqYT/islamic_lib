@@ -217,9 +217,12 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
   }
 
   try {
+    // Bound both GitHub requests and response reads so a stalled network cannot
+    // keep a streamed page open indefinitely.
+    const signal = AbortSignal.timeout(8_000);
     const latestRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300 } },
     );
     if (latestRes.ok) {
       return { release: (await latestRes.json()) as GhRelease, error: null };
@@ -229,7 +232,7 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
     const privateRepo = [401, 403, 404].includes(latestRes.status);
     const listRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-      { headers, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300 } },
     );
     if (listRes.ok) {
       const list = (await listRes.json()) as GhRelease[];

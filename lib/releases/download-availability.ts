@@ -9,7 +9,7 @@
  *    (or a GitHub 404) instead of a file.
  * 2. When no real asset is available the UI must disable the button and show a
  *    message explaining why — never a dead link.
- * 3. Windows recommends the MSI (not NSIS); the .exe is the alternative.
+ * 3. Windows recommends the NSIS .exe; the MSI is the alternative.
  * 4. Downloads go to the same browser tab (`download` attribute + no
  *    `target="_blank"`), so the file lands in this browser instead of opening a
  *    second window that some browsers block.
@@ -17,8 +17,15 @@
 
 export type WindowsPreference = "msi" | "exe";
 
-/** The recommended Windows package. The MSI is the default recommendation. */
-export const RECOMMENDED_WINDOWS_FORMAT: WindowsPreference = "msi";
+/** The recommended Windows package is the NSIS setup. */
+export const RECOMMENDED_WINDOWS_FORMAT: WindowsPreference = "exe";
+
+/** Use the available format, rather than linking to a missing recommended asset. */
+export function selectWindowsFormat(hasExe: boolean, hasMsi: boolean): WindowsPreference {
+  if (hasExe) return "exe";
+  if (hasMsi) return "msi";
+  return RECOMMENDED_WINDOWS_FORMAT;
+}
 
 const CATALOG_HOST = (() => {
   try {

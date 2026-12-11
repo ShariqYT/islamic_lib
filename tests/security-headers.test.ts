@@ -1,7 +1,27 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
 
 describe("site-wide security headers", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("permits React debugging eval in development only", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const devRules = await nextConfig.headers?.();
+    const devCsp = devRules?.[0]?.headers.find(({ key }) => key === "Content-Security-Policy")?.value;
+    expect(devCsp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+    vi.stubEnv("NODE_ENV", "production");
+    const productionRules = await nextConfig.headers?.();
+    const productionCsp = productionRules?.[0]?.headers.find(({ key }) => key === "Content-Security-Policy")?.value;
+    expect(productionCsp).not.toContain("'unsafe-eval'");
+  });
+  it("allows direct R2 uploads and configured HTTPS storage origins", async () => {
+    vi.stubEnv("R2_ENDPOINT", "https://storage.example.com/path");
+    const rules = await nextConfig.headers?.();
+    const csp = rules?.[0]?.headers.find(({ key }) => key === "Content-Security-Policy")?.value ?? "";
+    const connect = csp.split("; ").find(part => part.startsWith("connect-src")) ?? "";
+    expect(connect).toContain("https://*.r2.cloudflarestorage.com");
+    expect(connect).toContain("https://storage.example.com");
+  });
   it("sets browser hardening headers on every application path", async () => {
     const rules = await nextConfig.headers?.();
     expect(rules).toHaveLength(3);

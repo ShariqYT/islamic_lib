@@ -402,7 +402,7 @@ html[data-theme="dark"] .station-hero-kicker { color: color-mix(in srgb, var(--m
 .share-card-hint { margin: 10px 0 0; text-align: center; }
 
 .synced-lyrics li { position: relative; }
-.synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 52px; }
+.lyrics-card .synced-lyrics[data-shareable="true"] li .lyric-play { padding-inline-end: 58px; }
 .lyric-share { position: absolute; top: 50%; right: 10px; display: grid; width: 34px; height: 34px; place-items: center; padding: 0; border: 1px solid var(--glass-border); border-radius: 50%; background: var(--surface); color: var(--muted); opacity: 0; transform: translateY(-50%); cursor: pointer; transition: opacity .2s ease, color .2s ease; }
 .synced-lyrics li:hover .lyric-share, .synced-lyrics li:focus-within .lyric-share, .synced-lyrics li.lyric-active .lyric-share { opacity: 1; }
 .lyric-share:hover { color: var(--ui-primary); }
@@ -580,40 +580,19 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
   background: color-mix(in srgb, var(--ui-primary-soft) 35%, transparent);
   font-size: 13px; line-height: 1.55;
 }
-.app-release-notes strong { display: block; margin-bottom: 4px; font-size: 12.5px; }
-.app-release-notes p { margin: 0; color: var(--muted); white-space: pre-line; }
+.app-release-notes-label { display: block; margin-bottom: 12px; font-size: 12.5px; }
+.app-release-markdown { color: var(--muted); overflow-wrap: anywhere; }
+.app-release-markdown :is(h1, h2, h3, h4) { color: var(--text); margin: 1.2em 0 .5em; }
+.app-release-markdown p { margin: .6em 0; white-space: normal; }
+.app-release-markdown :is(ul, ol) { padding-left: 1.5em; }
+.app-release-markdown li { margin: .4em 0; }
+.app-release-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.app-release-markdown :is(th, td) { border: 1px solid var(--line); padding: .5em .75em; text-align: left; }
+.app-release-markdown a { color: var(--accent); }
+.app-release-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 @media (max-width: 860px) {
   .app-release-cards { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* ==========================================================================
-   Interface language: switcher and right-to-left layout (Urdu, Arabic)
-   ========================================================================== */
-.language-toggle { position: relative; display: inline-grid; place-items: center; cursor: pointer; }
-.language-draft-indicator { position: absolute; top: -4px; right: -4px; display: grid; min-width: 16px; height: 16px; padding: 0 2px; place-items: center; border: 1px solid var(--surface); border-radius: 999px; background: var(--ui-primary); color: var(--ui-primary-ink); font-size: 8px; font-weight: 900; line-height: 1; }
-html .site-header .header-actions .language-toggle {
-  width: 40px; height: 40px; min-width: 40px; min-height: 40px;
-  padding: 0; border-radius: 14px; border: 1px solid var(--glass-border);
-  color: var(--forest); background: var(--surface-muted); box-shadow: inset 0 1px #ffffff0d;
-}
-html .site-header .header-actions .language-toggle:hover { background: color-mix(in srgb, var(--forest) 16%, var(--surface)); border-color: var(--forest); }
-html .site-header .header-actions .language-toggle:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
-.language-menu-name { font-weight: 700; }
-.language-menu-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
-.language-menu-english { margin-inline-start: 0; color: var(--muted); font-size: 11px; }
-.language-menu-review { color: var(--ui-primary); font-size: 10px; font-weight: 700; }
-.language-menu .ui-menu-item { min-height: 52px; }
-.language-review-notice { margin: 8px 2px 0; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--line)); border-radius: 10px; background: var(--ui-primary-soft); color: var(--ink); font-size: 11px; line-height: 1.5; }
-.language-review-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 8px 14px; border-block-end: 1px solid color-mix(in srgb, var(--ui-warning) 24%, var(--glass-border)); background: color-mix(in srgb, var(--ui-warning-soft) 55%, var(--surface)); color: var(--ink); font-size: 11px; line-height: 1.45; text-align: center; }
-.language-review-banner strong { color: var(--ui-warning); font-weight: 800; }
-.language-review-banner span { color: var(--muted); }
-@media (max-width: 560px) { .language-review-banner { gap: 2px 6px; padding-block: 7px; font-size: 10.5px; } }
-.language-inline { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border: 1px solid var(--glass-border); border-radius: 999px; background: var(--surface); }
-.language-inline button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.language-inline button[aria-pressed="true"] { background: var(--ui-primary); color: var(--ui-primary-ink); }
-.language-inline button:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 1px; }
-.mobile-nav-language { display: flex; justify-content: center; margin-top: 12px; }
-.footer-bottom { flex-wrap: wrap; gap: 12px; }
 
 /* Right-to-left: logical spacing for the pieces that use physical sides, mirrored directional icons. */
 html[dir="rtl"] body { text-align: start; }
@@ -626,7 +605,6 @@ html[dir="rtl"] .reminders-hero h1, html[dir="rtl"] .station-hero-copy h1, html[
 html[dir="rtl"] .discovery-statement p { letter-spacing: 0; line-height: 1.5; }
 html[dir="rtl"] .verse-card-translation { padding: 0 18px 0 0; border-right: 3px solid var(--quran-gold); border-left: 0; }
 html[dir="rtl"] .lyric-share { right: auto; left: 10px; }
-html[dir="rtl"] .synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 16px; padding-left: 52px; }
 html[dir="rtl"] .support-dialog-close { right: auto; left: 16px; }
 html[dir="rtl"] .tafsir-drawer { inset: 12px auto 12px 12px; }
 @keyframes tafsir-in-rtl { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
@@ -732,3 +710,25 @@ html #main-content .feedback-tip { display: flex; gap: 8px; margin: 18px 0 0; pa
 .performance-option-copy { display: grid; gap: 3px; }
 .performance-option-copy strong { font-size: 14px; font-weight: 750; }
 .performance-option-copy small { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+
+/* Clear, responsive download warning guidance */
+.app-safety-link { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin: 18px 0 0; font-size: 13.5px; color: var(--muted); }
+.app-safety-link svg { color: var(--ui-primary); flex: none; }
+.app-safety-link a, .app-safety a { color: var(--ui-primary); font-weight: 700; }
+.app-safety { scroll-margin-top: 90px; margin: 34px 0; padding: clamp(20px, 4vw, 32px); border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); }
+.app-safety h2 { margin: 12px 0; font-size: clamp(22px, 3vw, 30px); }
+.app-safety p, .app-safety li { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.app-safety strong { color: var(--ink); }
+.app-safety a svg { vertical-align: middle; }
+.app-safety-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
+.app-safety-cards article { min-width: 0; padding: 18px; border: 1px solid var(--glass-border); border-radius: 18px; }
+.app-safety h3 { display: flex; gap: 8px; align-items: center; font-size: 16px; line-height: 1.4; margin: 0 0 12px; }
+.app-safety h3 svg { flex: none; color: var(--ui-primary); }
+.app-safety figure { margin: 0 0 15px; }
+.app-safety figure img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.app-safety figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.app-safety ol { display: grid; gap: 10px; margin: 0; padding-inline-start: 20px; }
+.app-safety-verify { margin-top: 18px; padding: 18px; border-radius: 16px; background: var(--ui-primary-soft); }
+.app-safety-verify p:last-child { margin-bottom: 0; }
+.app-safety code { overflow-wrap: anywhere; }
+@media (max-width: 860px) { .app-safety-cards { grid-template-columns: minmax(0, 1fr); } }
