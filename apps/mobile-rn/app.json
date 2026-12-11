@@ -2,7 +2,7 @@
   "expo": {
     "name": "IslamicLib Player",
     "slug": "islamiclib-player",
-    "version": "1.2.0",
+    "version": "1.2.2",
     "orientation": "default",
     "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "app.islamiclib.player",
-      "versionCode": 3,
+      "versionCode": 10202,
       "adaptiveIcon": {
         "backgroundImage": "./assets/brand/adaptive-background.png",
         "foregroundImage": "./assets/brand/adaptive-foreground.png",

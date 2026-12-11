@@ -1,7 +1,7 @@
 {
-  "version": "1.2.0",
-  "tagName": "v1.2.0",
-  "name": "IslamicLib v1.2.0 — Official Production Release (Windows & Android)",
+  "version": "1.2.2",
+  "tagName": "v1.2.2",
+  "name": "IslamicLib v1.2.2 — Official Production Release (Windows & Android)",
   "publishedAt": "2026-12-09T11:08:58.579Z",
   "notes": "v1.2.0 improves playback queues, audio opening, navigation, Windows setup and update downloads. See the release notes for details.",
   "windowsExeName": "IslamicLib-Windows-Setup.exe",

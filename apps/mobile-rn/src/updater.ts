@@ -1,7 +1,7 @@
 import { BASE } from './api';
 import { isTrustedApkMetadata } from './updateAsset';
 
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.2';
 export const GITHUB_REPO = 'ShariqYT/islamic_lib';
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_LATEST_RELEASE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;

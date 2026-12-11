@@ -1,2 +1,2 @@
 /** Keep in sync with package.json — single import site for the report dialog. */
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.2.2";

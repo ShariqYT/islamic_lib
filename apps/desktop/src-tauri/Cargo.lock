@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "islamiclib-desktop"
-version = "1.2.0"
+version = "1.2.2"
 dependencies = [
  "lofty",
  "reqwest 0.12.28",
