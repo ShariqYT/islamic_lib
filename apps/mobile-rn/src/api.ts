@@ -522,7 +522,7 @@ export async function getDownloadInfo(slug: string): Promise<{ url: string; file
   return { url, filename };
 }
 
-export function artworkUrl(track: OnlineTrack): string | null {
+export function artworkUrl(track: { artworkUrl?: string | null }): string | null {
   if (!track.artworkUrl) return null;
   if (!track.artworkUrl.startsWith('http')) return BASE + track.artworkUrl;
   return isTrustedUrl(track.artworkUrl) ? track.artworkUrl : null;

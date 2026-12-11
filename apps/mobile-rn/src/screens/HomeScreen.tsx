@@ -30,7 +30,7 @@ import { mix, withAlpha } from '../theme/tokens';
 import { useSession } from '../auth/SessionContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
-import { formatTime, getTrending, type OnlineTrack } from '../api';
+import { artworkUrl, formatTime, getTrending, type OnlineTrack } from '../api';
 import { Artwork } from '../components/Artwork';
 
 const formatDuration = (ms: number) => formatTime(Math.max(0, ms / 1000));
@@ -67,6 +67,7 @@ export function HomeScreen({
           durationMs: Math.round((item.durationSeconds ?? 0) * 1000),
           source: { type: 'remote', slug: item.slug },
           seed: `${item.id}|${item.title}`,
+          artworkUrl: artworkUrl(item),
           onlineId: item.id,
           onlineSlug: item.slug,
         }));

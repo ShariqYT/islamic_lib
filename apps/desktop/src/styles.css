@@ -7149,3 +7149,12 @@ textarea,
 @media (prefers-reduced-motion: reduce) {
   .btn, .sidebar a, .sidebar button, .toast { transition: none !important; }
 }
+
+
+/* Artwork-driven atmosphere; the existing theme remains the fallback and contrast layer. */
+.expanded-artwork-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: .32; }
+.expanded-artwork-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(65px) saturate(1.2); transform: scale(1.25); }
+.bp-artwork-backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: .22; }
+.bp-artwork-backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(42px) saturate(1.1); transform: scale(1.3); }
+.bp-side, .bp-center { position: relative; z-index: 1; }
+[data-mode="light"] :is(.expanded-artwork-backdrop, .bp-artwork-backdrop) { opacity: .12; }

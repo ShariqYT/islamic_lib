@@ -25,6 +25,7 @@ import { addListenSeconds, addPlay } from '../stats';
 import { makePlaybackQueue } from './playbackQueue';
 import { useSession } from '../auth/SessionContext';
 import {
+  artworkUrl,
   getMediaUrl,
   getPlayerState,
   savePlayerState,
@@ -83,6 +84,8 @@ export interface PlayerTrack {
   durationMs: number;
   source: PlayerSource;
   seed: string;
+  /** Trusted catalog artwork URL; absent for local recordings without artwork. */
+  artworkUrl?: string | null;
   /** Catalog identity — set for online tracks and listening sync. */
   onlineId?: string;
   onlineSlug?: string;
@@ -586,6 +589,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           durationMs: Math.max(0, Math.round((item.durationSeconds ?? 0) * 1000)),
           source: { type: 'remote', slug: item.slug },
           seed: `${item.id}|${item.title}`,
+          artworkUrl: artworkUrl(item),
           onlineId: String(item.id),
           onlineSlug: item.slug,
         }));

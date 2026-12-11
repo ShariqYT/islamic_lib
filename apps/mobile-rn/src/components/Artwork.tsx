@@ -2,7 +2,8 @@
  * Deterministic generated artwork — desktop-parity tile: gradient pair from
  * seed hash, serif-initial letter, sheen, hairline ring.
  */
-import React from 'react';
+import React, { useState } from 'react';
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { gradientFor } from '../theme';
@@ -13,13 +14,16 @@ export function Artwork({
   label,
   size,
   radius,
+  uri,
 }: {
   seed: string;
   label?: string;
   size: number;
   radius?: number;
+  uri?: string | null;
 }) {
   const t = useTheme();
+  const [failed, setFailed] = useState<string | null>(null);
   const effectiveRadius = radius ?? Math.max(12, Math.round(size * 0.28));
   const letter =
     (label ?? seed).trim().replace(/^\W*/u, '').trim()[0]?.toUpperCase() ?? '♪';
@@ -40,16 +44,17 @@ export function Artwork({
         },
       ]}
     >
+      {uri && uri !== failed ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" onError={() => setFailed(uri)} /> : null}
       {/* sheen */}
       <View style={styles.sheen} pointerEvents="none" />
-      <Text
+      {(!uri || uri === failed) && <Text
         style={[
           styles.letter,
           { fontSize: size * 0.42, fontFamily: t.fonts.uiBold },
         ]}
       >
         {letter}
-      </Text>
+      </Text>}
     </LinearGradient>
   );
 }

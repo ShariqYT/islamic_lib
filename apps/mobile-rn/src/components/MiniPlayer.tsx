@@ -11,6 +11,7 @@ import { useReducedMotion } from '../accessibility/useReducedMotion';
 import {
   Animated,
   Easing,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -73,12 +74,13 @@ export function MiniPlayer() {
         },
       ]}
     >
+      {track.artworkUrl ? <Image key={track.artworkUrl} source={{ uri: track.artworkUrl }} blurRadius={35} style={[StyleSheet.absoluteFill, { opacity: 0.22 }]} pointerEvents="none" /> : null}
       <Pressable
         style={styles.row}
         onPress={() => player.setExpanded(true)}
         accessibilityLabel="Open now playing"
       >
-        <Artwork seed={track.seed} label={track.title} size={42} radius={12} />
+        <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={42} radius={12} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}
