@@ -76,7 +76,7 @@ async function AdminNotificationsContent() {
       />
       <div className="ui-alert" data-tone={smtpConfigured ? "success" : "warning"}>
         {smtpConfigured ? <CheckCircle2 size={17} aria-hidden="true" /> : <Info size={17} aria-hidden="true" />}
-        <div><strong>{smtpConfigured ? "SMTP is configured" : "SMTP is not configured"}</strong><p>{smtpConfigured ? "Queued emails are sent by the scheduled job or when a reviewer processes a batch." : "Emails stay queued until SMTP settings are added. In-app notifications still work."}</p></div>
+        <div><strong>{smtpConfigured ? "SMTP is configured" : "SMTP is not configured"}</strong><p>{smtpConfigured ? "Automatic maintenance is disabled. Eligible queued emails can be processed by a reviewer." : "Emails stay queued until SMTP settings are added. In-app notifications still work."}</p></div>
       </div>
       <div className="admin-delivery-grid-v2">
         <DeliveryCard title="Account notifications" description="Verification, security, and submission updates sent to account holders." icon={<Mail size={17} />} counts={overview.notifications} retryHref="/admin/submissions" retryLabel="Open submission queue to send emails" />

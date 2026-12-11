@@ -274,8 +274,8 @@ function CatalogRecordFooter({ entity, item, status, title, onDeleted }: { entit
       const response = await fetch(`/api/admin/catalog/${entity}/${item._id}`, { method: "DELETE" });
       const result: { deleted?: boolean; affectedPlaylists?: number; cleanupFailures?: number; error?: string } = await response.json();
       if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this record.");
-      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some files could not be removed yet. Cleanup will be retried during scheduled maintenance.", duration: 8000 });
-      else showToast(`“${title}” was deleted`, "success", { description: [entity === "tracks" ? "Audio and cover art cleanup scheduled; shared files are preserved." : null, result.affectedPlaylists ? `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` : null].filter(Boolean).join(" ") || undefined });
+      if (result.cleanupFailures) showToast(`“${title}” was deleted`, "warning", { description: "Some files could not be removed yet. Automatic maintenance is disabled; run maintenance manually to retry.", duration: 8000 });
+      else showToast(`“${title}” was deleted`, "success", { description: [entity === "tracks" ? "Audio and cover art cleanup is queued; shared files are preserved. Automatic maintenance is disabled." : null, result.affectedPlaylists ? `Removed from ${result.affectedPlaylists} playlist${result.affectedPlaylists === 1 ? "" : "s"}.` : null].filter(Boolean).join(" ") || undefined });
       onDeleted();
     } catch (deleteError) {
       showToast(deleteError instanceof Error ? deleteError.message : "Could not delete this record.", "error");

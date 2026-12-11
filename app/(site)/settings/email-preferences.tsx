@@ -28,7 +28,7 @@ export function EmailPreferences() {
     try {
       const response = await fetch("/api/account/email-preferences", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ weeklyDigest: next }) });
       if (!response.ok) throw new Error();
-      showToast(next ? "Weekly digest on" : "Weekly digest off", "success", { description: next ? "Every Monday, new releases from artists you follow." : undefined });
+      showToast(next ? "Weekly digest preference saved" : "Weekly digest off", "success", { description: next ? "Scheduled delivery is currently paused." : undefined });
     } catch {
       setWeeklyDigest(!next);
       showToast("Couldn't update your email preferences", "error");
@@ -42,7 +42,7 @@ export function EmailPreferences() {
       <span className="email-preference-icon" aria-hidden="true"><Mail size={17} /></span>
       <div className="email-preference-copy" id="weekly-digest-label">
         <strong>Weekly digest</strong>
-        <span>Every Monday, an email with new releases from the artists you follow. Nothing is sent in quiet weeks.</span>
+        <span>Scheduled digest delivery is currently paused. Your preference is saved if delivery resumes.</span>
       </div>
       <Switch className="ui-switch" type="button"  checked={weeklyDigest === true} aria-labelledby="weekly-digest-label" disabled={weeklyDigest === null || saving} onClick={() => void toggle()}>
         <span className="ui-switch-thumb" />

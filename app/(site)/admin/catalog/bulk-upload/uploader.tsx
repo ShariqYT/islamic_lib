@@ -193,7 +193,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
     } catch { /* The storage error is displayed; never start without a saved checkpoint. */ } finally {
       if (emailBatchId) {
         try { await post("/api/notifications/bulk-finalize", { batchId: emailBatchId, type: "submission" }); }
-        catch { showToast("Batch emails will be retried", "warning", { description: "Your uploads were not affected. Summary emails remain queued for maintenance." }); }
+        catch { showToast("Batch emails remain queued", "warning", { description: "Your uploads were not affected. A reviewer must process eligible queued emails; automatic maintenance is disabled." }); }
       }
       setBusy(false);
     }

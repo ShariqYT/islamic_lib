@@ -3,6 +3,9 @@ import nextConfig from "@/next.config";
 import vercel from "@/vercel.json";
 
 describe("Hobby resource policies", () => {
+  it("does not schedule background maintenance on Vercel", () => {
+    expect(vercel.crons).toEqual([]);
+  });
   it("does not use on-demand Next image transformations", () => {
     expect(nextConfig.images?.unoptimized).toBe(true);
   });

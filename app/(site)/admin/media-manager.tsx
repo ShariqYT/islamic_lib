@@ -93,7 +93,7 @@ export function MediaManager({ subject, id, title, artworkUrl, hasArtwork, allow
         onChanged?.({ kind: "audio", previewUrl: result.previewUrl, durationSeconds: result.durationSeconds });
       }
       showToast(kind === "artwork" ? "Cover art replaced" : "Recording replaced", "success", {
-        description: result.cleanupFailures ? "The previous file could not be deleted from storage yet; it will be retried by maintenance." : `${title} · the previous file was removed from storage.`,
+        description: result.cleanupFailures ? "The previous file could not be deleted yet. Automatic maintenance is disabled; run maintenance manually to retry." : `${title} · the previous file was removed from storage.`,
       });
     } catch (error) {
       showToast(error instanceof Error ? error.message : "The file could not be updated.", "error");

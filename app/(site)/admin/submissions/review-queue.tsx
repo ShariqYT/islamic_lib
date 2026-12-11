@@ -214,7 +214,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
         try {
           const response = await fetch("/api/notifications/bulk-finalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, type: "approval" }) });
           if (!response.ok) throw new Error("Could not release batch email");
-        } catch { showToast("Approval emails will be retried", "warning", { description: "Approvals are saved; summary emails remain queued for maintenance." }); }
+        } catch { showToast("Approval emails remain queued", "warning", { description: "Approvals are saved. Process eligible queued emails manually; automatic maintenance is disabled." }); }
         await load();
       }
       setBulkApproving(false);
