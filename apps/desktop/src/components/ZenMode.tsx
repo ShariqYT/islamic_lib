@@ -113,6 +113,7 @@ export function ZenMode() {
           onMouseMove={poke}
           onTouchStart={poke}
         >
+          {track?.artworkUrl && <div className="zen-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
           <div className="zen-aura zen-aura-a" />
           <div className="zen-aura zen-aura-b" />
           <div className="zen-viz-bg" aria-hidden="true">
