@@ -2,8 +2,6 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 
-const emailBrandUrl = "https://islamiclib.vercel.app";
-
 const smtpConfigurationSchema = z.object({
   host: z.string().trim().min(1),
   port: z.coerce.number().int().refine((port) => port === 465 || port === 587),
@@ -20,6 +18,20 @@ export class EmailConfigurationError extends Error {
   }
 }
 
+function emailBaseUrl() {
+  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (process.env.NODE_ENV !== "production") return configured || "http://localhost:3000";
+  const isLocal = (value: string) => {
+    try { return ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(new URL(value).hostname.toLowerCase()); }
+    catch { return false; }
+  };
+  if (configured && !isLocal(configured)) return configured;
+  const publicUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (publicUrl && !isLocal(publicUrl)) return publicUrl;
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return productionHost ? `https://${productionHost}` : "https://islamiclib.vercel.app";
+}
+
 export function getSmtpConfiguration() {
   const result = smtpConfigurationSchema.safeParse({
     host: process.env.SMTP_HOST,
@@ -27,7 +39,7 @@ export function getSmtpConfiguration() {
     user: process.env.SMTP_USER,
     password: process.env.SMTP_PASS,
     from: process.env.SMTP_FROM,
-    baseUrl: process.env.AUTH_URL || "http://localhost:3000",
+    baseUrl: emailBaseUrl(),
   });
   
   if (!result.success) throw new EmailConfigurationError();
@@ -134,7 +146,7 @@ function renderBrandedEmail(input: {
         <table role="presentation" width="620" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;">
           <tr><td style="padding:0 8px 20px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-              <td width="46" height="46" align="center" valign="middle" style="width:46px;height:46px;"><img src="${emailBrandUrl}/brand/icon-192.png" width="46" height="46" alt="IslamicLib" style="display:block;width:46px;height:46px;border:0;border-radius:14px;" /></td>
+              <td width="46" height="46" align="center" valign="middle" style="width:46px;height:46px;border-radius:14px;background:#171d3c;color:#beebd7;font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:700;">IL</td>
               <td style="padding-left:12px;">
                 <div style="color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:700;">Islamic<span style="color:#a47a2c;font-weight:400;">Lib</span></div>
                 <div style="margin-top:3px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:9px;font-weight:700;">DISCOVER · LISTEN · CONNECT</div>
