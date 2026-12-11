@@ -109,6 +109,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [emailProcessing, setEmailProcessing] = useState(false);
+  const [bulkApproving, setBulkApproving] = useState(false);
   const listTop = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -171,6 +172,55 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
     }
   }
 
+  async function approveAll() {
+    setBulkApproving(true);
+    const batchId = Array.from(crypto.getRandomValues(new Uint8Array(12)), value => value.toString(16).padStart(2, "0")).join("");
+    let approved = 0;
+    let failed = 0;
+    let began = false;
+    try {
+      const candidates: ReviewItem[] = [];
+      for (const queueStatus of ["PENDING", "IN_REVIEW"] as const) {
+        let currentPage = 1;
+        let lastPage = 1;
+        do {
+          const list = await fetchQueue(queueStatus, currentPage, "");
+          candidates.push(...list.items.filter(item => queueStatus === "PENDING" || item.reviewer?._id === reviewerId));
+          lastPage = list.pages;
+          currentPage += 1;
+        } while (currentPage <= lastPage);
+      }
+      const unique = [...new Map(candidates.map(item => [item._id, item])).values()];
+      if (!unique.length) { showToast("No eligible submissions", "info"); return; }
+      if (!await confirmAction({ title: `Approve ${unique.length} submissions?`, description: "This publishes every waiting submission and every submission assigned to you in review. You are responsible for checking their content and rights first. Submissions assigned to other reviewers are skipped.", confirmLabel: "Approve and publish", tone: "warning" })) return;
+      began = true;
+      for (const item of unique) {
+        try {
+          const url = `/api/admin/submissions/${item._id}/review`;
+          const send = async (body: object) => {
+            const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (!response.ok) throw new Error("Review failed");
+          };
+          if (item.status === "PENDING") await send({ action: "start" });
+          await send({ action: "approve", emailBatchId: batchId });
+          approved += 1;
+        } catch { failed += 1; }
+      }
+      showToast("Bulk approval finished", failed ? "warning" : "success", { description: `${approved} approved · ${failed} skipped or failed. Refresh the queue to review any remaining items.` });
+    } catch (bulkError) {
+      showToast(bulkError instanceof Error ? bulkError.message : "Could not load submissions.", "error");
+    } finally {
+      if (began) {
+        try {
+          const response = await fetch("/api/notifications/bulk-finalize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId, type: "approval" }) });
+          if (!response.ok) throw new Error("Could not release batch email");
+        } catch { showToast("Approval emails will be retried", "warning", { description: "Approvals are saved; summary emails remain queued for maintenance." }); }
+        await load();
+      }
+      setBulkApproving(false);
+    }
+  }
+
   const { items, counts, total, pages } = result;
   const emptyCopy: Record<QueueStatus, [string, string]> = {
     PENDING: ["No submissions are waiting", "New private uploads appear here as soon as their file checks pass."],
@@ -191,7 +241,8 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
           ))}
         </div>
         <div className="admin-queue-toolbar-actions">
-          <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" onClick={() => void processEmails()} disabled={emailProcessing}>
+          <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" onClick={() => void approveAll()} disabled={bulkApproving || loading}>{bulkApproving ? "Approving…" : "Approve all eligible"}</button>
+          <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" onClick={() => void processEmails()} disabled={emailProcessing || bulkApproving}>
             {emailProcessing ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <MailCheck size={14} aria-hidden="true" />} Send queued emails
           </button>
           <button className="ui-icon-btn" type="button" aria-label="Refresh queue" title="Refresh queue" onClick={() => { setLoading(true); void load(); }} disabled={loading}>
@@ -218,7 +269,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
       {loading && !items.length ? (
         <div className="admin-card-skeletons" aria-live="polite" aria-label="Loading submissions">{Array.from({ length: 3 }, (_, index) => <span className="ui-skeleton" key={index} />)}</div>
       ) : items.length ? (
-        <div className="admin-review-list" aria-busy={loading}>
+        <div className="admin-review-list" aria-busy={loading || bulkApproving}>
           {items.map((item) => <ReviewCard key={`${item._id}-${item.status}`} item={item} reviewerId={reviewerId} canManageCatalog={canManageCatalog} onChanged={load} />)}
         </div>
       ) : (

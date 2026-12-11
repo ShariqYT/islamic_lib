@@ -37,7 +37,7 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
         $inc: { emailAttemptCount: 1 },
       },
       { returnDocument: "after", sort: { createdAt: 1, _id: 1 } },
-    ).select("user title body actionPath emailAttemptCount +emailNextAttemptAt +emailClaimedAt").lean();
+    ).select("user kind title body actionPath emailAttemptCount +emailNextAttemptAt +emailClaimedAt +emailBatchItems").lean();
 
     if (!notification) break;
     const recipient = await UserModel.findOne({
@@ -63,6 +63,7 @@ export async function processNotificationEmailOutbox(maxItems = 10) {
         body: notification.body,
         actionPath: notification.actionPath,
         notificationId: notification._id.toString(),
+        ...(notification.emailBatchItems?.length ? { batchItems: notification.emailBatchItems, batchStatus: notification.kind === "SUBMISSION_APPROVED" ? "Approved and published" : "Pending review at submission" } : {}),
       });
       await NotificationModel.updateOne(
         { _id: notification._id, emailState: "SENDING" },

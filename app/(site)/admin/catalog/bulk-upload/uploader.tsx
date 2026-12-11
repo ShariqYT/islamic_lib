@@ -146,6 +146,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
   async function publish(onlyId?: string) {
     if (!rights || busy || reading || loadingDraft || loadFailed) return;
     setBusy(true);
+    const emailBatchId = creator ? Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, "0")).join("") : undefined;
     try {
       await checkpoint();
       const initial = rowsRef.current;
@@ -181,7 +182,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
             }
           }
           await update(row.id, { uploaded: true, note: creator ? "Verifying and submitting…" : "Verifying and publishing…" });
-          if (creator) await post(`/api/submissions/${id}/complete`, {});
+          if (creator) await post(`/api/submissions/${id}/complete`, { emailBatchId });
           else await post(`/api/admin/bulk-upload/${id}`, { action: "publish" });
           await finishPublished(row);
         } catch (error) {
@@ -189,7 +190,13 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
           if (current && current.state !== "published") void update(row.id, { state: "failed", note: error instanceof Error ? error.message : "Upload failed." });
         }
       }
-    } catch { /* The storage error is displayed; never start without a saved checkpoint. */ } finally { setBusy(false); }
+    } catch { /* The storage error is displayed; never start without a saved checkpoint. */ } finally {
+      if (emailBatchId) {
+        try { await post("/api/notifications/bulk-finalize", { batchId: emailBatchId, type: "submission" }); }
+        catch { showToast("Batch emails will be retried", "warning", { description: "Your uploads were not affected. Summary emails remain queued for maintenance." }); }
+      }
+      setBusy(false);
+    }
   }
   async function cancelRow(row: Row) {
     if (!row.submissionId || busy) return;

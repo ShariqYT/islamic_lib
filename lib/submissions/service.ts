@@ -14,6 +14,7 @@ import { UserModel } from "@/models/user";
 import { connectToDatabase } from "@/lib/db/connect";
 import { consumeAuthAttempt } from "@/lib/auth/rate-limit";
 import { getR2Environment } from "@/lib/config/r2";
+import { queueBulkNotification } from "@/lib/email/bulk-notifications";
 import { parseSubmissionLyrics } from "@/lib/lyrics/parse-submission";
 import {
   copyPrivateAudioObject,
@@ -197,6 +198,8 @@ async function ensureReviewNotifications(input: {
   submissionId: Types.ObjectId;
   uploader: Types.ObjectId;
   title: string;
+  artistName: string;
+  emailBatchId?: string;
 }) {
   const reviewers = await UserModel.find({
     role: { $in: ["MODERATOR", "ADMIN", "SUPER_ADMIN"] },
@@ -215,20 +218,25 @@ async function ensureReviewNotifications(input: {
   ];
 
   for (const { id, kind, title, body, path } of recipients) {
-    const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}`;
-    await NotificationModel.updateOne(
+    // An uploader who is also a reviewer needs both distinct notification categories.
+    const dedupeKey = `submission:${input.submissionId.toString()}:pending:${id.toString()}${kind === "SUBMISSION_REVIEW" && id.equals(input.uploader) ? ":review" : ""}`;
+    const notification = await NotificationModel.updateOne(
       { user: id, dedupeKey },
-      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+      { $setOnInsert: { user: id, kind, title, body, actionPath: path, dedupeKey, emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
       { upsert: true, session: input.session },
     );
+    if (input.emailBatchId && notification.upsertedCount) await queueBulkNotification({ owner: input.uploader, batchId: input.emailBatchId, recipient: id, kind,
+      title: kind === "SUBMISSION_RECEIVED" ? "Bulk submissions received" : "Bulk submissions ready for review",
+      body: kind === "SUBMISSION_RECEIVED" ? "These recordings were verified and are waiting for review." : "These recordings are waiting in the review queue.",
+      actionPath: path, submissionId: input.submissionId, submissionTitle: input.title, artistName: input.artistName, session: input.session });
   }
 }
 
-export async function completeSubmissionUpload(userId: string, submissionId: string) {
+export async function completeSubmissionUpload(userId: string, submissionId: string, emailBatchId?: string) {
   await connectToDatabase();
   const filter = { _id: objectId(submissionId), uploader: objectId(userId), cleanupClaimToken: { $exists: false } };
   const submission = await SubmissionModel.findOne(filter)
-    .select("uploader title status +adminDirect +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
+    .select("uploader title artistName status +adminDirect +uploadObjectKey +audioObjectKey +audioContentType +audioSizeBytes +durationSeconds +uploadArtworkObjectKey +artworkContentType +artworkSizeBytes +artworkObjectKey")
     .lean();
   if (!submission) throw new SubmissionResourceError(404, "Submission not found.");
   if (submission.status !== "UPLOADING" && submission.status !== "PENDING") {
@@ -326,6 +334,8 @@ export async function completeSubmissionUpload(userId: string, submissionId: str
         submissionId: objectId(submissionId),
         uploader: submission.uploader,
         title: submission.title,
+        artistName: submission.artistName,
+        emailBatchId,
       });
     });
   } catch (error) {
@@ -477,6 +487,10 @@ async function ensureDecisionNotification(input: {
   uploader: Types.ObjectId;
   status: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
   note?: string;
+  emailBatchId?: string;
+  batchOwner?: Types.ObjectId;
+  submissionTitle: string;
+  artistName: string;
 }) {
   const content = {
     APPROVED: { kind: "SUBMISSION_APPROVED" as const, title: "Nasheed approved", body: "Your nasheed has been approved and added to the catalog." },
@@ -486,9 +500,12 @@ async function ensureDecisionNotification(input: {
   const dedupeKey = `submission:${input.submissionId.toString()}:${input.status.toLowerCase()}`;
   await NotificationModel.updateOne(
     { user: input.uploader, dedupeKey },
-    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, emailState: "QUEUED", emailNextAttemptAt: new Date() } },
+    { $setOnInsert: { user: input.uploader, ...content, actionPath: "/my-submissions", dedupeKey, emailState: input.emailBatchId ? "NOT_QUEUED" : "QUEUED", emailNextAttemptAt: new Date() } },
     { upsert: true, session: input.session },
   );
+  if (input.emailBatchId && input.batchOwner) await queueBulkNotification({ owner: input.batchOwner, batchId: input.emailBatchId, recipient: input.uploader, kind: content.kind,
+    title: "Bulk submissions approved", body: "These recordings were approved and added to the catalog.", actionPath: "/my-submissions",
+    submissionId: input.submissionId, submissionTitle: input.submissionTitle, artistName: input.artistName, session: input.session });
 }
 
 export async function reviewSubmission(input: {
@@ -496,6 +513,7 @@ export async function reviewSubmission(input: {
   reviewerId: string;
   reviewerRole: UserRole;
   decision: SubmissionReviewInput;
+  emailBatchId?: string;
 }) {
   await connectToDatabase();
   const submissionObjectId = objectId(input.submissionId);
@@ -641,6 +659,10 @@ export async function reviewSubmission(input: {
         uploader: submission.uploader,
         status: nextStatus as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
         note: transition.reviewNote,
+        emailBatchId: input.decision.action === "approve" ? input.emailBatchId : undefined,
+        batchOwner: reviewer,
+        submissionTitle: submission.title,
+        artistName: submission.artistName,
       });
       await AuditLogModel.create([{
         actor: reviewer,

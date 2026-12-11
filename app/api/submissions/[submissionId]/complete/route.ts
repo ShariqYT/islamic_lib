@@ -17,7 +17,11 @@ export async function POST(request: Request, context: RouteContext) {
     const { submissionId: rawId } = await context.params;
     const id = objectIdSchema.safeParse(rawId);
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
-    const result = await completeSubmissionUpload(user.id, id.data);
+    const body = await request.json().catch(() => ({}));
+    const batchId = body?.emailBatchId === undefined ? undefined : objectIdSchema.safeParse(body.emailBatchId);
+    if (batchId && !batchId.success) return Response.json({ error: "Invalid batch identifier." }, { status: 400 });
+    if (batchId?.success) await requirePermission("creator:manage-own", request);
+    const result = await completeSubmissionUpload(user.id, id.data, batchId?.success ? batchId.data : undefined);
     after(async () => { await processNotificationEmailOutbox().catch(() => undefined); });
     // When the uploader left the lyrics empty, draft synced lyrics from the audio for the reviewer to check.
     after(async () => {

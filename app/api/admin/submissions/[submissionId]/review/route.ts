@@ -44,7 +44,11 @@ export async function POST(request: Request, context: RouteContext) {
     const { submissionId: rawId } = await context.params;
     const id = objectIdSchema.safeParse(rawId);
     if (!id.success) return Response.json({ error: "Invalid submission identifier." }, { status: 400 });
-    const body = submissionReviewSchema.safeParse(await request.json().catch(() => null));
+    const raw = await request.json().catch(() => null);
+    const body = submissionReviewSchema.safeParse(raw);
+    const batchId = raw?.emailBatchId === undefined ? undefined : objectIdSchema.safeParse(raw.emailBatchId);
+    if (batchId && (!batchId.success || raw?.action !== "approve")) return Response.json({ error: "Invalid batch identifier." }, { status: 400 });
+    if (batchId && !isSameOriginRequest(request)) return Response.json({ error: "Request origin could not be verified." }, { status: 403 });
     if (!body.success) {
       return Response.json({ error: "Check the review decision and note.", fields: body.error.flatten().fieldErrors }, { status: 400 });
     }
@@ -53,6 +57,7 @@ export async function POST(request: Request, context: RouteContext) {
       reviewerId: reviewer.id,
       reviewerRole: reviewer.role,
       decision: body.data,
+      ...(batchId?.success ? { emailBatchId: batchId.data } : {}),
     });
     if (body.data.action !== "start") {
       after(async () => { await processNotificationEmailOutbox().catch(() => undefined); });

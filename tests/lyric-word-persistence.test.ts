@@ -36,6 +36,17 @@ describe("captured word timestamp persistence through submission and approval", 
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("groups approval emails while preserving individual in-app notifications", async () => {
+    const id = new Types.ObjectId(); const batchId = new Types.ObjectId().toString();
+    const submission = { _id: id, uploader: user, reviewer, title: "First", artistName: "Artist", language: "English", status: "IN_REVIEW", rightsDeclaration: true, audioObjectKey: "verified/audio", durationSeconds: 10 };
+    const q = { select: vi.fn(), session: vi.fn(), lean: vi.fn(async () => submission) };
+    q.select.mockReturnValue(q); q.session.mockReturnValue(q); m.submissionFind.mockReturnValue(q);
+    await reviewSubmission({ submissionId: id.toString(), reviewerId: reviewer.toString(), reviewerRole: "MODERATOR", decision: { action: "approve" }, emailBatchId: batchId });
+    expect(m.notificationUpdate).toHaveBeenCalledTimes(2);
+    expect(m.notificationUpdate.mock.calls[0][1].$setOnInsert.emailState).toBe("NOT_QUEUED");
+    expect(m.notificationUpdate.mock.calls[1][1].$addToSet.emailBatchItems).toEqual({ submissionId: id.toString(), title: "First", artistName: "Artist" });
+    expect(m.notificationUpdate.mock.calls[1][1].$setOnInsert.emailBatchId).toBe(batchId);
+  });
   it.each([{ name: "single", flags: {} }, { name: "creator bulk", flags: { creatorBulk: true } }, { name: "admin bulk", flags: { adminDirect: true } }])("keeps captured timestamps for $name", async ({ flags }) => {
     const data = submissionUploadSchema.parse({ title: "Test", artistName: "Artist", language: "Arabic", lyrics: timed, translation: "First\nSecond", rightsDeclaration: true, audio: { filename: "song.mp3", contentType: "audio/mpeg", sizeBytes: 10000 } });
     await startSubmission({ userId: user.toString(), request: new Request("https://example.com"), data, ...flags });

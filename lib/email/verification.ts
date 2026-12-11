@@ -293,6 +293,8 @@ export async function sendNotificationEmail(input: {
   body: string;
   actionPath?: string;
   notificationId: string;
+  batchItems?: Array<{ submissionId: string; title: string; artistName?: string }>;
+  batchStatus?: string;
 }) {
   const configuration = getSmtpConfiguration();
   let actionUrl: string | undefined;
@@ -304,6 +306,7 @@ export async function sendNotificationEmail(input: {
       actionUrl = undefined;
     }
   }
+  const batchLines = input.batchItems?.map((item, index) => `${index + 1}. ${item.title}${item.artistName ? ` — ${item.artistName}` : ""}${input.batchStatus ? ` — ${input.batchStatus}` : ""}`).join("\n") ?? "";
   const subject = `IslamicLib: ${input.title.replace(/[\r\n]+/g, " ").slice(0, 160)}`;
 
   await getTransporter(configuration).sendMail({
@@ -311,14 +314,14 @@ export async function sendNotificationEmail(input: {
     to: input.email,
     subject,
     messageId: `<notification-${input.notificationId}@islamiclib>`,
-    text: `Hello ${input.name},\n\n${input.body}${actionUrl ? `\n\nOpen: ${actionUrl}` : ""}`,
+    text: `Hello ${input.name},\n\n${input.body}${batchLines ? `\n\n${batchLines}` : ""}${actionUrl ? `\n\nOpen: ${actionUrl}` : ""}`,
     html: renderBrandedEmail({
       baseUrl: configuration.baseUrl,
       preheader: input.body,
       eyebrow: "NEW NOTIFICATION",
       title: input.title,
       greeting: input.name,
-      paragraphs: [input.body],
+      paragraphs: [input.body, ...(batchLines ? [batchLines] : [])],
       action: actionUrl ? { label: "Open IslamicLib", url: actionUrl } : undefined,
     }),
   });

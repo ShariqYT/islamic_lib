@@ -24,6 +24,9 @@ export interface NotificationRecord {
   emailClaimedAt?: Date | null;
   emailLastError?: string;
   emailSentAt?: Date | null;
+  emailBatchOwner?: Types.ObjectId;
+  emailBatchId?: string;
+  emailBatchItems?: Array<{ submissionId: string; title: string; artistName?: string }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -43,6 +46,9 @@ const notificationSchema = new Schema<NotificationRecord>(
     emailClaimedAt: { type: Date, default: null, select: false },
     emailLastError: { type: String, trim: true, maxlength: 80, select: false },
     emailSentAt: { type: Date, default: null, select: false },
+    emailBatchOwner: { type: Schema.Types.ObjectId, ref: "User", select: false },
+    emailBatchId: { type: String, maxlength: 24, select: false },
+    emailBatchItems: { type: [{ _id: false, submissionId: { type: String, required: true }, title: { type: String, required: true, maxlength: 180 }, artistName: { type: String, maxlength: 120 } }], default: undefined, select: false },
   },
   { timestamps: true, versionKey: false },
 );
@@ -53,6 +59,7 @@ notificationSchema.index(
   { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
 );
 notificationSchema.index({ emailState: 1, emailNextAttemptAt: 1, createdAt: 1 });
+notificationSchema.index({ emailBatchOwner: 1, emailBatchId: 1, emailState: 1 });
 
 export const NotificationModel: Model<NotificationRecord> = models.Notification as Model<NotificationRecord> ??
   model<NotificationRecord>("Notification", notificationSchema);
