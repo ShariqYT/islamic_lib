@@ -7,11 +7,12 @@ import type { PlayerTrack } from "@/lib/player/types";
 import { useListenGate } from "@/app/player/listen-gate";
 import { ShareButton, scriptOf } from "@/app/ui/share-button";
 
-export function LineActions({ track, line, index, language, startMs }: {
+export function LineActions({ track, line, index, language, translationLanguage, startMs }: {
   track: PlayerTrack;
   line: { text: string; translation?: string };
   index: number;
   language: string;
+  translationLanguage?: string;
   startMs: number;
 }) {
   const seekToTrack = usePlayerStore((state) => state.seekToTrack);
@@ -22,10 +23,10 @@ export function LineActions({ track, line, index, language, startMs }: {
       <Link className="ui-btn ui-btn-secondary ui-btn-lg" href={`/tracks/${track.slug}#lyrics-title`}><ListMusic size={16} aria-hidden="true" /> All lyrics</Link>
       <ShareButton request={{
         title: `${track.title} — ${track.primaryArtist.name}`,
-        text: line.translation ? `“${line.translation}”` : line.text,
-        path: `/tracks/${track.slug}/lines/${index}`,
+        text: line.translation ? `${line.text}\n${line.translation}` : line.text,
+        path: `/tracks/${encodeURIComponent(track.slug)}/lines/${index}`,
         filename: `${track.slug}-line-${index}.png`,
-        card: { kicker: "Nasheed lyric", primary: { text: line.text, script: scriptOf(line.text, language) }, secondary: line.translation, reference: `${track.title} · ${track.primaryArtist.name}`, tone: "nasheed" },
+        card: { kicker: "Nasheed lyric", primary: { text: line.text, script: scriptOf(line.text, language) }, secondary: line.translation, secondaryScript: line.translation ? scriptOf(line.translation, translationLanguage) : undefined, reference: `${track.title} · ${track.primaryArtist.name}`, tone: "nasheed" },
       }} />
     </div>
   );

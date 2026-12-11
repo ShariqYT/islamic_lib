@@ -18,10 +18,10 @@ export function SyncedLyrics({ track, lines, language, translationLanguage, shar
   function share(line: Line, index: number) {
     setShareRequest({
       title: `${track.title} — ${track.primaryArtist.name}`,
-      text: line.translation ? `“${line.translation}”` : line.text,
-      path: `/tracks/${track.slug}/lines/${index + 1}`,
+      text: line.translation ? `${line.text}\n${line.translation}` : line.text,
+      path: `/tracks/${encodeURIComponent(track.slug)}/lines/${index + 1}`,
       filename: `${track.slug}-line-${index + 1}.png`,
-      card: { kicker: "Nasheed lyric", primary: { text: line.text, script: scriptOf(line.text, language) }, secondary: line.translation, reference: `${track.title} · ${track.primaryArtist.name}`, tone: "nasheed" },
+      card: { kicker: "Nasheed lyric", primary: { text: line.text, script: scriptOf(line.text, language) }, secondary: line.translation, secondaryScript: line.translation ? scriptOf(line.translation, translationLanguage) : undefined, reference: `${track.title} · ${track.primaryArtist.name}`, tone: "nasheed" },
     });
   }
   const lang = languageTag(language);
@@ -43,7 +43,7 @@ export function SyncedLyrics({ track, lines, language, translationLanguage, shar
     <>
     <ol className="synced-lyrics" aria-label="Synchronized lyrics" data-shareable={shareable ? "true" : undefined}>
       {lines.map((line, index) => <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
-        <button type="button" onClick={() => guardListening(() => seekToTrack(track, line.startMs / 1_000), { title: track.title })} aria-label={`Play from ${Math.floor(line.startMs / 60_000)}:${String(Math.floor(line.startMs / 1_000) % 60).padStart(2, "0")}`}>
+        <button className="lyric-play" type="button" onClick={() => guardListening(() => seekToTrack(track, line.startMs / 1_000), { title: track.title })} aria-label={`Play from ${Math.floor(line.startMs / 60_000)}:${String(Math.floor(line.startMs / 1_000) % 60).padStart(2, "0")}`}>
           <span className="lyric-time">{Math.floor(line.startMs / 60_000)}:{String(Math.floor(line.startMs / 1_000) % 60).padStart(2, "0")}</span>
           <span><span className="lyric-text" dir="auto" lang={lang}>{line.text}</span>{line.transliteration && <small lang={lang ? `${lang}-Latn` : undefined}>{line.transliteration}</small>}{line.translation && <small dir="auto" lang={translationLang}>{line.translation}</small>}</span>
         </button>

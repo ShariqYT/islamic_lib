@@ -402,7 +402,7 @@ html[data-theme="dark"] .station-hero-kicker { color: color-mix(in srgb, var(--m
 .share-card-hint { margin: 10px 0 0; text-align: center; }
 
 .synced-lyrics li { position: relative; }
-.synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 52px; }
+.lyrics-card .synced-lyrics[data-shareable="true"] li .lyric-play { padding-inline-end: 58px; }
 .lyric-share { position: absolute; top: 50%; right: 10px; display: grid; width: 34px; height: 34px; place-items: center; padding: 0; border: 1px solid var(--glass-border); border-radius: 50%; background: var(--surface); color: var(--muted); opacity: 0; transform: translateY(-50%); cursor: pointer; transition: opacity .2s ease, color .2s ease; }
 .synced-lyrics li:hover .lyric-share, .synced-lyrics li:focus-within .lyric-share, .synced-lyrics li.lyric-active .lyric-share { opacity: 1; }
 .lyric-share:hover { color: var(--ui-primary); }
@@ -605,7 +605,6 @@ html[dir="rtl"] .reminders-hero h1, html[dir="rtl"] .station-hero-copy h1, html[
 html[dir="rtl"] .discovery-statement p { letter-spacing: 0; line-height: 1.5; }
 html[dir="rtl"] .verse-card-translation { padding: 0 18px 0 0; border-right: 3px solid var(--quran-gold); border-left: 0; }
 html[dir="rtl"] .lyric-share { right: auto; left: 10px; }
-html[dir="rtl"] .synced-lyrics[data-shareable="true"] li button:first-child { padding-right: 16px; padding-left: 52px; }
 html[dir="rtl"] .support-dialog-close { right: auto; left: 16px; }
 html[dir="rtl"] .tafsir-drawer { inset: 12px auto 12px 12px; }
 @keyframes tafsir-in-rtl { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }

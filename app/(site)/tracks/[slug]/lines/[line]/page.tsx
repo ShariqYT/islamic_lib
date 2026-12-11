@@ -57,6 +57,7 @@ async function LineContent({ params }: Props) {
           line={{ text: line.text, translation: line.translation }}
           index={index}
           language={track.lyrics?.language ?? track.language}
+          translationLanguage={track.lyrics?.translationLanguage}
           startMs={line.startMs}
         />
       </article>

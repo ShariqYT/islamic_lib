@@ -99,7 +99,7 @@ export function ShareCardDialog({ request, onClose }: { request: ShareRequest | 
             <button className="ui-btn ui-btn-secondary" type="button" onClick={download} disabled={!current}><Download size={16} aria-hidden="true" /> Download</button>
             <button className="ui-btn ui-btn-secondary" type="button" onClick={() => void shareLink()}><Link2 size={16} aria-hidden="true" /> Share link</button>
           </div>
-          <p className="ui-hint share-card-hint">Links show a preview card in chats and social apps.</p>
+          <p className="ui-hint share-card-hint">Some apps show a link preview; its appearance is controlled by the receiving app.</p>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
