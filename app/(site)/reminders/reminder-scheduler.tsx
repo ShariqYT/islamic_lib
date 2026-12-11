@@ -38,11 +38,12 @@ export function ReminderScheduler() {
         .catch(() => undefined);
     };
     load();
-    const interval = window.setInterval(load, 30 * 60_000);
+    const refreshOnFocus = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("focus", refreshOnFocus);
     window.addEventListener(remindersChangedEvent, load);
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshOnFocus);
       window.removeEventListener(remindersChangedEvent, load);
     };
   }, [status]);

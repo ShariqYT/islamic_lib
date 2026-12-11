@@ -127,9 +127,9 @@ export function SiteNavigation() {
 
   return <Collapsible.Root open={open} onOpenChange={(next) => setOpenPathname(next ? pathname : null)} className={`site-navigation${open ? " is-open" : ""}`}>
     <nav className="main-nav" aria-label={t.nav.main}>
-      {primaryLinks.map(({ href, key }) => <Link href={href} key={href} aria-current={isActive(pathname, href) ? "page" : undefined}>{t.nav[key]}</Link>)}
-      <Link href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>{t.routes.prayerGuide}</Link>
-      <Link href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>{t.routes.dua}</Link>
+      {primaryLinks.map(({ href, key }) => <Link prefetch={false} href={href} key={href} aria-current={isActive(pathname, href) ? "page" : undefined}>{t.nav[key]}</Link>)}
+      <Link prefetch={false} href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>{t.routes.prayerGuide}</Link>
+      <Link prefetch={false} href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>{t.routes.dua}</Link>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
           <button className="nav-more-trigger" type="button" aria-label={t.nav.moreLinks}>
@@ -145,7 +145,7 @@ export function SiteNavigation() {
                   <DropdownMenu.Label className="public-nav-menu-title">{group.title}</DropdownMenu.Label>
                   <div className="public-nav-menu-links">
                     {group.links.map(({ href, activeHref, label, icon: Icon }) => <DropdownMenu.Item className="public-nav-menu-item" asChild key={href}>
-                      <Link href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined}>
+                      <Link prefetch={false} href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined}>
                         <Icon size={15} aria-hidden="true" /><span>{label}</span>
                       </Link>
                     </DropdownMenu.Item>)}
@@ -172,11 +172,11 @@ export function SiteNavigation() {
     <Collapsible.Content forceMount asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
       <nav aria-label={t.nav.mobile}>
         <p className="mobile-nav-heading">{t.nav.listen}</p>
-        <Link className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} ↗</Link>
-        <Link className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} ↗</Link>
+        <Link prefetch={false} className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} ↗</Link>
+        <Link prefetch={false} className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} ↗</Link>
         <ul className="mobile-nav-grid">
           {[...primaryLinks, ...secondaryLinks].map(({ href, key, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index } as CSSProperties}>
-            <Link href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
+            <Link prefetch={false} href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
               <span className="mobile-nav-icon" aria-hidden="true"><Icon size={18} /></span>
               <span className="mobile-nav-copy"><strong>{key === "ramadan" ? t.footer.ramadan : t.nav[key]}</strong><small>{t.nav.hints[key]}</small></span>
             </Link>
@@ -186,7 +186,7 @@ export function SiteNavigation() {
           {mobileExtraGroups.map((group) => <section key={group.title}>
             <p className="mobile-nav-heading">{group.title}</p>
             <div className="mobile-nav-extra-links">
-              {group.links.map(({ href, activeHref, label, icon: Icon }) => <Link key={href} href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
+              {group.links.map(({ href, activeHref, label, icon: Icon }) => <Link prefetch={false} key={href} href={href} aria-current={isActive(pathname, activeHref ?? href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
                 <Icon size={15} aria-hidden="true" /><span>{label}</span>
               </Link>)}
             </div>
@@ -195,14 +195,14 @@ export function SiteNavigation() {
         {authStatus === "unauthenticated" ? <div className="mobile-nav-account">
           <p>{t.nav.guestPrompt}</p>
           <div>
-            <Link className="ui-btn ui-btn-secondary" href="/register" onClick={() => setOpenPathname(null)}><UserPlus size={16} aria-hidden="true" /> {t.common.createAccount}</Link>
-            <Link className="ui-btn" href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`} onClick={() => setOpenPathname(null)}><LogIn size={16} aria-hidden="true" /> {t.common.signIn}</Link>
+            <Link prefetch={false} className="ui-btn ui-btn-secondary" href="/register" onClick={() => setOpenPathname(null)}><UserPlus size={16} aria-hidden="true" /> {t.common.createAccount}</Link>
+            <Link prefetch={false} className="ui-btn" href={`/login?callbackUrl=${encodeURIComponent(pathname || "/")}`} onClick={() => setOpenPathname(null)}><LogIn size={16} aria-hidden="true" /> {t.common.signIn}</Link>
           </div>
         </div> : null}
         {authStatus === "authenticated" && (canUseLibrary || canOpenAdmin) ? <div className="mobile-nav-account mobile-nav-account-compact">
-          {canUseLibrary ? <Link className="ui-btn ui-btn-secondary" href="/library" onClick={() => setOpenPathname(null)}><Library size={16} aria-hidden="true" /> {t.nav.myLibrary}</Link> : null}
+          {canUseLibrary ? <Link prefetch={false} className="ui-btn ui-btn-secondary" href="/library" onClick={() => setOpenPathname(null)}><Library size={16} aria-hidden="true" /> {t.nav.myLibrary}</Link> : null}
           {/* The header's Admin pill is hidden on phones to keep the bar on one line, so staff reach it here. */}
-          {canOpenAdmin ? <Link className="ui-btn ui-btn-secondary" href="/admin" onClick={() => setOpenPathname(null)}><ShieldCheck size={16} aria-hidden="true" /> {t.nav.adminWorkspace}</Link> : null}
+          {canOpenAdmin ? <Link prefetch={false} className="ui-btn ui-btn-secondary" href="/admin" onClick={() => setOpenPathname(null)}><ShieldCheck size={16} aria-hidden="true" /> {t.nav.adminWorkspace}</Link> : null}
         </div> : null}
         <div className="mobile-nav-install"><InstallAppButton className="ui-btn ui-btn-ghost ui-btn-sm" label={t.nav.installApp} /></div>
       </nav>

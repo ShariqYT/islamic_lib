@@ -160,13 +160,10 @@ export function PlayerShell() {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshSyncedPlayer();
     };
-    const interval = window.setInterval(refreshWhenVisible, 60_000);
+    // Refresh when the listener returns, rather than polling while the tab is idle.
     window.addEventListener("focus", refreshWhenVisible);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", refreshWhenVisible);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [refreshSyncedPlayer, canSyncLibrary]);
 
