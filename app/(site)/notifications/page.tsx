@@ -49,7 +49,7 @@ async function NotificationsContent({ searchParams }: Props) {
           <Link className="ui-btn ui-btn-ghost" href="/settings"><Settings2 size={16} aria-hidden="true" /> Account settings</Link>
         </div>
       </header>
-      <NotificationList key={`${filter}-${result.page}`} initialItems={items} initialUnread={result.unread} allCount={result.all} filter={filter} page={result.page} pages={result.pages} total={result.total} serverNow={requestTimestamp()} />
+      <NotificationList key={`${filter}-${result.page}-${result.unread}-${items.map((item) => `${item._id}:${item.readAt ?? ""}`).join(",")}`} initialItems={items} initialUnread={result.unread} allCount={result.all} filter={filter} page={result.page} pages={result.pages} total={result.total} serverNow={requestTimestamp()} />
     </main>
   );
 }

@@ -11,6 +11,7 @@ import { RecordingTypeSelect } from "@/app/ui/recording-type-select";
 import type { RecordingType } from "@/lib/catalog/recording-type";
 import type { Mood } from "@/lib/catalog/sound";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import * as Accordion from "@radix-ui/react-accordion";
 import {
@@ -101,6 +102,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
   canManageCatalog: boolean;
   initialCounts: Partial<Record<QueueStatus, number>>;
 }) {
+  const router = useRouter();
   const [status, setStatus] = useState<QueueStatus>("PENDING");
   const [page, setPage] = useState(1);
   const [queryDraft, setQueryDraft] = useState("");
@@ -136,6 +138,23 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [page, query, status]);
+
+  useEffect(() => {
+    const refresh = () => { if (!bulkApproving) void load(); };
+    window.addEventListener("islamiclib:return-visible", refresh);
+    return () => window.removeEventListener("islamiclib:return-visible", refresh);
+  }, [load, bulkApproving]);
+
+  async function changed() {
+    await load();
+    router.refresh();
+  }
+
+  function claimed() {
+    router.refresh();
+    // Keep the just-claimed card open for review, but refresh the queue badges.
+    void fetchQueue(status, page, query).then((next) => setResult((current) => ({ ...current, counts: next.counts }))).catch(() => undefined);
+  }
 
   function changeStatus(next: QueueStatus) {
     if (next === status) return;
@@ -216,6 +235,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
           if (!response.ok) throw new Error("Could not release batch email");
         } catch { showToast("Approval emails remain queued", "warning", { description: "Approvals are saved. Process eligible queued emails manually; automatic maintenance is disabled." }); }
         await load();
+        router.refresh();
       }
       setBulkApproving(false);
     }
@@ -270,7 +290,7 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
         <div className="admin-card-skeletons" aria-live="polite" aria-label="Loading submissions">{Array.from({ length: 3 }, (_, index) => <span className="ui-skeleton" key={index} />)}</div>
       ) : items.length ? (
         <div className="admin-review-list" aria-busy={loading || bulkApproving}>
-          {items.map((item) => <ReviewCard key={`${item._id}-${item.status}`} item={item} reviewerId={reviewerId} canManageCatalog={canManageCatalog} onChanged={load} />)}
+          {items.map((item) => <ReviewCard key={`${item._id}-${item.status}`} item={item} reviewerId={reviewerId} canManageCatalog={canManageCatalog} onChanged={changed} onClaimed={claimed} />)}
         </div>
       ) : (
         <div className="ui-empty">
@@ -284,11 +304,12 @@ export function ReviewQueue({ reviewerId, canManageCatalog, initialCounts }: {
   );
 }
 
-function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
+function ReviewCard({ item, reviewerId, canManageCatalog, onChanged, onClaimed }: {
   item: ReviewItem;
   reviewerId: string;
   canManageCatalog: boolean;
   onChanged: () => Promise<void>;
+  onClaimed: () => void;
 }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState<Draft>({
@@ -365,6 +386,7 @@ function ReviewCard({ item, reviewerId, canManageCatalog, onChanged }: {
       if (action === "start") {
         setCurrentStatus("IN_REVIEW");
         setIsAssignedToMe(true);
+        onClaimed();
         showToast("Review assigned to you", "success", { description: "Listen to the private audio before deciding." });
         if (!audioUrl) void getPreview();
       } else {

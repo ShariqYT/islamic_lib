@@ -1,3 +1,4 @@
+import { RefreshOnReturn } from "@/app/ui/refresh-on-return";
 import type { Metadata } from "next";
 import { performanceTierScript } from "@/lib/perf/tier";
 import type { Viewport } from "next";
@@ -181,6 +182,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main-content">Skip to content</a>
         <I18nProvider locale="en" dictionary={dictionaries.en}>
         <AuthSessionProvider>
+          <RefreshOnReturn />
           <SiteHeader />
           <ServiceWorkerRegistration />
           <VisitorStatsTracker />

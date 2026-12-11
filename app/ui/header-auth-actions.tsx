@@ -42,15 +42,27 @@ export function HeaderAuthActions() {
 
   useEffect(() => {
     if (status !== "authenticated" || !canReadNotifications) return;
-    const controller = new AbortController();
-    void fetch("/api/notifications?page=1&limit=1", { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const result: { unread?: number } = await response.json();
-        setUnread(Math.max(0, result.unread ?? 0));
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+    let controller: AbortController | null = null;
+    const refresh = () => {
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      void fetch("/api/notifications?page=1&limit=1", { cache: "no-store", signal: current.signal })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const result: { unread?: number } = await response.json();
+          if (!current.signal.aborted) setUnread(Math.max(0, result.unread ?? 0));
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    window.addEventListener("islamiclib:notifications-changed", refresh);
+    window.addEventListener("islamiclib:return-visible", refresh);
+    return () => {
+      controller?.abort();
+      window.removeEventListener("islamiclib:notifications-changed", refresh);
+      window.removeEventListener("islamiclib:return-visible", refresh);
+    };
   }, [status, canReadNotifications, pathname]);
 
   if (status === "loading") {

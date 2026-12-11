@@ -70,7 +70,7 @@ export function NotificationList({ initialItems, initialUnread, allCount, filter
   const [unread, setUnread] = useState(initialUnread);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
-  // In the unread view, items marked as read stay until the next page load so the list doesn't jump.
+  // Read status updates immediately; the refreshed server result reconciles the current view.
   const groups = items.reduce<Array<{ label: string; items: NotificationItem[] }>>((result, item) => {
     const label = groupLabel(item.createdAt, now, timeZone);
     const group = result.find((entry) => entry.label === label);
@@ -94,6 +94,7 @@ export function NotificationList({ initialItems, initialUnread, allCount, filter
       setItems((current) => current.map((item) => item.readAt || (notificationId && item._id !== notificationId) ? item : { ...item, readAt }));
       setUnread((current) => notificationId ? Math.max(0, current - Math.min(result.updated ?? 0, 1)) : 0);
       if (!notificationId) showToast("All caught up", "success", { description: "Every notification is marked as read." });
+      window.dispatchEvent(new Event("islamiclib:notifications-changed"));
       router.refresh();
     } catch (updateError) {
       showToast(updateError instanceof Error ? updateError.message : "Could not update notifications.", "error");
