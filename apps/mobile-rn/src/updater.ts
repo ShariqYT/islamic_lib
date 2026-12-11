@@ -1,4 +1,5 @@
 import { BASE } from './api';
+import { isTrustedApkMetadata } from './updateAsset';
 
 export const APP_VERSION = '1.2.0';
 export const GITHUB_REPO = 'ShariqYT/islamic_lib';
@@ -60,11 +61,6 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-function resolveUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  if (url.startsWith('/')) return `${BASE}${url}`;
-  return url;
-}
 
 function parseRelease(rel: GhRelease): MobileUpdateCheckResult {
   const latestVersion = cleanSemver(rel.tag_name ?? rel.name ?? APP_VERSION);
@@ -106,6 +102,7 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
   };
+  let githubResult: MobileUpdateCheckResult | null = null;
   try {
     const res = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
@@ -113,8 +110,11 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
     );
     if (res.ok) {
       const data = (await res.json()) as GhRelease;
-      cachedCheck = parseRelease(data);
-      return cachedCheck;
+      githubResult = parseRelease(data);
+      if (!githubResult.hasUpdate || isTrustedApkMetadata(githubResult.androidApkUrl, githubResult.androidApkDigest, githubResult.androidApkSize)) {
+        cachedCheck = githubResult;
+        return cachedCheck;
+      }
     }
   } catch {
     // Fall through to website endpoint if GitHub API is unreachable
@@ -131,7 +131,8 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
         publishedAt?: string | null;
         notes?: string;
         htmlUrl?: string;
-        androidApk?: { url: string } | null;
+        androidApk?: { url: string; browserDownloadUrl?: string; digest?: string | null; sizeBytes?: number } | null;
+        unavailable?: string | null;
         release?: {
           version?: string;
           tagName?: string;
@@ -139,23 +140,34 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
           publishedAt?: string | null;
           notes?: string;
           htmlUrl?: string;
-          androidApk?: { url: string } | null;
+          androidApk?: { url: string; browserDownloadUrl?: string; digest?: string | null; sizeBytes?: number } | null;
+          unavailable?: string | null;
         };
       };
       const data = raw.release ?? raw;
       const latestVersion = cleanSemver(data.version ?? data.tagName ?? APP_VERSION);
+      if (data.unavailable) throw new Error('Release metadata unavailable');
+      const tagName = data.tagName || `v${latestVersion}`;
+      const apkUrl = data.androidApk?.browserDownloadUrl ?? null;
+      const digest = data.androidApk?.digest ?? null;
+      const size = data.androidApk?.sizeBytes ?? null;
+      // The fallback must refer to this release, and still meet the same GitHub URL,
+      // SHA-256 and size requirements as the direct GitHub response.
+      const matchesRelease = /^v\d+\.\d+\.\d+$/.test(tagName) &&
+        apkUrl?.startsWith(`https://github.com/${GITHUB_REPO}/releases/download/${tagName}/`) &&
+        isTrustedApkMetadata(apkUrl, digest, size);
       cachedCheck = {
         currentVersion: APP_VERSION,
         latestVersion,
-        tagName: data.tagName || `v${latestVersion}`,
+        tagName,
         name: data.name || `IslamicLib v${latestVersion}`,
         publishedAt: data.publishedAt ?? null,
         notes: data.notes ?? '',
         hasUpdate: compareSemver(latestVersion, APP_VERSION) > 0,
         releaseUrl: data.htmlUrl || `${BASE}/app`,
-        androidApkUrl: resolveUrl(data.androidApk?.url),
-        androidApkDigest: null,
-        androidApkSize: null,
+        androidApkUrl: matchesRelease ? apkUrl : null,
+        androidApkDigest: matchesRelease ? digest : null,
+        androidApkSize: matchesRelease ? size : null,
         checkedAt: Date.now(),
       };
       return cachedCheck;
@@ -164,19 +176,10 @@ export async function checkForMobileUpdates(): Promise<MobileUpdateCheckResult> 
     // Ignore
   }
 
-  cachedCheck = {
-    currentVersion: APP_VERSION,
-    latestVersion: APP_VERSION,
-    tagName: `v${APP_VERSION}`,
-    name: `IslamicLib v${APP_VERSION}`,
-    publishedAt: null,
-    notes: '',
-    hasUpdate: false,
-    releaseUrl: `${BASE}/app`,
-    androidApkUrl: null,
-    androidApkDigest: null,
-    androidApkSize: null,
-    checkedAt: Date.now(),
-  };
-  return cachedCheck;
+  if (githubResult) {
+    cachedCheck = githubResult;
+    return cachedCheck;
+  }
+  cachedCheck = null;
+  throw new Error('Could not check for updates. Check your connection and try again.');
 }
