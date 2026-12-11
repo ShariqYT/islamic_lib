@@ -101,7 +101,7 @@ body:has(.np-mini) { padding-bottom: 108px; }
 .np-progress-full .np-time:first-child { grid-area: start; }
 .np-progress-full .np-time:last-child { grid-area: end; }
 .np-progress-line { position: absolute; top: 0; right: 22px; left: 22px; height: 2px; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .08); }
-.np-progress-line span { display: block; width: var(--np-progress, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #aab8ef, var(--np-accent)); transition: width .4s linear; }
+.np-progress-line span { display: block; width: var(--np-progress, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #aab8ef, var(--np-accent)); }
 
 .np-volume { display: flex; align-items: center; gap: 4px; }
 .np-volume .np-range { width: 96px; }

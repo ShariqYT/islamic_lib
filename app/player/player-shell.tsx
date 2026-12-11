@@ -543,6 +543,8 @@ export function PlayerShell() {
     buffering,
     error,
     position,
+    audioRef,
+    audioKey,
     duration: maxDuration,
     volume,
     shuffle,

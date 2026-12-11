@@ -12,6 +12,7 @@ import {
   SkipBack, SkipForward, UserRound, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { formatTime, usePlayerUi } from "@/app/player/player-context";
+import { usePlaybackFrame } from "@/app/player/use-playback-frame";
 import { showToast } from "@/app/ui/toast-viewport";
 import { AddToPlaylistDialog } from "@/app/(site)/explore/add-to-playlist-dialog";
 import type { PlayerTrack } from "@/lib/player/types";
@@ -47,9 +48,12 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 
 /** Seek bar with a filled track, buffered hint and tabular time labels. Radix slider with keyboard and touch support. */
 export function ProgressBar({ variant = "full" }: { variant?: "full" | "compact" | "line" }) {
-  const { position, duration, seek } = usePlayerUi();
+  const { position, duration, seek, audioRef, audioKey, playing, buffering } = usePlayerUi();
+  const [sample, setSample] = useState<{ key: string; seconds: number } | null>(null);
+  usePlaybackFrame(audioRef, audioKey, playing, buffering, (seconds) => setSample({ key: audioKey, seconds }));
+  const smoothPosition = sample?.key === audioKey ? sample.seconds : position;
   const max = Math.max(1, duration);
-  const value = Math.min(position, max);
+  const value = Math.min(Math.max(0, smoothPosition), max);
   const percent = (value / max) * 100;
   const style = { "--np-progress": `${percent}%` } as CSSProperties;
   if (variant === "line") {

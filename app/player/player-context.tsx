@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type RefObject } from "react";
 import type { PlayerTrack, RepeatMode } from "@/lib/player/types";
 import type { SleepTimerMode } from "@/lib/player/sleep-timer";
 import type { EqualizerState } from "@/app/player/use-equalizer";
@@ -18,6 +18,8 @@ export type PlayerUi = {
   buffering: boolean;
   error: string;
   position: number;
+  audioRef: RefObject<HTMLAudioElement | null>;
+  audioKey: string;
   duration: number;
   volume: number;
   shuffle: boolean;
