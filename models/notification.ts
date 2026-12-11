@@ -61,5 +61,8 @@ notificationSchema.index(
 notificationSchema.index({ emailState: 1, emailNextAttemptAt: 1, createdAt: 1 });
 notificationSchema.index({ emailBatchOwner: 1, emailBatchId: 1, emailState: 1 });
 
-export const NotificationModel: Model<NotificationRecord> = models.Notification as Model<NotificationRecord> ??
-  model<NotificationRecord>("Notification", notificationSchema);
+// Use a distinct model name for the schema that includes batch metadata. A cached
+// pre-batch Notification model can silently strip those fields from updates.
+// The collection name stays unchanged for existing notifications and indexes.
+export const NotificationModel: Model<NotificationRecord> = models.NotificationBatchV2 as Model<NotificationRecord> ??
+  model<NotificationRecord>("NotificationBatchV2", notificationSchema, "notifications");

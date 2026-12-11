@@ -41,9 +41,18 @@ export async function processNotificationEmailOutbox(maxItems = 10, batch?: { ow
         $inc: { emailAttemptCount: 1 },
       },
       { returnDocument: "after", sort: { createdAt: 1, _id: 1 } },
-    ).select("user kind title body actionPath emailAttemptCount +emailNextAttemptAt +emailClaimedAt +emailBatchItems").lean();
+    ).select("user kind title body actionPath dedupeKey emailAttemptCount +emailNextAttemptAt +emailClaimedAt +emailBatchItems").lean();
 
     if (!notification) break;
+    // Never send a misleading bulk email if its recording list was not persisted.
+    if (notification.dedupeKey?.startsWith("bulk:") && !notification.emailBatchItems?.length) {
+      await NotificationModel.updateOne(
+        { _id: notification._id, emailState: "SENDING" },
+        { $set: { emailState: "FAILED", emailClaimedAt: null, emailLastError: "BATCH_ITEMS_MISSING" } },
+      );
+      failed += 1;
+      continue;
+    }
     const recipient = await UserModel.findOne({
       _id: notification.user,
       status: "ACTIVE",
