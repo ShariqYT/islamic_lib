@@ -14,6 +14,8 @@ describe("themed email templates", () => {
     expect(message.html).toContain("Second");
     expect(message.text).toContain("1. First <track> — Artist");
     expect(message.text).toContain("2. Second");
+    expect(message.html).toContain("Recordings · 2");
+    expect(message.html).not.toContain("<img");
   });
   it("avoids localhost links in production and uses the configured public site", async () => {
     for (const [key, value] of Object.entries({ NODE_ENV: "production", SMTP_HOST: "smtp.example.com", SMTP_PORT: "587", SMTP_USER: "sender@example.com", SMTP_PASS: "secret", SMTP_FROM: "sender@example.com", AUTH_URL: "http://localhost:3000", NEXT_PUBLIC_SITE_URL: "https://example.com" })) vi.stubEnv(key, value);

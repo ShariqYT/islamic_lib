@@ -94,33 +94,37 @@ function renderBrandedEmail(input: {
   notice?: { label: string; text: string };
   detail?: { label: string; value: string };
   items?: Array<{ title: string; meta: string; url: string }>;
+  summaryItems?: Array<{ title: string; artistName?: string; status?: string }>;
   footnote?: { text: string; link: { label: string; url: string } };
 }) {
   const paragraphMarkup = input.paragraphs.map((paragraph) =>
-    `<p style="margin:0 0 15px;color:#53596a;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">${escapeHtml(paragraph).replace(/\r?\n/g, "<br />")}</p>`,
+    `<p style="margin:0 0 15px;color:#485c57;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">${escapeHtml(paragraph).replace(/\r?\n/g, "<br />")}</p>`,
   ).join("");
   const greetingMarkup = input.greeting
     ? `<p style="margin:0 0 12px;color:#293052;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;">Hello ${escapeHtml(input.greeting)},</p>`
     : "";
   const codeMarkup = input.code
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:21px 0;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:18px;"><tr><td align="center" style="padding:21px 14px;"><p style="margin:0 0 9px;color:#596181;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;">YOUR VERIFICATION CODE</p><p style="margin:0;color:#171d3c;font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:700;letter-spacing:5px;line-height:1.25;font-variant-numeric:tabular-nums;">${escapeHtml(input.code)}</p></td></tr></table>`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:21px 0;background:#f3f8f5;border:1px solid #e1ebe5;border-radius:12px;"><tr><td align="center" style="padding:21px 14px;"><p style="margin:0 0 9px;color:#596181;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;">YOUR VERIFICATION CODE</p><p style="margin:0;color:#171d3c;font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:700;letter-spacing:5px;line-height:1.25;font-variant-numeric:tabular-nums;">${escapeHtml(input.code)}</p></td></tr></table>`
     : "";
   const actionMarkup = input.action
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:25px 0 12px;"><tr><td align="center" bgcolor="#171d3c" style="border-radius:999px;"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:14px 24px;border:1px solid #171d3c;border-radius:999px;background:#171d3c;color:#f5f7fc;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;">${escapeHtml(input.action.label)}</a></td></tr></table><p style="margin:0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.65;">If the button doesn’t work, copy this link into your browser:<br /><a href="${escapeHtml(input.action.url)}" style="color:#4656a2;word-break:break-all;">${escapeHtml(input.action.url)}</a></p>`
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:25px 0 12px;"><tr><td align="center" bgcolor="#171d3c" style="border-radius:8px;"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:14px 24px;border:1px solid #171d3c;border-radius:8px;background:#171d3c;color:#f5f7fc;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;">${escapeHtml(input.action.label)}</a></td></tr></table><p style="margin:0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.65;">If the button doesn’t work, copy this link into your browser:<br /><a href="${escapeHtml(input.action.url)}" style="color:#4656a2;word-break:break-all;">${escapeHtml(input.action.url)}</a></p>`
     : "";
   const noticeMarkup = input.notice
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:16px;"><tr><td style="padding:16px 18px;"><p style="margin:0 0 5px;color:#38436f;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;">${escapeHtml(input.notice.label)}</p><p style="margin:0;color:#53596a;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">${escapeHtml(input.notice.text).replace(/\r?\n/g, "<br />")}</p></td></tr></table>`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;background:#f4f8f6;border:1px solid #e1ebe5;border-radius:12px;"><tr><td style="padding:16px 18px;"><p style="margin:0 0 5px;color:#38436f;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;">${escapeHtml(input.notice.label)}</p><p style="margin:0;color:#53596a;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">${escapeHtml(input.notice.text).replace(/\r?\n/g, "<br />")}</p></td></tr></table>`
     : "";
   const itemsMarkup = input.items?.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px;">${input.items.map((item) =>
       `<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f8fc" style="width:100%;background:#f7f8fc;border:1px solid #e5e8f1;border-radius:14px;"><tr><td style="padding:14px 16px;"><a href="${escapeHtml(item.url)}" style="color:#20274a;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;line-height:1.45;text-decoration:none;">${escapeHtml(item.title)}</a><div style="margin-top:4px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">${escapeHtml(item.meta)}</div></td></tr></table></td></tr>`,
     ).join("")}</table>`
     : "";
+  const summaryMarkup = input.summaryItems?.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 10px;border:1px solid #e1e7e7;border-radius:12px;background:#f8faf9;"><tr><td style="padding:15px 18px 4px;color:#526861;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Recordings · ${input.summaryItems.length}</td></tr>${input.summaryItems.map((item, index) => `<tr><td style="padding:12px 18px;${index ? "border-top:1px solid #e7edeb;" : ""}"><div style="color:#172b29;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;line-height:1.45;">${escapeHtml(item.title)}</div><div style="margin-top:4px;color:#5c6e69;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">${[item.artistName, item.status].filter(Boolean).map((value) => escapeHtml(value!)).join(" · ")}</div></td></tr>`).join("")}</table>`
+    : "";
   const footnoteMarkup = input.footnote
     ? `<p style="margin:22px 0 0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;">${escapeHtml(input.footnote.text)} <a href="${escapeHtml(input.footnote.link.url)}" style="color:#4656a2;">${escapeHtml(input.footnote.link.label)}</a></p>`
     : "";
   const detailMarkup = input.detail
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:16px;"><tr><td style="padding:14px 17px;"><p style="margin:0 0 5px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.detail.label)}</p><p style="margin:0;color:#293052;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.5;word-break:break-word;">${escapeHtml(input.detail.value)}</p></td></tr></table>`
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;background:#f4f8f6;border:1px solid #e1ebe5;border-radius:12px;"><tr><td style="padding:14px 17px;"><p style="margin:0 0 5px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.detail.label)}</p><p style="margin:0;color:#293052;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.5;word-break:break-word;">${escapeHtml(input.detail.value)}</p></td></tr></table>`
     : "";
 
   return `<!doctype html>
@@ -139,12 +143,12 @@ function renderBrandedEmail(input: {
       }
     </style>
   </head>
-  <body style="margin:0;padding:0;background:#f1f3fa;">
+  <body style="margin:0;padding:0;background:#f3f6f5;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(input.preheader)}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f3fa" style="width:100%;background:#f1f3fa;">
-      <tr><td class="email-outer" align="center" style="padding:42px 16px;">
-        <table role="presentation" width="620" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;">
-          <tr><td style="padding:0 8px 20px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3f6f5" style="width:100%;background:#f3f6f5;">
+      <tr><td class="email-outer" align="center" style="padding:44px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+          <tr><td style="padding:0 4px 24px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
               <td width="46" height="46" align="center" valign="middle" style="width:46px;height:46px;border-radius:14px;background:#171d3c;color:#beebd7;font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:700;">IL</td>
               <td style="padding-left:12px;">
@@ -153,10 +157,10 @@ function renderBrandedEmail(input: {
               </td>
             </tr></table>
           </td></tr>
-          <tr><td class="email-card-pad" bgcolor="#ffffff" style="padding:40px 44px;background:#ffffff;border:1px solid #e0e4ef;border-top:3px solid #beebd7;border-radius:24px;box-shadow:0 18px 48px rgba(23,29,60,.08);">
-            <div style="display:inline-block;margin-bottom:18px;padding:7px 11px;border:1px solid #e0e5f1;border-radius:999px;background:#f3f5fb;color:#46517b;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.eyebrow ?? "ACCOUNT UPDATE")}</div>
-            <h1 class="email-title" style="margin:0 0 21px;color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:400;line-height:1.2;">${escapeHtml(input.title)}</h1>
-            ${greetingMarkup}${paragraphMarkup}${codeMarkup}${detailMarkup}${itemsMarkup}${actionMarkup}${footnoteMarkup}${noticeMarkup}
+          <tr><td class="email-card-pad" bgcolor="#ffffff" style="padding:42px 44px;background:#ffffff;border:1px solid #e1e9e5;border-top:3px solid #beebd7;border-radius:18px;">
+            <div style="display:inline-block;margin-bottom:18px;padding:7px 11px;border:1px solid #dcebe3;border-radius:6px;background:#f1f8f4;color:#346454;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;">${escapeHtml(input.eyebrow ?? "ACCOUNT UPDATE")}</div>
+            <h1 class="email-title" style="margin:0 0 21px;color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:400;line-height:1.25;">${escapeHtml(input.title)}</h1>
+            ${greetingMarkup}${paragraphMarkup}${codeMarkup}${detailMarkup}${summaryMarkup}${itemsMarkup}${actionMarkup}${footnoteMarkup}${noticeMarkup}
           </td></tr>
           <tr><td align="center" style="padding:22px 12px 0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;">
             <p style="margin:0 0 5px;">A service email from <a href="${escapeHtml(input.baseUrl)}" style="color:#293052;text-decoration:none;font-weight:700;">IslamicLib</a></p>
@@ -333,7 +337,8 @@ export async function sendNotificationEmail(input: {
       eyebrow: "NEW NOTIFICATION",
       title: input.title,
       greeting: input.name,
-      paragraphs: [input.body, ...(batchLines ? [batchLines] : [])],
+      paragraphs: [input.body],
+      summaryItems: input.batchItems?.map(item => ({ title: item.title, artistName: item.artistName, status: input.batchStatus })),
       action: actionUrl ? { label: "Open IslamicLib", url: actionUrl } : undefined,
     }),
   });
