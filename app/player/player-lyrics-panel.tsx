@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { centeredLyricScroll } from "@/lib/player/lyrics-scroll";
 import { SelectField } from "@/app/ui/select";
@@ -132,7 +132,9 @@ export function PlayerLyricsPanel({
               {lyrics.lines.length > 0 && <ol className="player-lyrics-lines" aria-label="Synchronized lyrics">
                 {lyrics.lines.map((line, index) => {
                   const lineText = textFor(line);
-                  return <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : index === activeIndex + 1 ? "lyric-next" : index < activeIndex ? "lyric-past" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
+                  const nextStart = lyrics.lines[index + 1]?.startMs;
+                  const progress = nextStart && nextStart > line.startMs ? Math.max(0, Math.min(1, (positionSeconds * 1000 - line.startMs) / (nextStart - line.startMs))) : 0;
+                  return <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : index === activeIndex + 1 ? "lyric-next" : index < activeIndex ? "lyric-past" : undefined} style={activeIndex === index ? { "--lyric-progress": `${progress * 100}%` } as CSSProperties : undefined} aria-current={activeIndex === index ? "time" : undefined}>
                   <button ref={(element) => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index); }} type="button" data-rtl={lyricsRtl || undefined} onClick={() => onSeek(line.startMs / 1_000)} aria-label={`Seek to ${formatLyricTime(line.startMs)}: ${lineText}`}>
                     <span className="player-lyric-time">{formatLyricTime(line.startMs)}</span>
                     <span className="player-lyric-copy">

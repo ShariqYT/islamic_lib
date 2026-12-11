@@ -11,6 +11,7 @@ import { getOfflineTrack } from "@/lib/player/offline-library";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestListenAccess } from "@/app/player/listen-gate";
 import { PlayerUiContext, type PlayerPanel, type PlayerUi } from "@/app/player/player-context";
+import { useArtworkHue } from "@/app/player/use-artwork-hue";
 import { MiniPlayer } from "@/app/player/mini-player";
 import dynamic from "next/dynamic";
 
@@ -30,6 +31,7 @@ export function PlayerShell() {
   const current = queue[currentIndex] ?? null;
   const currentId = current?.id;
   const currentSlug = current?.slug;
+  const artworkHue = useArtworkHue(current?.artworkUrl, current?.title ?? "");
   const playing = usePlayerStore((state) => state.playing);
   const position = usePlayerStore((state) => state.positionSeconds);
   const volume = usePlayerStore((state) => state.volume);
@@ -539,6 +541,7 @@ export function PlayerShell() {
     sleepTimerMode,
     sleepTimerEndsAt,
     lyricsPosition,
+    artworkHue,
     canUseLibrary: canSyncLibrary,
     toggle: togglePlayback,
     previous: previousTrack,

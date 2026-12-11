@@ -24,6 +24,7 @@ export type PlayerUi = {
   sleepTimerMode: SleepTimerMode;
   sleepTimerEndsAt: number | null;
   lyricsPosition: number;
+  artworkHue: number;
   canUseLibrary: boolean;
   toggle: () => void;
   previous: () => void;

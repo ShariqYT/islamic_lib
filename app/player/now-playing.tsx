@@ -14,7 +14,7 @@ import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { UpNext } from "@/app/player/up-next";
-import { formatTime, hueFor, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
+import { formatTime, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
 import { CastButton, LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { languageTag } from "@/lib/i18n/language";
 import { dismissToasts } from "@/app/ui/toast-viewport";
@@ -87,7 +87,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
   onClosed: () => void;
   onRestoreFocus: () => void;
 }) {
-  const { current, playing, loading, buffering, error, retry } = usePlayerUi();
+  const { current, playing, loading, buffering, error, retry, artworkHue } = usePlayerUi();
   const { t } = useI18n();
   const sheetRef = useRef<HTMLElement>(null);
   const artRef = useRef<HTMLDivElement>(null);
@@ -95,7 +95,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
   const [desktopPanel, setDesktopPanel] = useState<PlayerPanel>("lyrics");
   const panelChosen = useRef(panel !== null);
   const activeDesktopPanel = panel ?? desktopPanel;
-  const hue = hueFor(current.title);
+  const hue = artworkHue;
   const statusLabel = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.nowPlaying : t.player.paused;
 
   // Entrance / exit choreography.
@@ -249,6 +249,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
 
 /** Desktop side drawer for lyrics and the queue while browsing (the mini player stays usable). */
 export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
+  const { artworkHue } = usePlayerUi();
   const drawerRef = useRef<HTMLElement>(null);
   const { t } = useI18n();
 
@@ -267,7 +268,7 @@ export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; 
   }, [onClose]);
 
   return (
-    <aside ref={drawerRef} className="np-drawer" aria-label={t.player.panel}>
+    <aside ref={drawerRef} className="np-drawer" style={{ "--np-hue": artworkHue } as CSSProperties} aria-label={t.player.panel}>
       <button className="np-icon-button np-drawer-close" type="button" aria-label={t.player.closePanel} onClick={onClose}><X size={18} aria-hidden="true" /></button>
       <PlayerPanels idPrefix="np-drawer" panel={panel} onPanel={onPanel} />
     </aside>

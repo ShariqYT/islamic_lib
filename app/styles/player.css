@@ -396,3 +396,24 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
 .player-lyrics-lines .lyric-active .player-lyric-translation { color:inherit; opacity:.9; }
 .player-lyrics-embedded .player-lyrics-lines .lyric-active .player-lyric-translation { color:var(--np-ink); }
 .player-lyrics-embedded .player-lyrics-lines button[data-rtl] .player-lyric-translation { text-align:start; }
+
+/* Artwork-coloured player accents and playback-synchronised line highlight. */
+html .np-mini {
+  background: linear-gradient(110deg, hsl(var(--np-hue, 230) 35% 19% / .97), hsl(var(--np-hue, 230) 28% 10% / .97));
+  border-color: hsl(var(--np-hue, 230) 45% 60% / .3);
+}
+html .np-panels .player-lyrics-lines li.lyric-active {
+  position: relative; isolation: isolate; overflow: hidden; transform: none;
+  background: linear-gradient(110deg, hsl(var(--np-hue, 230) 32% 14%), hsl(var(--np-hue, 230) 35% 20%));
+  box-shadow: 0 0 0 1px hsl(var(--np-hue, 230) 70% 80% / .2), 0 8px 28px #0004, 0 0 22px hsl(var(--np-hue, 230) 80% 65% / .16);
+}
+html .np-panels .player-lyrics-lines li.lyric-active::before {
+  content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline-start: 0; width: var(--lyric-progress, 0%);
+  background: linear-gradient(90deg, hsl(var(--np-hue, 230) 70% 65% / .1), hsl(var(--np-hue, 230) 80% 75% / .23));
+  border-bottom: 2px solid hsl(var(--np-hue, 230) 85% 82% / .85); pointer-events: none;
+}
+html .np-panels .player-lyrics-lines li.lyric-active:has(button[data-rtl])::before { inset-inline-start: auto; inset-inline-end: 0; }
+html .np-panels .player-lyrics-lines li.lyric-active button { color: hsl(var(--np-hue, 230) 85% 90%); transform: none; }
+html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-copy { color: hsl(var(--np-hue, 230) 85% 90%); }
+html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-words { text-shadow: 0 0 12px hsl(var(--np-hue, 230) 90% 80% / .6), 0 0 25px hsl(var(--np-hue, 230) 85% 70% / .36); }
+html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-translation { color: #eff4f6; }

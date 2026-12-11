@@ -3,7 +3,7 @@ import { Toggle } from "@/app/ui/toggle";
 
 
 import { isDismissSwipe } from "@/lib/player/lyrics-scroll";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
 import { Captions, ListMusic, Maximize2, SkipForward, X } from "lucide-react";
@@ -14,7 +14,7 @@ import { languageTag } from "@/lib/i18n/language";
 
 /** The persistent player bar. On phones it collapses to artwork, title, play and next. */
 export function MiniPlayer({ hidden }: { hidden: boolean }) {
-  const { current, playing, loading, buffering, error, retry, next, drawer, openDrawer, closeDrawer, openSheet, clearQueue, queue, currentIndex } = usePlayerUi();
+  const { current, playing, loading, buffering, error, retry, next, drawer, openDrawer, closeDrawer, openSheet, clearQueue, queue, currentIndex, artworkHue } = usePlayerUi();
   const upcoming = Math.max(0, queue.length - currentIndex - 1);
   const { t } = useI18n();
   const status = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.playing : t.player.paused;
@@ -51,7 +51,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
   }
 
   return (
-    <div ref={rootRef} className="np-mini"
+    <div ref={rootRef} className="np-mini" style={{ "--np-hue": artworkHue } as CSSProperties}
       onPointerDown={(event) => {
         if (hidden || !isPhone() || event.pointerType !== "touch" || !event.isPrimary || (event.target as Element).closest('input, .ui-slider, [role="slider"]')) return;
         swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY };

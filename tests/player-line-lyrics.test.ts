@@ -20,6 +20,7 @@ describe("line highlighting in player", () => {
     let active = element.querySelector('li[aria-current="time"]');
     expect(active?.textContent).toContain("السطر الأول");
     expect(active?.textContent).toContain("First translation");
+    expect((active as HTMLElement).style.getPropertyValue("--lyric-progress")).toBe("12.5%");
     expect(active?.querySelector("[data-word-state]")).toBeNull();
     await act(async () => { root!.render(createElement(PlayerLyricsPanel, { ...props, positionSeconds: 5.5 })); });
     active = element.querySelector('li[aria-current="time"]');
