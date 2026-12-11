@@ -302,7 +302,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
                 </span>
               )
             ) : (
-              <span className="update-status-pill">Production build</span>
+              <span className="update-status-pill">Update status not checked</span>
             )}
           </div>
           <div className="update-checker-title">
@@ -355,6 +355,14 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
             </Button>
         </div>
       </div>
+
+      {!compact && <div className="update-checker-notes">
+        <b>Changes in this build</b>
+        <ul className="md-ul">
+          <li>Player bar, Now Playing and Zen mode use available recording artwork for their backgrounds.</li>
+          <li>The theme remains visible when artwork is unavailable.</li>
+        </ul>
+      </div>}
 
       {result?.notes ? (
         <div className="update-checker-notes">

@@ -957,7 +957,7 @@ export function SettingsScreen({
               <Text style={styles.menuRowSub} numberOfLines={2}>
                 {updateInfo?.hasUpdate
                   ? `Update available · v${updateInfo.latestVersion}`
-                  : 'Checked against GitHub Releases · ShariqYT/islamic_lib'}
+                  : updateInfo ? `Latest checked release · ${updateInfo.tagName}` : 'Update status not checked'}
               </Text>
             </View>
             <Pressable
@@ -978,8 +978,14 @@ export function SettingsScreen({
             </Pressable>
           </View>
 
+          <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.line }}>
+            <Text style={{ color: t.text, fontSize: 12.5, fontFamily: t.fonts.uiBold }}>Changes in this build</Text>
+            <Text style={[styles.menuRowSub, { marginTop: 6 }]}>
+              The mini-player and Now Playing show available recording artwork and use it for their backgrounds. When artwork is unavailable, the current theme remains visible.
+            </Text>
+          </View>
           <Text style={[styles.menuRowSub, { marginTop: 12 }]}>
-            Coming soon: advanced video playback is planned for a future release. Video playback is not available yet.
+            Video playback is not available in this app.
           </Text>
           {updateInfo?.notes ? (
             <View
