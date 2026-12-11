@@ -4,7 +4,7 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { AuthRateLimitModel } from "@/models/auth-rate-limit";
 
 export async function consumeAuthAttempt(input: {
-  purpose: "visitor-stats" | "translation" | "login" | "register" | "verification" | "verification-code" | "verification-resend" | "password-reset" | "account-security" | "email-change" | "account-deletion" | "catalog-deletion" | "submission" | "admin-bulk-upload" | "creator-bulk-upload" | "submission-cancel" | "copyright-report" | "copyright-evidence" | "user-management" | "player-sync" | "feedback" | "profile-avatar" | "bulk-email-test";
+  purpose: "visitor-stats" | "translation" | "login" | "register" | "verification" | "verification-code" | "verification-resend" | "password-reset" | "account-security" | "email-change" | "account-deletion" | "catalog-deletion" | "submission" | "admin-bulk-upload" | "creator-bulk-upload" | "submission-cancel" | "copyright-report" | "copyright-evidence" | "user-management" | "player-sync" | "feedback" | "profile-avatar";
   email: string;
   request: Request;
   limit: number;

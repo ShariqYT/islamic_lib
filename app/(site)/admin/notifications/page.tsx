@@ -8,7 +8,6 @@ import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getAdminNotificationOverview } from "@/lib/admin/notifications";
 import { AdminPageHeader, formatCount } from "@/app/(site)/admin/admin-ui";
-import { BulkEmailTest } from "@/app/(site)/admin/notifications/bulk-email-test";
 
 export const metadata = { title: "Notification delivery", robots: { index: false, follow: false } };
 
@@ -83,7 +82,6 @@ async function AdminNotificationsContent() {
         <DeliveryCard title="Account notifications" description="Verification, security, and submission updates sent to account holders." icon={<Mail size={17} />} counts={overview.notifications} retryHref="/admin/submissions" retryLabel="Open submission queue to send emails" />
         <DeliveryCard title="Rights report emails" description="Receipt and decision messages for copyright claimants." icon={<Flag size={17} />} counts={overview.copyrightEmails} retryHref="/admin/copyright" retryLabel="Open rights reports to retry" />
       </div>
-      <BulkEmailTest />
       <p className="admin-footnote"><ShieldCheck size={14} aria-hidden="true" /> Retry controls live in the related review queues and send real email when SMTP is configured.</p>
     </main>
   );
