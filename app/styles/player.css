@@ -417,3 +417,19 @@ html .np-panels .player-lyrics-lines li.lyric-active button { color: hsl(var(--n
 html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-copy { color: hsl(var(--np-hue, 230) 85% 90%); }
 html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-words { text-shadow: 0 0 12px hsl(var(--np-hue, 230) 90% 80% / .6), 0 0 25px hsl(var(--np-hue, 230) 85% 70% / .36); }
 html .np-panels .player-lyrics-lines li.lyric-active .player-lyric-translation { color: #eff4f6; }
+
+/* Five-band equalizer, shared by the mini player and now-playing view. */
+.np-equalizer-overlay { z-index: 410; }
+.np-equalizer-dialog { z-index: 411; width: min(480px, calc(100vw - 28px)); max-height: min(90dvh, 720px); overflow: auto; }
+.np-equalizer-heading, .np-equalizer-power, .np-equalizer-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.np-equalizer-heading .ui-dialog-description { margin-top: 6px; }
+.np-equalizer-close { display: grid; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; place-items: center; border: 1px solid var(--line); border-radius: 11px; color: var(--ink); background: var(--surface); cursor: pointer; }
+.np-equalizer-power { margin: 18px 0 12px; font-size: 13px; font-weight: 700; }
+.np-equalizer-status { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.np-equalizer-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 16px; }
+.np-equalizer-preset { padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: var(--surface); font-size: 11px; font-weight: 650; cursor: pointer; }
+.np-equalizer-preset[aria-pressed="true"] { color: var(--ui-primary-ink); background: var(--ui-primary); border-color: var(--ui-primary); }
+.np-equalizer-bands { display: grid; gap: 8px; }
+.np-equalizer-band > div:first-child { display: flex; justify-content: space-between; color: var(--ink); font-size: 12px; }
+.np-equalizer-band > div:first-child span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.np-equalizer-footer { margin-top: 16px; color: var(--muted); font-size: 12px; }

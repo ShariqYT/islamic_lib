@@ -11,6 +11,7 @@ import { getOfflineTrack } from "@/lib/player/offline-library";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestListenAccess } from "@/app/player/listen-gate";
 import { PlayerUiContext, type PlayerPanel, type PlayerUi } from "@/app/player/player-context";
+import { useEqualizer } from "@/app/player/use-equalizer";
 import { useArtworkHue } from "@/app/player/use-artwork-hue";
 import { MiniPlayer } from "@/app/player/mini-player";
 import dynamic from "next/dynamic";
@@ -55,7 +56,6 @@ export function PlayerShell() {
   const autoplay = usePlayerStore((state) => state.autoplay);
   const setAutoplay = usePlayerStore((state) => state.setAutoplay);
   const continueWith = usePlayerStore((state) => state.continueWith);
-  const cast = useRemotePlayback(audioRef);
   const seekRequest = usePlayerStore((state) => state.seekRequest);
   const consumeSeekRequest = usePlayerStore((state) => state.consumeSeekRequest);
   const updatedAt = usePlayerStore((state) => state.updatedAt);
@@ -110,6 +110,9 @@ export function PlayerShell() {
   const sourceIsCurrent = Boolean(currentId && mediaSource?.trackId === currentId);
   const sourceUrl = sourceIsCurrent ? mediaSource?.url ?? "" : "";
   const lyricsPosition = lyricsClock.trackId === currentId ? lyricsClock.position : position;
+  const equalizer = useEqualizer(audioRef, sourceUrl, setPosition);
+  const audioKey = `${currentId ?? "empty"}-${equalizer.active ? "eq" : "direct"}`;
+  const cast = useRemotePlayback(audioRef, audioKey);
 
   const refreshSyncedPlayer = useCallback(async () => {
     try {
@@ -337,7 +340,7 @@ export function PlayerShell() {
     } else {
       audio.pause();
     }
-  }, [playing, sourceUrl, volume, setPlaying]);
+  }, [playing, sourceUrl, volume, setPlaying, audioKey]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -448,6 +451,12 @@ export function PlayerShell() {
     setLoading(true);
     setError("");
     try {
+      const existing = audioRef.current;
+      if (existing && sourceUrl && existing.src === sourceUrl && !existing.error && existing.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        await existing.play();
+        setPlaying(true);
+        return;
+      }
       const url = await refreshSource(currentSlug, currentId);
       const audio = audioRef.current;
       if (audio) {
@@ -542,6 +551,7 @@ export function PlayerShell() {
     sleepTimerEndsAt,
     lyricsPosition,
     artworkHue,
+    equalizer,
     canUseLibrary: canSyncLibrary,
     toggle: togglePlayback,
     previous: previousTrack,
@@ -571,7 +581,9 @@ export function PlayerShell() {
 
   const audioElement = (
     <audio
+      key={audioKey}
       ref={audioRef}
+      crossOrigin={equalizer.active ? "anonymous" : undefined}
       preload="metadata"
       x-webkit-airplay="allow"
       onPlay={() => { if (currentId) recordHistory(currentId); }}
@@ -596,7 +608,10 @@ export function PlayerShell() {
       onPlaying={() => setBuffering(false)}
       onCanPlay={() => setBuffering(false)}
       onEnded={handleEnded}
-      onError={() => { if (playing) setError("Audio link expired or unavailable. Press Play to refresh it."); }}
+      onError={() => {
+        if (equalizer.active) { equalizer.fallback(); return; }
+        if (playing) setError("Audio link expired or unavailable. Press Play to refresh it.");
+      }}
     />
   );
 

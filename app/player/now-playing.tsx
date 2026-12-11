@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { gsap } from "gsap";
 import { Captions, ChevronDown, Info, ListMusic, LoaderCircle, X } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
+import { EqualizerControl } from "@/app/player/equalizer-control";
 import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { UpNext } from "@/app/player/up-next";
@@ -219,6 +220,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
           <div className="np-reveal"><TransportControls size="lg" /></div>
           <div className="np-utilities np-reveal">
             <VolumeSlider className="np-volume-wide" />
+            <EqualizerControl />
             <CastButton />
             <SleepTimerMenu />
           </div>

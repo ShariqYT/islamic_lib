@@ -10,6 +10,7 @@ import { Captions, ListMusic, Maximize2, SkipForward, X } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { Equalizer, LikeButton, PlayToggle, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { usePlayerUi } from "@/app/player/player-context";
+import { EqualizerControl } from "@/app/player/equalizer-control";
 import { languageTag } from "@/lib/i18n/language";
 
 /** The persistent player bar. On phones it collapses to artwork, title, play and next. */
@@ -88,6 +89,7 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
         <ProgressBar variant="compact" />
       </div>
       <div className="np-mini-tools">
+        <EqualizerControl />
         <Toggle className="np-icon-button" type="button" aria-label={t.player.lyrics} pressed={drawer === "lyrics"} data-active={drawer === "lyrics" ? "true" : undefined} onClick={() => togglePanel("lyrics")}><Captions size={18} aria-hidden="true" /></Toggle>
         <Toggle className="np-icon-button np-queue-button" type="button" aria-label={upcoming ? fill(t.player.upNextQueued, { count: upcoming }) : t.player.upNext} pressed={drawer === "queue"} data-active={drawer === "queue" ? "true" : undefined} onClick={() => togglePanel("queue")}>
           <ListMusic size={18} aria-hidden="true" />{upcoming ? <span className="np-badge" aria-hidden="true">{upcoming > 99 ? "99+" : upcoming}</span> : null}
