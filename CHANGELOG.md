@@ -15,6 +15,10 @@ These changes are in the source tree and require a new deployment or app build. 
 - Refined statistics, notification and submission refresh behavior, and creator bulk-notification emails.
 - Removed automatic Google lyric translation; provided lyrics and translations remain available.
 
+### Release tooling
+
+- Local builders stage installers with stable filenames and record build versions for the local publisher. Existing files with those names are overwritten.
+
 ### Windows desktop
 
 - Added artwork-based backgrounds to the player bar, Now Playing and Zen mode, with the theme as a fallback.

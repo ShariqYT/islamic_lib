@@ -47,6 +47,10 @@ IslamicLib v1.2.1 improves player presentation, sharing, catalog details, and li
 - Updated the About page, statistics presentation, notification and submission refresh behavior, and creator bulk-notification emails.
 - Removed automatic Google lyric translation; supplied lyrics and translations remain available where provided.
 
+#### Release Tooling
+
+- Local builds now stage installers using the default release filenames. The local publisher checks build-version markers before publishing.
+
 ---
 
 ### Built By

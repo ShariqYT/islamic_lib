@@ -3,9 +3,14 @@ setlocal EnableExtensions
 rem ============================================================
 rem  IslamicLib Player — Local Production Release APK build
 rem  Uses 0 GitHub Actions minutes!
-rem  Outputs: ..\..\dist-releases\IslamicLib-Android-v^<version^>.apk
+rem  Outputs: ..\..\dist-releases\IslamicLib-Android-latest.apk
 rem ============================================================
 cd /d "%~dp0"
+
+rem Invalidate the old build marker before starting, so a failed build cannot be published as new.
+if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
+if exist "%~dp0..\..\dist-releases\android-build-version.txt" del "%~dp0..\..\dist-releases\android-build-version.txt"
+if exist "%~dp0..\..\dist-releases\android-build-version.txt" ( echo ERROR: Could not clear the Android build marker. & exit /b 1 )
 
 rem Clean up any leftover X: subst mapping from earlier script version
 subst X: /d >nul 2>nul
@@ -136,18 +141,19 @@ cd android
 call gradlew.bat assembleRelease || exit /b 1
 cd ..
 
-rem Use the app version in the staged filename; never relabel an older APK.
+rem Stage the successful build with a stable filename and record its verified version.
 for /f "delims=" %%V in ('node -p "require('./app.json').expo.version"') do set "VERSION=%%V"
 if not defined VERSION ( echo ERROR: Could not read Android version. & exit /b 1 )
 set "APK=%~dp0android\app\build\outputs\apk\release\app-release.apk"
 if not exist "%APK%" ( echo ERROR: Expected release APK not found: %APK% & exit /b 1 )
 if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
-copy /Y "%APK%" "%~dp0..\..\dist-releases\IslamicLib-Android-v%VERSION%.apk" >nul || exit /b 1
+copy /Y "%APK%" "%~dp0..\..\dist-releases\IslamicLib-Android-latest.apk" >nul || exit /b 1
+>"%~dp0..\..\dist-releases\android-build-version.txt" echo %VERSION% || exit /b 1
 
 echo.
 echo ============================================================
 echo  DONE! Release APK copied to:
-echo    %~dp0..\..\dist-releases\IslamicLib-Android-v%VERSION%.apk
-echo  Previous unversioned files, if present, were not removed.
+echo    %~dp0..\..\dist-releases\IslamicLib-Android-latest.apk
+echo  This filename is overwritten by each successful build.
 echo ============================================================
 endlocal

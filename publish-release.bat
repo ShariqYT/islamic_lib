@@ -31,25 +31,25 @@ if errorlevel 1 (
 
 if not exist "dist-releases" mkdir "dist-releases"
 
-echo Checking versioned installers for %TAG%...
-set "EXE=dist-releases\IslamicLib_%VERSION%_x64-setup.exe"
-set "MSI=dist-releases\IslamicLib_%VERSION%_x64_en-US.msi"
-set "APK=dist-releases\IslamicLib-Android-v%VERSION%.apk"
-for %%F in ("!EXE!" "!MSI!" "!APK!") do (
+echo Checking installers and build versions for %TAG%...
+node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile-rn/app.json').expo.version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
+set "EXE=dist-releases\IslamicLib-Windows-Setup.exe"
+set "MSI=dist-releases\IslamicLib-Windows.msi"
+set "APK=dist-releases\IslamicLib-Android-latest.apk"
+for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "dist-releases\android-build-version.txt") do (
   if not exist "%%~F" (
-    echo ERROR: Missing %%~F. Build all three installers before publishing.
+    echo ERROR: Missing %%~F. Build both platforms with the current scripts before publishing.
     exit /b 1
   )
 )
-rem Stable release aliases allow already-installed apps to find updates.
-rem Copies are created outside dist-releases so local filenames retain versions.
-set "LEGACY=%TEMP%\IslamicLib-release-%VERSION%"
-if not exist "!LEGACY!" mkdir "!LEGACY!"
-copy /Y "!EXE!" "!LEGACY!\IslamicLib-Windows-Setup.exe" >nul || exit /b 1
-copy /Y "!MSI!" "!LEGACY!\IslamicLib-Windows.msi" >nul || exit /b 1
-copy /Y "!APK!" "!LEGACY!\IslamicLib-Android-latest.apk" >nul || exit /b 1
-set "FILES="!LEGACY!\IslamicLib-Windows-Setup.exe" "!LEGACY!\IslamicLib-Windows.msi" "!LEGACY!\IslamicLib-Android-latest.apk""
-echo   Found all versioned installers and staged updater compatibility copies.
+set "WINDOWS_BUILT="
+set "ANDROID_BUILT="
+set /p WINDOWS_BUILT=<"dist-releases\windows-build-version.txt"
+set /p ANDROID_BUILT=<"dist-releases\android-build-version.txt"
+if not "!WINDOWS_BUILT!"=="!VERSION!" ( echo ERROR: Windows installer marker does not match %TAG%. Rebuild Windows. & exit /b 1 )
+if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker does not match %TAG%. Rebuild Android. & exit /b 1 )
+set "FILES="!EXE!" "!MSI!" "!APK!""
+echo   Found default installer filenames with matching build markers.
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...

@@ -39,8 +39,8 @@ apps\desktop\build-windows.bat
 
 Produces, in `apps/desktop/src-tauri/target/release/bundle/`:
 
-- `msi\IslamicLib_<version>_x64_en-US.msi` → staged with the same versioned filename
-- `nsis\IslamicLib_<version>_x64-setup.exe` → staged with the same versioned filename
+- `msi\IslamicLib_<version>_x64_en-US.msi` → `dist-releases\IslamicLib-Windows.msi`
+- `nsis\IslamicLib_<version>_x64-setup.exe` → `dist-releases\IslamicLib-Windows-Setup.exe`
 
 **Android (on a machine with the Android SDK):**
 
@@ -48,9 +48,9 @@ Produces, in `apps/desktop/src-tauri/target/release/bundle/`:
 apps\mobile-rn\build-android-release.bat
 ```
 
-Produces `app-release.apk` → stage as `IslamicLib-Android-v<version>.apk`. The build checks that the generated native project's version and versionCode match `app.json`.
+Produces `app-release.apk` → `dist-releases\IslamicLib-Android-latest.apk`. The build checks that the generated native project's version and versionCode match `app.json`.
 
-Only fixed-name installers are uploaded to GitHub for updater compatibility; versioned local files remain in `dist-releases`. The operating system still controls installation.
+The stable filenames in `dist-releases` are overwritten by subsequent successful builds. Each builder records the app version in its own marker; the local publisher requires both markers to match the release version. A marker only records the successful build version, not artifact integrity or signing. The operating system still controls installation.
 
 If `android/` already exists, configuration changes such as the new orientation
 setting are not applied automatically by the build script. Back up any manual
@@ -71,8 +71,7 @@ cd apps\mobile-rn && npm install
 Keep `package-lock.json` and never install with pnpm or yarn here: the lockfile
 is what pins `react-native-reanimated` 4.8.1 with `react-native-worklets` 0.13.2.
 
-Copy all three (plus `latest.json`) into `dist-releases\` at the repo root.
-`publish-release.bat` reads exactly that folder.
+Both builders stage the three installers in `dist-releases\`; no manual copying is needed. `publish-release.bat` uploads the manifest from `public\releases\latest.json`.
 
 **Or let CI build them:** publishing the release triggers
 `.github/workflows/native-apps.yml`; its `check` job skips any platform whose
@@ -92,7 +91,7 @@ The publisher saves GitHub installer download counts in MongoDB before replacing
 - Local Windows publishing: install the root dependencies and set `MONGODB_URI` in the environment or your ignored `.env.local` (never commit it).
 - GitHub Actions publishing: configure `MONGODB_URI` as a repository Actions secret. The workflow fails closed if it is missing or unreachable.
 
-After deploying the statistics feature, use **Refresh download counts** on the admin dashboard once to capture existing assets, then verify the counts on the home page. The daily maintenance cron also snapshots them when configured. Counts saved by asset ID remain in the database after deletion or replacement and are not counted twice. Back up the database as usual; losing the database loses the saved history.
+After deploying the statistics feature, use **Refresh download counts** on the admin dashboard once to capture existing assets, then verify the counts on the home page. The daily download-count sync also snapshots them when configured. Counts saved by asset ID remain in the database after deletion or replacement and are not counted twice. Back up the database as usual; losing the database loses the saved history.
 
 Deleting or replacing an asset or release directly in GitHub bypasses these safeguards. In that case only the last successful snapshot survives; downloads between that snapshot and manual deletion cannot be recovered. Counts for assets deleted before snapshotting began cannot be reconstructed. Downloads may arrive between a final API read and deletion, so even guarded deletion cannot guarantee the exact last increment. Counts reflect downloads, not installations or unique people.
 
@@ -109,8 +108,7 @@ It:
 1. reads the installers from `dist-releases\`;
 2. rewrites `public\releases\latest.json`;
 3. creates (or updates) `vX.Y.Z`, marks it *latest*, and applies
-   `RELEASE_NOTES_v<version>.md` (`--generate-notes` when the notes file is
-   missing, so a release never ships without Release Notes);
+   `RELEASE_NOTES_v<version>.md` (the publisher stops if the file is missing or fails its format check);
 4. **only then** deletes assets from earlier published releases, provided GitHub confirms this is the latest stable release and all three named installers and `latest.json` are uploaded and nonempty. Tags and release entries are retained.
 
 If any required installer is missing from the latest release, cleanup fails and **leaves older releases untouched**. The publisher does not substitute a debug APK. Build and test all three installers and `latest.json` before publishing.
