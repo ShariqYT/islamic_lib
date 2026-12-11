@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GoogleTranslationControl } from "@/app/ui/google-translation-control";
-import { lyricsText, translationLanguage, type TranslationLanguage } from "@/lib/translation/shared";
 import { Captions, LoaderCircle, X } from "lucide-react";
 import { centeredLyricScroll } from "@/lib/player/lyrics-scroll";
 import { SelectField } from "@/app/ui/select";
@@ -46,7 +44,6 @@ export function PlayerLyricsPanel({
   const [error, setError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [selectedLanguage, setSelectedLanguage] = useState("original");
-  const [generated, setGenerated] = useState<{ lines: string[]; target: TranslationLanguage } | null>(null);
   const lineRefs = useRef(new Map<number, HTMLButtonElement>());
   const onEmptyRef = useRef(onEmpty);
   useEffect(() => { onEmptyRef.current = onEmpty; }, [onEmpty]);
@@ -83,8 +80,7 @@ export function PlayerLyricsPanel({
   const hasTranslation = Boolean(lyrics?.unsyncedTranslation || lyrics?.lines.some((line) => line.translation));
   const translationLabel = lyrics?.translationLanguage || "Translation";
   const showingTranslation = selectedLanguage !== "original";
-  const showingGoogle = selectedLanguage === "google" && generated !== null;
-  const textFor = (line: LyricLine, index: number) => showingGoogle ? generated.lines[index] : showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
+  const textFor = (line: LyricLine) => showingTranslation ? line.translation || "Translation unavailable for this line." : line.text;
   const contentRef = useRef<HTMLDivElement>(null);
   const userScrolledAt = useRef(0);
 
@@ -101,16 +97,16 @@ export function PlayerLyricsPanel({
     container.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [activeIndex]);
 
-  const lyricLang = showingGoogle ? generated.target : showingTranslation ? languageTag(lyrics?.translationLanguage) : languageTag(lyrics?.language);
+  const lyricLang = showingTranslation ? languageTag(lyrics?.translationLanguage) : languageTag(lyrics?.language);
   // Right-to-left lyrics keep their transliteration on the same edge so each pair reads as one line.
-  const displayedLanguage = showingGoogle ? generated.target : showingTranslation ? lyrics?.translationLanguage : lyrics?.language;
+  const displayedLanguage = showingTranslation ? lyrics?.translationLanguage : lyrics?.language;
   const lyricsRtl = isRightToLeft(displayedLanguage) || (!displayedLanguage && hasArabicScript(lyrics?.lines[0]?.text));
 
   return <section className={`player-lyrics${variant === "embedded" ? " player-lyrics-embedded" : ""}`} aria-label="Lyrics" aria-busy={loading}>
     <header className="player-lyrics-heading">
       {variant === "floating" ? <h2><Captions size={18} aria-hidden="true" /> Lyrics</h2> : <span className="player-lyrics-label">{lyrics?.lines.length ? "Live lyrics" : "Lyrics"}{lyrics?.language ? ` · ${lyrics.language}` : ""}</span>}
       <div className="player-lyrics-tools">
-        {hasTranslation || generated ? (
+        {hasTranslation ? (
           <SelectField
             id="player-lyrics-language"
             aria-label="Lyrics language"
@@ -121,7 +117,6 @@ export function PlayerLyricsPanel({
             options={[
               { value: "original", label: `Original${lyrics?.lines.some(line => line.translation) ? " + translation" : ""}${lyrics?.language ? ` · ${lyrics.language}` : ""}` },
               ...(hasTranslation ? [{ value: "translation", label: translationLabel }] : []),
-              ...(generated ? [{ value: "google", label: `${translationLanguage(generated.target)?.name} · Google · unreviewed` }] : []),
             ]}
           />
         ) : null}
@@ -136,7 +131,7 @@ export function PlayerLyricsPanel({
             : <>
               {lyrics.lines.length > 0 && <ol className="player-lyrics-lines" aria-label="Synchronized lyrics">
                 {lyrics.lines.map((line, index) => {
-                  const lineText = textFor(line, index);
+                  const lineText = textFor(line);
                   return <li key={`${line.startMs}-${index}`} className={activeIndex === index ? "lyric-active" : index === activeIndex + 1 ? "lyric-next" : index < activeIndex ? "lyric-past" : undefined} aria-current={activeIndex === index ? "time" : undefined}>
                   <button ref={(element) => { if (element) lineRefs.current.set(index, element); else lineRefs.current.delete(index); }} type="button" data-rtl={lyricsRtl || undefined} onClick={() => onSeek(line.startMs / 1_000)} aria-label={`Seek to ${formatLyricTime(line.startMs)}: ${lineText}`}>
                     <span className="player-lyric-time">{formatLyricTime(line.startMs)}</span>
@@ -149,12 +144,9 @@ export function PlayerLyricsPanel({
                 </li>})}
               </ol>}
               {!showingTranslation && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.language)}>{lyrics.unsyncedText}</p>}
-              {showingTranslation && !showingGoogle && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p>}
-              {showingGoogle && lyrics.unsyncedText && <p className="player-lyrics-unsynced" dir={translationLanguage(generated.target)?.dir} lang={generated.target}>{generated.lines[lyrics.lines.length]}</p>}
+              {showingTranslation && lyrics.unsyncedTranslation && <p className="player-lyrics-unsynced" dir="auto" lang={languageTag(lyrics.translationLanguage)}>{lyrics.unsyncedTranslation}</p>}
             </>}
     </div>
-    {showingGoogle && <p className="player-lyrics-sync-note">{translationLanguage(generated.target)?.name} · Google translation / unreviewed. Timings follow original lines, not translated word timestamps.</p>}
-    {lyrics && !loading && !error && <GoogleTranslationControl slug={slug} source={lyricsText(lyrics)} onResult={(lines, target) => { setGenerated({ lines, target }); setSelectedLanguage("google"); }} onReset={() => setSelectedLanguage("original")} />}
     {lyrics?.lines.length ? <p className="player-lyrics-sync-note">Lyrics and matching translations highlight together by line. Tap a line to jump.</p> : <p className="player-lyrics-sync-note">Live lyric timing becomes available as soon as line timing is added.</p>}
   </section>;
 }

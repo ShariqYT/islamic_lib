@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/app/ui/select", () => ({ SelectField: () => null }));
-vi.mock("@/app/ui/google-translation-control", () => ({ GoogleTranslationControl: () => null }));
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root | undefined;

@@ -454,15 +454,8 @@ html[dir="rtl"] .ui-switch[aria-checked="true"] .ui-switch-thumb { transform: tr
 .quran-reciter-field > label { color:var(--muted); font-size:12px; font-weight:600; }
 .quran-reciter-field .ui-select-trigger { width:100%; min-width:0; }
 
-.google-translation-control { margin:10px 0; padding:10px; border:1px solid var(--line); border-radius:12px; min-width:0; font-size:12px; }
-.google-translation-control .ui-disclosure-trigger { cursor:pointer; font-weight:650; line-height:1.5; }
-.google-translation-control p { margin:8px 0; line-height:1.6; overflow-wrap:anywhere; }
-.google-translation-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-.google-translation-control .ui-select-trigger { width:100%; min-width:0; }
 .google-preview-notice { padding:8px; font-size:11px; line-height:1.5; }
 .language-menu { max-height:min(var(--radix-dropdown-menu-content-available-height,80dvh),calc(100dvh - 24px)); overflow:auto; overscroll-behavior:contain; }
-.player-lyrics .google-translation-control { flex-shrink:0; margin:6px 12px; color:var(--np-muted); border-color:var(--np-line); max-height:200px; overflow:auto; }
-.player-lyrics .google-translation-control .ui-select-trigger { color:var(--ink); background:var(--surface); }
 .language-inline-container { min-width:0; width:100%; }
 
 /* Site-wide Radix primitives inherit the existing light/dark design tokens. */

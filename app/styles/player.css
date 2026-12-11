@@ -383,7 +383,6 @@ html .np-shortcuts, .np-shortcuts { margin: 18px 0 0; color: var(--np-muted); fo
   .player-lyrics-embedded .lyric-active button { transform:none; }
 }
 @media(max-width:768px) {
-  .np-sheet:not([data-view="art"]) .np-side:has(.google-translation-control[data-state="open"]) { flex-basis:520px; min-height:520px; }
 }
 /* Radix sliders retain the player's contrast and responsive grid placement. */
 .np-progress-full .ui-slider { grid-area:bar; }

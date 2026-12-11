@@ -86,44 +86,6 @@ test("a downward touch swipe closes the mini player and clears playback", async 
   expect(await page.locator("audio").evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
 });
 
-test("Google lyric translation keeps timing and original text available and reports provider failures", async ({ page }) => {
-  await page.locator(".np-mini-copy").click();
-  await page.locator(".np-mobile-tabs").getByRole("button", { name: "Lyrics", exact: true }).click();
-  await expect(page.locator(".player-lyrics-lines li")).toHaveCount(40);
-  const controls = page.locator(".player-lyrics .google-translation-control");
-  await controls.locator(".ui-disclosure-trigger").click();
-  await page.route("**/api/translate", (route) => route.fulfill({ status: 503, json: { error: "Google Cloud Translation is not configured." } }));
-  await controls.getByRole("button", { name: "Translate with Google" }).click();
-  await expect(controls.getByRole("status")).toContainText("not configured");
-  await expect(page.locator(".player-lyrics-lines li").first()).toContainText(lyrics.lines[0].text);
-  await page.unroute("**/api/translate");
-  await page.route("**/api/translate", (route) => {
-    const body = route.request().postDataJSON();
-    return route.fulfill({ json: { lines: lyrics.lines.map((_, i) => `हिन्दी पंक्ति ${i}`), revision: body.revision, totalBatches: 1, generated: true } });
-  });
-  await controls.getByRole("button", { name: "Translate with Google" }).click();
-  await expect(page.locator(".player-lyrics-lines li").first()).toContainText("हिन्दी पंक्ति 0");
-  await expect(page.locator(".player-lyrics-lines button").nth(15)).toHaveAttribute("aria-label", /0:30/);
-  await expect(controls.getByRole("status")).toContainText("unreviewed");
-  await controls.getByRole("button", { name: "Show original" }).click();
-  await expect(page.locator(".player-lyrics-lines li").first()).toContainText(lyrics.lines[0].text);
-});
-
-test("mobile Google interface translation controls are reachable and the original language remains available", async ({ page }) => {
-  await page.locator(".nav-toggle").click();
-  const control = page.locator(".mobile-nav-language .google-translation-control");
-  await control.locator(".ui-disclosure-trigger").click();
-  await control.getByRole("combobox", { name: "Interface translation language" }).click();
-  await page.getByRole("option", { name: "Bengali", exact: true }).click();
-  await expect(page.locator(".mobile-nav-panel")).toBeVisible();
-  await expect(control.getByRole("combobox")).toContainText("Bengali");
-  await page.route("**/api/translate", (route) => route.fulfill({ status: 503, json: { error: "Google Cloud Translation is not configured." } }));
-  await control.getByRole("button", { name: "Translate with Google" }).click();
-  await expect(control.getByRole("status")).toContainText("not configured");
-  await expect(page.locator(".mobile-nav-language .language-inline").getByRole("button", { name: "English", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-});
-
 test("Radix player sliders and tabs work by keyboard and dialog returns focus", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const opener = page.locator('.np-mini-copy');
