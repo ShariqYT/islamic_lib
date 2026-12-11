@@ -2,18 +2,27 @@
 
 import { ShareButton, scriptOf } from "@/app/ui/share-button";
 
-/** Share a recording: its link (with a preview image) or a picture card with the title and first line. */
+/** Share a recording link or a title-led picture card. */
 export function TrackShareButton({ track }: { track: { slug: string; title: string; transliteration: string; artist: string; language: string; firstLine: { text: string; translation?: string } | null } }) {
-  const titleScript = scriptOf(track.title, track.language);
+  // Mixed-script titles follow their first strong character rather than switching
+  // the whole title to RTL merely because it contains Arabic in parentheses.
+  const firstStrong = track.title.match(/[A-Za-z\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/u)?.[0] ?? "";
+  const titleScript = scriptOf(firstStrong, track.language);
   return (
     <ShareButton request={{
       title: `${track.title} — ${track.artist}`,
       text: `Listen to ${track.title} by ${track.artist} on IslamicLib`,
-      path: `/tracks/${track.slug}`,
+      path: `/tracks/${encodeURIComponent(track.slug)}`,
       filename: `${track.slug}.png`,
-      card: titleScript === "latin"
-        ? { kicker: `${track.language} nasheed`, primary: track.firstLine ? { text: track.firstLine.text, script: scriptOf(track.firstLine.text, track.language) } : { text: track.title, script: "latin" }, secondary: track.firstLine?.translation ?? (track.firstLine ? undefined : track.transliteration || undefined), reference: `${track.title} · ${track.artist}`, tone: "nasheed" }
-        : { kicker: `${track.language} nasheed`, primary: { text: track.title, script: titleScript }, secondary: track.transliteration || track.firstLine?.translation, reference: `${track.transliteration || track.title} · ${track.artist}`, tone: "nasheed" },
+      card: {
+        layout: "recording",
+        kicker: "Recording",
+        primary: { text: track.title, script: titleScript },
+        secondary: track.transliteration || undefined,
+        secondaryScript: track.transliteration ? scriptOf(track.transliteration, track.language) : undefined,
+        reference: `${track.transliteration || track.title} · ${track.artist}`,
+        tone: "nasheed",
+      },
     }} />
   );
 }

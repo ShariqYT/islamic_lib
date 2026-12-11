@@ -15,6 +15,8 @@ export type ShareCardInput = {
   reference: string;
   url: string;
   tone: "quran" | "nasheed";
+  /** Recording cards use the dedicated title-led layout. */
+  layout?: "recording";
 };
 
 const WIDTH = 1080;
@@ -64,6 +66,7 @@ async function ensureFonts(input: ShareCardInput) {
   if (typeof document === "undefined" || !document.fonts) return;
   const loads = [document.fonts.load(`700 40px ${fontStacks.latin}`, input.reference), document.fonts.load(`400 40px ${fontStacks.latin}`, input.secondary || "a")];
   if (input.primary) loads.push(document.fonts.load(`400 60px ${fontStacks[input.primary.script]}`, input.primary.text));
+  if (input.secondary && input.secondaryScript) loads.push(document.fonts.load(`500 40px ${fontStacks[input.secondaryScript]}`, input.secondary));
   await Promise.allSettled(loads);
 }
 
@@ -74,6 +77,10 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   canvas.height = HEIGHT;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Images can't be created in this browser.");
+  if (input.layout === "recording") {
+    drawRecordingCard(context, input);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The image could not be created.")), "image/png"));
+  }
   const accent = input.tone === "quran" ? "#e2bf74" : "#9fd8cf";
 
   // Background: deep indigo with soft light, matching the site's night palette.
@@ -175,4 +182,78 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   context.fillText(input.url.replace(/^https?:\/\//, ""), WIDTH / 2, 1286);
 
   return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("The image could not be created.")), "image/png"));
+}
+
+/** Title-led recording card. The full URL belongs in the share payload, not on the image. */
+function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardInput) {
+  const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  background.addColorStop(0, "#192039");
+  background.addColorStop(0.62, "#111727");
+  background.addColorStop(1, "#1b2440");
+  context.fillStyle = background;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  const glow = context.createRadialGradient(810, 0, 0, 810, 0, 750);
+  glow.addColorStop(0, "rgba(113, 130, 171, 0.42)");
+  glow.addColorStop(1, "rgba(113, 130, 171, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, WIDTH, HEIGHT);
+  context.strokeStyle = "rgba(206, 216, 255, 0.16)";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.roundRect(43, 54, WIDTH - 86, HEIGHT - 108, 28);
+  context.stroke();
+
+  context.textBaseline = "alphabetic";
+  context.direction = "ltr";
+  context.textAlign = "left";
+  context.fillStyle = "#f6f7ff";
+  context.font = `800 42px ${fontStacks.latin}`;
+  context.fillText("Islamic", 96, 145);
+  const brandWidth = context.measureText("Islamic").width;
+  context.fillStyle = "#c6d3ff";
+  context.font = `500 42px ${fontStacks.latin}`;
+  context.fillText("Lib", 96 + brandWidth, 145);
+  context.textAlign = "right";
+  context.fillStyle = "#bbc5dd";
+  context.font = `700 23px ${fontStacks.latin}`;
+  context.fillText("RECORDING", WIDTH - 96, 145);
+
+  context.fillStyle = "#aab8ef";
+  context.fillRect(WIDTH / 2 - 35, 365, 70, 6);
+  context.textAlign = "center";
+  const primary = input.primary;
+  if (primary) {
+    context.direction = primary.script === "latin" ? "ltr" : "rtl";
+    const height = primary.script === "urdu" ? 1.9 : primary.script === "arabic" ? 1.65 : 1.28;
+    const { size, lines } = fitLines(context, primary.text, fontStacks[primary.script], primary.script === "latin" ? 700 : 400, [76, 68, 60, 54, 48, 42, 36], 850, 420, height);
+    context.fillStyle = "#f8f9ff";
+    const total = lines.length * size * height;
+    let y = 660 - total / 2 + size;
+    for (const line of lines) {
+      context.fillText(line, WIDTH / 2, y, 850);
+      y += size * height;
+    }
+  }
+  if (input.secondary) {
+    const script = input.secondaryScript ?? "latin";
+    context.direction = script === "latin" ? "ltr" : "rtl";
+    const { size, lines } = fitLines(context, input.secondary, fontStacks[script], 500, [38, 34, 30, 26], 780, 120, script === "urdu" ? 1.9 : 1.45);
+    context.fillStyle = "#c8d0e1";
+    let y = 920;
+    for (const line of lines) {
+      context.fillText(line, WIDTH / 2, y, 780);
+      y += size * (script === "urdu" ? 1.9 : 1.45);
+    }
+  }
+  context.direction = "ltr";
+  context.fillStyle = "rgba(192, 204, 245, 0.2)";
+  context.fillRect(96, 1095, WIDTH - 192, 2);
+  context.textAlign = "left";
+  context.fillStyle = "#f6f7ff";
+  context.font = `700 30px ${fontStacks.latin}`;
+  const reference = wrapText((value) => context.measureText(value).width, input.reference, 820, 2);
+  reference.forEach((line, index) => context.fillText(line, 96, 1150 + index * 42, 820));
+  context.font = `500 25px ${fontStacks.latin}`;
+  context.fillStyle = "#adb8d0";
+  context.fillText("Listen on IslamicLib", 96, 1250);
 }
