@@ -80,7 +80,7 @@ export function MiniPlayer() {
         onPress={() => player.setExpanded(true)}
         accessibilityLabel="Open now playing"
       >
-        <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={42} radius={12} />
+        <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={42} radius={12} />
         <View style={styles.meta}>
           <Text style={styles.title} numberOfLines={1}>
             {track.title}

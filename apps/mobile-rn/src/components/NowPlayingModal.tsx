@@ -333,12 +333,11 @@ export function NowPlayingModal() {
       <View style={styles.artWrap}>
         <RadialGlow color={t.accentGlow} size={280} style={styles.artGlow} />
         <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={Math.max(120, Math.min(204, width - 80))} radius={24} />
+          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={Math.max(120, Math.min(310, width - 64, height * 0.36))} radius={20} />
         </View>
       </View>
 
       {/* meta (Screen 5) */}
-      <Text style={[styles.eyebrow, { color: t.accent }]}>{track.artist.toUpperCase()}</Text>
       <Text style={styles.title} numberOfLines={2}>
         {track.title}
       </Text>
@@ -687,7 +686,7 @@ export function NowPlayingModal() {
                 paddingBottom: 10,
               }}
             >
-              <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={46} radius={11} />
+              <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={46} radius={11} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
                   {track.title}
@@ -866,9 +865,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     artWrap: {
       alignItems: 'center',
-      marginTop: 8,
-      marginBottom: 8,
-      flex: 1,
+      marginTop: 18,
+      marginBottom: 22,
       minHeight: 180,
       justifyContent: 'center',
     },
@@ -883,8 +881,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderColor: withAlpha(t.text, 0.17),
       backgroundColor: withAlpha(t.text, 0.04),
       shadowColor: t.accent,
-      shadowOpacity: 0.5,
-      shadowRadius: 42,
+      shadowOpacity: 0.24,
+      shadowRadius: 24,
       shadowOffset: { width: 0, height: 12 },
       elevation: 14,
     },
@@ -899,17 +897,17 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     title: {
       color: t.text,
-      fontSize: 19,
+      fontSize: 26,
       fontFamily: t.fonts.uiBold,
-      letterSpacing: -0.5,
-      textAlign: 'center',
-      lineHeight: 24,
+      letterSpacing: -0.7,
+      textAlign: 'left',
+      lineHeight: 32,
     },
     artist: {
       color: t.text2,
-      fontSize: 12,
+      fontSize: 14,
       fontFamily: t.fonts.uiMedium,
-      textAlign: 'center',
+      textAlign: 'left',
       marginTop: 5,
     },
     seekTouch: {

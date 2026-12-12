@@ -1,6 +1,10 @@
 package expo.modules.audiofx
 
 import android.media.audiofx.Equalizer
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import java.io.File
+import java.security.MessageDigest
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -51,6 +55,30 @@ class AudioFxModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("AudioFx")
+
+    // Read embedded art only when a visible row or player requests it. The
+    // bounded JS queue prevents a long library from opening hundreds of files.
+    AsyncFunction("extractArtwork") { source: String ->
+      val context = appContext.reactContext ?: return@AsyncFunction null
+      val parsed = Uri.parse(source)
+      if (parsed.scheme != "file" && parsed.scheme != "content") return@AsyncFunction null
+      val retriever = MediaMetadataRetriever()
+      try {
+        retriever.setDataSource(context, parsed)
+        val image = retriever.embeddedPicture ?: return@AsyncFunction null
+        if (image.isEmpty() || image.size > 8 * 1024 * 1024) return@AsyncFunction null
+        val digest = MessageDigest.getInstance("SHA-256").digest(source.toByteArray(Charsets.UTF_8))
+        val key = digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val directory = File(context.cacheDir, "recording-artwork").apply { mkdirs() }
+        val output = File(directory, key)
+        output.writeBytes(image)
+        Uri.fromFile(output).toString()
+      } catch (_: Exception) {
+        null
+      } finally {
+        retriever.release()
+      }
+    }
 
     Function("isAvailable") {
       ensure() != null

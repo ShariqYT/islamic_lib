@@ -74,7 +74,7 @@ export const TrackRow = memo(function TrackRow({
           {selected && <Ionicons name="checkmark" size={13} color="#ffffff" />}
         </Pressable>
       )}
-      <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={46} radius={11} />
+      <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={46} radius={11} />
       <View style={styles.meta}>
         <Text
           style={[styles.title, isCurrent && { color: t.accent }]}
