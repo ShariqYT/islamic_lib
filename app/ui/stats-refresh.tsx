@@ -9,7 +9,7 @@ export function StatsRefresh() {
     setBusy(true); setMessage("");
     try {
       const response = await fetch("/api/admin/stats/sync", { method: "POST" });
-      if (!response.ok) throw new Error("Could not refresh counts. Check GitHub and database configuration.");
+      if (!response.ok) throw new Error("Could not refresh counts. Please try again.");
       setMessage("Download counts refreshed.");
       router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not refresh counts."); }

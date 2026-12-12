@@ -1,4 +1,7 @@
 "use client";
+
+import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
+
 import { Toggle } from "@/app/ui/toggle";
 
 
@@ -67,10 +70,10 @@ function AboutPanel({ onNavigate }: { onNavigate?: () => void }) {
       </dl>
       <div className="np-about-actions">
         <OfflineSaveControl track={current} />
-        <Link className="np-chip" href={`/tracks/${current.slug}`} onClick={onNavigate}>Open recording page <span aria-hidden="true">↗</span></Link>
-        <Link className="np-chip" href="/offline" onClick={onNavigate}>Offline recordings <span aria-hidden="true">↗</span></Link>
+        <Link className="np-chip" href={`/tracks/${current.slug}`} onClick={onNavigate}>Open recording page <UiArrowUpRight size={15} aria-hidden="true" /></Link>
+        <Link className="np-chip" href="/offline" onClick={onNavigate}>Offline recordings <UiArrowUpRight size={15} aria-hidden="true" /></Link>
       </div>
-      <p className="np-shortcuts"><kbd>Space</kbd> play/pause · <kbd>M</kbd> mute · <kbd>←</kbd>/<kbd>→</kbd> seek 10s · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> previous/next · <kbd>Esc</kbd> close</p>
+      <p className="np-shortcuts"><kbd>Space</kbd> play/pause · <kbd>M</kbd> mute · <kbd>Left Arrow</kbd>/<kbd>Right Arrow</kbd> seek 10s · <kbd>Alt</kbd>+<kbd>Left Arrow</kbd>/<kbd>Right Arrow</kbd> previous/next · <kbd>Esc</kbd> close</p>
     </div>
   );
 }

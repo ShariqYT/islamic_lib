@@ -152,7 +152,7 @@ export function App() {
     const updateTimer = window.setTimeout(() => {
       void checkForAppUpdates().then((res) => {
         if (res.hasUpdate) {
-          notify(`New update ${res.tagName} is available — open Settings → About to download.`);
+          notify(`New update ${res.tagName} is available — open Settings, then About to download.`);
         }
       }).catch(() => {});
     }, 3500);

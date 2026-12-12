@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -35,7 +38,7 @@ export function VerifyEmailChange() {
     <div className="email-verify-result" aria-live="polite">
       {!token ? <p className="form-message form-error" role="alert">This verification link is invalid or expired.</p> : message && <p>{message}</p>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
-      {complete && <Link className="button button-dark" href="/login">Continue to sign in <span aria-hidden="true">→</span></Link>}
+      {complete && <Link className="button button-dark" href="/login">Continue to sign in <UiArrowRight size={16} aria-hidden="true" /></Link>}
       {error && <Link className="text-link dark-link" href="/settings">Return to account settings</Link>}
     </div>
   );

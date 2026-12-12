@@ -460,12 +460,18 @@ export async function deleteAdminCatalogEntity(input: { entity: AdminCatalogEnti
         if (!canDeleteCatalogRecord(status)) throw new CatalogAdminError(409, "Only draft or hidden catalog records can be deleted. Hide a published record first.");
         if (await AlbumModel.exists({ primaryArtist: id }).session(session)) throw new CatalogAdminError(409, "This artist still has linked albums and cannot be deleted. Hide it if it should not appear publicly.");
         if (await TrackModel.exists({ $or: [{ primaryArtist: id }, { featuredArtists: id }] }).session(session)) throw new CatalogAdminError(409, "This artist is still linked to tracks and cannot be deleted. Hide it if it should not appear publicly.");
-        if (await SubmissionModel.exists({ artist: id }).session(session)) throw new CatalogAdminError(409, "A submission still references this artist. Keep it for review history.");
+        // Submissions retain their original artistName and review metadata. Detach
+        // only the deleted catalog reference, without changing review timestamps.
+        const detached = await SubmissionModel.updateMany(
+          { artist: id },
+          { $set: { artist: null } },
+          { session, timestamps: false },
+        );
         await FollowModel.deleteMany({ artist: id }, { session });
         storageKeys = [artist.artworkObjectKey].filter((key): key is string => Boolean(key));
         subjectType = "Artist";
         action = "ARTIST_DELETED";
-        summary = "Unreferenced draft or hidden artist catalog record deleted.";
+        summary = `Draft or hidden artist deleted; ${detached.modifiedCount} submission reference${detached.modifiedCount === 1 ? "" : "s"} detached, with review history retained.`;
         const deleted = await ArtistModel.deleteOne({ _id: id, status }, { session });
         if (deleted.deletedCount !== 1) throw new CatalogAdminError(409, "This artist changed during deletion. Reload and retry.");
       } else if (input.entity === "albums") {

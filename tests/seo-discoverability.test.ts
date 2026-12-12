@@ -42,8 +42,8 @@ vi.mock("@/models/track", () => ({
 }));
 vi.mock("@/models/creator-profile", () => ({ CreatorProfileModel: { collection: { name: "creatorprofiles" }, aggregate: async () => [{ id: "65f0000000000000000000aa", updatedAt: new Date("2026-02-03T00:00:00Z") }] } }));
 vi.mock("@/models/user", () => ({ UserModel: { collection: { name: "users" } } }));
-vi.mock("@/lib/library/service", () => ({ listPublicPlaylists: async () => ({ items: [{ id: "65f0000000000000000000bb", updatedAt: new Date("2026-02-04T00:00:00Z"), title: "Calm" }] }) }));
-vi.mock("@/lib/catalog/service", () => ({ listPublishedTracks: async () => publishedTracks }));
+vi.mock("@/lib/library/service", () => ({ listPublicPlaylists: vi.fn(async () => ({ items: [{ id: "65f0000000000000000000bb", updatedAt: new Date("2026-02-04T00:00:00Z"), title: "Calm" }] })) }));
+vi.mock("@/lib/catalog/service", () => ({ listPublishedTracks: vi.fn(async () => publishedTracks) }));
 vi.mock("@/lib/quran/data", () => ({
   getSurahIndex: async () => [
     { id: 1, name: "الفاتحة", transliteration: "Al-Fatihah", translation: "The Opener", type: "meccan", totalVerses: 7 },
@@ -58,6 +58,8 @@ vi.mock("next/cache", async () => {
 
 import { generateSitemaps, default as sitemap } from "@/app/sitemap";
 import { connectToDatabase } from "@/lib/db/connect";
+import { listPublicPlaylists } from "@/lib/library/service";
+import { listPublishedTracks } from "@/lib/catalog/service";
 import robots from "@/app/robots";
 import manifest from "@/app/manifest";
 import { llmsFullTxt, llmsTxt } from "@/lib/seo/llms";
@@ -112,6 +114,18 @@ describe("sitemap groups", () => {
     expect(surahs[1]?.url).toBe(`${ORIGIN}/quran/114`);
     const creators = await sitemapFor("creators");
     expect(creators[0]?.url).toBe(`${ORIGIN}/creators/65f0000000000000000000aa`);
+  });
+
+  it("keeps the playlist directory in an otherwise empty playlist sitemap", async () => {
+    vi.mocked(listPublicPlaylists).mockResolvedValueOnce({ items: [], page: 1, limit: 5000, total: 0, pages: 0 });
+    const entries = await sitemapFor("playlists");
+    expect(entries.map((entry) => entry.url)).toEqual([`${ORIGIN}/playlists`]);
+    expect(entries[0].lastModified).toBeUndefined();
+  });
+
+  it("propagates playlist query failures instead of disguising them as an empty sitemap", async () => {
+    vi.mocked(listPublicPlaylists).mockRejectedValueOnce(new Error("playlist query failed"));
+    await expect(sitemapFor("playlists")).rejects.toThrow("playlist query failed");
   });
 
   it("does not advertise invented modification dates for static content", async () => {
@@ -171,6 +185,13 @@ describe("llms.txt", () => {
     expect(text).toContain(`${ORIGIN}/sitemap/pages.xml`);
     expect(text).toContain(`${ORIGIN}/sitemap/quran.xml`);
     expect(text).toContain("## Do not crawl");
+  });
+
+  it("distinguishes an empty catalogue from an unavailable database", async () => {
+    vi.mocked(listPublishedTracks).mockResolvedValueOnce([]);
+    expect(await llmsFullTxt()).toContain("No published recordings are currently available");
+    vi.mocked(listPublishedTracks).mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(llmsFullTxt()).rejects.toThrow("database unavailable");
   });
 
   it("extends to the full catalogue and all 114 surah links without leaking private paths", async () => {

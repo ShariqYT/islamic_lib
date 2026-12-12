@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   Check,
   ChevronLeft,
+  ChevronRight,
   Copy,
   Eye,
   Link2,
@@ -242,7 +243,7 @@ function QuranIndex({
                     key={portion.day}
                     className={`khatam-day ${done ? "done" : ""}`}
                     onClick={() => setKhatamPlan(toggleKhatamDay(khatamPlan, portion.day))}
-                    title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} → ${portion.end.surah}:${portion.end.verse})`}
+                    title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} to ${portion.end.surah}:${portion.end.verse})`}
                   >
                     {done ? <Check size={13} /> : portion.day}
                   </button>
@@ -578,13 +579,13 @@ function QuranReader({
       <div className="reader-nav">
         {surahId > 1 && (
           <Button variant="ghost" onClick={() => onOpenSurah(surahId - 1)}>
-            ← {surahId - 1}. Previous surah
+            <ChevronLeft size={16} aria-hidden="true" /> {surahId - 1}. Previous surah
           </Button>
         )}
         <span className="online-count">Surah {surahId} of 114</span>
         {surahId < 114 && (
           <Button variant="ghost" onClick={() => onOpenSurah(surahId + 1)}>
-            Next surah →
+            Next surah <ChevronRight size={16} aria-hidden="true" />
           </Button>
         )}
       </div>

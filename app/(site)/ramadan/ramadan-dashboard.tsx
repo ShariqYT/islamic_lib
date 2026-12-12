@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/app/ui/i18n";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import { CalendarDays, MapPin, Moon, MoonStar, PartyPopper, Sparkles, Sunrise, Sunset } from "lucide-react";
+import { CalendarDays, MapPin, Moon, MoonStar, PartyPopper, CalendarDays as ContextIcon, Sunrise, Sunset } from "lucide-react";
 import { computePrayerTimes } from "@/lib/prayer/times";
 import { currentSeason, daysBetween, formatHijri, hijriMonths, toHijri, upcomingIslamicEvents, type Season } from "@/lib/hijri/calendar";
 import { useHydrated } from "@/app/ui/use-hydrated";
@@ -42,7 +42,7 @@ function seasonCopy(season: Season, ramadanIn: number | null, ramadanStart: Date
     case "ramadan": return { icon: MoonStar, title: "Ramadan Mubarak", detail: `Day ${season.day} of Ramadan${season.day >= 21 ? " · the last ten nights" : ""}`, tone: "ramadan" };
     case "eid-al-fitr": return { icon: PartyPopper, title: "Eid Mubarak!", detail: `Eid al-Fitr · day ${season.day}`, tone: "eid" };
     case "eid-al-adha": return { icon: PartyPopper, title: "Eid al-Adha Mubarak", detail: season.day === 1 ? "The day of sacrifice" : `Days of Tashreeq · day ${season.day}`, tone: "eid" };
-    case "dhul-hijjah": return { icon: Sparkles, title: "The best ten days", detail: `Day ${season.day} of Dhu al-Hijjah${season.day === 9 ? " · the Day of Arafah" : ""}`, tone: "hajj" };
+    case "dhul-hijjah": return { icon: ContextIcon, title: "The best ten days", detail: `Day ${season.day} of Dhu al-Hijjah${season.day === 9 ? " · the Day of Arafah" : ""}`, tone: "hajj" };
     default: return {
       icon: Moon,
       title: ramadanIn !== null ? `Ramadan in ${ramadanIn} ${ramadanIn === 1 ? "day" : "days"}` : "Ramadan",

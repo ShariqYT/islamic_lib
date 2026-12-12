@@ -1,3 +1,4 @@
+import { ArrowLeft as UiArrowLeft } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import { PerformanceMode } from "@/app/(site)/settings/performance-mode";
 import { connection } from "next/server";
@@ -135,7 +136,7 @@ async function SettingsContent() {
           </div>
         </section>
       </div>
-      <p className="settings-back"><Link className="ui-link" href="/library">← Back to your library</Link></p>
+      <p className="settings-back"><Link className="ui-link" href="/library"><UiArrowLeft size={16} aria-hidden="true" /> Back to your library</Link></p>
     </main>
   );
 }

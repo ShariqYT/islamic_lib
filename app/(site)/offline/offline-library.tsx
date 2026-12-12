@@ -1,5 +1,11 @@
 "use client";
 
+import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
+
+
+import { Play as UiPlay } from "lucide-react";
+
+
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { listOfflineTracks, removeOfflineTrack, type OfflineTrackMetadata } from "@/lib/player/offline-library";
@@ -62,7 +68,7 @@ export function OfflineLibrary() {
           <li key={track.id}>
             <div className="offline-track-copy"><strong>{track.title}</strong><span>{track.primaryArtist.name} · {formatBytes(sizeBytes)} · saved {new Date(savedAt).toLocaleDateString()}</span></div>
             <div className="offline-track-actions">
-              <button className="button button-dark" type="button" onClick={() => guardListening(() => playTrack(track), { title: track.title, allowOffline: true })}>Play offline <span aria-hidden="true">▶</span></button>
+              <button className="button button-dark" type="button" onClick={() => guardListening(() => playTrack(track), { title: track.title, allowOffline: true })}>Play offline <UiPlay size={16} aria-hidden="true" /></button>
               <button className="text-link dark-link" type="button" onClick={() => void remove(track.id, track.title)}>Remove</button>
             </div>
           </li>
@@ -70,7 +76,7 @@ export function OfflineLibrary() {
       </ul> : <p className="library-empty" role="status">{message}</p>}
       {message && tracks.length > 0 && <p className="offline-library-message" role="status">{message}</p>}
       <p className="offline-library-note">Downloads need an internet connection and permission from the rights holder. Offline playback works while this app is available in your browser; install it to your home screen for a more app-like experience.</p>
-      <Link className="button button-outline" href="/explore">Back to Explore <span aria-hidden="true">↗</span></Link>
+      <Link className="button button-outline" href="/explore">Back to Explore <UiArrowUpRight size={15} aria-hidden="true" /></Link>
     </main>
   );
 }

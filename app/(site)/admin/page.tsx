@@ -7,7 +7,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import {
   ArrowRight, BadgeCheck, CheckCircle2, Clock3, Disc3, ExternalLink, FileAudio, Flag, Headphones, History, Languages,
-  LayoutDashboard, ListMusic, MailWarning, Mic2, Music2, ShieldCheck, Sparkles, TrendingUp, UserPlus, UsersRound,
+  LayoutDashboard, ListMusic, MailWarning, Mic2, Music2, ShieldCheck, ChartNoAxesCombined as ContextIcon, TrendingUp, UserPlus, UsersRound,
 } from "lucide-react";
 import { auth } from "@/auth";
 import { adminDashboardScope, getAdminDashboard, type AttentionItem, type Kpi } from "@/lib/admin/analytics";
@@ -145,7 +145,7 @@ async function AdminDashboardContent() {
         ) : null}
 
         {dashboard.growth && growthSeries.length ? (
-          <Panel className={dashboard.decisionMix && !dashboard.catalog ? "span-8" : "span-6"} title={scope.accounts ? "Community growth" : "Review pipeline"} description="Weekly totals over the last 12 weeks" icon={<Sparkles size={17} />}>
+          <Panel className={dashboard.decisionMix && !dashboard.catalog ? "span-8" : "span-6"} title={scope.accounts ? "Community growth" : "Review pipeline"} description="Weekly totals over the last 12 weeks" icon={<ContextIcon size={17} />}>
             <GrowthChart data={dashboard.growth} series={growthSeries} />
           </Panel>
         ) : null}

@@ -1,3 +1,4 @@
+import { ArrowRight as UiArrowRight } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -6,7 +7,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DatabaseConfigurationError } from "@/lib/config/env";
 import { getRecommendations } from "@/lib/recommendations/service";
-import { Sparkles } from "lucide-react";
+import { ListMusic as ContextIcon } from "lucide-react";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 
 export const metadata = {
@@ -41,22 +42,22 @@ async function RecommendationsContent() {
       {unavailable || unconfigured ? <section className="catalog-empty">
         <span className="empty-label">{unconfigured ? "CATALOG IN SETUP" : "A MOMENT, PLEASE"}</span>
         <h2>{unconfigured ? "Your picks are being connected." : "Recommendations are temporarily unavailable."}</h2>
-        <p>{unconfigured ? "Your picks will appear when the catalog database is configured." : "Please try again in a little while."}</p>
+        <p>{unconfigured ? "Please try again in a little while." : "Please try again in a little while."}</p>
       </section> : recommendations.length ? <section className="track-section" aria-labelledby="recommendations-title">
         <header className="track-section-header">
           <div><h2 id="recommendations-title">Picked for you</h2><p>Refreshed from the current public catalog</p></div>
-          <span className="ui-badge" data-tone="primary"><Sparkles size={13} aria-hidden="true" /> {recommendations.length} picks</span>
+          <span className="ui-badge" data-tone="primary"><ContextIcon size={13} aria-hidden="true" /> {recommendations.length} picks</span>
         </header>
         <TrackList label="Recommended recordings">
           {recommendations.map(({ track, reason }, index) => <li key={track.id}>
-            <TrackCard track={track} position={index + 1} note={<><Sparkles size={12} aria-hidden="true" /><span>{reason}</span></>} />
+            <TrackCard track={track} position={index + 1} note={<><ContextIcon size={12} aria-hidden="true" /><span>{reason}</span></>} />
           </li>)}
         </TrackList>
       </section> : <section className="catalog-empty">
         <span className="empty-label">A NEW LISTENING PATH</span>
         <h2>Your next favorite<br />is waiting.</h2>
         <p>As you listen, save tracks, and follow artists, this page will find more recordings to explore. Recommendations refresh from the current public catalog.</p>
-        <Link className="text-link dark-link" href="/explore">Explore published recordings <span aria-hidden="true">→</span></Link>
+        <Link className="text-link dark-link" href="/explore">Explore published recordings <UiArrowRight size={16} aria-hidden="true" /></Link>
       </section>}
     </main>
   );

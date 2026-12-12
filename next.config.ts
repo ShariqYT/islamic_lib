@@ -55,6 +55,10 @@ const nextConfig: NextConfig = {
   // so the brackets of dynamic segments are escaped to match literally.
   outputFileTracingIncludes: {
     "/quran": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
+    // The Qur'an child sitemap reads the same index at request time. Trace it
+    // into the metadata route's serverless bundle as well as the page bundles.
+    "/sitemap/\\[__metadata_id__\\]": ["./node_modules/quran-json/dist/chapters/en/index.json"],
+    "/llms-full.txt": ["./node_modules/quran-json/dist/chapters/en/index.json"],
     "/quran/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
     "/reminders": ["./node_modules/quran-json/dist/chapters/en/**/*.json"],
     "/api/quran/chapters/\\[surah\\]": ["./node_modules/quran-json/dist/chapters/**/*.json"],

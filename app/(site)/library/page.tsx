@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { ArrowRight, ClipboardCheck, Compass, Heart, Sparkles, Users } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Compass, Heart, ListMusic as ContextIcon, Users } from "lucide-react";
 import { auth } from "@/auth";
 import { CreatePlaylistForm } from "@/app/(site)/library/create-playlist-form";
 import { followedArtistItems, savedAlbumItems } from "@/app/(site)/library/collection-items";
@@ -37,7 +37,7 @@ async function LibraryContent() {
         <p className="subpage-lede">Liked tracks, playlists, saved albums, and the artists you follow, all kept private to your account.</p>
         <div className="library-actions">
           <Link className="ui-btn ui-btn-lg" href="/explore"><Compass size={16} aria-hidden="true" /> Explore the collection</Link>
-          <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/recommendations"><Sparkles size={16} aria-hidden="true" /> Picked for you</Link>
+          <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/recommendations"><ContextIcon size={16} aria-hidden="true" /> Picked for you</Link>
           {hasPermission(session.user.role, "submission:review") && <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/admin/submissions"><ClipboardCheck size={16} aria-hidden="true" /> Review submissions</Link>}
           {hasPermission(session.user.role, "users:manage") && <Link className="ui-btn ui-btn-secondary ui-btn-lg" href="/admin/users"><Users size={16} aria-hidden="true" /> Manage users</Link>}
         </div>

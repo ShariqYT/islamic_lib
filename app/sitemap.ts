@@ -123,10 +123,15 @@ export default async function sitemap(props: { id: Promise<string> }): Promise<M
   if (group === "playlists") {
     const playlistPage = await listPublicPlaylists(1, 5_000);
     const playlists = playlistPage?.items ?? [];
-    return playlists.map((playlist) => {
-      const path = `/playlists/${playlist.id}`;
-      return { url: sitemapBase(path), lastModified: playlist.updatedAt, changeFrequency: "weekly" as const, priority: 0.5, alternates: sitemapAlternates(path) };
-    });
+    // Keep the playlist directory discoverable even when no public playlists
+    // exist yet. Database errors still propagate rather than masking an outage.
+    return [
+      { url: sitemapBase("/playlists"), changeFrequency: "weekly" as const, priority: 0.7, alternates: sitemapAlternates("/playlists") },
+      ...playlists.map((playlist) => {
+        const path = `/playlists/${playlist.id}`;
+        return { url: sitemapBase(path), lastModified: playlist.updatedAt, changeFrequency: "weekly" as const, priority: 0.5, alternates: sitemapAlternates(path) };
+      }),
+    ];
   }
 
   const creators = await CreatorProfileModel.aggregate([

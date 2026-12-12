@@ -8,8 +8,8 @@ import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo/json-ld";
  * language models: what the project is, which URLs are worth reading, and what
  * must never be crawled (accounts, admin, single-use tokens).
  *
- * `llms-full.txt` adds the catalogue itself (published recordings with their
- * canonical URLs and the 114 surah pages) so an answer engine can cite a track
+ * `llms-full.txt` adds recent published recordings (up to 500) with their
+ * canonical URLs and the 114 surah pages so an answer engine can cite a track
  * without crawling JSON endpoints.
  */
 
@@ -81,7 +81,7 @@ export function llmsTxt(): string {
   lines.push("## Machine-readable", "");
   lines.push(`- Sitemaps: one per content group, each with \`hreflang\` alternates — ${sitemapUrls(base).join(", ")}`);
   lines.push(`- [RSS](${base}/rss.xml): the newest published recordings.`);
-  lines.push(`- [Full catalogue](${base}/llms-full.txt): every published recording and surah with its canonical URL.`);
+  lines.push(`- [Catalogue and surahs](${base}/llms-full.txt): up to 500 recent published recordings and all surahs with their canonical URLs.`);
   lines.push(`- [Robots](${base}/robots.txt)`);
   lines.push("");
 
@@ -94,13 +94,13 @@ export function llmsTxt(): string {
 
 export async function llmsFullTxt(): Promise<string> {
   const [tracks, surahs] = await Promise.all([
-    listPublishedTracks(2_000).catch(() => []),
-    getSurahIndex().catch(() => []),
+    listPublishedTracks(500),
+    getSurahIndex(),
   ]);
 
   const lines: string[] = [llmsTxt(), "## Published recordings", ""];
   if (tracks.length === 0) {
-    lines.push("_The catalogue could not be read while generating this file; use /explore instead._", "");
+    lines.push("_No published recordings are currently available._", "");
   } else {
     for (const track of tracks) {
       const path = `/tracks/${encodeURIComponent(track.slug)}`;

@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -87,7 +90,7 @@ export function VerificationCodeForm({ initialEmail = "", showContinueLink = fal
     return (
       <div className="verification-code-result">
         <p className="form-message form-success" role="status">{status?.message}</p>
-        <Link className="button button-dark auth-submit" href="/login">Go to sign in <span aria-hidden="true">→</span></Link>
+        <Link className="button button-dark auth-submit" href="/login">Go to sign in <UiArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     );
   }
@@ -127,7 +130,7 @@ export function VerificationCodeForm({ initialEmail = "", showContinueLink = fal
         <span className="verification-code-hint" id="verification-code-hint">You can paste the code from your email.</span>
         {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
         <button className="button button-dark auth-submit" type="submit" disabled={pending || resendPending || code.length !== 8}>
-          {pending ? "Verifying…" : "Verify email"}<span aria-hidden="true">→</span>
+          {pending ? "Verifying…" : "Verify email"}<UiArrowRight size={16} aria-hidden="true" />
         </button>
       </form>
       <div className="verification-code-actions">

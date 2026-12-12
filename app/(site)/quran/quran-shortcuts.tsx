@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bookmark, BookOpen, Trash2 } from "lucide-react";
+import { ArrowRight, Bookmark, BookOpen, Trash2, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { confirmAction } from "@/app/ui/confirm-dialog";
 import { useQuranBookmarks, useQuranLastRead } from "@/app/(site)/quran/quran-storage";
@@ -51,7 +51,7 @@ export function QuranShortcuts({ surahs }: { surahs: SurahName[] }) {
                   <strong>{bookmark.surah}:{bookmark.verse}</strong>
                   <span>{nameOf(bookmark.surah)?.transliteration}</span>
                 </Link>
-                <button type="button" onClick={() => toggle(bookmark.surah, bookmark.verse)} aria-label={`Remove bookmark ${bookmark.surah}:${bookmark.verse}`} title="Remove bookmark">×</button>
+                <button type="button" onClick={() => toggle(bookmark.surah, bookmark.verse)} aria-label={`Remove bookmark ${bookmark.surah}:${bookmark.verse}`} title="Remove bookmark"><X size={16} aria-hidden="true" /></button>
               </li>
             ))}
           </ul>

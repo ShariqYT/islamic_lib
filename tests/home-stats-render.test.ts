@@ -16,7 +16,7 @@ describe("home statistics availability", () => {
     expect(html).toContain("Windows downloads");
     expect(html).toContain("Qualifying plays");
     expect(html).toContain("Unavailable");
-    expect(html).toContain("database could not be reached");
+    expect(html).toContain("Some statistics are temporarily unavailable");
   });
   it("labels current-release downloads as partial when saved totals are unavailable", async () => {
     m.stats.mockRejectedValue(new Error("No database"));
@@ -24,7 +24,7 @@ describe("home statistics availability", () => {
     const html = renderToStaticMarkup(await WebsiteStatsPanel({}));
     expect(html).toContain(">12</strong>");
     expect(html).toContain(">8</strong>");
-    expect(html).toContain("Current release assets only; saved history unavailable");
+    expect(html).toContain("Current release only");
     expect(html).toContain("Unavailable");
   });
   it("shows real zero values when the database has recorded none", () => {
@@ -32,5 +32,7 @@ describe("home statistics availability", () => {
     const html = renderToStaticMarkup(createElement(WebsiteStatsView, { stats }));
     expect(html).toContain(">0</strong>");
     expect(html).not.toContain("Unavailable");
+    expect(html).not.toContain("Last observed");
+    expect(html).not.toContain("2026-01-01");
   });
 });

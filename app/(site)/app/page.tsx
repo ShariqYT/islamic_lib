@@ -1,3 +1,4 @@
+import { ArrowRight as UiArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { ReleaseMarkdown } from "@/app/ui/release-markdown";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import {
   MonitorDown,
   Package,
   Smartphone,
-  Sparkles,
+  Maximize2 as ContextIcon,
   ShieldAlert,
   WifiOff,
 } from "lucide-react";
@@ -373,7 +374,7 @@ export default async function GetTheAppPage() {
         </div>
         <div className="app-safety-verify">
           <h3>Optional: compare a SHA-256 checksum</h3>
-          <p>On Windows, run <code>Get-FileHash -Algorithm SHA256 &quot;C:\path\to\your\download&quot;</code> in PowerShell, replacing the path with the downloaded file. Compare its hash to the <code>sha256:</code> digest for that exact asset in the <a href="https://api.github.com/repos/ShariqYT/islamic_lib/releases/latest" target="_blank" rel="noopener noreferrer">latest GitHub release metadata <ExternalLink size={13} aria-hidden="true" /></a>. You can compare an Android APK on a computer the same way.</p>
+          <p>Compare the downloaded file&apos;s SHA-256 checksum with the digest for the same file in the <a href="https://api.github.com/repos/ShariqYT/islamic_lib/releases/latest" target="_blank" rel="noopener noreferrer">official release information <ExternalLink size={13} aria-hidden="true" /></a>.</p>
           <p>A matching checksum checks that the file matches the release metadata; it is <strong>not an independent signature or a guarantee of safety</strong>. If a digest is missing or does not match, do not install. The browser-based web app remains an alternative that does not require an EXE or APK.</p>
         </div>
       </section>
@@ -387,7 +388,7 @@ export default async function GetTheAppPage() {
           <p>
             Save permitted recordings to this device and play them without a connection.
           </p>
-          <Link href="/offline">Offline recordings →</Link>
+          <Link href="/offline">Offline recordings <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
         <article>
           <span aria-hidden="true">
@@ -397,17 +398,17 @@ export default async function GetTheAppPage() {
           <p>
             Turn on background reminders and they reach you even when the app is closed.
           </p>
-          <Link href="/reminders">Set reminders →</Link>
+          <Link href="/reminders">Set reminders <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
         <article>
           <span aria-hidden="true">
-            <Sparkles size={20} />
+            <ContextIcon size={20} />
           </span>
           <h2>Full-screen calm</h2>
           <p>
             No browser bars — just your stations, the Qur&apos;an and your library.
           </p>
-          <Link href="/stations">Start a station →</Link>
+          <Link href="/stations">Start a station <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
       </section>
 
@@ -417,10 +418,10 @@ export default async function GetTheAppPage() {
         </h2>
         <ol>
           <li>
-            <strong>Windows Desktop (.exe / .msi)</strong> Download the Windows installer above and run it. Check for updates anytime in <em>Settings → About &amp; credits</em>.
+            <strong>Windows Desktop (.exe / .msi)</strong> Download the Windows installer above and run it. Check for updates anytime in <em>Settings, then About &amp; credits</em>.
           </li>
           <li>
-            <strong>Android APK (.apk)</strong> Download the <em>Android APK</em> above and open it to install directly. Check for new releases anytime in <em>Settings → About &amp; Credits</em>.
+            <strong>Android APK (.apk)</strong> Download the <em>Android APK</em> above and open it to install directly. Check for new releases anytime in <em>Settings, then About &amp; Credits</em>.
           </li>
           <li>
             <strong>iPhone and iPad (Safari)</strong> Tap the Share button, then <em>Add to Home Screen</em>.

@@ -6,9 +6,9 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
     title: "Playback",
     items: [
       ["Space", "Play / pause"],
-      ["←  /  →", "Seek backward / forward 5s"],
-      ["⇧ + ←  /  ⇧ + →", "Previous / next track"],
-      ["↑  /  ↓", "Volume up / down 5%"],
+      ["Left Arrow / Right Arrow", "Seek backward / forward 5s"],
+      ["Shift + Left Arrow / Shift + Right Arrow", "Previous / next track"],
+      ["Up Arrow / Down Arrow", "Volume up / down 5%"],
       ["M", "Mute / unmute"],
       ["S", "Toggle shuffle"],
       ["R", "Cycle repeat mode"],
@@ -32,7 +32,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "Navigation",
     items: [
-      ["Ctrl / ⌘ + K", "Search & command palette"],
+      ["Ctrl / Command + K", "Search & command palette"],
       ["?", "This shortcut guide"],
       ["Esc", "Close the top-most overlay"],
     ],

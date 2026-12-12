@@ -1,11 +1,14 @@
 "use client";
+
+import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
+
 import { Toggle } from "@/app/ui/toggle";
 
 import Link from "next/link";
 import { useHydrated } from "@/app/ui/use-hydrated";
 import { HisnLibrary } from "./hisn-library";
 import { useEffect, useState } from "react";
-import { Bookmark, Check, Copy, Search, Sparkles, ArrowUpRight } from "lucide-react";
+import { Bookmark, Check, Copy, Search, BookOpenText as ContextIcon, ArrowUpRight } from "lucide-react";
 import { dailyDua, duas, type Dua } from "@/lib/worship/duas";
 
 export function DuaLibrary({ initialDate }: { initialDate: string }) {
@@ -39,7 +42,7 @@ export function DuaLibrary({ initialDate }: { initialDate: string }) {
   }
   function card(dua: Dua, featured = false) {
     return <article className={`worship-card dua-card${featured ? " dua-featured" : ""}`} key={dua.id}>
-      <div className="worship-eyebrow">{featured ? <><Sparkles size={16} /> Dua of the day · {date}</> : dua.category}</div>
+      <div className="worship-eyebrow">{featured ? <><ContextIcon size={16} /> Dua of the day · {date}</> : dua.category}</div>
       <h2>{dua.title}</h2><p className="worship-arabic" lang="ar" dir="rtl">{dua.arabic}</p>
       <p className="worship-transliteration">{dua.transliteration}</p><p className="dua-meaning">{dua.meaning}</p><p className="worship-muted">{dua.note}</p>
       <div className="dua-card-footer"><Link href={dua.href}>{dua.source} <ArrowUpRight size={14} /></Link><div><button type="button" aria-label={`Copy ${dua.title}`} onClick={() => void copy(dua)}><Copy size={17} /></button><Toggle type="button" aria-label={`Bookmark ${dua.title}`} pressed={saved.includes(dua.id)} onClick={() => toggle(dua.id)}>{saved.includes(dua.id) ? <Check size={17} /> : <Bookmark size={17} />}</Toggle></div></div>
@@ -47,7 +50,7 @@ export function DuaLibrary({ initialDate }: { initialDate: string }) {
   }
   const filtered = duas.filter((dua) => (category === "All" || category === "Saved" && saved.includes(dua.id) || category === dua.category) && `${dua.title} ${dua.arabic} ${dua.meaning} ${dua.transliteration} ${dua.source}`.toLowerCase().includes(query.toLowerCase().trim()));
   return <main data-hydrated={hydrated} className="page-width worship-page" lang="en" dir="ltr">
-    <header className="worship-hero"><span className="worship-eyebrow">A moment to reconnect</span><h1 data-motion="split">Small words.<br /><em>Boundless mercy.</em></h1><p>Bring your gratitude, hopes and worries. Discover prayers from the Qur’an, and carry a little reflection into every day.</p><nav className="worship-links"><Link href="/prayer-guide">Explore the prayer guide ↗</Link><Link href="/reminders">Prayer times & reminders ↗</Link></nav></header>
+    <header className="worship-hero"><span className="worship-eyebrow">A moment to reconnect</span><h1 data-motion="split">Small words.<br /><em>Boundless mercy.</em></h1><p>Bring your gratitude, hopes and worries. Discover prayers from the Qur’an, and carry a little reflection into every day.</p><nav className="worship-links"><Link href="/prayer-guide">Explore the prayer guide <UiArrowUpRight size={15} aria-hidden="true" /></Link><Link href="/reminders">Prayer times & reminders <UiArrowUpRight size={15} aria-hidden="true" /></Link></nav></header>
     {card(dailyDua(date), true)}
     <div className="worship-filters" aria-label="Choose dua collection"><Toggle pressed={collection === "quran"} onClick={() => setCollection("quran")}>Qur’anic collection · {duas.length}</Toggle><Toggle pressed={collection === "hisn"} onClick={() => setCollection("hisn")}>Hisn al-Muslim · 132 chapters</Toggle></div>
     {collection === "hisn" ? <HisnLibrary /> : <section className="dua-library" aria-labelledby="dua-library-title"><div className="worship-section-title"><div><span className="worship-eyebrow">Words for every season</span><h2 id="dua-library-title">Qur’anic supplications</h2></div><label className="worship-search"><Search size={18} /><input type="search" aria-label="Search duas" placeholder="Search by meaning or reference…" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(12); }} /></label></div>

@@ -396,7 +396,7 @@ export function OnboardingModal({
                   Sign-In &amp; Cloud Sync Features
                 </Text>
                 <Text style={{ color: t.text2, fontSize: 11.5, fontFamily: t.fonts.ui, marginTop: 1 }}>
-                  Optional — sign in anytime or tap ✕ in the top-left to use offline
+                  Optional — sign in anytime or tap the close button in the top-left to use offline
                 </Text>
               </View>
             </View>

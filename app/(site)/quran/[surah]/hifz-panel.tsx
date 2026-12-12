@@ -10,7 +10,7 @@ import type { HifzPlan, HifzSession } from "@/app/(site)/quran/use-recitation";
 
 const verseRepeatOptions = [1, 3, 5, 10, 0];
 const rangeRepeatOptions = [1, 2, 3, 0];
-const repeatLabel = (count: number) => count === 0 ? "∞" : `${count}×`;
+const repeatLabel = (count: number) => count === 0 ? "Until stopped" : `${count} times`;
 
 /** Memorisation controls: a verse range, repeats per verse and per passage, and hide-the-text practice. */
 export function HifzPanel({ totalVerses, initialStart, session, hideArabic, onHideArabic, onStart, onStop }: {

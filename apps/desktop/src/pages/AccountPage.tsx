@@ -3,6 +3,7 @@ import {
   Bell,
   BellRing,
   BookOpen,
+  ChevronLeft,
   ChevronRight,
   Clapperboard,
   Crown,
@@ -406,7 +407,7 @@ function LibrarySection() {
   if (openPlaylist) {
     return (
       <>
-        <Button variant="ghost" size="sm" onClick={() => setOpenPlaylist(null)}>← All playlists</Button>
+        <Button variant="ghost" size="sm" onClick={() => setOpenPlaylist(null)}><ChevronLeft size={16} aria-hidden="true" /> All playlists</Button>
         <div className="page-head" style={{ marginTop: 10 }}>
           <div>
             <span className="eyebrow">{openPlaylist.visibility === "PUBLIC" ? "PUBLIC PLAYLIST" : "YOUR PLAYLIST"}</span>

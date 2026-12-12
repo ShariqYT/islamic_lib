@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpenText, Check, Copy, HandHeart, Pause, Play, Share2, Sparkles } from "lucide-react";
+import { BookOpenText, Check, Copy, HandHeart, Pause, Play, Share2, BookOpenText as ContextIcon } from "lucide-react";
 import { useState } from "react";
 import type { DailySelection, VersePassage } from "@/lib/quran/data";
 import { localDateKey } from "@/lib/quran/meta";
@@ -66,7 +66,7 @@ export function PassageBlock({ passage, kind, theme, compact = false }: { passag
   return (
     <article className={`daily-passage${compact ? " daily-passage-compact" : ""}`} data-kind={kind}>
       <header className="daily-passage-head">
-        <span className="daily-passage-kicker">{kind === "verse" ? <Sparkles size={14} aria-hidden="true" /> : <HandHeart size={14} aria-hidden="true" />} {label}</span>
+        <span className="daily-passage-kicker">{kind === "verse" ? <ContextIcon size={14} aria-hidden="true" /> : <HandHeart size={14} aria-hidden="true" />} {label}</span>
         {theme ? <span className="daily-passage-theme">{theme}</span> : null}
       </header>
       <p className="daily-passage-arabic quran-text" lang="ar" dir="rtl">{arabic}</p>

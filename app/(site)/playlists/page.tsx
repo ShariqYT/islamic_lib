@@ -68,7 +68,7 @@ async function PublicPlaylistDirectory({ searchParams }: Props) {
         <div className="ui-empty library-empty-card">
           <span className="ui-empty-icon"><ListMusic size={24} aria-hidden="true" /></span>
           <h2>{unconfigured ? "The playlist directory is being connected." : "The playlist directory is temporarily unavailable."}</h2>
-          <p>{unconfigured ? "Public playlists will appear here when the catalog is configured." : "Please try again in a little while."}</p>
+          <p>{unconfigured ? "Please try again in a little while." : "Please try again in a little while."}</p>
         </div>
       ) : result?.items.length ? (
         <section className="track-section" aria-labelledby="public-playlists-heading">

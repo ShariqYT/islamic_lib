@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -38,10 +41,10 @@ export function VerifyEmailForm({ token }: { token: string }) {
       <p>Confirm this email address to activate your IslamicLib account.</p>
       {message ? <p className={`form-message form-${verified ? "success" : "error"}`} role={verified ? "status" : "alert"}>{message}</p> : null}
       {verified ? (
-        <Link className="button button-dark auth-submit" href="/login">Go to sign in <span aria-hidden="true">→</span></Link>
+        <Link className="button button-dark auth-submit" href="/login">Go to sign in <UiArrowRight size={16} aria-hidden="true" /></Link>
       ) : (
         <button className="button button-dark auth-submit" type="button" onClick={verify} disabled={pending}>
-          {pending ? "Verifying…" : "Verify email"}<span aria-hidden="true">→</span>
+          {pending ? "Verifying…" : "Verify email"}<UiArrowRight size={16} aria-hidden="true" />
         </button>
       )}
     </div>

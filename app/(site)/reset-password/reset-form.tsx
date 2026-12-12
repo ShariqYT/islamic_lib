@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -36,7 +39,7 @@ export function ResetForm({ token }: { token: string }) {
     return (
       <div className="auth-form">
         <p className="form-message form-error" role="alert">This reset link is invalid or expired. Reset links work once and expire after a short time.</p>
-        <Link className="button button-dark auth-submit" href="/forgot-password">Request a new link <span aria-hidden="true">→</span></Link>
+        <Link className="button button-dark auth-submit" href="/forgot-password">Request a new link <UiArrowRight size={16} aria-hidden="true" /></Link>
         <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>
       </div>
     );
@@ -48,10 +51,10 @@ export function ResetForm({ token }: { token: string }) {
       <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={complete} />
       {message ? <p className={`form-message form-${complete ? "success" : "error"}`} role={complete ? "status" : "alert"}>{message}</p> : null}
       {complete ? (
-        <Link className="button button-dark auth-submit" href="/login">Go to sign in <span aria-hidden="true">→</span></Link>
+        <Link className="button button-dark auth-submit" href="/login">Go to sign in <UiArrowRight size={16} aria-hidden="true" /></Link>
       ) : (
         <button className="button button-dark auth-submit" type="submit" disabled={pending}>
-          {pending ? "Updating password…" : "Set new password"}<span aria-hidden="true">→</span>
+          {pending ? "Updating password…" : "Set new password"}<UiArrowRight size={16} aria-hidden="true" />
         </button>
       )}
       {complete ? null : <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>}

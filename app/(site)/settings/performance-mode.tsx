@@ -2,14 +2,14 @@
 import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 
 import { useState, useSyncExternalStore } from "react";
-import { BatteryCharging, Gauge, Sparkles } from "lucide-react";
+import { BatteryCharging, Gauge, Layers as ContextIcon } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
 import { currentNavigatorHints, detectPerformanceTier, readPerformancePreference, writePerformancePreference, type PerformancePreference } from "@/lib/perf/tier";
 
 const options: { value: PerformancePreference; label: string; description: string; icon: typeof Gauge }[] = [
   { value: "auto", label: "Automatic", description: "Recommended. Battery saver turns on for iPhones, iPads and phones with 4 GB of memory or less.", icon: Gauge },
   { value: "lite", label: "Battery saver", description: "No blur, looping or scroll animations. Smoothest on older phones and easiest on the battery.", icon: BatteryCharging },
-  { value: "full", label: "Full effects", description: "Every animation and glass effect, even on this device.", icon: Sparkles },
+  { value: "full", label: "Full effects", description: "Every animation and glass effect, even on this device.", icon: ContextIcon },
 ];
 
 const noop = () => () => undefined;

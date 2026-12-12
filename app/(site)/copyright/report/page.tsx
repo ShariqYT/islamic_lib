@@ -1,3 +1,4 @@
+import { ArrowLeft as UiArrowLeft } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -22,7 +23,7 @@ export default function CopyrightReportPage() {
         <Suspense fallback={<PageLoading variant="inline" label="Preparing your form" />}><CopyrightReportForm /></Suspense>
       </section>
       <p className="copyright-report-note">Submitting a report does not automatically remove a recording. The team reviews each report and records its decision. Please include enough detail to identify the work and explain your rights.</p>
-      <p className="settings-back"><Link className="text-link dark-link" href="/explore">← Back to the library</Link></p>
+      <p className="settings-back"><Link className="text-link dark-link" href="/explore"><UiArrowLeft size={16} aria-hidden="true" /> Back to the library</Link></p>
     </main>
   );
 }

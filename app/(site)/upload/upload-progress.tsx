@@ -1,7 +1,7 @@
 "use client";
 
 import * as Progress from "@radix-ui/react-progress";
-import { Check, CloudUpload, LoaderCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, CloudUpload, LoaderCircle, ShieldCheck, FileAudio as ContextIcon } from "lucide-react";
 
 export type UploadStage = "idle" | "preparing" | "uploading" | "verifying" | "complete";
 
@@ -50,7 +50,7 @@ export function UploadProgress({ stage, progress, uploadedBytes, totalBytes, sta
       : stage === "verifying"
         ? "Checking the file format and duration on the server…"
         : "Your nasheed is safely stored and waiting for review.";
-  const Icon = stage === "complete" ? Check : stage === "verifying" ? ShieldCheck : stage === "uploading" ? CloudUpload : Sparkles;
+  const Icon = stage === "complete" ? Check : stage === "verifying" ? ShieldCheck : stage === "uploading" ? CloudUpload : ContextIcon;
 
   return (
     <div className="upload-progress" data-stage={stage} role="status" aria-live="polite">

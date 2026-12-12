@@ -5,7 +5,7 @@ import { fill } from "@/lib/i18n/fill";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { Suspense, type CSSProperties } from "react";
 import { io } from "next/cache";
-import { ArrowRight, Moon, Radio, Sparkles } from "lucide-react";
+import { ArrowRight, Moon, Radio, Library as ContextIcon } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import { countPublishedTracksByMood } from "@/lib/catalog/service";
 import { moodDetails, moodValues, stationMoods, type Mood } from "@/lib/catalog/sound";
@@ -53,7 +53,7 @@ function StationCard({ mood, count, t }: { mood: Mood; count: number; t: Diction
       <Link className="station-card-link" href={`/stations/${details.slug}`} aria-label={`${copy.title} — ${total}`}>
         <StationArt mood={mood} />
         <span className="station-card-copy">
-          <span className="station-card-kicker">{details.kind === "mood" ? <><Radio size={12} aria-hidden="true" /> {t.stations.station}</> : <><Sparkles size={12} aria-hidden="true" /> {t.stations.collection}</>}</span>
+          <span className="station-card-kicker">{details.kind === "mood" ? <><Radio size={12} aria-hidden="true" /> {t.stations.station}</> : <><ContextIcon size={12} aria-hidden="true" /> {t.stations.collection}</>}</span>
           <strong>{copy.title}</strong>
           <small>{copy.description}</small>
           <span className="station-card-count">{count ? total : t.common.comingSoon} <ArrowRight size={14} aria-hidden="true" /></span>

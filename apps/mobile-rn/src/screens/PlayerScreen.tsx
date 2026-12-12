@@ -497,7 +497,7 @@ export function PlayerScreen({
             <Text style={styles.emptyDesc}>
               {canAskAgain
                 ? 'IslamicLib needs media permission to scan the nasheeds on your phone.'
-                : 'Audio access was permanently denied. Enable it in Android settings → Apps → IslamicLib Player → Permissions → Music and audio.'}
+                : 'Audio access was permanently denied. Enable it in Android settings, under Apps, IslamicLib Player, Permissions, and Music and audio.'}
             </Text>
             <PrimaryButton
               label={canAskAgain ? 'Grant access' : 'Open settings'}

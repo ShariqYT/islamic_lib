@@ -5,7 +5,7 @@ import { useI18n } from "@/app/ui/i18n";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { SessionContext, useSession } from "next-auth/react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Headphones, ListMusic, LockKeyhole, Sparkles, X } from "lucide-react";
+import { Headphones, ListMusic, LockKeyhole, FileText as ContextIcon, X } from "lucide-react";
 
 type ListenGateRequest = {
   /** Title of the recording the visitor tried to play, shown in the prompt. */
@@ -94,7 +94,7 @@ export function ListenGateHost() {
               : t.listenGate.body}
           </Dialog.Description>
           <ul className="listen-gate-perks">
-            <li><Sparkles size={15} aria-hidden="true" /> {t.listenGate.perkLyrics}</li>
+            <li><ContextIcon size={15} aria-hidden="true" /> {t.listenGate.perkLyrics}</li>
             <li><ListMusic size={15} aria-hidden="true" /> {t.listenGate.perkQueue}</li>
             <li><Headphones size={15} aria-hidden="true" /> {t.listenGate.perkLibrary}</li>
           </ul>

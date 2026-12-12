@@ -6,7 +6,7 @@ import {
   Download,
   ExternalLink,
   RefreshCw,
-  Sparkles,
+  Download as ContextIcon,
 } from "lucide-react";
 import { APP_VERSION } from "../lib/version";
 import { openExternal } from "../lib/openExternal";
@@ -294,7 +294,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
             {result ? (
               result.hasUpdate ? (
                 <span className="update-status-pill is-available">
-                  <Sparkles size={11} /> New release {result.tagName} available
+                  <ContextIcon size={11} /> New release {result.tagName} available
                 </span>
               ) : (
                 <span className="update-status-pill is-current">
