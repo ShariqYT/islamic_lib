@@ -274,7 +274,7 @@ export function BulkUpload({ userId, mode = "admin" }: { userId: string; mode?: 
         <fieldset className="bulk-fields" disabled={busy || !!row.submissionId || row.state === "published"}>
           <label className="bulk-field">Replace audio file<input className="bulk-native-file" type="file" accept=".aac,.flac,.m4a,.mp4,.mp3,.ogg,.oga,.opus,.wav,.webm" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { file, lyricLineTimes: [], lyricWordTimes: [] }); e.target.value = ""; }} /></label>
           <label className="bulk-field">Cover artwork (optional)<input className="bulk-native-file" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; if (file) void update(row.id, { artwork: file }); e.target.value = ""; }} /></label>
-          <p className="bulk-help">JPEG, PNG or WebP · maximum 5 MB. Square artwork is recommended.</p>
+          <p className="bulk-help">Recommended: 1200 × 1200 px (1:1). Smaller images are accepted and may look less sharp. JPEG, PNG or WebP · maximum 5 MB.</p>
           {row.artwork && <button className="ui-btn ui-btn-secondary ui-btn-sm bulk-remove-art" type="button" onClick={() => update(row.id, { artwork: undefined })}>Remove artwork</button>}
         </fieldset>
         {row.artwork && <ArtworkPreview file={row.artwork} />}

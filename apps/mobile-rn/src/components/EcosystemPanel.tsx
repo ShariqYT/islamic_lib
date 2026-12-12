@@ -291,7 +291,7 @@ export function CarModeModal({
 
         {/* Track Identity */}
         <View style={styles.heroRow}>
-          <Artwork seed={track.seed} label={track.title} size={96} radius={20} />
+          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={96} radius={20} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.reciter} numberOfLines={1}>
               {track.artist.toUpperCase()}

@@ -687,7 +687,7 @@ export function NowPlayingModal() {
                 paddingBottom: 10,
               }}
             >
-              <Artwork seed={track.seed} label={track.title} size={46} radius={11} />
+              <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={46} radius={11} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
                   {track.title}

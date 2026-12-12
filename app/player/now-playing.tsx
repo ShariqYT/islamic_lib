@@ -242,7 +242,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
             onNavigate={onClose}
             onLyricsEmpty={() => {
               // Without lyrics, open on the queue unless the listener picked the lyrics tab themselves.
-              if (!panelChosen.current && window.matchMedia("(min-width: 768px)").matches) setDesktopPanel("queue");
+              if (!panelChosen.current && window.matchMedia("(min-width: 1025px)").matches) setDesktopPanel("queue");
             }}
           />
         </aside>

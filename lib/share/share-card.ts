@@ -247,7 +247,9 @@ function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardIn
     const size = 250;
     const x = (WIDTH - size) / 2;
     const y = 225;
-    const crop = Math.min(artwork.naturalWidth, artwork.naturalHeight);
+    const scale = Math.max(size / artwork.naturalWidth, size / artwork.naturalHeight);
+    const width = artwork.naturalWidth * scale;
+    const height = artwork.naturalHeight * scale;
     context.save();
     context.shadowColor = "rgba(0, 0, 0, 0.45)";
     context.shadowBlur = 35;
@@ -257,7 +259,7 @@ function drawRecordingCard(context: CanvasRenderingContext2D, input: ShareCardIn
     context.fill();
     context.shadowColor = "transparent";
     context.clip();
-    context.drawImage(artwork, (artwork.naturalWidth - crop) / 2, (artwork.naturalHeight - crop) / 2, crop, crop, x, y, size, size);
+    context.drawImage(artwork, x + (size - width) / 2, y + (size - height) / 2, width, height);
     context.restore();
   }
   context.fillStyle = "#aab8ef";

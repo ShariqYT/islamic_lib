@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 4 — Your Nasheeds (Library Tab) from IslamicLib Player UI Showcase:
  * - Header ("< Your Nasheeds" + Sleep Timer, Import, Multi-select, Insights, Settings)
@@ -343,9 +344,7 @@ export function PlayerScreen({
               <Ionicons name="chevron-back" size={20} color={t.text} />
             </Pressable>
           )}
-          <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-            Your Nasheeds
-          </Text>
+          <ScreenHeading eyebrow="Your collection" title="Library" />
         </View>
 
         <View style={styles.headerActions}>
@@ -588,8 +587,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 8,
+      paddingTop: 16,
+      paddingBottom: 16,
     },
     titleRow: {
       flexDirection: 'row',

@@ -908,7 +908,7 @@ export function SettingsScreen({
                 onPress={() => player.playTrack(item)}
                 style={styles.menuRow}
               >
-                <Artwork seed={item.seed} label={item.title} size={42} radius={10} />
+                <Artwork seed={item.seed} label={item.title} uri={item.artworkUrl} size={42} radius={10} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.menuRowTitle} numberOfLines={1}>
                     {item.title}

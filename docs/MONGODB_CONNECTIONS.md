@@ -12,3 +12,23 @@ These are per-process limits, **not a cluster-wide cap**. Serverless scaling, ol
 4. If connections still approach the limit, investigate active clients and deployment overlap. Reducing pool size alone cannot cap total cluster connections, and aggressively closing clients after each request increases connection churn.
 
 The RSS endpoint reads its cached feed on demand rather than contacting MongoDB during deployment prerendering. The database is still required when the feed is generated on a request; the sitemap and website can also access MongoDB at runtime. No periodic client-side polling is introduced by this configuration.
+
+## Artwork and query fan-out
+
+The reviewed catalogue search and several library list functions use aggregation pipelines with `$lookup`/`$facet` rather than a separate artist or album query for each displayed row. Individual recording artwork is different: each visible cover requests `/api/catalog/tracks/<slug>/artwork`, and that endpoint verifies that the track, its artist and any linked album are still published before signing a short-lived object URL. Each artwork request now performs one aggregation instead of up to three separate database operations. It still means **one request and one query per cover**, potentially concurrently, and the redirect is intentionally `private, no-store` so that hiding a recording does not leave a public cached redirect. Reducing the remaining fan-out safely requires a design that preserves prompt visibility revocation; do not simply add a long-lived public cache to those redirects.
+
+Other per-item database work remains in bounded or action-driven paths: storage deletion checks references separately per cleanup key to avoid deleting a currently referenced object; submission-review notification writes are per recipient to preserve deduplication and batch email semantics; push delivery updates each subscription independently. These are not a measurement of production traffic and should be profiled before changing their transaction or failure semantics. Query fan-out can increase concurrency and instance creation, but it does not itself prove the cause of a connection spike.
+
+A new browser session can also call the visitor-statistics endpoint (unless opted out or a privacy signal is set); account/session checks and user actions can access the database too. The only configured Vercel cron remains the daily download-count job. No polling or new background jobs have been added here.
+
+## Verify which revision is live
+
+1. In Vercel, open the **production** deployment serving your domain and note its Git commit and deployment time. Vercel preview deployments and older running instances can use the same cluster.
+2. In a checkout with GitHub access, inspect the pool-fix merge and the latest GitHub deployment records:
+   ```sh
+   gh pr view 48 --json mergedAt,mergeCommit,url
+   gh api 'repos/ShariqYT/islamic_lib/deployments?per_page=10' --jq '.[] | [.created_at,.environment,.sha] | @tsv'
+   ```
+   GitHub deployment records may not represent every Vercel deployment, so confirm the live revision in Vercel rather than assuming the last GitHub record is authoritative. The pool fix must be included in the commit serving production before its limits can affect production traffic.
+3. Compare that revision and timestamp with Atlas connection and connection-rate charts. If available, inspect Vercel function invocation counts and concurrency and Atlas client/application/IP information; include build, previews, older deployments, scripts and other applications in the comparison. Do not paste connection strings, tokens or IP addresses into public reports.
+4. Measure query counts and latency around catalogue pages and artwork requests using Atlas profiling or application traces with secrets and object keys redacted. Then compare the same traffic and deployment conditions after a change; no single metric identifies the responsible client by itself.

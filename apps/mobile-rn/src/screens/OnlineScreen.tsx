@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 7 — Online Catalog (Browse Tab) from IslamicLib Player UI Showcase:
  * - Header: "Online Catalog" + refresh button
@@ -289,9 +290,7 @@ export function OnlineScreen({
     >
       {/* Top Header (Screen 7) */}
       <View style={styles.topHeader}>
-        <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Online Catalog
-        </Text>
+        <ScreenHeading eyebrow="Discover" title="Online catalog" subtitle="Find your next recording" />
         <IconBtn
           name="refresh"
           onPress={loadTrending}
@@ -576,8 +575,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 8,
+      paddingTop: 16,
+      paddingBottom: 16,
     },
     screenTitle: {
       fontSize: 22,
@@ -643,7 +642,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     featuredCard: {
       flex: 1,
-      height: 142,
+      aspectRatio: 1,
       borderRadius: 16,
       borderWidth: 1,
       overflow: 'hidden',

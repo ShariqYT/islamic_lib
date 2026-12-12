@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 8 & Screen 9 — The Qur'an & Surah Reading from IslamicLib Player UI Showcase:
  * - Screen 8: Header ("< The Qur'an · 114 Surahs · Arabic, Translation & Audio"),
@@ -189,10 +190,7 @@ export function QuranScreen({ onBackHome }: { onBackHome?: () => void }) {
           </Pressable>
         )}
         <View style={{ flex: 1 }}>
-          <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-            The Qur&apos;an
-          </Text>
-          <Text style={styles.subtitle}>114 Surahs · Arabic, Translation &amp; Audio</Text>
+          <ScreenHeading eyebrow="Read and listen" title="The Qur'an" subtitle="114 surahs · Arabic, translation and audio" />
         </View>
       </View>
 

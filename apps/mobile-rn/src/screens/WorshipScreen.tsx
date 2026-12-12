@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 10 & Screen 11 — Daily Practice & Dhikr Counter Studio from IslamicLib Player UI Showcase:
  * - Screen 10: Header ("Daily Practice · Build a consistent habit of remembrance."),
@@ -994,10 +995,7 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
     >
       {/* Screen 10 Header */}
       <View style={styles.topHeader}>
-        <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Daily Practice
-        </Text>
-        <Text style={styles.subtitle}>Build a consistent habit of remembrance.</Text>
+        <ScreenHeading eyebrow="Worship" title="Daily practice" subtitle="Make space for remembrance, every day." />
       </View>
 
       <View>
@@ -1055,8 +1053,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     root: { flex: 1, backgroundColor: 'transparent' },
     topHeader: {
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 8,
+      paddingTop: 16,
+      paddingBottom: 16,
     },
     screenTitle: {
       fontSize: 22,

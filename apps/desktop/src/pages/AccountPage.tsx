@@ -837,6 +837,7 @@ function CreatorSection() {
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setArtworkFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>
+        <p>Cover artwork: 1200 × 1200 px (1:1) recommended. Smaller images are accepted and may look less sharp. JPEG, PNG, or WebP, up to 5 MB.</p>
         <div className="check-row">
           <Switch checked={offlinePerm} onCheckedChange={setOfflinePerm} aria-label="Allow offline listening" />
           I give permission for signed-in listeners to save this recording for offline listening.

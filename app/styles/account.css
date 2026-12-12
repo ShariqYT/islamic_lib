@@ -30,7 +30,7 @@
   /* The profile menu already links to the admin workspace on small screens. */
   .header-actions .header-admin-link { display: none; }
 }
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .profile-trigger { min-height: 36px; }
   .profile-trigger-avatar { width: 30px; height: 30px; font-size: 11px; }
   .profile-trigger-dot { left: 24px; }
@@ -317,7 +317,7 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
 
 /* The entire account menu must remain reachable above mobile browser chrome/keyboards. */
 .profile-menu { max-height:min(var(--radix-dropdown-menu-content-available-height, 80dvh), calc(100dvh - 24px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; }
-@media(max-width:768px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }
+@media(max-width:1024px) { .profile-menu .ui-menu-item { min-height:44px; } .profile-menu-header { align-items:flex-start; } }
 
 /* Preview the same word cues used by the published lyrics player. */
 .upload-live-lyrics { display:grid; gap:12px; padding:18px; border:1px solid color-mix(in srgb, var(--ui-primary) 25%, var(--glass-border)); border-radius:18px; background:var(--surface-muted); }

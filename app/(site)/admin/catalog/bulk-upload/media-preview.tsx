@@ -57,6 +57,6 @@ export function ArtworkPreview({ file }: { file: File }) {
   const failed = !!url && failedUrl === url;
   return <figure className="bulk-artwork-preview">
     {url && !failed ? <Image src={url} alt="Selected cover artwork preview" width={176} height={176} unoptimized onLoad={event => setLoaded({ url, dimensions: `${event.currentTarget.naturalWidth} × ${event.currentTarget.naturalHeight} px` })} onError={() => setFailedUrl(url)} /> : <div className="bulk-artwork-placeholder">{failed ? "Preview unavailable" : "Loading preview…"}</div>}
-    <figcaption><strong>Cover preview</strong><span>{file.name}</span><span>{formatSize(file.size)}{dimensions ? ` · ${dimensions}` : ""}</span><small>JPEG, PNG or WebP · up to 5 MB. Square artwork recommended.</small></figcaption>
+    <figcaption><strong>Cover preview</strong><span>{file.name}</span><span>{formatSize(file.size)}{dimensions ? ` · ${dimensions}` : ""}</span><small>Recommended: 1200 × 1200 px (1:1). Smaller images are accepted and may look less sharp. JPEG, PNG or WebP · up to 5 MB.</small></figcaption>
   </figure>;
 }

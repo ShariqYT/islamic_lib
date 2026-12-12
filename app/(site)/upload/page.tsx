@@ -47,7 +47,7 @@ async function UploadContent() {
             <h2><FileAudio size={17} aria-hidden="true" /> Before you upload</h2>
             <ul>
               <li><CircleCheck size={15} aria-hidden="true" /> Audio up to 100 MB (MP3, AAC, FLAC, M4A, Ogg, WAV, WebM)</li>
-              <li><CircleCheck size={15} aria-hidden="true" /> Square artwork up to 5 MB (JPEG, PNG, WebP)</li>
+              <li><CircleCheck size={15} aria-hidden="true" /> Recommended cover: 1200 × 1200 px (1:1), up to 5 MB (JPEG, PNG, WebP)</li>
               <li><CircleCheck size={15} aria-hidden="true" /> Lyrics and translation are optional but help listeners</li>
             </ul>
           </section>

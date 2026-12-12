@@ -26,12 +26,10 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppPager, type AppPagerHandle } from './src/components/AppPager';
 import { PagerLockProvider } from './src/components/PagerLock';
 import { ThemeProvider, useTheme, useThemeActions } from './src/theme/ThemeContext';
-import { mix, withAlpha } from './src/theme/tokens';
 import { SessionProvider, useSession } from './src/auth/SessionContext';
 import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
@@ -126,18 +124,14 @@ function TabItem({ name, focused, onPress, reduceMotion }: {
     return () => animation.stop();
   }, [focused, progress, reduceMotion]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityState={focused ? { selected: true } : {}} accessibilityLabel={name}
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={name}
       style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.72 }]}>
       <Animated.View style={[styles.tabIconTile, {
-        backgroundColor: focused ? t.accent : t.surface2,
-        borderColor: focused ? withAlpha(t.accent, 0.75) : t.line,
+        backgroundColor: focused ? t.accentSoft12 : 'transparent',
+        borderColor: 'transparent',
         transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }],
       }]}>
-        {focused && <LinearGradient colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
-          start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 12 }]} />}
-        <Ionicons name={TAB_ICONS[name]} size={16} color={focused ? '#ffffff' : t.text2} />
+        <Ionicons name={TAB_ICONS[name]} size={16} color={focused ? t.accent : t.text2} />
       </Animated.View>
       <Text style={[styles.tabLabel, { color: focused ? t.accent : t.text3 }]} numberOfLines={1}>{name}</Text>
     </Pressable>
@@ -152,7 +146,7 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
   return (
     <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: t.bgElev }]}>
       <MiniPlayer />
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View accessibilityRole="tablist" style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {ROUTES.map((name, i) => <TabItem key={name} name={name} focused={index === i}
           onPress={() => onSelect(i)} reduceMotion={reducedMotion || powerMode === 'power-saver'} />)}
       </View>
@@ -428,20 +422,21 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    paddingTop: 6,
+    paddingTop: 8,
     paddingHorizontal: 8,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
+    minHeight: 58,
     paddingVertical: 2,
   },
   tabIconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 48,
+    height: 30,
+    borderRadius: 15,
     overflow: 'hidden',
     borderWidth: 1,
     alignItems: 'center',

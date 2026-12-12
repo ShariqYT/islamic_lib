@@ -388,7 +388,7 @@ export default async function GetTheAppPage() {
           <p>
             Save permitted recordings to this device and play them without a connection.
           </p>
-          <Link href="/offline">Offline recordings <UiArrowRight size={16} aria-hidden="true" /></Link>
+          <Link href="/offline"><span>Offline recordings</span> <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
         <article>
           <span aria-hidden="true">
@@ -398,7 +398,7 @@ export default async function GetTheAppPage() {
           <p>
             Turn on background reminders and they reach you even when the app is closed.
           </p>
-          <Link href="/reminders">Set reminders <UiArrowRight size={16} aria-hidden="true" /></Link>
+          <Link href="/reminders"><span>Set reminders</span> <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
         <article>
           <span aria-hidden="true">
@@ -408,7 +408,7 @@ export default async function GetTheAppPage() {
           <p>
             No browser bars — just your stations, the Qur&apos;an and your library.
           </p>
-          <Link href="/stations">Start a station <UiArrowRight size={16} aria-hidden="true" /></Link>
+          <Link href="/stations"><span>Start a station</span> <UiArrowRight size={16} aria-hidden="true" /></Link>
         </article>
       </section>
 

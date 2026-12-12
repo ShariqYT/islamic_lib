@@ -489,7 +489,7 @@ export function UploadForm() {
         <div className="ui-field">
           <label className="ui-label" htmlFor="upload-artwork">Cover artwork <small>Optional</small></label>
           <FileDropzone id="upload-artwork" name="artwork" kind="artwork" file={artworkFile} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={locked} onSelect={selectArtworkFile} onClear={() => selectArtworkFile(null)} />
-          <p className="ui-hint">JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
+          <p className="ui-hint">Recommended: 1200 × 1200 px (1:1). Smaller images are accepted and may look less sharp. JPEG, PNG, or WebP · up to 5 MB · kept private until approval</p>
         </div>
         {artworkPreviewUrl && <figure className="upload-artwork-preview"><Image src={artworkPreviewUrl} alt="Selected cover artwork preview" width={176} height={176} unoptimized /><figcaption><ImagePlus size={14} aria-hidden="true" /> Cover preview <span>{artworkFile ? formatBytes(artworkFile.size) : ""}</span></figcaption></figure>}
         <p className="upload-lyrics-sync-hint">Automatic timing is an estimate based on lyric length and the verified audio duration; it does not recognize words in the recording. Capture each line start for faster synchronization, or choose word timing. Translations follow matching lyric lines.</p>
