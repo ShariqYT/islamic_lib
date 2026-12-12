@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, LoaderCircle, MailCheck } from "lucide-react";
@@ -56,7 +59,7 @@ export function ResetRequestForm() {
       <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com" />
       {error ? <p className="form-message form-error" role="alert">{error}</p> : null}
       <button className="button button-dark auth-submit" type="submit" disabled={pending}>
-        {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Sending request…</> : <>Request reset link<span aria-hidden="true">→</span></>}
+        {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Sending request…</> : <>Request reset link<UiArrowRight size={16} aria-hidden="true" /></>}
       </button>
       <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>
     </form>

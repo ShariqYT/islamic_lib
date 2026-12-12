@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
@@ -80,7 +83,7 @@ export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
         <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={pending} />
         {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
         <button className="button button-dark auth-submit" type="submit" disabled={pending} aria-live="polite">
-          {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Creating account…</> : <>Create account<span aria-hidden="true">→</span></>}
+          {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Creating account…</> : <>Create account<UiArrowRight size={16} aria-hidden="true" /></>}
         </button>
         <p className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></p>
       </form>

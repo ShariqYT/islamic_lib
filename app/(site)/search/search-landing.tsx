@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { getDictionary } from "@/lib/i18n/server";
 import { fill } from "@/lib/i18n/fill";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, BookOpenText, Compass, Disc3, Flame, ListMusic, Sparkles, UsersRound } from "lucide-react";
+import { ArrowRight, BadgeCheck, BookOpenText, Compass, Disc3, Flame, ListMusic, CalendarDays as ContextIcon, UsersRound } from "lucide-react";
 import { countPublishedTracksByLanguage, listTrendingTracks, searchPublishedTracks } from "@/lib/catalog/service";
 import { listPublicCreatorProfiles } from "@/lib/creator/service";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
@@ -21,7 +21,7 @@ const languageLabels: Record<string, { native: string; lang?: string; hue: numbe
 
 const browseLinks = [
   { href: "/trending", key: "trending", icon: Flame },
-  { href: "/new-releases", key: "releases", icon: Sparkles },
+  { href: "/new-releases", key: "releases", icon: ContextIcon },
   { href: "/playlists", key: "playlists", icon: ListMusic },
   { href: "/quran", key: "quran", icon: BookOpenText },
   { href: "/explore", key: "everything", icon: Compass },

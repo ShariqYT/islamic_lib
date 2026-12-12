@@ -9,7 +9,7 @@ import { RecordingTypeSelect } from "@/app/ui/recording-type-select";
 import type { RecordingType } from "@/lib/catalog/recording-type";
 import type { Mood } from "@/lib/catalog/sound";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, Sparkles, Stamp, X } from "lucide-react";
+import { CircleAlert, Headphones, Info, LoaderCircle, Save, Search, ShieldCheck, FileText as ContextIcon, Stamp, X } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
 import { SelectField } from "@/app/ui/select";
 import { confirmAction } from "@/app/ui/confirm-dialog";
@@ -291,7 +291,7 @@ export function TrackEditor({ trackId, onUpdated, onStatusChange }: {
         <div className="ui-field"><label className="ui-label" htmlFor={`edit-track-credits-${trackId}`}>Credits</label><textarea className="ui-textarea" id={`edit-track-credits-${trackId}`} rows={5} maxLength={2_000} value={fields.credits} onChange={(event) => update("credits", event.currentTarget.value)} /></div>
         <div className="ui-field">
           <div className="admin-field-head"><label className="ui-label" htmlFor={`edit-track-lyrics-${trackId}`}><span>Lyrics</span></label><div className="admin-field-tools">
-            <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving || generating} onClick={() => void generateLyrics()}>{generating ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <Sparkles size={14} aria-hidden="true" />} Auto-generate</button>
+            <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving || generating} onClick={() => void generateLyrics()}>{generating ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : <ContextIcon size={14} aria-hidden="true" />} Auto-generate</button>
             <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" disabled={saving} onClick={() => insertTimestamp("lyrics")}><Stamp size={14} aria-hidden="true" /> Stamp time</button>
             {fields.lyrics ? <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" onClick={() => update("lyrics", "")}><X size={14} aria-hidden="true" /> Clear</button> : null}
           </div></div>

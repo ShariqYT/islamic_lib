@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 
 import { useSyncExternalStore } from "react";
-import { BatteryCharging, Gauge, Sparkles, X } from "lucide-react";
+import { BatteryCharging, Gauge, Layers as ContextIcon, X } from "lucide-react";
 import {
   PERFORMANCE_STORAGE_KEY,
   type PerformancePreference,
@@ -11,7 +11,7 @@ import {
 } from "@/lib/perf/tier";
 
 const options: { value: PerformancePreference; label: string; description: string; icon: typeof Gauge }[] = [
-  { value: "full", label: "Full effects", description: "Every animation, glass and motion effect. Best on capable devices.", icon: Sparkles },
+  { value: "full", label: "Full effects", description: "Every animation, glass and motion effect. Best on capable devices.", icon: ContextIcon },
   { value: "auto", label: "Automatic", description: "Battery saver turns on for iPhones, iPads and phones with 4 GB of memory or less.", icon: Gauge },
   { value: "lite", label: "Battery saver", description: "No blur, looping or scroll animations. Smoothest on older phones.", icon: BatteryCharging },
 ];

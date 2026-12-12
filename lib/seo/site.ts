@@ -120,13 +120,11 @@ export function stripLocale(path: string): string {
 
 /**
  * Sitemap groups. `app/sitemap.ts` exposes one child sitemap per group at
- * `/sitemap/<group>.xml` through `generateSitemaps`; robots.txt advertises the
- * same list, so the two can never drift apart.
+ * `/sitemap/<group>.xml` through `generateSitemaps`. The shared list also builds
+ * the index advertised by robots.txt, so the routes cannot drift apart.
  *
- * Next.js does not generate a sitemap index for `generateSitemaps` files, and a
- * Route Handler at `/sitemap.xml` would conflict with the `sitemap.ts` metadata
- * route, so robots.txt lists each child sitemap directly (Google reads every
- * `Sitemap:` line).
+ * Next.js does not generate an index for these files; `/sitemap.xml` is
+ * rewritten to our `/sitemap-index.xml` route.
  */
 export const sitemapGroups = ["pages", "artists", "albums", "tracks", "playlists", "creators", "quran"] as const;
 export type SitemapGroup = (typeof sitemapGroups)[number];

@@ -131,8 +131,8 @@
 .dua-library>.worship-control { margin-top:20px; }
 .hisn-chapters>.ui-disclosure { border:1px solid var(--line); border-radius:var(--ui-radius); margin:9px 0; background:var(--surface); }
 .hisn-chapters>.ui-disclosure>.ui-disclosure-trigger { display:flex; align-items:center; gap:12px; padding:17px; cursor:pointer; font-size:13px; line-height:1.7; list-style:none; }
-.hisn-chapters>.ui-disclosure>.ui-disclosure-trigger:after { content:'+'; margin-inline-start:auto; font-size:20px; }
-.hisn-chapters>.ui-disclosure[data-state="open"]>.ui-disclosure-trigger:after { content:'−'; }
+.hisn-chevron { margin-inline-start:auto; flex-shrink:0; transition:transform .2s ease; }
+.hisn-chapters>.ui-disclosure[data-state="open"] .hisn-chevron { transform:rotate(180deg); }
 .hisn-chapters>.ui-disclosure>.ui-disclosure-trigger>span { min-width:25px; color:var(--ui-primary); font-size:11px; }
 .hisn-entries { padding:0 18px 18px; }
 .hisn-entries .worship-card { margin-block:14px; }

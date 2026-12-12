@@ -14,7 +14,7 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
+  CheckCircle2 as ContextIcon,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Select } from "../components/ui/select";
@@ -858,7 +858,7 @@ function DhikrTab() {
               <span className="dhikr-of">of {target}</span>
               {completedRounds > 0 && (
                 <span className="dhikr-round-badge">
-                  <Sparkles size={10} /> {completedRounds} {completedRounds === 1 ? "round" : "rounds"}
+                  <ContextIcon size={10} /> {completedRounds} {completedRounds === 1 ? "round" : "rounds"}
                 </span>
               )}
             </div>

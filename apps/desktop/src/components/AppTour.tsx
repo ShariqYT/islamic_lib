@@ -17,7 +17,7 @@ import { ChevronLeft, ChevronRight, Compass, X } from "lucide-react";
  * app underneath can't be triggered mid-tour. Arrow keys move between
  * steps, Esc skips, and completion/skip is remembered in localStorage so
  * the tour only auto-offers once. It can be replayed any time from the
- * compass button in the top bar or Ctrl/⌘ K → “Take the guided tour”.
+ * compass button in the top bar or Ctrl/Command K, then “Take the guided tour”.
  */
 
 const TOUR_SEEN_KEY = "nasheed.tourSeen.v1";
@@ -45,21 +45,21 @@ const STEPS: TourStep[] = [
     id: "search",
     selector: '[data-tour="search"]',
     title: "Search (almost) anything",
-    body: "Ctrl/⌘ K opens one palette for recordings, pages, themes and actions. Type a name, pick a result, done — no hunting through menus.",
+    body: "Ctrl/Command K opens one palette for recordings, pages, themes and actions. Type a name, pick a result, done — no hunting through menus.",
     placement: "bottom",
   },
   {
     id: "canvas",
     selector: '[data-tour="canvas"]',
     title: "Batch selection, built in",
-    body: "Hover any row or card to reveal its checkbox. Ctrl/⌘+click toggles, Shift+click selects a range, and right-click opens batch actions — play, queue, favorite, playlist — for everything selected.",
+    body: "Hover any row or card to reveal its checkbox. Ctrl/Command+click toggles, Shift+click selects a range, and right-click opens batch actions — play, queue, favorite, playlist — for everything selected.",
     placement: "bottom",
   },
   {
     id: "transport",
     selector: '[data-tour="transport"]',
     title: "Transport & time",
-    body: "Space plays and pauses, ← → seek by five seconds, Shift+←/→ skip tracks, ↑ ↓ adjust volume. Shuffle and repeat live either side of the play button.",
+    body: "Space plays and pauses, Left and Right Arrow seek by five seconds, Shift + Left or Right Arrow skips tracks, Up and Down Arrow adjust volume. Shuffle and repeat live either side of the play button.",
     placement: "top",
   },
   {
@@ -87,7 +87,7 @@ const STEPS: TourStep[] = [
     id: "shortcuts",
     selector: '[data-tour="shortcuts"]',
     title: "Every shortcut, one key",
-    body: "Press ? for the complete list any time. Want this tour again? The compass button beside it — or Ctrl/⌘ K → “Take the guided tour” — replays it instantly.",
+    body: "Press ? for the complete list any time. Want this tour again? The compass button beside it — or Ctrl/Command K, then “Take the guided tour” — replays it instantly.",
     placement: "bottom",
   },
 ];

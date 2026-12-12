@@ -1,4 +1,4 @@
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, io } from "next/cache";
 import { llmsFullTxt } from "@/lib/seo/llms";
 
 /**
@@ -17,6 +17,8 @@ async function content() {
 }
 
 export async function GET() {
+  // Do not prerender a database-dependent catalogue during deployment.
+  await io();
   return new Response(await content(), {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",

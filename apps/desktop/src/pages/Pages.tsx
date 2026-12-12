@@ -37,7 +37,7 @@ import {
   Save,
   Search,
   Shuffle,
-  Sparkles,
+  ListMusic as ContextIcon,
   Sun,
   Trash2,
   X,
@@ -440,7 +440,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             {powerMode === "performance" && <BackgroundBeams />}
             <div className="hero-now-text">
               <span className="eyebrow">
-                <Sparkles size={13} /> FEATURED IN YOUR ROOM
+                <ContextIcon size={13} /> FEATURED IN YOUR ROOM
               </span>
               <h2>
                 Made for <em>stillness.</em>

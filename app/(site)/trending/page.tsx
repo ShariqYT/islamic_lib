@@ -1,3 +1,4 @@
+import { ArrowRight as UiArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { PageLoading } from "@/app/ui/page-loading";
 import Link from "next/link";
@@ -42,12 +43,12 @@ async function TrendingContent({ searchParams }: Props) {
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> A shared listening pulse</p>
         <h1>What listeners<br /><em>return to.</em></h1>
-        <p className="subpage-lede">Ranked by authenticated listens of at least 30 seconds or completed plays over the last 30 days.</p>
+        <p className="subpage-lede">Popular recordings from the past 30 days.</p>
       </div>
       {unavailable || unconfigured ? <section className="catalog-empty">
         <span className="empty-label">{unconfigured ? "CATALOG IN SETUP" : "A MOMENT, PLEASE"}</span>
         <h2>{unconfigured ? "Listening trends are being connected." : "The chart is temporarily unavailable."}</h2>
-        <p>{unconfigured ? "The public chart will appear when the catalog database is configured." : "Please try again in a little while."}</p>
+        <p>{unconfigured ? "Please try again in a little while." : "Please try again in a little while."}</p>
       </section> : chart.items.length ? <section className="track-section" aria-labelledby="trending-list-title">
         <header className="track-section-header">
           <div><h2 id="trending-list-title">Top recordings</h2><p>Last 30 days · published catalog only{chart.pages > 1 ? ` · ranks ${(chart.page - 1) * chart.limit + 1}–${(chart.page - 1) * chart.limit + chart.items.length}` : ""}</p></div>
@@ -72,12 +73,12 @@ async function TrendingContent({ searchParams }: Props) {
         <span className="empty-label">END OF THE CHART</span>
         <h2>This page is past the last rank.</h2>
         <p>The chart currently ranks {chart.total.toLocaleString("en")} {chart.total === 1 ? "recording" : "recordings"}.</p>
-        <Link className="text-link dark-link" href="/trending">Back to the top <span aria-hidden="true">→</span></Link>
+        <Link className="text-link dark-link" href="/trending">Back to the top <UiArrowRight size={16} aria-hidden="true" /></Link>
       </section> : <section className="catalog-empty">
         <span className="empty-label">THE CHART IS JUST BEGINNING</span>
         <h2>No recent trends<br />to share yet.</h2>
         <p>The chart will grow as listeners spend time with published recordings. Only aggregated qualifying listens are counted.</p>
-        <Link className="text-link dark-link" href="/explore">Explore published recordings <span aria-hidden="true">→</span></Link>
+        <Link className="text-link dark-link" href="/explore">Explore published recordings <UiArrowRight size={16} aria-hidden="true" /></Link>
       </section>}
     </main>
   );

@@ -1,3 +1,4 @@
+import { ArrowLeft as UiArrowLeft } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -17,7 +18,7 @@ export default function VerifyEmailChangePage() {
       <section className="auth-card email-verify-card" aria-label="Email change verification">
         <Suspense fallback={<PageLoading variant="inline" label="Preparing your form" />}><VerifyEmailChange /></Suspense>
       </section>
-      <p className="settings-back"><Link className="text-link dark-link" href="/login">← Go to sign in</Link></p>
+      <p className="settings-back"><Link className="text-link dark-link" href="/login"><UiArrowLeft size={16} aria-hidden="true" /> Go to sign in</Link></p>
     </main>
   );
 }

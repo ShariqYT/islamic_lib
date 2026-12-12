@@ -133,7 +133,7 @@ export function BackgroundReminders() {
     denied: "Notifications are blocked for this site. Allow them in your browser settings, then come back.",
     unconfigured: "Background delivery isn't set up on this site yet. Reminders ring while IslamicLib is open, or add them to your calendar.",
     unsupported: "This browser can't receive background notifications. Reminders still ring while the site is open.",
-    "ios-install": "On iPhone and iPad, add IslamicLib to your Home Screen first (Share → Add to Home Screen), then turn this on from the app.",
+    "ios-install": "On iPhone and iPad, add IslamicLib to your Home Screen first (choose Share, then Add to Home Screen), then turn this on from the app.",
   };
   const canToggle = status === "on" || status === "off";
 

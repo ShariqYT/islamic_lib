@@ -69,7 +69,7 @@ async function CreatorsContent({ searchParams }: Props) {
         <section className="ui-empty creators-empty">
           <span className="ui-empty-icon"><UsersRound size={24} aria-hidden="true" /></span>
           <h2>{unconfigured ? "The creator directory is being connected." : "The creator directory is temporarily unavailable."}</h2>
-          <p>{unconfigured ? "Verified profiles will appear when the catalog database is configured." : "Please try again in a little while."}</p>
+          <p>{unconfigured ? "Please try again in a little while." : "Please try again in a little while."}</p>
         </section>
       ) : result ? <>
         <form className="creator-toolbar" action="/creators" method="get" role="search">

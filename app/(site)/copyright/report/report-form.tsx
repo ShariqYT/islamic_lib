@@ -1,4 +1,7 @@
 "use client";
+
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
 import { Checkbox } from "@/app/ui/checkbox";
 
 
@@ -121,7 +124,7 @@ export function CopyrightReportForm() {
       {reference && <p className="form-message form-success" role="status">Report received. Reference: {reference}. {evidenceAttached ? "Evidence attached. " : evidenceRetry ? "Evidence upload is pending retry. " : ""}The moderation team will review it.</p>}
       {evidenceRetry && <button className="button button-outline auth-submit" type="button" disabled={pending} onClick={() => void retryEvidence()}>{pending ? "Retrying…" : "Retry evidence upload"}</button>}
       {error && <p className="form-message form-error" role="alert">{error}</p>}
-      {!reference && <button className="button button-dark auth-submit" type="submit" disabled={pending}>{pending ? "Submitting…" : "Submit report"}<span aria-hidden="true">→</span></button>}
+      {!reference && <button className="button button-dark auth-submit" type="submit" disabled={pending}>{pending ? "Submitting…" : "Submit report"}<UiArrowRight size={16} aria-hidden="true" /></button>}
     </form>
   );
 }

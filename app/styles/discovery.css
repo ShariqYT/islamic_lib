@@ -22,8 +22,8 @@ html #main-content .search-bar-field input:focus, .search-bar-field input:focus 
 .search-advanced { border: 1px solid var(--glass-border); border-radius: 20px; background: color-mix(in srgb, var(--surface) 65%, transparent); }
 .search-advanced > .ui-disclosure-trigger { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border-radius: 20px; cursor: pointer; list-style: none; }
 .search-advanced > .ui-disclosure-trigger::-webkit-details-marker { display: none; }
-.search-advanced > .ui-disclosure-trigger::after { content: ""; width: 9px; height: 9px; margin-inline-start: auto; border-inline-end: 2px solid var(--muted); border-block-end: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s var(--ui-ease); }
-.search-advanced[data-state="open"] > .ui-disclosure-trigger::after { transform: rotate(-135deg) translateY(-1px); border-color: var(--ui-primary); }
+.search-advanced-chevron { margin-inline-start: auto; flex-shrink: 0; color: var(--muted); transition: transform .2s var(--ui-ease); }
+.search-advanced[data-state="open"] .search-advanced-chevron { transform: rotate(180deg); color: var(--ui-primary); }
 .search-advanced > .ui-disclosure-trigger:hover { background: var(--ui-hover); }
 .search-advanced > .ui-disclosure-trigger:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
 .search-advanced > .ui-disclosure-trigger .ui-badge { margin-inline-start: auto; }

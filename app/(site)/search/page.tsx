@@ -9,7 +9,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import Link from "next/link";
 import { Suspense } from "react";
 import { io } from "next/cache";
-import { ArrowRight, ListMusic, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ListMusic, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { catalogLanguages, catalogSearchSchema, type CatalogSearch } from "@/lib/validation/catalog";
 import { SearchHistoryControls } from "@/app/(site)/search/search-history-controls";
@@ -77,6 +77,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
             <span className="search-advanced-icon" aria-hidden="true"><SlidersHorizontal size={16} /></span>
             <span className="search-advanced-copy"><strong>{x.filters}</strong><small>{x.filtersHint}</small></span>
             {activeFilters.length ? <span className="ui-badge" data-tone="primary">{fill(x.active, { count: activeFilters.length })}</span> : null}
+            <ChevronDown className="search-advanced-chevron" size={18} aria-hidden="true" />
           </DisclosureTrigger><DisclosureContent forceMount>
           <div className="search-advanced-grid">
             <div className="ui-field search-field-wide">

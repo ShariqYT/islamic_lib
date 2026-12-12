@@ -1,9 +1,10 @@
+import { ArrowRight as UiArrowRight } from "lucide-react";
 import { PageLoading } from "@/app/ui/page-loading";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BadgeCheck, CircleCheck, FileAudio, Lock, Scale, Sparkles, UploadCloud } from "lucide-react";
+import { BadgeCheck, CircleCheck, FileAudio, Lock, Scale, FileText as ContextIcon, UploadCloud } from "lucide-react";
 import { auth } from "@/auth";
 import { hasPermission } from "@/lib/auth/permissions";
 import { UploadForm } from "@/app/(site)/upload/upload-form";
@@ -26,7 +27,7 @@ async function UploadContent() {
         <ul className="upload-trust" aria-label="How submissions are handled">
           <li><Lock size={14} aria-hidden="true" /> Private by default</li>
           <li><BadgeCheck size={14} aria-hidden="true" /> Reviewed before publishing</li>
-          <li><Sparkles size={14} aria-hidden="true" /> Your credits stay with your work</li>
+          <li><ContextIcon size={14} aria-hidden="true" /> Your credits stay with your work</li>
         </ul>
       </header>
       <div className="upload-shell">
@@ -38,7 +39,7 @@ async function UploadContent() {
             <h2><UploadCloud size={17} aria-hidden="true" /> How review works</h2>
             <ol>
               <li><strong>Upload privately</strong><span>Your recording is stored in a private bucket — never public until approved.</span></li>
-              <li><strong>A reviewer listens</strong><span>The team checks audio quality, metadata, lyrics, and rights.</span></li>
+              <li><strong>A reviewer listens</strong><span>The team checks audio quality, recording details, lyrics, and rights.</span></li>
               <li><strong>You hear back</strong><span>Approval, requested changes, or a decision note arrive in your notifications.</span></li>
             </ol>
           </section>
@@ -53,7 +54,7 @@ async function UploadContent() {
           <section className="upload-guide upload-guide-muted">
             <h2><Scale size={17} aria-hidden="true" /> Rights &amp; permissions</h2>
             <p>Only submit recordings you own or are authorized to share. Read our <Link href="/copyright">copyright policy</Link> and <Link href="/terms">terms</Link>.</p>
-            <Link className="ui-link" href="/my-submissions">Track your submissions →</Link>
+            <Link className="ui-link" href="/my-submissions">Track your submissions <UiArrowRight size={16} aria-hidden="true" /></Link>
           </section>
         </aside>
       </div>

@@ -107,7 +107,6 @@ export function StartupSplash() {
 
         <div className="splash-divider-themed" aria-hidden="true">
           <span />
-          <i>✦</i>
           <span />
         </div>
 

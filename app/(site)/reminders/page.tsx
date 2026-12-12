@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { BellRing, BookOpenText, Compass, HandHeart, Moon, Navigation, Sparkles } from "lucide-react";
+import { BellRing, BookOpenText, Compass, HandHeart, Moon, Navigation, CalendarDays as ContextIcon } from "lucide-react";
 import { auth } from "@/auth";
 import { getDailySelections } from "@/lib/quran/data";
 import { listReminders, type ReminderView } from "@/lib/reminders/service";
@@ -40,7 +40,7 @@ async function Reminders() {
 }
 
 const sections = [
-  { href: "#today", key: "today", icon: Sparkles },
+  { href: "#today", key: "today", icon: ContextIcon },
   { href: "#your-reminders", key: "yours", icon: BellRing },
   { href: "#prayer-times", key: "prayerTimes", icon: Compass },
   { href: "#qibla", key: "qibla", icon: Navigation },

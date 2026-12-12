@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
+
+
 import Link from "next/link";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -172,8 +175,8 @@ export function SiteNavigation() {
     <Collapsible.Content forceMount asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
       <nav aria-label={t.nav.mobile}>
         <p className="mobile-nav-heading">{t.nav.listen}</p>
-        <Link prefetch={false} className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} ↗</Link>
-        <Link prefetch={false} className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} ↗</Link>
+        <Link prefetch={false} className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} <UiArrowUpRight size={15} aria-hidden="true" /></Link>
+        <Link prefetch={false} className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} <UiArrowUpRight size={15} aria-hidden="true" /></Link>
         <ul className="mobile-nav-grid">
           {[...primaryLinks, ...secondaryLinks].map(({ href, key, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index } as CSSProperties}>
             <Link prefetch={false} href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>

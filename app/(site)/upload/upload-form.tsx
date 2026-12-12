@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/app/ui/i18n";
 import * as Accordion from "@radix-ui/react-accordion";
-import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, Info, LoaderCircle, PartyPopper, RotateCcw, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, CheckCircle2, ChevronDown, Clock3, Disc3, FileText, ImagePlus, Info, LoaderCircle, PartyPopper, RotateCcw, AudioLines as ContextIcon, UploadCloud } from "lucide-react";
 import { LyricTimingTools } from "@/app/ui/lyric-timing-tools";
 import { parseLyricEditorLines, serializeLyricsWithWordTimes, wordTimingError, lyricWordCaptureProgress, type LyricWordTimes } from "@/lib/lyrics/editor";
 import { catalogLanguages } from "@/lib/validation/catalog";
@@ -372,7 +372,7 @@ export function UploadForm() {
         <div className="upload-optional">
           <div className="upload-optional-heading">
             <strong>Optional details</strong>
-            <span>Add more context now, or skip ahead — reviewers can help refine metadata.</span>
+            <span>Add more context now, or skip ahead — reviewers can help refine the details.</span>
           </div>
           <Accordion.Root className="ui-accordion" type="multiple" value={openSections} onValueChange={setOpenSections}>
             <Accordion.Item className="ui-accordion-item" value="release">
@@ -435,7 +435,7 @@ export function UploadForm() {
             <Accordion.Item className="ui-accordion-item" value="sound">
               <Accordion.Header className="ui-accordion-header">
                 <Accordion.Trigger className="ui-accordion-trigger">
-                  <span className="ui-accordion-icon" aria-hidden="true"><Sparkles size={18} /></span>
+                  <span className="ui-accordion-icon" aria-hidden="true"><ContextIcon size={18} /></span>
                   <span className="ui-accordion-copy"><strong>Sound &amp; mood</strong><small>Vocals only or with instruments, and the stations it belongs in</small></span>
                   <span className="ui-accordion-meta" data-filled={soundDetailsCount > 0 ? "true" : undefined}>{soundDetailsCount ? `${soundDetailsCount} of 2 added` : "Optional"}</span>
                   <ChevronDown className="ui-accordion-chevron" size={18} aria-hidden="true" />

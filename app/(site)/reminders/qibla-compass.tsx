@@ -114,7 +114,7 @@ export function QiblaCompass() {
         <strong>{Math.round(bearing)}° <span>{compassPoint(bearing)}</span></strong>
         <small>
           {live
-            ? facing ? r.facing : `${turn > 0 ? "↻" : "↺"} ${Math.abs(Math.round(turn))}°`
+            ? facing ? r.facing : `Turn ${turn > 0 ? "right" : "left"} ${Math.abs(Math.round(turn))}°`
             : r.bearingNote}
         </small>
         <small className="qibla-distance">{fill(r.toMakkah, { km: Math.round(distance).toLocaleString("en") })}</small>

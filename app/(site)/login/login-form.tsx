@@ -1,5 +1,8 @@
 "use client";
 
+import { ArrowRight as UiArrowRight } from "lucide-react";
+
+
 import Link from "next/link";
 import { useI18n } from "@/app/ui/i18n";
 import { en } from "@/lib/i18n/dictionaries/en";
@@ -51,7 +54,7 @@ export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { cal
           ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Signing in…</>
           : adminOnly
             ? <><ShieldCheck size={16} aria-hidden="true" /> Sign in to admin</>
-            : <>{a.signInTitle}<span aria-hidden="true">→</span></>}
+            : <>{a.signInTitle}<UiArrowRight size={16} aria-hidden="true" /></>}
       </button>
       {adminOnly ? null : <>
         <p className="auth-recovery"><Link href="/forgot-password">{a.forgot}</Link></p>

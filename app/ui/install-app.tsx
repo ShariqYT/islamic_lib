@@ -77,6 +77,6 @@ export function InstallAppButton({ className = "ui-btn", label = "Install the ap
 export function InstallStatusNote() {
   const state = useInstallState();
   if (state === "installed") return <p className="install-status"><MonitorSmartphone size={15} aria-hidden="true" /> You&apos;re using the installed app.</p>;
-  if (state === "manual") return <p className="install-status"><MonitorSmartphone size={15} aria-hidden="true" /> Use your browser&apos;s menu (⋮) and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>;
+  if (state === "manual") return <p className="install-status"><MonitorSmartphone size={15} aria-hidden="true" /> Use your browser&apos;s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>;
   return null;
 }
