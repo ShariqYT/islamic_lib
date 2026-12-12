@@ -1,4 +1,4 @@
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheLife, cacheTag, io } from "next/cache";
 import { rssXml } from "@/lib/seo/rss";
 
 /**
@@ -16,6 +16,8 @@ async function content() {
 }
 
 export async function GET() {
+  // Avoid opening a database connection while prerendering a deployment.
+  await io();
   return new Response(await content(), {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",

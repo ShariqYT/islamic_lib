@@ -26,6 +26,12 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (!cache.promise) {
     cache.promise = mongoose.connect(getMongoUri(), {
       bufferCommands: false,
+      // Each serverless process has its own pool; keep its footprint small.
+      // Concurrent queries beyond this limit wait for a free connection.
+      maxPoolSize: 5,
+      minPoolSize: 0,
+      maxConnecting: 2,
+      maxIdleTimeMS: 30_000,
       serverSelectionTimeoutMS: 5_000,
     });
   }
