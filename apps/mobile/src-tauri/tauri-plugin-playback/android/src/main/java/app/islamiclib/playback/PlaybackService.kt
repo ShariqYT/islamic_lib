@@ -10,6 +10,7 @@ import android.media.AudioManager
 import androidx.media3.cast.Cast
 import androidx.media3.cast.CastPlayer
 import androidx.media3.common.DeviceInfo
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -38,7 +39,7 @@ class PlaybackService : MediaSessionService() {
     private val playbackPreferences by lazy { getSharedPreferences("media-queue", MODE_PRIVATE) }
     private var crossfadeSeconds = 0
     private var crossfadeBaseVolume = 0.72f
-    private var crossfadePreloadedIndex = Player.INDEX_UNSET
+    private var crossfadePreloadedIndex = C.INDEX_UNSET
     private var crossfadeStartElapsed = 0L
     private var crossfadePromoting = false
     private var crossfadePlayer: ExoPlayer? = null
@@ -156,7 +157,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun resetCrossfade() {
-        crossfadePreloadedIndex = Player.INDEX_UNSET
+        crossfadePreloadedIndex = C.INDEX_UNSET
         crossfadeStartElapsed = 0L
         crossfadePromoting = false
         crossfadePlayer?.let { secondary ->
@@ -174,7 +175,7 @@ class PlaybackService : MediaSessionService() {
         val duration = primary.duration
         if (duration <= 0 || primary.mediaItemCount < 2) return
         val nextIndex = primary.getNextMediaItemIndex()
-        if (nextIndex == Player.INDEX_UNSET) return
+        if (nextIndex == C.INDEX_UNSET) return
         val fadeMs = crossfadeSeconds * 1000L
         val remaining = duration - primary.currentPosition
         if (remaining <= fadeMs + 1500 && crossfadePreloadedIndex != nextIndex) {
@@ -211,7 +212,7 @@ class PlaybackService : MediaSessionService() {
                 secondary.volume = 0f
                 secondary.pause()
                 secondary.clearMediaItems()
-                crossfadePreloadedIndex = Player.INDEX_UNSET
+                crossfadePreloadedIndex = C.INDEX_UNSET
                 crossfadeStartElapsed = 0L
                 crossfadePromoting = false
             }
