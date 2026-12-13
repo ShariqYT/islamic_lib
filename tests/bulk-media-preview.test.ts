@@ -19,6 +19,7 @@ describe("bulk media previews", () => {
     const html = renderToStaticMarkup(createElement(ArtworkPreview, { file }));
     expect(html).toContain("cover.png");
     expect(html).toContain("2.00 MB");
-    expect(html).toContain("Square artwork recommended");
+    expect(html).toContain("1200 × 1200 px (1:1)");
+    expect(html).toContain("Smaller images are accepted");
   });
 });

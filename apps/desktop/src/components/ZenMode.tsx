@@ -51,6 +51,7 @@ export function ZenMode() {
   const setViz = usePlayer((s) => s.setViz);
   const visualizerQuality = usePlayer((s) => s.visualizerQuality);
   const visualizerFps = usePlayer((s) => s.visualizerFps);
+  const powerMode = usePlayer((s) => s.powerMode);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
@@ -125,7 +126,7 @@ export function ZenMode() {
               fps={visualizerFps}
             />
           </div>
-          <Particles className="zen-particles" density={72} />
+          {powerMode === "performance" && <Particles className="zen-particles" density={72} />}
           <div className="zen-grain" />
 
           <HintTooltip label="Exit zen mode (Z)" side="left">
@@ -139,10 +140,10 @@ export function ZenMode() {
           </HintTooltip>
 
           <div className="zen-content">
-            <div className="zen-art-wrap">
+            <div className="zen-art-wrap" data-playing={playing}>
               {track ? (
                 <div className="zen-breathing">
-                  <Artwork track={track} size="large" className="zen-art" />
+                  <div className="playback-art-scale"><Artwork track={track} size="large" className="zen-art" /></div>
                 </div>
               ) : (
                 <div className="zen-breathing">

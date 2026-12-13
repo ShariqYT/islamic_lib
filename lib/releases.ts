@@ -44,7 +44,7 @@ const GITHUB_REPO =
 
 export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_LATEST_RELEASE_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
-export const FALLBACK_RELEASE_VERSION = "1.1.0";
+export const FALLBACK_RELEASE_VERSION = "1.3.0";
 
 type GhAsset = {
   id?: number;
@@ -129,6 +129,7 @@ function pickAssets(assets: ReleaseAssetInfo[]) {
     lower.find(({ n }) => n.endsWith(".msi"))?.a ?? null;
 
   const androidApk =
+    lower.find(({ n }) => n === "islamiclib-tauri-android-latest.apk")?.a ??
     lower.find(({ n }) => n.endsWith(".apk") && n.includes("latest"))?.a ??
     lower.find(({ n }) => n.endsWith(".apk") && n.includes("release"))?.a ??
     lower.find(({ n }) => n.endsWith(".apk"))?.a ??

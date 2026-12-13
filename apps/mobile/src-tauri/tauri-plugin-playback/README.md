@@ -1,0 +1,13 @@
+# Android playback integration
+
+This plugin is registered by the Tauri app and routes Qur'an audio, catalog streams, app-private downloads and Android SAF-imported recordings through Media3 `MediaSessionService`. A single native playlist owns advancement and the Android media session exposes transport, metadata and queue state to system controls. Queue position, repeat, shuffle, volume and play state are saved by the service and restored when Android recreates it. Crossfade uses a second ExoPlayer for local playback. Recordings imported through the WebView file input still use WebView audio; that fallback does not provide native background playback.
+
+The frontend and Rust host check pass. The ARM64 APK cannot currently be built in this workspace because the Android SDK is missing. Cast discovery and playback, Android lifecycle, notification artwork, foreground-service behavior, system controls, crossfade and audio focus still need a physical-device check. Cast is offered for HTTPS network audio only because remote receivers cannot access phone-private media files.
+
+Media sources are restricted to the Quran CDN, standard Cloudflare R2 hosts and app-private downloads. Account cookies are not passed to the Android player.
+
+The Android media service includes a sleep timer controlled from the expanded player. It is a best-effort in-process timer, can be delayed by device sleep, and is lost if the service is destroyed; it is not available for WebView fallback playback. Picture-in-picture is entered through the Android activity; background controls use the media notification and lock-screen session.
+
+The expanded player has five desktop-matched EQ bands and presets. Native playback applies the gains through Android's Equalizer effect; imported WebView audio uses Web Audio filters. Device effect support and gain behavior vary and remain unverified. The output picker uses Android's system dialog on API 34 and later. Google Cast uses the default media receiver and requires an available Cast-capable device and Google Play services. The plugin also scans granted Storage Access Framework folders and selected audio files, retaining source grants and copying supported recordings into app-private storage for Media3 playback.
+
+The updater downloads only Tauri-specific GitHub release assets into app cache, verifies the expected size and SHA-256 digest, and then opens Android's package installer. Android requires user confirmation and a matching signing certificate; Play Store installations should be updated through Google Play. The FileProvider and installer flow still need an Android SDK build and device validation.

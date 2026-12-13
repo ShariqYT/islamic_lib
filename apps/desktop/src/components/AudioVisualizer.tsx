@@ -671,7 +671,7 @@ export function AudioVisualizer({
       aria-label={
         native
           ? "Live audio visualization"
-          : "Audio visualization unavailable in browser preview"
+          : "Audio visualization is available in the installed desktop app"
       }
     />
   );

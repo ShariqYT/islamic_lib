@@ -248,9 +248,9 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         if (payload.total > 0) setDownloadProgress(Math.min(100, Math.floor(payload.downloaded * 100 / payload.total)));
       });
       await invoke("download_and_open_installer");
-      notify("NSIS setup has opened. Follow its prompts to complete the update.");
+      notify("The installer has opened. Follow its prompts to complete the update.");
     } catch (error) {
-      notify(`Update download failed: ${String(error)}. You can also use the GitHub release page.`);
+      notify("Could not download the update. Try again or visit the release page.");
     } finally { unlisten?.(); setDownloadProgress(null); setCancelling(false); }
   };
 
@@ -279,7 +279,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         notify(`You're on the latest version (v${APP_VERSION}).`);
       }
     } catch {
-      notify("Could not reach GitHub Releases right now.");
+      notify("Could not check for updates. Please try again.");
     } finally {
       setChecking(false);
     }
@@ -318,13 +318,13 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
                     : ""
                 }`
               : result
-                ? `Installed v${APP_VERSION} is up to date · Latest GitHub release is ${result.tagName}`
-                : "Checks GitHub Releases & IslamicLib servers for newer Windows installers (.exe / .msi)."}
+                ? `Installed v${APP_VERSION} is up to date · Latest version is ${result.tagName}`
+                : "Checks for the latest version of IslamicLib for Windows."}
           </div>
         </div>
 
         {result?.hasUpdate && isNativeDesktop ? (
-          <p>NSIS is recommended for new installations. If you installed IslamicLib using MSI, use the MSI from the GitHub release page to update instead; NSIS may create a separate installation. Keep your existing installation and data until you have verified the update.</p>
+          <p>Use the same installer type you used originally. Keep your current installation until you have verified the update.</p>
         ) : null}
         <div className="update-checker-actions">
           <Button
@@ -343,7 +343,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
               disabled={cancelling}
               onClick={() => void downloadInstaller()}
             >
-              <Download size={13} /> {downloadProgress === null ? `Download NSIS ${result.tagName}` : cancelling ? "Cancelling…" : `Cancel download · ${downloadProgress}%`}
+              <Download size={13} /> {downloadProgress === null ? `Download update ${result.tagName}` : cancelling ? "Cancelling…" : `Cancel download · ${downloadProgress}%`}
             </Button>
           ) : null}
           <Button
@@ -351,19 +351,10 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
               variant="ghost"
               onClick={() => openExternal(result?.releaseUrl ?? GITHUB_RELEASES_URL)}
             >
-              <ExternalLink size={13} /> GitHub release (MSI alternative)
+              <ExternalLink size={13} /> Other installer options
             </Button>
         </div>
       </div>
-
-      {!compact && <div className="update-checker-notes">
-        <b>Changes in this build</b>
-        <ul className="md-ul">
-          <li>Player bar, Now Playing and Zen mode use available recording artwork for their backgrounds.</li>
-          <li>The theme remains visible when artwork is unavailable.</li>
-          <li>Insights now shows recent activity and library exploration based on the stored data, without creating new listening-time estimates.</li>
-        </ul>
-      </div>}
 
       {result?.notes ? (
         <div className="update-checker-notes">

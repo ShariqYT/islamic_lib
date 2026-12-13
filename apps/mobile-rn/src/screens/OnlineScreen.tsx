@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 7 — Online Catalog (Browse Tab) from IslamicLib Player UI Showcase:
  * - Header: "Online Catalog" + refresh button
@@ -11,8 +12,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
   FlatList,
+  Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -31,8 +35,11 @@ import {
   getMediaUrl,
   getTrending,
   isFavorite,
+  addTrackToServerPlaylist,
+  listServerPlaylists,
   searchCatalog,
   setFavorite,
+  type AccountPlaylistSummary,
   type OnlineTrack,
 } from '../api';
 import { useSession } from '../auth/SessionContext';
@@ -40,16 +47,28 @@ import { usePlayer } from '../player/PlayerContext';
 import { downloadTrack, downloadedIds, removeDownload } from '../downloads';
 import { Artwork } from '../components/Artwork';
 import { SearchField, IconBtn } from '../components/ui';
+import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
+import { CatalogCollectionSection } from './CatalogCollectionSection';
+import { EqualizerModal } from '../components/EqualizerModal';
 
 /**
  * "All" is the whole published catalogue (paged, unbounded by the 50-row page
  * limit); "Trending" is its own view backed by the play-history chart. They used
  * to be one list, so the catalogue looked like it held only a couple of tracks.
  */
-type CatalogView = 'All' | 'Trending';
+type CatalogView = 'All' | 'Trending' | 'New releases' | 'Public playlists';
+type CatalogFilters = { language: string; recordingType: string; instrumentation: string; mood: string; sort: 'recent' | 'title'; lyrics: boolean };
+const EMPTY_FILTERS: CatalogFilters = { language: '', recordingType: '', instrumentation: '', mood: '', sort: 'recent', lyrics: false };
+const LANGUAGE_OPTIONS = ['Arabic', 'Bengali', 'English', 'Malay', 'Turkish', 'Urdu', 'Other'];
+const MOOD_OPTIONS = [['CALM', 'Calm'], ['SLEEP', 'Sleep'], ['FOCUS', 'Focus'], ['KIDS', 'Kids'], ['RAMADAN', 'Ramadan'], ['EID', 'Eid']] as const;
+
+function filterCount(filters: CatalogFilters): number {
+  return Number(Boolean(filters.language)) + Number(Boolean(filters.recordingType)) + Number(Boolean(filters.instrumentation)) + Number(Boolean(filters.mood)) + Number(filters.sort !== 'recent') + Number(filters.lyrics);
+}
 
 export function OnlineScreen({
   onRequestSignIn,
+  onNavigateTab,
 }: {
   onRequestSignIn: () => void;
   onNavigateTab?: (route: string) => void;
@@ -72,6 +91,15 @@ export function OnlineScreen({
   const [playingSlug, setPlayingSlug] = useState<string | null>(null);
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState<Set<string>>(new Set());
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
+  const [draftFilters, setDraftFilters] = useState<CatalogFilters>(EMPTY_FILTERS);
+  const [serverSearchActive, setServerSearchActive] = useState(false);
+  const [playlistPickerTrack, setPlaylistPickerTrack] = useState<OnlineTrack | null>(null);
+  const [playlistChoices, setPlaylistChoices] = useState<AccountPlaylistSummary[]>([]);
+  const [playlistPickerLoading, setPlaylistPickerLoading] = useState(false);
+  const [savingPlaylistId, setSavingPlaylistId] = useState<string | null>(null);
+  const [equalizerOpen, setEqualizerOpen] = useState(false);
 
   useEffect(() => {
     downloadedIds().then(setDownloaded).catch(() => {});
@@ -139,6 +167,7 @@ export function OnlineScreen({
     }
     setItemsPage(1);
     setItemsPages(Math.max(1, cataloguePage?.pages ?? 1));
+    setServerSearchActive(false);
     setLoading(false);
   }, []);
 
@@ -147,7 +176,15 @@ export function OnlineScreen({
     if (loadingMore || loading || itemsPage >= itemsPages) return;
     setLoadingMore(true);
     try {
-      const next = await getAllTracks(itemsPage + 1, 50);
+      const next = serverSearchActive
+        ? await searchCatalog(query.trim(), itemsPage + 1, 30, filters.sort, {
+            lyrics: filters.lyrics ? query.trim() : undefined,
+            language: filters.language,
+            recordingType: filters.recordingType,
+            instrumentation: filters.instrumentation,
+            mood: filters.mood,
+          })
+        : await getAllTracks(itemsPage + 1, 50);
       setItems((prev) => {
         const seen = new Set(prev.map((tr) => tr.id));
         return [...prev, ...next.items.filter((tr) => !seen.has(tr.id))];
@@ -159,22 +196,30 @@ export function OnlineScreen({
     } finally {
       setLoadingMore(false);
     }
-  }, [itemsPage, itemsPages, loading, loadingMore]);
+  }, [filters, itemsPage, itemsPages, loading, loadingMore, query, serverSearchActive]);
 
   const runSearch = useCallback(
-    async (q: string) => {
+    async (q: string, selectedFilters: CatalogFilters = filters) => {
       const trimmed = q.trim();
-      if (!trimmed) {
+      const hasFilters = filterCount(selectedFilters) > 0;
+      if (!trimmed && !hasFilters) {
         loadTrending();
         return;
       }
       setLoading(true);
       setError(null);
       try {
-        const page = await searchCatalog(trimmed, 1, 30);
+        const page = await searchCatalog(trimmed, 1, 30, selectedFilters.sort, {
+          lyrics: selectedFilters.lyrics ? trimmed : undefined,
+          language: selectedFilters.language,
+          recordingType: selectedFilters.recordingType,
+          instrumentation: selectedFilters.instrumentation,
+          mood: selectedFilters.mood,
+        });
         setItems(page.items);
         setItemsPage(page.page);
         setItemsPages(Math.max(1, page.pages));
+        setServerSearchActive(true);
       } catch {
         setItems([]);
         setError('Search is unavailable. Check your connection and retry.');
@@ -182,7 +227,7 @@ export function OnlineScreen({
         setLoading(false);
       }
     },
-    [loadTrending],
+    [filters, loadTrending],
   );
 
   useEffect(() => {
@@ -257,13 +302,48 @@ export function OnlineScreen({
         return next;
       });
       if (session.signedIn) {
-        await setFavorite(track.id, now).catch(() => {});
+        const saved = await setFavorite(track.id, now).catch(() => false);
+        if (saved) DeviceEventEmitter.emit('islamiclib-cloud-library-changed');
       }
     },
     [session.signedIn, favoriteIds],
   );
 
+  const openPlaylistPicker = useCallback(async (track: OnlineTrack) => {
+    if (!session.signedIn) {
+      onRequestSignIn();
+      return;
+    }
+    setPlaylistPickerTrack(track);
+    setPlaylistPickerLoading(true);
+    try {
+      const page = await listServerPlaylists(1, 50);
+      setPlaylistChoices(page.items);
+    } catch (e) {
+      setPlaylistChoices([]);
+      Alert.alert('Playlists unavailable', e instanceof Error ? e.message : 'Your playlists could not be loaded.');
+    } finally {
+      setPlaylistPickerLoading(false);
+    }
+  }, [onRequestSignIn, session.signedIn]);
+
+  const addToPlaylist = useCallback(async (playlist: AccountPlaylistSummary) => {
+    if (!playlistPickerTrack) return;
+    setSavingPlaylistId(playlist.id);
+    try {
+      await addTrackToServerPlaylist(playlist.id, playlistPickerTrack.id);
+      DeviceEventEmitter.emit('islamiclib-cloud-library-changed');
+      setPlaylistPickerTrack(null);
+      Alert.alert('Added to playlist', `“${playlistPickerTrack.title}” was added to “${playlist.title}”.`);
+    } catch (e) {
+      Alert.alert('Could not add recording', e instanceof Error ? e.message : 'Try again in a moment.');
+    } finally {
+      setSavingPlaylistId(null);
+    }
+  }, [playlistPickerTrack]);
+
   const filteredItems = useMemo(() => {
+    if (serverSearchActive) return items;
     const base = items;
     const q = query.trim().toLowerCase();
     if (!q) return base;
@@ -273,7 +353,28 @@ export function OnlineScreen({
         tr.artist.toLowerCase().includes(q) ||
         (tr.album ?? '').toLowerCase().includes(q),
     );
-  }, [items, query]);
+  }, [items, query, serverSearchActive]);
+
+  const applyFilters = useCallback(() => {
+    const selected = { ...draftFilters };
+    if (selected.lyrics && !query.trim()) {
+      Alert.alert('Add a search term', 'Enter a word or phrase before searching inside lyrics.');
+      return;
+    }
+    setFilters(selected);
+    setFilterOpen(false);
+    setView('All');
+    void runSearch(query, selected);
+  }, [draftFilters, query, runSearch]);
+
+  const clearFilters = useCallback(() => {
+    setFilters(EMPTY_FILTERS);
+    setDraftFilters(EMPTY_FILTERS);
+    setFilterOpen(false);
+    setView('All');
+    if (query.trim()) void runSearch(query, EMPTY_FILTERS);
+    else loadTrending();
+  }, [loadTrending, query, runSearch]);
 
   // The shelf shows the trending feed (max 4, two per row); the list below shows
   // every recording. Falling back to the catalogue keeps the shelf filled when
@@ -282,6 +383,12 @@ export function OnlineScreen({
     return trendingItems.slice(0, 4);
   }, [trendingItems]);
 
+  const filterChoice = (label: string, active: boolean, onPress: () => void) => (
+    <Pressable key={label} onPress={onPress} style={[styles.filterChoice, { backgroundColor: active ? t.accentSoft12 : t.surface, borderColor: active ? t.accent : t.line }]}>
+      <Text style={{ color: active ? t.accent : t.text2, fontFamily: active ? t.fonts.uiSemiBold : t.fonts.ui, fontSize: 11.5 }}>{label}</Text>
+    </Pressable>
+  );
+
   return (
     <SafeAreaView
       style={[ styles.root, { paddingTop: notch.top } ]}
@@ -289,9 +396,12 @@ export function OnlineScreen({
     >
       {/* Top Header (Screen 7) */}
       <View style={styles.topHeader}>
-        <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Online Catalog
-        </Text>
+        <ScreenHeading eyebrow="Discover" title="Online catalog" subtitle="Find your next recording" />
+        <IconBtn
+          name="options-outline"
+          onPress={() => setEqualizerOpen(true)}
+          accessibilityLabel="Open equalizer for online and device playback"
+        />
         <IconBtn
           name="refresh"
           onPress={loadTrending}
@@ -299,6 +409,7 @@ export function OnlineScreen({
         />
       </View>
 
+      {view === 'All' ? <>
       {/* Search Bar */}
       <View style={styles.searchRow}>
         <View style={{ flex: 1 }}>
@@ -310,28 +421,42 @@ export function OnlineScreen({
               // previous search results on screen.
               if (text.trim().length === 0) {
                 setView('All');
-                loadTrending();
+                if (filterCount(filters) > 0) void runSearch('', filters);
+                else loadTrending();
               }
             }}
-            placeholder="Search nasheeds, artists, albums..."
+            placeholder="Search titles, artists, albums or lyrics…"
             onSubmitEditing={() => runSearch(query)}
           />
         </View>
+        <Pressable
+          onPress={() => { setDraftFilters({ ...filters }); setFilterOpen(true); }}
+          accessibilityRole="button"
+          accessibilityLabel={`Search filters${filterCount(filters) ? `, ${filterCount(filters)} active` : ''}`}
+          style={[styles.filterButton, { borderColor: filterCount(filters) ? t.accent : t.line, backgroundColor: filterCount(filters) ? t.accentSoft12 : t.surface }]}
+        >
+          <Ionicons name="options-outline" size={18} color={filterCount(filters) ? t.accent : t.text2} />
+          {filterCount(filters) > 0 ? <View style={[styles.filterBadge, { backgroundColor: t.accent }]}><Text style={[styles.filterBadgeText, { color: t.onAccent }]}>{filterCount(filters)}</Text></View> : null}
+        </Pressable>
       </View>
 
-      {/* View switcher. Trending is a separate page in the catalogue's IA, not a
-          filter of the same list: one is the whole library, the other is the
-          play-history chart. */}
-      <View style={styles.viewSwitchRow}>
-        {(['All', 'Trending'] as CatalogView[]).map((option) => {
+      {filterCount(filters) > 0 ? (
+        <View style={styles.activeFiltersRow}>
+          <Text style={{ color: t.text2, fontFamily: t.fonts.ui, fontSize: 10.5, flex: 1 }}>{filterCount(filters)} search filter{filterCount(filters) === 1 ? '' : 's'} active</Text>
+          <Pressable onPress={clearFilters} hitSlop={8}><Text style={{ color: t.accent, fontFamily: t.fonts.uiSemiBold, fontSize: 11 }}>Clear</Text></Pressable>
+        </View>
+      ) : null}
+      </> : null}
+
+      <HorizontalScrollRow contentContainerStyle={styles.viewSwitchRow}>
+        {(['All', 'Trending', 'New releases', 'Public playlists'] as CatalogView[]).map((option) => {
           const active = view === option;
+          const icon = option === 'Trending' ? 'trending-up' : option === 'New releases' ? 'sparkles-outline' : option === 'Public playlists' ? 'list-outline' : 'grid-outline';
           return (
             <Pressable
               key={option}
               onPress={() => {
                 setView(option);
-                // Trending has no pages to fetch; returning to All keeps what is
-                // already loaded.
                 if (option === 'Trending' && trendingItems.length === 0) loadTrending();
               }}
               style={[
@@ -344,11 +469,7 @@ export function OnlineScreen({
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
             >
-              <Ionicons
-                name={option === 'Trending' ? 'trending-up' : 'grid-outline'}
-                size={13}
-                color={active ? t.accent : t.text3}
-              />
+              <Ionicons name={icon} size={13} color={active ? t.accent : t.text3} />
               <Text
                 style={{
                   color: active ? t.accent : t.text2,
@@ -356,13 +477,16 @@ export function OnlineScreen({
                   fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium,
                 }}
               >
-                {option === 'Trending' ? 'Trending' : 'All Recordings'}
+                {option === 'All' ? 'All recordings' : option}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </HorizontalScrollRow>
 
+      {view === 'New releases' || view === 'Public playlists' ? (
+        <CatalogCollectionSection kind={view === 'New releases' ? 'releases' : 'public-playlists'} onRequestSignIn={onRequestSignIn} />
+      ) : (
       <FlatList
         // All -> the paged catalogue; Trending -> the play-history chart, and the
         // shelf is omitted there because the list itself *is* the chart.
@@ -372,7 +496,7 @@ export function OnlineScreen({
         showsVerticalScrollIndicator={false}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
-          if (view === 'All' && !query.trim()) loadMoreItems();
+          if (view === 'All' && (serverSearchActive || !query.trim())) loadMoreItems();
         }}
         ListHeaderComponent={
           <View style={styles.headerSections}>
@@ -557,10 +681,121 @@ export function OnlineScreen({
                   color={fav ? t.accent : t.text3}
                 />
               </Pressable>
+              <Pressable
+                onPress={(event) => { event.stopPropagation(); void openPlaylistPicker(item); }}
+                hitSlop={8}
+                style={styles.star}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${item.title} to a playlist`}
+              >
+                <Ionicons name="ellipsis-horizontal" size={18} color={t.text3} />
+              </Pressable>
             </Pressable>
           );
         }}
       />
+      )}
+      <Modal visible={filterOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setFilterOpen(false)}>
+        <View style={styles.filterModalBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setFilterOpen(false)} accessibilityLabel="Close search filters" />
+          <View style={[styles.filterSheet, { backgroundColor: t.bgElev, borderColor: t.line }]}>
+            <View style={[styles.pickerHandle, { backgroundColor: t.lineStrong }]} />
+            <View style={styles.filterSheetHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.text, fontFamily: t.fonts.uiBold, fontSize: 18 }}>Refine your search</Text>
+                <Text style={{ color: t.text2, fontFamily: t.fonts.ui, fontSize: 11, marginTop: 3 }}>Filter the full catalog by sound and language.</Text>
+              </View>
+              <Pressable onPress={() => setFilterOpen(false)} hitSlop={10} accessibilityLabel="Close filters"><Ionicons name="close" size={21} color={t.text2} /></Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ gap: 15, paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
+              <View>
+                <Text style={styles.filterGroupLabel}>LANGUAGE</Text>
+                <View style={styles.filterChoices}>
+                  {filterChoice('Any', !draftFilters.language, () => setDraftFilters((prev) => ({ ...prev, language: '' })))}
+                  {LANGUAGE_OPTIONS.map((language) => filterChoice(language, draftFilters.language === language, () => setDraftFilters((prev) => ({ ...prev, language: prev.language === language ? '' : language }))))}
+                </View>
+              </View>
+              <View>
+                <Text style={styles.filterGroupLabel}>RECORDING TYPE</Text>
+                <View style={styles.filterChoices}>
+                  {filterChoice('Nasheed & naat', !draftFilters.recordingType, () => setDraftFilters((prev) => ({ ...prev, recordingType: '' })))}
+                  {filterChoice('Nasheed', draftFilters.recordingType === 'NASHEED', () => setDraftFilters((prev) => ({ ...prev, recordingType: prev.recordingType === 'NASHEED' ? '' : 'NASHEED' })))}
+                  {filterChoice('Naat', draftFilters.recordingType === 'NAAT', () => setDraftFilters((prev) => ({ ...prev, recordingType: prev.recordingType === 'NAAT' ? '' : 'NAAT' })))}
+                </View>
+              </View>
+              <View>
+                <Text style={styles.filterGroupLabel}>PERFORMANCE</Text>
+                <View style={styles.filterChoices}>
+                  {filterChoice('Any', !draftFilters.instrumentation, () => setDraftFilters((prev) => ({ ...prev, instrumentation: '' })))}
+                  {filterChoice('Vocals only', draftFilters.instrumentation === 'VOCALS_ONLY', () => setDraftFilters((prev) => ({ ...prev, instrumentation: prev.instrumentation === 'VOCALS_ONLY' ? '' : 'VOCALS_ONLY' })))}
+                  {filterChoice('With daff', draftFilters.instrumentation === 'DAFF', () => setDraftFilters((prev) => ({ ...prev, instrumentation: prev.instrumentation === 'DAFF' ? '' : 'DAFF' })))}
+                  {filterChoice('With instruments', draftFilters.instrumentation === 'INSTRUMENTS', () => setDraftFilters((prev) => ({ ...prev, instrumentation: prev.instrumentation === 'INSTRUMENTS' ? '' : 'INSTRUMENTS' })))}
+                </View>
+              </View>
+              <View>
+                <Text style={styles.filterGroupLabel}>MOOD</Text>
+                <View style={styles.filterChoices}>
+                  {filterChoice('Any mood', !draftFilters.mood, () => setDraftFilters((prev) => ({ ...prev, mood: '' })))}
+                  {MOOD_OPTIONS.map(([value, label]) => filterChoice(label, draftFilters.mood === value, () => setDraftFilters((prev) => ({ ...prev, mood: prev.mood === value ? '' : value }))))}
+                </View>
+              </View>
+              <View>
+                <Text style={styles.filterGroupLabel}>SORT</Text>
+                <View style={styles.filterChoices}>
+                  {filterChoice('Newest first', draftFilters.sort === 'recent', () => setDraftFilters((prev) => ({ ...prev, sort: 'recent' })))}
+                  {filterChoice('Title A–Z', draftFilters.sort === 'title', () => setDraftFilters((prev) => ({ ...prev, sort: 'title' })))}
+                </View>
+              </View>
+              <Pressable onPress={() => setDraftFilters((prev) => ({ ...prev, lyrics: !prev.lyrics }))} style={[styles.lyricsOption, { borderColor: t.line, backgroundColor: t.surface }]}>
+                <View style={[styles.checkBox, { borderColor: draftFilters.lyrics ? t.accent : t.lineStrong, backgroundColor: draftFilters.lyrics ? t.accent : 'transparent' }]}>{draftFilters.lyrics ? <Ionicons name="checkmark" size={13} color={t.onAccent} /> : null}</View>
+                <View style={{ flex: 1 }}><Text style={{ color: t.text, fontFamily: t.fonts.uiSemiBold, fontSize: 12 }}>Search inside lyrics</Text><Text style={{ color: t.text3, fontFamily: t.fonts.ui, fontSize: 10.5, marginTop: 2 }}>Uses the text in the search field.</Text></View>
+              </Pressable>
+            </ScrollView>
+
+            <View style={styles.filterFooter}>
+              <Pressable onPress={clearFilters} style={styles.resetFilters}><Text style={{ color: t.text2, fontFamily: t.fonts.uiSemiBold, fontSize: 12 }}>Reset</Text></Pressable>
+              <Pressable onPress={applyFilters} style={[styles.applyFilters, { backgroundColor: t.accent }]}><Text style={{ color: t.onAccent, fontFamily: t.fonts.uiBold, fontSize: 12 }}>Show results</Text><Ionicons name="arrow-forward" size={15} color={t.onAccent} /></Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal visible={playlistPickerTrack !== null} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setPlaylistPickerTrack(null)}>
+        <View style={styles.pickerBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPlaylistPickerTrack(null)} accessibilityLabel="Close playlist picker" />
+          <View style={[styles.pickerSheet, { backgroundColor: t.bgElev, borderColor: t.line }]}>
+            <View style={[styles.pickerHandle, { backgroundColor: t.lineStrong }]} />
+            <Text style={[styles.pickerTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>Add to playlist</Text>
+            <Text style={[styles.pickerSubtitle, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>{playlistPickerTrack?.title ?? 'Choose a collection'}</Text>
+            {playlistPickerLoading ? (
+              <ActivityIndicator color={t.accent} style={{ marginVertical: 24 }} />
+            ) : playlistChoices.length ? (
+              <FlatList
+                data={playlistChoices}
+                keyExtractor={(playlist) => playlist.id}
+                style={{ maxHeight: 340, marginTop: 12 }}
+                renderItem={({ item: playlist }) => (
+                  <Pressable disabled={savingPlaylistId !== null} onPress={() => void addToPlaylist(playlist)} style={styles.pickerRow}>
+                    <View style={[styles.pickerIcon, { backgroundColor: t.accentSoft12 }]}><Ionicons name="musical-notes-outline" size={18} color={t.accent} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.pickerRowTitle, { color: t.text, fontFamily: t.fonts.uiSemiBold }]} numberOfLines={1}>{playlist.title}</Text>
+                      <Text style={[styles.pickerRowSub, { color: t.text3, fontFamily: t.fonts.ui }]}>{playlist.trackCount} recordings</Text>
+                    </View>
+                    {savingPlaylistId === playlist.id ? <ActivityIndicator color={t.accent} size="small" /> : <Ionicons name="add-circle-outline" size={20} color={t.accent} />}
+                  </Pressable>
+                )}
+              />
+            ) : (
+              <View style={styles.pickerEmpty}>
+                <Text style={[styles.pickerSubtitle, { color: t.text2, fontFamily: t.fonts.ui }]}>Create a playlist in Library, then come back to add this recording.</Text>
+                {onNavigateTab ? <Pressable onPress={() => { setPlaylistPickerTrack(null); onNavigateTab('Library'); }} style={[styles.pickerGoButton, { backgroundColor: t.accent }]}><Text style={{ color: t.onAccent, fontFamily: t.fonts.uiBold, fontSize: 12 }}>Open Library</Text></Pressable> : null}
+              </View>
+            )}
+            <Pressable onPress={() => setPlaylistPickerTrack(null)} style={styles.pickerCancel}><Text style={{ color: t.text2, fontFamily: t.fonts.uiSemiBold, fontSize: 12 }}>Cancel</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+      <EqualizerModal visible={equalizerOpen} onClose={() => setEqualizerOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -576,8 +811,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 8,
+      paddingTop: 16,
+      paddingBottom: 16,
     },
     screenTitle: {
       fontSize: 22,
@@ -588,7 +823,12 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       paddingBottom: 8,
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 8,
     },
+    filterButton: { width: 46, height: 46, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    filterBadge: { position: 'absolute', top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
+    filterBadgeText: { fontSize: 9, fontFamily: t.fonts.uiBold },
+    activeFiltersRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingBottom: 8, marginTop: -2 },
     viewSwitchRow: {
       flexDirection: 'row',
       gap: 8,
@@ -643,7 +883,7 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     featuredCard: {
       flex: 1,
-      height: 142,
+      aspectRatio: 1,
       borderRadius: 16,
       borderWidth: 1,
       overflow: 'hidden',
@@ -780,6 +1020,40 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    pickerBackdrop: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor: 'rgba(0, 0, 0, 0.54)',
+    },
+    pickerSheet: {
+      paddingTop: 10,
+      paddingHorizontal: 18,
+      paddingBottom: 24,
+      borderTopLeftRadius: 26,
+      borderTopRightRadius: 26,
+      borderWidth: 1,
+    },
+    pickerHandle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 16 },
+    pickerTitle: { fontSize: 17, textAlign: 'center', letterSpacing: -0.2 },
+    pickerSubtitle: { fontSize: 11.5, lineHeight: 17, textAlign: 'center', marginTop: 4 },
+    pickerRow: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
+    pickerIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    pickerRowTitle: { fontSize: 12.5 },
+    pickerRowSub: { fontSize: 10.5, marginTop: 3 },
+    pickerEmpty: { alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 22 },
+    pickerGoButton: { borderRadius: 12, paddingHorizontal: 16, paddingVertical: 11 },
+    pickerCancel: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+    filterModalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.54)' },
+    filterSheet: { maxHeight: '90%', paddingTop: 10, paddingHorizontal: 18, paddingBottom: 24, borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1 },
+    filterSheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
+    filterGroupLabel: { color: t.text3, fontSize: 9.5, fontFamily: t.fonts.uiBold, letterSpacing: 1.1, marginBottom: 8 },
+    filterChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+    filterChoice: { minHeight: 34, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    lyricsOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 14, borderWidth: 1, paddingHorizontal: 12 },
+    checkBox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    filterFooter: { flexDirection: 'row', gap: 10, paddingTop: 12 },
+    resetFilters: { height: 46, minWidth: 82, borderRadius: 14, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center' },
+    applyFilters: { flex: 1, height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
     errorBanner: {
       flexDirection: 'row',
       alignItems: 'center',

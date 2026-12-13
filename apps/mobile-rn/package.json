@@ -1,6 +1,6 @@
 {
   "name": "mobile-rn",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
   "license": "UNLICENSED",
   "author": {
@@ -33,6 +33,7 @@
     "react-native": "0.88.1",
     "react-native-draggable-flatlist": "^4.0.3",
     "react-native-gesture-handler": "~3.3.0",
+    "react-native-google-cast": "^4.9.1",
     "react-native-pager-view": "^9.0.7",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",

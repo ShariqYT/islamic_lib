@@ -12,7 +12,7 @@ These features require newly built and installed native apps; the web preview an
 
 ## Android
 
-1. After backing up any manual native Android edits, regenerate the native project with `npx expo prebuild --platform android --no-install` from `apps/mobile-rn`, then build and install the new APK.
+1. Configure signing and build the active Tauri Android app with `apps\mobile\build-android-release.bat`, then install the APK.
 2. In a file manager, open an audio file with IslamicLib while the app is closed, and again while it is running. Check playback and that the copied file appears in the library after restart.
 3. Try multiple file managers/content providers and a file with a non-Latin name. Some providers may not grant read access or expose a usable file; the app should report a copy failure rather than silently claiming success. Importing a file makes a private copy and uses device storage.
 4. Test an unsupported or corrupt audio file and available codecs on the actual device. Android's chooser depends on the sending app's MIME type; generic or incorrectly labelled files may not offer IslamicLib. Share/send intents and video playback are not supported.

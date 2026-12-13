@@ -13,6 +13,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   ScrollView,
@@ -25,8 +27,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotchSafePadding } from '../theme/safeArea';
-import { useTheme } from '../theme/ThemeContext';
-import { mix, withAlpha } from '../theme/tokens';
+import { useTheme, useThemeActions } from '../theme/ThemeContext';
+import { useReducedMotion } from '../accessibility/useReducedMotion';
+import { hexToRgb, mix, withAlpha } from '../theme/tokens';
 import { useSession } from '../auth/SessionContext';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { useFavorites } from '../favorites';
@@ -48,6 +51,16 @@ export function HomeScreen({
 }) {
   const t = useTheme();
   const notch = useNotchSafePadding();
+  const reducedMotion = useReducedMotion();
+  const { powerMode } = useThemeActions();
+  const [heroReveal] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reducedMotion || powerMode === 'power-saver') { heroReveal.setValue(1); return; }
+    heroReveal.setValue(0);
+    const animation = Animated.timing(heroReveal, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [heroReveal, reducedMotion, powerMode]);
   const session = useSession();
   const player = usePlayer();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -96,12 +109,12 @@ export function HomeScreen({
   // Signed in -> real display name; otherwise a neutral greeting.
   const signedIn = session.status === 'signedIn';
   const userName = signedIn ? session.profile?.name || session.profile?.email || 'Listener' : null;
-  const initials = (userName ?? 'IL')
-    .split(/\s+/)
-    .map((p: string) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const [r, g, b] = hexToRgb(t.accent).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const onAccent = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#111111' : '#ffffff';
+
 
   const openTrackMenu = (track: PlayerTrack) => {
     const fav = isFavorite(track.id);
@@ -142,229 +155,84 @@ export function HomeScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Greeting Header */}
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.greetingOverline, { color: t.text2, fontFamily: t.fonts.ui }]}>
-              Assalamu Alaikum
-            </Text>
-            <Text
-              style={[styles.greetingName, { color: t.text, fontFamily: t.fonts.uiBold }]}
-              numberOfLines={1}
-            >
-              {userName ?? 'Welcome'}
-            </Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.wordmark, { color: t.text, fontFamily: t.fonts.uiBold }]}>IslamicLib</Text>
+            <Text style={[styles.headerCaption, { color: t.text2, fontFamily: t.fonts.ui }]}>Your listening &amp; worship space</Text>
           </View>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {onOpenReport && (
-              <Pressable
-                onPress={onOpenReport}
-                style={({ pressed }) => [
-                  {
-                    width: 40,
-                    height: 40,
-                    borderRadius: 14,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: t.lineStrong,
-                    backgroundColor: t.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  },
-                  pressed && { opacity: 0.78 },
-                ]}
-                accessibilityLabel="Report a bug or suggestion"
-              >
-                <Ionicons name="bug-outline" size={18} color={t.text2} />
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={onOpenSettings}
-              style={({ pressed }) => [
-                styles.avatarBtn,
-                {
-                  borderColor: withAlpha(t.accent, 0.6),
-                  backgroundColor: withAlpha(t.accent, 0.2),
-                },
-                pressed && { opacity: 0.8 },
-              ]}
-              accessibilityLabel="Open settings and profile"
-            >
-              <LinearGradient
-                colors={[t.accent, mix(t.accent, '#3b0764', 0.45)]}
-                style={styles.avatarGrad}
-              >
-                <Text style={[styles.avatarInitials, { fontFamily: t.fonts.uiBold }]}>
-                  {initials}
-                </Text>
-              </LinearGradient>
-            </Pressable>
-          </View>
+          {onOpenReport ? <Pressable onPress={onOpenReport} accessibilityRole="button" accessibilityLabel="Report a bug or suggestion"
+            style={({ pressed }) => [styles.headerButton, { borderColor: t.line, backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 }]}>
+            <Ionicons name="chatbubble-ellipses-outline" size={19} color={t.text2} />
+          </Pressable> : null}
+          <Pressable onPress={onOpenSettings} accessibilityRole="button" accessibilityLabel="Open settings and profile"
+            style={({ pressed }) => [styles.headerButton, { borderColor: t.line, backgroundColor: t.surface, opacity: pressed ? 0.7 : 1 }]}>
+            <Ionicons name="settings-outline" size={20} color={t.text} />
+          </Pressable>
         </View>
 
-        {/* Search Bar */}
-        <View
-          style={[
-            styles.searchBox,
-            {
-              backgroundColor: t.surface,
-              borderColor: t.lineStrong,
-            },
-          ]}
-        >
+        <Animated.View style={{ opacity: heroReveal, transform: [{ translateY: heroReveal.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+        <LinearGradient colors={[mix(t.surface2, t.accent, 0.17), t.surface, t.bgElev]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[styles.hero, { borderColor: withAlpha(t.accent, 0.28) }]}>
+          <View style={[styles.heroOrb, { borderColor: withAlpha(t.accent, 0.16) }]} pointerEvents="none" />
+          <Text style={[styles.heroEyebrow, { color: t.accent, fontFamily: t.fonts.uiBold }]}>ASSALAMU ALAIKUM</Text>
+          <Text accessibilityRole="header" style={[styles.heroTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
+            {userName ? `Welcome back,\n${userName}` : 'A little space\nfor your day.'}
+          </Text>
+          <Text style={[styles.heroDescription, { color: t.text2, fontFamily: t.fonts.ui }]}>
+            Listen, reflect and return to what matters.
+          </Text>
+          <Pressable accessibilityRole="button" onPress={() => player.currentTrack ? player.setExpanded(true) : onNavigate('Browse')}
+            style={({ pressed }) => [styles.heroAction, { backgroundColor: t.accent, opacity: pressed ? 0.75 : 1 }]}>
+            <Ionicons name={player.currentTrack ? 'play' : 'compass-outline'} size={17} color={onAccent} />
+            <Text style={[styles.heroActionText, { color: onAccent, fontFamily: t.fonts.uiBold }]}>{player.currentTrack ? 'Continue listening' : 'Explore recordings'}</Text>
+            <Ionicons name="arrow-forward" size={16} color={onAccent} />
+          </Pressable>
+        </LinearGradient>
+        </Animated.View>
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={[styles.sectionEyebrow, { color: t.accent, fontFamily: t.fonts.uiBold }]}>YOUR SPACE</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>Where to next?</Text>
+          </View>
+          <Pressable onPress={onOpenPalette} accessibilityRole="button" accessibilityLabel="Open quick actions" hitSlop={8}
+            style={[styles.quickAction, { borderColor: t.line, backgroundColor: t.surface }]}>
+            <Ionicons name="search-outline" size={18} color={t.text} />
+          </Pressable>
+        </View>
+        <View style={[styles.destinationList, { borderColor: t.line, backgroundColor: t.surface }]}>
+          {([
+            { route: 'Library', title: 'Your library', detail: 'Imports, downloads and favorites', icon: 'musical-notes-outline' },
+            { route: 'Browse', title: 'Discover', detail: 'Explore the online catalog', icon: 'compass-outline' },
+            { route: "Qur'an", title: "Qur'an", detail: 'Read and listen', icon: 'book-outline' },
+            { route: 'Practice', title: 'Daily practice', detail: 'Prayer, dhikr and duas', icon: 'moon-outline' },
+          ] as const).map((item, index) => (
+            <Pressable key={item.route} accessibilityRole="button" accessibilityLabel={`${item.title}, ${item.detail}`} onPress={() => onNavigate(item.route)}
+              style={({ pressed }) => [styles.destinationRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }, pressed && { backgroundColor: t.accentSoft12 }]}>
+              <View style={[styles.destinationIcon, { backgroundColor: t.accentSoft12 }]}><Ionicons name={item.icon} size={20} color={t.accent} /></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.destinationTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>{item.title}</Text>
+                <Text style={[styles.destinationDetail, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>{item.detail}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={t.text3} />
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={[styles.searchBox, { backgroundColor: t.surface, borderColor: t.line }]}>
           <Ionicons name="search" size={17} color={t.text3} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search nasheeds, artists, or topics..."
-            placeholderTextColor={t.text3}
-            style={[styles.searchInput, { color: t.text, fontFamily: t.fonts.ui }]}
-          />
-          {search.length > 0 ? (
-            <Pressable onPress={() => setSearch('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={17} color={t.text3} />
-            </Pressable>
-          ) : (
-            <Pressable onPress={onOpenPalette} hitSlop={8} accessibilityLabel="Command palette">
-              <Ionicons name="options-outline" size={17} color={t.text3} />
-            </Pressable>
-          )}
-        </View>
-
-        {/* 2x2 Bento Quick-Access Grid (Screen 3) */}
-        <View style={styles.bentoGrid}>
-          {/* 1. Your Nasheeds */}
-          <Pressable
-            onPress={() => onNavigate('Library')}
-            style={({ pressed }) => [
-              styles.bentoTile,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <LinearGradient
-              colors={[withAlpha('#8b5cf6', 0.36), withAlpha('#4c1d95', 0.55)]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[
-                styles.bentoGrad,
-                { borderColor: withAlpha('#a855f7', 0.42) },
-              ]}
-            >
-              <View style={[styles.bentoIconWrap, { backgroundColor: 'rgba(168, 85, 247, 0.28)' }]}>
-                <Ionicons name="musical-notes" size={19} color="#d8b4fe" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bentoTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-                  Your Nasheeds
-                </Text>
-                <Text style={[styles.bentoSub, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>
-                  Continue listening
-                </Text>
-              </View>
-            </LinearGradient>
-          </Pressable>
-
-          {/* 2. The Qur'an */}
-          <Pressable
-            onPress={() => onNavigate("Qur'an")}
-            style={({ pressed }) => [
-              styles.bentoTile,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <LinearGradient
-              colors={[withAlpha('#0ea5e9', 0.34), withAlpha('#1e3a8a', 0.55)]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[
-                styles.bentoGrad,
-                { borderColor: withAlpha('#38bdf8', 0.4) },
-              ]}
-            >
-              <View style={[styles.bentoIconWrap, { backgroundColor: 'rgba(56, 189, 248, 0.25)' }]}>
-                <Ionicons name="book" size={18} color="#7dd3fc" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bentoTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-                  The Qur&apos;an
-                </Text>
-                <Text style={[styles.bentoSub, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>
-                  114 Surahs
-                </Text>
-              </View>
-            </LinearGradient>
-          </Pressable>
-
-          {/* 3. Daily Practice */}
-          <Pressable
-            onPress={() => onNavigate('Practice')}
-            style={({ pressed }) => [
-              styles.bentoTile,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <LinearGradient
-              colors={[withAlpha('#ec4899', 0.34), withAlpha('#701a75', 0.55)]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[
-                styles.bentoGrad,
-                { borderColor: withAlpha('#f472b6', 0.42) },
-              ]}
-            >
-              <View style={[styles.bentoIconWrap, { backgroundColor: 'rgba(244, 114, 182, 0.26)' }]}>
-                <Ionicons name="flame" size={19} color="#f9a8d4" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bentoTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-                  Daily Practice
-                </Text>
-                <Text style={[styles.bentoSub, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>
-                  Dhikr, Duas &amp; More
-                </Text>
-              </View>
-            </LinearGradient>
-          </Pressable>
-
-          {/* 4. Online Catalog */}
-          <Pressable
-            onPress={() => onNavigate('Browse')}
-            style={({ pressed }) => [
-              styles.bentoTile,
-              pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-            ]}
-          >
-            <LinearGradient
-              colors={[withAlpha('#6366f1', 0.36), withAlpha('#312e81', 0.55)]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[
-                styles.bentoGrad,
-                { borderColor: withAlpha('#818cf8', 0.42) },
-              ]}
-            >
-              <View style={[styles.bentoIconWrap, { backgroundColor: 'rgba(129, 140, 248, 0.26)' }]}>
-                <Ionicons name="compass" size={19} color="#a5b4fc" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.bentoTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-                  Online Catalog
-                </Text>
-                <Text style={[styles.bentoSub, { color: t.text2, fontFamily: t.fonts.ui }]} numberOfLines={1}>
-                  Explore more
-                </Text>
-              </View>
-            </LinearGradient>
-          </Pressable>
+          <TextInput value={search} onChangeText={setSearch} placeholder="Filter trending recordings..." placeholderTextColor={t.text3}
+            accessibilityLabel="Filter trending recordings" style={[styles.searchInput, { color: t.text, fontFamily: t.fonts.ui }]} />
+          {search.length > 0 ? <Pressable onPress={() => setSearch('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear filter">
+            <Ionicons name="close-circle" size={18} color={t.text3} /></Pressable> : null}
         </View>
 
         {/* Trending Now Section */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-            Trending Now
-          </Text>
+          <View>
+            <Text style={[styles.sectionEyebrow, { color: t.accent, fontFamily: t.fonts.uiBold }]}>DISCOVER</Text>
+            <Text accessibilityRole="header" style={[styles.sectionTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>Trending now</Text>
+          </View>
           <Pressable onPress={() => onNavigate('Browse')} hitSlop={8}>
             <Text style={[styles.seeAllText, { color: t.accent, fontFamily: t.fonts.uiSemiBold }]}>
               See All
@@ -389,7 +257,7 @@ export function HomeScreen({
                   pressed && { opacity: 0.88 },
                 ]}
               >
-                <Artwork seed={item.seed} label={item.title} size={50} radius={12} />
+                <Artwork seed={item.seed} label={item.title} uri={item.artworkUrl} size={50} radius={12} />
                 <View style={styles.trendingMeta}>
                   <Text
                     style={[
@@ -409,7 +277,8 @@ export function HomeScreen({
                 </View>
 
                 <Pressable
-                  onPress={() => player.playTrack(item)}
+                  onPress={(event) => { event.stopPropagation(); if (active) player.toggle(); else player.playTrack(item); }}
+                  accessibilityRole="button" accessibilityLabel={active && player.isPlaying ? `Pause ${item.title}` : `Play ${item.title}`}
                   style={[
                     styles.trendingPlayBtn,
                     { backgroundColor: active ? t.accent : withAlpha(t.text, 0.1) },
@@ -447,8 +316,8 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: 28,
-    gap: 16,
+    paddingBottom: 32,
+    gap: 20,
   },
   headerRow: {
     flexDirection: 'row',
@@ -456,31 +325,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  greetingOverline: {
-    fontSize: 12.5,
-    marginBottom: 2,
-  },
-  greetingName: {
-    fontSize: 21,
-    letterSpacing: -0.3,
-  },
-  avatarBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1.5,
-    padding: 2,
-  },
-  avatarGrad: {
-    flex: 1,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarInitials: {
-    color: '#ffffff',
-    fontSize: 13.5,
-  },
+  wordmark: { fontSize: 22, letterSpacing: -0.7 },
+  headerCaption: { fontSize: 12, marginTop: 2 },
+  headerButton: { width: 46, height: 46, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  hero: { borderRadius: 24, borderWidth: 1, overflow: 'hidden', padding: 22, minHeight: 244, alignItems: 'flex-start', justifyContent: 'center' },
+  heroOrb: { position: 'absolute', right: -55, top: -76, width: 220, height: 220, borderRadius: 110, borderWidth: 30 },
+  heroEyebrow: { fontSize: 10, letterSpacing: 1.5, marginBottom: 12 },
+  heroTitle: { fontSize: 30, lineHeight: 35, letterSpacing: -1 },
+  heroDescription: { fontSize: 13, lineHeight: 20, marginTop: 9, maxWidth: 270 },
+  heroAction: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 46, borderRadius: 14, paddingHorizontal: 16, marginTop: 20 },
+  heroActionText: { color: '#ffffff', fontSize: 13 },
+  quickAction: { height: 44, width: 44, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  destinationList: { borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
+  destinationRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 14, paddingVertical: 12, minHeight: 72 },
+  destinationIcon: { width: 43, height: 43, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  destinationTitle: { fontSize: 14 },
+  destinationDetail: { fontSize: 12, marginTop: 3 },
   searchBox: {
     height: 44,
     borderRadius: 14,
@@ -495,47 +355,15 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     paddingVertical: 0,
   },
-  bentoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  bentoTile: {
-    width: '48.4%',
-    flexGrow: 1,
-    minWidth: 150,
-  },
-  bentoGrad: {
-    borderRadius: 16,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  bentoIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bentoTitle: {
-    fontSize: 13.5,
-    marginBottom: 2,
-  },
-  bentoSub: {
-    fontSize: 11,
-  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 4,
   },
+  sectionEyebrow: { fontSize: 10, letterSpacing: 1.3, marginBottom: 5 },
   sectionTitle: {
-    fontSize: 16.5,
+    fontSize: 19,
     letterSpacing: -0.2,
   },
   seeAllText: {

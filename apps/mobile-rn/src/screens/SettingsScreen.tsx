@@ -908,7 +908,7 @@ export function SettingsScreen({
                 onPress={() => player.playTrack(item)}
                 style={styles.menuRow}
               >
-                <Artwork seed={item.seed} label={item.title} size={42} radius={10} />
+                <Artwork seed={item.seed} label={item.title} uri={item.artworkUrl} size={42} radius={10} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.menuRowTitle} numberOfLines={1}>
                     {item.title}
@@ -1041,7 +1041,7 @@ export function SettingsScreen({
     <ScrollView style={styles.root} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {/* Top Bar */}
       <View style={styles.mainHeader}>
-        <Text style={styles.mainTitle}>Settings</Text>
+        <View><Text style={[styles.sectionLabel, { marginTop: 0, marginBottom: 4, color: t.accent }]}>YOUR ACCOUNT</Text><Text accessibilityRole="header" style={styles.mainTitle}>Settings</Text></View>
         {onClose && (
           <Pressable onPress={onClose} style={styles.backBtn} hitSlop={8}>
             <Ionicons name="close" size={18} color={t.text2} />
@@ -1057,9 +1057,7 @@ export function SettingsScreen({
           end={{ x: 1, y: 1 }}
           style={styles.profileAvatar}
         >
-          <Text style={styles.profileAvatarText}>
-            {(signedIn ? profileName : 'IslamicLib').slice(0, 1).toUpperCase()}
-          </Text>
+          <Ionicons name="person-outline" size={23} color="#ffffff" />
         </LinearGradient>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.profileName} numberOfLines={1}>
@@ -1267,9 +1265,9 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     mainTitle: {
       color: t.text,
-      fontSize: 22,
+      fontSize: 28,
       fontFamily: t.fonts.uiBold,
-      letterSpacing: -0.4,
+      letterSpacing: -0.7,
     },
     subHeader: {
       flexDirection: 'row',
@@ -1296,9 +1294,9 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 14,
-      borderRadius: 16,
-      backgroundColor: t.surface,
+      padding: 18,
+      borderRadius: 22,
+      backgroundColor: t.surface2,
       borderWidth: 1,
       borderColor: t.lineStrong,
     },
@@ -1345,8 +1343,9 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 13,
-      borderRadius: 15,
+      padding: 16,
+      borderRadius: 18,
+      minHeight: 72,
       backgroundColor: t.surface,
       borderWidth: 1,
       borderColor: t.line,

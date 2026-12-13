@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { AnimatedNumber } from './AnimatedNumber';
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -32,12 +33,13 @@ import { MagneticButton } from "@/components/ui/magnetic-button";
 import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
-import { Particles } from "./Particles";
-import { SeekBar } from "./SeekBar";
+import { SeekBar, seekTo } from "./SeekBar";
 import { VISUALIZER_OPTIONS } from "../lib/visualizer";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
+import { getTrackLyrics } from "../services/api";
+import { liveSeconds, useLiveProgress } from "../lib/liveProgress";
 
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
@@ -77,6 +79,9 @@ export function ExpandedStage() {
     setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const [catalogLyricsState, setCatalogLyricsState] = useState<{ trackId: string; status: "loading" | "error" } | null>(null);
+  const [lyricsRetryKey, setLyricsRetryKey] = useState(0);
+  const isCatalogTrack = Boolean(track && (track.source === "online" || (track.source === "download" && track.slug)));
   const navigate = useNavigate();
   const openStats = () => {
     setExpanded(false);
@@ -95,6 +100,26 @@ export function ExpandedStage() {
   }, [expanded, setExpanded]);
 
   const favorite = track ? favorites.includes(track.id) : false;
+
+  useEffect(() => {
+    if (!expanded || !isCatalogTrack || !track?.slug) {
+      setCatalogLyricsState(null);
+      return;
+    }
+    let cancelled = false;
+    const trackId = track.id;
+    setCatalogLyricsState({ trackId, status: "loading" });
+    void getTrackLyrics(track.slug).then(({ lyrics }) => {
+      if (cancelled || usePlayer.getState().currentId !== track.id) return;
+      const latest = usePlayer.getState().tracks.find((item) => item.id === trackId);
+      if (latest) usePlayer.getState().addOnlineTracks([{ ...latest, catalogLyrics: lyrics }]);
+      setCatalogLyricsState(null);
+    }).catch(() => {
+      if (cancelled || usePlayer.getState().currentId !== trackId) return;
+      setCatalogLyricsState({ trackId, status: "error" });
+    });
+    return () => { cancelled = true; };
+  }, [expanded, isCatalogTrack, track?.id, track?.slug, track?.source, lyricsRetryKey]);
 
   return (
     <AnimatePresence>
@@ -119,9 +144,6 @@ export function ExpandedStage() {
                 <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
               </div>
             )}
-            {powerMode === "performance" && (
-              <Particles className="expanded-particles" density={56} />
-            )}
             <div className="expanded-grain" aria-hidden />
 
             <header className="expanded-top">
@@ -131,8 +153,8 @@ export function ExpandedStage() {
                 </button>
               </HintTooltip>
               <div className="expanded-top-center">
-                <span className="eyebrow">NOW PLAYING · FULL SCREEN</span>
-                <small>{!isNativeDesktop ? "Browser preview" : track.path ? "Local audio · device file" : "Online catalog · streaming"}</small>
+                <span className="eyebrow">{playing ? "PLAYING" : "PAUSED"}</span>
+                <small>{track.reciter}</small>
               </div>
               <div className="expanded-top-actions">
                 <HintTooltip label="Connect, Cast & Audio Output (C)" side="bottom">
@@ -176,12 +198,10 @@ export function ExpandedStage() {
 
             <div className="expanded-body">
               <div className="expanded-art-col">
-                <div className="expanded-art-wrap">
-                  <Artwork track={track} size="large" className="expanded-art" />
+                <div className="expanded-art-wrap" data-playing={playing}>
+                  <div className="playback-art-scale"><Artwork track={track} size="large" className="expanded-art" /></div>
                   <span className="expanded-art-halo" aria-hidden />
                 </div>
-              </div>
-
               <div className="expanded-detail">
                 <span className="eyebrow">{track.album}</span>
                 <h1 title={track.title}>{track.title}</h1>
@@ -293,8 +313,12 @@ export function ExpandedStage() {
                   </div>
                 </div>
 
-                <ExpandedTabs />
               </div>
+              </div>
+              <ExpandedTabs
+                catalogLyricsState={catalogLyricsState}
+                onRetryLyrics={() => setLyricsRetryKey((key) => key + 1)}
+              />
             </div>
           </motion.div>
         ) : null)}
@@ -303,7 +327,10 @@ export function ExpandedStage() {
 }
 
 /** Tabs inside the full-screen player: Lyrics · Queue · Equalizer. */
-function ExpandedTabs() {
+function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
+  catalogLyricsState: { trackId: string; status: "loading" | "error" } | null;
+  onRetryLyrics: () => void;
+}) {
   const setLyricsOpen = usePlayer((s) => s.setLyricsOpen);
   const queueOpen = usePlayer((s) => s.queueOpen);
   const setQueueOpen = usePlayer((s) => s.setQueueOpen);
@@ -351,7 +378,7 @@ function ExpandedTabs() {
               setLyricsOpen(false);
             }}
           >
-            Queue ({queued.length})
+            Queue (<AnimatedNumber value={queued.length}/>)
           </button>
           <button
             role="tab"
@@ -405,7 +432,13 @@ function ExpandedTabs() {
       </div>
 
       <div className="expanded-tab-panel" role="tabpanel">
-        {active === "lyrics" && (track ? <Lyrics track={track} elapsed={elapsed} /> : null)}
+        {active === "lyrics" && (track ? <Lyrics
+          track={track}
+          elapsed={elapsed}
+          loading={Boolean(track.slug && catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "loading")}
+          loadError={catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "error"}
+          onRetry={onRetryLyrics}
+        /> : null)}
         {active === "eq" && <EqPanel idSuffix="expanded" />}
         {active === "queue" && (
           <div className="deck-queue expanded-queue">
@@ -448,6 +481,7 @@ function ExpandedTabs() {
                   <div
                     className="q-row-actions"
                     onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
@@ -489,18 +523,89 @@ function ExpandedTabs() {
   );
 }
 
-function Lyrics({ track, elapsed }: { track: Track; elapsed: number }) {
-  const lines = track.lyrics
-    ?.trim()
-    .split(/\r?\n/)
-    .filter((line) => line.trim())
-    .map((line) => {
-      const m = line.match(/^\[(\d{1,2}):(\d{2}(?:\.\d+)?)\](.*)$/);
-      return { time: m ? Number(m[1]) * 60 + Number(m[2]) : null, text: m ? m[3]!.trim() : line.trim() };
-    });
-  const current = lines
-    ? lines.reduce((last, line, index) => (line.time !== null && line.time <= elapsed ? index : last), -1)
-    : -1;
+function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track; elapsed: number; loading: boolean; loadError: boolean; onRetry: () => void }) {
+  const [showTranslation, setShowTranslation] = useState(false);
+  const activeLineRef = useRef<HTMLDivElement>(null);
+  const scrolledAt = useRef(0);
+  const localLines = (track.lyrics ?? "").trim().split(/\r?\n/).filter((line) => line.trim()).map((line) => {
+    const m = line.match(/^\[(\d{1,2}):(\d{2}(?:\.\d+)?)\](.*)$/);
+    return { time: m ? Number(m[1]) * 60 + Number(m[2]) : null, text: m ? m[3]!.trim() : line.trim() };
+  });
+  const catalogLines = track.catalogLyrics?.lines ?? [];
+  const syncedLines = catalogLines.length ? catalogLines : localLines.map((line) => ({ startMs: line.time === null ? Number.POSITIVE_INFINITY : line.time * 1000 }));
+  const [currentLine, setCurrentLine] = useState(-1);
+  const updateProgress = (seconds: number) => {
+    const index = syncedLines.reduce((last, line, i) => line.startMs <= seconds * 1000 ? i : last, -1);
+    if (index !== currentLine) {
+      setCurrentLine(index);
+      return;
+    }
+    const activeLine = syncedLines[index];
+    const nextLine = syncedLines[index + 1];
+    const end = nextLine?.startMs ?? track.duration * 1000;
+    const duration = activeLine ? end - activeLine.startMs : 0;
+    const progress = duration > 0 && activeLine ? Math.max(0, Math.min(1, (seconds * 1000 - activeLine.startMs) / duration)) : 0;
+    activeLineRef.current?.style.setProperty("--lyric-progress", `${progress * 100}%`);
+  };
+  useLiveProgress(track.duration, updateProgress);
+  // Once React moves the ref to a new line, paint from the audio clock rather
+  // than the whole-second store value (which causes pause/resume jumps).
+  useEffect(() => { updateProgress(track.duration > 0 ? liveSeconds(track.duration) : elapsed); }, [track.id, track.duration, track.lyrics, track.catalogLyrics, currentLine, showTranslation]);
+  useEffect(() => { setShowTranslation(false); }, [track.id]);
+  useEffect(() => {
+    const line = activeLineRef.current;
+    const scroller = line?.closest<HTMLElement>(".expanded-tab-panel");
+    if (!line || !scroller || Date.now() - scrolledAt.current < 4000) return;
+    const top = scroller.scrollTop + line.getBoundingClientRect().top - scroller.getBoundingClientRect().top - (scroller.clientHeight - line.offsetHeight) / 2;
+    scroller.scrollTo({ top: Math.max(0, top), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [track.id, currentLine]);
+  const isCatalogTrack = track.source === "online" || (track.source === "download" && Boolean(track.slug));
+  if (loading) return (
+    <div className="lyrics-panel">
+      <span className="overline">CATALOG LYRICS</span>
+      <p>Loading published lyrics…</p>
+    </div>
+  );
+  if (loadError) return (
+    <div className="lyrics-panel">
+      <span className="overline">LYRICS UNAVAILABLE</span>
+      <p>Catalog lyrics could not be loaded. Check your connection and try again.</p>
+      <button className="text-button" type="button" onClick={onRetry}>Retry lyrics</button>
+    </div>
+  );
+  const catalog = track.catalogLyrics;
+  if (catalog) {
+    const synced = catalog.lines ?? [];
+    if (synced.length) return (
+      <div className="lyrics-panel expanded-lyrics catalog-live-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
+        <span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>
+        {(catalog.unsyncedTranslation || synced.some((line) => line.translation)) && <label>Language <select value={showTranslation ? "translation" : "original"} onChange={(event) => setShowTranslation(event.target.value === "translation")}><option value="original">Original</option><option value="translation">{catalog.translationLanguage || "Translation"}</option></select></label>}
+        {synced.map((line, index) => (
+          <div key={`${index}-${line.startMs}`} ref={index === currentLine ? activeLineRef : undefined} className={`catalog-lyric-line ${index === currentLine ? "lyric-current" : index < currentLine ? "lyric-past" : index === currentLine + 1 ? "lyric-next" : ""}`} dir="auto" aria-current={index === currentLine ? "time" : undefined}>
+            <p><button type="button" className="catalog-lyric-seek" onClick={() => seekTo(line.startMs / 1000)}>{showTranslation ? line.translation || line.text : line.text}</button></p>
+            {!showTranslation && line.transliteration && <p className="lyric-sub" dir="auto">{line.transliteration}</p>}
+            {!showTranslation && line.translation && <p className="lyric-translation" dir="auto">{line.translation}</p>}
+          </div>
+        ))}
+      </div>
+    );
+    const plain = catalog.unsyncedText?.trim();
+    const translation = catalog.unsyncedTranslation?.trim();
+    if (plain || translation) return (
+      <div className="lyrics-panel expanded-lyrics catalog-live-lyrics plain-lyrics">
+        {plain && <><span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>{plain.split(/\r?\n/).filter(Boolean).map((line, index) => <div className="catalog-lyric-line" key={`lyric-${index}`} dir="auto"><p className="catalog-lyric-seek">{line}</p></div>)}</>}
+        {translation && <div className="catalog-translation-block"><span className="overline">TRANSLATION{catalog.translationLanguage ? ` · ${catalog.translationLanguage}` : ""}</span>{translation.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={`translation-${index}`} dir="auto">{line}</p>)}</div>}
+      </div>
+    );
+  }
+  if (isCatalogTrack && catalog !== undefined) return (
+    <div className="lyrics-panel">
+      <span className="overline">NO PUBLISHED LYRICS</span>
+      <p>No published lyrics are available for this recording yet.</p>
+    </div>
+  );
+  const lines = localLines;
+  const current = currentLine;
   if (!lines || !lines.length)
     return (
       <div className="lyrics-panel">
@@ -509,12 +614,12 @@ function Lyrics({ track, elapsed }: { track: Track; elapsed: number }) {
       </div>
     );
   return (
-    <div className="lyrics-panel expanded-lyrics">
+    <div className={`lyrics-panel expanded-lyrics catalog-live-lyrics${lines.some((line) => line.time !== null) ? "" : " plain-lyrics"}`} onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
       <span className="overline">{lines.some((line) => line.time !== null) ? "TIMED LYRICS" : "PLAIN TEXT"}</span>
       {lines.map((line, i) => (
-        <p key={`${i}-${line.text}`} className={i === current ? "lyric-current" : ""}>
-          {line.text}
-        </p>
+        <div key={`${i}-${line.text}`} ref={i === current ? activeLineRef : undefined} className={`catalog-lyric-line ${i === current ? "lyric-current" : i < current ? "lyric-past" : i === current + 1 && current >= 0 ? "lyric-next" : ""}`} dir="auto" aria-current={i === current ? "time" : undefined}>
+          <p>{line.time === null ? <span className="catalog-lyric-seek">{line.text}</span> : <button type="button" className="catalog-lyric-seek" onClick={() => seekTo(line.time!)}>{line.text}</button>}</p>
+        </div>
       ))}
     </div>
   );

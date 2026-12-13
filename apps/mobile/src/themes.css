@@ -1,0 +1,33 @@
+/* Palette values mirror the desktop atmospheres in apps/desktop/src/styles.css. */
+:root, :root[data-theme="watermelon"] { --bg: #160f14; --bg-elev: #1e151b; --surface: #261a22; --surface-2: #2f2129;
+  --surface-3: #3a2830; --accent: #ff7182; --text: #f4e9ec; --text-2: #c4adb4; --text-3: #8a7178; --accent-ink: #160f14; --accent-glow: #ff71821a; color-scheme: dark; }
+:root[data-theme="midnight"] { --bg: #0d0f16; --bg-elev: #131622; --surface: #1a1e2b; --surface-2: #232838;
+  --surface-3: #2c3346; --accent: #b8a6ff; --text: #ece9f5; --text-2: #a9a3c4; --text-3: #6f6a8c; --accent-ink: #160f14; --accent-glow: #b8a6ff1a; color-scheme: dark; }
+:root[data-theme="obsidian"] { --bg: #0a0b0d; --bg-elev: #111317; --surface: #171a1f; --surface-2: #1e2228;
+  --surface-3: #272c34; --accent: #c3c9cf; --text: #eef1f4; --text-2: #9aa3ad; --text-3: #626b75; --accent-ink: #160f14; --accent-glow: #c3c9cf1a; color-scheme: dark; }
+:root[data-theme="aurora"] { --bg: #081314; --bg-elev: #0e1c1d; --surface: #12282a; --surface-2: #183639;
+  --surface-3: #1f4649; --accent: #8dd6c7; --text: #e6f3f1; --text-2: #9fc4bf; --text-3: #6a928e; --accent-ink: #160f14; --accent-glow: #8dd6c71a; color-scheme: dark; }
+:root[data-theme="dune"] { --bg: #17120c; --bg-elev: #1f1810; --surface: #292117; --surface-2: #34291c;
+  --surface-3: #403326; --accent: #d4ad78; --text: #f3ead9; --text-2: #c4b29a; --text-3: #8a7860; --accent-ink: #160f14; --accent-glow: #d4ad781a; color-scheme: dark; }
+:root[data-theme="rose"] { --bg: #150d12; --bg-elev: #1d1219; --surface: #271720; --surface-2: #33222c;
+  --surface-3: #3f2c38; --accent: #fa8baf; --text: #f6e7ec; --text-2: #cdb2bc; --text-3: #8c717c; --accent-ink: #160f14; --accent-glow: #fa8baf1a; color-scheme: dark; }
+:root[data-theme="ocean"] { --bg: #07101a; --bg-elev: #0c1a26; --surface: #112534; --surface-2: #183447;
+  --surface-3: #1f4359; --accent: #79c8ee; --text: #e6f1f8; --text-2: #9bb8cc; --text-3: #6789a0; --accent-ink: #160f14; --accent-glow: #79c8ee1a; color-scheme: dark; }
+:root[data-theme="amethyst"] { --bg: #0d0b17; --bg-elev: #141121; --surface: #1c1830; --surface-2: #252040;
+  --surface-3: #312c52; --accent: #bd9aff; --text: #ece6f7; --text-2: #aba0d4; --text-3: #756a9c; --accent-ink: #160f14; --accent-glow: #bd9aff1a; color-scheme: dark; }
+:root[data-theme="forest"] { --bg: #08130e; --bg-elev: #0d1c16; --surface: #12291f; --surface-2: #1a3a2c;
+  --surface-3: #234b3b; --accent: #90cda7; --text: #e8f3ec; --text-2: #9cc4ab; --text-3: #6a927d; --accent-ink: #160f14; --accent-glow: #90cda71a; color-scheme: dark; }
+:root[data-theme="paper"] { --bg: #f3f0ea; --bg-elev: #ece8df; --surface: #ffffff; --surface-2: #f1ece2;
+  --surface-3: #e3ddd1; --accent: #7563a8; --text: #2a2620; --text-2: #6c6457; --text-3: #9a9183; --accent-ink: #ffffff; --accent-glow: #7563a81a; color-scheme: light; }
+:root[data-theme="mist"] { --bg: #eef2f6; --bg-elev: #e3e9ef; --surface: #ffffff; --surface-2: #e6edf3;
+  --surface-3: #d6e0e9; --accent: #587b9b; --text: #25313c; --text-2: #5d7384; --text-3: #8a9aa6; --accent-ink: #ffffff; --accent-glow: #587b9b1a; color-scheme: light; }
+:root[data-theme="ivory"] { --bg: #f6f1e7; --bg-elev: #eee7d8; --surface: #ffffff; --surface-2: #f0e8d6;
+  --surface-3: #e4d9c2; --accent: #a07b39; --text: #33291a; --text-2: #726551; --text-3: #9c8f78; --accent-ink: #ffffff; --accent-glow: #a07b391a; color-scheme: light; }
+:root[data-theme="rose-light"] { --bg: #fbf0f3; --bg-elev: #f3dee4; --surface: #ffffff; --surface-2: #f4e1e8;
+  --surface-3: #e8d0da; --accent: #b85d78; --text: #3a2229; --text-2: #7d5a64; --text-3: #a8818c; --accent-ink: #ffffff; --accent-glow: #b85d781a; color-scheme: light; }
+:root[data-theme="indigo"] { --bg: #0a0d1c; --bg-elev: #101426; --surface: #161c36; --surface-2: #1e2547;
+  --surface-3: #29335f; --accent: #8ea2ff; --text: #e9ecf8; --text-2: #a3aacf; --text-3: #70779c; --accent-ink: #160f14; --accent-glow: #8ea2ff1a; color-scheme: dark; }
+:root[data-theme="ember"] { --bg: #150c0a; --bg-elev: #1d120e; --surface: #281915; --surface-2: #33211c;
+  --surface-3: #41302a; --accent: #ff9a5a; --text: #f6e8e0; --text-2: #cbb0a2; --text-3: #8c7164; --accent-ink: #160f14; --accent-glow: #ff9a5a1a; color-scheme: dark; }
+:root[data-theme="mint"] { --bg: #07140f; --bg-elev: #0c1d16; --surface: #112b22; --surface-2: #17392e;
+  --surface-3: #1f4b3b; --accent: #6fe0c0; --text: #e6f4ee; --text-2: #9cc8b8; --text-3: #6a9384; --accent-ink: #160f14; --accent-glow: #6fe0c01a; color-scheme: dark; }

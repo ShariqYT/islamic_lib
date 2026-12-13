@@ -136,7 +136,7 @@ export function MediaManager({ subject, id, title, artworkUrl, hasArtwork, allow
         </span>
         <div className="admin-media-copy">
           <strong>Cover art</strong>
-          <small>{artworkPresent ? "JPEG, PNG, or WebP up to 5 MB." : "No cover art — a placeholder is shown."}</small>
+          <small>{!artworkPresent && <small>No cover art — a placeholder is shown.</small>}<small>Recommended: 1200 × 1200 px (1:1). Smaller images are accepted and may look less sharp. JPEG, PNG, or WebP up to 5 MB.</small></small>
           <div className="admin-media-actions">
             <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={locked} onClick={() => artworkInput.current?.click()}>
               {busy === "artwork" ? <LoaderCircle className="ui-spinner" size={14} aria-hidden="true" /> : artworkPresent ? <RefreshCw size={14} aria-hidden="true" /> : <UploadCloud size={14} aria-hidden="true" />}

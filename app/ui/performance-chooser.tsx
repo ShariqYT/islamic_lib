@@ -2,7 +2,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { BatteryCharging, Gauge, Layers as ContextIcon, X } from "lucide-react";
 import {
   PERFORMANCE_STORAGE_KEY,
@@ -18,18 +18,27 @@ const options: { value: PerformancePreference; label: string; description: strin
 
 /** One-time chooser shown to new visitors so they can pick a performance tier. */
 export function PerformanceChooser() {
-  const open = useSyncExternalStore(
-    () => () => undefined,
-    () => {
-      try {
-        const stored = window.localStorage.getItem(PERFORMANCE_STORAGE_KEY);
-        return stored !== "lite" && stored !== "full" && stored !== "auto";
-      } catch {
-        return false;
-      }
-    },
-    () => false,
-  );
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    let timer: number | undefined;
+    // Let streamed page content hydrate before Radix marks the background
+    // aria-hidden; otherwise it can mutate server markup during hydration.
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        try {
+          const stored = window.localStorage.getItem(PERFORMANCE_STORAGE_KEY);
+          setOpen(stored !== "lite" && stored !== "full" && stored !== "auto");
+        } catch { /* Storage can be unavailable in private contexts. */ }
+      }, 100);
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", schedule);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
 
   if (!open) return null;
 

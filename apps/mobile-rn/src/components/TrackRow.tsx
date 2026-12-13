@@ -56,6 +56,8 @@ export const TrackRow = memo(function TrackRow({
         pressed && !isCurrent && styles.pressed,
       ]}
       accessibilityRole="button"
+      accessibilityLabel={`${track.title}, ${subtitle}`}
+      accessibilityState={{ selected: selectable ? selected : isCurrent }}
     >
       {selectable && (
         <Pressable
@@ -72,7 +74,7 @@ export const TrackRow = memo(function TrackRow({
           {selected && <Ionicons name="checkmark" size={13} color="#ffffff" />}
         </Pressable>
       )}
-      <Artwork seed={track.seed} label={track.title} size={46} radius={11} />
+      <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={46} radius={11} />
       <View style={styles.meta}>
         <Text
           style={[styles.title, isCurrent && { color: t.accent }]}
@@ -86,7 +88,7 @@ export const TrackRow = memo(function TrackRow({
       </View>
       <Text style={styles.duration}>{formatTime(track.durationMs / 1000)}</Text>
       <Pressable
-        onPress={() => onToggleFavoriteId(track.id)}
+        onPress={(event) => { event.stopPropagation(); onToggleFavoriteId(track.id); }}
         hitSlop={12}
         style={styles.star}
         accessibilityLabel={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
@@ -107,8 +109,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 10,
-      paddingVertical: 7,
-      borderRadius: 13,
+      paddingVertical: 10,
+      borderRadius: 16,
       borderWidth: 1,
       borderColor: 'transparent',
     },
@@ -155,8 +157,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       marginRight: 2,
     },
     star: {
-      width: 34,
-      height: 34,
+      width: 44,
+      height: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },

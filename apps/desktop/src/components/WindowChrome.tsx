@@ -158,7 +158,7 @@ export function WindowChrome() {
             <Keyboard size={16} strokeWidth={1.8} />
           </button>
         </HintTooltip>
-        <HintTooltip label={isNativeDesktop ? "Minimize" : "Minimize (desktop app only)"} side="bottom">
+        <HintTooltip label={isNativeDesktop ? "Minimize" : "Available in the installed app"} side="bottom">
           <button
             className="window-action"
             onClick={() => void invokeWindow("minimize")}
@@ -171,7 +171,7 @@ export function WindowChrome() {
         <HintTooltip
           label={
             !isNativeDesktop
-              ? "Maximize (desktop app only)"
+              ? "Available in the installed app"
               : maximized
                 ? "Restore"
                 : "Maximize"
@@ -194,7 +194,7 @@ export function WindowChrome() {
         <HintTooltip
           label={
             !isNativeDesktop
-              ? "Full screen (desktop app only)"
+              ? "Available in the installed app"
               : fullscreen
                 ? "Exit full screen (F12)"
                 : "Full screen (F12)"
@@ -215,7 +215,7 @@ export function WindowChrome() {
             )}
           </button>
         </HintTooltip>
-        <HintTooltip label={isNativeDesktop ? "Close" : "Close (desktop app only)"} side="bottom">
+        <HintTooltip label={isNativeDesktop ? "Close" : "Available in the installed app"} side="bottom">
           <button
             className="window-action window-close"
             onClick={() => void invokeWindow("close")}

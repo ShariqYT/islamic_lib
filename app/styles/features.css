@@ -513,11 +513,16 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
 .app-page-grid article > span { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 14px; background: var(--ui-primary-soft); color: var(--ui-primary); }
 .app-page-grid h2 { margin: 6px 0 0; font-size: 18px; font-weight: 750; }
 .app-page-grid p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
-.app-page-grid a { color: var(--ui-primary); font-size: 13.5px; font-weight: 750; }
+.app-page-grid a { display: inline-flex; align-items: center; justify-self: start; gap: 7px; max-width: 100%; color: var(--ui-primary); font-size: 13.5px; font-weight: 750; line-height: 1.4; text-decoration: none; }
+.app-page-grid a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app-page-grid a > svg { display: block; flex: 0 0 auto; }
+.app-page-grid a > span { min-width: 0; overflow-wrap: anywhere; }
 .app-page-steps { padding: 22px; border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); }
 .app-page-steps h2 { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; font-size: 18px; font-weight: 750; }
 .app-page-steps ol { display: grid; gap: 10px; margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.6; }
-.app-page-steps strong { display: block; color: var(--ink); }
+.app-page-steps strong { color: var(--ink); }
+.app-page-steps li > strong::after { content: ": "; }
+.app-page-steps h2 > svg { flex: 0 0 auto; }
 .mobile-nav-install { display: flex; justify-content: center; margin-top: 10px; }
 .mobile-nav-install:empty { display: none; }
 @media (max-width: 860px) { .app-page-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -541,13 +546,14 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
 }
 .app-release-card {
-  display: grid; gap: 14px; align-content: start; padding: 20px;
+  min-width: 0; display: grid; gap: 14px; align-content: start; padding: 20px;
   border: 1px solid var(--glass-border); border-radius: 20px;
   background: color-mix(in srgb, var(--surface) 80%, transparent);
 }
-.app-release-card-top { display: flex; align-items: center; gap: 12px; }
+.app-release-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.app-release-card-top > div { min-width: 0; overflow-wrap: anywhere; }
 .app-release-icon {
-  display: grid; width: 44px; height: 44px; place-items: center;
+  display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center;
   border-radius: 14px; background: var(--ui-primary-soft); color: var(--ui-primary);
 }
 .app-release-card-top h3 { margin: 0; font-size: 17px; font-weight: 750; }
@@ -556,9 +562,11 @@ html[data-theme="dark"] .sadaqah-jar-icon { color: #9fe0c3; }
   display: grid; gap: 8px; margin: 0; padding: 0; list-style: none;
   color: var(--muted); font-size: 13.5px; line-height: 1.45;
 }
-.app-release-features li { display: flex; align-items: center; gap: 8px; }
+.app-release-features li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .app-release-features svg { flex: 0 0 auto; color: var(--ui-primary); }
-.app-release-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.app-release-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; min-width: 0; }
+.app-release-card-actions .download-button-wrap, .app-page-actions .download-button-wrap { max-width: 100%; min-width: 0; }
+.app-release-card-actions .ui-btn, .app-page-actions .ui-btn { max-width: 100%; height: auto; padding-block: 10px; white-space: normal; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
 /* A disabled download stays visible (and explains itself via its title) instead of turning into a dead link. */
 .app-release-card-actions .ui-btn:disabled,
 .app-page-actions .ui-btn:disabled { cursor: not-allowed; opacity: .55; }
@@ -618,13 +626,13 @@ html[lang="ur"] :is(p, li, small, label, .ui-hint) { line-height: 1.95; }
 html[lang="ur"] :is(h1, h2, h3) { line-height: 1.6; }
 html[lang="ar"] :is(p, li, small, label, .ui-hint) { line-height: 1.8; }
 /* The language menu lives in the mobile menu on phones, keeping the header on one line. */
-@media (max-width: 768px) { html .site-header .header-actions .language-toggle { display: none; } }
+@media (max-width: 1024px) { html .site-header .header-actions .language-toggle { display: none; } }
 /* Nastaliq runs larger than Latin at the same size; scale display headings down a little for Urdu. */
 html[lang="ur"] :is(.discovery-intro h1, .subpage-heading h1, .explore-intro h1, .reminders-hero h1, .station-hero-copy h1) { font-size: clamp(38px, 5vw, 70px); }
 html[lang="ur"] .discovery-statement p { font-size: clamp(24px, 3.4vw, 42px); }
 html[dir="rtl"] :lang(en) { unicode-bidi: isolate; }
 .header-signin .label-short { display: none; }
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   html .site-header .header-signin .label-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   html .site-header .header-signin .label-short { display: inline; }
 }

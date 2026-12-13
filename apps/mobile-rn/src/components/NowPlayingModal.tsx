@@ -34,6 +34,10 @@ import { usePlaybackSeconds } from '../player/playbackClock';
 import { EcosystemPanel, CarModeModal } from './EcosystemPanel';
 import { RadialGlow } from './ui';
 import { BASE, formatTime, getTrackLyrics, type TrackLyrics } from '../api';
+import { EqPanel } from './EqPanel';
+import { eqAvailable } from '../eq';
+import { getArtworkAccent, getPlayerArtwork } from '../artworkPalette';
+import { CastButton } from './CastPlayback';
 
 export function NowPlayingModal() {
   const { width, height } = useWindowDimensions();
@@ -49,15 +53,37 @@ export function NowPlayingModal() {
   const insets = useSafeAreaInsets();
   const notch = useNotchSafePadding();
   const track = player.currentTrack;
+  const localArtworkSource = track?.source.type === 'local' ? track.source.uri : null;
+  const [artworkBackdropUri, setArtworkBackdropUri] = useState<string | null>(track?.artworkUrl ?? null);
+  const [artworkPalette, setArtworkPalette] = useState<string | null>(null);
   const { isFavorite, toggleFavorite } = useFavorites();
   const favorite = track ? isFavorite(track.id) : false;
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [eqOpen, setEqOpen] = useState(false);
+  const eqSupported = useMemo(() => eqAvailable(), []);
   const [connectOpen, setConnectOpen] = useState(false);
   const [carModeOpen, setCarModeOpen] = useState(false);
   const [lyrics, setLyrics] = useState<TrackLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const lyricsCache = useRef(new Map<string, TrackLyrics | null>());
+
+  useEffect(() => {
+    let cancelled = false;
+    setArtworkBackdropUri(track?.artworkUrl ?? null);
+    setArtworkPalette(null);
+    if (!track) return () => { cancelled = true; };
+    void getPlayerArtwork(track)
+      .then(async (uri) => {
+        if (cancelled) return;
+        setArtworkBackdropUri(uri);
+        if (uri) {
+          const color = await getArtworkAccent(uri);
+          if (!cancelled) setArtworkPalette(color);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [track?.id, track?.artworkUrl, localArtworkSource]);
 
   const renderQueueRow = useCallback(
     ({ item, drag, isActive, getIndex }: QueueRowRenderParams) => {
@@ -236,12 +262,12 @@ export function NowPlayingModal() {
     >
       {/* backdrop: vertical gradient + deck radial accent glow */}
       <LinearGradient
-        colors={[t.bgElev, t.bg]}
-        locations={[0, 0.35]}
+        colors={[mix(artworkPalette ?? t.accent, t.bg, 0.54), t.bg]}
+        locations={[0, 0.58]}
         style={StyleSheet.absoluteFill}
       />
-      {track.artworkUrl ? <Image key={track.artworkUrl} source={{ uri: track.artworkUrl }} blurRadius={70} style={[StyleSheet.absoluteFill, { opacity: 0.26 }]} pointerEvents="none" /> : null}
-      <RadialGlow color={t.accentSoft12} size={440} style={styles.glowTop} />
+      {artworkBackdropUri ? <Image key={artworkBackdropUri} source={{ uri: artworkBackdropUri }} blurRadius={74} style={[StyleSheet.absoluteFill, { opacity: 0.2 }]} pointerEvents="none" /> : null}
+      <RadialGlow color={withAlpha(artworkPalette ?? t.accent, 0.24)} size={440} style={styles.glowTop} />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       {/* top row (Screen 5) */}
@@ -256,6 +282,11 @@ export function NowPlayingModal() {
         </Pressable>
         <Text style={styles.overline}>NOW PLAYING</Text>
         <View style={styles.topRowRight}>
+          <CastButton
+            style={{ width: 44, height: 44 }}
+            tintColor={t.text2}
+            accessibilityLabel="Choose a Google Cast device"
+          />
           <Pressable
             onPress={() => track && toggleFavorite(track.id)}
             hitSlop={12}
@@ -332,13 +363,12 @@ export function NowPlayingModal() {
       {/* artwork with accent halo */}
       <View style={styles.artWrap}>
         <RadialGlow color={t.accentGlow} size={280} style={styles.artGlow} />
-        <View style={styles.artFrame}>
-          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={Math.max(120, Math.min(204, width - 80))} radius={24} />
+        <View style={[styles.artFrame, { shadowColor: artworkPalette ?? t.accent }]}>
+          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={Math.max(120, Math.min(310, width - 64, height * 0.36))} radius={20} />
         </View>
       </View>
 
       {/* meta (Screen 5) */}
-      <Text style={[styles.eyebrow, { color: t.accent }]}>{track.artist.toUpperCase()}</Text>
       <Text style={styles.title} numberOfLines={2}>
         {track.title}
       </Text>
@@ -355,7 +385,7 @@ export function NowPlayingModal() {
           speed={player.speed}
           eqBands={player.eq.bands}
           eqEnabled={player.eq.enabled}
-          height={52}
+          height={Math.min(136, Math.max(88, height * 0.145))}
           onPressMode={player.cycleVizMode}
         />
       </View>
@@ -596,7 +626,7 @@ export function NowPlayingModal() {
       {eqOpen && (
         <View style={styles.queueSheet} accessibilityViewIsModal>
           <View style={styles.queueSheetHeader}>
-            <Text style={styles.queueSheetTitle}>EQUALIZER · 5 BANDS</Text>
+            <Text style={styles.queueSheetTitle}>EQUALIZER</Text>
             <Pressable
               onPress={() => setEqOpen(false)}
               hitSlop={10}
@@ -606,9 +636,23 @@ export function NowPlayingModal() {
               <Ionicons name="chevron-down" size={20} color={t.text2} />
             </Pressable>
           </View>
-          <Text style={{ color: t.text2, lineHeight: 20, paddingVertical: 16 }}>
-            Audio equalizer controls are not available in this Android player yet. Changing visual animations does not change the sound.
-          </Text>
+          {eqSupported ? (
+            <EqPanel
+              snapshot={player.eq}
+              onSetBand={player.setEqBand}
+              onApplyPreset={player.applyEqPreset}
+              onSetEnabled={player.setEqEnabled}
+              onReset={player.resetEq}
+            />
+          ) : (
+            <View style={styles.eqUnavailable}>
+              <Ionicons name="options-outline" size={22} color={t.text3} />
+              <Text style={styles.eqUnavailableTitle}>Equalizer unavailable</Text>
+              <Text style={styles.eqUnavailableCopy}>
+                This Android device does not provide a compatible system equalizer.
+              </Text>
+            </View>
+          )}
         </View>
       )}
         {lyricsOpen && (
@@ -687,7 +731,7 @@ export function NowPlayingModal() {
                 paddingBottom: 10,
               }}
             >
-              <Artwork seed={track.seed} label={track.title} size={46} radius={11} />
+              <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} audioUri={track.source.type === 'local' ? track.source.uri : null} size={46} radius={11} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: t.text, fontSize: 13.5, fontFamily: t.fonts.uiBold }} numberOfLines={1}>
                   {track.title}
@@ -866,9 +910,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     artWrap: {
       alignItems: 'center',
-      marginTop: 8,
-      marginBottom: 8,
-      flex: 1,
+      marginTop: 18,
+      marginBottom: 22,
       minHeight: 180,
       justifyContent: 'center',
     },
@@ -883,8 +926,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       borderColor: withAlpha(t.text, 0.17),
       backgroundColor: withAlpha(t.text, 0.04),
       shadowColor: t.accent,
-      shadowOpacity: 0.5,
-      shadowRadius: 42,
+      shadowOpacity: 0.24,
+      shadowRadius: 24,
       shadowOffset: { width: 0, height: 12 },
       elevation: 14,
     },
@@ -899,17 +942,17 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     },
     title: {
       color: t.text,
-      fontSize: 19,
+      fontSize: 26,
       fontFamily: t.fonts.uiBold,
-      letterSpacing: -0.5,
-      textAlign: 'center',
-      lineHeight: 24,
+      letterSpacing: -0.7,
+      textAlign: 'left',
+      lineHeight: 32,
     },
     artist: {
       color: t.text2,
-      fontSize: 12,
+      fontSize: 14,
       fontFamily: t.fonts.uiMedium,
-      textAlign: 'center',
+      textAlign: 'left',
       marginTop: 5,
     },
     seekTouch: {
@@ -1233,5 +1276,24 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
       color: t.accent,
       fontSize: 9,
       fontFamily: t.fonts.uiBold,
+    },
+    eqUnavailable: {
+      minHeight: 170,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 24,
+      gap: 8,
+    },
+    eqUnavailableTitle: {
+      color: t.text,
+      fontSize: 14,
+      fontFamily: t.fonts.uiSemiBold,
+    },
+    eqUnavailableCopy: {
+      color: t.text2,
+      fontSize: 12,
+      lineHeight: 18,
+      textAlign: 'center',
+      maxWidth: 280,
     },
   });

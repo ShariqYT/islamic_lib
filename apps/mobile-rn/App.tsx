@@ -19,21 +19,21 @@
  * 16. Accent Color — SettingsScreen ('accent')
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Easing, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, BackHandler, Easing, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from './src/accessibility/useReducedMotion';
 import { importOpenedAudio } from './src/imports';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppPager, type AppPagerHandle } from './src/components/AppPager';
 import { PagerLockProvider } from './src/components/PagerLock';
 import { ThemeProvider, useTheme, useThemeActions } from './src/theme/ThemeContext';
-import { mix, withAlpha } from './src/theme/tokens';
+import { withAlpha } from './src/theme/tokens';
 import { SessionProvider, useSession } from './src/auth/SessionContext';
 import { PlayerProvider, usePlayer } from './src/player/PlayerContext';
+import { CastPlaybackProvider } from './src/components/CastPlayback';
 import { NowPlayingModal } from './src/components/NowPlayingModal';
 import { MiniPlayer } from './src/components/MiniPlayer';
 import { CommandPalette } from './src/components/CommandPalette';
@@ -126,20 +126,16 @@ function TabItem({ name, focused, onPress, reduceMotion }: {
     return () => animation.stop();
   }, [focused, progress, reduceMotion]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button"
-      accessibilityState={focused ? { selected: true } : {}} accessibilityLabel={name}
+    <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={name}
       style={({ pressed }) => [styles.tabItem, pressed && { opacity: 0.72 }]}>
       <Animated.View style={[styles.tabIconTile, {
-        backgroundColor: focused ? t.accent : t.surface2,
-        borderColor: focused ? withAlpha(t.accent, 0.75) : t.line,
-        transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }],
+        backgroundColor: focused ? t.accentSoft12 : 'transparent',
+        borderColor: focused ? t.accentSoft20 : 'transparent',
+        transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }],
       }]}>
-        {focused && <LinearGradient colors={[t.accent, mix(t.accent, '#4f46e5', 0.35)]}
-          start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: 12 }]} />}
-        <Ionicons name={TAB_ICONS[name]} size={16} color={focused ? '#ffffff' : t.text2} />
+        <Ionicons name={TAB_ICONS[name]} size={19} color={focused ? t.accent : t.text2} />
       </Animated.View>
-      <Text style={[styles.tabLabel, { color: focused ? t.accent : t.text3 }]} numberOfLines={1}>{name}</Text>
+      <Text style={[styles.tabLabel, { color: focused ? t.accent : t.text3, fontFamily: focused ? t.fonts.uiSemiBold : t.fonts.uiMedium }]} numberOfLines={1}>{name}</Text>
     </Pressable>
   );
 }
@@ -150,9 +146,9 @@ function CustomTabBar({ index, onSelect }: { index: number; onSelect: (i: number
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: t.bgElev }]}>
+    <View style={[styles.tabBarRoot, { borderTopColor: t.line, backgroundColor: withAlpha(t.bgElev, 0.97) }]}>
       <MiniPlayer />
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View accessibilityRole="tablist" style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {ROUTES.map((name, i) => <TabItem key={name} name={name} focused={index === i}
           onPress={() => onSelect(i)} reduceMotion={reducedMotion || powerMode === 'power-saver'} />)}
       </View>
@@ -207,6 +203,22 @@ function AppShell() {
     });
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      // Native modals own Back while visible. Outside a modal, make Back return
+      // to the main destination instead of closing the app from a secondary tab.
+      if (settingsOpen || showOnboarding || showTour || reportOpen || paletteOpen) return false;
+      if (index !== 0) {
+        pagerRef.current?.setPage(0);
+        setIndex(0);
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [index, paletteOpen, reportOpen, settingsOpen, showOnboarding, showTour]);
+
   const openSettings = useCallback((sub: SettingsSubScreen = 'main') => {
     setSettingsSub(sub);
     setSettingsOpen(true);
@@ -254,7 +266,12 @@ function AppShell() {
       />,
       <QuranScreen key="Qur'an" />,
       <WorshipScreen key="Practice" />,
-      <PlayerScreen key="Library" />,
+      <PlayerScreen
+        key="Library"
+        onOpenSettings={() => openSettings('main')}
+        onSignIn={() => setShowOnboarding(true)}
+        onBrowse={() => goTo('Browse')}
+      />,
     ],
     [goTo, openSettings],
   );
@@ -263,13 +280,15 @@ function AppShell() {
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <AmbientScene />
       <PagerLockProvider>
-        <AppPager
-          ref={pagerRef}
-          index={index}
-          onSelect={setIndex}
-          scrollEnabled={!player.expanded}
-          tabs={tabs}
-        />
+        <View style={styles.pageFrame}>
+          <AppPager
+            ref={pagerRef}
+            index={index}
+            onSelect={setIndex}
+            scrollEnabled={!player.expanded}
+            tabs={tabs}
+          />
+        </View>
       </PagerLockProvider>
       <CustomTabBar index={index} onSelect={(i) => goTo(ROUTES[i])} />
       <NowPlayingModal />
@@ -381,9 +400,11 @@ export default function App() {
       <ThemeProvider>
         <SafeAreaProvider>
           <SessionProvider>
-            <PlayerProvider>
-              <AppShell />
-            </PlayerProvider>
+            <CastPlaybackProvider>
+              <PlayerProvider>
+                <AppShell />
+              </PlayerProvider>
+            </CastPlaybackProvider>
           </SessionProvider>
         </SafeAreaProvider>
       </ThemeProvider>
@@ -426,30 +447,38 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  pageFrame: {
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'center',
+    flex: 1,
+  },
   tabBar: {
     flexDirection: 'row',
     paddingTop: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 2,
+    minHeight: 58,
+    paddingHorizontal: 1,
     paddingVertical: 2,
   },
   tabIconTile: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 54,
+    height: 31,
+    borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.2,
+    maxWidth: '100%',
+    fontSize: 10.5,
+    letterSpacing: -0.1,
   },
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -32,9 +32,9 @@ import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
-import { ExpandedStage } from "./components/NowPlayingDeck";
-import { ZenMode } from "./components/ZenMode";
-import { MiniPlayerPiP } from "./components/MiniPlayerPiP";
+const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
+const ZenMode = lazy(() => import("./components/ZenMode").then((m) => ({ default: m.ZenMode })));
+const MiniPlayerPiP = lazy(() => import("./components/MiniPlayerPiP").then((m) => ({ default: m.MiniPlayerPiP })));
 import { SelectionBar } from "./components/SelectionBar";
 import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
@@ -123,7 +123,11 @@ const themeCommands: { id: ThemeId; title: string }[] = [
 }));
 
 export function App() {
+  const previewFileInput = useRef<HTMLInputElement>(null);
+  const previewUrls = useRef<string[]>([]);
+  useEffect(() => () => { previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
   const setToast = (message: string) => {
@@ -134,6 +138,9 @@ export function App() {
     }
   };
   const page = usePlayer((s) => s.page);
+  const expanded = usePlayer((s) => s.expanded);
+  const zenMode = usePlayer((s) => s.zenMode);
+  const miniPlayer = usePlayer((s) => s.miniPlayer);
   const libraryTracks = usePlayer((s) => s.tracks);
   const accent = usePlayer((s) => s.accent);
   const theme = usePlayer((s) => s.theme);
@@ -148,6 +155,14 @@ export function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    setPlayerOverlays((mounted) => ({
+      expanded: mounted.expanded || expanded,
+      zen: mounted.zen || zenMode,
+      mini: mounted.mini || miniPlayer,
+    }));
+  }, [expanded, zenMode, miniPlayer]);
+
+  useEffect(() => {
     installErrorLog();
     const updateTimer = window.setTimeout(() => {
       void checkForAppUpdates().then((res) => {
@@ -157,7 +172,11 @@ export function App() {
       }).catch(() => {});
     }, 3500);
     if (isNativeDesktop) return () => window.clearTimeout(updateTimer);
-    const timer = window.setInterval(tick, 1000);
+    const timer = window.setInterval(() => {
+      const state = usePlayer.getState();
+      const current = state.tracks.find((track) => track.id === state.currentId);
+      if (!current?.path?.startsWith("blob:")) tick();
+    }, 1000);
     return () => {
       window.clearTimeout(updateTimer);
       window.clearInterval(timer);
@@ -472,7 +491,7 @@ export function App() {
   }, [handleDropped]);
 
   const importFolder = useCallback(async (path?: string) => {
-    if (!isNativeDesktop) return;
+    if (!isNativeDesktop) { previewFileInput.current?.click(); return; }
     const setLoading = usePlayer.getState().setLibraryLoading;
     setLoading(true);
     usePlayer.getState().setLibraryError(null);
@@ -600,6 +619,37 @@ export function App() {
   return (
     <>
       <StartupSplash />
+      {!isNativeDesktop && <input ref={previewFileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.lrc" multiple hidden onChange={(event) => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        if (!files.length) return;
+        const state = usePlayer.getState();
+        state.setLibraryLoading(true);
+        const sidecars = new Map(files.filter((file) => /\.lrc$/i.test(file.name) && file.size <= 1_000_000).map((file) => [file.name.replace(/\.lrc$/i, "").toLowerCase(), file]));
+        const audioFiles = files.filter((file) => file.type.startsWith("audio/") || /\.(?:mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(file.name));
+        void Promise.all(audioFiles.map(async (file): Promise<import("./types").Track | null> => {
+          const path = URL.createObjectURL(file);
+          previewUrls.current.push(path);
+          const duration = await new Promise<number>((resolve) => {
+            const audio = new Audio();
+            let finished = false;
+            const finish = (value: number) => { if (finished) return; finished = true; window.clearTimeout(timeout); audio.removeAttribute("src"); audio.load(); resolve(value); };
+            const timeout = window.setTimeout(() => finish(0), 8000);
+            audio.preload = "metadata";
+            audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) ? audio.duration : 0);
+            audio.onerror = () => finish(0);
+            audio.src = path;
+          });
+          if (duration <= 0) { URL.revokeObjectURL(path); previewUrls.current = previewUrls.current.filter((url) => url !== path); return null; }
+          const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+          const lyrics = await sidecars.get(title.toLowerCase())?.text().catch(() => "");
+          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, source: "local" };
+        })).then((items) => {
+          const added = items.filter((item): item is import("./types").Track => item !== null);
+          usePlayer.getState().setTracks([...usePlayer.getState().tracks, ...added]);
+          notify(added.length ? `Added ${added.length} recording${added.length === 1 ? "" : "s"} for this preview session.` : "No playable audio files were selected.");
+        }).catch(() => { usePlayer.getState().setLibraryLoading(false); notify("Could not add those audio files."); });
+      }}/>}
       <AppTour />
       <NativeAudio />
       {dropActive && (
@@ -633,9 +683,11 @@ export function App() {
           </motion.div>
         </AnimatePresence>
       </Stage>
-      <ExpandedStage />
-      <ZenMode />
-      <MiniPlayerPiP />
+      <Suspense fallback={null}>
+        {playerOverlays.expanded && <ExpandedStage />}
+        {playerOverlays.zen && <ZenMode />}
+        {playerOverlays.mini && <MiniPlayerPiP />}
+      </Suspense>
       <SelectionBar />
       <CommandPalette
         open={paletteOpen}
@@ -748,7 +800,7 @@ function CommandPalette({
           {
             kind: "action" as const,
             title: "Play or pause playback",
-            detail: isNativeDesktop ? "Local audio" : "Unavailable in browser preview",
+            detail: isNativeDesktop ? "Local audio" : "Available in the installed desktop app",
             icon: playing ? Pause : Play,
             id: "play",
           },

@@ -97,7 +97,7 @@ usePlayer.subscribe((state) => {
   anchorAt = performance.now();
 });
 
-function liveSeconds(duration: number): number {
+export function liveSeconds(duration: number): number {
   if (duration <= 0) return 0;
   if (scrubOverride && performance.now() < scrubOverride.until) {
     return Math.min(Math.max(scrubOverride.seconds, 0), duration);
@@ -140,9 +140,8 @@ export function liveProgressPercent(duration: number): number {
   return Math.min(100, (liveSeconds(duration) / duration) * 100);
 }
 
-/** 30 Hz is visually smooth for a gliding playhead and halves the paint work
- *  of a 60/120 Hz loop that mostly reproduces the same sub-pixel positions. */
-const PLAYHEAD_FRAME_MS = 1000 / 30;
+/** Follow the display clock for smooth progress, capped at 60 updates per second. */
+const PLAYHEAD_FRAME_MS = 15;
 
 /**
  * Attach a rAF loop that invokes `apply(seconds, pct)` while the player is

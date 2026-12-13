@@ -9,7 +9,7 @@ const { connect, snapshotAsset, platform } = require('./snapshot-release-downloa
 function requiredFor(tag) {
   const match = /^v(\d+\.\d+\.\d+)$/.exec(tag);
   if (!match) throw new Error('Expected a stable vX.Y.Z tag; no assets removed.');
-  return ['IslamicLib-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
+  return ['IslamicLib-Tauri-Android-latest.apk', 'IslamicLib-Windows.msi', 'IslamicLib-Windows-Setup.exe', 'latest.json'];
 }
 
 function plan(latest, releases, expectedTag) {

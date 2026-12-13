@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../components/ui';
 /**
  * Screen 10 & Screen 11 — Daily Practice & Dhikr Counter Studio from IslamicLib Player UI Showcase:
  * - Screen 10: Header ("Daily Practice · Build a consistent habit of remembrance."),
@@ -11,6 +12,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Linking,
   FlatList,
@@ -19,6 +21,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -37,7 +40,7 @@ import duasJson from '../assets/duas.json';
 import hisnIndexJson from '../assets/hisn-index.json';
 import prayerGuidesJson from '../assets/prayer-guides.json';
 
-type Segment = 'dhikr' | 'duas' | 'qibla' | 'guides' | 'hijri' | 'hisn';
+type Segment = 'dhikr' | 'duas' | 'qibla' | 'guides' | 'hijri' | 'hisn' | 'reminders';
 
 interface DuaItem {
   id: string;
@@ -973,6 +976,149 @@ function GuidesSegment() {
   );
 }
 
+type LocalPracticeReminder = { id: string; title: string; time: string; days: number[]; kind: string; note: string; enabled: boolean };
+const LOCAL_REMINDERS_KEY = 'il.practice_reminders.v1';
+const REMINDER_PRESETS = [
+  { title: 'Morning adhkar', kind: 'DHIKR', time: '06:00', days: [], note: 'Start the day with remembrance.' },
+  { title: "Daily Qur'an reading", kind: 'QURAN', time: '21:00', days: [], note: 'Pick up where you left off — even a few verses.' },
+  { title: 'Surah Al-Kahf', kind: 'QURAN', time: '10:00', days: [5], note: 'Read Surah Al-Kahf on Friday.' },
+  { title: 'Evening adhkar', kind: 'DHIKR', time: '18:30', days: [], note: 'Wind down with the evening remembrances.' },
+  { title: 'A nasheed break', kind: 'NASHEED', time: '13:00', days: [1, 2, 3, 4, 5], note: 'Take five minutes for a calming nasheed.' },
+];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function RemindersSegment() {
+  const t = useTheme();
+  const [reminders, setReminders] = useState<LocalPracticeReminder[]>([]);
+  const [ready, setReady] = useState(false);
+  const [title, setTitle] = useState('');
+  const [time, setTime] = useState('06:00');
+  const [kind, setKind] = useState('DHIKR');
+  const [note, setNote] = useState('');
+  const [days, setDays] = useState<number[]>([]);
+  const [now, setNow] = useState(() => new Date());
+  const fired = useRef(new Set<string>());
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(LOCAL_REMINDERS_KEY).then((raw) => {
+      if (!active) return;
+      try {
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) setReminders(parsed.filter((item) => item && typeof item.id === 'string' && typeof item.title === 'string' && /^\d{2}:\d{2}$/.test(item.time)));
+      } catch { /* Ignore a corrupt reminder store. */ }
+      setReady(true);
+    }).catch(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (ready) void AsyncStorage.setItem(LOCAL_REMINDERS_KEY, JSON.stringify(reminders)).catch(() => {});
+  }, [ready, reminders]);
+
+  const checkDue = useCallback(() => {
+    const current = new Date();
+    setNow(current);
+    const day = current.getDay();
+    const hhmm = `${String(current.getHours()).padStart(2, '0')}:${String(current.getMinutes()).padStart(2, '0')}`;
+    const dateKey = `${current.getFullYear()}-${current.getMonth()}-${current.getDate()}`;
+    const due = reminders.filter((reminder) => {
+      const key = `${reminder.id}:${dateKey}`;
+      const matches = reminder.enabled && reminder.time === hhmm && (reminder.days.length === 0 || reminder.days.includes(day));
+      if (matches && !fired.current.has(key)) { fired.current.add(key); return true; }
+      return false;
+    });
+    if (due.length) Alert.alert(due.length === 1 ? due[0]!.title : 'Practice reminders', due.map((item) => item.note || item.title).join('\n\n'));
+  }, [reminders]);
+
+  useEffect(() => {
+    const timer = setInterval(checkDue, 15_000);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') checkDue(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [checkDue]);
+
+  const addReminder = (preset?: typeof REMINDER_PRESETS[number]) => {
+    const nextTitle = (preset?.title ?? title).trim();
+    const nextTime = preset?.time ?? time;
+    if (!nextTitle) { Alert.alert('Add a reminder title', 'Give this practice reminder a name.'); return; }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextTime)) { Alert.alert('Check the time', 'Enter a time in 24-hour format, for example 06:30.'); return; }
+    setReminders((previous) => [{
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: nextTitle,
+      time: nextTime,
+      days: [...(preset?.days ?? days)],
+      kind: preset?.kind ?? kind,
+      note: preset?.note ?? note.trim(),
+      enabled: true,
+    }, ...previous]);
+    setTitle(''); setNote('');
+  };
+
+  const nextLabel = (reminder: LocalPracticeReminder) => {
+    const [hour, minute] = reminder.time.split(':').map(Number);
+    for (let offset = 0; offset < 8; offset += 1) {
+      const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, hour, minute, 0, 0);
+      if (candidate.getTime() <= now.getTime()) continue;
+      if (reminder.days.length === 0 || reminder.days.includes(candidate.getDay())) return `${WEEKDAYS[candidate.getDay()]} · ${reminder.time}`;
+    }
+    return '—';
+  };
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 28, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <View style={{ padding: 16, borderRadius: 18, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accentSoft12 }}><Ionicons name="notifications-outline" size={20} color={t.accent} /></View>
+          <View style={{ flex: 1 }}><Text style={{ color: t.text, fontSize: 15, fontFamily: t.fonts.uiBold }}>Practice reminders</Text><Text style={{ color: t.text2, fontSize: 11, marginTop: 3 }}>Reminders appear while IslamicLib is open.</Text></View>
+        </View>
+        <View style={{ marginTop: 14, padding: 10, borderRadius: 12, backgroundColor: t.bgElev }}><Text style={{ color: t.text3, fontSize: 10.5, lineHeight: 15 }}>These device reminders do not require an account. Android does not deliver them while the app is closed.</Text></View>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Text style={{ color: t.accent, fontSize: 9.5, fontFamily: t.fonts.uiBold, letterSpacing: 1 }}>QUICK START</Text>
+        <HorizontalScrollRow contentContainerStyle={{ gap: 8 }}>
+          {REMINDER_PRESETS.map((preset) => (
+            <Pressable key={preset.title} onPress={() => addReminder(preset)} style={{ minHeight: 56, maxWidth: 215, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, justifyContent: 'center' }}>
+              <Text style={{ color: t.text, fontSize: 11.5, fontFamily: t.fonts.uiSemiBold }}>{preset.title}</Text><Text style={{ color: t.text3, fontSize: 10, marginTop: 3 }}>{preset.time} · {preset.note}</Text>
+            </Pressable>
+          ))}
+        </HorizontalScrollRow>
+      </View>
+
+      <View style={{ padding: 15, borderRadius: 18, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface, gap: 11 }}>
+        <Text style={{ color: t.text, fontSize: 14, fontFamily: t.fonts.uiBold }}>Create a reminder</Text>
+        <TextInput value={title} onChangeText={setTitle} placeholder="Reminder title" placeholderTextColor={t.text3} style={{ minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.bgElev, color: t.text, paddingHorizontal: 12, fontFamily: t.fonts.ui }} />
+        <View style={{ flexDirection: 'row', gap: 9 }}>
+          <TextInput value={time} onChangeText={setTime} placeholder="06:00" placeholderTextColor={t.text3} keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel="Reminder time in 24-hour format" style={{ flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.bgElev, color: t.text, paddingHorizontal: 12, fontFamily: t.fonts.uiMedium }} />
+          <View style={{ flex: 2, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignContent: 'center' }}>
+            {([['DHIKR', 'Dhikr'], ['QURAN', "Qur'an"], ['DUA', "Du'a"], ['NASHEED', 'Nasheed'], ['CUSTOM', 'Custom']] as const).map(([value, label]) => <Pressable key={value} onPress={() => setKind(value)} style={{ minHeight: 32, justifyContent: 'center', paddingHorizontal: 9, borderRadius: 10, borderWidth: 1, borderColor: kind === value ? t.accent : t.line, backgroundColor: kind === value ? t.accentSoft12 : t.bgElev }}><Text style={{ color: kind === value ? t.accent : t.text2, fontSize: 10.5, fontFamily: kind === value ? t.fonts.uiSemiBold : t.fonts.ui }}>{label}</Text></Pressable>)}
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 4 }}>
+          {WEEKDAYS.map((label, index) => {
+            const active = days.includes(index);
+            return <Pressable key={`${label}-${index}`} onPress={() => setDays((previous) => active ? previous.filter((day) => day !== index) : [...previous, index].sort())} accessibilityRole="button" accessibilityState={{ selected: active }} style={{ width: 39, height: 39, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', borderColor: active ? t.accent : t.line, backgroundColor: active ? t.accentSoft12 : t.bgElev }}><Text style={{ color: active ? t.accent : t.text3, fontSize: 9.5, fontFamily: t.fonts.uiSemiBold }}>{label}</Text></Pressable>;
+          })}
+        </View>
+        <TextInput value={note} onChangeText={setNote} placeholder="A short note (optional)" placeholderTextColor={t.text3} style={{ minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.bgElev, color: t.text, paddingHorizontal: 12, fontFamily: t.fonts.ui }} />
+        <Pressable onPress={() => addReminder()} style={{ minHeight: 46, borderRadius: 13, backgroundColor: t.accent, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 }}><Ionicons name="add" size={17} color={t.onAccent} /><Text style={{ color: t.onAccent, fontFamily: t.fonts.uiBold, fontSize: 12 }}>Add reminder</Text></Pressable>
+      </View>
+
+      <View style={{ gap: 7 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={{ color: t.text, fontSize: 14, fontFamily: t.fonts.uiBold }}>Your reminders</Text><Text style={{ color: t.text3, fontSize: 10.5 }}>{reminders.length} saved on this device</Text></View>
+        {!ready ? <ActivityIndicator color={t.accent} style={{ marginVertical: 14 }} /> : reminders.length === 0 ? <Text style={{ color: t.text2, fontSize: 12, paddingVertical: 10 }}>No reminders yet. Choose a quick start or create your own.</Text> : reminders.map((reminder) => (
+          <View key={reminder.id} style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 15, borderWidth: 1, borderColor: t.line, backgroundColor: t.surface }}>
+            <Ionicons name={reminder.enabled ? 'notifications' : 'notifications-off-outline'} size={18} color={reminder.enabled ? t.accent : t.text3} />
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: t.text, fontSize: 12, fontFamily: t.fonts.uiSemiBold }} numberOfLines={1}>{reminder.title}</Text><Text style={{ color: t.text3, fontSize: 10.5, marginTop: 3 }} numberOfLines={1}>{reminder.time} · {reminder.kind} · {reminder.days.length ? reminder.days.map((day) => WEEKDAYS[day]).join(' ') : 'Every day'}{reminder.enabled ? ` · Next ${nextLabel(reminder)}` : ''}</Text></View>
+            <Pressable onPress={() => setReminders((previous) => previous.map((item) => item.id === reminder.id ? { ...item, enabled: !item.enabled } : item))} accessibilityRole="switch" accessibilityState={{ checked: reminder.enabled }} style={{ width: 38, height: 36, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={reminder.enabled ? 'pause-circle-outline' : 'play-circle-outline'} size={22} color={t.accent} /></Pressable>
+            <Pressable onPress={() => setReminders((previous) => previous.filter((item) => item.id !== reminder.id))} accessibilityLabel={`Delete ${reminder.title}`} style={{ width: 32, height: 36, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={t.danger} /></Pressable>
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
+}
+
 export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: string) => void }) {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
@@ -985,6 +1131,7 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
     { id: 'guides', label: 'Guides' },
     { id: 'hijri', label: 'Hijri' },
     { id: 'hisn', label: 'Hisn' },
+    { id: 'reminders', label: 'Reminders' },
   ];
 
   return (
@@ -994,10 +1141,7 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
     >
       {/* Screen 10 Header */}
       <View style={styles.topHeader}>
-        <Text style={[styles.screenTitle, { color: t.text, fontFamily: t.fonts.uiBold }]}>
-          Daily Practice
-        </Text>
-        <Text style={styles.subtitle}>Build a consistent habit of remembrance.</Text>
+        <ScreenHeading eyebrow="Worship" title="Daily practice" subtitle="Make space for remembrance, every day." />
       </View>
 
       <View>
@@ -1045,6 +1189,7 @@ export function WorshipScreen({ onNavigateTab }: { onNavigateTab?: (route: strin
         {segment === 'guides' && <GuidesSegment />}
         {segment === 'hijri' && <HijriSegment />}
         {segment === 'hisn' && <HisnSegment />}
+        {segment === 'reminders' && <RemindersSegment />}
       </View>
     </SafeAreaView>
   );
@@ -1055,8 +1200,8 @@ const createStyles = (t: ReturnType<typeof useTheme>) =>
     root: { flex: 1, backgroundColor: 'transparent' },
     topHeader: {
       paddingHorizontal: 16,
-      paddingTop: 10,
-      paddingBottom: 8,
+      paddingTop: 16,
+      paddingBottom: 16,
     },
     screenTitle: {
       fontSize: 22,

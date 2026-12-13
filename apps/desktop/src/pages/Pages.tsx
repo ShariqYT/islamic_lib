@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -5,7 +6,6 @@ import {
   AudioLines,
   BatteryCharging,
   BookOpen,
-  Briefcase,
   Check,
   ChevronDown,
   ChevronRight,
@@ -18,6 +18,7 @@ import {
   FolderPlus,
   Gauge,
   Globe,
+  Briefcase,
   Grid2X2,
   HardDrive,
   Heart,
@@ -62,13 +63,13 @@ import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import { EqPanel } from "../components/EqPanel";
 import { UpdateChecker } from "../components/UpdateChecker";
+import { openExternal } from "../lib/openExternal";
 import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
 import { notify } from "../services/api";
-import { openExternal } from "../lib/openExternal";
 import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
 
 // Route-level pages are code-split: the core home/library experience ships in
@@ -231,6 +232,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     setPageIntent = usePlayer((s) => s.setPageIntent),
     allAvailable = usePlayer((s) => s.tracks),
     favorites = usePlayer((s) => s.favorites),
+    homeQueue = usePlayer((s) => s.queue),
     recentIds = usePlayer((s) => s.recentIds),
     playlists = usePlayer((s) => s.playlists),
     snapshots = usePlayer((s) => s.trackSnapshots),
@@ -283,21 +285,21 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
                   ? "Reading audio details from your local collection."
                   : isNativeDesktop
                     ? "Bring your own recordings. They stay in their original folders, ready whenever you are."
-                    : "Connect a local music folder in the installed IslamicLib desktop player. Your files stay on this device.")}
+                    : "Choose audio files to preview locally. They stay on your device and must be added again after refreshing.")}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button
                 className="btn btn-primary"
-                disabled={loading || !isNativeDesktop}
+                disabled={loading}
                 onClick={onImportFolder}
                 title={
                   isNativeDesktop
                     ? "Choose a local music folder"
-                    : "Install the desktop player to scan local folders"
+                    : "Choose audio files for this browser session"
                 }
               >
                 <FolderPlus size={16} />
-                {isNativeDesktop ? "Choose your music folder" : "Desktop app required"}
+                {isNativeDesktop ? "Choose your music folder" : "Add audio files"}
               </button>
               <button className="btn btn-ghost" onClick={() => setPage("online")}>
                 <Globe size={15} /> Explore Online Catalog
@@ -373,8 +375,8 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     <>
       <Heading page="home">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button variant="ghost" onClick={onImportFolder} disabled={!isNativeDesktop}>
-            <FolderPlus size={15} /> Add folder
+          <Button variant="ghost" onClick={onImportFolder}>
+            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
           </Button>
           <Button variant="ghost" onClick={() => setPage("library")}>
             <Library size={15} /> Browse all ({available.length})
@@ -387,22 +389,22 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         <div className="room-stat-pills">
           <button type="button" className="room-stat-pill" onClick={() => setPage("library")}>
             <Library size={14} />
-            <b>{available.length}</b>
+            <b><AnimatedNumber value={available.length}/></b>
             <span>Recordings</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("favorites")}>
             <Heart size={14} />
-            <b>{favorites.length}</b>
+            <b><AnimatedNumber value={favorites.length}/></b>
             <span>Favorites</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("playlists")}>
             <Music2 size={14} />
-            <b>{playlists.length}</b>
+            <b><AnimatedNumber value={playlists.length}/></b>
             <span>Playlists</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("queue")}>
             <ListOrdered size={14} />
-            <b>{usePlayer.getState().queue.length}</b>
+            <b><AnimatedNumber value={homeQueue.length}/></b>
             <span>In Queue</span>
           </button>
         </div>
@@ -1726,8 +1728,8 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
               <RotateCcw size={15} /> Restore {excludedPaths.length} excluded
             </button>
           )}
-          <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
-            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
+          <button className="btn btn-ghost" disabled={loading} onClick={onImportFolder}>
+            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
           </button>
         </div>
       </Heading>
@@ -1741,10 +1743,10 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           <p style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
             {isNativeDesktop
               ? "Folders and dragged-in audio files are indexed locally. You can remove any folder or individual audio file from the library without deleting files from your disk."
-              : "Folder scanning is available in the installed IslamicLib desktop player. This browser view does not access your files."}
+              : "Choose audio files for this browser session. They stay on your device and are not retained after refreshing."}
           </p>
           <span className="eyebrow" style={{ marginTop: 6 }}>
-            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : "DESKTOP APP REQUIRED"}
+            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : `${allTracks.length} TRACKS IN THIS SESSION`}
           </span>
         </div>
       </div>
@@ -2029,67 +2031,27 @@ function SettingsPage() {
         </div>
 
         <div className="settings-stack">
-          {/* ---------- ABOUT & CREDITS (AT TOP OF SETTINGS) ---------- */}
+          {/* ---------- ABOUT & UPDATES (AT TOP OF SETTINGS) ---------- */}
           <section className="settings-group" data-settings-section="about">
             <div className="settings-group-title">
-              <span className="eyebrow">UPDATES &amp; CREDITS</span>
+              <span className="eyebrow">APP UPDATES</span>
               <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
               <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
             </div>
             <UpdateChecker />
             <div className="about-credit">
-              <span className="overline">Coming soon</span>
-              <p>Advanced video playback is planned for a future release. Video playback is not available yet.</p>
-            </div>
-            <div className="about-credit">
-              <span className="overline">Built by</span>
+              <span className="overline">DEVELOPER</span>
               <div className="about-credit-row">
                 <div className="about-credit-avatar" aria-hidden="true">MS</div>
                 <div>
                   <div className="about-credit-name">Mohammad Shariq</div>
-                  <a
-                    className="about-credit-site"
-                    href="https://shariqmohammad.vercel.app"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openExternal("https://shariqmohammad.vercel.app");
-                    }}
-                  >
-                    https://shariqmohammad.vercel.app
-                  </a>
+                  <a className="about-credit-site" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}>shariqmohammad.vercel.app</a>
                 </div>
               </div>
               <div className="chip-row">
-                <a
-                  className="filter-chip"
-                  href="https://shariqmohammad.vercel.app"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://shariqmohammad.vercel.app");
-                  }}
-                >
-                  <Globe size={12} /> Website · shariqmohammad.vercel.app <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://github.com/ShariqYT"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://github.com/ShariqYT");
-                  }}
-                >
-                  <Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/");
-                  }}
-                >
-                  <Briefcase size={12} /> LinkedIn · mohd-shariq-sheikh <ChevronRight size={12} />
-                </a>
+                <a className="filter-chip" href="https://github.com/ShariqYT" onClick={(event) => { event.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} /></a>
+                <a className="filter-chip" href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(event) => { event.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><Briefcase size={12} /> LinkedIn <ChevronRight size={12} /></a>
+                <a className="filter-chip" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><Globe size={12} /> Website <ChevronRight size={12} /></a>
               </div>
             </div>
           </section>
@@ -2106,7 +2068,11 @@ function SettingsPage() {
               <div className="label">
                 <b>Power &amp; graphics profile</b>
                 <small>
-                  Power Saving disables animations, drop-shadows, and audio visualizer, and replaces transparent acrylic blur with solid colors for low-end devices.
+                  {powerMode === "power-saver"
+                    ? "Disables animations, particles, blur, shadows and the audio visualizer to minimize graphics work."
+                    : powerMode === "balanced"
+                      ? "Keeps motion subtle, caps the visualizer at 60 FPS, skips particles and prefers the lighter Mica window material."
+                      : "Enables the selected visualizer quality and frame rate, animated player effects, particles and live Acrylic material."}
                 </small>
               </div>
               <div className="mode-switch" role="radiogroup" aria-label="Power and graphics profile">
@@ -2302,12 +2268,14 @@ function SettingsPage() {
             <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
               <span className="stat-dot" />
               <div>
-                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Desktop audio ready" : "Desktop playback required"}</b>
+                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Local audio ready" : "Local audio"}</b>
                 <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
-                  {isNativeDesktop ? "Folder scanning and audio playback stay on this device." : "The browser preview does not access local folders or output audio."}
+                  {isNativeDesktop
+                    ? "Folder scanning and playback are ready on this device."
+                    : "Open the desktop player to scan folders and play recordings from this device."}
                 </small>
               </div>
-              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
+              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "LOCAL AUDIO"}</span>
             </div>
           </section>
 

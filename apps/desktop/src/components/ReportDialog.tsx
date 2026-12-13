@@ -58,7 +58,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const diagnostics = useMemo(
     () =>
       [
-        `IslamicLib desktop v${APP_VERSION} · ${isNativeDesktop ? "native (Windows)" : "browser preview"}`,
+        `IslamicLib desktop v${APP_VERSION} · ${isNativeDesktop ? "Windows app" : "web version"}`,
         `page: ${page} · theme: ${theme} (${themeMode(theme)}) · appearance: ${appearanceMode}`,
         `accent: ${accent} · material: ${surfaceMaterial} · visualizer: ${viz} (${visualizerQuality})`,
         `speed: ${speed}x · volume: ${volume} · language: ${uiLanguage} · signed in: ${signedInEmail ? "yes" : "no"}`,

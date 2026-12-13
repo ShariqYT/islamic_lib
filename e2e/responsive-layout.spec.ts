@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("responsive website layout", () => {
+  for (const width of [320, 768, 820, 1024]) {
+    test(`uses mobile navigation and keeps download cards inside ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(() => localStorage.setItem("islamiclib-performance", "full"));
+      await page.goto("/app");
+      const menu = page.locator("button.nav-toggle");
+      await expect(menu).toBeVisible();
+      await page.waitForTimeout(1000); // Allow the client navigation controls to hydrate.
+      await menu.click();
+      await expect(menu).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator(".mobile-nav-panel")).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const card of await page.locator(".app-release-card").all()) {
+        const overflow = await card.evaluate((element) => element.scrollWidth - element.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(1);
+      }
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await expect(menu).toBeHidden();
+    });
+  }
+
+  test("keeps the first-visit dialog title clear of its close button on a narrow screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const hydrationErrors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && /hydrat/i.test(message.text())) hydrationErrors.push(message.text());
+    });
+    await page.goto("/app");
+    const title = page.getByRole("heading", { name: "Choose your experience" });
+    const close = page.getByRole("button", { name: "Use full effects and close" });
+    await expect(title).toBeVisible();
+    const titleBox = await title.boundingBox();
+    const closeBox = await close.boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(closeBox).not.toBeNull();
+    // The title reserves space for the close button even if it wraps.
+    const padding = await title.evaluate((element) => parseFloat(getComputedStyle(element).paddingInlineEnd));
+    expect(padding).toBeGreaterThanOrEqual(closeBox!.width);
+    await expect(page.locator(".performance-chooser-card")).toHaveCSS("overflow-y", "auto");
+    expect(hydrationErrors).toEqual([]);
+  });
+});
+
+test("app page keeps feature link icons beside their labels", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("islamiclib-performance", "full"));
+  await page.goto("/app");
+  for (const link of await page.locator(".app-page-grid article > a").all()) {
+    const alignment = await link.evaluate((element) => {
+      const label = element.querySelector("span")!.getBoundingClientRect();
+      const icon = element.querySelector("svg")!.getBoundingClientRect();
+      return { centerDifference: Math.abs((label.y + label.height / 2) - (icon.y + icon.height / 2)), horizontalGap: icon.x - label.right };
+    });
+    expect(alignment.centerDifference).toBeLessThan(2);
+    expect(alignment.horizontalGap).toBeGreaterThanOrEqual(0);
+  }
+  await expect(page.locator(".app-page-steps li > strong").first()).toHaveCSS("display", "inline");
+});

@@ -99,6 +99,7 @@ function fileTitle(path: string) {
 }
 export async function nativeMediaUrl(track: Track): Promise<string> {
   if (!track.path) throw new Error("This recording has no local file.");
+  if (!isNativeDesktop && track.path.startsWith("blob:")) return track.path;
   const base = await getMediaBase();
   return `${base}&path=${encodeURIComponent(track.path)}`;
 }

@@ -379,23 +379,23 @@ export async function getOfflineEligibleTrackMediaBySlug(slug: string) {
 
 export async function getPublishedTrackArtworkBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) } })
-    .select("status primaryArtist album +artworkObjectKey")
-    .lean();
-  if (!track?.artworkObjectKey) return null;
-  const [artist, album] = await Promise.all([
-    ArtistModel.findById(track.primaryArtist).select("status").lean(),
-    track.album
-      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean()
-      : Promise.resolve(null),
+  // Resolve publication visibility in one database round trip rather than
+  // fetching the track, artist and album separately for every cover image.
+  const [track] = await TrackModel.aggregate<{ artworkObjectKey: string }>([
+    { $match: { slug: { $in: slugCandidates(slug) }, status: "PUBLISHED", artworkObjectKey: { $exists: true, $nin: [null, ""] } } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "album", foreignField: "_id", as: "artworkAlbum" } },
+    { $unwind: { path: "$artworkAlbum", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [
+      { album: null },
+      { $and: [{ "artworkAlbum.status": "PUBLISHED" }, { $expr: { $eq: ["$artworkAlbum.primaryArtist", "$primaryArtist"] } }] },
+    ] } },
+    { $project: { _id: 0, artworkObjectKey: 1 } },
+    { $limit: 1 },
   ]);
-  if (!canStreamPublishedTrack({
-    trackStatus: track.status,
-    artistStatus: artist?.status ?? null,
-    albumRequired: Boolean(track.album),
-    albumStatus: album?.status ?? null,
-  })) return null;
-  return { artworkObjectKey: track.artworkObjectKey };
+  return track ?? null;
 }
 
 export async function listPublishedTracks(limit = 24): Promise<PlayerTrack[]> {

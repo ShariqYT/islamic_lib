@@ -7,8 +7,6 @@ import {
   ChevronRight,
   Clapperboard,
   Crown,
-  Code2,
-  Briefcase,
   Globe,
   Heart,
   History,
@@ -837,6 +835,7 @@ function CreatorSection() {
             <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => setArtworkFile(e.target.files?.[0] ?? null)} />
           </label>
         </div>
+        <p>Cover artwork: 1200 × 1200 px (1:1) recommended. Smaller images are accepted and may look less sharp. JPEG, PNG, or WebP, up to 5 MB.</p>
         <div className="check-row">
           <Switch checked={offlinePerm} onCheckedChange={setOfflinePerm} aria-label="Allow offline listening" />
           I give permission for signed-in listeners to save this recording for offline listening.
@@ -997,21 +996,6 @@ function SupportSection() {
           Plays while signed in sync to your website history, and the heart saves to both places.
         </p>
         <UpdateChecker compact />
-        <div className="about-credit">
-          <span className="overline">Built by</span>
-          <div className="about-credit-row">
-            <div className="about-credit-avatar" aria-hidden="true">MS</div>
-            <div>
-              <div className="about-credit-name">Mohammad Shariq</div>
-              <a className="about-credit-site" href="https://shariqmohammad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}>shariqmohammad.vercel.app</a>
-            </div>
-          </div>
-          <div className="chip-row">
-            <a className="filter-chip" href="https://github.com/ShariqYT" onClick={(e) => { e.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><Code2 size={12} /> github.com/ShariqYT <ChevronRight size={12} /></a>
-            <a className="filter-chip" href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(e) => { e.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><Briefcase size={12} /> LinkedIn <ChevronRight size={12} /></a>
-            <a className="filter-chip" href="https://shariqmohammad.vercel.app" onClick={(e) => { e.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><Globe size={12} /> Portfolio <ChevronRight size={12} /></a>
-          </div>
-        </div>
         <div className="chip-row">
           <a className="filter-chip" href={absoluteUrl("/app") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/app")); }}><Crown size={12} /> Get the app <ChevronRight size={12} /></a>
           <a className="filter-chip" href={absoluteUrl("/") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/")); }}><Globe size={12} /> Website <ChevronRight size={12} /></a>

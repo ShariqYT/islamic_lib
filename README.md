@@ -71,16 +71,9 @@ Built with **Tauri 2 (Rust)** + **React 19** + **Web Audio DSP**, the Windows ap
 
 ---
 
-## 3. IslamicLib Player for Android (`apps/mobile-rn`)
+## 3. IslamicLib for Android (`apps/mobile`)
 
-Built with **React Native 0.81 (Expo 54)** + **Custom Native Kotlin AudioFx**, the Android player brings every desktop capability to your phone, car, and watch:
-
-* **Native 5-Band Hardware Equalizer (`AudioFx`)** — Binds directly to Android's hardware `android.media.audiofx.Equalizer` on the active audio session with all 8 desktop presets and interactive band sliders.
-* **6-Mode Live Visualizer on Mobile** — Smooth 60fps *Spectrum, Waveform, Circular, Bars, Orb,* and *Ribbons* visualizers right inside Now Playing.
-* **Sustained Background Playback, Lock-Screen & WearOS Controls** — Foreground media service with lock-screen artwork, +/-15s seek buttons, Bluetooth AVRCP metadata, and **WearOS / Smartwatch** wrist controls.
-* **Full-Screen Car Mode (Driving View)** — Dedicated high-contrast automotive interface with oversized touch targets (`Play/Pause`, `-15s`, `+15s`, `Prev`, `Next`, `Speed`, `Repeat`) for safe in-car listening alongside Android Auto & Bluetooth head-units.
-* **IslamicLib Connect (Phone ↔ Desktop ↔ Web Handoff)** — Push your current phone playback to your Windows PC or pull your active desktop session to your phone at the exact second.
-* **Offline Downloads, Timed Lyrics, Qur'an & Worship** — Save tracks for airplane/offline listening, follow auto-scrolling timed lyrics, read all 114 surahs, and track prayer times, Qibla, Zakat, and Hisn al-Muslim on the go.
+The active Android app uses **Tauri 2, Rust, React and Android Media3**. It includes a local library, catalog, Qur'an and worship tools. Android playback, casting and other native integrations require a successful signed build and device validation; see [`apps/mobile/README.md`](apps/mobile/README.md). It installs as `app.islamiclib.mobile`, separately from the older React Native app; its data and signing identity are not automatically migrated.
 
 ---
 
@@ -108,7 +101,7 @@ All source code, UI/UX designs, audio engines, and the **IslamicLib** name and b
 | :--- | :--- |
 | **Web Platform (`/app`, `/lib`)** | Next.js 16.4 (App Router, Turbopack), React 19, TypeScript, Radix UI, CSS Design System, MongoDB Atlas, Auth.js, Cloudflare R2 (presigned private media), Web Push (`VAPID`), Gmail SMTP, Vitest, Playwright |
 | **Windows Desktop (`/apps/desktop`)** | Tauri 2 (Rust), React 19, Vite 8, Zustand, Framer Motion, GSAP, Web Audio API (5-band Biquad EQ + AnalyserNode), Reqwest cookie-jar bridge, NSIS (`.exe`) & WiX (`.msi`) |
-| **Android App (`/apps/mobile-rn`)** | React Native 0.81, Expo 54, TypeScript, `expo-audio`, Custom Expo Native Module (`modules/audiofx` in Kotlin wrapping `android.media.audiofx.Equalizer`), `react-native-svg`, `AsyncStorage` |
+| **Android App (`/apps/mobile`)** | Tauri 2, Rust, React, Android Media3 |
 
 ### Repository Layout
 
@@ -122,11 +115,10 @@ islamic_lib/
 │   │   ├── src/                # UI, 5-band EQ, 6-mode Visualizer, ConnectDialog & UpdateChecker
 │   │   ├── src-tauri/          # Rust backend, local folder scanner, HTTP/cookie & loopback proxy
 │   │   └── build-windows.bat   # One-click local Windows .exe + .msi builder
-│   └── mobile-rn/              # Android player (React Native + Expo 54 + Kotlin AudioFx)
-│       ├── modules/audiofx/    # Native Android hardware 5-band Equalizer module
-│       ├── src/                # Screens, NowPlayingModal, EqPanel, AudioVisualizer, CarMode & Updater
-│       ├── build-android.bat           # One-click debug APK build (MuMu / emulator)
-│       └── build-android-release.bat   # One-click standalone production Release APK build
+│   └── mobile/                 # Active Android app (Tauri 2, Rust, Media3)
+│       ├── src/                # Android interface and player controls
+│       ├── src-tauri/          # Rust backend and Android playback plugin
+│       └── build-android-release.bat   # Signed ARM64 release APK
 ├── lib/                        # Database models, auth, R2 storage, i18n, search & GitHub release sync
 ├── public/releases/latest.json # Release manifest synced with GitHub Releases
 ├── publish-release.bat         # Zero-Actions-minutes local release publisher (gh release upload)
@@ -161,24 +153,24 @@ npm run build   # Builds NSIS (.exe) and MSI (.msi) installers
 ```
 Or double-click **`apps/desktop/build-windows.bat`** on Windows.
 
-#### 3. Android App (`apps/mobile-rn`)
-Requirements: **Node.js 22 LTS**, **JDK 17 (Temurin)**, and **Android SDK (API 35)**.
+#### 3. Android App (`apps/mobile`)
 
-```bash
-cd apps/mobile-rn
-npm install
-npx expo start
+Install Node.js, Rust, JDK and the Android SDK/NDK as described in [`apps/mobile/README.md`](apps/mobile/README.md). From PowerShell:
+
+```powershell
+rustup target add aarch64-linux-android
+Push-Location .\apps\mobile
+npm ci
+npm run build
+npm run android:init
+npm run android:icons
+Pop-Location
 ```
-Or run **`apps/mobile-rn/build-android-release.bat`** on Windows to build the standalone production APK (`dist-releases/IslamicLib-Android-latest.apk`).
 
-### Publishing a New Release (0 GitHub Actions Minutes or Automated CI)
+For a signed release APK, configure your keystore locally and run `.\apps\mobile\build-android-release.bat`. The script stages `dist-releases\IslamicLib-Tauri-Android-latest.apk` and a versioned ARM64 APK. Never commit signing secrets.
 
-* **Option A — Local Zero-Minutes Publisher (Recommended when Actions quota is paused)**:
-  1. Run `apps\desktop\build-windows.bat` (stages `IslamicLib-Windows-Setup.exe` and `IslamicLib-Windows.msi`).
-  2. Run `apps\mobile-rn\build-android-release.bat` (stages `dist-releases\IslamicLib-Android-latest.apk`).
-  3. Run **`publish-release.bat <version>`** in the repo root — it checks the build markers, updates `public/releases/latest.json`, and uploads via `gh release`. **It can replace assets for the same tag and deletes older release assets after verification.**
-* **Option B — Automated GitHub Actions (`.github/workflows/native-apps.yml`)**:
-  * When a new GitHub Release is published without binaries attached (or triggered via `workflow_dispatch`), GitHub Actions automatically stamps the version, compiles the Windows `.exe`/`.msi` and Android `.apk`, and attaches them to the release.
-  * Both the website's `/app` page and the in-app **Check for updates** buttons in Desktop and Android immediately serve the new release.
+### Publishing a release
+
+Follow [`RELEASE_COMMANDS.md`](RELEASE_COMMANDS.md) and [`docs/RELEASING.md`](docs/RELEASING.md). Build both platforms locally and publish with `publish-release.bat`. Release finalization can remove assets from older releases after its safeguards. Android CI does not currently build or sign the Tauri APK; attach the locally built Tauri APK before CI finalization.
 
 </details>

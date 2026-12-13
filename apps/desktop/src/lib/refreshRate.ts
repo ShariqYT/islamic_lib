@@ -30,7 +30,7 @@ export function detectRefreshRate(): void {
     const sorted = [...deltas].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)] ?? 16.67;
     const raw = 1000 / median;
-    let best = Math.round(raw);
+    let best = KNOWN_RATES[0]!;
     for (const rate of KNOWN_RATES) {
       if (Math.abs(rate - raw) < Math.abs(best - raw)) best = rate;
     }

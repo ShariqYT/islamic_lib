@@ -40,6 +40,7 @@ import {
 import { Artwork } from './Artwork';
 import { AudioVisualizer } from './AudioVisualizer';
 import { usePlaybackSeconds } from '../player/playbackClock';
+import { CastButton } from './CastPlayback';
 
 export function EcosystemPanel({
   onClose,
@@ -115,7 +116,7 @@ export function EcosystemPanel({
     }
   }, [player]);
 
-  const openBluetoothOrCastSettings = useCallback(() => {
+  const openDeviceAudioSettings = useCallback(() => {
     if (Platform.OS === 'android') {
       Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS').catch(() => {
         Linking.openSettings().catch(() => {});
@@ -142,7 +143,7 @@ export function EcosystemPanel({
         </Pressable>
       </View>
 
-      {/* 1. Quick Ecosystem Launchers: Car Mode, Cast/Bluetooth, Watch */}
+      {/* Cast discovery and Android's speaker/Bluetooth output settings. */}
       <View style={styles.ecoGrid}>
         <Pressable
           onPress={onOpenCarMode}
@@ -157,26 +158,19 @@ export function EcosystemPanel({
           <Text style={styles.ecoTileSub}>In-app driving view</Text>
         </Pressable>
 
-        <Pressable
-          onPress={openBluetoothOrCastSettings}
-          style={styles.ecoTile}
-          accessibilityRole="button"
-          accessibilityLabel="Bluetooth and Cast audio output"
-        >
-          <View style={styles.ecoIconWrap}>
-            <Ionicons name="tv-outline" size={18} color={t.accent} />
-          </View>
-          <Text style={styles.ecoTileTitle}>Cast / Audio</Text>
-          <Text style={styles.ecoTileSub}>Speakers, Buds & Car BT</Text>
-        </Pressable>
-
         <View style={styles.ecoTile}>
-          <View style={styles.ecoIconWrap}>
-            <Ionicons name="watch-outline" size={18} color="#22c55e" />
+          <View style={[styles.ecoIconWrap, { width: 42, height: 40, backgroundColor: t.accentSoft12 }]}>
+            <CastButton style={{ width: 42, height: 40 }} tintColor={t.accent} accessibilityLabel="Choose a Google Cast device" />
           </View>
-          <Text style={styles.ecoTileTitle}>WearOS / Watch</Text>
-          <Text style={[styles.ecoTileSub, { color: '#22c55e' }]}>Device support varies</Text>
+          <Text style={styles.ecoTileTitle}>Google Cast</Text>
+          <Text style={styles.ecoTileSub}>Chromecast & speakers</Text>
         </View>
+
+        <Pressable onPress={openDeviceAudioSettings} style={styles.ecoTile} accessibilityRole="button" accessibilityLabel="Open Android Bluetooth audio settings">
+          <View style={styles.ecoIconWrap}><Ionicons name="bluetooth" size={18} color={t.accent} /></View>
+          <Text style={styles.ecoTileTitle}>Device audio</Text>
+          <Text style={styles.ecoTileSub}>Speaker & Bluetooth</Text>
+        </Pressable>
       </View>
 
       {/* 2. IslamicLib Connect — Cross-Device Handoff */}
@@ -291,7 +285,7 @@ export function CarModeModal({
 
         {/* Track Identity */}
         <View style={styles.heroRow}>
-          <Artwork seed={track.seed} label={track.title} size={96} radius={20} />
+          <Artwork seed={track.seed} label={track.title} uri={track.artworkUrl} size={96} radius={20} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.reciter} numberOfLines={1}>
               {track.artist.toUpperCase()}

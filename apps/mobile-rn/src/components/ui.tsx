@@ -72,6 +72,16 @@ export function SectionHeader({
   );
 }
 
+/** Shared editorial heading for the app's main destinations. */
+export function ScreenHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle?: string }) {
+  const t = useTheme();
+  return <View style={{ flexShrink: 1, minWidth: 0 }}>
+    <Text style={{ color: t.accent, fontFamily: t.fonts.uiBold, fontSize: 10, letterSpacing: 1.4, marginBottom: 5 }}>{eyebrow.toUpperCase()}</Text>
+    <Text accessibilityRole="header" style={{ color: t.text, fontFamily: t.fonts.uiBold, fontSize: 25, letterSpacing: -0.6 }}>{title}</Text>
+    {subtitle ? <Text style={{ color: t.text2, fontFamily: t.fonts.ui, fontSize: 12, lineHeight: 18, marginTop: 3 }}>{subtitle}</Text> : null}
+  </View>;
+}
+
 /* ---------------- Buttons ---------------- */
 
 export function PrimaryButton({
@@ -173,6 +183,7 @@ export function IconBtn({
       onPress={onPress}
       hitSlop={8}
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
       style={[
         styles.iconBtn,
         active && {
@@ -209,6 +220,7 @@ export function Chip({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         styles.chip,
         {
@@ -380,20 +392,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chip: {
-    height: 30,
-    borderRadius: 9,
+    minHeight: 40,
+    borderRadius: 12,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 11,
   },
   search: {
-    height: 40,
-    borderRadius: 12,
+    height: 48,
+    borderRadius: 14,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
   },
   glowLayer: {
     position: 'absolute',

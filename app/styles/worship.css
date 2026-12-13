@@ -20,6 +20,7 @@
 .worship-hero h1 em { color:var(--ui-primary); font-weight:500; }
 .worship-hero>p,.worship-hero>div>p { max-width:600px; font-size:15px; line-height:1.9; color:var(--muted); }
 .worship-links { display:flex; gap:10px 18px; align-items:center; flex-wrap:wrap; margin-top:24px; font-size:13px; font-weight:600; }
+.worship-links a { display:inline-flex; align-items:center; gap:7px; }
 .worship-text-link,.worship-back { display:inline-flex; align-items:center; gap:7px; color:var(--ui-primary); font-size:12px; font-weight:600; line-height:1.6; }
 .worship-back { margin-block:4px 10px; }
 .worship-card { min-width:0; border:1px solid var(--line); border-radius:var(--ui-radius-lg); padding:26px; background:var(--surface); box-shadow:0 4px 24px rgba(20,27,55,.025); }

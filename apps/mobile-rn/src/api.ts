@@ -63,6 +63,43 @@ export interface OnlinePage {
   total: number;
 }
 
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pages: number;
+  total: number;
+}
+
+export interface AccountPlaylistSummary {
+  id: string;
+  title: string;
+  description?: string;
+  visibility: string;
+  trackCount: number;
+  updatedAt?: string;
+}
+
+export interface AccountPlaylist extends AccountPlaylistSummary {
+  tracks: { position: number; addedAt?: string; track: OnlineTrack }[];
+}
+
+export interface CatalogRelease {
+  id: string;
+  title: string;
+  slug: string;
+  releaseDate: string;
+  trackCount: number;
+  artist: { name: string; slug: string };
+}
+
+export interface PublicPlaylistSummary {
+  id: string;
+  title: string;
+  description?: string;
+  trackCount: number;
+  ownerName?: string;
+}
+
 // ---------------------------------------------------------------- cookies
 
 async function cookieHeader(): Promise<string | null> {
@@ -475,10 +512,18 @@ export async function submitFeedback(input: {
 
 // ---------------------------------------------------------------- catalog
 
-export async function searchCatalog(query: string, page = 1, limit = 24, sort = 'recent'): Promise<OnlinePage> {
+export async function searchCatalog(
+  query: string,
+  page = 1,
+  limit = 24,
+  sort = 'recent',
+  filters: { lyrics?: string; language?: string; recordingType?: string; instrumentation?: string; mood?: string; artist?: string; album?: string } = {},
+): Promise<OnlinePage> {
+  const params = new URLSearchParams({ q: query, page: String(page), limit: String(limit), sort });
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   const { status, text } = await rawRequest(
     'GET',
-    `/api/catalog/tracks?q=${encodeURIComponent(query)}&page=${page}&limit=${limit}&sort=${encodeURIComponent(sort)}`,
+    `/api/catalog/tracks?${params.toString()}`,
   );
   if (status < 200 || status > 299) throw new ApiException(status, errorMessage(text, 'The catalog request failed.'));
   return parsePage(text);
@@ -505,6 +550,55 @@ export async function getAllTracks(page = 1, limit = 50, sort = 'recent'): Promi
   );
   if (status >= 200 && status <= 299) return parsePage(text);
   throw new ApiException(status, errorMessage(text, 'The catalog request failed.'));
+}
+
+export async function getNewReleases(page = 1, limit = 24): Promise<PagedResult<CatalogRelease>> {
+  const { json } = await apiJsonObject('GET', `/api/catalog/new-releases?page=${page}&limit=${limit}`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  const parsed = items.flatMap((entry: any) => typeof entry?.id === 'string' ? [{
+    id: entry.id,
+    title: String(entry.title ?? 'Untitled album'),
+    slug: String(entry.slug ?? ''),
+    releaseDate: String(entry.releaseDate ?? ''),
+    trackCount: Number(entry.trackCount ?? 0),
+    artist: { name: String(entry.artist?.name ?? 'Unknown artist'), slug: String(entry.artist?.slug ?? '') },
+  }] : []);
+  return readPaged(json, parsed);
+}
+
+export async function listPublicPlaylists(page = 1, limit = 24, query = ''): Promise<PagedResult<PublicPlaylistSummary>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (query.trim()) params.set('q', query.trim());
+  const { json } = await apiJsonObject('GET', `/api/catalog/public-playlists?${params.toString()}`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  const parsed = items.flatMap((entry: any) => typeof entry?.id === 'string' ? [{
+    id: entry.id,
+    title: String(entry.title ?? 'Untitled playlist'),
+    description: typeof entry.description === 'string' ? entry.description : undefined,
+    trackCount: Number(entry.trackCount ?? 0),
+    ownerName: typeof entry.owner?.name === 'string' ? entry.owner.name : undefined,
+  }] : []);
+  return readPaged(json, parsed);
+}
+
+export async function getPublicPlaylist(playlistId: string): Promise<AccountPlaylist> {
+  const { json } = await apiJsonObject('GET', `/api/catalog/public-playlists/${encodeURIComponent(playlistId)}`);
+  const raw = json.playlist as Record<string, unknown> | undefined;
+  if (!raw || typeof raw.id !== 'string') throw new ApiException(404, 'Playlist not found.');
+  const entries = Array.isArray(raw.tracks) ? raw.tracks : [];
+  const tracks = entries.flatMap((entry: any) => {
+    const track = parseTrack(entry?.track);
+    return track ? [{ position: Number(entry.position ?? 0), addedAt: typeof entry.addedAt === 'string' ? entry.addedAt : undefined, track }] : [];
+  });
+  return {
+    id: raw.id,
+    title: String(raw.title ?? 'Untitled playlist'),
+    description: typeof raw.description === 'string' ? raw.description : undefined,
+    visibility: 'PUBLIC',
+    trackCount: Number(raw.trackCount ?? tracks.length),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+    tracks,
+  };
 }
 
 export async function getMediaUrl(slug: string): Promise<{ url: string; expiresInSeconds: number }> {
@@ -549,6 +643,101 @@ export async function setFavorite(trackId: string, favorite: boolean): Promise<b
   } catch {
     return false;
   }
+}
+
+function readPaged<T>(json: Record<string, unknown>, items: T[]): PagedResult<T> {
+  return {
+    items,
+    page: Number(json.page ?? 1),
+    pages: Number(json.pages ?? 1),
+    total: Number(json.total ?? items.length),
+  };
+}
+
+/** Signed-in library collections shared with the website and desktop app. */
+export async function listServerFavorites(page = 1, limit = 50): Promise<PagedResult<{ savedAt?: string; track: OnlineTrack }>> {
+  const { json } = await apiJsonObject('GET', `/api/library/favorites?page=${page}&limit=${limit}`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  const parsed = items.flatMap((entry: any) => {
+    const track = parseTrack(entry?.track);
+    return track ? [{ savedAt: typeof entry.savedAt === 'string' ? entry.savedAt : undefined, track }] : [];
+  });
+  return readPaged(json, parsed);
+}
+
+export async function listListeningHistory(page = 1, limit = 50): Promise<PagedResult<{ playedAt?: string; secondsPlayed?: number; completed?: boolean; track: OnlineTrack }>> {
+  const { json } = await apiJsonObject('GET', `/api/library/history?page=${page}&limit=${limit}`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  const parsed = items.flatMap((entry: any) => {
+    const track = parseTrack(entry?.track);
+    return track ? [{
+      playedAt: typeof entry.playedAt === 'string' ? entry.playedAt : undefined,
+      secondsPlayed: Number(entry.secondsPlayed ?? 0),
+      completed: Boolean(entry.completed),
+      track,
+    }] : [];
+  });
+  return readPaged(json, parsed);
+}
+
+export async function listServerPlaylists(page = 1, limit = 50): Promise<PagedResult<AccountPlaylistSummary>> {
+  const { json } = await apiJsonObject('GET', `/api/library/playlists?page=${page}&limit=${limit}`);
+  const items = Array.isArray(json.items) ? json.items : [];
+  const parsed = items.flatMap((entry: any) => typeof entry?.id === 'string' ? [{
+    id: entry.id,
+    title: String(entry.title ?? 'Untitled playlist'),
+    description: typeof entry.description === 'string' ? entry.description : undefined,
+    visibility: String(entry.visibility ?? 'PRIVATE'),
+    trackCount: Number(entry.trackCount ?? 0),
+    updatedAt: typeof entry.updatedAt === 'string' ? entry.updatedAt : undefined,
+  }] : []);
+  return readPaged(json, parsed);
+}
+
+export async function createServerPlaylist(title: string): Promise<AccountPlaylistSummary> {
+  const { json } = await apiJsonObject('POST', '/api/library/playlists', { title, visibility: 'PRIVATE' });
+  const playlist = json.playlist as Record<string, unknown> | undefined;
+  if (!playlist || typeof playlist.id !== 'string') throw new ApiException(500, 'The playlist could not be created.');
+  return {
+    id: playlist.id,
+    title: String(playlist.title ?? title),
+    description: typeof playlist.description === 'string' ? playlist.description : undefined,
+    visibility: String(playlist.visibility ?? 'PRIVATE'),
+    trackCount: Number(playlist.trackCount ?? 0),
+    updatedAt: typeof playlist.updatedAt === 'string' ? playlist.updatedAt : undefined,
+  };
+}
+
+export async function getServerPlaylist(playlistId: string): Promise<AccountPlaylist> {
+  const { json } = await apiJsonObject('GET', `/api/library/playlists/${encodeURIComponent(playlistId)}`);
+  const raw = json.playlist as Record<string, unknown> | undefined;
+  if (!raw || typeof raw.id !== 'string') throw new ApiException(404, 'The playlist could not be opened.');
+  const entries = Array.isArray(raw.tracks) ? raw.tracks : [];
+  const tracks = entries.flatMap((entry: any) => {
+    const track = parseTrack(entry?.track);
+    return track ? [{ position: Number(entry.position ?? 0), addedAt: typeof entry.addedAt === 'string' ? entry.addedAt : undefined, track }] : [];
+  });
+  return {
+    id: raw.id,
+    title: String(raw.title ?? 'Untitled playlist'),
+    description: typeof raw.description === 'string' ? raw.description : undefined,
+    visibility: String(raw.visibility ?? 'PRIVATE'),
+    trackCount: Number(raw.trackCount ?? tracks.length),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : undefined,
+    tracks,
+  };
+}
+
+export async function deleteServerPlaylist(playlistId: string): Promise<void> {
+  await apiJsonObject('DELETE', `/api/library/playlists/${encodeURIComponent(playlistId)}`);
+}
+
+export async function addTrackToServerPlaylist(playlistId: string, trackId: string): Promise<void> {
+  await apiJsonObject('POST', `/api/library/playlists/${encodeURIComponent(playlistId)}/tracks`, { trackId });
+}
+
+export async function removeTrackFromServerPlaylist(playlistId: string, trackId: string): Promise<void> {
+  await apiJsonObject('DELETE', `/api/library/playlists/${encodeURIComponent(playlistId)}/tracks?trackId=${encodeURIComponent(trackId)}`);
 }
 
 export async function unreadNotificationCount(): Promise<number> {
