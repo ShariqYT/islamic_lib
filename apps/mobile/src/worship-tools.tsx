@@ -15,7 +15,7 @@ export function WorshipTools({ place, date, reminders }: { place: PrayerPlace; d
   const events = useMemo(() => calendarOpen ? upcomingIslamicEvents(date, place.timeZone).slice(0, 5) : [], [calendarOpen, date, place.timeZone]);
   const hijri = formatHijri(toHijri(date, place.timeZone));
   return <LocalizedTree language={useMobileLanguage()}><section className="worship-tools" aria-label="Worship tools">
-    <details onToggle={(event) => setQiblaOpen(event.currentTarget.open)}><summary>Qibla direction</summary><p>From {place.label}: <strong>{Math.round(bearing)}° {compassPoint(bearing)}</strong> from true north.</p><p className="footnote">The bearing is calculated for the selected city; verify your exact location.</p>{qiblaOpen && <Compass bearing={bearing}/>}</details>
+    <details onToggle={(event) => setQiblaOpen(event.currentTarget.open)}><summary>Qibla direction</summary><p>From {place.label}: <strong>{Math.round(bearing)}° {compassPoint(bearing)}</strong> from true north.</p><p className="footnote">The bearing is calculated for the location shown above. Verify the direction independently.</p>{qiblaOpen && <Compass bearing={bearing}/>}</details>
     <details onToggle={(event) => setCalendarOpen(event.currentTarget.open)}><summary>Hijri calendar</summary><p>{hijri}</p><p className="footnote">Calculated dates are estimates and can differ from local moon sightings.</p>{events.map((event) => <div className="calendar-event" key={event.id}><strong>{event.title}</strong><small>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: place.timeZone }).format(event.date)}</small></div>)}</details>
     <Hisn/>
     <Reminders reminders={reminders}/>

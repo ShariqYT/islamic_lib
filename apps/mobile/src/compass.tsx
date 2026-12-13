@@ -21,9 +21,11 @@ export function Compass({ bearing }: { bearing: number }) {
     let gotHeading = false;
     const handler = (event: Event) => {
       const orientation = event as DeviceOrientationEvent & { webkitCompassHeading?: number };
-      if (!orientation.absolute && !(typeof orientation.webkitCompassHeading === 'number' && orientation.webkitCompassHeading >= 0)) return;
-      const value = compassHeading(orientation);
-      if (value !== null) { gotHeading = true; setHeading(value); setMessage(''); }
+      // Some Android WebViews label the absolute event but leave its flag unset.
+      const isAbsolute = orientation.absolute || event.type === 'deviceorientationabsolute';
+      if (!isAbsolute && !(typeof orientation.webkitCompassHeading === 'number' && orientation.webkitCompassHeading >= 0)) return;
+      const value = compassHeading({ alpha: orientation.alpha, beta: orientation.beta, gamma: orientation.gamma, absolute: isAbsolute, webkitCompassHeading: orientation.webkitCompassHeading });
+      if (value !== null) { gotHeading = true; setHeading((previous) => { if (previous === null) return value; const delta = ((value - previous + 540) % 360) - 180; return (previous + delta * 0.22 + 360) % 360; }); setMessage(''); }
       else { setHeading(null); if (gotHeading) setMessage('Hold the device flat and away from magnetic interference.'); }
     };
     window.addEventListener('deviceorientationabsolute', handler);
