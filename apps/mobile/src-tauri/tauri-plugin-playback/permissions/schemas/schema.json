@@ -307,6 +307,18 @@
           "markdownDescription": "Denies the cancel_android_update command without any pre-configured scope."
         },
         {
+          "description": "Enables the check_permissions command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-check-permissions",
+          "markdownDescription": "Enables the check_permissions command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the check_permissions command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-check-permissions",
+          "markdownDescription": "Denies the check_permissions command without any pre-configured scope."
+        },
+        {
           "description": "Enables the choose_audio_files command without any pre-configured scope.",
           "type": "string",
           "const": "allow-choose-audio-files",
@@ -511,6 +523,18 @@
           "markdownDescription": "Denies the remove_music_folder command without any pre-configured scope."
         },
         {
+          "description": "Enables the request_permissions command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-request-permissions",
+          "markdownDescription": "Enables the request_permissions command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the request_permissions command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-request-permissions",
+          "markdownDescription": "Denies the request_permissions command without any pre-configured scope."
+        },
+        {
           "description": "Enables the resume command without any pre-configured scope.",
           "type": "string",
           "const": "allow-resume",
@@ -643,10 +667,46 @@
           "markdownDescription": "Denies the stop command without any pre-configured scope."
         },
         {
-          "description": "Playback controls for the IslamicLib Android player\n#### This default permission set includes:\n\n- `allow-play`\n- `allow-set-native-queue`\n- `allow-pause`\n- `allow-resume`\n- `allow-stop`\n- `allow-status`\n- `allow-seek`\n- `allow-sleep-timer`\n- `allow-open-equalizer`\n- `allow-open-cast-picker`\n- `allow-open-output-picker`\n- `allow-open-external-url`\n- `allow-open-update-release-page`\n- `allow-download-android-update`\n- `allow-cancel-android-update`\n- `allow-install-android-update`\n- `allow-enter-picture-in-picture`\n- `allow-set-equalizer`\n- `allow-set-playback-speed`\n- `allow-set-volume`\n- `allow-choose-music-folder`\n- `allow-choose-audio-files`\n- `allow-scan-music-folders`\n- `allow-remove-music-folder`\n- `allow-save-credentials`\n- `allow-load-credentials`\n- `allow-clear-credentials`\n- `allow-register-listener`\n- `allow-remove-listener`",
+          "description": "Enables the visualizer_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-visualizer-read",
+          "markdownDescription": "Enables the visualizer_read command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the visualizer_read command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-visualizer-read",
+          "markdownDescription": "Denies the visualizer_read command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the visualizer_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-visualizer-start",
+          "markdownDescription": "Enables the visualizer_start command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the visualizer_start command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-visualizer-start",
+          "markdownDescription": "Denies the visualizer_start command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the visualizer_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-visualizer-stop",
+          "markdownDescription": "Enables the visualizer_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the visualizer_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-visualizer-stop",
+          "markdownDescription": "Denies the visualizer_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Playback controls for the IslamicLib Android player\n#### This default permission set includes:\n\n- `allow-play`\n- `allow-set-native-queue`\n- `allow-pause`\n- `allow-resume`\n- `allow-stop`\n- `allow-status`\n- `allow-visualizer-start`\n- `allow-visualizer-read`\n- `allow-visualizer-stop`\n- `allow-check-permissions`\n- `allow-request-permissions`\n- `allow-seek`\n- `allow-sleep-timer`\n- `allow-open-equalizer`\n- `allow-open-cast-picker`\n- `allow-open-output-picker`\n- `allow-open-external-url`\n- `allow-open-update-release-page`\n- `allow-download-android-update`\n- `allow-cancel-android-update`\n- `allow-install-android-update`\n- `allow-enter-picture-in-picture`\n- `allow-set-equalizer`\n- `allow-set-playback-speed`\n- `allow-set-volume`\n- `allow-choose-music-folder`\n- `allow-choose-audio-files`\n- `allow-scan-music-folders`\n- `allow-remove-music-folder`\n- `allow-save-credentials`\n- `allow-load-credentials`\n- `allow-clear-credentials`\n- `allow-register-listener`\n- `allow-remove-listener`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Playback controls for the IslamicLib Android player\n#### This default permission set includes:\n\n- `allow-play`\n- `allow-set-native-queue`\n- `allow-pause`\n- `allow-resume`\n- `allow-stop`\n- `allow-status`\n- `allow-seek`\n- `allow-sleep-timer`\n- `allow-open-equalizer`\n- `allow-open-cast-picker`\n- `allow-open-output-picker`\n- `allow-open-external-url`\n- `allow-open-update-release-page`\n- `allow-download-android-update`\n- `allow-cancel-android-update`\n- `allow-install-android-update`\n- `allow-enter-picture-in-picture`\n- `allow-set-equalizer`\n- `allow-set-playback-speed`\n- `allow-set-volume`\n- `allow-choose-music-folder`\n- `allow-choose-audio-files`\n- `allow-scan-music-folders`\n- `allow-remove-music-folder`\n- `allow-save-credentials`\n- `allow-load-credentials`\n- `allow-clear-credentials`\n- `allow-register-listener`\n- `allow-remove-listener`"
+          "markdownDescription": "Playback controls for the IslamicLib Android player\n#### This default permission set includes:\n\n- `allow-play`\n- `allow-set-native-queue`\n- `allow-pause`\n- `allow-resume`\n- `allow-stop`\n- `allow-status`\n- `allow-visualizer-start`\n- `allow-visualizer-read`\n- `allow-visualizer-stop`\n- `allow-check-permissions`\n- `allow-request-permissions`\n- `allow-seek`\n- `allow-sleep-timer`\n- `allow-open-equalizer`\n- `allow-open-cast-picker`\n- `allow-open-output-picker`\n- `allow-open-external-url`\n- `allow-open-update-release-page`\n- `allow-download-android-update`\n- `allow-cancel-android-update`\n- `allow-install-android-update`\n- `allow-enter-picture-in-picture`\n- `allow-set-equalizer`\n- `allow-set-playback-speed`\n- `allow-set-volume`\n- `allow-choose-music-folder`\n- `allow-choose-audio-files`\n- `allow-scan-music-folders`\n- `allow-remove-music-folder`\n- `allow-save-credentials`\n- `allow-load-credentials`\n- `allow-clear-credentials`\n- `allow-register-listener`\n- `allow-remove-listener`"
         }
       ]
     }
