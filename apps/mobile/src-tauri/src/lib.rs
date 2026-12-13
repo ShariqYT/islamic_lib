@@ -50,6 +50,23 @@ async fn catalog_discovery(kind: String, id: Option<String>, page: u32) -> Resul
     serde_json::from_slice(&bytes).map_err(|_| "Invalid catalog response".into())
 }
 
+/// Read a published catalog detail via a fixed HTTPS origin and safe URL segments.
+#[tauri::command]
+async fn catalog_detail(kind: String, slug: String, page: u32) -> Result<serde_json::Value, String> {
+    if !["track", "artist", "album"].contains(&kind.as_str()) || !valid_slug(&slug) || page == 0 || page > 10_000 { return Err("Invalid catalog item".into()); }
+    let mut url = reqwest::Url::parse("https://islamiclib.vercel.app/api/catalog/detail/").map_err(|_| "Invalid service URL")?;
+    url.path_segments_mut().map_err(|_| "Invalid service URL")?.pop_if_empty().push(&kind).push(&slug);
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "Could not initialize network client")?;
+    let mut response = client.get(url).query(&[("page", page)]).send().await.map_err(|_| "Could not load catalog item")?;
+    if !response.status().is_success() { return Err("Catalog item unavailable".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not read catalog item")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Catalog response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid catalog response".into())
+}
+
 /// Fetch only a known Hisn chapter; callers cannot select an arbitrary host.
 #[tauri::command]
 async fn hisn_chapter(id: u32) -> Result<serde_json::Value, String> {
@@ -311,7 +328,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
