@@ -5,3 +5,5 @@ This plugin is registered by the Tauri app and routes Quran audio, catalog strea
 This integration is **not production ready**: the Rust and Kotlin code have not been compiled or exercised on Android. Verify app-private download paths, Android lifecycle, notification permissions, foreground service behavior, system controls and audio focus on devices. Queue advancement currently depends on the WebView receiving playback events; it is not a service-owned native queue. Restoring playback state after activity/process recreation, native playback of imported recordings, artwork in media notifications and casting are not implemented.
 
 Media sources are restricted to the Quran CDN, standard Cloudflare R2 hosts and app-private downloads. Account cookies are not passed to the Android player.
+
+The Android media service includes a sleep timer controlled from the expanded player. It is a best-effort in-process timer, can be delayed by device sleep, and is lost if the service is destroyed; it is not available for WebView fallback playback. Native build and lifecycle behavior have not been verified.

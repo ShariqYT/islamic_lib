@@ -10,6 +10,9 @@ struct PlayRequest { uri: String, title: String, artist: String, playback_id: St
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SeekRequest { position_ms: u64 }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SleepRequest { duration_ms: i64 }
 
 #[tauri::command]
 async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, artist: String, playback_id: String) -> Result<serde_json::Value, String> {
@@ -46,9 +49,18 @@ async fn seek<R: Runtime>(app: tauri::AppHandle<R>, position_ms: u64) -> Result<
     { let _ = (app, position_ms); Err("Android playback is unavailable".into()) }
 }
 
+#[tauri::command]
+async fn sleep_timer<R: Runtime>(app: tauri::AppHandle<R>, duration_ms: i64) -> Result<serde_json::Value, String> {
+    if !(-1..=14_400_000).contains(&duration_ms) { return Err("Invalid sleep timer".into()); }
+    #[cfg(target_os = "android")]
+    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("sleepTimer", SleepRequest { duration_ms }).await.map_err(|_| "Sleep timer unavailable".into()); }
+    #[cfg(not(target_os = "android"))]
+    { let _ = app; Err("Android playback is unavailable".into()) }
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("playback")
-        .invoke_handler(tauri::generate_handler![play, pause, resume, stop, status, seek])
+        .invoke_handler(tauri::generate_handler![play, pause, resume, stop, status, seek, sleep_timer])
         .setup(|_app, _api| {
             #[cfg(target_os = "android")]
             _app.manage(Playback(_api.register_android_plugin("app.islamiclib.playback", "PlaybackPlugin")?));

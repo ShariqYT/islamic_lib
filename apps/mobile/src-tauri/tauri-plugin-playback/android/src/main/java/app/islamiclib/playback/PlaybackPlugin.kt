@@ -3,6 +3,7 @@ package app.islamiclib.playback
 import android.app.Activity
 import android.content.ComponentName
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -10,6 +11,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -28,6 +31,8 @@ class PlayArgs {
 }
 @InvokeArg
 class SeekArgs { var positionMs: Long = 0 }
+@InvokeArg
+class SleepArgs { var durationMs: Long = -1 }
 
 @TauriPlugin
 class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
@@ -121,6 +126,21 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
     @Command fun seek(invoke: Invoke) {
         val args = invoke.parseArgs(SeekArgs::class.java)
         withController(invoke) { it.seekTo(args.positionMs.coerceAtLeast(0)); invoke.resolve(JSObject()) }
+    }
+    @Command fun sleepTimer(invoke: Invoke) {
+        val args = invoke.parseArgs(SleepArgs::class.java)
+        if (args.durationMs < -1 || args.durationMs > 4 * 60 * 60 * 1000L) { invoke.reject("Invalid sleep timer"); return }
+        withController(invoke) { controller ->
+            val command = SessionCommand("app.islamiclib.playback.SLEEP_TIMER", Bundle.EMPTY)
+            val result = controller.sendCustomCommand(command, Bundle().apply { putLong("durationMs", args.durationMs) })
+            result.addListener({
+                try {
+                    val reply = result.get()
+                    if (reply.resultCode != SessionResult.RESULT_SUCCESS) invoke.reject("Sleep timer unavailable")
+                    else invoke.resolve(JSObject().apply { put("remainingMs", reply.extras.getLong("remainingMs")) })
+                } catch (_: Exception) { invoke.reject("Sleep timer unavailable") }
+            }, ContextCompat.getMainExecutor(activity))
+        }
     }
     @Command fun status(invoke: Invoke) = withController(invoke) {
         val result = JSObject()

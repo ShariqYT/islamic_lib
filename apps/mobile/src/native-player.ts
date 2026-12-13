@@ -12,4 +12,5 @@ export function stopNative(): Promise<unknown> { return invoke('plugin:playback|
 export type NativeStatus = { playing: boolean; positionMs: number; durationMs: number };
 export function nativeStatus(): Promise<NativeStatus> { return invoke('plugin:playback|status'); }
 export function seekNative(positionMs: number): Promise<unknown> { return invoke('plugin:playback|seek', { positionMs: Math.max(0, Math.round(positionMs)) }); }
+export function sleepTimerNative(durationMs: number): Promise<{ remainingMs: number }> { return invoke('plugin:playback|sleep_timer', { durationMs }); }
 export function listenNative(handler: (event: NativePlaybackEvent) => void) { return addPluginListener<NativePlaybackEvent>('playback', 'playback-state', handler); }

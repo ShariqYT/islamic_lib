@@ -29,3 +29,4 @@
 .catalog-detail{margin-top:18px;padding:16px;background:var(--surface);border:1px solid var(--surface-3);border-radius:17px}.catalog-detail h2{font-size:20px}.detail-art{width:144px;border-radius:14px}.detail-lyrics{white-space:pre-wrap;line-height:1.7}
 .library-search{margin-bottom:10px}.library-filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.library-filters .field select{padding:10px}.library-group{font-size:15px;color:var(--text-2);margin:16px 0 8px}.track-list section>.track{margin-bottom:8px}
 .compass-display{display:flex;align-items:center;gap:14px;min-height:54px}.compass-display svg{color:var(--accent);flex:none}.compass-display span{font-size:12px;color:var(--text)}
+.sleep-timer{border-top:1px solid var(--surface-3);padding-top:10px;font-size:13px}.sleep-timer .discovery-tabs{margin:0}.sleep-timer .discovery-tabs button{white-space:nowrap;padding:10px 7px}.player-expanded{max-height:45dvh;overflow:auto}

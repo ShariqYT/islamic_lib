@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), addPluginListener: vi.fn(), isTauri: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => mocks);
-import { listenNative, pauseNative, playNative, resumeNative, stopNative, nativeStatus, seekNative } from './native-player';
+import { listenNative, pauseNative, playNative, resumeNative, stopNative, nativeStatus, seekNative, sleepTimerNative } from './native-player';
 
 beforeEach(() => { vi.clearAllMocks(); mocks.invoke.mockResolvedValue({}); });
 describe('native playback bridge', () => {
@@ -18,6 +18,10 @@ describe('native playback bridge', () => {
     await nativeStatus(); await seekNative(1250.4);
     expect(mocks.invoke).toHaveBeenCalledWith('plugin:playback|status');
     expect(mocks.invoke).toHaveBeenCalledWith('plugin:playback|seek', { positionMs: 1250 });
+  });
+  it('forwards a sleep timer to the Android service', async () => {
+    await sleepTimerNative(900000);
+    expect(mocks.invoke).toHaveBeenCalledWith('plugin:playback|sleep_timer', { durationMs: 900000 });
   });
   it('subscribes to playback state without polling', async () => {
     const handler = vi.fn();
