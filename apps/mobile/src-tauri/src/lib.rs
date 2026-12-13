@@ -359,6 +359,7 @@ fn remove_download(app: tauri::AppHandle, id: String) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
         .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_player_state, account_history_write, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())

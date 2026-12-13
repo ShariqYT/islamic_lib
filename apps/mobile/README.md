@@ -53,3 +53,7 @@ The batch script has not been run in this environment (Windows, Java, Rust and t
 If this migration is eventually used to update the existing installed app, changing its application ID, signing key, version code and data migration needs a separately reviewed release plan; otherwise Android will install it as a separate app or reject the update.
 
 The desktop source resources are imported from `../desktop`, and the bundled surah index from `../mobile-rn`; keep those directories in the checkout when building.
+
+### Android reminder notifications
+
+The Reminders section has an opt-in for Android notifications. The app requests notification permission and schedules calendar-based daily or weekly reminders using Tauri's notification plugin. Android may delay delivery because of battery and alarm restrictions. Changing or disabling reminders reschedules only the app's reserved reminder notification IDs. Browser previews retain foreground-only reminders. Reminder schedules are device-local and are not yet synchronized with the account or calculated prayer alerts.
