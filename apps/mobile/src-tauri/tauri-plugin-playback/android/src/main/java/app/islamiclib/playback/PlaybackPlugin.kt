@@ -2,6 +2,8 @@ package app.islamiclib.playback
 
 import android.app.Activity
 import android.content.ComponentName
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.content.ContextCompat
@@ -141,6 +143,23 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                 } catch (_: Exception) { invoke.reject("Sleep timer unavailable") }
             }, ContextCompat.getMainExecutor(activity))
         }
+    }
+    @Command fun openEqualizer(invoke: Invoke) = withController(invoke) { controller ->
+        val result = controller.sendCustomCommand(SessionCommand("app.islamiclib.playback.EQUALIZER_SESSION", Bundle.EMPTY), Bundle.EMPTY)
+        result.addListener({
+            try {
+                val reply = result.get()
+                val sessionId = reply.extras.getInt("audioSessionId", 0)
+                if (reply.resultCode != SessionResult.RESULT_SUCCESS || sessionId <= 0) { invoke.reject("Audio effects are unavailable for this recording"); return@addListener }
+                val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
+                    putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+                    putExtra(AudioEffect.EXTRA_PACKAGE_NAME, activity.packageName)
+                    putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+                }
+                activity.startActivity(panel)
+                invoke.resolve(JSObject())
+            } catch (_: Exception) { invoke.reject("No compatible equalizer is available on this device") }
+        }, ContextCompat.getMainExecutor(activity))
     }
     @Command fun status(invoke: Invoke) = withController(invoke) {
         val result = JSObject()

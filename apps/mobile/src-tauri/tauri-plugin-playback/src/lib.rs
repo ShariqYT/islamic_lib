@@ -30,7 +30,7 @@ macro_rules! control {
         #[tauri::command]
         async fn $name<R: Runtime>(app: tauri::AppHandle<R>) -> Result<serde_json::Value, String> {
             #[cfg(target_os = "android")]
-            { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async(stringify!($name), ()).await.map_err(|_| "Android playback command failed".into()); }
+            { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async(if stringify!($name) == "open_equalizer" { "openEqualizer" } else { stringify!($name) }, ()).await.map_err(|_| "Android playback command failed".into()); }
             #[cfg(not(target_os = "android"))]
             { let _ = app; Err("Android playback is unavailable".into()) }
         }
@@ -40,6 +40,7 @@ control!(pause);
 control!(resume);
 control!(stop);
 control!(status);
+control!(open_equalizer);
 
 #[tauri::command]
 async fn seek<R: Runtime>(app: tauri::AppHandle<R>, position_ms: u64) -> Result<serde_json::Value, String> {
@@ -60,7 +61,7 @@ async fn sleep_timer<R: Runtime>(app: tauri::AppHandle<R>, duration_ms: i64) -> 
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("playback")
-        .invoke_handler(tauri::generate_handler![play, pause, resume, stop, status, seek, sleep_timer])
+        .invoke_handler(tauri::generate_handler![play, pause, resume, stop, status, seek, sleep_timer, open_equalizer])
         .setup(|_app, _api| {
             #[cfg(target_os = "android")]
             _app.manage(Playback(_api.register_android_plugin("app.islamiclib.playback", "PlaybackPlugin")?));

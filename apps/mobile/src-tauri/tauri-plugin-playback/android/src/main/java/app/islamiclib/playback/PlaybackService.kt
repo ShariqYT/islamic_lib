@@ -19,15 +19,23 @@ class PlaybackService : MediaSessionService() {
     private val handler = Handler(Looper.getMainLooper())
     private var sleepDeadline = 0L
     private var sleepTask: Runnable? = null
+    private val equalizerCommand = SessionCommand("app.islamiclib.playback.EQUALIZER_SESSION", Bundle.EMPTY)
     private val sleepCommand = SessionCommand("app.islamiclib.playback.SLEEP_TIMER", Bundle.EMPTY)
     private val callback = object : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val result = super.onConnect(session, controller)
             if (controller.packageName != packageName) return result
-            return MediaSession.ConnectionResult.accept(result.availableSessionCommands.buildUpon().add(sleepCommand).build(), result.availablePlayerCommands)
+            return MediaSession.ConnectionResult.accept(result.availableSessionCommands.buildUpon().add(sleepCommand).add(equalizerCommand).build(), result.availablePlayerCommands)
         }
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-            if (controller.packageName != packageName || command.customAction != sleepCommand.customAction) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            if (controller.packageName != packageName) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            if (command.customAction == equalizerCommand.customAction) {
+                val id = (session.player as? ExoPlayer)?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET
+                if (id == C.AUDIO_SESSION_ID_UNSET || id == 0) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putInt("audioSessionId", id) }))
+            }
+            if (command.customAction != sleepCommand.customAction) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
             val duration = args.getLong("durationMs", -1)
             if (duration < -1 || duration > 4 * 60 * 60 * 1000L) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
             if (duration >= 0) {
