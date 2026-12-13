@@ -22,7 +22,7 @@ export function dominantArtworkColor(pixels: ArrayLike<number>): RGB | null {
   }
   return best;
 }
-/** Lift or darken the color for contrast against the current light/dark surface. */
+/** Lift or darken the color for ambient glow against the current light/dark surface. */
 export function artworkAccent(color: RGB, light: boolean): { accent: string; ink: string; background: string } {
   let result = [...color] as RGB;
   for (let i = 0; i < 30 && (light ? luminance(result) > .12 : luminance(result) < .36); i++) {
@@ -30,6 +30,12 @@ export function artworkAccent(color: RGB, light: boolean): { accent: string; ink
   }
   const css = (rgb: RGB) => `rgb(${rgb.join(' ')})`;
   return { accent: css(result), ink: luminance(result) > .179 ? '#000000' : '#ffffff', background: css(color) };
+}
+
+/** Artwork supplies atmosphere only; interactive controls inherit the app theme. */
+export function artworkPlayerStyle(color: RGB, light: boolean): CSSProperties {
+  const palette = artworkAccent(color, light);
+  return { '--artwork-color': palette.background, '--artwork-accent': palette.accent, '--artwork-glow': `color-mix(in srgb, ${palette.accent} 25%, transparent)` } as CSSProperties;
 }
 
 export function useArtworkColors(file?: Blob, url?: string | null, localSource?: string | null, light = false): CSSProperties | undefined {
@@ -66,7 +72,6 @@ export function useArtworkColors(file?: Blob, url?: string | null, localSource?:
   }, [file, url, localSource]);
   return useMemo(() => {
     if (!color) return undefined;
-    const palette = artworkAccent(color, light);
-    return { '--accent': palette.accent, '--accent-ink': palette.ink, '--accent-glow': `color-mix(in srgb, ${palette.accent} 25%, transparent)`, '--artwork-color': palette.background } as CSSProperties;
+    return artworkPlayerStyle(color, light);
   }, [color, light]);
 }

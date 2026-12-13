@@ -283,15 +283,15 @@
 @media(prefers-reduced-motion:reduce){.lyrics-line{transition:none}}
 /* Space each library row independently, including grouped lists. */
 .track-list:not(.library-grid) section>.track-options-row + .track-options-row{margin-top:8px}
-.lyrics-line.is-active .lyric-seek{ text-shadow:0 0 9px color-mix(in srgb,var(--accent) 60%,transparent),0 0 22px var(--accent-glow) }
+.lyrics-line.is-active .lyric-seek{ text-shadow:0 0 9px color-mix(in srgb,var(--artwork-accent,var(--accent)) 60%,transparent),0 0 22px var(--artwork-glow,var(--accent-glow)) }
 /* Native disclosures animate both directions where the WebView supports it. */
 @supports (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}.app details::details-content{block-size:0;overflow:hidden;transition:block-size .25s ease,content-visibility .25s allow-discrete}.app details[open]::details-content{block-size:auto}.app details[open]>:not(summary){animation:none}}
 @media(prefers-reduced-motion:reduce){.app details::details-content{transition:none!important}}
 :root[data-power="power-saver"] .app details::details-content{transition:none!important}
-/* Artwork colors are scoped to the player, leaving the rest of the theme alone. */
+/* Artwork supplies background and glow only; controls inherit the app theme. */
 .mini{background:color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 24%,var(--bg-elev));border-color:color-mix(in srgb,var(--accent) 25%,var(--surface-3))}
 .player-expanded,.zen-mode{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 32%,var(--bg-elev)),var(--bg-elev) 60%)}
-.mini,.player-expanded,.zen-mode{--artwork-color:var(--accent)}
+.mini,.player-expanded,.zen-mode{--artwork-color:var(--accent);--artwork-accent:var(--accent);--artwork-glow:var(--accent-glow)}
 /* Keep page layouts inside the viewport; horizontal lists wrap rather than hide controls. */
 html,body{max-width:100%;overflow-x:clip}
 .app,.content,.content>*,.track-list>section{min-width:0;max-width:100%}
@@ -413,3 +413,7 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .library-destinations button svg{color:var(--accent);flex:none}.library-destinations b{min-width:22px;padding:3px 5px;border-radius:999px;background:var(--surface-3);font-size:10px;text-align:center}
 .library-grid>section>div{min-width:0}.track-list>section{position:relative}.track-list>section>div{min-width:0}
 .quran-offline summary{min-height:48px;padding:12px;border:1px solid var(--surface-3);border-radius:14px;background:var(--surface);font-weight:700}
+
+/* Ambient artwork glow is separate from theme-colored buttons and sliders. */
+.player-identity .player-cover,.zen-content .zen-cover{box-shadow:0 20px 55px #0005,0 0 36px var(--artwork-glow,var(--accent-glow))}
+:root[data-power="power-saver"] .player-identity .player-cover,:root[data-power="power-saver"] .zen-content .zen-cover{box-shadow:none}
