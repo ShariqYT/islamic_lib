@@ -316,3 +316,9 @@ html,body{max-width:100%;overflow-x:clip}
 .text-button:focus-visible,.back:focus-visible,.primary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .row-action{border:1px solid transparent;border-radius:12px}
 .mini{touch-action:none}
+/* Short, purposeful feedback for panel changes and interactive controls. */
+@keyframes player-panel-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.player-panel-enter{animation:player-panel-enter .24s cubic-bezier(.2,.8,.2,1) both;min-width:0}
+.app button:not(:disabled):active,.eq-dialog button:not(:disabled):active,.choice-dialog button:not(:disabled):active{transition-duration:.12s}
+@media(prefers-reduced-motion:reduce){.player-panel-enter{animation:none}}
+:root[data-power="power-saver"] .player-panel-enter{animation:none}
