@@ -1,0 +1,9 @@
+app.islamiclib.playback.tauri-plugin-playback-pngs-0 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\generated\res\pngs\release
+app.islamiclib.playback.tauri-plugin-playback-updated_navigation_xml-1 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\generated\updated_navigation_xml\release
+app.islamiclib.playback.tauri-plugin-playback-mergeReleaseResources-2 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+app.islamiclib.playback.tauri-plugin-playback-mergeReleaseResources-3 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+app.islamiclib.playback.tauri-plugin-playback-release-4 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\intermediates\merged_res\release\mergeReleaseResources
+app.islamiclib.playback.tauri-plugin-playback-release-5 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\build\intermediates\packaged_res\release\packageReleaseResources
+app.islamiclib.playback.tauri-plugin-playback-main-6 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\res
+app.islamiclib.playback.tauri-plugin-playback-release-7 D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\release\res
+gradleHome-0 C:\Users\shari\.gradle

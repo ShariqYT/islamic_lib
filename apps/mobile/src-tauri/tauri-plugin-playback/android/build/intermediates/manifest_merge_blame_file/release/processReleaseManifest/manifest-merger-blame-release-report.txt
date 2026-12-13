@@ -1,0 +1,81 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    xmlns:tools="http://schemas.android.com/tools"
+4    package="app.islamiclib.playback" >
+5
+6    <uses-sdk android:minSdkVersion="24" />
+6-->INJECTED
+6-->INJECTED
+7
+8    <uses-permission android:name="android.permission.INTERNET" />
+8-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:2:5-67
+8-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:2:22-64
+9    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+9-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:3:5-77
+9-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:3:22-74
+10    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+10-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:4:5-92
+10-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:4:22-89
+11    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+11-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:5:5-83
+11-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:5:22-80
+12
+13    <application>
+13-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:6:5-18:19
+14        <activity
+14-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:7:9-221
+15            android:name="app.islamiclib.mobile.MainActivity"
+15-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:7:19-68
+16            android:resizeableActivity="true"
+16-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:7:69-102
+17            android:supportsPictureInPicture="true"
+17-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:7:103-142
+18            tools:replace="android:resizeableActivity,android:supportsPictureInPicture" />
+18-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:7:143-218
+19
+20        <provider
+20-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:8:9-10:20
+21            android:name="app.islamiclib.playback.PlaybackUpdateFileProvider"
+21-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:8:19-84
+22            android:authorities="${applicationId}.playback.updates"
+22-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:8:85-140
+23            android:exported="false"
+23-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:8:141-165
+24            android:grantUriPermissions="true" >
+24-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:8:166-200
+25            <meta-data
+25-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:9:13-128
+26                android:name="android.support.FILE_PROVIDER_PATHS"
+26-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:9:24-74
+27                android:resource="@xml/playback_update_file_paths" />
+27-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:9:75-125
+28        </provider>
+29
+30        <meta-data
+30-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:11:9-163
+31            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+31-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:11:20-100
+32            android:value="app.islamiclib.playback.CastOptionsProvider" />
+32-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:11:101-160
+33
+34        <service
+34-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:12:9-17:19
+35            android:name="app.islamiclib.playback.PlaybackService"
+35-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:12:18-72
+36            android:exported="true"
+36-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:12:73-96
+37            android:foregroundServiceType="mediaPlayback" >
+37-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:12:97-142
+38            <intent-filter>
+38-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:13:13-16:29
+39                <action android:name="androidx.media3.session.MediaSessionService" />
+39-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:14:17-86
+39-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:14:25-83
+40                <action android:name="android.media.browse.MediaBrowserService" />
+40-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:15:17-83
+40-->D:\Web Development\.Personal Projects\islamic_lib\apps\mobile\src-tauri\tauri-plugin-playback\android\src\main\AndroidManifest.xml:15:25-80
+41            </intent-filter>
+42        </service>
+43    </application>
+44
+45</manifest>
