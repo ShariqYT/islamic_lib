@@ -21,10 +21,10 @@ export function QueueSnapshots({ queue, onRestore, onStorageError }: { queue: Qu
   }
 
   return <LocalizedTree language={useMobileLanguage()}><section className="queue-snapshots" aria-label="Saved queues">
-    <div className="section-head"><span><strong>Saved queues</strong><small>Save this queue and restore it later</small></span></div>
+    <div className="section-head"><span><strong>Saved queues · {snapshots.length}</strong><small>Save this queue and restore it later</small></span></div>
     <form className="queue-snapshot-form" onSubmit={save}>
       <input aria-label="Queue snapshot name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Snapshot name" />
-      <button className="text-button" type="submit" disabled={!queue.length}><Save size={16}/> Save queue</button>
+      <button className="text-button" type="submit" disabled={!queue.length}><Save size={16}/> Save queue · {queue.length}</button>
     </form>
     {snapshots.length === 0 ? <p className="footnote">Your saved queues will appear here.</p> : snapshots.map((snapshot) => <div className="queue-snapshot" key={snapshot.at}>
       <ListOrdered size={17}/><span><strong>{snapshot.name}</strong><small>{snapshot.items.length} recordings</small></span>

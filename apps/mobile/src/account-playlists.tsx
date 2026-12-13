@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Artwork } from './artwork';
+import { ListMusic } from 'lucide-react';
 import type { DiscoveryTrack } from './discovery';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 
 type Playlist = { id: string; title: string; trackCount: number; tracks?: { track: DiscoveryTrack }[] };
-type Result = { items?: Playlist[]; pages?: number; playlist?: Playlist };
+type Result = { items?: Playlist[]; pages?: number; total?: number; playlist?: Playlist };
 async function request(action: string, page = 1, playlistId?: string, trackId?: string, title?: string) {
   return invoke<Result>('account_playlists', { action, page, playlistId: playlistId ?? null, trackId: trackId ?? null, title: title ?? null });
 }
@@ -13,6 +14,7 @@ export function AccountPlaylists({ onPlay, addTrack }: { onPlay: (track: Discove
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
+  const [total, setTotal] = useState<number | null>(null);
   const [list, setList] = useState<Playlist[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<Playlist | null>(null);
@@ -26,15 +28,16 @@ export function AccountPlaylists({ onPlay, addTrack }: { onPlay: (track: Discove
     void request(selected ? 'get' : 'list', page, selected ?? undefined).then((data) => {
       if (!active) return;
       if (selected) { if (!data.playlist) throw Error(); setDetail(data.playlist); }
-      else { if (!Array.isArray(data.items)) throw Error(); setList(data.items); setPages(Math.max(1, data.pages || 1)); }
-    }).catch(() => { if (active) setError('Could not load account playlists. Sign in again if your session expired.'); }).finally(() => { if (active) setBusy(false); });
+      else { if (!Array.isArray(data.items)) throw Error(); setList(data.items); setPages(Math.max(1, data.pages || 1)); setTotal(typeof data.total === 'number' && Number.isFinite(data.total) && data.total >= 0 ? data.total : null); }
+    }).catch(() => { if (active) { if (!selected) setTotal(null); setError('Could not load account playlists. Sign in again if your session expired.'); } }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [open, page, selected, refresh]);
   async function action(name: string, playlistId?: string, trackId?: string, playlistTitle?: string) {
     setBusy(true); setError('');
+    if (name === 'create' || name === 'delete') setTotal(null);
     try { await request(name, 1, playlistId, trackId, playlistTitle); if (name === 'delete') setSelected(null); if (name === 'create') setTitle(''); setRefresh((value) => value + 1); }
     catch { setError('Could not update account playlists.'); }
     finally { setBusy(false); }
   }
-  return <LocalizedTree language={useMobileLanguage()}><section><button className="wide-action" onClick={() => setOpen(!open)} aria-expanded={open}><span>Account playlists<small>Synced to your IslamicLib account</small></span></button>{open && <>{busy && <p role="status">Loading…</p>}{error && <p role="alert">{error} <button className="text-button" onClick={() => setRefresh((value) => value + 1)}>Retry</button></p>}{selected ? <><button className="text-button" onClick={() => setSelected(null)}>All playlists</button>{detail && <><h3>{detail.title}</h3>{addTrack && <button className="text-button" disabled={busy} onClick={() => void action('add', detail.id, addTrack.id)}>Add current catalog recording: {addTrack.title}</button>}<button className="text-button" disabled={busy} onClick={() => { if (window.confirm(`Delete “${detail.title}”?`)) void action('delete', detail.id); }}>Delete playlist</button>{(detail.tracks ?? []).map(({ track }) => <article className="track" key={track.id}><Artwork url={track.artworkUrl}/><span className="track-text"><strong>{track.title}</strong><small>{track.primaryArtist?.name || 'IslamicLib'}</small></span><button className="text-button" onClick={() => onPlay(track)}>Play</button><button className="text-button" disabled={busy} onClick={() => void action('remove', detail.id, track.id)}>Remove</button></article>)}</>}</> : <><form className="search" onSubmit={(event) => { event.preventDefault(); if (title.trim()) void action('create', undefined, undefined, title); }}><input aria-label="Account playlist name" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="New playlist name"/><button disabled={busy}>Create</button></form>{list.map((item) => <button className="discovery-row" key={item.id} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>{item.trackCount} recordings</small></button>)}<div className="discovery-tabs"><button className="text-button" disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pages}</span><button className="text-button" disabled={page >= pages || busy} onClick={() => setPage(page + 1)}>Next</button></div></>}</>}</section></LocalizedTree>;
+  return <LocalizedTree language={useMobileLanguage()}><section><button className="wide-action" onClick={() => setOpen(!open)} aria-expanded={open}><ListMusic size={18} aria-hidden="true"/><span>Account playlists{total !== null && ` · ${total}`}<small>Synced to your IslamicLib account</small></span></button>{open && <>{busy && <p role="status">Loading…</p>}{error && <p role="alert">{error} <button className="text-button" onClick={() => setRefresh((value) => value + 1)}>Retry</button></p>}{selected ? <><button className="text-button" onClick={() => setSelected(null)}>All playlists</button>{detail && <><h3>{detail.title}</h3>{addTrack && <button className="text-button" disabled={busy} onClick={() => void action('add', detail.id, addTrack.id)}>Add current catalog recording: {addTrack.title}</button>}<button className="text-button" disabled={busy} onClick={() => { if (window.confirm(`Delete “${detail.title}”?`)) void action('delete', detail.id); }}>Delete playlist</button>{(detail.tracks ?? []).map(({ track }) => <article className="track" key={track.id}><Artwork url={track.artworkUrl}/><span className="track-text"><strong>{track.title}</strong><small>{track.primaryArtist?.name || 'IslamicLib'}</small></span><button className="text-button" onClick={() => onPlay(track)}>Play</button><button className="text-button" disabled={busy} onClick={() => void action('remove', detail.id, track.id)}>Remove</button></article>)}</>}</> : <><form className="search" onSubmit={(event) => { event.preventDefault(); if (title.trim()) void action('create', undefined, undefined, title); }}><input aria-label="Account playlist name" maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="New playlist name"/><button disabled={busy}>Create</button></form>{list.map((item) => <button className="discovery-row" key={item.id} onClick={() => setSelected(item.id)}><strong>{item.title}</strong><small>{item.trackCount} recordings</small></button>)}<div className="discovery-tabs"><button className="text-button" disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} of {pages}</span><button className="text-button" disabled={page >= pages || busy} onClick={() => setPage(page + 1)}>Next</button></div></>}</>}</section></LocalizedTree>;
 }

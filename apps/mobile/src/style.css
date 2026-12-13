@@ -417,3 +417,10 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 /* Ambient artwork glow is separate from theme-colored buttons and sliders. */
 .player-identity .player-cover,.zen-content .zen-cover{box-shadow:0 20px 55px #0005,0 0 36px var(--artwork-glow,var(--accent-glow))}
 :root[data-power="power-saver"] .player-identity .player-cover,:root[data-power="power-saver"] .zen-content .zen-cover{box-shadow:none}
+/* Artwork background is mixed only with neutral contrast, never the app's surface colors. */
+.mini,.player-expanded,.zen-mode{--artwork-neutral:#111316;--artwork-color:#303238;--artwork-accent:#a8a9ad;--artwork-glow:#a8a9ad33}
+:root[data-mode="light"] .mini,:root[data-mode="light"] .player-expanded{--artwork-neutral:#f7f7f7}
+.mini{background:color-mix(in srgb,var(--artwork-color) 36%,var(--artwork-neutral))}
+.player-expanded,.zen-mode{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color) 42%,var(--artwork-neutral)),color-mix(in srgb,var(--artwork-color) 18%,var(--artwork-neutral)))}
+.mini-artwork-backdrop:after{background:linear-gradient(90deg,color-mix(in srgb,var(--artwork-neutral) 64%,transparent),color-mix(in srgb,var(--artwork-color) 22%,transparent),color-mix(in srgb,var(--artwork-neutral) 64%,transparent));opacity:1}
+.player-sheet-backdrop:after{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color) 24%,transparent),color-mix(in srgb,var(--artwork-neutral) 55%,transparent));opacity:1}
