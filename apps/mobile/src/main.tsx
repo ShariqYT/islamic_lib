@@ -58,6 +58,7 @@ import { ListeningInsights } from './listening-insights';
 import { SupportPanel } from './support-panel';
 import { SettingsPanel } from './settings-panel';
 import { QuickGuide } from './quick-guide';
+import { Welcome, WELCOME_KEY, shouldShowWelcome } from './welcome';
 import { ShortcutGuide } from './shortcut-guide';
 
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library' | 'support' | 'settings';
@@ -114,7 +115,7 @@ function App() {
   const [activeDestination, setActiveDestination] = useState<Destination>('home');
   useEffect(() => {
     if (motionDisabled || !contentRef.current || typeof contentRef.current.animate !== 'function') return;
-    const animation = contentRef.current.animate([{ opacity: .82, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 180, easing: 'ease-out' });
+    const animation = contentRef.current.animate([{ opacity: .82, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 420, easing: 'ease-out' });
     return () => animation.cancel();
   }, [page, motionDisabled]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -185,6 +186,13 @@ function App() {
     return () => { active = false; };
   }, [playingId, lyricsRetry]);
   const playingLocal = playing ? local.find((item) => item.id === playing.id) : undefined;
+  // Native queue transitions and service restoration can arrive before the library loads.
+  // Reattach the app-scoped artwork path once its recording is available.
+  useEffect(() => {
+    if (!playingId || !playingLocal?.artworkPath) return;
+    const localArtworkUrl = convertFileSrc(playingLocal.artworkPath);
+    setPlaying((current) => current?.id === playingId && current.localArtworkUrl !== localArtworkUrl ? { ...current, localArtworkUrl } : current);
+  }, [playingId, playingLocal?.artworkPath]);
   const [queue, setQueue] = useState<QueueEntry[]>(readQueue);
   const queueRef = useRef(queue);
   queueRef.current = queue;
@@ -210,7 +218,8 @@ function App() {
   const [playerExpanded, setPlayerExpanded] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [shortcutGuideOpen, setShortcutGuideOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(() => { try { return localStorage.getItem('islamiclib-mobile-guide-complete-v1') !== '1'; } catch { return false; } });
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(() => shouldShowWelcome(localStorage));
   const [city, setCity] = useState(preferences.city);
   const [deviceLocation, setDeviceLocation] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [locationStatus, setLocationStatus] = useState('');
@@ -544,6 +553,7 @@ function App() {
   const filteredSurahs = surahSummaries.filter((s) => `${s.transliteration} ${s.translation} ${s.id}`.toLowerCase().includes(quranQuery.toLowerCase()));
   function go(next: Page) { if (next === 'discover') setDiscoverVisited(true); if (next !== page) { pageScroll.current[page] = window.scrollY; window.requestAnimationFrame(() => window.scrollTo({ top: pageScroll.current[next] ?? 0, behavior: 'instant' })); } setActiveDestination(next); setSidebarOpen(false); setPage(next); }
   useEffect(() => { if (!sidebarOpen) return; const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidebarOpen(false); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [sidebarOpen]);
+  function finishWelcome() { setWelcomeOpen(false); try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* Continue for this session when storage is unavailable. */ } }
   function closeGuide() { setGuideOpen(false); try { localStorage.setItem('islamiclib-mobile-guide-complete-v1', '1'); } catch { /* Guide dismissal is best effort. */ } }
   function openZen() { setPlayerExpanded(false); setZenMode(true); }
   function enterPictureInPicture() { void enterPictureInPictureNative().catch(() => setPlayerNotice('Android could not open picture-in-picture.')); }
@@ -985,7 +995,7 @@ function App() {
       <div className="app-sidebar-brand"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><small>Nasheed Player</small><button className="icon-button app-sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={19}/></button></div>
       <nav className="app-sidebar-nav">{sidebarSections.map((section) => <section key={section.label}><p>{section.label}</p>{section.items.map(({ id, label, Icon }) => <button key={id} type="button" className={activeDestination === id ? 'is-active' : ''} aria-current={activeDestination === id ? 'page' : undefined} onClick={() => { openDestination(id); setActiveDestination(id); setSidebarOpen(false); }}><Icon size={18}/><span>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</span></button>)}</section>)}</nav>
     </aside>
-    <header className="topbar"><div className="topbar-leading"><button className="icon-button app-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" aria-expanded={sidebarOpen}><Menu/></button><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button></div><button className="icon-button" onClick={() => go('settings')} aria-label="Open settings" aria-current={page === 'settings' ? 'page' : undefined}><Settings2/></button></header>
+    <header className="topbar"><div className="topbar-leading"><button className="icon-button app-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" aria-expanded={sidebarOpen}><Menu/></button><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button></div><div className="topbar-actions"><button className="icon-button" onClick={() => go('support')} aria-label="Report a problem or get support" aria-current={page === 'support' ? 'page' : undefined}><LifeBuoy/></button><button className="icon-button" onClick={() => go('settings')} aria-label="Open settings" aria-current={page === 'settings' ? 'page' : undefined}><Settings2/></button></div></header>
     {reminders.alert && <div className="reminder-alert" role="alert"><strong>{reminders.alert}</strong><button className="text-button" onClick={reminders.dismiss}>Dismiss</button></div>}
     {prayerAlert && <div className="reminder-alert" role="status"><strong>{prayerAlert}</strong><button className="text-button" onClick={() => setPrayerAlert('')}>Dismiss</button></div>}
     {updateNotice && <div className="update-available-banner" role="status"><strong>New Android update available</strong><span>v{updateNotice.latestVersion}</span><button className="text-button" onClick={() => { setUpdateNotice(null); go('settings'); }}>Open updates</button><button className="text-button" aria-label="Dismiss update notice" onClick={() => setUpdateNotice(null)}><X size={16}/></button></div>}
@@ -1026,7 +1036,7 @@ function App() {
       <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
       <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward size={18}/></button>
     </div>}
-    <AnimatePresence initial={false}>{playing && playerExpanded && <motion.section key="full-player" className="player-expanded" aria-label="Now playing" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .18, ease: 'easeOut' }}>
+    <AnimatePresence initial={false}>{playing && playerExpanded && <motion.section key="full-player" className="player-expanded" aria-label="Now playing" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .4, ease: 'easeOut' }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="player-sheet-backdrop"/>}
       <div className="player-sheet-content">
         <header className="player-sheet-header" onTouchStart={(event) => { if (event.touches.length === 1 && event.target instanceof Element && !event.target.closest('button')) sheetTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { sheetTouch.current = null; }} onTouchEnd={(event) => { const start = sheetTouch.current; sheetTouch.current = null; const end = event.changedTouches[0]; if (start && end && dismissPlayerSwipe(end.clientX - start.x, end.clientY - start.y)) setPlayerExpanded(false); }}><button className="icon-button" aria-label="Close player" onClick={() => setPlayerExpanded(false)}><ChevronDown/></button><div><p className="eyebrow">NOW PLAYING</p><strong>{castConnected ? 'Casting' : engine.current === 'native' ? 'Android player' : 'On this device'}</strong></div><button className="icon-button" aria-label="Close playback" onClick={closePlayer}><X/></button></header>
@@ -1071,7 +1081,7 @@ function App() {
     </section>}
     <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') setPosition(event.currentTarget.currentTime || 0); }} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
     <nav className="nav" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/></span><small>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</small></button>)}</nav>
-    {guideOpen && <QuickGuide open={guideOpen} onClose={closeGuide} onNavigate={(section) => go(section)}/>}{shortcutGuideOpen && <ShortcutGuide open={shortcutGuideOpen} onClose={() => setShortcutGuideOpen(false)}/>}
+    <Welcome open={welcomeOpen} onSkip={finishWelcome} onTour={() => { finishWelcome(); setGuideOpen(true); }} onLogin={() => { finishWelcome(); openDestination('account'); }} onSupport={() => { finishWelcome(); go('support'); }}/>{guideOpen && <QuickGuide open={guideOpen} onClose={closeGuide} onNavigate={(section) => go(section)}/>}{shortcutGuideOpen && <ShortcutGuide open={shortcutGuideOpen} onClose={() => setShortcutGuideOpen(false)}/>}
   </div></LocalizedTree>;
 }
 function clock(seconds: number) { const whole = Math.max(0, Math.floor(seconds)); return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`; }

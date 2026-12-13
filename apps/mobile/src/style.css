@@ -226,3 +226,19 @@
 .loading-status{display:flex;align-items:center;gap:9px}.loading-status::before{content:"";width:15px;height:15px;flex:none;border:2px solid var(--surface-3);border-top-color:var(--accent);border-radius:50%;animation:mobile-spin .8s linear infinite}@keyframes mobile-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.app button:not(:disabled),.app summary,.eq-dialog button:not(:disabled),.choice-dialog button:not(:disabled){transition:none}.app button:not(:disabled):active,.app summary:active,.eq-dialog button:not(:disabled):active,.choice-dialog button:not(:disabled):active{transform:none}.app details[open]>:not(summary){animation:none}.loading-status::before{animation:none;border-color:var(--accent)}}
 :root[data-power="power-saver"] .app button:not(:disabled):active,:root[data-power="power-saver"] .app summary:active,:root[data-power="power-saver"] .eq-dialog button:not(:disabled):active{transform:none}
+
+/* Calm, rounded first-run experience; the content scrolls on short screens. */
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.welcome-backdrop{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:rgba(5,8,14,.8)}
+.welcome-card{width:min(100%,560px);max-height:100%;overflow:auto;overscroll-behavior:contain;border-radius:28px;border:1px solid var(--surface-3);background:var(--bg-elev);box-shadow:0 24px 70px #0007;color:var(--text)}
+.welcome-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;border-bottom:1px solid var(--surface-3)}
+.welcome-brand{font-size:19px;font-weight:800;letter-spacing:-.8px}.welcome-brand span{color:var(--accent)}
+.welcome-support,.welcome-login{min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--surface-3);border-radius:16px;background:var(--surface);color:var(--text);font-weight:700;padding:10px 14px}
+.welcome-body{padding:24px;display:grid;gap:14px}.welcome-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:18px;color:var(--accent);background:var(--accent-glow)}
+.welcome-body h1{font-size:clamp(25px,6vw,36px);line-height:1.12;letter-spacing:-1px;margin:0}.welcome-body>p:not(.eyebrow){margin:0;color:var(--text-2);line-height:1.6;font-size:14px}
+.welcome-benefits{border:1px solid var(--surface-3);border-radius:20px;background:var(--surface);padding:17px}.welcome-benefits h2{font-size:15px;margin:0 0 12px}.welcome-benefits p{display:flex;align-items:flex-start;gap:10px;margin:10px 0 0;line-height:1.45;color:var(--text-2);font-size:13px}.welcome-benefits svg{flex:none;color:var(--accent)}
+.welcome-actions{display:grid;gap:9px}.welcome-actions .primary{justify-content:center;margin:0;min-height:52px;border-radius:16px}.welcome-actions .text-button{min-height:48px;border-radius:14px}
+.app button:not(:disabled),.app summary,.eq-dialog button:not(:disabled),.choice-dialog button:not(:disabled),.welcome-card button{transition:transform .36s cubic-bezier(.2,.8,.2,1),background-color .36s ease,border-color .36s ease,color .36s ease,opacity .36s ease}
+.app-sidebar{transition:transform .4s ease,visibility .4s}.app details[open]>:not(summary){animation-duration:.4s}.loading-status::before{animation-duration:1.4s}
+@media(prefers-reduced-motion:reduce){.welcome-card button,.app-sidebar{transition:none!important}.app details[open]>:not(summary){animation:none}}
+:root[data-power="power-saver"] .welcome-card button{transition:none!important}

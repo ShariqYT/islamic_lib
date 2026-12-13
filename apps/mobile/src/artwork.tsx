@@ -46,9 +46,9 @@ export function Artwork({ file, url, localSource, className = 'art' }: { file?: 
   const element = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
   useEffect(() => {
-    setFailed(false);
+    setFailedSources([]);
     setVisible(false);
     const target = element.current;
     if (!target || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
@@ -65,6 +65,6 @@ export function Artwork({ file, url, localSource, className = 'art' }: { file?: 
     });
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [file, visible]);
-  const source = visible && !failed ? (file ? localUrl : localSource || catalogArtwork(url)) : null;
-  return <span ref={element} className={`${className} artwork-frame`}>{source ? <img src={source} alt="" loading="lazy" onError={() => setFailed(true)}/> : <Music2 size={22}/>}</span>;
+  const source = visible ? [localSource, localUrl, catalogArtwork(url)].find((candidate): candidate is string => Boolean(candidate) && !failedSources.includes(candidate!)) ?? null : null;
+  return <span ref={element} className={`${className} artwork-frame`}>{source ? <img src={source} alt="" loading="lazy" onError={() => setFailedSources((previous) => [...previous, source])}/> : <Music2 size={22}/>}</span>;
 }

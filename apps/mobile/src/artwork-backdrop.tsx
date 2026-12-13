@@ -12,17 +12,18 @@ export function ArtworkBackdrop({ file, url, localSource, className = '' }: Prop
     let active = true;
     let objectUrl: string | null = null;
     setSource(null); setColor('var(--accent)');
-    if (file) {
+    if (localSource) setSource(localSource);
+    else if (file) {
       void embeddedArtwork(file).then((picture) => {
         if (!active || !picture) return;
         objectUrl = URL.createObjectURL(picture); setSource(objectUrl);
       });
-    } else setSource(localSource || catalogArtwork(url));
+    } else setSource(catalogArtwork(url));
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [file, url, localSource]);
   const style: ArtworkStyle = { '--artwork-color': color };
   return <div className={`artwork-backdrop ${className}`} style={style} aria-hidden="true">
-    {source && <img src={source} alt="" crossOrigin="anonymous" onLoad={(event) => {
+    {source && <img src={source} alt="" onLoad={(event) => {
       try {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 24;
         const ctx = canvas.getContext('2d', { willReadFrequently: true }); if (!ctx) return;
