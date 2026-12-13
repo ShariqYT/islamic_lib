@@ -10,6 +10,11 @@ Playback controls for the IslamicLib Android player
 - `allow-resume`
 - `allow-stop`
 - `allow-status`
+- `allow-visualizer-start`
+- `allow-visualizer-read`
+- `allow-visualizer-stop`
+- `allow-check-permissions`
+- `allow-request-permissions`
 - `allow-seek`
 - `allow-sleep-timer`
 - `allow-open-equalizer`
@@ -65,6 +70,32 @@ Enables the cancel_android_update command without any pre-configured scope.
 <td>
 
 Denies the cancel_android_update command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:allow-check-permissions`
+
+</td>
+<td>
+
+Enables the check_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-check-permissions`
+
+</td>
+<td>
+
+Denies the check_permissions command without any pre-configured scope.
 
 </td>
 </tr>
@@ -514,6 +545,32 @@ Denies the remove_music_folder command without any pre-configured scope.
 <tr>
 <td>
 
+`playback:allow-request-permissions`
+
+</td>
+<td>
+
+Enables the request_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-request-permissions`
+
+</td>
+<td>
+
+Denies the request_permissions command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `playback:allow-resume`
 
 </td>
@@ -793,6 +850,84 @@ Enables the stop command without any pre-configured scope.
 <td>
 
 Denies the stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:allow-visualizer-read`
+
+</td>
+<td>
+
+Enables the visualizer_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-visualizer-read`
+
+</td>
+<td>
+
+Denies the visualizer_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:allow-visualizer-start`
+
+</td>
+<td>
+
+Enables the visualizer_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-visualizer-start`
+
+</td>
+<td>
+
+Denies the visualizer_start command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:allow-visualizer-stop`
+
+</td>
+<td>
+
+Enables the visualizer_stop command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-visualizer-stop`
+
+</td>
+<td>
+
+Denies the visualizer_stop command without any pre-configured scope.
 
 </td>
 </tr>
