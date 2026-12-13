@@ -12,7 +12,8 @@
     "android:dev": "tauri android dev",
     "android:build": "tauri android build",
     "android:icons": "tauri icon ../mobile-rn/assets/brand/icon.png",
-    "android:apk:debug": "tauri android build --debug --apk"
+    "android:apk:debug": "tauri android build --debug --apk",
+    "android:apk:release": "tauri android build --apk --target aarch64"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

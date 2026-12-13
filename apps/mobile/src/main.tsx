@@ -4,7 +4,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { ArrowLeft, ArrowRight, BookOpen, Compass, Headphones, Heart, Home, Library, MoonStar, Music2, Pause, Play, Plus, Search, Settings2, SkipBack, SkipForward, Trash2, X } from 'lucide-react';
 import surahs from '../../mobile-rn/src/assets/quran-surahs.json';
 import { duas } from '../../desktop/src/data/duas';
-import { getSurah, type Surah } from '../../desktop/src/services/quran';
+import { getSurah, recitationUrl, quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode, type Surah } from '../../desktop/src/services/quran';
 import { computePrayerTimes, prayerPlaces, prayerNames, prayerLabels } from '../../desktop/src/services/worship';
 import { listRecordings, saveRecording, removeRecording, setRecordingFavorite, type LocalRecording } from './library';
 import quranFont from '../../mobile-rn/assets/fonts/AmiriQuran-Regular.ttf';
@@ -14,7 +14,7 @@ import './style.css';
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library';
 type CatalogTrack = { id: string; slug: string; title: string; primaryArtist?: { name?: string }; artworkUrl?: string | null };
 type CatalogResult = { items?: CatalogTrack[]; pages?: number };
-type LocalTrack = { id: string; name: string; url: string };
+type LocalTrack = { id: string; name: string; url: string; subtitle: string };
 const tabs: { id: Page; label: string; Icon: typeof Home }[] = [
   { id: 'home', label: 'Home', Icon: Home }, { id: 'discover', label: 'Discover', Icon: Compass },
   { id: 'quran', label: "Qur'an", Icon: BookOpen }, { id: 'practice', label: 'Practice', Icon: MoonStar },
@@ -34,6 +34,9 @@ function App() {
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
   const [catalogError, setCatalogError] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const [translation, setTranslation] = useState<QuranTranslationCode>('en');
+  const [reciter, setReciter] = useState<QuranReciterId>('ar.alafasy');
+  const [audioError, setAudioError] = useState('');
   const [chapter, setChapter] = useState<Surah | null>(null);
   const [chapterError, setChapterError] = useState('');
   const [chapterLoading, setChapterLoading] = useState(false);
@@ -67,10 +70,10 @@ function App() {
     } catch { if (generation === catalogGeneration.current) { setTracks([]); setCatalogError('Could not load the catalog. Check your connection and try again.'); } }
     finally { if (generation === catalogGeneration.current) setCatalogLoading(false); }
   }
-  async function openChapter(id: number) {
+  async function openChapter(id: number, language: QuranTranslationCode = translation) {
     const generation = ++chapterGeneration.current;
     setChapter(null); setChapterError(''); setChapterLoading(true);
-    try { const value = await getSurah(id); if (generation === chapterGeneration.current) setChapter(value); }
+    try { const value = await getSurah(id, language); if (generation === chapterGeneration.current) setChapter(value); }
     catch { if (generation === chapterGeneration.current) setChapterError('Unable to load this surah. Check your connection and try again.'); }
     finally { if (generation === chapterGeneration.current) setChapterLoading(false); }
   }
@@ -100,10 +103,24 @@ function App() {
   function play(track: LocalRecording) {
     const next = URL.createObjectURL(track.blob);
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
-    playbackUrl.current = next; setPlaying({ id: track.id, name: track.name, url: next });
+    playbackUrl.current = next; setAudioError(''); setPlaying({ id: track.id, name: track.name, url: next, subtitle: 'On this device' });
+  }
+  function playVerse(surah: Surah, verse: number) {
+    if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
+    playbackUrl.current = null;
+    setAudioError('');
+    setPlaying({ id: `quran:${surah.id}:${verse}`, name: `${surah.transliteration} ${surah.id}:${verse}`, subtitle: quranReciters.find((item) => item.id === reciter)?.name ?? 'Qur’an recitation', url: recitationUrl(surah.id, verse, reciter) });
   }
   function playNeighbor(offset: number) {
     if (!playing) return;
+    if (playing.id.startsWith('quran:')) {
+      const [, surah, verse] = playing.id.split(':');
+      if (chapter && chapter.id === Number(surah)) {
+        const next = Number(verse) + offset;
+        if (next >= 1 && next <= chapter.totalVerses) playVerse(chapter, next);
+      }
+      return;
+    }
     const index = local.findIndex((item) => item.id === playing.id);
     const next = local[index + offset];
     if (next) play(next);
@@ -129,12 +146,12 @@ function App() {
         <div className="quote"><BookOpen size={19}/><p>“Indeed, with hardship comes ease.” <small>Qur’an 94:6</small></p></div>
       </>}
       {page === 'discover' && <><PageTitle eyebrow="DISCOVER" title="The catalog" description="Explore recordings from IslamicLib."/><form className="search" onSubmit={(e) => { e.preventDefault(); void loadCatalog(query); }}><Search size={19}/><input aria-label="Search catalog" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="Search recordings"/><button type="submit">Search</button></form><div className="section-head"><h2>Recordings</h2><button className="text-button" onClick={() => void loadCatalog(query)}>Refresh</button></div>{catalogLoading && <p className="empty" role="status">Loading recordings…</p>}{catalogError && <p className="empty" role="alert">{catalogError}</p>}{!catalogLoading && !catalogError && tracks.length === 0 && <p className="empty">No recordings found.</p>}<div className="track-list">{tracks.map((track) => <article className="track" key={track.id || track.slug}><span className="art catalog-art">{catalogArtwork(track.artworkUrl) ? <img src={catalogArtwork(track.artworkUrl)!} alt="" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }}/>: <Music2 size={22}/>}</span><span className="track-text"><strong>{track.title}</strong><small>{track.primaryArtist?.name || 'IslamicLib'}</small></span></article>)}</div><p className="footnote">Account sign-in and online playback are not yet available.</p></>}
-      {page === 'quran' && <><PageTitle eyebrow="READ & REFLECT" title="The Qur’an" description="Browse all 114 surahs."/>{(chapter || chapterLoading || chapterError) ? <><button className="back" onClick={() => { chapterGeneration.current++; setChapter(null); setChapterError(''); setChapterLoading(false); }}><ArrowLeft size={18}/> All surahs</button>{chapterLoading && <p className="empty" role="status">Loading surah…</p>}{chapterError && <p className="empty" role="alert">{chapterError}</p>}{chapter && <><div className="chapter-head"><p className="eyebrow">SURAH {chapter.id}</p><h2>{chapter.transliteration}</h2><p>{chapter.translation} · {chapter.totalVerses} verses</p></div>{chapter.verses.map((verse) => <article className="verse" key={verse.id}><span className="verse-number">{chapter.id}:{verse.id}</span><p className="arabic" lang="ar" dir="rtl">{verse.text}</p><p>{verse.translation}</p></article>)}</>}</> : <><label className="search"><Search size={19}/><input aria-label="Search surahs" placeholder="Search surahs" value={query} onChange={(e) => setQuery(e.target.value)}/></label><div className="surah-list">{filteredSurahs.map((s) => <button key={s.id} className="surah" onClick={() => void openChapter(s.id)}><span className="number">{s.id}</span><span><strong>{s.transliteration}</strong><small>{s.translation} · {s.totalVerses} verses</small></span><span className="surah-arabic" lang="ar">{s.name}</span></button>)}</div></>}</>}
+      {page === 'quran' && <><PageTitle eyebrow="READ & REFLECT" title="The Qur’an" description="Browse all 114 surahs."/>{(chapter || chapterLoading || chapterError) ? <><button className="back" onClick={() => { chapterGeneration.current++; setChapter(null); setChapterError(''); setChapterLoading(false); }}><ArrowLeft size={18}/> All surahs</button>{chapterLoading && <p className="empty" role="status">Loading surah…</p>}{chapterError && <p className="empty" role="alert">{chapterError}</p>}{chapter && <><label className="field">Translation<select value={translation} onChange={(e) => { const language = e.target.value as QuranTranslationCode; setTranslation(language); void openChapter(chapter.id, language); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.native}</option>)}</select></label><label className="field quran-setting">Reciter<select value={reciter} onChange={(e) => setReciter(e.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="chapter-head"><p className="eyebrow">SURAH {chapter.id}</p><h2>{chapter.transliteration}</h2><p>{chapter.translation} · {chapter.totalVerses} verses</p></div>{chapter.verses.map((verse) => <article className="verse" key={verse.id}><span className="verse-number">{chapter.id}:{verse.id}</span><button className="verse-play" onClick={() => playVerse(chapter, verse.id)} aria-label={`Play verse ${chapter.id}:${verse.id}`}><Play size={18}/> Listen</button><p className="arabic" lang="ar" dir="rtl">{verse.text}</p><p>{verse.translation}</p></article>)}</>}</> : <><label className="search"><Search size={19}/><input aria-label="Search surahs" placeholder="Search surahs" value={query} onChange={(e) => setQuery(e.target.value)}/></label><div className="surah-list">{filteredSurahs.map((s) => <button key={s.id} className="surah" onClick={() => void openChapter(s.id)}><span className="number">{s.id}</span><span><strong>{s.transliteration}</strong><small>{s.translation} · {s.totalVerses} verses</small></span><span className="surah-arabic" lang="ar">{s.name}</span></button>)}</div></>}</>}
       {page === 'practice' && <><PageTitle eyebrow="DAILY PRACTICE" title="A moment to pause" description="Prayer times and remembrance, at your pace."/><div className="section-head"><h2>Prayer times</h2><MoonStar size={20}/></div><label className="field">Location<select value={city} onChange={(e) => setCity(e.target.value)}>{prayerPlaces.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label><div className="prayers">{prayerNames.map((name) => <div key={name}><span>{prayerLabels[name].label}</span><strong>{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: place.timeZone }).format(prayerTimes[name])}</strong></div>)}</div><p className="footnote">Calculated for {place.label} using {place.method}; Asr: {place.madhab}. Verify with your local mosque.</p><div className="section-head"><h2>Remembrance</h2></div><div className="counter"><div><p className="eyebrow">DHIKR COUNTER</p><strong>{count}</strong></div><div className="counter-actions"><button onClick={() => setCount(0)}>Reset</button><button className="count" aria-label="Increase dhikr count" onClick={() => setCount((n) => n + 1)}><Plus/></button></div></div><button className="wide-action" onClick={() => setDuasOpen(!duasOpen)} aria-expanded={duasOpen}><BookOpen size={20}/><span>Qur’anic supplications<small>Browse the desktop collection</small></span><ArrowRight size={18}/></button>{duasOpen && <div>{duas.map((dua) => <article className="verse" key={dua.id}><strong>{dua.title}</strong><p className="arabic" lang="ar" dir="rtl">{dua.arabic}</p><p>{dua.meaning}</p><small>{dua.source}</small></article>)}</div>}</>}
       {page === 'library' && <><PageTitle eyebrow="YOUR COLLECTION" title="Your library" description="Your recordings, saved on this device."/><input ref={input} type="file" accept="audio/*" multiple hidden onChange={(e) => { const files = e.currentTarget.files; void importFiles(files); e.currentTarget.value = ''; }}/><button className="import" disabled={importing} onClick={() => input.current?.click()}><span className="destination-icon"><Plus/></span><span><strong>{importing ? 'Saving recordings…' : 'Add recordings'}</strong><small>Copy audio files into your library</small></span><ArrowRight size={18}/></button>{libraryError && <p className="empty" role="alert">{libraryError}</p>}<div className="section-head"><h2>{favoritesOnly ? 'Favorites' : 'Recordings'}</h2><button className="text-button" onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>{favoritesOnly ? 'Show all' : 'Favorites'}</button></div>{local.filter((track) => !favoritesOnly || track.favorite).length === 0 ? <div className="empty-card"><Headphones size={28}/><strong>{favoritesOnly ? 'No favorites yet' : 'Your listening starts here'}</strong><p>{favoritesOnly ? 'Save a recording to see it here.' : 'Choose recordings from your device to listen.'}</p></div> : <div className="track-list">{local.filter((track) => !favoritesOnly || track.favorite).map((track) => <article className="track" key={track.id}><button className="track-play" onClick={() => play(track)}><span className="art"><Music2 size={22}/></span><span className="track-text"><strong>{track.name}</strong><small>On this device · {(track.size / 1024 / 1024).toFixed(1)} MB</small></span><Play size={18}/></button><button className="row-action" onClick={() => void toggleFavorite(track)} aria-label={track.favorite ? `Remove ${track.name} from favorites` : `Add ${track.name} to favorites`} aria-pressed={track.favorite}><Heart size={18} fill={track.favorite ? 'currentColor' : 'none'}/></button><button className="row-action" onClick={() => void removeTrack(track)} aria-label={`Remove ${track.name}`}><Trash2 size={18}/></button></article>)}</div>}<p className="footnote">Files are copied into app storage; removing one here does not delete the original.</p></>}
     </main>
-    {playing && <div className="mini"><span className="mini-icon"><Music2 size={19}/></span><div><strong>{playing.name}</strong><small>On this device</small></div><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack size={18}/></button><button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={() => { if (isPlaying) audio.current?.pause(); else void audio.current?.play(); }}>{isPlaying ? <Pause/> : <Play/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => playNeighbor(1)}><SkipForward size={18}/></button><button className="icon-button" aria-label="Close player" onClick={() => { audio.current?.pause(); setPlaying(null); }}><X size={18}/></button></div>}
-    <audio ref={audio} src={playing?.url} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onEnded={() => setIsPlaying(false)}/>
+    {playing && <div className="mini"><span className="mini-icon"><Music2 size={19}/></span><div><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></div><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack size={18}/></button><button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={() => { if (isPlaying) audio.current?.pause(); else void audio.current?.play(); }}>{isPlaying ? <Pause/> : <Play/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => playNeighbor(1)}><SkipForward size={18}/></button><button className="icon-button" aria-label="Close player" onClick={() => { audio.current?.pause(); setPlaying(null); }}><X size={18}/></button></div>}
+    <audio ref={audio} src={playing?.url} onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onEnded={() => setIsPlaying(false)} onError={() => { setIsPlaying(false); if (playing) setAudioError('Audio could not be played.'); }}/>
     <nav className="nav" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/></span><small>{label}</small></button>)}</nav>
   </div>;
 }

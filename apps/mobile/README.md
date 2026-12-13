@@ -6,13 +6,13 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 
 - Android-oriented React/Vite interface, adaptive layout and reduced-motion support.
 - Public catalog search through a narrow read-only Rust command.
-- Bundled surah index; reader reuses the desktop Qur'an service and fetches chapters on demand.
+- Bundled surah index; reader reuses the desktop Qur'an service, translations and verse recitation. Chapters are fetched on demand. Recitation requires network access and Android device verification.
 - Prayer calculations and supplications use the desktop resources directly. Prayer calculations are estimates; check local times.
 - User-selected audio files are copied into app-private WebView storage, with persistent favorites, removal and previous/next controls. Playback uses the WebView audio element and requires Android WebView/device verification. App data removal or uninstall deletes these copies; originals remain untouched.
 
 ## Not yet migrated
 
-Account login, authenticated catalog streaming, native device-library scanning and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, queue, playlists, recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
+Account login, authenticated catalog streaming, native device-library scanning and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, queue, playlists, offline recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
 
 ## Setup and build
 
@@ -31,7 +31,7 @@ Account login, authenticated catalog streaming, native device-library scanning a
    `android:init` generates the ignored `src-tauri/gen/android` project. The Tauri CLI may ask to install additional Rust targets.
 4. For an installable test APK, run `npm run android:apk:debug`. Gradle signs this with its debug key. Find it under `src-tauri/gen/android/app/build/outputs/apk/` in a `debug` directory (or use the path printed at the end of the build). Copy it to the phone or install it with `adb install -r "path-to-debug.apk"`. Alternatively, connect a device or start an emulator and run `npm run android:dev`.
 
-   `npm run android:build` instead produces an **unsigned release APK** unless release signing is configured; Android cannot install it as-is. Release signing is a separate step. Debug and release builds signed with different keys cannot update one another; uninstalling the existing app removes its data. The new app ID is separate from the React Native app.
+   `npm run android:apk:release` builds only an ARM64 release APK. It is **unsigned** unless release signing is configured using [Tauri Android signing instructions](https://v2.tauri.app/distribute/sign/android/); Android cannot install it as-is. Release signing is a separate step. Debug and release builds signed with different keys cannot update one another; uninstalling the existing app removes its data. The new app ID is separate from the React Native app.
 
    After running `android:init` on an existing checkout, run `npm run android:icons` to apply the existing IslamicLib Android icon assets to the generated Android project. The icon command writes to the ignored generated project, so repeat it if that project is regenerated.
 5. Check catalog loading, surah reading, selected-file playback, screen sizes, safe areas and Android lifecycle behavior on the actual device. Browser rendering is not a native Android test.
