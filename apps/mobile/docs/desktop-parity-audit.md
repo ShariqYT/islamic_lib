@@ -4,6 +4,24 @@ Audit date: 2026-12-06. Compared the current Tauri desktop app in `apps/desktop/
 
 **Result: Android is not yet a complete desktop port.** Many core capabilities exist, but multiple desktop features are absent or reduced. The list below inventories all 16 desktop routes, then shared features and platform differences. “Present” means an analogous implementation was found; it does not mean device-tested, identical in design, or identical in every edge case. “Partial” means a meaningful portion exists but specific parity gaps remain. “Missing” means no equivalent Android implementation was found in the inspected app code.
 
+## Current follow-up summary
+
+This section supersedes the original snapshot tables below. The implemented follow-ups include library list/grid and some batch actions, playlist rename, catalog station/lyrics search, pagination and similar recordings, Qur’an reader additions, account reminders and explicit account queue restoration, native playback-session visualization, and progressive lyric fill (approved in the browser preview). Track option menus cover library and catalog rows but are not a complete port of every desktop context action.
+
+### Remaining desktop feature implementation gaps
+
+- Dedicated searchable album, reciter, favorites and recent collections, richer home shelves and desktop-equivalent collection/detail workflows.
+- Full selection and context-menu parity, including all desktop batch and playlist-picker actions; account playlist adding remains tied to the last selected catalog track in some flows.
+- Creator studio upload/submission and status, richer account workflows and full cross-device state parity.
+- Downloaded artwork persisted for offline use; more complete listening-insights accounting and parity with desktop queue sorting.
+- Worship: desktop next-prayer/today presentation and searchable supplications, plus reminder notes and complete reminder workflow parity.
+- Global command palette, complete translation coverage and desktop-equivalent settings/player options; web crossfade and some sleep-timer controls differ.
+- Browsable Android Auto/Automotive integration (platform-specific, previously outside the scoped implementation).
+
+### Persistence boundaries
+
+The Android app saves local library metadata, playlists and download records in IndexedDB; imported native media is stored in the app's private files. Queue, queue snapshots, recent listening, listening statistics, preferences, player settings, reading state, dhikr and reminders have local persistence. Library layout/sort/group choices are also saved. The Media3 service separately saves its queue and position in Android preferences, and account queue restoration is an explicit action. Account-backed data is separate from local-only data; signing in does not automatically synchronize every setting or local file. Storage can be cleared by the OS/user or by uninstalling; unavailable files or expired remote sources can prevent restoration. Do not describe it as a backup or guarantee every datum survives device migration. Web/local playback does not yet have the desktop's general paused current-track/position restoration. Native state recovery and other Android persistence behavior have not been compiled or verified on a device here.
+
 ## Desktop routes and their Android equivalents
 
 | Desktop route | Android status | Comparison and gaps |
@@ -63,6 +81,6 @@ The following changes were subsequently added; the original table remains a snap
 - Account: website account reminder list/create/enable/disable/delete via a fixed-route native bridge. These are distinct from scheduled Android device reminders. The new Rust bridge has not been compiled or exercised on an Android device in this environment.
 - Catalog: station/mood filter and lyrics search, with an expanded native catalog search bridge. Queue and download text filters were also added.
 
-Subsequent scoped work added opt-in Android playback-session visualization, progressive timed lyric fill, account queue/position restore, catalog pagination and similar recordings, and a library grid toggle. The table above remains the original snapshot. Native visualization requires Android's RECORD_AUDIO permission, does not capture the microphone, and is unavailable for Cast. Native compilation and device behavior are unverified. Restoring a queue depends on source availability; if the saved current item is unavailable it cannot be restored, and if resolving a full native queue fails, playback falls back to the current item. Lyric highlighting still requires live preview approval.
+Subsequent scoped work added opt-in Android playback-session visualization, progressive timed lyric fill, account queue/position restore, catalog pagination and similar recordings, and a library grid toggle. The table above remains the original snapshot. Native visualization requires Android's RECORD_AUDIO permission, does not capture the microphone, and is unavailable for Cast. Native compilation and device behavior are unverified. Restoring a queue depends on source availability; if the saved current item is unavailable it cannot be restored, and if resolving a full native queue fails, playback falls back to the current item. Lyric highlighting was approved in the browser preview.
 
 Creator studio uploads, Android Auto, and remaining desktop-equivalent library/catalog workflows remain outside this scoped change. Full native/device verification remains outstanding.

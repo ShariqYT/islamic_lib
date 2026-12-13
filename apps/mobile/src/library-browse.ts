@@ -15,3 +15,23 @@ export function browseRecordings(tracks: LocalRecording[], query: string, favori
   }
   return [...groups].sort(([a], [b]) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })).map(([label, entries]) => ({ label, tracks: entries }));
 }
+
+const LIBRARY_VIEW_KEY = 'islamiclib-mobile-library-view-v1';
+export type LibraryViewPreferences = { grid: boolean; sort: LibrarySort; group: LibraryGroup };
+const DEFAULT_VIEW: LibraryViewPreferences = { grid: false, sort: 'recent', group: 'none' };
+/** Persist view choices, not transient searches, selections or account data. */
+export function readLibraryView(): LibraryViewPreferences {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(LIBRARY_VIEW_KEY) ?? '{}');
+    if (!value || typeof value !== 'object') return { ...DEFAULT_VIEW };
+    const saved = value as Partial<LibraryViewPreferences>;
+    return {
+      grid: saved.grid === true,
+      sort: (['recent', 'title', 'artist', 'album'] as unknown[]).includes(saved.sort) ? saved.sort! : DEFAULT_VIEW.sort,
+      group: (['none', 'artist', 'album'] as unknown[]).includes(saved.group) ? saved.group! : DEFAULT_VIEW.group,
+    };
+  } catch { return { ...DEFAULT_VIEW }; }
+}
+export function saveLibraryView(value: LibraryViewPreferences): boolean {
+  try { localStorage.setItem(LIBRARY_VIEW_KEY, JSON.stringify(value)); return true; } catch { return false; }
+}

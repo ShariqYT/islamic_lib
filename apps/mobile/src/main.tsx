@@ -17,7 +17,7 @@ import type { CatalogLyrics } from './discovery';
 import { cachedCatalogRequest, catalogCacheTtl } from './catalog-cache';
 import type { DetailTarget } from './catalog-detail';
 import { readPreferences, savePreferences } from './preferences';
-import { browseRecordings, recordingTitle, type LibraryGroup, type LibrarySort } from './library-browse';
+import { browseRecordings, recordingTitle, readLibraryView, saveLibraryView, type LibraryGroup, type LibrarySort } from './library-browse';
 import { addRecent, readQueue, readRecent, saveQueue, saveRecent, type QueueEntry } from './listening-state';
 import { QueueSnapshots } from './queue-snapshots';
 import { createAccountHistoryTracker } from './account-history';
@@ -138,7 +138,8 @@ function App() {
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogPages, setCatalogPages] = useState(1);
-  const [libraryGrid, setLibraryGrid] = useState(false);
+  const [libraryView] = useState(readLibraryView);
+  const [libraryGrid, setLibraryGrid] = useState(libraryView.grid);
   const [catalogError, setCatalogError] = useState('');
   const [catalogDetail, setCatalogDetail] = useState<DetailTarget | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(false);
@@ -178,8 +179,8 @@ function App() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedRecordings, setSelectedRecordings] = useState<Set<string>>(new Set());
   const [batchBusy, setBatchBusy] = useState(false);
-  const [librarySort, setLibrarySort] = useState<LibrarySort>('recent');
-  const [libraryGroup, setLibraryGroup] = useState<LibraryGroup>('none');
+  const [librarySort, setLibrarySort] = useState<LibrarySort>(libraryView.sort);
+  const [libraryGroup, setLibraryGroup] = useState<LibraryGroup>(libraryView.group);
   const [playing, setPlaying] = useState<LocalTrack | null>(null);
   const restoredPosition = useRef<{ id: string; ms: number } | null>(null);
   const [surahSummaries, setSurahSummaries] = useState<SurahSummary[]>([]);
@@ -281,6 +282,7 @@ function App() {
   const prayerAlertsFired = useRef(new Set<string>());
   const previousTheme = useRef(theme);
   useEffect(() => { if (!saveQueue(queue)) setListeningStorageError(true); }, [queue]);
+  useEffect(() => { if (!saveLibraryView({ grid: libraryGrid, sort: librarySort, group: libraryGroup })) setListeningStorageError(true); }, [libraryGrid, librarySort, libraryGroup]);
   useEffect(() => {
     if (!androidPlaybackAvailable()) return;
     let active = true;
