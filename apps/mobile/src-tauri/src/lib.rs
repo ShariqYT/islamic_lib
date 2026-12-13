@@ -153,6 +153,39 @@ async fn account_favorite(state: tauri::State<'_, AccountClient>, track_id: Stri
     Ok(())
 }
 
+fn valid_object_id(id: &str) -> bool { id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit()) }
+
+/// Restrict account playlist operations to known routes and validate every path component.
+#[tauri::command]
+async fn account_playlists(state: tauri::State<'_, AccountClient>, action: String, page: u32, playlist_id: Option<String>, track_id: Option<String>, title: Option<String>) -> Result<serde_json::Value, String> {
+    if page == 0 || page > 10_000 { return Err("Invalid page".into()); }
+    let client = account_client(&state)?;
+    let base = "https://islamiclib.vercel.app/api/library/playlists";
+    let playlist = playlist_id.as_deref().unwrap_or("");
+    let track = track_id.as_deref().unwrap_or("");
+    let request = match action.as_str() {
+        "list" => client.get(base).query(&[("page", page.to_string()), ("limit", "50".to_string())]),
+        "create" => {
+            let name = title.as_deref().unwrap_or("").trim();
+            if name.is_empty() || name.chars().count() > 120 { return Err("Invalid playlist title".into()); }
+            client.post(base).json(&serde_json::json!({"title": name, "visibility": "PRIVATE"}))
+        },
+        "get" if valid_object_id(playlist) => client.get(format!("{base}/{playlist}")),
+        "delete" if valid_object_id(playlist) => client.delete(format!("{base}/{playlist}")),
+        "add" if valid_object_id(playlist) && valid_object_id(track) => client.post(format!("{base}/{playlist}/tracks")).json(&serde_json::json!({"trackId": track})),
+        "remove" if valid_object_id(playlist) && valid_object_id(track) => client.delete(format!("{base}/{playlist}/tracks")).query(&[("trackId", track)]),
+        _ => return Err("Invalid playlist operation".into()),
+    };
+    let mut response = request.header("Origin", "https://islamiclib.vercel.app").send().await.map_err(|_| "Could not access account playlists")?;
+    if !response.status().is_success() { return Err("Could not update account playlists. Sign in again if your session expired.".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not read account playlists")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Playlist response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid playlist response".into())
+}
+
 fn valid_slug(slug: &str) -> bool {
     !slug.is_empty() && slug.len() <= 300 && slug.chars().all(|ch| ch.is_alphanumeric() || ch == '-' || ('\u{300}'..='\u{36f}').contains(&ch))
 }
@@ -251,7 +284,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_playlists, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
