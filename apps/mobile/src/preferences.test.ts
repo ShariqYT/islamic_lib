@@ -37,3 +37,14 @@ describe('device-controlled volume', () => {
     expect(defaultPlayerPreferences.volume).toBe(100);
   });
 });
+
+describe('efficient mobile visualization', () => {
+  it('migrates previously selected detail modes to efficient', async () => {
+    const { readPlayerPreferences, defaultPlayerPreferences } = await import('./player-preferences');
+    for (const visualizerQuality of ['high', 'balanced', 'efficient']) {
+      stored = JSON.stringify({ visualizerQuality });
+      expect(readPlayerPreferences().visualizerQuality).toBe('efficient');
+    }
+    expect(defaultPlayerPreferences.visualizerQuality).toBe('efficient');
+  });
+});

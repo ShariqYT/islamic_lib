@@ -140,10 +140,10 @@ export function ZenMode() {
           </HintTooltip>
 
           <div className="zen-content">
-            <div className="zen-art-wrap">
+            <div className="zen-art-wrap" data-playing={playing}>
               {track ? (
                 <div className="zen-breathing">
-                  <Artwork track={track} size="large" className="zen-art" />
+                  <div className="playback-art-scale"><Artwork track={track} size="large" className="zen-art" /></div>
                 </div>
               ) : (
                 <div className="zen-breathing">

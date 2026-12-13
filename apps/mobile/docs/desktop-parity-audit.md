@@ -10,7 +10,7 @@ This section supersedes the original snapshot tables below. The implemented foll
 
 ### Latest desktop-parity follow-up
 
-Dedicated local album, reciter, favorite and recent collection screens, album/reciter home shelves, a local-playlist picker in local track menus, next-prayer presentation, searchable Qur’anic supplications, queue sorting and artwork rows, and a page/local-recording command search have been added. Visualizer quality now responds in balanced mode; frame-rate choices are limited to the measured display rate. The native visualizer's audio capture is sampled at up to roughly 30 times per second even if the canvas can render faster.
+Dedicated local album, reciter, favorite and recent collection screens, album/reciter home shelves, a local-playlist picker in local track menus, next-prayer presentation, searchable Qur’anic supplications, queue sorting and artwork rows, and a page/local-recording command search have been added. Android visualization now uses efficient detail exclusively; frame-rate choices are limited to the measured display rate. The native visualizer's audio capture is sampled at up to roughly 30 times per second even if the canvas can render faster.
 
 ### Remaining desktop feature implementation gaps
 

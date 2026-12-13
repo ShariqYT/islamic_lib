@@ -385,3 +385,21 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .app .brand{min-height:44px}
 .navigation-count{margin-inline-start:auto;min-width:26px;padding:4px 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);font-size:11px;text-align:center}
 .nav button>span{position:relative}.nav-count{position:absolute;inset-inline-start:calc(50% + 8px);top:-3px;min-width:17px;padding:2px 4px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:9px;line-height:1.2;text-align:center}
+/* Artwork rests at the website's paused scale and returns to full size on play. */
+.player-identity .player-cover,.zen-content .zen-cover{transform:scale(.9);transform-origin:center;transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.player-identity[data-playing="true"] .player-cover,.zen-content[data-playing="true"] .zen-cover{transform:scale(1);transition-timing-function:cubic-bezier(.34,1.35,.64,1)}
+@media(prefers-reduced-motion:reduce){.player-identity .player-cover,.zen-content .zen-cover{transition:none}}
+:root[data-power="power-saver"] .player-identity .player-cover,:root[data-power="power-saver"] .zen-content .zen-cover{transition:none}
+/* Branded first paint and clear, unobtrusive loading states. */
+.mobile-startup{background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 50%),var(--bg)}
+.mobile-startup-inner{gap:10px;max-width:320px}
+.mobile-startup-emblem{width:92px;height:92px;margin-bottom:8px;border-radius:28px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 15%,var(--surface)),var(--bg-elev));box-shadow:0 18px 50px #0003,inset 0 1px 0 #ffffff1a}
+.mobile-startup-inner strong{font-size:31px}.mobile-startup-inner small{letter-spacing:.18em}.mobile-startup-inner p{line-height:1.5}
+.mobile-startup-indicator{display:flex;align-items:center;gap:5px;height:12px;margin-top:12px}
+.mobile-startup-indicator i{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.4;animation:startup-pulse 1.1s ease-in-out infinite alternate}
+.mobile-startup-indicator i:nth-child(2){animation-delay:.16s}.mobile-startup-indicator i:nth-child(3){animation-delay:.32s}
+@keyframes startup-pulse{to{opacity:1;transform:translateY(-3px)}}
+.loading-status{min-height:52px;margin:12px 0;padding:12px 14px;border:1px solid var(--surface-3);border-radius:14px;background:var(--surface);color:var(--text-2);font-size:13px;line-height:1.45}
+.loading-status::before{width:18px;height:18px;border-width:2px}
+@media(prefers-reduced-motion:reduce){.mobile-startup-indicator i{animation:none;opacity:.8}}
+:root[data-power="power-saver"] .mobile-startup-indicator i{animation:none;opacity:.8}

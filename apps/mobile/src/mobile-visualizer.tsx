@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { currentWebAnalyser } from './audio-effects';
 import { readNativeVisualizer, startNativeVisualizer, stopNativeVisualizer } from './native-player';
-import type { VisualizerFps, VisualizerMode, VisualizerQuality } from './player-preferences';
+import type { VisualizerFps, VisualizerMode } from './player-preferences';
 
-type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; native: boolean; powerMode: 'power-saver' | 'balanced' | 'performance'; nativeCapture?: boolean; onCaptureError?: (message: string) => void };
+type Props = { mode: VisualizerMode; fps: VisualizerFps; playing: boolean; native: boolean; powerMode: 'power-saver' | 'balanced' | 'performance'; nativeCapture?: boolean; onCaptureError?: (message: string) => void };
 
 // Serialize start/stop across player/Zen transitions so an old cleanup cannot stop a new session.
 let nativeOperations: Promise<unknown> = Promise.resolve();
@@ -14,13 +14,13 @@ function nativeOperation<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /** Visualizes real Web Audio or an explicitly enabled Android playback session. */
-export function MobileVisualizer({ mode, quality, fps, playing, native, powerMode, nativeCapture = false, onCaptureError }: Props) {
+export function MobileVisualizer({ mode, fps, playing, native, powerMode, nativeCapture = false, onCaptureError }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef({ mode, quality, fps, playing, native, powerMode });
+  const propsRef = useRef({ mode, fps, playing, native, powerMode });
   const nativeData = useRef<{ frequency: Uint8Array<ArrayBuffer>; waveform: Uint8Array<ArrayBuffer> } | null>(null);
   const errorRef = useRef(onCaptureError); errorRef.current = onCaptureError;
   const wakeRef = useRef<() => void>(() => {});
-  useEffect(() => { propsRef.current = { mode, quality, fps, playing, native, powerMode }; wakeRef.current(); }, [mode, quality, fps, playing, native, powerMode]);
+  useEffect(() => { propsRef.current = { mode, fps, playing, native, powerMode }; wakeRef.current(); }, [mode, fps, playing, native, powerMode]);
   useEffect(() => {
     if (!native || !nativeCapture || powerMode === 'power-saver') return;
     let cancelled = false, running = false, timer = 0, generation = 0;
@@ -97,8 +97,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
       const bg = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * .62);
       bg.addColorStop(0, `rgba(${r},${g},${b},${.05 + energy * .12})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
       context.fillStyle = bg; context.fillRect(0, 0, width, height);
-      const quality = p.quality;
-      const limit = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
+      const limit = 36;
       for (let i = 0; i < values.length; i++) {
         const bin = frequencyData ? Math.min(frequencyData.length - 1, Math.floor((i / values.length) ** 2.1 * frequencyData.length * .72)) : 0;
         const targetValue = frequencyData ? (frequencyData[bin] ?? 0) / 255 : 0;
@@ -111,7 +110,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
         const gradient = context.createLinearGradient(0, 0, width, 0);
         gradient.addColorStop(0, `rgba(${r},${g},${b},.05)`); gradient.addColorStop(.2, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(.8, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(1, `rgba(${r},${g},${b},.05)`);
         context.strokeStyle = gradient; context.lineWidth = 2; context.beginPath();
-        const points = quality === 'efficient' ? 72 : quality === 'balanced' ? 120 : 180;
+        const points = 72;
         for (let i = 0; i <= points; i++) {
           const q = i / points;
           const sample = timeData ? (timeData[Math.min(timeData.length - 1, Math.floor(q * timeData.length))] ?? 128) : 128;
@@ -147,7 +146,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
       } else if (p.mode === 'Nebula') {
         const cx = width / 2, cy = height / 2, reach = Math.min(width, height) * .45;
         nebulaAngle += .003 + energy * .012;
-        const count = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
+        const count = 36;
         for (let i = 0; i < count; i++) {
           const q = i / count, sample = values[Math.floor(q * 90)] ?? .1;
           const angle = i * 2.399963 + nebulaAngle, orbit = (.15 + q * .82) * reach * (1 + sample * .28);

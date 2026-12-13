@@ -197,8 +197,8 @@ export function ExpandedStage() {
 
             <div className="expanded-body">
               <div className="expanded-art-col">
-                <div className="expanded-art-wrap">
-                  <Artwork track={track} size="large" className="expanded-art" />
+                <div className="expanded-art-wrap" data-playing={playing}>
+                  <div className="playback-art-scale"><Artwork track={track} size="large" className="expanded-art" /></div>
                   <span className="expanded-art-halo" aria-hidden />
                 </div>
               <div className="expanded-detail">

@@ -3,7 +3,7 @@ import { VISUALIZER_MODES, VISUALIZER_FPS } from '../../desktop/src/lib/visualiz
 
 const KEY = 'islamiclib-mobile-player-v1';
 export type VisualizerMode = typeof VISUALIZER_MODES[number];
-export type VisualizerQuality = 'efficient' | 'balanced' | 'high';
+export type VisualizerQuality = 'efficient';
 export type VisualizerFps = 'auto' | typeof VISUALIZER_FPS[number];
 export type RepeatMode = 'off' | 'all' | 'one';
 export type PlayerPreferences = {
@@ -27,7 +27,7 @@ export const visualizerModes = VISUALIZER_MODES;
 export const visualizerFpsOptions = VISUALIZER_FPS;
 export const defaultPlayerPreferences: PlayerPreferences = {
   equalizer: [0, 0, 0, 0, 0], equalizerPreset: 'Flat', equalizerEnabled: true,
-  visualizerMode: 'Spectrum', visualizerQuality: 'balanced', visualizerFps: 'auto',
+  visualizerMode: 'Spectrum', visualizerQuality: 'efficient', visualizerFps: 'auto',
   speed: 1, volume: 100, shuffle: false, repeatMode: 'off', crossfadeEnabled: false, crossfadeSeconds: 4,
 };
 
@@ -44,7 +44,7 @@ export function readPlayerPreferences(): PlayerPreferences {
       equalizer, equalizerPreset: preset,
       equalizerEnabled: typeof value.equalizerEnabled === 'boolean' ? value.equalizerEnabled : true,
       visualizerMode: VISUALIZER_MODES.includes(value.visualizerMode as VisualizerMode) ? value.visualizerMode! : 'Spectrum',
-      visualizerQuality: value.visualizerQuality === 'efficient' || value.visualizerQuality === 'high' ? value.visualizerQuality : 'balanced',
+      visualizerQuality: 'efficient',
       visualizerFps: fps as VisualizerFps,
       speed: typeof value.speed === 'number' && Number.isFinite(value.speed) ? Math.max(0.25, Math.min(2, value.speed)) : 1,
       volume: 100,

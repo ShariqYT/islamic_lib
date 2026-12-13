@@ -7287,3 +7287,11 @@ textarea,
 
 /* Keep the app title bar and window controls above the Now Playing surface. */
 .expanded-stage { inset-block-start: var(--chrome-h) !important; padding-top: 10px !important; }
+/* Match the website's playing/paused artwork scale without moving the layout. */
+.expanded-art-wrap .playback-art-scale,.zen-art-wrap .playback-art-scale { transform: scale(.9); transform-origin: center; transition: transform .7s cubic-bezier(.22,1,.36,1); }
+.expanded-art-wrap[data-playing="true"] .playback-art-scale,.zen-art-wrap[data-playing="true"] .playback-art-scale { transform: scale(1); transition-timing-function: cubic-bezier(.34,1.35,.64,1); }
+.zen-art-wrap[data-playing="false"] .zen-breathing { animation: none; }
+@media (prefers-reduced-motion: reduce) { .expanded-art-wrap .playback-art-scale,.zen-art-wrap .playback-art-scale { transition: none; } }
+:root[data-power="power-saver"] .expanded-art-wrap .playback-art-scale,:root[data-power="power-saver"] .zen-art-wrap .playback-art-scale { transition: none; }
+
+.expanded-art-wrap .playback-art-scale { width: 100%; height: 100%; }
