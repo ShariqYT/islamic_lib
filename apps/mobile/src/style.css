@@ -31,3 +31,35 @@
 .compass-display{display:flex;align-items:center;gap:14px;min-height:54px}.compass-display svg{color:var(--accent);flex:none}.compass-display span{font-size:12px;color:var(--text)}
 .sleep-timer{border-top:1px solid var(--surface-3);padding-top:10px;font-size:13px}.sleep-timer .discovery-tabs{margin:0}.sleep-timer .discovery-tabs button{white-space:nowrap;padding:10px 7px}.player-expanded{max-height:45dvh;overflow:auto}
 .reminder-form{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.reminder-form .field:first-child{grid-column:1/-1}.reminder-form input{min-width:0;width:100%;border:1px solid var(--surface-3);border-radius:12px;background:var(--bg-elev);color:var(--text);padding:12px}.reminder-alert{position:fixed;z-index:10;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;margin:auto;max-width:736px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--surface);color:var(--text)}
+
+/* Keep controls usable on narrow screens, landscape phones and larger text. */
+.content,.content section,.worship-tools,.quran-tools,.catalog-detail{min-width:0}
+.content p,.content h1,.content h2,.content h3,.calendar-event,.reminder-alert strong,.discovery-row{overflow-wrap:anywhere}
+.library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.field,.field select,.plan-create .field{min-width:0}
+.plan-create{flex-wrap:wrap}
+.plan-create .field{flex:1 1 130px}
+.calendar-event{align-items:center;flex-wrap:wrap}
+.reminder-alert strong{min-width:0}
+.reminder-alert button{flex:none}
+.player-expanded{max-height:min(45dvh,calc(100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))}
+@media(max-width:360px){
+  .topbar{padding-inline:14px}
+  .content{padding-inline:14px}
+  .notice{margin-inline:14px}
+  .hero-inner{padding:20px}
+  .hero h1{font-size:clamp(28px,9vw,34px);letter-spacing:-1px}
+  .destinations button{padding:12px}
+  .prayers{grid-template-columns:minmax(0,1fr)}
+  .counter{flex-wrap:wrap;gap:12px;padding:16px}
+  .nav button span{width:min(48px,100%)}
+  .nav button small{font-size:9px}
+  .library-filters{grid-template-columns:minmax(0,1fr)}
+  .detail-art{width:min(144px,100%)}
+}
+@media(max-height:450px) and (orientation:landscape){
+  .topbar{height:52px}
+  .nav{padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}
+  .mini{bottom:calc(58px + env(safe-area-inset-bottom))}
+  .player-expanded{bottom:calc(129px + env(safe-area-inset-bottom));max-height:calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
