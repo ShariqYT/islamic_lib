@@ -1,16 +1,19 @@
 import { quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode } from '../../desktop/src/services/quran';
+import { themes } from '../../desktop/src/lib/themes';
+import type { ThemeId } from '../../desktop/src/types';
 import { prayerPlaces } from '../../desktop/src/services/worship';
 
 const KEY = 'islamiclib-mobile-preferences-v1';
-export type Preferences = { city: string; translation: QuranTranslationCode; reciter: QuranReciterId };
+export type Preferences = { city: string; translation: QuranTranslationCode; reciter: QuranReciterId; theme: ThemeId };
 export function readPreferences(): Preferences {
-  const defaults: Preferences = { city: prayerPlaces[0]!.id, translation: 'en', reciter: 'ar.alafasy' };
+  const defaults: Preferences = { city: prayerPlaces[0]!.id, translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon' };
   try {
     const value: Partial<Preferences> = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     return {
       city: prayerPlaces.some((item) => item.id === value.city) ? value.city! : defaults.city,
       translation: quranTranslationLanguages.some((item) => item.code === value.translation) ? value.translation! : defaults.translation,
       reciter: quranReciters.some((item) => item.id === value.reciter) ? value.reciter! : defaults.reciter,
+      theme: themes.some((item) => item.id === value.theme) ? value.theme! : defaults.theme,
     };
   } catch { return defaults; }
 }

@@ -20,9 +20,12 @@ import { browseRecordings, recordingTitle, type LibraryGroup, type LibrarySort }
 import { addRecent, readQueue, readRecent, saveQueue, saveRecent } from './listening-state';
 import { createAccountHistoryTracker } from './account-history';
 import { androidPlaybackAvailable, listenNative, playNative, pauseNative, resumeNative, stopNative, nativeStatus, seekNative, type NativePlaybackEvent } from './native-player';
+import { themes } from '../../desktop/src/lib/themes';
+import type { ThemeId } from '../../desktop/src/types';
 import { configureAndroidShell } from './native-shell';
 import quranFont from '../../mobile-rn/assets/fonts/AmiriQuran-Regular.ttf';
 import '@fontsource-variable/inter';
+import './themes.css';
 import './style.css';
 
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library';
@@ -89,6 +92,7 @@ function App() {
   const [duration, setDuration] = useState(0);
   const [playerExpanded, setPlayerExpanded] = useState(false);
   const [city, setCity] = useState(preferences.city);
+  const [theme, setTheme] = useState<ThemeId>(preferences.theme);
   const [prayerDate, setPrayerDate] = useState(() => new Date());
   const [duasOpen, setDuasOpen] = useState(false);
   const [count, setCount] = useState(0);
@@ -109,7 +113,8 @@ function App() {
   const chapterGeneration = useRef(0);
   useEffect(() => { if (!saveQueue(queue)) setListeningStorageError(true); }, [queue]);
   useEffect(() => { if (!saveRecent(recent)) setListeningStorageError(true); }, [recent]);
-  useEffect(() => { setPreferencesError(!savePreferences({ city, translation, reciter })); }, [city, translation, reciter]);
+  useEffect(() => { setPreferencesError(!savePreferences({ city, translation, reciter, theme })); }, [city, translation, reciter, theme]);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => () => { if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current); }, []);
   useEffect(() => { let active = true; void listRecordings().then((items) => { if (active) setLocal(items); }).catch(() => { if (active) setLibraryError('Your library could not be opened.'); }); return () => { active = false; }; }, []);
 
@@ -370,7 +375,7 @@ function App() {
 
   return <div className="app">
     <style>{fontStyle}</style><header className="topbar"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><button className="icon-button" onClick={() => setMore(!more)} aria-label="Settings" aria-expanded={more}>{more ? <X/> : <Settings2/>}</button></header>
-    {more && <aside className="notice"><strong>Settings</strong><label className="field">Prayer location<select value={city} onChange={(event) => setCity(event.target.value)}>{prayerPlaces.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Qur'an translation<select value={translation} onChange={(event) => { const next = event.target.value as QuranTranslationCode; setTranslation(next); if (chapter) void openChapter(chapter.id, next); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label><label className="field">Qur'an reciter<select value={reciter} onChange={(event) => setReciter(event.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<button onClick={() => setMore(false)}>Close</button></aside>}
+    {more && <aside className="notice"><strong>Settings</strong><label className="field">Appearance<select value={theme} onChange={(event) => setTheme(event.target.value as ThemeId)}>{themes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mode}</option>)}</select></label><label className="field">Prayer location<select value={city} onChange={(event) => setCity(event.target.value)}>{prayerPlaces.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Qur'an translation<select value={translation} onChange={(event) => { const next = event.target.value as QuranTranslationCode; setTranslation(next); if (chapter) void openChapter(chapter.id, next); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label><label className="field">Qur'an reciter<select value={reciter} onChange={(event) => setReciter(event.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<button onClick={() => setMore(false)}>Close</button></aside>}
     <main key={page} className={`content${playing ? " has-player" : ""}`}>
       {page === 'home' && <>
         <PageTitle eyebrow="A ROOM OF YOUR OWN" title="Listening room" description="Your recordings, curated shelves, and recent listening in one calm space."/><section className="hero"><div className="hero-inner"><p className="eyebrow">YOUR MUSIC, YOUR SPACE</p><h1>A quieter place for <em>what moves you.</em></h1><p>Bring your own recordings. They stay on this device, ready whenever you are.</p><div className="hero-actions"><button className="primary" onClick={() => go('library')}>Your library <ArrowRight size={18}/></button><button className="hero-secondary" onClick={() => go('discover')}>Explore online catalog</button></div><p className="footnote">Private by design · Local files stay on this device</p></div><div className="hero-orbit" aria-hidden="true"/></section>
