@@ -36,6 +36,7 @@ export function useQuranTools() {
     if (state.plan && !window.confirm('Replace your current reading plan?')) return;
     update({ ...state, plan: { days, startDate: localDateKey(new Date()), done: [], createdAt: Date.now() } });
   }
+  function cancelPlan() { if (state.plan && window.confirm('Cancel your reading plan?')) update({ ...state, plan: null }); }
   function toggleDay(day: number) { if (state.plan) update({ ...state, plan: toggleKhatamDay(state.plan, day) }); }
-  return { state, storageError, toggleBookmark, startPlan, toggleDay };
+  return { state, storageError, toggleBookmark, startPlan, cancelPlan, toggleDay };
 }

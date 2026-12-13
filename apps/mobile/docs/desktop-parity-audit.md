@@ -53,3 +53,14 @@ Audit date: 2026-12-06. Compared the current Tauri desktop app in `apps/desktop/
 - Existing automated mobile tests and the TypeScript/Vite build check JavaScript behavior and code structure; they do not replace native compilation, real sensor testing, TalkBack, permissions, background process death, Cast receivers, or live-account/API verification.
 - Desktop and Android intentionally use different platform facilities in places. The inventory distinguishes an adapted implementation from missing desktop user-facing behavior rather than counting an icon or a matching label as parity.
 - Android Auto, native audio-reactive visualization, creator submissions, account reminders, desktop Qur’an reader features, lyric fill, library batch selection and catalog stations are substantive implementation gaps—not just test tasks.
+
+## Follow-up implementation after this inventory
+
+The following changes were subsequently added; the original table remains a snapshot of the audit rather than a live certification:
+
+- Qur’an: daily verse/dua, continue-reading location, memorisation/reveal, font sizing, transliteration, copy verse/link, initial page/juz, previous/next surah and plan cancellation. Continue-reading location updates when a surah or target verse is opened, a verse is played/bookmarked, or a memorisation verse is revealed; it does not continuously track scrolling. Clipboard and remote daily data availability depend on the runtime.
+- Library: playlist rename and multi-selection with bulk queue, favorite and add-to-playlist actions. Full desktop batch/context actions and separate collections remain incomplete.
+- Account: website account reminder list/create/enable/disable/delete via a fixed-route native bridge. These are distinct from scheduled Android device reminders. The new Rust bridge has not been compiled or exercised on an Android device in this environment.
+- Catalog: station/mood filter and lyrics search, with an expanded native catalog search bridge. Queue and download text filters were also added.
+
+Creator studio uploads, native Android audio-reactive visualization, desktop-style progressive lyric fill, account queue restoration and the remaining desktop-equivalent library/catalog workflows are still not implemented. Full native/device verification remains outstanding.

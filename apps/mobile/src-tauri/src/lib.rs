@@ -57,17 +57,19 @@ async fn send_copyright_report(track_id: Option<String>, claimant_name: String, 
 
 /// Read-only catalog endpoint. Never accepts a caller-provided URL or credentials.
 #[tauri::command]
-async fn catalog_search(query: String, page: u32) -> Result<serde_json::Value, String> {
+async fn catalog_search(query: String, page: u32, lyrics: Option<bool>, mood: Option<String>) -> Result<serde_json::Value, String> {
     let query = query.trim();
     if query.chars().count() > 100 || page == 0 || page > 10_000 {
         return Err("Invalid search request".into());
     }
+    let mood = mood.as_deref().unwrap_or("");
+    if !["", "CALM", "SLEEP", "FOCUS", "KIDS", "RAMADAN", "EID"].contains(&mood) { return Err("Invalid station".into()); }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())
         .build().map_err(|_| "Could not initialize network client")?;
     let response = client.get("https://islamiclib.vercel.app/api/catalog/tracks")
-        .query(&[("q", query), ("page", &page.to_string()), ("limit", "30")])
+        .query(&[(if lyrics.unwrap_or(false) { "lyrics" } else { "q" }, query), ("mood", mood), ("page", &page.to_string()), ("limit", "30")])
         .send().await.map_err(|_| "Could not connect to the catalog")?;
     if !response.status().is_success() { return Err("The catalog is temporarily unavailable".into()); }
     response.json().await.map_err(|_| "The catalog returned an invalid response".into())
@@ -332,6 +334,37 @@ async fn account_settings(state: tauri::State<'_, AccountClient>, action: String
     serde_json::from_slice(&bytes).map_err(|_| "Invalid account response".into())
 }
 
+/// Account reminders use fixed routes; the server validates reminder fields.
+#[tauri::command]
+async fn account_reminders(state: tauri::State<'_, AccountClient>, action: String, id: Option<String>, data: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
+    let client = account_client(&state)?;
+    let base = "https://islamiclib.vercel.app/api/reminders";
+    let reminder_id = id.as_deref().unwrap_or("");
+    let request = match action.as_str() {
+        "list" => client.get(base),
+        "create" => {
+            let body = data.ok_or("Missing reminder")?;
+            if body.to_string().len() > 4096 || !body.is_object() { return Err("Invalid reminder".into()); }
+            client.post(base).json(&body)
+        },
+        "toggle" if valid_object_id(reminder_id) => {
+            let enabled = data.as_ref().and_then(|v| v.get("enabled")).and_then(|v| v.as_bool()).ok_or("Invalid reminder status")?;
+            client.patch(format!("{base}/{reminder_id}")).json(&serde_json::json!({"enabled": enabled}))
+        },
+        "delete" if valid_object_id(reminder_id) => client.delete(format!("{base}/{reminder_id}")),
+        _ => return Err("Invalid reminder operation".into()),
+    };
+    let mut response = request.header("Origin", "https://islamiclib.vercel.app").send().await.map_err(|_| "Could not access account reminders")?;
+    if !response.status().is_success() { return Err("Could not update reminders. Check your account and try again.".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not read reminders")? {
+        if bytes.len() + chunk.len() > 1_000_000 { return Err("Reminder response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    if bytes.is_empty() { return Ok(serde_json::json!({"ok": true})); }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid reminder response".into())
+}
+
 /// Record account listening sessions with validated identifiers and fixed endpoints.
 #[tauri::command]
 async fn account_history_write(state: tauri::State<'_, AccountClient>, action: String, track_id: Option<String>, session_id: String, seconds: f64, completed: bool) -> Result<(), String> {
@@ -551,7 +584,7 @@ pub fn run() {
         .plugin(tauri_plugin_playback::init())
         .plugin(tauri_plugin_notification::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client")), std::sync::atomic::AtomicBool::new(false)))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, catalog_lyrics, hisn_chapter, account_favorites, account_favorite, account_notifications, account_playlists, account_settings, account_player_state, account_history_write, account_sign_in, account_sign_out, account_status, account_media_url, account_download, remove_download, quran_audio_download, quran_audio_downloads, remove_quran_audio_download, send_feedback, send_copyright_report])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, catalog_lyrics, hisn_chapter, account_favorites, account_favorite, account_notifications, account_playlists, account_settings, account_player_state, account_history_write, account_reminders, account_sign_in, account_sign_out, account_status, account_media_url, account_download, remove_download, quran_audio_download, quran_audio_downloads, remove_quran_audio_download, send_feedback, send_copyright_report])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
