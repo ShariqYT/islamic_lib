@@ -197,6 +197,23 @@ async fn account_settings(state: tauri::State<'_, AccountClient>, action: String
     serde_json::from_slice(&bytes).map_err(|_| "Invalid account response".into())
 }
 
+/// Record account listening sessions with validated identifiers and fixed endpoints.
+#[tauri::command]
+async fn account_history_write(state: tauri::State<'_, AccountClient>, action: String, track_id: Option<String>, session_id: String, seconds: f64, completed: bool) -> Result<(), String> {
+    let valid_uuid = session_id.len() == 36 && session_id.bytes().enumerate().all(|(index, c)| if [8, 13, 18, 23].contains(&index) { c == b'-' } else { c.is_ascii_hexdigit() });
+    if !valid_uuid || !seconds.is_finite() || !(0.0..=7200.0).contains(&seconds) { return Err("Invalid listening session".into()); }
+    let client = account_client(&state)?;
+    let base = "https://islamiclib.vercel.app/api/library/history";
+    let request = match action.as_str() {
+        "start" => { let track = track_id.as_deref().unwrap_or(""); if !valid_object_id(track) { return Err("Invalid recording identifier".into()); } client.post(base).json(&serde_json::json!({"trackId": track, "sessionId": session_id})) },
+        "update" => client.patch(format!("{base}/{session_id}")).json(&serde_json::json!({"secondsPlayed": seconds, "completed": completed})),
+        _ => return Err("Invalid listening session action".into()),
+    };
+    let response = request.header("Origin", "https://islamiclib.vercel.app").send().await.map_err(|_| "Could not sync listening history")?;
+    if !response.status().is_success() { return Err("Could not sync listening history".into()); }
+    Ok(())
+}
+
 fn valid_object_id(id: &str) -> bool { id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit()) }
 
 /// Restrict account playlist operations to known routes and validate every path component.
@@ -328,7 +345,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_history_write, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
