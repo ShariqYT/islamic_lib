@@ -124,7 +124,6 @@ class PlaybackService : MediaSessionService() {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
-        Cast.getSingletonInstance(this).initialize()
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -146,8 +145,15 @@ class PlaybackService : MediaSessionService() {
         }
         crossfadeSeconds = playbackPreferences.getInt("crossfadeSeconds", 0).coerceIn(0, 12)
         restoreQueue(player)
-        val castingPlayer = CastPlayer.Builder(this).setLocalPlayer(player).build()
-        session = MediaSession.Builder(this, castingPlayer).setCallback(callback).build()
+        // Devices without Google Play services must still be able to play local
+        // and Bluetooth audio. Cast is optional, not a prerequisite for playback.
+        val sessionPlayer: Player = try {
+            Cast.getSingletonInstance(this).initialize()
+            CastPlayer.Builder(this).setLocalPlayer(player).build()
+        } catch (_: Exception) {
+            player
+        }
+        session = MediaSession.Builder(this, sessionPlayer).setCallback(callback).build()
         handler.post(persistTask)
         handler.post(crossfadeTask)
     }
@@ -248,7 +254,11 @@ class PlaybackService : MediaSessionService() {
 
     private fun saveQueueState() {
         val player = localPlayer ?: return
-        if (player.mediaItemCount == 0 || player.currentMediaItemIndex !in 0 until player.mediaItemCount) return
+        if (player.mediaItemCount == 0) {
+            playbackPreferences.edit().remove("queue").apply()
+            return
+        }
+        if (player.currentMediaItemIndex !in 0 until player.mediaItemCount) return
         try {
             val items = JSONArray()
             for (index in 0 until player.mediaItemCount.coerceAtMost(1000)) {

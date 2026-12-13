@@ -391,7 +391,7 @@ function App() {
   }
   async function signOut() {
     setAccountBusy(true); setAccountError('');
-    try { historyAccepting.current = false; historyTracker.current.finish(); await historyTracker.current.flush(); await invoke('account_sign_out'); setSignedIn(false); setLastCatalogTrack(null); if (playing?.id.startsWith('catalog:')) { audio.current?.pause(); setPlaying(null); } }
+    try { historyAccepting.current = false; historyTracker.current.finish(); await historyTracker.current.flush(); if (playing?.id.startsWith('catalog:') && engine.current === 'native') { await stopNative(); setNativeActive(false); setCastConnected(false); engine.current = 'none'; } await invoke('account_sign_out'); setSignedIn(false); setLastCatalogTrack(null); if (playing?.id.startsWith('catalog:')) { audio.current?.pause(); setPlaying(null); } }
     catch { historyAccepting.current = true; setAccountError('Could not sign out.'); }
     finally { setAccountBusy(false); }
   }
@@ -1009,7 +1009,7 @@ function App() {
       <Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/>
       <button className="mini-details" onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClick={() => { if (suppressMiniClick.current) { suppressMiniClick.current = false; return; } setPlayerExpanded(true); }} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
       {playingLocal && <button className="icon-button compact-player-action" aria-label={playingLocal.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={playingLocal.favorite} onClick={() => void toggleFavorite(playingLocal)}><Heart size={18} fill={playingLocal.favorite ? 'currentColor' : 'none'}/></button>}
-      {nativeActive && castEligible && <button className={`icon-button compact-player-action${castConnected ? ' is-active' : ''}`} aria-label="Cast to a device" onClick={() => void openCastPicker()}><Cast size={18}/></button>}
+      {nativeActive && (castEligible || castConnected) && <button className={`icon-button compact-player-action${castConnected ? ' is-active' : ''}`} aria-label="Cast to a device" onClick={() => void openCastPicker()}><Cast size={18}/></button>}
       <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
       <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward size={18}/></button>
     </div>}
@@ -1032,7 +1032,7 @@ function App() {
           <button className={`player-tool${playerTab === 'equalizer' ? ' selected' : ''}`} aria-pressed={playerTab === 'equalizer'} onClick={() => setPlayerTab('equalizer')}><AudioLines size={18}/><span>Equalizer</span></button>
           <button className={`player-tool${playerTab === 'queue' ? ' selected' : ''}`} aria-pressed={playerTab === 'queue'} onClick={() => setPlayerTab('queue')}><ListMusic size={18}/><span>Queue · {queue.length}</span></button>
           <button className="player-tool" onClick={() => { const speeds = [.5, .75, 1, 1.25, 1.5, 1.75, 2]; const index = speeds.indexOf(playerSettings.speed); updatePlayerSettings({ ...playerSettings, speed: speeds[(index + 1 + speeds.length) % speeds.length]! }); }}><Gauge size={18}/><span>{playerSettings.speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}×</span></button>
-          {nativeActive && <>{castEligible && <button className={`player-tool${castConnected ? ' selected' : ''}`} onClick={() => void openCastPicker()}><Cast size={18}/><span>{castConnected ? 'Casting' : 'Cast'}</span></button>}<button className="player-tool" onClick={() => void openOutputPicker()}><Radio size={18}/><span>Output</span></button></>}
+          {nativeActive && <>{(castEligible || castConnected) && <button className={`player-tool${castConnected ? ' selected' : ''}`} onClick={() => void openCastPicker()}><Cast size={18}/><span>{castConnected ? 'Casting' : 'Cast'}</span></button>}<button className="player-tool" onClick={() => void openOutputPicker()}><Radio size={18}/><span>Output</span></button></>}
           {nativeActive && <button className="player-tool" onClick={enterPictureInPicture}><Maximize2 size={18}/><span>Picture-in-picture</span></button>}
           <button className="player-tool" onClick={openZen}><Zap size={18}/><span>Zen mode</span></button>
         </div>
