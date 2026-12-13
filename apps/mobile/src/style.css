@@ -303,3 +303,5 @@ html,body{max-width:100%;overflow-x:clip}
 /* Center independently of transform so the mini-player can slide vertically. */
 .mini{translate:-50% 0;transform:none}
 @media(max-width:360px){.track-options-row>.track{flex-wrap:wrap}.zen-actions{gap:4px}}
+/* Center the sheet independently of its vertical open/close transform. */
+.player-expanded{translate:-50% 0;transform:none}
