@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LyricsPanel } from './lyrics-panel';
 
 // A locally generated tone, only mounted in the development preview; no catalog fixture.
@@ -14,7 +14,7 @@ const lyrics = { lines: [{ startMs: 0, text: 'A quiet moment to listen' }, { sta
 export function LyricsPreview() {
   const [open, setOpen] = useState(false), [elapsed, setElapsed] = useState(0), [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
-  const url = useMemo(() => URL.createObjectURL(makePreviewAudio()), []);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <section className="account-panel"><h2>Lyric highlighting preview</h2><p className="footnote">Preview only: a generated tone with sample timed text, not a vocal recording.</p><button className="text-button" onClick={() => { if (open) audio.current?.pause(); setOpen(!open); }}>{open ? 'Close preview' : 'Open preview'}</button>{open && <><audio ref={audio} src={url} controls onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}/><LyricsPanel catalogLyrics={lyrics} elapsed={elapsed} duration={20} playing={playing} powerMode="performance" onSeek={(seconds) => { if (audio.current) { audio.current.currentTime = seconds; setElapsed(seconds); } }} onRetry={() => {}}/></>}</section>;
+  const [url, setUrl] = useState('');
+  useEffect(() => { const objectUrl = URL.createObjectURL(makePreviewAudio()); setUrl(objectUrl); return () => URL.revokeObjectURL(objectUrl); }, []);
+  return <section className="account-panel"><h2>Lyric highlighting preview</h2><p className="footnote">Preview only: a generated tone with sample timed text, not a vocal recording.</p><button className="text-button" onClick={() => { if (open) { audio.current?.pause(); setElapsed(0); setPlaying(false); } setOpen(!open); }}>{open ? 'Close preview' : 'Open preview'}</button>{open && <><audio ref={audio} src={url || undefined} controls onTimeUpdate={(event) => setElapsed(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}/><LyricsPanel catalogLyrics={lyrics} elapsed={elapsed} duration={20} playing={playing} powerMode="performance" onSeek={(seconds) => { if (audio.current) { audio.current.currentTime = seconds; setElapsed(seconds); } }} onRetry={() => {}}/></>}</section>;
 }

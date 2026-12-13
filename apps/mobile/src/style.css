@@ -268,3 +268,16 @@
 .dhikr-mobile progress.sr-only{width:1px;height:1px}
 .dhikr-confirm{display:grid;grid-template-columns:1fr 1fr;max-width:360px;margin:16px auto 0}.dhikr-confirm span{grid-column:1/-1;text-align:center}.dhikr-confirm button{justify-content:center}
 .track-options-row{display:flex;align-items:center;min-width:0;background:var(--surface);border:1px solid var(--surface-3);border-radius:17px}.track-options-row>.track{border:0;background:transparent;min-width:0;flex:1}.track-more{flex:none;display:grid;place-items:center;width:48px;height:48px;border:0;border-radius:14px;background:transparent;color:var(--text)}.track-options-backdrop{position:fixed;inset:0;z-index:100;background:#0009;display:flex;align-items:flex-end;justify-content:center;padding:12px}.track-options-dialog{width:min(100%,520px);max-height:85dvh;overflow:auto;background:var(--bg-elev);border:1px solid var(--surface-3);border-radius:22px;padding:16px;color:var(--text)}.track-options-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}.track-options-dialog>button:not(.text-button){display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px;border:0;border-radius:10px;background:transparent;color:var(--text);text-align:left}.track-options-dialog>button:hover{background:var(--surface-3)}
+/* Keep the artwork backdrop uninterrupted behind the Now Playing header. */
+.player-sheet-header{position:relative;top:auto;background:transparent}
+/* Match the desktop Now Playing lyric states and progressive line fill. */
+.lyrics-line{position:relative;isolation:isolate;overflow:hidden;padding:9px 12px;border:1px solid transparent;border-radius:13px;color:color-mix(in srgb,var(--text) 32%,transparent);transition:color .3s ease}
+.lyrics-line.is-next{color:color-mix(in srgb,var(--text) 56%,transparent)}
+.lyrics-line.is-past{color:color-mix(in srgb,var(--text) 24%,transparent)}
+.lyrics-line.is-active{color:var(--text);border-color:color-mix(in srgb,var(--accent) 28%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.lyrics-line.is-active::before{content:"";position:absolute;z-index:-1;inset-block:0;inset-inline-start:0;width:var(--lyric-progress,0%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 26%,transparent));border-bottom:2px solid var(--accent);pointer-events:none}
+.lyrics-line.is-active:dir(rtl)::before{background:linear-gradient(270deg,transparent,color-mix(in srgb,var(--accent) 26%,transparent))}
+.lyrics-line.is-active>p:first-child::before{content:none}
+.lyrics-lines .lyrics-line>p:first-child,.lyrics-lines .lyrics-line.is-active>p:first-child{margin:0;color:inherit;font-size:clamp(17px,1.5vw,24px);font-weight:800;line-height:1.65}
+.lyrics-line .lyric-seek{display:block;width:100%;text-align:start}.lyrics-line.is-active .lyric-seek{text-shadow:0 0 18px var(--accent-glow)}
+@media(prefers-reduced-motion:reduce){.lyrics-line{transition:none}}
