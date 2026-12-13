@@ -78,7 +78,7 @@ const updaterAr: Record<string, string> = {
 };
 const dictionaries: Partial<Record<UiLanguage, Record<string, string>>> = { ur: { ...ur, ...urExtra, ...updaterUr }, ar: { ...ar, ...arExtra, ...updaterAr } };
 
-function translate(text: string, language: UiLanguage) {
+export function translate(text: string, language: UiLanguage) {
   const dictionary = dictionaries[language];
   if (!dictionary) return text;
   const leading = text.match(/^\s*/)?.[0] ?? '';

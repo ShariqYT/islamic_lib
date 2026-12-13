@@ -1,3 +1,4 @@
+import { ChoiceField } from './choice-field';
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
@@ -43,7 +44,7 @@ export function SupportPanel() {
       <h2>Feedback</h2>
       <p className="footnote">Report a Qur’an text issue, incorrect lyrics, an audio problem, or send a suggestion.</p>
       <form className="account-form" onSubmit={(event) => void sendFeedback(event)}>
-        <label>Category<select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>{feedbackKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <ChoiceField label="Category" value={kind} options={feedbackKinds.map(([value, label]) => ({ value, label }))} onChange={(value) => setKind(value as typeof kind)}/>
         <label>Message<textarea required minLength={10} maxLength={2000} rows={4} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened (at least 10 characters)"/></label>
         <label>Email for a reply (optional)<input type="email" maxLength={254} value={replyEmail} onChange={(event) => setReplyEmail(event.target.value)} placeholder="you@example.com"/></label>
         <button className="primary" type="submit" disabled={busy || message.trim().length < 10}>Send feedback</button>
