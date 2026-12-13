@@ -1,3 +1,4 @@
+import { RangeControl } from './range-control';
 import { Power, RotateCcw } from 'lucide-react';
 import { equalizerBands, equalizerPresets, type PlayerPreferences } from './player-preferences';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
@@ -14,7 +15,7 @@ export function EqualizerPanel({ settings, onChange, disabled = false, note }: P
       {equalizerPresets.map((preset) => <button type="button" key={preset.name} className="eq-preset" aria-pressed={settings.equalizerPreset === preset.name} title={preset.detail} disabled={disabled} onClick={() => applyPreset(preset.name, preset.bands)}>{preset.name}</button>)}
     </div>
     <div className="eq-bands">
-      {equalizerBands.map((band, index) => <label className="eq-band" key={band}><span><strong>{band.replace(' Hz', '').replace(' kHz', 'k')}</strong><output>{(settings.equalizer[index] ?? 0) > 0 ? '+' : ''}{settings.equalizer[index] ?? 0} dB</output></span><input type="range" min={-12} max={12} step={1} value={settings.equalizer[index] ?? 0} disabled={disabled || !settings.equalizerEnabled} aria-label={`${band} gain`} onChange={(event) => { const next = [...settings.equalizer]; next[index] = Number(event.target.value); onChange({ ...settings, equalizerPreset: 'Custom', equalizer: next }); }}/></label>)}
+      {equalizerBands.map((band, index) => <label className="eq-band" key={band}><span><strong>{band.replace(' Hz', '').replace(' kHz', 'k')}</strong><output>{(settings.equalizer[index] ?? 0) > 0 ? '+' : ''}{settings.equalizer[index] ?? 0} dB</output></span><RangeControl min={-12} max={12} step={1} value={settings.equalizer[index] ?? 0} disabled={disabled || !settings.equalizerEnabled} aria-label={`${band} gain`} onChange={(event) => { const next = [...settings.equalizer]; next[index] = Number(event.target.value); onChange({ ...settings, equalizerPreset: 'Custom', equalizer: next }); }}/></label>)}
     </div>
     <button className="eq-reset" type="button" disabled={disabled} onClick={() => applyPreset('Flat', [0, 0, 0, 0, 0])}><RotateCcw size={15}/> Reset to flat</button>
     {disabled && <p className="footnote">The EQ is unavailable while audio is routed to a Cast device.</p>}
