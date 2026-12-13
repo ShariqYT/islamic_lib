@@ -153,6 +153,33 @@ async fn account_favorite(state: tauri::State<'_, AccountClient>, track_id: Stri
     Ok(())
 }
 
+/// Account data access is restricted to specific endpoints, with a bounded response.
+#[tauri::command]
+async fn account_settings(state: tauri::State<'_, AccountClient>, action: String, page: u32, name: Option<String>, weekly_digest: Option<bool>) -> Result<serde_json::Value, String> {
+    if page == 0 || page > 10_000 { return Err("Invalid page".into()); }
+    let client = account_client(&state)?;
+    let root = "https://islamiclib.vercel.app/api";
+    let request = match action.as_str() {
+        "history" => client.get(format!("{root}/library/history")).query(&[("page", page.to_string()), ("limit", "30".to_string())]),
+        "get-email" => client.get(format!("{root}/account/email-preferences")),
+        "set-email" => client.patch(format!("{root}/account/email-preferences")).json(&serde_json::json!({"weeklyDigest": weekly_digest.ok_or("Missing preference")?})),
+        "profile" => {
+            let value = name.as_deref().unwrap_or("").trim();
+            if value.chars().count() < 2 || value.chars().count() > 100 { return Err("Invalid name".into()); }
+            client.patch(format!("{root}/account/profile")).json(&serde_json::json!({"name": value}))
+        },
+        _ => return Err("Invalid account operation".into()),
+    };
+    let mut response = request.header("Origin", "https://islamiclib.vercel.app").send().await.map_err(|_| "Could not access account")?;
+    if !response.status().is_success() { return Err("Could not access account. Sign in again if your session expired.".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not access account")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Account response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid account response".into())
+}
+
 fn valid_object_id(id: &str) -> bool { id.len() == 24 && id.bytes().all(|b| b.is_ascii_hexdigit()) }
 
 /// Restrict account playlist operations to known routes and validate every path component.
@@ -284,7 +311,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_playlists, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
