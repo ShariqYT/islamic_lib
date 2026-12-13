@@ -9,6 +9,8 @@ echo WARNING: migration is incomplete and has not been validated for production.
 echo.
 
 where node >nul 2>nul || (echo ERROR: Node.js is required.& exit /b 1)
+for /f "delims=" %%V in ('node -p "require('./src-tauri/tauri.conf.json').version"') do set "APP_VERSION=%%V"
+if not defined APP_VERSION (echo ERROR: Could not read the Tauri app version.& exit /b 1)
 where npm >nul 2>nul || (echo ERROR: npm is required.& exit /b 1)
 where cargo >nul 2>nul || (echo ERROR: Rust and cargo are required.& exit /b 1)
 where rustup >nul 2>nul || (echo ERROR: rustup is required.& exit /b 1)
@@ -70,11 +72,14 @@ call "%BUILD_TOOLS%\apksigner.bat" verify --verbose --print-certs "%SIGNED%" || 
 echo [6/6] Staging the verified Tauri APK...
 if not exist "%OUT%" mkdir "%OUT%" || goto :fail
 rem Do not overwrite the published React Native APK or its release marker.
-copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-arm64.apk" >nul || goto :fail
+copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-v%APP_VERSION%-arm64.apk" >nul || goto :fail
+copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-latest.apk" >nul || goto :fail
 if exist "%ALIGNED%" del /q "%ALIGNED%" >nul 2>nul
 if exist "%SIGNED%" del /q "%SIGNED%" >nul 2>nul
 echo.
-echo Signed APK: %OUT%\IslamicLib-Tauri-Android-arm64.apk
+echo Signed APK assets for GitHub release v%APP_VERSION%:
+echo   %OUT%\IslamicLib-Tauri-Android-v%APP_VERSION%-arm64.apk
+echo   %OUT%\IslamicLib-Tauri-Android-latest.apk
 echo This APK installs separately from the existing React Native app.
 exit /b 0
 

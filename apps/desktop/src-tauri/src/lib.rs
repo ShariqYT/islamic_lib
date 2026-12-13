@@ -1215,8 +1215,14 @@ fn apply_native_effects_with_options(
         // Deep translucent tint for Dark Mode
         (20, 24, 32, 125)
     };
-    let _ = apply_acrylic(window, Some(tint))
-        .or_else(|_| apply_mica(window, Some(!is_light)));
+    // Balanced mode prefers wallpaper-backed Mica; Full Effects keeps live
+    // Acrylic when the platform supports it.
+    let result = if matches!(power_mode, Some("performance")) {
+        apply_acrylic(window, Some(tint)).or_else(|_| apply_mica(window, Some(!is_light)))
+    } else {
+        apply_mica(window, Some(!is_light)).or_else(|_| apply_acrylic(window, Some(tint)))
+    };
+    let _ = result;
 }
 
 #[cfg(target_os = "windows")]

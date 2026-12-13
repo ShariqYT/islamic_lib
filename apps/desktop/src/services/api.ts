@@ -134,6 +134,118 @@ function parseBody<T>(result: HttpResult): T {
   }
 }
 
+type CatalogCacheEntry = {
+  body: string;
+  expiresAt: number;
+  staleUntil: number;
+  lastAccessed: number;
+  persistent: boolean;
+};
+
+const catalogCache = new Map<string, CatalogCacheEntry>();
+const catalogRequests = new Map<string, Promise<string>>();
+const loadedCatalogStores = new Set<string>();
+const CATALOG_CACHE_VERSION = 1;
+const CATALOG_CACHE_MAX_ENTRIES = 48;
+const CATALOG_CACHE_MAX_PERSISTED_ENTRIES = 28;
+const CATALOG_CACHE_MAX_ENTRY_CHARS = 240_000;
+const CATALOG_CACHE_MAX_STORE_CHARS = 1_400_000;
+const CATALOG_STALE_WINDOW_MS = 7 * 24 * 60 * 60 * 1_000;
+
+function catalogStorageKey(): string {
+  return `islamiclib.desktop.catalog.v${CATALOG_CACHE_VERSION}:${new URL(baseUrl).origin.toLowerCase()}`;
+}
+
+function catalogCacheKey(path: string): string {
+  return `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function catalogCacheTtl(path: string): number | null {
+  if (!path.startsWith("/api/catalog/") || /\/(?:media|offline-media|download|artwork)(?:\/|\?|$)/i.test(path)) return null;
+  if (/\/lyrics(?:\?|$)/i.test(path)) return 24 * 60 * 60 * 1_000;
+  if (/\/detail\//i.test(path) || /\/public-playlists\/[^/?]+(?:\?|$)/i.test(path)) return 30 * 60 * 1_000;
+  if (/\/autoplay(?:\?|$)/i.test(path)) return 5 * 60 * 1_000;
+  if (/[?&]q=/i.test(path)) return 2 * 60 * 1_000;
+  return 10 * 60 * 1_000;
+}
+
+function loadCatalogCache(): void {
+  let storageKey: string;
+  try { storageKey = catalogStorageKey(); } catch { return; }
+  if (loadedCatalogStores.has(storageKey)) return;
+  loadedCatalogStores.add(storageKey);
+  try {
+    const stored = localStorage.getItem(storageKey);
+    if (!stored || stored.length > CATALOG_CACHE_MAX_STORE_CHARS) return;
+    const parsed = JSON.parse(stored) as { version?: number; entries?: Record<string, CatalogCacheEntry> };
+    if (parsed.version !== CATALOG_CACHE_VERSION || !parsed.entries || typeof parsed.entries !== "object") return;
+    const now = Date.now();
+    for (const [path, entry] of Object.entries(parsed.entries)) {
+      if (!path.startsWith("/api/catalog/") || typeof entry?.body !== "string" || entry.body.length > CATALOG_CACHE_MAX_ENTRY_CHARS) continue;
+      if (!Number.isFinite(entry.expiresAt) || !Number.isFinite(entry.staleUntil) || entry.staleUntil <= now) continue;
+      catalogCache.set(catalogCacheKey(path), { ...entry, lastAccessed: now, persistent: true });
+    }
+  } catch { /* Storage is optional; the app still uses in-memory request deduplication. */ }
+}
+
+function trimCatalogCache(): void {
+  if (catalogCache.size <= CATALOG_CACHE_MAX_ENTRIES) return;
+  const oldest = [...catalogCache.entries()].sort((left, right) => left[1].lastAccessed - right[1].lastAccessed);
+  for (const [key] of oldest.slice(0, catalogCache.size - CATALOG_CACHE_MAX_ENTRIES)) catalogCache.delete(key);
+}
+
+function persistCatalogCache(): void {
+  try {
+    const prefix = baseUrl;
+    const entries = [...catalogCache.entries()]
+      .filter(([key, entry]) => key.startsWith(prefix) && entry.persistent)
+      .sort((left, right) => right[1].lastAccessed - left[1].lastAccessed)
+      .slice(0, CATALOG_CACHE_MAX_PERSISTED_ENTRIES);
+    const serializable: Record<string, CatalogCacheEntry> = {};
+    for (const [key, entry] of entries) serializable[key.slice(prefix.length)] = entry;
+    let stored = JSON.stringify({ version: CATALOG_CACHE_VERSION, entries: serializable });
+    while (stored.length > CATALOG_CACHE_MAX_STORE_CHARS && entries.length) {
+      const removed = entries.pop();
+      if (removed) delete serializable[removed[0].slice(prefix.length)];
+      stored = JSON.stringify({ version: CATALOG_CACHE_VERSION, entries: serializable });
+    }
+    localStorage.setItem(catalogStorageKey(), stored);
+  } catch { /* Full or unavailable storage must not break catalog browsing. */ }
+}
+
+function getCatalogCache(path: string): { body: string; fresh: boolean; stale: boolean } | null {
+  loadCatalogCache();
+  const key = catalogCacheKey(path);
+  const entry = catalogCache.get(key);
+  if (!entry) return null;
+  const now = Date.now();
+  if (entry.staleUntil <= now) {
+    catalogCache.delete(key);
+    return null;
+  }
+  entry.lastAccessed = now;
+  catalogCache.delete(key);
+  catalogCache.set(key, entry);
+  return { body: entry.body, fresh: entry.expiresAt > now, stale: true };
+}
+
+function storeCatalogCache(path: string, body: string, ttl: number): void {
+  const now = Date.now();
+  catalogCache.set(catalogCacheKey(path), {
+    body,
+    expiresAt: now + ttl,
+    staleUntil: now + ttl + CATALOG_STALE_WINDOW_MS,
+    lastAccessed: now,
+    persistent: body.length <= CATALOG_CACHE_MAX_ENTRY_CHARS,
+  });
+  trimCatalogCache();
+  persistCatalogCache();
+}
+
+function canUseStaleCatalog(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
 function errorMessage(result: HttpResult, fallback: string): string {
   try {
     const parsed = JSON.parse(result.body) as { error?: string };
@@ -144,11 +256,7 @@ function errorMessage(result: HttpResult, fallback: string): string {
   return fallback;
 }
 
-export async function apiJson<T>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+async function requestApiJson<T>(method: string, path: string, body?: unknown): Promise<T> {
   const result = await rawRequest(method, path, {
     body: body === undefined ? undefined : JSON.stringify(body),
     contentType: body === undefined ? undefined : "application/json",
@@ -157,6 +265,36 @@ export async function apiJson<T>(
     throw new ApiError(result.status, errorMessage(result, "The catalog request failed."));
   }
   return parseBody<T>(result);
+}
+
+export async function apiJson<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const ttl = method.toUpperCase() === "GET" && body === undefined ? catalogCacheTtl(path) : null;
+  if (ttl === null) return requestApiJson<T>(method, path, body);
+
+  const cached = getCatalogCache(path);
+  if (cached?.fresh) return JSON.parse(cached.body) as T;
+  const key = catalogCacheKey(path);
+  const active = catalogRequests.get(key);
+  if (active) return JSON.parse(await active) as T;
+
+  const request = (async () => {
+    try {
+      const result = await requestApiJson<T>(method, path, body);
+      const serialized = JSON.stringify(result);
+      if (typeof serialized === "string") storeCatalogCache(path, serialized, ttl);
+      return typeof serialized === "string" ? serialized : "null";
+    } catch (error) {
+      if (cached?.stale && canUseStaleCatalog(error)) return cached.body;
+      throw error;
+    }
+  })();
+  catalogRequests.set(key, request);
+  try { return JSON.parse(await request) as T; }
+  finally { catalogRequests.delete(key); }
 }
 
 // ---------------------------------------------------------------------------
@@ -269,6 +407,7 @@ export type ApiTrack = {
   instrumentation?: string | null;
   moods?: string[];
   plays?: number;
+  lyrics?: TrackLyrics | null;
   primaryArtist: { name: string; slug: string; id?: string };
   album?: { title: string; slug: string; id?: string } | null;
 };
@@ -307,6 +446,7 @@ export function apiTrackToTrack(track: ApiTrack): Track {
     releaseDate: track.releaseDate ?? null,
     year: track.releaseDate ? Number(track.releaseDate.slice(0, 4)) || undefined : undefined,
     plays: track.plays,
+    ...(track.lyrics != null ? { catalogLyrics: track.lyrics } : {}),
   };
 }
 
@@ -350,7 +490,7 @@ export function getAutoplay(afterTrackId: string, excludeIds: string[] = []): Pr
 export type TrackLyrics = {
   language?: string;
   translationLanguage?: string;
-  lines: { startMs: number; text: string; transliteration?: string; translation?: string }[];
+  lines?: { startMs: number; text: string; transliteration?: string; translation?: string }[];
   unsyncedText?: string;
   unsyncedTranslation?: string;
 };
@@ -362,7 +502,7 @@ export type TrackDetail = Omit<ApiTrack, "albumTitle" | "albumSlug"> & {
 };
 
 export function getTrackDetail(slug: string): Promise<TrackDetail> {
-  return apiJson("GET", `/api/catalog/tracks/${encodeURIComponent(slug)}`);
+  return apiJson<{ detail: TrackDetail }>("GET", `/api/catalog/detail/track/${encodeURIComponent(slug)}?page=1`).then((result) => result.detail);
 }
 
 export function getTrackLyrics(slug: string): Promise<{ lyrics: TrackLyrics | null }> {
@@ -389,7 +529,7 @@ export type DownloadedFile = { filename: string; path: string; sizeBytes: number
 
 export async function downloadToDevice(url: string, filename: string): Promise<DownloadedFile> {
   if (!isNativeDesktop) {
-    throw new ApiError(0, "Offline downloads need the installed desktop app (the browser preview cannot save files).");
+    throw new ApiError(0, "Offline downloads are available in the installed desktop app.");
   }
   return invoke<DownloadedFile>("download_file", { url, filename });
 }

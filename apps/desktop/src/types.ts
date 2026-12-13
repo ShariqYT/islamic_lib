@@ -1,5 +1,13 @@
 export type TrackSource = "local" | "online" | "download";
 
+export type CatalogLyrics = {
+  language?: string;
+  translationLanguage?: string;
+  lines?: { startMs: number; text: string; transliteration?: string; translation?: string }[];
+  unsyncedText?: string;
+  unsyncedTranslation?: string;
+};
+
 export type Track = {
   id: string;
   title: string;
@@ -13,6 +21,8 @@ export type Track = {
   plays?: number;
   path?: string;
   lyrics?: string;
+  /** Published lyrics returned by the online catalog, including translations. */
+  catalogLyrics?: CatalogLyrics | null;
   genre?: string;
   mood?: string;
   /** Seconds into the track where the listener last left it. */

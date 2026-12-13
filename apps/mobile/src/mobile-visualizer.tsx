@@ -1,0 +1,138 @@
+import { useEffect, useRef } from 'react';
+import type { VisualizerFps, VisualizerMode, VisualizerQuality } from './player-preferences';
+
+type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; powerMode: 'power-saver' | 'balanced' | 'performance' };
+
+/** Desktop-inspired decorative renderer. It does not access the microphone. */
+export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const propsRef = useRef({ mode, quality, fps, playing, powerMode });
+  const wakeRef = useRef<() => void>(() => {});
+  useEffect(() => { propsRef.current = { mode, quality, fps, playing, powerMode }; wakeRef.current(); }, [mode, quality, fps, playing, powerMode]);
+  useEffect(() => {
+    if (powerMode === 'power-saver') return;
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d', { alpha: true, desynchronized: true });
+    if (!canvas || !context) return;
+    let frame = 0, previous = 0, last = 0, width = 1, height = 1, energy = propsRef.current.playing ? 1 : 0;
+    let accent = { r: 184, g: 166, b: 255 }, accentHex = '', nebulaAngle = 0, ncsAngle = 0;
+    const values = new Float32Array(120);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, rect.width); height = Math.max(1, rect.height);
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(width * ratio)); canvas.height = Math.max(1, Math.round(height * ratio));
+      context.setTransform(ratio, 0, 0, ratio, 0, 0); draw(performance.now());
+    };
+    const readAccent = () => {
+      const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#b8a6ff';
+      if (value === accentHex) return;
+      accentHex = value;
+      const match = value.match(/^#([\da-f]{3}|[\da-f]{6})$/i);
+      if (!match) return;
+      const hex = match[1]!.length === 3 ? [...match[1]!].map((part) => part + part).join('') : match[1]!;
+      const rgb = Number.parseInt(hex, 16); accent = { r: rgb >> 16 & 255, g: rgb >> 8 & 255, b: rgb & 255 };
+    };
+    readAccent();
+    const draw = (now: number) => {
+      const p = propsRef.current;
+      const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 1 / 60; previous = now;
+      const target = p.playing ? 1 : 0;
+      energy = reducedMotion ? target : energy + (target - energy) * (1 - Math.exp(-2.7 * dt));
+      if (Math.abs(target - energy) < .004) energy = target;
+      const { r, g, b } = accent;
+      const t = now / 1000;
+      context.clearRect(0, 0, width, height);
+      context.globalAlpha = 1;
+      const bg = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * .62);
+      bg.addColorStop(0, `rgba(${r},${g},${b},${.08 + energy * .08})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+      context.fillStyle = bg; context.fillRect(0, 0, width, height);
+      const quality = p.powerMode === 'balanced' ? 'efficient' : p.quality;
+      const limit = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
+      for (let i = 0; i < values.length; i++) {
+        const q = i / 120;
+        const envelope = Math.max(.28, 1 - Math.abs(q - .42) * 1.35);
+        const wave = Math.sin(t * 2.4 + i * .38) * .55 + Math.sin(t * 3.9 + i * .15 + 1.7) * .3 + Math.sin(t * 1.2 + i * 1.02 + 4.2) * .18;
+        values[i] = (.12 + Math.max(.05, (.54 + wave * .42) * envelope) * energy) * (.68 + .32 * Math.sin(t * 1.2 + i * .1));
+      }
+      context.fillStyle = `rgb(${r},${g},${b})`; context.strokeStyle = `rgb(${r},${g},${b})`;
+      context.lineCap = 'round'; context.lineJoin = 'round';
+      if (p.mode === 'Waveform') {
+        const gradient = context.createLinearGradient(0, 0, width, 0);
+        gradient.addColorStop(0, `rgba(${r},${g},${b},.05)`); gradient.addColorStop(.2, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(.8, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(1, `rgba(${r},${g},${b},.05)`);
+        context.strokeStyle = gradient; context.lineWidth = 2; context.beginPath();
+        for (let i = 0; i <= 180; i++) {
+          const q = i / 180, envelope = Math.sin(q * Math.PI);
+          const y = height / 2 + Math.sin(q * 25 + t * 5.2) * height * (.23 + .08 * energy) * envelope;
+          if (!i) context.moveTo(0, y); else context.lineTo(q * width, y);
+        }
+        context.stroke(); context.globalAlpha = .18; context.lineWidth = 7; context.stroke(); context.globalAlpha = 1;
+      } else if (p.mode === 'Mirror') {
+        const count = Math.min(limit, 72), gap = 3, barWidth = (width - gap * (count - 1)) / count, mid = height / 2;
+        for (let i = 0; i < count; i++) {
+          const sample = values[Math.floor((i / count) ** 2.1 * 86)] ?? .1, h = Math.max(2, sample * mid * .88);
+          context.globalAlpha = .35 + sample * .58; context.beginPath(); context.roundRect(i * (barWidth + gap), mid - h, barWidth, h * 2, 3); context.fill();
+        }
+        context.globalAlpha = 1;
+      } else if (p.mode === 'Halo' || p.mode === 'NCS') {
+        const cx = width / 2, cy = height / 2, minDim = Math.min(width, height), count = p.mode === 'NCS' ? limit * 2 : Math.min(limit, 68);
+        const base = minDim * (p.mode === 'NCS' ? .19 : .25);
+        if (p.mode === 'NCS') ncsAngle += .003 + energy * .002; else nebulaAngle += .006 + energy * .012;
+        context.beginPath(); context.arc(cx, cy, base, 0, Math.PI * 2); context.lineWidth = p.mode === 'NCS' ? 2 : 1;
+        context.globalAlpha = .38 + energy * .36; context.stroke();
+        for (let i = 0; i < count; i++) {
+          const sample = values[Math.floor(i / count * 100)] ?? .12;
+          const angle = i / count * Math.PI * 2 + (p.mode === 'NCS' ? ncsAngle : 0);
+          const inner = p.mode === 'NCS' ? base * .98 : base * (.76 + (i % 3) * .08);
+          const outer = inner + sample * minDim * (p.mode === 'NCS' ? .23 : .18);
+          context.globalAlpha = .2 + sample * .7; context.lineWidth = p.mode === 'NCS' ? 1.5 : 2;
+          context.beginPath(); context.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner); context.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer); context.stroke();
+        }
+        context.globalAlpha = 1;
+        const glow = context.createRadialGradient(cx, cy, base * .15, cx, cy, base * 2.5);
+        glow.addColorStop(0, `rgba(${r},${g},${b},.2)`); glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        context.fillStyle = glow; context.fillRect(0, 0, width, height);
+      } else if (p.mode === 'Nebula') {
+        const cx = width / 2, cy = height / 2, reach = Math.min(width, height) * .45;
+        nebulaAngle += .003 + energy * .012;
+        const count = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
+        for (let i = 0; i < count; i++) {
+          const q = i / count, sample = values[Math.floor(q * 90)] ?? .1;
+          const angle = i * 2.399963 + nebulaAngle, orbit = (.15 + q * .82) * reach * (1 + sample * .28);
+          const x = cx + Math.cos(angle) * orbit, y = cy + Math.sin(angle) * orbit;
+          const radius = 1 + sample * 3.5, glow = context.createRadialGradient(x, y, 0, x, y, radius * 4);
+          glow.addColorStop(0, `rgba(${r},${g},${b},${.38 + sample * .5})`); glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          context.fillStyle = glow; context.beginPath(); context.arc(x, y, radius * 4, 0, Math.PI * 2); context.fill();
+        }
+      } else {
+        const count = Math.min(limit, 84), gap = 3, barWidth = (width - gap * (count - 1)) / count, base = height * .9;
+        for (let i = 0; i < count; i++) {
+          const q = i / count, sample = values[Math.floor(q ** 2.1 * 86)] ?? .1;
+          const h = Math.max(2, sample * height * .72); context.globalAlpha = .28 + sample * .68;
+          context.beginPath(); context.roundRect(i * (barWidth + gap), base - h, barWidth, h, 4); context.fill();
+        }
+        context.globalAlpha = 1;
+      }
+    };
+    const step = (now: number) => {
+      frame = 0;
+      const p = propsRef.current;
+      const interval = p.powerMode === 'balanced' ? Math.max(1000 / 30, p.fps === 'auto' ? 0 : 1000 / p.fps) : p.fps === 'auto' ? 0 : 1000 / p.fps;
+      if (!last || !interval || now - last >= interval - 2) { draw(now); last = now; }
+      const settled = !p.playing && energy < .005;
+      if (!settled && !document.hidden && !reducedMotion) frame = requestAnimationFrame(step);
+    };
+    const wake = () => {
+      if (reducedMotion) { draw(performance.now()); return; }
+      if (!frame && !document.hidden) frame = requestAnimationFrame(step);
+    };
+    const accentObserver = new MutationObserver(readAccent);
+    accentObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
+    wakeRef.current = wake;
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas); document.addEventListener('visibilitychange', wake); resize(); wake();
+    return () => { wakeRef.current = () => {}; cancelAnimationFrame(frame); observer.disconnect(); accentObserver.disconnect(); document.removeEventListener('visibilitychange', wake); };
+  }, [powerMode]);
+  return <canvas className="mobile-visualizer" ref={canvasRef} aria-label="Decorative music visualizer. No microphone access is used." />;
+}

@@ -42,7 +42,7 @@ export function catalogArtwork(url?: string | null): string | null {
   } catch { return null; }
 }
 
-export function Artwork({ file, url, className = 'art' }: { file?: Blob; url?: string | null; className?: string }) {
+export function Artwork({ file, url, localSource, className = 'art' }: { file?: Blob; url?: string | null; localSource?: string | null; className?: string }) {
   const element = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function Artwork({ file, url, className = 'art' }: { file?: Blob; url?: s
     const observer = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } }, { rootMargin: '150px' });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [file, url]);
+  }, [file, url, localSource]);
   useEffect(() => {
     if (!file || !visible) { setLocalUrl(null); return; }
     let cancelled = false;
@@ -65,6 +65,6 @@ export function Artwork({ file, url, className = 'art' }: { file?: Blob; url?: s
     });
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [file, visible]);
-  const source = visible && !failed ? (file ? localUrl : catalogArtwork(url)) : null;
+  const source = visible && !failed ? (file ? localUrl : localSource || catalogArtwork(url)) : null;
   return <span ref={element} className={`${className} artwork-frame`}>{source ? <img src={source} alt="" loading="lazy" onError={() => setFailed(true)}/> : <Music2 size={22}/>}</span>;
 }

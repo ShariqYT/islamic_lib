@@ -42,15 +42,15 @@ export function StartupSplash() {
 
     void Promise.race([
       fontsReady,
-      new Promise((resolve) => window.setTimeout(resolve, 900)),
+      new Promise((resolve) => window.setTimeout(resolve, 300)),
     ]).then(() => {
       const elapsed = performance.now() - start;
-      const hold = reduce ? 60 : Math.max(0, 580 - elapsed);
+      const hold = reduce ? 30 : Math.max(0, 220 - elapsed);
       leaveTimer = window.setTimeout(() => setPhase("leaving"), hold);
     });
 
-    failsafeTimer = window.setTimeout(() => setPhase("leaving"), 2200);
-    goneTimer = window.setTimeout(() => setPhase("done"), 2900);
+    failsafeTimer = window.setTimeout(() => setPhase("leaving"), 900);
+    goneTimer = window.setTimeout(() => setPhase("done"), 1200);
 
     return () => {
       window.cancelAnimationFrame(rafId);
@@ -118,7 +118,7 @@ export function StartupSplash() {
         <span className="splash-status-label">Preparing your listening room…</span>
       </div>
       <div className="splash-foot-themed" aria-hidden="true">
-        ISLAMICLIB · DESKTOP STUDIO EDITION
+        ISLAMICLIB
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -32,9 +32,9 @@ import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
-import { ExpandedStage } from "./components/NowPlayingDeck";
-import { ZenMode } from "./components/ZenMode";
-import { MiniPlayerPiP } from "./components/MiniPlayerPiP";
+const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
+const ZenMode = lazy(() => import("./components/ZenMode").then((m) => ({ default: m.ZenMode })));
+const MiniPlayerPiP = lazy(() => import("./components/MiniPlayerPiP").then((m) => ({ default: m.MiniPlayerPiP })));
 import { SelectionBar } from "./components/SelectionBar";
 import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
@@ -124,6 +124,7 @@ const themeCommands: { id: ThemeId; title: string }[] = [
 
 export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
   const setToast = (message: string) => {
@@ -134,6 +135,9 @@ export function App() {
     }
   };
   const page = usePlayer((s) => s.page);
+  const expanded = usePlayer((s) => s.expanded);
+  const zenMode = usePlayer((s) => s.zenMode);
+  const miniPlayer = usePlayer((s) => s.miniPlayer);
   const libraryTracks = usePlayer((s) => s.tracks);
   const accent = usePlayer((s) => s.accent);
   const theme = usePlayer((s) => s.theme);
@@ -146,6 +150,14 @@ export function App() {
   const tick = usePlayer((s) => s.tick);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setPlayerOverlays((mounted) => ({
+      expanded: mounted.expanded || expanded,
+      zen: mounted.zen || zenMode,
+      mini: mounted.mini || miniPlayer,
+    }));
+  }, [expanded, zenMode, miniPlayer]);
 
   useEffect(() => {
     installErrorLog();
@@ -633,9 +645,11 @@ export function App() {
           </motion.div>
         </AnimatePresence>
       </Stage>
-      <ExpandedStage />
-      <ZenMode />
-      <MiniPlayerPiP />
+      <Suspense fallback={null}>
+        {playerOverlays.expanded && <ExpandedStage />}
+        {playerOverlays.zen && <ZenMode />}
+        {playerOverlays.mini && <MiniPlayerPiP />}
+      </Suspense>
       <SelectionBar />
       <CommandPalette
         open={paletteOpen}
@@ -748,7 +762,7 @@ function CommandPalette({
           {
             kind: "action" as const,
             title: "Play or pause playback",
-            detail: isNativeDesktop ? "Local audio" : "Unavailable in browser preview",
+            detail: isNativeDesktop ? "Local audio" : "Available in the installed desktop app",
             icon: playing ? Pause : Play,
             id: "play",
           },

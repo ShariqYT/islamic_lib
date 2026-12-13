@@ -21,7 +21,10 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$APPDATA/downloads/*"
+          "$APPDATA/downloads/*",
+          "$APPDATA/recordings/*",
+          "$APPDATA/recording-artwork/*",
+          "$APPDATA/quran-audio/*"
         ]
       }
     }

@@ -38,6 +38,7 @@ import { VISUALIZER_OPTIONS } from "../lib/visualizer";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
+import { getTrackLyrics } from "../services/api";
 
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
@@ -77,6 +78,9 @@ export function ExpandedStage() {
     setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const [catalogLyricsState, setCatalogLyricsState] = useState<{ trackId: string; status: "loading" | "error" } | null>(null);
+  const [lyricsRetryKey, setLyricsRetryKey] = useState(0);
+  const isCatalogTrack = Boolean(track && (track.source === "online" || (track.source === "download" && track.slug)));
   const navigate = useNavigate();
   const openStats = () => {
     setExpanded(false);
@@ -95,6 +99,24 @@ export function ExpandedStage() {
   }, [expanded, setExpanded]);
 
   const favorite = track ? favorites.includes(track.id) : false;
+
+  useEffect(() => {
+    if (!expanded || !isCatalogTrack || !track?.slug || track.catalogLyrics !== undefined) {
+      setCatalogLyricsState(null);
+      return;
+    }
+    let cancelled = false;
+    const trackId = track.id;
+    setCatalogLyricsState({ trackId, status: "loading" });
+    void getTrackLyrics(track.slug).then(({ lyrics }) => {
+      if (cancelled || usePlayer.getState().currentId !== track.id) return;
+      usePlayer.getState().addOnlineTracks([{ ...track, catalogLyrics: lyrics }]);
+    }).catch(() => {
+      if (cancelled || usePlayer.getState().currentId !== trackId) return;
+      setCatalogLyricsState({ trackId, status: "error" });
+    });
+    return () => { cancelled = true; };
+  }, [expanded, isCatalogTrack, track?.id, track?.slug, track?.source, track?.catalogLyrics, lyricsRetryKey]);
 
   return (
     <AnimatePresence>
@@ -132,7 +154,7 @@ export function ExpandedStage() {
               </HintTooltip>
               <div className="expanded-top-center">
                 <span className="eyebrow">NOW PLAYING · FULL SCREEN</span>
-                <small>{!isNativeDesktop ? "Browser preview" : track.path ? "Local audio · device file" : "Online catalog · streaming"}</small>
+                <small>{track.path ? "Local audio · device file" : "Online catalog · streaming"}</small>
               </div>
               <div className="expanded-top-actions">
                 <HintTooltip label="Connect, Cast & Audio Output (C)" side="bottom">
@@ -293,7 +315,10 @@ export function ExpandedStage() {
                   </div>
                 </div>
 
-                <ExpandedTabs />
+                <ExpandedTabs
+                  catalogLyricsState={catalogLyricsState}
+                  onRetryLyrics={() => setLyricsRetryKey((key) => key + 1)}
+                />
               </div>
             </div>
           </motion.div>
@@ -303,7 +328,10 @@ export function ExpandedStage() {
 }
 
 /** Tabs inside the full-screen player: Lyrics · Queue · Equalizer. */
-function ExpandedTabs() {
+function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
+  catalogLyricsState: { trackId: string; status: "loading" | "error" } | null;
+  onRetryLyrics: () => void;
+}) {
   const setLyricsOpen = usePlayer((s) => s.setLyricsOpen);
   const queueOpen = usePlayer((s) => s.queueOpen);
   const setQueueOpen = usePlayer((s) => s.setQueueOpen);
@@ -312,6 +340,7 @@ function ExpandedTabs() {
   const currentId = usePlayer((s) => s.currentId);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+  const isCatalogTrack = Boolean(track && (track.source === "online" || (track.source === "download" && track.slug)));
   const queue = usePlayer((s) => s.queue);
   const removeQueued = usePlayer((s) => s.removeQueued);
   const moveInQueue = usePlayer((s) => s.moveInQueue);
@@ -405,7 +434,13 @@ function ExpandedTabs() {
       </div>
 
       <div className="expanded-tab-panel" role="tabpanel">
-        {active === "lyrics" && (track ? <Lyrics track={track} elapsed={elapsed} /> : null)}
+        {active === "lyrics" && (track ? <Lyrics
+          track={track}
+          elapsed={elapsed}
+          loading={isCatalogTrack && track.catalogLyrics === undefined && !(catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "error")}
+          loadError={catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "error"}
+          onRetry={onRetryLyrics}
+        /> : null)}
         {active === "eq" && <EqPanel idSuffix="expanded" />}
         {active === "queue" && (
           <div className="deck-queue expanded-queue">
@@ -489,7 +524,52 @@ function ExpandedTabs() {
   );
 }
 
-function Lyrics({ track, elapsed }: { track: Track; elapsed: number }) {
+function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track; elapsed: number; loading: boolean; loadError: boolean; onRetry: () => void }) {
+  const isCatalogTrack = track.source === "online" || (track.source === "download" && Boolean(track.slug));
+  if (loading) return (
+    <div className="lyrics-panel">
+      <span className="overline">CATALOG LYRICS</span>
+      <p>Loading published lyrics…</p>
+    </div>
+  );
+  if (loadError) return (
+    <div className="lyrics-panel">
+      <span className="overline">LYRICS UNAVAILABLE</span>
+      <p>Catalog lyrics could not be loaded. Check your connection and try again.</p>
+      <button className="text-button" type="button" onClick={onRetry}>Retry lyrics</button>
+    </div>
+  );
+  const catalog = track.catalogLyrics;
+  if (catalog) {
+    const synced = catalog.lines ?? [];
+    const current = synced.reduce((last, line, index) => (line.startMs <= elapsed * 1000 ? index : last), -1);
+    if (synced.length) return (
+      <div className="lyrics-panel expanded-lyrics">
+        <span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>
+        {synced.map((line, index) => (
+          <div key={`${index}-${line.startMs}`} className={`catalog-lyric-line ${index === current ? "lyric-current" : ""}`}>
+            <p>{line.text}</p>
+            {line.transliteration && <p className="lyric-sub" dir="auto">{line.transliteration}</p>}
+            {line.translation && <p className="lyric-translation" dir="auto">{line.translation}</p>}
+          </div>
+        ))}
+      </div>
+    );
+    const plain = catalog.unsyncedText?.trim();
+    const translation = catalog.unsyncedTranslation?.trim();
+    if (plain || translation) return (
+      <div className="lyrics-panel expanded-lyrics">
+        {plain && <><span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>{plain.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={`lyric-${index}`} dir="auto">{line}</p>)}</>}
+        {translation && <div className="catalog-translation-block"><span className="overline">TRANSLATION{catalog.translationLanguage ? ` · ${catalog.translationLanguage}` : ""}</span>{translation.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={`translation-${index}`} dir="auto">{line}</p>)}</div>}
+      </div>
+    );
+  }
+  if (isCatalogTrack && catalog !== undefined) return (
+    <div className="lyrics-panel">
+      <span className="overline">NO PUBLISHED LYRICS</span>
+      <p>No published lyrics are available for this recording yet.</p>
+    </div>
+  );
   const lines = track.lyrics
     ?.trim()
     .split(/\r?\n/)

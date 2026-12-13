@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { readQuranState, writeQuranState } from './quran-tools';
+import { readQuranState, writeQuranState } from './quran-state';
 
 let data = '';
 beforeEach(() => {

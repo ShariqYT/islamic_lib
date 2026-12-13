@@ -5,7 +5,6 @@ import {
   AudioLines,
   BatteryCharging,
   BookOpen,
-  Briefcase,
   Check,
   ChevronDown,
   ChevronRight,
@@ -18,6 +17,7 @@ import {
   FolderPlus,
   Gauge,
   Globe,
+  Briefcase,
   Grid2X2,
   HardDrive,
   Heart,
@@ -62,13 +62,13 @@ import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
 import { EqPanel } from "../components/EqPanel";
 import { UpdateChecker } from "../components/UpdateChecker";
+import { openExternal } from "../lib/openExternal";
 import { Slider } from "../components/ui/slider";
 import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
 import { notify } from "../services/api";
-import { openExternal } from "../lib/openExternal";
 import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
 
 // Route-level pages are code-split: the core home/library experience ships in
@@ -2029,67 +2029,27 @@ function SettingsPage() {
         </div>
 
         <div className="settings-stack">
-          {/* ---------- ABOUT & CREDITS (AT TOP OF SETTINGS) ---------- */}
+          {/* ---------- ABOUT & UPDATES (AT TOP OF SETTINGS) ---------- */}
           <section className="settings-group" data-settings-section="about">
             <div className="settings-group-title">
-              <span className="eyebrow">UPDATES &amp; CREDITS</span>
+              <span className="eyebrow">APP UPDATES</span>
               <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
               <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
             </div>
             <UpdateChecker />
             <div className="about-credit">
-              <span className="overline">Coming soon</span>
-              <p>Advanced video playback is planned for a future release. Video playback is not available yet.</p>
-            </div>
-            <div className="about-credit">
-              <span className="overline">Built by</span>
+              <span className="overline">DEVELOPER</span>
               <div className="about-credit-row">
                 <div className="about-credit-avatar" aria-hidden="true">MS</div>
                 <div>
                   <div className="about-credit-name">Mohammad Shariq</div>
-                  <a
-                    className="about-credit-site"
-                    href="https://shariqmohammad.vercel.app"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openExternal("https://shariqmohammad.vercel.app");
-                    }}
-                  >
-                    https://shariqmohammad.vercel.app
-                  </a>
+                  <a className="about-credit-site" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}>shariqmohammad.vercel.app</a>
                 </div>
               </div>
               <div className="chip-row">
-                <a
-                  className="filter-chip"
-                  href="https://shariqmohammad.vercel.app"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://shariqmohammad.vercel.app");
-                  }}
-                >
-                  <Globe size={12} /> Website · shariqmohammad.vercel.app <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://github.com/ShariqYT"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://github.com/ShariqYT");
-                  }}
-                >
-                  <Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} />
-                </a>
-                <a
-                  className="filter-chip"
-                  href="https://www.linkedin.com/in/mohd-shariq-sheikh/"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/");
-                  }}
-                >
-                  <Briefcase size={12} /> LinkedIn · mohd-shariq-sheikh <ChevronRight size={12} />
-                </a>
+                <a className="filter-chip" href="https://github.com/ShariqYT" onClick={(event) => { event.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} /></a>
+                <a className="filter-chip" href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(event) => { event.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><Briefcase size={12} /> LinkedIn <ChevronRight size={12} /></a>
+                <a className="filter-chip" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><Globe size={12} /> Website <ChevronRight size={12} /></a>
               </div>
             </div>
           </section>
@@ -2106,7 +2066,11 @@ function SettingsPage() {
               <div className="label">
                 <b>Power &amp; graphics profile</b>
                 <small>
-                  Power Saving disables animations, drop-shadows, and audio visualizer, and replaces transparent acrylic blur with solid colors for low-end devices.
+                  {powerMode === "power-saver"
+                    ? "Disables animations, particles, blur, shadows and the audio visualizer to minimize graphics work."
+                    : powerMode === "balanced"
+                      ? "Keeps motion subtle, caps the visualizer at 60 FPS, skips particles and prefers the lighter Mica window material."
+                      : "Enables the selected visualizer quality and frame rate, animated player effects, particles and live Acrylic material."}
                 </small>
               </div>
               <div className="mode-switch" role="radiogroup" aria-label="Power and graphics profile">
@@ -2302,12 +2266,14 @@ function SettingsPage() {
             <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
               <span className="stat-dot" />
               <div>
-                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Desktop audio ready" : "Desktop playback required"}</b>
+                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Local audio ready" : "Local audio"}</b>
                 <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
-                  {isNativeDesktop ? "Folder scanning and audio playback stay on this device." : "The browser preview does not access local folders or output audio."}
+                  {isNativeDesktop
+                    ? "Folder scanning and playback are ready on this device."
+                    : "Open the desktop player to scan folders and play recordings from this device."}
                 </small>
               </div>
-              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "PREVIEW"}</span>
+              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "LOCAL AUDIO"}</span>
             </div>
           </section>
 

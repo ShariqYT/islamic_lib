@@ -1,0 +1,61 @@
+import { BatteryCharging, Check, Gauge, Monitor, Moon, Sun, Zap } from 'lucide-react';
+import { themes, surfaceMaterials } from '../../desktop/src/lib/themes';
+import type { AppearanceMode, PowerMode, SurfaceMaterial, ThemeId, UiLanguage } from '../../desktop/src/types';
+import { EqualizerPanel } from './equalizer-panel';
+import { AndroidUpdatePanel } from './android-update-panel';
+import type { PlayerPreferences } from './player-preferences';
+import type { MobileAppSettings } from './app-settings';
+import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
+import { openExternalNative } from './native-player';
+
+const accents = [...new Set(['#ff7182', '#f39c6b', '#e5c07b', '#a7d78f', '#8dd6c7', '#79c8ee', '#b8a6ff', '#fa8baf', '#6fe0c0', '#bd9aff', ...themes.map((item) => item.accent)])];
+const appearances: { id: AppearanceMode; label: string; Icon: typeof Monitor }[] = [
+  { id: 'system', label: 'System', Icon: Monitor }, { id: 'light', label: 'Light', Icon: Sun }, { id: 'dark', label: 'Dark', Icon: Moon },
+];
+const powerModes: { id: PowerMode; label: string; Icon: typeof Gauge }[] = [
+  { id: 'power-saver', label: 'Power saving', Icon: BatteryCharging }, { id: 'balanced', label: 'Balanced', Icon: Gauge }, { id: 'performance', label: 'Full effects', Icon: Zap },
+];
+
+export function SettingsPanel({
+  settings, theme, player, signedIn, onSettings, onTheme, onPlayer, onOpenAccount, onOpenLibrary, onReset,
+}: {
+  settings: MobileAppSettings; theme: ThemeId; player: PlayerPreferences; signedIn: boolean;
+  onSettings: (value: MobileAppSettings) => void; onTheme: (value: ThemeId) => void;
+  onPlayer: (value: PlayerPreferences) => void; onOpenAccount: () => void; onOpenLibrary: () => void; onReset: () => void;
+}) {
+  const renderTheme = (mode: 'dark' | 'light') => <div className="settings-theme-grid">{themes.filter((item) => item.mode === mode).map((item) => <button type="button" key={item.id} className={`settings-theme${theme === item.id ? ' selected' : ''}`} aria-pressed={theme === item.id} onClick={() => onTheme(item.id)}><span className="settings-theme-swatches" style={{ background: item.swatches[0] }}><i style={{ background: item.swatches[1] }}/><b style={{ background: item.swatches[2] }}/>{theme === item.id && <Check size={14}/>}</span><strong>{item.name}</strong><small>{item.hint}</small></button>)}</div>;
+  const openDeveloperWebsite = () => void openExternalNative('https://shariqmohammad.vercel.app').catch(() => { window.open('https://shariqmohammad.vercel.app', '_blank', 'noopener,noreferrer'); });
+
+  return <LocalizedTree language={useMobileLanguage()}><div className="settings-panel">
+    <AndroidUpdatePanel/>
+
+    <section className="settings-card"><p className="eyebrow">THE ROOM &amp; PERFORMANCE</p><h2>Appearance &amp; power</h2>
+      <div className="settings-field"><strong>Power and graphics</strong><small>{settings.powerMode === 'power-saver' ? 'Turns off animations, blur, shadows, artwork backdrops and the visualizer.' : settings.powerMode === 'balanced' ? 'Limits the visualizer to 30 FPS and efficient detail with lighter artwork and panel effects.' : 'Enables the selected visualizer quality and frame rate with full artwork and panel effects.'}</small><div className="settings-choice-row">{powerModes.map(({ id, label, Icon }) => <button type="button" key={id} className={settings.powerMode === id ? 'selected' : ''} aria-pressed={settings.powerMode === id} onClick={() => onSettings({ ...settings, powerMode: id })}><Icon size={15}/>{label}</button>)}</div></div>
+      <div className="settings-field"><strong>Interface appearance</strong><small>System follows Android’s light or dark setting.</small><div className="settings-choice-row">{appearances.map(({ id, label, Icon }) => <button type="button" key={id} className={settings.appearanceMode === id ? 'selected' : ''} aria-pressed={settings.appearanceMode === id} onClick={() => onSettings({ ...settings, appearanceMode: id })}><Icon size={15}/>{label}</button>)}</div></div>
+      <div className="settings-field"><strong>Dark atmospheres</strong>{renderTheme('dark')}</div><div className="settings-field"><strong>Light atmospheres</strong>{renderTheme('light')}</div>
+      <div className="settings-field"><strong>Accent color</strong><div className="settings-accent-grid">{accents.map((accent) => <button type="button" key={accent} aria-label={`Accent ${accent}`} aria-pressed={settings.accent === accent} className={settings.accent === accent ? 'selected' : ''} style={{ background: accent }} onClick={() => onSettings({ ...settings, accent })}>{settings.accent === accent && <Check size={15}/>}</button>)}</div></div>
+      <div className="settings-field"><strong>Surface material</strong><small>Visual treatment for cards and panels.</small><div className="settings-material-grid">{surfaceMaterials.map((material) => <button type="button" key={material.id} className={settings.surfaceMaterial === material.id ? 'selected' : ''} aria-pressed={settings.surfaceMaterial === material.id} onClick={() => onSettings({ ...settings, surfaceMaterial: material.id as SurfaceMaterial })}><b>{material.name}</b><small>{material.detail}</small></button>)}</div></div>
+    </section>
+
+    <section className="settings-card"><p className="eyebrow">LISTENING</p><h2>Sound &amp; playback</h2>
+      <label className="field">Default volume <span>{player.volume}%</span><input type="range" min={0} max={100} value={player.volume} onChange={(event) => onPlayer({ ...player, volume: Number(event.target.value) })}/></label>
+      <label className="field">Playback speed<select value={player.speed} onChange={(event) => onPlayer({ ...player, speed: Number(event.target.value) })}>{[0.25, 0.5, 0.75, 0.8, 1, 1.1, 1.25, 1.5, 1.75, 2].map((speed) => <option key={speed} value={speed}>{speed}×</option>)}</select></label>
+      <label className="field">Visualizer style<select value={player.visualizerMode} onChange={(event) => onPlayer({ ...player, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode}>{mode}</option>)}</select></label>
+      <label className="field">Visualizer quality<select value={player.visualizerQuality} onChange={(event) => onPlayer({ ...player, visualizerQuality: event.target.value as PlayerPreferences['visualizerQuality'] })}><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="high">High</option></select></label>
+      <label className="field">Visualizer frame rate<select value={String(player.visualizerFps)} onChange={(event) => onPlayer({ ...player, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label>
+      <div className="settings-player-modes"><button type="button" className={player.shuffle ? 'selected' : ''} aria-pressed={player.shuffle} onClick={() => onPlayer({ ...player, shuffle: !player.shuffle })}>Shuffle {player.shuffle ? 'on' : 'off'}</button><button type="button" className={player.repeatMode !== 'off' ? 'selected' : ''} onClick={() => onPlayer({ ...player, repeatMode: player.repeatMode === 'off' ? 'all' : player.repeatMode === 'all' ? 'one' : 'off' })}>Repeat {player.repeatMode}</button></div>
+      <EqualizerPanel settings={player} onChange={onPlayer} note="Five-band EQ · presets · saved on this device"/>
+      <label className="settings-toggle"><span><strong>Crossfade</strong><small>Blend into the next queued recording.</small></span><input type="checkbox" checked={player.crossfadeEnabled} onChange={(event) => onPlayer({ ...player, crossfadeEnabled: event.target.checked })}/></label>
+      {player.crossfadeEnabled && <label className="field">Crossfade length <span>{player.crossfadeSeconds}s</span><input type="range" min={1} max={12} step={1} value={player.crossfadeSeconds} onChange={(event) => onPlayer({ ...player, crossfadeSeconds: Number(event.target.value) })}/></label>}
+    </section>
+
+    <section className="settings-card"><p className="eyebrow">ACCOUNT &amp; LANGUAGE</p><h2>Your IslamicLib account</h2><div className="settings-status"><span><strong>{signedIn ? 'Signed in' : 'Not signed in'}</strong><small>{signedIn ? 'Streaming, downloads and sync are available.' : 'Sign in to stream, download and sync.'}</small></span><button className="text-button" onClick={onOpenAccount}>{signedIn ? 'Manage account' : 'Sign in'}</button></div><label className="field">App language<select value={settings.language} onChange={(event) => onSettings({ ...settings, language: event.target.value as UiLanguage })}><option value="en">English</option><option value="ur">اردو</option><option value="ar">العربية</option></select></label><p className="footnote">Urdu and Arabic use right-to-left layout. Qur’an translation has its own setting.</p></section>
+
+    <section className="settings-card"><p className="eyebrow">WORSHIP</p><h2>Prayer alerts</h2><label className="settings-toggle"><span><strong>Prayer-time alerts</strong><small>Show an alert when prayer time enters while IslamicLib is open.</small></span><input type="checkbox" checked={settings.prayerAlerts} onChange={(event) => onSettings({ ...settings, prayerAlerts: event.target.checked })}/></label><p className="footnote">Place, calculation method and Asr madhab are set in Practice. To receive reminders in the background, enable Android notifications in the Reminders section.</p></section>
+
+    <section className="settings-card"><p className="eyebrow">PRIVATE BY DESIGN</p><h2>Local library</h2><p className="footnote">Recordings and folders stay in this app’s private storage. Removing an imported recording does not delete its original file.</p><button className="wide-action" onClick={onOpenLibrary}><span>Open your library<small>Folders, playlists, favorites, downloads and listening insights</small></span></button></section>
+    <section className="settings-card"><p className="eyebrow">DEVELOPER CREDITS</p><h2>Mohammad Shariq</h2><p className="footnote">IslamicLib is created and maintained by Mohammad Shariq.</p><button className="text-button" type="button" onClick={openDeveloperWebsite}>Personal website</button></section>
+    <section className="settings-reset"><span><strong>Restore IslamicLib defaults</strong><small>Reset appearance and playback preferences. Library, account, reminders and downloads stay as they are.</small></span><button className="text-button" onClick={onReset}>Reset defaults</button></section>
+  </div></LocalizedTree>;
+}
+

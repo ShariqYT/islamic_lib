@@ -149,7 +149,7 @@ function useResolvedPlace() {
 
   const useMyLocation = () => {
     if (!("geolocation" in navigator)) {
-      setGeoError("Geolocation is not available in this WebView.");
+      setGeoError("Location services are not available here.");
       return;
     }
     navigator.geolocation.getCurrentPosition(

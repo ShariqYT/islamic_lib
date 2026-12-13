@@ -1,46 +1,86 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
-import { ArrowLeft, ArrowRight, BookOpen, Compass, Download, Headphones, Heart, Home, Library, ListMusic, MoonStar, Pause, Play, Plus, Search, ChevronUp, ChevronDown, Settings2, SkipBack, SkipForward, Trash2, X } from 'lucide-react';
-import surahs from '../../mobile-rn/src/assets/quran-surahs.json';
-import { duas } from '../../desktop/src/data/duas';
+import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Cast, ChevronDown, ChevronUp, Compass, Download, Gauge, Headphones, Heart, Home, Library, ListMusic, Maximize2, MoonStar, Pause, Play, Plus, Radio, Repeat2, Search, Settings2, Shuffle, SkipBack, SkipForward, Trash2, X, Zap } from 'lucide-react';
 import { getSurah, recitationUrl, quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode, type Surah } from '../../desktop/src/services/quran';
 import { computePrayerTimes, prayerPlaces, prayerNames, prayerLabels, prayerMethods, type PrayerMethodId, type AsrMadhab } from '../../desktop/src/services/worship';
-import { listRecordings, saveRecording, removeRecording, setRecordingFavorite, listPlaylists, savePlaylist, deletePlaylist, listDownloads, saveDownload, removeDownloadRecord, type OfflineDownload, type LocalPlaylist, type LocalRecording } from './library';
+import { listRecordings, saveRecording, removeRecording, setRecordingFavorite, listPlaylists, savePlaylist, deletePlaylist, listDownloads, saveDownload, removeDownloadRecord, syncDeviceRecordings, type DeviceLibraryItem, type OfflineDownload, type LocalPlaylist, type LocalRecording } from './library';
 import { Artwork } from './artwork';
-import { QuranLibraryTools, VerseTafsir, useQuranTools } from './quran-tools';
-import { WorshipTools } from './worship-tools';
-import { Discovery } from './discovery';
-import { CatalogDetail, type DetailTarget } from './catalog-detail';
-import { AccountFavorites } from './account-favorites';
-import { AccountPlaylists } from './account-playlists';
-import { AccountSettings } from './account-settings';
-import { AccountPlayerState } from './account-player-state';
+import { useQuranTools } from './quran-state';
+import type { CatalogLyrics } from './discovery';
+import { cachedCatalogRequest, catalogCacheTtl } from './catalog-cache';
+import type { DetailTarget } from './catalog-detail';
 import { readPreferences, savePreferences } from './preferences';
 import { browseRecordings, recordingTitle, type LibraryGroup, type LibrarySort } from './library-browse';
-import { addRecent, readQueue, readRecent, saveQueue, saveRecent } from './listening-state';
+import { addRecent, readQueue, readRecent, saveQueue, saveRecent, type QueueEntry } from './listening-state';
+import { QueueSnapshots } from './queue-snapshots';
 import { createAccountHistoryTracker } from './account-history';
 import { SleepTimer } from './sleep-timer';
-import { ListeningStats, loadStats } from './listening-stats';
+import { ListeningStats, loadSessionLengths, loadStats } from './listening-stats';
 import { useReminders } from './reminders';
 import { DhikrCounter } from './dhikr';
-import { androidPlaybackAvailable, listenNative, playNative, pauseNative, resumeNative, stopNative, nativeStatus, seekNative, openEqualizerNative, type NativePlaybackEvent } from './native-player';
-import { themes } from '../../desktop/src/lib/themes';
-import type { ThemeId } from '../../desktop/src/types';
+import { androidPlaybackAvailable, listenNative, playNative, setNativeQueue, pauseNative, resumeNative, stopNative, nativeStatus, seekNative, chooseMusicFolderNative, chooseAudioFilesNative, scanMusicFoldersNative, removeMusicFolderNative, setMusicItemExcludedNative, openExternalNative, enterPictureInPictureNative, type NativePlaybackEvent, type NativeQueueSource } from './native-player';
+import { openCastPickerNative, openOutputPickerNative, setNativeEqualizer, setNativePlaybackSpeed, setNativeVolume } from './native-player';
+import { ArtworkBackdrop } from './artwork-backdrop';
+import { EqualizerPanel } from './equalizer-panel';
+import { defaultPlayerPreferences, readPlayerPreferences, savePlayerPreferences, type PlayerPreferences } from './player-preferences';
+import { resumeWebAudio, setWebEqualizer } from './audio-effects';
+import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeAccent, themeMode, themes } from '../../desktop/src/lib/themes';
+import type { ThemeId, UiLanguage } from '../../desktop/src/types';
+import { navLabelKey, t, uiDirection } from '../../desktop/src/lib/i18n';
 import { configureAndroidShell } from './native-shell';
+import { readMobileAppSettings, saveMobileAppSettings, defaultMobileAppSettings, type MobileAppSettings } from './app-settings';
+import { checkForAndroidUpdate, getInstalledVersion, isTrustedAndroidApk, type AndroidUpdateInfo } from './app-updater';
+import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 import quranFont from '../../mobile-rn/assets/fonts/AmiriQuran-Regular.ttf';
-import '@fontsource-variable/inter';
+import '../../desktop/src/inter-fonts.css';
 import './themes.css';
 import './style.css';
+import './queue-snapshots.css';
 
-type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library';
-type CatalogTrack = { id: string; slug: string; title: string; primaryArtist?: { name?: string }; artworkUrl?: string | null; downloadAllowed?: boolean };
+const MobileVisualizer = React.lazy(() => import('./mobile-visualizer').then((module) => ({ default: module.MobileVisualizer })));
+const LyricsPanel = React.lazy(() => import('./lyrics-panel').then((module) => ({ default: module.LyricsPanel })));
+const QuranLibraryTools = React.lazy(() => import('./quran-tools').then((module) => ({ default: module.QuranLibraryTools })));
+const VerseTafsir = React.lazy(() => import('./quran-tools').then((module) => ({ default: module.VerseTafsir })));
+const WorshipTools = React.lazy(() => import('./worship-tools').then((module) => ({ default: module.WorshipTools })));
+const Discovery = React.lazy(() => import('./discovery').then((module) => ({ default: module.Discovery })));
+const CatalogDetail = React.lazy(() => import('./catalog-detail').then((module) => ({ default: module.CatalogDetail })));
+const AccountFavorites = React.lazy(() => import('./account-favorites').then((module) => ({ default: module.AccountFavorites })));
+const AccountPlaylists = React.lazy(() => import('./account-playlists').then((module) => ({ default: module.AccountPlaylists })));
+const AccountSettings = React.lazy(() => import('./account-settings').then((module) => ({ default: module.AccountSettings })));
+const AccountPlayerState = React.lazy(() => import('./account-player-state').then((module) => ({ default: module.AccountPlayerState })));
+const AccountNotifications = React.lazy(() => import('./account-notifications').then((module) => ({ default: module.AccountNotifications })));
+const ListeningInsights = React.lazy(() => import('./listening-insights').then((module) => ({ default: module.ListeningInsights })));
+const SupportPanel = React.lazy(() => import('./support-panel').then((module) => ({ default: module.SupportPanel })));
+const SettingsPanel = React.lazy(() => import('./settings-panel').then((module) => ({ default: module.SettingsPanel })));
+const QuickGuide = React.lazy(() => import('./quick-guide').then((module) => ({ default: module.QuickGuide })));
+const ShortcutGuide = React.lazy(() => import('./shortcut-guide').then((module) => ({ default: module.ShortcutGuide })));
+
+type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library' | 'support' | 'settings';
+type Destination = Page | 'albums' | 'reciters' | 'playlists' | 'favorites' | 'recent' | 'queue' | 'stats' | 'folders' | 'downloads' | 'account';
+type CatalogTrack = { id: string; slug: string; title: string; primaryArtist?: { name?: string }; artworkUrl?: string | null; downloadAllowed?: boolean; lyrics?: CatalogLyrics | null };
+type SurahSummary = (typeof import('../../mobile-rn/src/assets/quran-surahs.json'))[number];
+type Dua = (typeof import('../../desktop/src/data/duas'))['duas'][number];
 type CatalogResult = { items?: CatalogTrack[]; pages?: number };
-type LocalTrack = { id: string; name: string; url: string; subtitle: string; artworkFile?: Blob; artworkUrl?: string | null; nativeUri?: string; catalogId?: string };
+type QuranAudioDownload = { id: string; path: string; size: number; surah: number; reciter: QuranReciterId };
+type LocalTrack = { id: string; name: string; url: string; subtitle: string; artworkFile?: Blob; artworkUrl?: string | null; artworkUri?: string | null; localArtworkUrl?: string | null; lyrics?: string; catalogLyrics?: CatalogLyrics | null; nativeUri?: string; catalogId?: string };
+type DeviceFolder = { uri: string; name: string };
+const DEVICE_FOLDERS_KEY = 'islamiclib-mobile-device-folders-v1';
+function readDeviceFolders(): DeviceFolder[] { try { const value = JSON.parse(localStorage.getItem(DEVICE_FOLDERS_KEY) ?? '[]'); return Array.isArray(value) ? value.filter((item): item is DeviceFolder => Boolean(item && typeof item.uri === 'string' && typeof item.name === 'string')) : []; } catch { return []; } }
+const DEVICE_HIDDEN_KEY = 'islamiclib-mobile-hidden-device-audio-v1';
+function readHiddenDeviceAudio(): DeviceLibraryItem[] { try { const value: unknown = JSON.parse(localStorage.getItem(DEVICE_HIDDEN_KEY) ?? '[]'); return Array.isArray(value) ? value.filter((item): item is DeviceLibraryItem => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.sourceUri === 'string' && typeof item.path === 'string')) : []; } catch { return []; } }
+function audioFileUri(path: string): string { return `file://${path.split('/').map((part) => encodeURIComponent(part)).join('/')}`; }
 const tabs: { id: Page; label: string; Icon: typeof Home }[] = [
   { id: 'home', label: 'Home', Icon: Home }, { id: 'discover', label: 'Discover', Icon: Compass },
   { id: 'quran', label: "Qur'an", Icon: BookOpen }, { id: 'practice', label: 'Practice', Icon: MoonStar },
   { id: 'library', label: 'Library', Icon: Library },
+];
+const appDestinations: { id: Destination; label: string }[] = [
+  { id: 'home', label: 'Home' }, { id: 'discover', label: 'Online catalog' }, { id: 'quran', label: "Qur’an" }, { id: 'practice', label: 'Worship' },
+  { id: 'library', label: 'All recordings' }, { id: 'albums', label: 'Albums' }, { id: 'reciters', label: 'Reciters' },
+  { id: 'favorites', label: 'Favorites' }, { id: 'recent', label: 'Recently played' }, { id: 'playlists', label: 'Playlists' },
+  { id: 'queue', label: 'Play queue' }, { id: 'stats', label: 'Listening insights' }, { id: 'folders', label: 'Music folders' },
+  { id: 'downloads', label: 'Downloads' }, { id: 'account', label: 'Account & sync' }, { id: 'support', label: 'Support & reports' }, { id: 'settings', label: 'Settings' },
 ];
 
 const fontStyle = `@font-face { font-family: IslamicLibQuran; src: url(${quranFont}) format('truetype'); font-display: swap; }`;
@@ -51,9 +91,11 @@ function App() {
   const quranTools = useQuranTools();
   const reminders = useReminders();
   const [preferences] = useState(readPreferences);
+  const [appSettings, setAppSettings] = useState<MobileAppSettings>(() => readMobileAppSettings(preferences.theme));
   const [preferencesError, setPreferencesError] = useState(false);
   const [targetVerse, setTargetVerse] = useState<number | null>(null);
   const [page, setPage] = useState<Page>('home');
+  const [updateNotice, setUpdateNotice] = useState<AndroidUpdateInfo | null>(null);
   const [query, setQuery] = useState('');
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
   const [catalogError, setCatalogError] = useState('');
@@ -77,8 +119,13 @@ function App() {
   const [selectedPlaylist, setSelectedPlaylist] = useState('');
   const [playlistName, setPlaylistName] = useState('');
   const [downloads, setDownloads] = useState<OfflineDownload[]>([]);
+  const [quranDownloads, setQuranDownloads] = useState<QuranAudioDownload[]>([]);
+  const [quranDownloadBusy, setQuranDownloadBusy] = useState(false);
+  const [quranDownloadError, setQuranDownloadError] = useState('');
   const [downloadStatus, setDownloadStatus] = useState('');
   const [local, setLocal] = useState<LocalRecording[]>([]);
+  const [deviceFolders, setDeviceFolders] = useState<DeviceFolder[]>(readDeviceFolders);
+  const [hiddenDeviceAudio, setHiddenDeviceAudio] = useState<DeviceLibraryItem[]>(readHiddenDeviceAudio);
   const [libraryError, setLibraryError] = useState('');
   const [importing, setImporting] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -86,23 +133,58 @@ function App() {
   const [librarySort, setLibrarySort] = useState<LibrarySort>('recent');
   const [libraryGroup, setLibraryGroup] = useState<LibraryGroup>('none');
   const [playing, setPlaying] = useState<LocalTrack | null>(null);
-  const [queue, setQueue] = useState<string[]>(readQueue);
+  const [surahSummaries, setSurahSummaries] = useState<SurahSummary[]>([]);
+  const [duas, setDuas] = useState<Dua[]>([]);
+  useEffect(() => {
+    const current = playing;
+    if (!current?.id.startsWith('catalog:') || current.catalogLyrics !== undefined) return;
+    const slug = current.id.slice('catalog:'.length);
+    let active = true;
+    const request = cachedCatalogRequest(`detail:track:${slug}:page:1`, () => isTauri()
+      ? invoke<{ detail: { lyrics?: CatalogLyrics | null } }>('catalog_detail', { kind: 'track', slug, page: 1 })
+      : fetch(`https://islamiclib.vercel.app/api/catalog/detail/track/${encodeURIComponent(slug)}?page=1`).then(async (response) => {
+        if (!response.ok) throw new Error('Catalog lyrics unavailable');
+        return response.json() as Promise<{ detail: { lyrics?: CatalogLyrics | null } }>;
+      }),
+    { ttlMs: catalogCacheTtl.detail });
+    void request.then(({ detail }) => {
+      if (active) setPlaying((item) => item?.id === current.id ? { ...item, catalogLyrics: detail.lyrics ?? null } : item);
+    }).catch(() => {
+      if (active) setPlaying((item) => item?.id === current.id ? { ...item, catalogLyrics: null } : item);
+    });
+    return () => { active = false; };
+  }, [playing]);
+  const playingLocal = playing ? local.find((item) => item.id === playing.id) : undefined;
+  const [queue, setQueue] = useState<QueueEntry[]>(readQueue);
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
   const [recent, setRecent] = useState<string[]>(readRecent);
   const [recentOpen, setRecentOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [stats, setStats] = useState(loadStats);
+  const [sessionLengths, setSessionLengths] = useState(loadSessionLengths);
   const [listeningStorageError, setListeningStorageError] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
   const [quranPlayback, setQuranPlayback] = useState<{ surah: Surah; reciter: QuranReciterId } | null>(null);
   const [nativeReady, setNativeReady] = useState<'loading' | 'ready' | 'unavailable'>(() => androidPlaybackAvailable() ? 'loading' : 'unavailable');
+  const [playerSettings, setPlayerSettings] = useState<PlayerPreferences>(readPlayerPreferences);
+  const [nativeActive, setNativeActive] = useState(false);
+  const [castConnected, setCastConnected] = useState(false);
+  const [equalizerOpen, setEqualizerOpen] = useState(false);
+  const [visualizerOpen, setVisualizerOpen] = useState(true);
+  const [playerNotice, setPlayerNotice] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [playerExpanded, setPlayerExpanded] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [shortcutGuideOpen, setShortcutGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(() => { try { return localStorage.getItem('islamiclib-mobile-guide-complete-v1') !== '1'; } catch { return false; } });
   const [city, setCity] = useState(preferences.city);
   const [prayerMethod, setPrayerMethod] = useState(preferences.prayerMethod);
   const [madhab, setMadhab] = useState<AsrMadhab>(preferences.madhab);
   const [theme, setTheme] = useState<ThemeId>(preferences.theme);
+  const [prayerAlert, setPrayerAlert] = useState('');
   const [prayerDate, setPrayerDate] = useState(() => new Date());
   const [duasOpen, setDuasOpen] = useState(false);
   const [more, setMore] = useState(false);
@@ -110,27 +192,139 @@ function App() {
   const audio = useRef<HTMLAudioElement>(null);
   const playbackUrl = useRef<string | null>(null);
   const nativePlayingId = useRef('');
+  const nativePlayingIndex = useRef(0);
   const engine = useRef<'web' | 'native' | 'none'>('none');
   const playerOperations = useRef<Promise<void>>(Promise.resolve());
-  const statsTracker = useRef(new ListeningStats((items, saved) => { setStats(items); if (!saved) setListeningStorageError(true); }));
+  const statsTracker = useRef(new ListeningStats((items, saved, sessions) => { setStats(items); setSessionLengths(sessions); if (!saved) setListeningStorageError(true); }));
   const historyTracker = useRef(createAccountHistoryTracker(() => setHistorySyncError(true)));
   const historyAccepting = useRef(false);
   const playerGeneration = useRef(0);
   const recordedPlaying = useRef<string | null>(null);
   const seekGeneration = useRef(0);
+  const previousVolume = useRef(70);
   const onNativeEvent = useRef<(event: NativePlaybackEvent) => void>(() => {});
+  const nativeTransition = useRef('');
+  const nativeRestore = useRef('');
+  const nativeQueueSources = useRef<NativeQueueSource[]>([]);
+  const nativeQueueEntries = useRef<QueueEntry[]>([]);
+  const skipQueueResync = useRef(false);
   const catalogGeneration = useRef(0);
   const chapterGeneration = useRef(0);
+  const prayerAlertsFired = useRef(new Set<string>());
+  const previousTheme = useRef(theme);
   useEffect(() => { if (!saveQueue(queue)) setListeningStorageError(true); }, [queue]);
+  useEffect(() => {
+    if (!androidPlaybackAvailable()) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void getInstalledVersion().then((version) => checkForAndroidUpdate(version)).then((result) => {
+        if (active && result.hasUpdate && isTrustedAndroidApk(result)) setUpdateNotice(result);
+      }).catch(() => {});
+    }, 3500);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, []);
   useEffect(() => { if (!saveRecent(recent)) setListeningStorageError(true); }, [recent]);
   useEffect(() => { setPreferencesError(!savePreferences({ city, translation, reciter, theme, prayerMethod, madhab })); }, [city, translation, reciter, theme, prayerMethod, madhab]);
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  useEffect(() => { if (!saveMobileAppSettings(appSettings)) setPreferencesError(true); }, [appSettings]);
+  useEffect(() => {
+    if (previousTheme.current !== theme) {
+      previousTheme.current = theme;
+      setAppSettings((old) => ({ ...old, accent: themeAccent(theme) }));
+    }
+  }, [theme]);
+  useEffect(() => { let active = true; void invoke<boolean>('account_status').then((restored) => { if (active && restored) { historyAccepting.current = true; setSignedIn(true); } }).catch(() => {}); return () => { active = false; }; }, []);
+  useEffect(() => { if (!savePlayerPreferences(playerSettings)) setListeningStorageError(true); }, [playerSettings]);
+  useEffect(() => {
+    if (!nativeActive) return;
+    if (!castConnected) void setNativeEqualizer(playerSettings.equalizer, playerSettings.equalizerEnabled).catch(() => setPlayerNotice('Android audio effects are unavailable for this output.'));
+    void setNativePlaybackSpeed(playerSettings.speed).catch(() => setPlayerNotice('Could not update Android playback speed.'));
+    if (!castConnected) void setNativeVolume(playerSettings.volume).catch(() => setPlayerNotice('Could not update Android playback volume.'));
+  }, [playerSettings, nativeActive, castConnected]);
+  useEffect(() => {
+    if (engine.current !== 'web' || !audio.current) return;
+    if (!setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled)) setPlayerNotice('Sound controls are unavailable here.');
+    audio.current.playbackRate = playerSettings.speed;
+    audio.current.volume = playerSettings.volume / 100;
+  }, [playerSettings, playing]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.material = appSettings.surfaceMaterial;
+    root.dataset.power = appSettings.powerMode;
+    root.style.setProperty('--accent', appSettings.accent);
+    root.style.setProperty('--accent-glow', `color-mix(in srgb, ${appSettings.accent} 12%, transparent)`);
+  }, [theme, appSettings.accent, appSettings.surfaceMaterial, appSettings.powerMode]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const preference = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const mode = appSettings.appearanceMode === 'system' ? (preference.matches ? 'dark' : 'light') : appSettings.appearanceMode;
+      root.dataset.mode = mode;
+      if (themeMode(theme) !== mode) setTheme(mode === 'light' ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME);
+    };
+    apply();
+    if (appSettings.appearanceMode === 'system') preference.addEventListener('change', apply);
+    return () => preference.removeEventListener('change', apply);
+  }, [appSettings.appearanceMode, theme]);
+  useEffect(() => {
+    const language = appSettings.language as UiLanguage;
+    document.documentElement.dir = uiDirection(language);
+    document.documentElement.lang = language;
+  }, [appSettings.language]);
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (document.visibilityState !== 'visible') return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) return;
+      if (event.key === 'Escape') {
+        if (shortcutGuideOpen) { setShortcutGuideOpen(false); return; }
+        if (guideOpen) { closeGuide(); return; }
+        if (zenMode) { setZenMode(false); return; }
+        if (playerExpanded) { setPlayerExpanded(false); return; }
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>('.content .search input');
+        if (search) search.focus(); else { go('discover'); window.setTimeout(() => document.querySelector<HTMLInputElement>('.content .search input')?.focus(), 80); }
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === '?' || (event.shiftKey && key === '/')) { setShortcutGuideOpen(true); return; }
+      if (event.ctrlKey || event.metaKey || event.altKey || !playing) return;
+      if (event.code === 'Space') { event.preventDefault(); togglePlayback(); return; }
+      if (event.shiftKey && event.key === 'ArrowLeft') { event.preventDefault(); playNeighbor(-1); return; }
+      if (event.shiftKey && event.key === 'ArrowRight') { event.preventDefault(); advancePlayback(true); return; }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); seekTo(position - 5); return; }
+      if (event.key === 'ArrowRight') { event.preventDefault(); seekTo(position + 5); return; }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const delta = event.key === 'ArrowUp' ? 5 : -5;
+        updatePlayerSettings({ ...playerSettings, volume: Math.max(0, Math.min(100, playerSettings.volume + delta)) });
+        return;
+      }
+      if (key === 'm') {
+        if (playerSettings.volume > 0) { previousVolume.current = playerSettings.volume; updatePlayerSettings({ ...playerSettings, volume: 0 }); }
+        else updatePlayerSettings({ ...playerSettings, volume: previousVolume.current || 70 });
+      } else if (key === 's') toggleShuffle();
+      else if (key === 'r') cycleRepeat();
+      else if (key === 'f' && playingLocal) void toggleFavorite(playingLocal);
+      else if (key === 'e') { setPlayerExpanded(true); setEqualizerOpen((value) => !value); }
+      else if (key === 'q') { setPlayerExpanded(true); setQueueOpen((value) => !value); }
+      else if (key === 'p' && androidPlaybackAvailable()) void enterPictureInPictureNative().catch(() => setPlayerNotice('Android could not open picture-in-picture.'));
+      else if (key === 'z') setZenMode((value) => !value);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [playing, playingLocal, playerSettings, isPlaying, position, duration, queue, shortcutGuideOpen, guideOpen, zenMode, playerExpanded, appSettings.language]);
   useEffect(() => () => { if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current); }, []);
-  useEffect(() => { let active = true; void listRecordings().then((items) => { if (active) setLocal(items); }).catch(() => { if (active) setLibraryError('Your library could not be opened.'); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void (async () => { try { setLocal(await listRecordings()); if (androidPlaybackAvailable()) { const result = await scanMusicFoldersNative(); const merged = await syncDeviceRecordings(result.items ?? []); if (active) setLocal(merged); } } catch { if (active) setLibraryError('Your library could not be opened or scanned. Check folder access and retry.'); } })(); return () => { active = false; }; }, []);
+  useEffect(() => { try { localStorage.setItem(DEVICE_FOLDERS_KEY, JSON.stringify(deviceFolders)); } catch { setListeningStorageError(true); } }, [deviceFolders]);
+  useEffect(() => { try { localStorage.setItem(DEVICE_HIDDEN_KEY, JSON.stringify(hiddenDeviceAudio)); } catch { setListeningStorageError(true); } }, [hiddenDeviceAudio]);
 
   useEffect(() => { let active = true; void listPlaylists().then((items) => { if (active) setPlaylists(items); }).catch(() => { if (active) setLibraryError('Your playlists could not be opened.'); }); return () => { active = false; }; }, []);
 
   useEffect(() => { let active = true; void listDownloads().then((items) => { if (active) setDownloads(items); }).catch(() => { if (active) setLibraryError('Your downloads could not be opened.'); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; if (androidPlaybackAvailable()) void invoke<QuranAudioDownload[]>('quran_audio_downloads').then((items) => { if (active) setQuranDownloads(items); }).catch(() => {}); return () => { active = false; }; }, []);
 
   useEffect(() => {
     if (!androidPlaybackAvailable()) return;
@@ -142,6 +336,26 @@ function App() {
     }).catch(() => { if (!disposed) setNativeReady('unavailable'); });
     return () => { disposed = true; if (unsubscribe) void unsubscribe(); };
   }, []);
+  useEffect(() => {
+    if (nativeReady !== 'ready') return;
+    let active = true;
+    const generation = playerGeneration.current;
+    void nativeStatus().then((status) => {
+      if (!active || generation !== playerGeneration.current || !status.mediaId || !status.uri) return;
+      nativeRestore.current = status.mediaId;
+      nativePlayingId.current = status.mediaId;
+      nativePlayingIndex.current = status.mediaItemIndex ?? 0;
+      const restoredEntry = nativeQueueEntry(status.mediaId!, status.title || 'Now playing', status.artist || 'IslamicLib', status.artworkUri);
+      nativeQueueEntries.current = [restoredEntry, ...queueRef.current].slice(0, 100);
+      nativeQueueSources.current = [{ id: status.mediaId!, uri: status.uri!, title: status.title || restoredEntry.title, artist: status.artist || restoredEntry.artist, artworkUri: status.artworkUri }];
+      if ((status.mediaItemIndex ?? 0) > 0) setQueue((current) => current.slice(status.mediaItemIndex));
+      engine.current = 'native';
+      setNativeActive(true); setCastConnected(Boolean(status.remote)); setIsPlaying(status.playing);
+      setPosition(Math.max(0, status.positionMs / 1000)); setDuration(Math.max(0, status.durationMs / 1000));
+      setPlaying({ id: status.mediaId!, name: status.title || 'Now playing', subtitle: status.artist || 'IslamicLib', url: status.uri!, nativeUri: status.uri, artworkUri: status.artworkUri, artworkUrl: status.artworkUri });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [nativeReady]);
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
@@ -164,7 +378,7 @@ function App() {
       const url = await invoke<string>('account_media_url', { slug: track.slug });
       if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
       playbackUrl.current = null; setQuranPlayback(null); setAudioError(''); setLastCatalogTrack(track);
-      setPlaying({ id: `catalog:${track.slug}`, name: track.title, subtitle: track.primaryArtist?.name ?? 'IslamicLib', artworkUrl: track.artworkUrl, nativeUri: url, url, catalogId: track.id });
+      setPlaying({ id: `catalog:${track.slug}`, name: track.title, subtitle: track.primaryArtist?.name ?? 'IslamicLib', artworkUrl: track.artworkUrl, nativeUri: url, url, catalogId: track.id, catalogLyrics: track.lyrics });
     } catch (error) { setAccountError(String(error)); }
     finally { setAccountBusy(false); }
   }
@@ -203,9 +417,11 @@ function App() {
     const generation = ++catalogGeneration.current;
     setCatalogLoading(true); setCatalogError('');
     try {
-      const result = isTauri()
-        ? await invoke<CatalogResult>('catalog_search', { query: term, page: 1 })
-        : await fetch(`https://islamiclib.vercel.app/api/catalog/tracks?q=${encodeURIComponent(term)}&page=1&limit=30`).then((r) => { if (!r.ok) throw Error('Catalog unavailable'); return r.json() as Promise<CatalogResult>; });
+      const query = term.trim();
+      const result = await cachedCatalogRequest<CatalogResult>(`search:${query.toLowerCase()}:page:1:limit:30`, () => isTauri()
+        ? invoke<CatalogResult>('catalog_search', { query, page: 1 })
+        : fetch(`https://islamiclib.vercel.app/api/catalog/tracks?q=${encodeURIComponent(query)}&page=1&limit=30`).then((r) => { if (!r.ok) throw Error('Catalog unavailable'); return r.json() as Promise<CatalogResult>; }),
+      { ttlMs: catalogCacheTtl.search, persist: false });
       if (generation === catalogGeneration.current) setTracks(Array.isArray(result.items) ? result.items : []);
     } catch { if (generation === catalogGeneration.current) { setTracks([]); setCatalogError('Could not load the catalog. Check your connection and try again.'); } }
     finally { if (generation === catalogGeneration.current) setCatalogLoading(false); }
@@ -218,7 +434,35 @@ function App() {
     catch { if (generation === chapterGeneration.current) setChapterError('Unable to load this surah. Check your connection and try again.'); }
     finally { if (generation === chapterGeneration.current) setChapterLoading(false); }
   }
+  async function downloadQuranSurah(id: number, reader: QuranReciterId) {
+    setQuranDownloadBusy(true); setQuranDownloadError('');
+    try { const item = await invoke<QuranAudioDownload>('quran_audio_download', { surah: id, reciter: reader }); setQuranDownloads((old) => [item, ...old.filter((entry) => entry.id !== item.id)]); }
+    catch (error) { setQuranDownloadError(String(error).replace(/^Error: /, '')); }
+    finally { setQuranDownloadBusy(false); }
+  }
+  function playQuranDownload(item: QuranAudioDownload) {
+    const summary = surahSummaries.find((surah) => surah.id === item.surah);
+    if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
+    playbackUrl.current = null; setQuranPlayback(null); setAudioError('');
+    setPlaying({ id: `quran-full:${item.id}`, name: summary?.transliteration || `Surah ${item.surah}`, subtitle: quranReciters.find((reader) => reader.id === item.reciter)?.name || item.reciter, url: convertFileSrc(item.path), nativeUri: audioFileUri(item.path) });
+  }
+  async function removeQuranDownload(item: QuranAudioDownload) {
+    try { await invoke('remove_quran_audio_download', { id: item.id }); setQuranDownloads((old) => old.filter((entry) => entry.id !== item.id)); if (playing?.id === `quran-full:${item.id}`) closePlayer(); }
+    catch { setQuranDownloadError('Could not remove the offline recitation.'); }
+  }
   useEffect(() => { if (page === 'discover') void loadCatalog(); }, [page]);
+  useEffect(() => {
+    if (page !== 'quran' || surahSummaries.length) return;
+    let active = true;
+    void import('../../mobile-rn/src/assets/quran-surahs.json').then((module) => { if (active) setSurahSummaries(module.default as SurahSummary[]); });
+    return () => { active = false; };
+  }, [page, surahSummaries.length]);
+  useEffect(() => {
+    if (!duasOpen || duas.length) return;
+    let active = true;
+    void import('../../desktop/src/data/duas').then((module) => { if (active) setDuas(module.duas); });
+    return () => { active = false; };
+  }, [duasOpen, duas.length]);
   useEffect(() => { if (chapter && targetVerse) { document.getElementById(`verse-${chapter.id}-${targetVerse}`)?.scrollIntoView({ block: 'center' }); setTargetVerse(null); } }, [chapter, targetVerse]);
   const place = prayerPlaces.find((p) => p.id === city) ?? prayerPlaces[0]!;
   useEffect(() => {
@@ -229,30 +473,179 @@ function App() {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [page]);
   const prayerTimes = useMemo(() => computePrayerTimes({ ...place, method: prayerMethod === 'city' ? place.method : prayerMethod, madhab, date: prayerDate }), [place, prayerDate, prayerMethod, madhab]);
+  useEffect(() => {
+    if (!appSettings.prayerAlerts) return;
+    const names = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = new Date();
+      const schedule = computePrayerTimes({ ...place, method: prayerMethod === 'city' ? place.method : prayerMethod, madhab, date: now });
+      for (const name of names) {
+        const at = schedule[name];
+        const key = `${now.toDateString()}-${name}`;
+        if (now.getTime() >= at.getTime() && now.getTime() < at.getTime() + 60_000 && !prayerAlertsFired.current.has(key)) {
+          prayerAlertsFired.current.add(key);
+          setPrayerAlert(`It is time for ${prayerLabels[name].label}.`);
+        }
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 20_000);
+    return () => window.clearInterval(timer);
+  }, [appSettings.prayerAlerts, place, prayerMethod, madhab]);
   const libraryGroups = useMemo(() => browseRecordings(local, libraryQuery, favoritesOnly, librarySort, libraryGroup), [local, libraryQuery, favoritesOnly, librarySort, libraryGroup]);
-  const filteredSurahs = surahs.filter((s) => `${s.transliteration} ${s.translation} ${s.id}`.toLowerCase().includes(query.toLowerCase()));
+  const filteredSurahs = surahSummaries.filter((s) => `${s.transliteration} ${s.translation} ${s.id}`.toLowerCase().includes(query.toLowerCase()));
   function go(next: Page) { setPage(next); setQuery(''); setChapter(null); setChapterError(''); setChapterLoading(false); chapterGeneration.current++; setMore(false); }
+  function closeGuide() { setGuideOpen(false); try { localStorage.setItem('islamiclib-mobile-guide-complete-v1', '1'); } catch { /* Guide dismissal is best effort. */ } }
+  function openZen() { setPlayerExpanded(false); setZenMode(true); }
+  function enterPictureInPicture() { void enterPictureInPictureNative().catch(() => setPlayerNotice('Android could not open picture-in-picture.')); }
+  function chooseTheme(next: ThemeId) { setTheme(next); setAppSettings((old) => ({ ...old, appearanceMode: themeMode(next), accent: themeAccent(next) })); }
+  function openDestination(destination: Destination) {
+    if (destination === 'home' || destination === 'discover' || destination === 'quran' || destination === 'practice' || destination === 'library' || destination === 'support' || destination === 'settings') {
+      go(destination);
+      if (destination === 'discover') window.setTimeout(() => document.querySelector('.account-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      return;
+    }
+    const libraryTargets: Record<Exclude<Destination, Page | 'account'>, string> = {
+      albums: '.library-search', reciters: '.library-search', playlists: '[aria-label="Local playlists"]',
+      favorites: '.library-search', recent: '[aria-label="Recently played"]', queue: '.queue-list',
+      stats: '[aria-label="Listening statistics"]', folders: '[aria-label="Music folders"]', downloads: '[aria-label="Downloads"]',
+    };
+    if (destination === 'account') {
+      go('discover');
+      window.setTimeout(() => document.querySelector('.account-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+      return;
+    }
+    setLibraryQuery('');
+    if (destination === 'albums') { setFavoritesOnly(false); setLibraryGroup('album'); }
+    if (destination === 'reciters') { setFavoritesOnly(false); setLibraryGroup('artist'); }
+    if (destination === 'favorites') { setFavoritesOnly(true); setLibraryGroup('none'); }
+    if (destination === 'recent') setRecentOpen(true);
+    if (destination === 'queue') setQueueOpen(true);
+    if (destination === 'stats') setStatsOpen(true);
+    go('library');
+    window.setTimeout(() => document.querySelector(libraryTargets[destination])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+  }
   async function importFiles(files: FileList | null) {
     if (!files?.length) return;
-    const incoming = Array.from(files).filter((file) => file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(file.name));
+    const selected = Array.from(files);
+    const sidecars = new Map<string, string>();
+    for (const file of selected.filter((item) => /\.(lrc|txt)$/i.test(item.name))) {
+      const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+      sidecars.set(relative.replace(/\.(lrc|txt)$/i, '').toLowerCase(), await file.text().then((text) => text.slice(0, 1_000_000)).catch(() => ''));
+    }
+    const incoming = selected.filter((file) => file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(file.name));
     if (!incoming.length) { setLibraryError('No supported audio files were selected.'); return; }
     setImporting(true); setLibraryError('');
     let saved = 0;
     try {
-      for (const file of incoming) { const record = await saveRecording(file); setLocal((old) => [record, ...old]); saved++; }
+      for (const file of incoming) { const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name; const lyricText = sidecars.get(relative.replace(/\.[^.]+$/, '').toLowerCase()) || ''; const record = await saveRecording(file, lyricText); setLocal((old) => [record, ...old]); saved++; }
     } catch { setLibraryError(`Saved ${saved} of ${incoming.length} recordings. Check available storage and try again.`); }
     finally { setImporting(false); }
   }
+  async function refreshDeviceLibrary() {
+    if (!androidPlaybackAvailable()) return;
+    setImporting(true); setLibraryError('');
+    try { const result = await scanMusicFoldersNative(); const merged = await syncDeviceRecordings(result.items ?? []); setLocal(merged); }
+    catch { setLibraryError('Could not scan the selected folders. Check that Android still grants access, then retry.'); }
+    finally { setImporting(false); }
+  }
+  async function addDeviceFolder() {
+    try {
+      const result = await chooseMusicFolderNative();
+      if (result.cancelled || !result.uri) return;
+      setDeviceFolders((old) => old.some((folder) => folder.uri === result.uri) ? old : [...old, { uri: result.uri!, name: result.name || 'Music folder' }]);
+      await refreshDeviceLibrary();
+    } catch { setLibraryError('Android could not grant access to that folder. Choose a folder from Files and try again.'); }
+  }
+  async function removeDeviceFolder(folder: DeviceFolder) {
+    try { await removeMusicFolderNative(folder.uri); setDeviceFolders((old) => old.filter((item) => item.uri !== folder.uri)); await refreshDeviceLibrary(); }
+    catch { setLibraryError('Could not remove folder access.'); }
+  }
+  async function addDeviceAudio() {
+    if (!androidPlaybackAvailable()) { input.current?.click(); return; }
+    try { const result = await chooseAudioFilesNative(); if (!result.cancelled) await refreshDeviceLibrary(); }
+    catch { setLibraryError('Could not import the selected audio files.'); }
+  }
   function play(track: LocalRecording) {
+    if (track.nativePath) {
+      if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
+      playbackUrl.current = null; setQuranPlayback(null); setAudioError('');
+      const localArtworkUrl = track.artworkPath ? convertFileSrc(track.artworkPath) : null;
+    setPlaying({ id: track.id, name: recordingTitle(track), subtitle: track.artist || 'On this device', url: convertFileSrc(track.nativePath), nativeUri: audioFileUri(track.nativePath), artworkUri: track.artworkPath ? audioFileUri(track.artworkPath) : null, localArtworkUrl, lyrics: track.lyrics });
+      return;
+    }
+    if (!track.blob) { setAudioError('This recording is no longer available. Rescan your music folders and try again.'); return; }
+    if (audio.current) { setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); resumeWebAudio(); }
     const next = URL.createObjectURL(track.blob);
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
-    playbackUrl.current = next; setQuranPlayback(null); setAudioError(''); setPlaying({ id: track.id, name: recordingTitle(track), url: next, subtitle: track.artist || 'On this device', artworkFile: track.blob });
+    playbackUrl.current = next; setQuranPlayback(null); setAudioError(''); setPlaying({ id: track.id, name: recordingTitle(track), url: next, subtitle: track.artist || 'On this device', artworkFile: track.blob, lyrics: track.lyrics });
+  }
+  function localQueueEntry(track: LocalRecording): QueueEntry { return { id: track.id, kind: 'local', title: recordingTitle(track), artist: track.artist || 'On this device', artworkUrl: track.artworkPath ? audioFileUri(track.artworkPath) : null }; }
+  function catalogQueueEntry(track: CatalogTrack): QueueEntry { return { id: `catalog:${track.slug}`, kind: 'catalog', slug: track.slug, catalogId: track.id, title: track.title, artist: track.primaryArtist?.name || 'IslamicLib', artworkUrl: track.artworkUrl }; }
+  function quranQueueEntry(surah: Surah, verse: number, reader: QuranReciterId = reciter): QueueEntry { return { id: `quran:${surah.id}:${verse}:${reader}`, kind: 'quran', title: `${surah.transliteration} ${surah.id}:${verse}`, artist: quranReciters.find((item) => item.id === reader)?.name || 'Qur’an recitation', surah: surah.id, verse, reciter: reader }; }
+  function downloadQueueEntry(item: OfflineDownload): QueueEntry { return { id: `download:${item.id}`, kind: 'download', title: item.title, artist: item.artist, artworkUrl: item.artworkUrl }; }
+  function quranDownloadQueueEntry(item: QuranAudioDownload): QueueEntry { const summary = surahSummaries.find((surah) => surah.id === item.surah); return { id: `quran-full:${item.id}`, kind: 'quran-download', title: summary?.transliteration || `Surah ${item.surah}`, artist: quranReciters.find((reader) => reader.id === item.reciter)?.name || item.reciter, surah: item.surah, reciter: item.reciter }; }
+  function canPlayQueueEntry(item: QueueEntry) {
+    if (item.kind === 'local') return local.some((track) => track.id === item.id);
+    if (item.kind === 'catalog') return signedIn && Boolean(item.slug);
+    if (item.kind === 'download') return downloads.some((track) => item.id === `download:${track.id}`);
+    if (item.kind === 'quran-download') return quranDownloads.some((track) => item.id === `quran-full:${track.id}`);
+    return Number.isInteger(item.surah) && Number.isInteger(item.verse) && Boolean(item.reciter);
+  }
+  async function playQueueEntry(item: QueueEntry) {
+    if (item.kind === 'local') { const track = local.find((candidate) => candidate.id === item.id); if (track) play(track); return; }
+    if (item.kind === 'catalog' && item.slug) { await playCatalog({ id: item.catalogId || item.slug, slug: item.slug, title: item.title, primaryArtist: { name: item.artist }, artworkUrl: item.artworkUrl }); return; }
+    if (item.kind === 'download') { const track = downloads.find((candidate) => item.id === `download:${candidate.id}`); if (track) playDownload(track); return; }
+    if (item.kind === 'quran-download') { const track = quranDownloads.find((candidate) => item.id === `quran-full:${candidate.id}`); if (track) playQuranDownload(track); return; }
+    if (item.kind === 'quran' && item.surah && item.verse) {
+      const chapter = await getSurah(item.surah, translation).catch(() => null);
+      if (chapter) playVerse(chapter, item.verse, (item.reciter as QuranReciterId) || reciter);
+    }
+  }
+  function currentQueueEntry(): QueueEntry | null {
+    if (!playing) return null;
+    const localItem = local.find((item) => item.id === playing.id);
+    if (localItem) return localQueueEntry(localItem);
+    if (playing.id.startsWith('catalog:')) return { id: playing.id, kind: 'catalog', slug: playing.id.slice('catalog:'.length), catalogId: playing.catalogId, title: playing.name, artist: playing.subtitle, artworkUrl: playing.artworkUrl };
+    if (playing.id.startsWith('download:')) { const item = downloads.find((entry) => playing.id === `download:${entry.id}`); if (item) return downloadQueueEntry(item); }
+    if (playing.id.startsWith('quran-full:')) { const item = quranDownloads.find((entry) => playing.id === `quran-full:${entry.id}`); if (item) return quranDownloadQueueEntry(item); }
+    if (playing.id.startsWith('quran:') && quranPlayback) return quranQueueEntry(quranPlayback.surah, Number(playing.id.split(':')[2]), quranPlayback.reciter);
+    return null;
+  }
+  async function nativeSourceFor(item: QueueEntry, current = false): Promise<NativeQueueSource | null> {
+    let uri = current ? playing?.nativeUri : undefined;
+    let artworkUri = current ? playing?.artworkUri || playing?.artworkUrl : item.artworkUrl;
+    if (!uri && item.kind === 'local') {
+      const track = local.find((candidate) => candidate.id === item.id);
+      if (track?.nativePath) { uri = audioFileUri(track.nativePath); artworkUri = track.artworkPath ? audioFileUri(track.artworkPath) : artworkUri; }
+      else return null;
+    } else if (!uri && item.kind === 'catalog') {
+      if (!signedIn || !item.slug) return null;
+      try { uri = await invoke<string>('account_media_url', { slug: item.slug }); } catch { return null; }
+    } else if (!uri && item.kind === 'quran' && item.surah && item.verse && item.reciter) {
+      uri = recitationUrl(item.surah, item.verse, item.reciter as QuranReciterId);
+    } else if (!uri && item.kind === 'download') {
+      const track = downloads.find((candidate) => item.id === `download:${candidate.id}`); if (track) uri = audioFileUri(track.path);
+    } else if (!uri && item.kind === 'quran-download') {
+      const track = quranDownloads.find((candidate) => item.id === `quran-full:${candidate.id}`); if (track) uri = audioFileUri(track.path);
+    }
+    return uri ? { id: item.id, uri, title: item.title, artist: item.artist, artworkUri } : null;
+  }
+  async function resolveNativeQueue(positionMs = 0) {
+    const current = currentQueueEntry();
+    if (!current || !playing?.nativeUri) return null;
+    const entries = [current, ...queue].slice(0, 100);
+    const sources = await Promise.all(entries.map((entry, index) => nativeSourceFor(entry, index === 0)));
+    if (sources.some((source) => source === null)) return null;
+    nativeQueueEntries.current = entries;
+    return { entries, sources: sources as NativeQueueSource[], positionMs };
   }
   function playVerse(surah: Surah, verse: number, reader: QuranReciterId = reciter) {
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
     playbackUrl.current = null;
     setAudioError(''); setQuranPlayback({ surah, reciter: reader });
-    setPlaying({ id: `quran:${surah.id}:${verse}`, name: `${surah.transliteration} ${surah.id}:${verse}`, subtitle: quranReciters.find((item) => item.id === reader)?.name ?? 'Qur’an recitation', url: recitationUrl(surah.id, verse, reader), nativeUri: recitationUrl(surah.id, verse, reader) });
+    setPlaying({ id: `quran:${surah.id}:${verse}:${reader}`, name: `${surah.transliteration} ${surah.id}:${verse}`, subtitle: quranReciters.find((item) => item.id === reader)?.name ?? 'Qur’an recitation', url: recitationUrl(surah.id, verse, reader), nativeUri: recitationUrl(surah.id, verse, reader) });
   }
   function playNeighbor(offset: number) {
     if (!playing) return;
@@ -271,15 +664,57 @@ function App() {
     if (next) play(next);
   }
   function playQueued() {
-    const next = queue.map((id) => local.find((track) => track.id === id)).find((track) => track !== undefined);
+    const available = queue.map((entry, index) => ({ entry, index })).filter(({ entry }) => canPlayQueueEntry(entry));
+    const selected = playerSettings.shuffle && available.length > 1 ? available[Math.floor(Math.random() * available.length)] : available[0];
+    const next = selected?.entry;
     if (!next) { setQueue([]); return false; }
-    const index = queue.indexOf(next.id);
-    setQueue((old) => old.slice(index + 1));
-    play(next);
+    const index = selected.index;
+    setQueue((old) => playerSettings.repeatMode === 'all'
+      ? [...old.slice(index + 1), ...old.slice(0, index), next]
+      : old.slice(index + 1));
+    void playQueueEntry(next);
     return true;
+  }
+  function advancePlayback(manual = false) {
+    if (!manual && playerSettings.repeatMode === 'one' && playing) {
+      setPosition(0);
+      if (engine.current === 'native') { void seekNative(0).then(() => resumeNative()).catch(() => setAudioError('Could not replay this recording.')); }
+      else if (audio.current) { audio.current.currentTime = 0; void audio.current.play().catch(() => setAudioError('Audio could not be replayed.')); }
+      return;
+    }
+    if (playQueued()) return;
+    if (playing?.id.startsWith('quran:')) { playNeighbor(1); return; }
+    if (!playing || playing.id.startsWith('catalog:') || playing.id.startsWith('download:')) return;
+    const index = local.findIndex((track) => track.id === playing.id);
+    const next = playerSettings.shuffle
+      ? local.filter((track) => track.id !== playing.id)[Math.floor(Math.random() * Math.max(1, local.length - 1))]
+      : local[index + 1] ?? (playerSettings.repeatMode === 'all' ? local[0] : undefined);
+    if (next) play(next);
+  }
+  function toggleShuffle() { setPlayerSettings((old) => ({ ...old, shuffle: !old.shuffle })); }
+  function cycleRepeat() { setPlayerSettings((old) => ({ ...old, repeatMode: old.repeatMode === 'off' ? 'all' : old.repeatMode === 'all' ? 'one' : 'off' })); }
+  function updatePlayerSettings(next: PlayerPreferences) { setPlayerSettings(next); setPlayerNotice(''); }
+  async function openCastPicker() {
+    try { await openCastPickerNative(); setPlayerNotice('Choose a Cast device to move playback.'); }
+    catch { setPlayerNotice('Google Cast could not open. Check Wi-Fi and make sure the device is on the same network.'); }
+  }
+  async function openOutputPicker() {
+    try { await openOutputPickerNative(); setPlayerNotice('Choose an Android audio output.'); }
+    catch (error) { setPlayerNotice(String(error).replace(/^Error: /, '')); }
   }
   function moveQueue(index: number, offset: number) {
     setQueue((old) => { const target = index + offset; if (target < 0 || target >= old.length) return old; const next = [...old]; [next[index], next[target]] = [next[target]!, next[index]!]; return next; });
+  }
+  function enqueue(item: QueueEntry) { setQueue((old) => old.length < 1000 ? [...old, item] : old); }
+  function shuffleQueue() {
+    setQueue((old) => {
+      const next = [...old];
+      for (let index = next.length - 1; index > 0; index--) {
+        const target = Math.floor(Math.random() * (index + 1));
+        [next[index], next[target]] = [next[target]!, next[index]!];
+      }
+      return next;
+    });
   }
   async function createPlaylist() {
     const name = playlistName.trim();
@@ -301,7 +736,7 @@ function App() {
   function playPlaylist(playlist: LocalPlaylist) {
     const available = playlist.trackIds.filter((id) => local.some((track) => track.id === id));
     const first = local.find((track) => track.id === available[0]);
-    if (first) { setQueue(available.slice(1, 1001)); play(first); }
+    if (first) { setQueue(available.slice(1, 1001).map((id) => { const item = local.find((track) => track.id === id)!; return localQueueEntry(item); })); play(first); }
   }
   async function toggleFavorite(track: LocalRecording) {
     try { const updated = await setRecordingFavorite(track, !track.favorite); setLocal((old) => old.map((item) => item.id === updated.id ? updated : item)); }
@@ -309,14 +744,59 @@ function App() {
   }
   async function removeTrack(track: LocalRecording) {
     if (!window.confirm(`Remove “${track.name}” from this app? The original file will not be deleted.`)) return;
-    try { await removeRecording(track.id); setLocal((old) => old.filter((item) => item.id !== track.id)); setQueue((old) => old.filter((id) => id !== track.id)); setRecent((old) => old.filter((id) => id !== track.id)); setPlaylists((old) => old.map((item) => ({ ...item, trackIds: item.trackIds.filter((id) => id !== track.id) }))); if (playing?.id === track.id) { audio.current?.pause(); setPlaying(null); if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current); playbackUrl.current = null; } }
+    try {
+      if (track.deviceManaged && track.sourceUri) {
+        await setMusicItemExcludedNative(track.sourceUri, true);
+        const hidden: DeviceLibraryItem = { id: track.id, name: track.name, title: recordingTitle(track), artist: track.artist ?? '', album: track.album ?? '', size: track.size, duration: track.durationMs ?? 0, path: track.nativePath ?? '', artworkPath: track.artworkPath ?? null, lyrics: track.lyrics ?? '', sourceUri: track.sourceUri, addedAt: track.addedAt, folder: track.folderName ?? 'Selected audio' };
+        setHiddenDeviceAudio((old) => [hidden, ...old.filter((item) => item.sourceUri !== hidden.sourceUri)]);
+      }
+      await removeRecording(track.id); setLocal((old) => old.filter((item) => item.id !== track.id)); setQueue((old) => old.filter((item) => item.id !== track.id)); setRecent((old) => old.filter((id) => id !== track.id)); setPlaylists((old) => old.map((item) => ({ ...item, trackIds: item.trackIds.filter((id) => id !== track.id) })));
+      if (playing?.id === track.id) { audio.current?.pause(); if (engine.current === 'native') { void stopNative().catch(() => undefined); engine.current = 'none'; } setNativeActive(false); setPlaying(null); if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current); playbackUrl.current = null; }
+    }
     catch { setLibraryError('Could not remove the recording.'); }
   }
+  async function restoreDeviceAudio(item: DeviceLibraryItem) {
+    try { await setMusicItemExcludedNative(item.sourceUri, false); setHiddenDeviceAudio((old) => old.filter((entry) => entry.sourceUri !== item.sourceUri)); await refreshDeviceLibrary(); }
+    catch { setLibraryError('Could not restore this recording. Check Android folder access and retry.'); }
+  }
   onNativeEvent.current = (event) => {
-    if (engine.current !== 'native' || !event.id || event.id !== nativePlayingId.current) return;
-    if (typeof event.playing === 'boolean') { setIsPlaying(event.playing); if (event.playing) { rememberPlayback(); startHistory(); startStats(); } else { historyTracker.current.pause(); statsTracker.current.pause(); } }
+    if (engine.current !== 'native' || !event.id) return;
+    let transitioned = false;
+    const indexChanged = Number.isInteger(event.queueIndex) && event.queueIndex !== nativePlayingIndex.current;
+    if (event.id !== nativePlayingId.current || indexChanged) {
+      const nativeEntry = Number.isInteger(event.queueIndex) ? nativeQueueEntries.current[event.queueIndex!] : undefined;
+      const queueOffset = event.queueIndex! > 0 && nativeEntry ? queue.indexOf(nativeEntry) : -1;
+      const wrappedToStart = event.queueIndex === 0 && indexChanged && playerSettings.repeatMode === 'all';
+      const queued = wrappedToStart ? nativeEntry : queueOffset >= 0 ? queue[queueOffset] : event.queueIndex! > 0 ? nativeEntry : queue.find((item) => item.id === event.id);
+      const source = nativeQueueSources.current.find((item) => item.id === event.id);
+      if (!queued && !source && !event.title) return;
+      transitioned = true;
+      nativeTransition.current = event.id;
+      nativePlayingId.current = event.id;
+      if (Number.isInteger(event.queueIndex)) nativePlayingIndex.current = event.queueIndex!;
+      if (wrappedToStart && nativeQueueEntries.current.length > 1) {
+        skipQueueResync.current = true;
+        setQueue(nativeQueueEntries.current.slice(1));
+      } else if (queued && !wrappedToStart) {
+        const index = queueOffset >= 0 ? queueOffset : queue.findIndex((item) => item === queued || item.id === event.id);
+        if (index >= 0) { skipQueueResync.current = true; setQueue((old) => old.slice(index + 1)); }
+        if (queued.kind === 'quran' && queued.surah) void getSurah(queued.surah, translation).then((chapter) => setQuranPlayback({ surah: chapter, reciter: (queued.reciter as QuranReciterId) || reciter })).catch(() => setQuranPlayback(null));
+        else setQuranPlayback(null);
+      } else if (wrappedToStart) { skipQueueResync.current = true; setQueue([]); }
+      if (wrappedToStart) {
+        if (queued?.kind === 'quran' && queued.surah) void getSurah(queued.surah, translation).then((chapter) => setQuranPlayback({ surah: chapter, reciter: (queued.reciter as QuranReciterId) || reciter })).catch(() => setQuranPlayback(null));
+        else setQuranPlayback(null);
+      }
+      const id = event.id;
+      setPlaying({ id, name: queued?.title || event.title || 'Now playing', subtitle: queued?.artist || event.artist || 'IslamicLib', url: event.uri || source?.uri || '', nativeUri: event.uri || source?.uri, artworkUri: queued?.artworkUrl || event.artworkUri || source?.artworkUri, artworkUrl: queued?.artworkUrl || event.artworkUri || source?.artworkUri, catalogId: queued?.catalogId });
+      if (event.playing) statsTracker.current.start(id, queued?.title || event.title || 'Now playing', queued?.artist || event.artist || 'IslamicLib');
+      if (queued?.kind === 'catalog' && queued.catalogId && signedIn && historyAccepting.current) historyTracker.current.start(queued.catalogId);
+    }
+    if (typeof event.remote === 'boolean') setCastConnected(event.remote);
+    if (event.state === 'ready') setNativeActive(true);
+    if (typeof event.playing === 'boolean') { setIsPlaying(event.playing); if (event.playing) { if (!transitioned) { rememberPlayback(); startHistory(); startStats(); } } else { historyTracker.current.pause(); statsTracker.current.pause(); } }
     if (event.state === 'error') { setIsPlaying(false); setAudioError(event.message || 'Audio could not be played.'); }
-    if (event.state === 'ended') { historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); if (!playQueued() && playing?.id.startsWith('quran:')) playNeighbor(1); }
+    if (event.state === 'ended') { historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); if (transitioned || queue.length > 0) advancePlayback(); }
   };
   useEffect(() => {
     historyTracker.current.finish(); statsTracker.current.finish();
@@ -326,42 +806,78 @@ function App() {
     const native = nativeReady === 'ready' && Boolean(playing?.nativeUri);
     playerOperations.current = playerOperations.current.catch(() => {}).then(async () => {
       if (generation !== playerGeneration.current) return;
+      if (playing && nativeRestore.current === playing.id) { nativeRestore.current = ''; nativePlayingId.current = playing.id; engine.current = 'native'; setNativeActive(true); return; }
+      if (playing && nativeTransition.current === playing.id) { nativeTransition.current = ''; nativePlayingId.current = playing.id; engine.current = 'native'; setNativeActive(true); return; }
+      setNativeActive(false); setCastConnected(false);
       if (engine.current === 'native') { await stopNative().catch(() => {}); engine.current = 'none'; }
       audio.current?.pause();
       if (generation !== playerGeneration.current || !playing) { setIsPlaying(false); return; }
       if (native && playing.nativeUri) {
-        const id = `play-${generation}-${Date.now()}`;
+        const id = playing.id;
         nativePlayingId.current = id; engine.current = 'native';
-        try { await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id }); }
+        try {
+          const resolved = await resolveNativeQueue();
+          if (resolved) {
+            nativeQueueSources.current = resolved.sources;
+            await setNativeQueue(resolved.sources, id, 0, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+          } else {
+            nativeQueueSources.current = [];
+            await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id, artworkUri: playing.artworkUri || playing.artworkUrl, volume: playerSettings.volume / 100 });
+          }
+        }
         catch {
           await stopNative().catch(() => {});
           if (generation === playerGeneration.current && audio.current) {
+             setNativeActive(false);
             engine.current = 'web'; setAudioError('Background player unavailable; playing in app only.');
-            audio.current.src = playing.url; audio.current.load();
+             setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = playerSettings.volume / 100; audio.current.src = playing.url; audio.current.load();
             await audio.current.play().catch(() => { setIsPlaying(false); setAudioError('Audio could not be played.'); });
           }
         }
       } else if (audio.current) {
-        engine.current = 'web'; audio.current.src = playing.url; audio.current.load();
+        setNativeActive(false); engine.current = 'web'; setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = playerSettings.volume / 100; audio.current.src = playing.url; audio.current.load();
         await audio.current.play().catch(() => { if (generation === playerGeneration.current) { setIsPlaying(false); setAudioError('Audio could not be played.'); } });
       }
     });
   }, [playing, nativeReady]);
   useEffect(() => {
-    if (!playing || !playerExpanded) return;
+    if (skipQueueResync.current) { skipQueueResync.current = false; return; }
+    if (engine.current !== 'native' || !playing || nativePlayingId.current !== playing.id || nativeTransition.current === playing.id) return;
+    let active = true;
+    void nativeStatus().then(async (status) => {
+      if (!active || nativePlayingId.current !== playing.id) return;
+      const resolved = await resolveNativeQueue(status.positionMs);
+      if (!resolved || !active || nativePlayingId.current !== playing.id) return;
+      nativeQueueSources.current = resolved.sources;
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [queue]);
+  useEffect(() => {
+    if (!playing || (!playerExpanded && !zenMode)) return;
     let active = true;
     const refresh = () => {
       if (document.visibilityState !== 'visible' || engine.current !== 'native') return;
       const generation = playerGeneration.current, seek = seekGeneration.current;
       void nativeStatus().then((status) => {
         if (!active || generation !== playerGeneration.current || seek !== seekGeneration.current) return;
+        if (typeof status.remote === 'boolean') setCastConnected(status.remote);
         setPosition(Math.max(0, status.positionMs / 1000)); setDuration(Math.max(0, status.durationMs / 1000));
       }).catch(() => {});
     };
     refresh();
     const timer = window.setInterval(refresh, 1000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [playing, playerExpanded, isPlaying]);
+  }, [playing, playerExpanded, zenMode, isPlaying]);
+  useEffect(() => {
+    if (!nativeActive || castConnected || !playing?.nativeUri || nativePlayingId.current !== playing.id) return;
+    void nativeStatus().then(async (status) => {
+      const resolved = await resolveNativeQueue(status.positionMs);
+      if (!resolved || nativePlayingId.current !== playing.id) return;
+      nativeQueueSources.current = resolved.sources;
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+    }).catch(() => {});
+  }, [nativeActive, castConnected, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled, playerSettings.crossfadeSeconds]);
   function seekTo(seconds: number) {
     if (!Number.isFinite(seconds) || duration <= 0) return;
     const value = Math.max(0, Math.min(seconds, duration));
@@ -369,7 +885,34 @@ function App() {
     if (engine.current === 'native') void seekNative(value * 1000).catch(() => setAudioError('Could not seek in this recording.'));
     else if (audio.current) audio.current.currentTime = value;
   }
-  function startStats() { if (playing) statsTracker.current.start(playing.id, playing.name); }
+  function startStats() { if (playing) { const item = local.find((track) => track.id === playing.id); statsTracker.current.start(playing.id, playing.name, item?.artist || playing.subtitle, item?.album); } }
+  async function playStat(id: string) {
+    const item = local.find((track) => track.id === id);
+    if (item) { play(item); return; }
+    const saved = stats.find((entry) => entry.id === id);
+    if (!saved) return;
+    if (id.startsWith('catalog:')) {
+      const slug = id.slice('catalog:'.length);
+      try { const url = await invoke<string>('account_media_url', { slug }); setPlaying({ id, name: saved.title, subtitle: saved.artist || 'IslamicLib', nativeUri: url, url }); }
+      catch { setAccountError('Sign in to play this catalog recording.'); }
+      return;
+    }
+    if (id.startsWith('download:')) {
+      const download = downloads.find((entry) => id === `download:${entry.id}`);
+      if (download) playDownload(download);
+      return;
+    }
+    if (id.startsWith('quran-full:')) {
+      const download = quranDownloads.find((entry) => id === `quran-full:${entry.id}`);
+      if (download) playQuranDownload(download);
+      return;
+    }
+    const verse = /^quran:(\d+):(\d+)(?::[^:]+)?$/.exec(id);
+    if (verse) {
+      const surah = await getSurah(Number(verse[1]), translation).catch(() => null);
+      if (surah) playVerse(surah, Number(verse[2]), reciter);
+    }
+  }
   function startHistory() { if (signedIn && historyAccepting.current && playing?.catalogId) historyTracker.current.start(playing.catalogId); }
   function rememberPlayback() {
     if (!playing || !local.some((item) => item.id === playing.id) || recordedPlaying.current === playing.id) return;
@@ -380,33 +923,110 @@ function App() {
     if (engine.current === 'native') {
       void (isPlaying ? pauseNative() : resumeNative()).catch(() => setAudioError('Android player control failed.'));
     } else if (isPlaying) audio.current?.pause();
-    else void audio.current?.play().catch(() => setAudioError('Audio could not be played.'));
+    else { resumeWebAudio(); void audio.current?.play().catch(() => setAudioError('Audio could not be played.')); }
   }
-  function closePlayer() { audio.current?.pause(); setPlaying(null); }
+  function closePlayer() { audio.current?.pause(); if (engine.current === 'native') void stopNative().catch(() => undefined); setNativeActive(false); setZenMode(false); setPlaying(null); }
+  const castEligible = Boolean(playing?.nativeUri?.startsWith('https://'));
 
-  return <div className="app">
-    <style>{fontStyle}</style><header className="topbar"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><button className="icon-button" onClick={() => setMore(!more)} aria-label="Settings" aria-expanded={more}>{more ? <X/> : <Settings2/>}</button></header>
-    {more && <aside className="notice"><strong>Settings</strong><label className="field">Appearance<select value={theme} onChange={(event) => setTheme(event.target.value as ThemeId)}>{themes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mode}</option>)}</select></label><label className="field">Prayer location<select value={city} onChange={(event) => setCity(event.target.value)}>{prayerPlaces.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Prayer calculation method<select value={prayerMethod} onChange={(event) => setPrayerMethod(event.target.value as PrayerMethodId | 'city')}><option value="city">City default</option>{prayerMethods.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Asr calculation<select value={madhab} onChange={(event) => setMadhab(event.target.value as AsrMadhab)}><option value="hanafi">Hanafi (later Asr)</option><option value="shafi">Standard (Shafi'i / Maliki / Hanbali)</option></select></label><label className="field">Qur'an translation<select value={translation} onChange={(event) => { const next = event.target.value as QuranTranslationCode; setTranslation(next); if (chapter) void openChapter(chapter.id, next); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label><label className="field">Qur'an reciter<select value={reciter} onChange={(event) => setReciter(event.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<button onClick={() => setMore(false)}>Close</button></aside>}
+  return <LocalizedTree language={appSettings.language}><div className="app">
+    <style>{fontStyle}</style><header className="topbar"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><button className="icon-button" onClick={() => setMore(!more)} aria-label="Settings and app sections" aria-expanded={more}>{more ? <X/> : <Settings2/>}</button></header>
+    {more && <aside className="notice"><strong>Settings &amp; app sections</strong><details className="destination-menu"><summary>Open a section</summary><div className="destination-grid">{appDestinations.map(({ id, label }) => <button type="button" key={id} onClick={() => openDestination(id)}>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</button>)}</div></details><div className="guide-actions"><button className="text-button" onClick={() => setGuideOpen(true)}><BookOpen size={16}/> Getting started guide</button><button className="text-button" onClick={() => setShortcutGuideOpen(true)}>? Keyboard shortcuts</button>{playing && <button className="text-button" onClick={openZen}><Zap size={16}/> Zen mode</button>}</div><label className="field">Appearance<select value={theme} onChange={(event) => chooseTheme(event.target.value as ThemeId)}>{themes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mode}</option>)}</select></label><label className="field">Prayer location<select value={city} onChange={(event) => setCity(event.target.value)}>{prayerPlaces.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Prayer calculation method<select value={prayerMethod} onChange={(event) => setPrayerMethod(event.target.value as PrayerMethodId | 'city')}><option value="city">City default</option>{prayerMethods.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Asr calculation<select value={madhab} onChange={(event) => setMadhab(event.target.value as AsrMadhab)}><option value="hanafi">Hanafi (later Asr)</option><option value="shafi">Standard (Shafi'i / Maliki / Hanbali)</option></select></label><label className="field">Qur'an translation<select value={translation} onChange={(event) => { const next = event.target.value as QuranTranslationCode; setTranslation(next); if (chapter) void openChapter(chapter.id, next); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label><label className="field">Qur'an reciter<select value={reciter} onChange={(event) => setReciter(event.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<button onClick={() => setMore(false)}>Close</button></aside>}
+    {more && <section className="settings-audio"><details><summary>Audio, equalizer &amp; visualizer</summary><EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} note="Five bands · built-in presets · saved on this device"/><div className="settings-visualizer"><label className="field">Visualizer style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode}>{mode}</option>)}</select></label><label className="field">Visualizer frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div></details></section>}
     {reminders.alert && <div className="reminder-alert" role="alert"><strong>{reminders.alert}</strong><button className="text-button" onClick={reminders.dismiss}>Dismiss</button></div>}
-    <main key={page} className={`content${playing ? " has-player" : ""}`}>
+    {prayerAlert && <div className="reminder-alert" role="status"><strong>{prayerAlert}</strong><button className="text-button" onClick={() => setPrayerAlert('')}>Dismiss</button></div>}
+    {updateNotice && <div className="update-available-banner" role="status"><strong>New Android update available</strong><span>v{updateNotice.latestVersion}</span><button className="text-button" onClick={() => { setUpdateNotice(null); go('settings'); }}>Open updates</button><button className="text-button" aria-label="Dismiss update notice" onClick={() => setUpdateNotice(null)}><X size={16}/></button></div>}
+     <main key={page} className={`content${playing ? " has-player" : ""}`}>
+      {page === 'support' && <><PageTitle eyebrow="HELP &amp; FEEDBACK" title="Support IslamicLib" description="Send feedback or contact the team about a copyright claim."/><SupportPanel/></>}
+      {page === 'settings' && <><PageTitle eyebrow="PREFERENCES" title="Settings" description="Personalize your listening room, playback and worship alerts."/><SettingsPanel settings={appSettings} theme={theme} player={playerSettings} signedIn={signedIn} onSettings={setAppSettings} onTheme={(next) => { setTheme(next); setAppSettings((old) => ({ ...old, appearanceMode: themeMode(next), accent: themeAccent(next) })); }} onPlayer={updatePlayerSettings} onOpenAccount={() => { go('discover'); window.setTimeout(() => document.querySelector('.account-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }} onOpenLibrary={() => go('library')} onReset={() => { if (window.confirm('Restore appearance and playback defaults?')) { setTheme('watermelon'); setAppSettings({ ...defaultMobileAppSettings }); setPlayerSettings({ ...defaultPlayerPreferences }); } }}/></>}
+      {page === 'library' && hiddenDeviceAudio.length > 0 && <section className="device-folders hidden-recordings" aria-label="Hidden recordings"><details><summary>Hidden recordings · {hiddenDeviceAudio.length}</summary><p className="footnote">These device recordings are excluded from scans. Restore one to add it back to your library.</p>{hiddenDeviceAudio.map((item) => <div className="device-folder" key={item.sourceUri}><span><strong>{item.title || item.name}</strong><small>{item.artist || item.folder}</small></span><button className="text-button" onClick={() => void restoreDeviceAudio(item)}>Restore</button></div>)}</details></section>}
       {page === 'home' && <>
         <PageTitle eyebrow="A ROOM OF YOUR OWN" title="Listening room" description="Your recordings, curated shelves, and recent listening in one calm space."/><section className="hero"><div className="hero-inner"><p className="eyebrow">YOUR MUSIC, YOUR SPACE</p><h1>A quieter place for <em>what moves you.</em></h1><p>Bring your own recordings. They stay on this device, ready whenever you are.</p><div className="hero-actions"><button className="primary" onClick={() => go('library')}>Your library <ArrowRight size={18}/></button><button className="hero-secondary" onClick={() => go('discover')}>Explore online catalog</button></div><p className="footnote">Private by design · Local files stay on this device</p></div><div className="hero-orbit" aria-hidden="true"/></section>
         <div className="section-head"><div><p className="eyebrow">QUICK ACCESS</p><h2>Get started</h2></div></div>
         <div className="destinations">{tabs.slice(1).map(({ id, label, Icon }) => <button key={id} onClick={() => go(id)}><span className="destination-icon"><Icon size={21}/></span><span><strong>{label}</strong><small>{id === 'discover' ? 'Browse recordings' : id === 'quran' ? 'Read and reflect' : id === 'practice' ? 'Prayer and remembrance' : 'Your recordings'}</small></span><ArrowRight size={18}/></button>)}</div>
         <div className="quote"><BookOpen size={19}/><p>“Indeed, with hardship comes ease.” <small>Qur’an 94:6</small></p></div>
       </>}
-      {page === 'discover' && <><PageTitle eyebrow="DISCOVER" title="The catalog" description="Explore recordings from IslamicLib."/><form className="search" onSubmit={(e) => { e.preventDefault(); void loadCatalog(query); }}><Search size={19}/><input aria-label="Search catalog" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="Search recordings"/><button type="submit">Search</button></form><section className="account-panel"><h2>Account</h2>{signedIn ? <><p className="footnote">Signed in for this session.</p><button className="text-button" disabled={accountBusy} onClick={() => void signOut()}>Sign out</button></> : <form className="account-form" onSubmit={(event) => void signIn(event)}><label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}/></label><button className="primary" type="submit" disabled={accountBusy}>Sign in</button></form>}{accountError && <p className="empty" role="alert">{accountError}</p>}{historySyncError && <p className="empty" role="alert">Some listening history could not be synchronized.</p>}{downloadStatus && <p className="empty" role="status">{downloadStatus}</p>}</section>{signedIn && <><AccountFavorites version={favoritesVersion} onPlay={(track) => void playCatalog(track)}/><AccountPlaylists addTrack={lastCatalogTrack} onPlay={(track) => void playCatalog(track)}/><AccountSettings onPlay={(track) => void playCatalog(track)}/><AccountPlayerState onPlay={(track) => void playCatalog(track)}/></>}{catalogDetail ? <CatalogDetail target={catalogDetail} onClose={() => setCatalogDetail(null)} onOpen={setCatalogDetail} onPlay={(track) => void playCatalog(track)} onDownload={(track) => void downloadCatalog(track)}/> : <Discovery onPlay={(track) => void playCatalog(track)} onDownload={(track) => void downloadCatalog(track)} onOpen={setCatalogDetail}/>}<div className="section-head"><h2>Recordings</h2><button className="text-button" onClick={() => void loadCatalog(query)}>Refresh</button></div>{catalogLoading && <p className="empty" role="status">Loading recordings…</p>}{catalogError && <p className="empty" role="alert">{catalogError}</p>}{!catalogLoading && !catalogError && tracks.length === 0 && <p className="empty">No recordings found.</p>}<div className="track-list">{tracks.map((track) => <article className="track" key={track.id || track.slug}><Artwork url={track.artworkUrl}/><button className="track-play" onClick={() => setCatalogDetail({ kind: 'track', slug: track.slug })}><span className="track-text"><strong>{track.title}</strong><small>{track.primaryArtist?.name || 'IslamicLib'}</small></span></button><button className="row-action" disabled={accountBusy} onClick={() => void saveCatalogFavorite(track)} aria-label={`Save ${track.title} to account favorites`}><Heart size={18}/></button>{track.downloadAllowed && <button className="row-action" disabled={accountBusy} onClick={() => void downloadCatalog(track)} aria-label={`Download ${track.title}`}><Download size={18}/></button>}<button className="row-action" disabled={accountBusy} onClick={() => void playCatalog(track)} aria-label={`Play ${track.title}`}><Play size={18}/></button></article>)}</div><p className="footnote">Sign-in lasts until the app closes. Streaming needs an internet connection.</p></>}
-      {page === 'quran' && <><PageTitle eyebrow="READ & REFLECT" title="The Qur’an" description="Browse all 114 surahs."/>{(chapter || chapterLoading || chapterError) ? <><button className="back" onClick={() => { chapterGeneration.current++; setChapter(null); setChapterError(''); setChapterLoading(false); }}><ArrowLeft size={18}/> All surahs</button>{chapterLoading && <p className="empty" role="status">Loading surah…</p>}{chapterError && <p className="empty" role="alert">{chapterError}</p>}{chapter && <>{quranTools.storageError && <p className="empty" role="alert">Could not save your reading progress on this device.</p>}<label className="field">Translation<select value={translation} onChange={(e) => { const language = e.target.value as QuranTranslationCode; setTranslation(language); void openChapter(chapter.id, language); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.native}</option>)}</select></label><label className="field quran-setting">Reciter<select value={reciter} onChange={(e) => setReciter(e.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><div className="chapter-head"><p className="eyebrow">SURAH {chapter.id}</p><h2>{chapter.transliteration}</h2><p>{chapter.translation} · {chapter.totalVerses} verses</p></div>{chapter.verses.map((verse) => <article className="verse" id={`verse-${chapter.id}-${verse.id}`} key={verse.id}><span className="verse-number">{chapter.id}:{verse.id}</span><button className="text-button" aria-pressed={quranTools.state.bookmarks.some((item) => item.surah === chapter.id && item.verse === verse.id)} onClick={() => quranTools.toggleBookmark(chapter.id, verse.id)}>{quranTools.state.bookmarks.some((item) => item.surah === chapter.id && item.verse === verse.id) ? 'Saved' : 'Save'}</button><button className="verse-play" onClick={() => playVerse(chapter, verse.id)} aria-label={`Play verse ${chapter.id}:${verse.id}`}><Play size={18}/> Listen</button><p className="arabic" lang="ar" dir="rtl">{verse.text}</p><p>{verse.translation}</p><VerseTafsir surah={chapter.id} verse={verse.id} translation={translation}/></article>)}</>}</> : <><QuranLibraryTools state={quranTools.state} storageError={quranTools.storageError} onOpen={(surah, verse) => void openChapter(surah, translation, verse)} onStartPlan={quranTools.startPlan} onToggleDay={quranTools.toggleDay}/><label className="search"><Search size={19}/><input aria-label="Search surahs" placeholder="Search surahs" value={query} onChange={(e) => setQuery(e.target.value)}/></label><div className="surah-list">{filteredSurahs.map((s) => <button key={s.id} className="surah" onClick={() => void openChapter(s.id)}><span className="number">{s.id}</span><span><strong>{s.transliteration}</strong><small>{s.translation} · {s.totalVerses} verses</small></span><span className="surah-arabic" lang="ar">{s.name}</span></button>)}</div></>}</>}
-      {page === 'practice' && <><PageTitle eyebrow="DAILY PRACTICE" title="A moment to pause" description="Prayer times and remembrance, at your pace."/><div className="section-head"><h2>Prayer times</h2><MoonStar size={20}/></div><label className="field">Location<select value={city} onChange={(e) => setCity(e.target.value)}>{prayerPlaces.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label><div className="prayers">{prayerNames.map((name) => <div key={name}><span>{prayerLabels[name].label}</span><strong>{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: place.timeZone }).format(prayerTimes[name])}</strong></div>)}</div><p className="footnote">Calculated for {place.label} using {prayerMethod === 'city' ? place.method : prayerMethod}; Asr: {madhab}. Verify with your local mosque.</p><WorshipTools place={place} date={prayerDate} reminders={reminders}/><div className="section-head"><h2>Remembrance</h2></div><DhikrCounter/><button className="wide-action" onClick={() => setDuasOpen(!duasOpen)} aria-expanded={duasOpen}><BookOpen size={20}/><span>Qur’anic supplications<small>Browse the desktop collection</small></span><ArrowRight size={18}/></button>{duasOpen && <div>{duas.map((dua) => <article className="verse" key={dua.id}><strong>{dua.title}</strong><p className="arabic" lang="ar" dir="rtl">{dua.arabic}</p><p>{dua.meaning}</p><small>{dua.source}</small></article>)}</div>}</>}
-      {page === 'library' && <><PageTitle eyebrow="YOUR COLLECTION" title="Your library" description="Your recordings, saved on this device."/><input ref={input} type="file" accept="audio/*" multiple hidden onChange={(e) => { const files = e.currentTarget.files; void importFiles(files); e.currentTarget.value = ''; }}/><button className="import" disabled={importing} onClick={() => input.current?.click()}><span className="destination-icon"><Plus/></span><span><strong>{importing ? 'Saving recordings…' : 'Add recordings'}</strong><small>Copy audio files into your library</small></span><ArrowRight size={18}/></button>{libraryError && <p className="empty" role="alert">{libraryError}</p>}<div className="section-head"><h2>{favoritesOnly ? 'Favorites' : 'Recordings'}</h2><button className="text-button" onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>{favoritesOnly ? 'Show all' : 'Favorites'}</button></div><label className="search library-search"><Search size={18}/><input aria-label="Search your recordings" placeholder="Search title, reciter or album" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)}/></label><div className="library-filters"><label className="field">Sort<select value={librarySort} onChange={(event) => setLibrarySort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title</option><option value="artist">Reciter</option><option value="album">Album</option></select></label><label className="field">Group<select value={libraryGroup} onChange={(event) => setLibraryGroup(event.target.value as LibraryGroup)}><option value="none">All recordings</option><option value="artist">Reciter</option><option value="album">Album</option></select></label></div>{libraryGroups.every((group) => group.tracks.length === 0) ? <div className="empty-card"><Headphones size={28}/><strong>{libraryQuery ? 'No matching recordings' : favoritesOnly ? 'No favorites yet' : 'Your listening starts here'}</strong><p>{libraryQuery ? 'Try another search.' : favoritesOnly ? 'Save a recording to see it here.' : 'Choose recordings from your device to listen.'}</p></div> : <div className="track-list">{libraryGroups.map((group) => <section key={group.label || 'all'}>{group.label && <h3 className="library-group">{group.label}</h3>}{group.tracks.map((track) => <article className="track" key={track.id}><button className="track-play" onClick={() => play(track)}><Artwork file={track.blob}/><span className="track-text"><strong>{recordingTitle(track)}</strong><small>{track.artist || 'On this device'}{track.album ? ` · ${track.album}` : ''} · {(track.size / 1024 / 1024).toFixed(1)} MB</small></span><Play size={18}/></button>{selectedPlaylist && <button className="row-action" onClick={() => { const playlist = playlists.find((item) => item.id === selectedPlaylist); if (playlist && !playlist.trackIds.includes(track.id)) void updatePlaylist(playlist, [...playlist.trackIds, track.id]); }} aria-label={`Add ${track.name} to selected playlist`}><Plus size={18}/></button>}<button className="row-action" onClick={() => setQueue((old) => old.length < 1000 ? [...old, track.id] : old)} aria-label={`Add ${track.name} to queue`}><ListMusic size={18}/></button><button className="row-action" onClick={() => void toggleFavorite(track)} aria-label={track.favorite ? `Remove ${track.name} from favorites` : `Add ${track.name} to favorites`} aria-pressed={track.favorite}><Heart size={18} fill={track.favorite ? 'currentColor' : 'none'}/></button><button className="row-action" onClick={() => void removeTrack(track)} aria-label={`Remove ${track.name}`}><Trash2 size={18}/></button></article>)}</section>)}</div>}<section aria-label="Recently played"><button className="wide-action" onClick={() => setRecentOpen(!recentOpen)} aria-expanded={recentOpen}><span>Recently played<small>Local recordings played on this device</small></span><ArrowRight size={18}/></button>{recentOpen && <>{recent.map((id) => { const item = local.find((track) => track.id === id); return item ? <button className="discovery-row" key={id} onClick={() => play(item)}><strong>{recordingTitle(item)}</strong><small>{item.artist || 'On this device'}</small></button> : null; })}{!recent.some((id) => local.some((track) => track.id === id)) && <p className="footnote">No recently played local recordings.</p>}{recent.length > 0 && <button className="text-button" onClick={() => { if (window.confirm('Clear local listening history?')) setRecent([]); }}>Clear local history</button>}</>}</section><section aria-label="Listening statistics"><button className="wide-action" onClick={() => setStatsOpen(!statsOpen)} aria-expanded={statsOpen}><span>Listening insights<small>Playback observed by this app on this device</small></span><ArrowRight size={18}/></button>{statsOpen && <><div className="prayers"><div><span>Listening time</span><strong>{Math.floor(stats.reduce((sum, item) => sum + item.seconds, 0) / 60)} min</strong></div><div><span>Plays</span><strong>{stats.reduce((sum, item) => sum + item.plays, 0)}</strong></div></div>{[...stats].sort((a, b) => b.seconds - a.seconds).slice(0, 10).map((item) => <div className="discovery-row" key={item.id}><strong>{item.title}</strong><small>{Math.floor(item.seconds / 60)} min · {item.plays} plays</small></div>)}{stats.length > 0 && <button className="text-button" onClick={() => { if (window.confirm('Clear local listening insights?')) statsTracker.current.clear(); }}>Clear insights</button>}<p className="footnote">Counts cover playback while the app can observe player events. Background playback and offline listening may be incomplete.</p></>}</section>{listeningStorageError && <p className="empty" role="alert">Could not save listening data on this device.</p>}<section aria-label="Downloads"><div className="section-head"><h2>Downloads</h2></div>{downloads.length === 0 ? <p className="empty">Downloaded recordings appear here.</p> : <div className="track-list">{downloads.map((item) => <article className="track" key={item.id}><button className="track-play" onClick={() => playDownload(item)}><Artwork url={item.artworkUrl}/><span className="track-text"><strong>{item.title}</strong><small>{item.artist} · {(item.size / 1024 / 1024).toFixed(1)} MB</small></span><Play size={18}/></button><button className="row-action" onClick={() => void removeDownloaded(item)} aria-label={`Remove download ${item.title}`}><Trash2 size={18}/></button></article>)}</div>}</section><section aria-label="Local playlists"><div className="section-head"><h2>Playlists</h2></div><form className="search" onSubmit={(event) => { event.preventDefault(); void createPlaylist(); }}><input aria-label="New playlist name" placeholder="Playlist name" maxLength={80} value={playlistName} onChange={(event) => setPlaylistName(event.target.value)}/><button type="submit">Create</button></form>{playlists.length > 0 && <><label className="field quran-setting">Selected playlist<select value={selectedPlaylist} onChange={(event) => setSelectedPlaylist(event.target.value)}><option value="">Select a playlist</option>{playlists.map((playlist) => <option key={playlist.id} value={playlist.id}>{playlist.name} ({playlist.trackIds.length})</option>)}</select></label>{playlists.filter((playlist) => playlist.id === selectedPlaylist).map((playlist) => <div key={playlist.id}><p className="footnote">Use the plus button beside a recording to add it here.</p><button className="text-button" disabled={!playlist.trackIds.length} onClick={() => playPlaylist(playlist)}>Play playlist</button><button className="text-button" onClick={() => void removePlaylist(playlist)}>Delete playlist</button>{playlist.trackIds.map((id, index) => { const track = local.find((item) => item.id === id); if (!track) return null; return <div className="queue-row" key={id}><span>{track.name}</span><button aria-label={`Move ${track.name} up`} disabled={index === 0} onClick={() => { const ids = [...playlist.trackIds]; [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!]; void updatePlaylist(playlist, ids); }}><ChevronUp size={18}/></button><button aria-label={`Move ${track.name} down`} disabled={index === playlist.trackIds.length - 1} onClick={() => { const ids = [...playlist.trackIds]; [ids[index + 1], ids[index]] = [ids[index]!, ids[index + 1]!]; void updatePlaylist(playlist, ids); }}><ChevronDown size={18}/></button><button aria-label={`Remove ${track.name} from playlist`} onClick={() => void updatePlaylist(playlist, playlist.trackIds.filter((trackId) => trackId !== id))}><X size={18}/></button></div>; })}</div>)}</>}</section><button className="wide-action" onClick={() => setQueueOpen(!queueOpen)} aria-expanded={queueOpen}><ListMusic size={20}/><span>Up next<small>{queue.length} queued recordings</small></span><ArrowRight size={18}/></button>{queueOpen && <div className="queue-list">{queue.length === 0 ? <p className="empty">Add recordings using the queue button.</p> : queue.map((id, index) => { const track = local.find((item) => item.id === id); if (!track) return null; return <div className="queue-row" key={`${id}-${index}`}><span>{track.name}</span><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${track.name} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${track.name} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${track.name} from queue`}><X size={18}/></button></div>; })}{queue.length > 0 && <button className="text-button" onClick={() => setQueue([])}>Clear queue</button>}</div>}<p className="footnote">Files are copied into app storage; removing one here does not delete the original. Tags are read when files are imported; older imports without tags appear as unknown. The local recording queue and recent history are stored on this device; playback advancement still requires the app.</p></>}
+      {page === 'discover' && <><PageTitle eyebrow="DISCOVER" title="The catalog" description="Explore recordings from IslamicLib."/><form className="search" onSubmit={(e) => { e.preventDefault(); void loadCatalog(query); }}><Search size={19}/><input aria-label="Search catalog" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="Search recordings"/><button type="submit">Search</button></form><section className="account-panel"><h2>Account</h2>{signedIn ? <><p className="footnote">Signed in. Your session is securely saved on this device.</p><button className="text-button" disabled={accountBusy} onClick={() => void signOut()}>Sign out</button></> : <form className="account-form" onSubmit={(event) => void signIn(event)}><label>Email<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)}/></label><label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}/></label><button className="primary" type="submit" disabled={accountBusy}>Sign in</button></form>}{accountError && <p className="empty" role="alert">{accountError}</p>}{historySyncError && <p className="empty" role="alert">Some listening history could not be synchronized.</p>}{downloadStatus && <p className="empty" role="status">{downloadStatus}</p>}</section>{signedIn && <><AccountFavorites version={favoritesVersion} onPlay={(track) => void playCatalog(track)}/><AccountPlaylists addTrack={lastCatalogTrack} onPlay={(track) => void playCatalog(track)}/><AccountSettings onPlay={(track) => void playCatalog(track)}/><AccountPlayerState onPlay={(track) => void playCatalog(track)}/></>}{catalogDetail ? <CatalogDetail target={catalogDetail} onClose={() => setCatalogDetail(null)} onOpen={setCatalogDetail} onPlay={(track) => void playCatalog(track)} onDownload={(track) => void downloadCatalog(track)} onQueue={(track) => enqueue(catalogQueueEntry(track))}/> : <Discovery onPlay={(track) => void playCatalog(track)} onDownload={(track) => void downloadCatalog(track)} onQueue={(track) => enqueue(catalogQueueEntry(track))} onOpen={setCatalogDetail}/>}<div className="section-head"><h2>Recordings</h2><button className="text-button" onClick={() => void loadCatalog(query)}>Refresh</button></div>{catalogLoading && <p className="empty" role="status">Loading recordings…</p>}{catalogError && <p className="empty" role="alert">{catalogError}</p>}{!catalogLoading && !catalogError && tracks.length === 0 && <p className="empty">No recordings found.</p>}<div className="track-list">{tracks.map((track) => <article className="track" key={track.id || track.slug}><Artwork url={track.artworkUrl}/><button className="track-play" onClick={() => setCatalogDetail({ kind: 'track', slug: track.slug })}><span className="track-text"><strong>{track.title}</strong><small>{track.primaryArtist?.name || 'IslamicLib'}</small></span></button><button className="row-action" disabled={accountBusy} onClick={() => void saveCatalogFavorite(track)} aria-label={`Save ${track.title} to account favorites`}><Heart size={18}/></button><button className="row-action" onClick={() => enqueue(catalogQueueEntry(track))} aria-label={`Add ${track.title} to queue`}><ListMusic size={18}/></button>{track.downloadAllowed && <button className="row-action" disabled={accountBusy} onClick={() => void downloadCatalog(track)} aria-label={`Download ${track.title}`}><Download size={18}/></button>}<button className="row-action" disabled={accountBusy} onClick={() => void playCatalog(track)} aria-label={`Play ${track.title}`}><Play size={18}/></button></article>)}</div><p className="footnote">Catalog streaming needs an internet connection. Your sign-in is securely saved on this device and restored when you reopen the app.</p></>}
+      {page === 'quran' && <><PageTitle eyebrow="READ & REFLECT" title="The Qur’an" description="Browse all 114 surahs."/>
+{androidPlaybackAvailable() && quranDownloads.length > 0 && <section className="quran-offline"><div className="section-head"><h2>Offline recitations</h2></div>{quranDownloads.map((item) => { const summary = surahSummaries.find((surah) => surah.id === item.surah); return <div className="device-folder" key={item.id}><button className="quran-offline-play" onClick={() => playQuranDownload(item)}><strong>{item.surah}. {summary?.transliteration || `Surah ${item.surah}`}</strong><small>{quranReciters.find((reader) => reader.id === item.reciter)?.name || item.reciter} · {(item.size / 1024 / 1024).toFixed(1)} MB</small></button><button className="row-action" aria-label={`Add Surah ${item.surah} to queue`} onClick={() => enqueue(quranDownloadQueueEntry(item))}><ListMusic size={18}/></button><button className="text-button" onClick={() => void removeQuranDownload(item)}>Remove</button></div>; })}</section>}
+{quranDownloadError && <p className="empty" role="alert">{quranDownloadError}</p>}{(chapter || chapterLoading || chapterError) ? <><button className="back" onClick={() => { chapterGeneration.current++; setChapter(null); setChapterError(''); setChapterLoading(false); }}><ArrowLeft size={18}/> All surahs</button>{chapterLoading && <p className="empty" role="status">Loading surah…</p>}{chapterError && <p className="empty" role="alert">{chapterError}</p>}{chapter && <>{quranTools.storageError && <p className="empty" role="alert">Could not save your reading progress on this device.</p>}<label className="field">Translation<select value={translation} onChange={(e) => { const language = e.target.value as QuranTranslationCode; setTranslation(language); void openChapter(chapter.id, language); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.native}</option>)}</select></label><label className="field quran-setting">Reciter<select value={reciter} onChange={(e) => setReciter(e.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{androidPlaybackAvailable() && <section className="quran-offline-actions"><button className="wide-action" disabled={quranDownloadBusy} onClick={() => { const downloaded = quranDownloads.find((item) => item.surah === chapter.id && item.reciter === reciter); if (downloaded) playQuranDownload(downloaded); else void downloadQuranSurah(chapter.id, reciter); }}><Download size={20}/><span><strong>{quranDownloadBusy ? 'Saving offline recitation…' : quranDownloads.some((item) => item.surah === chapter.id && item.reciter === reciter) ? 'Play offline recitation' : 'Download surah audio'}</strong><small>Full surah · {quranDownloads.find((item) => item.surah === chapter.id && item.reciter === reciter) ? `${((quranDownloads.find((item) => item.surah === chapter.id && item.reciter === reciter)!.size) / 1024 / 1024).toFixed(1)} MB stored offline` : 'Download for offline listening'}</small></span></button>{quranDownloadError && <p className="empty" role="alert">{quranDownloadError}</p>}</section>}<div className="chapter-head"><p className="eyebrow">SURAH {chapter.id}</p><h2>{chapter.transliteration}</h2><p>{chapter.translation} · {chapter.totalVerses} verses</p></div>{chapter.verses.map((verse) => <article className="verse" id={`verse-${chapter.id}-${verse.id}`} key={verse.id}><span className="verse-number">{chapter.id}:{verse.id}</span><button className="text-button" aria-pressed={quranTools.state.bookmarks.some((item) => item.surah === chapter.id && item.verse === verse.id)} onClick={() => quranTools.toggleBookmark(chapter.id, verse.id)}>{quranTools.state.bookmarks.some((item) => item.surah === chapter.id && item.verse === verse.id) ? 'Saved' : 'Save'}</button><button className="verse-play" onClick={() => playVerse(chapter, verse.id)} aria-label={`Play verse ${chapter.id}:${verse.id}`}><Play size={18}/> Listen</button><button className="text-button" onClick={() => enqueue(quranQueueEntry(chapter, verse.id))}><ListMusic size={16}/> Add verse to queue</button><p className="arabic" lang="ar" dir="rtl">{verse.text}</p><p>{verse.translation}</p><VerseTafsir surah={chapter.id} verse={verse.id} translation={translation}/></article>)}</>}</> : <><QuranLibraryTools state={quranTools.state} storageError={quranTools.storageError} onOpen={(surah, verse) => void openChapter(surah, translation, verse)} onStartPlan={quranTools.startPlan} onToggleDay={quranTools.toggleDay}/><label className="search"><Search size={19}/><input aria-label="Search surahs" placeholder="Search surahs" value={query} onChange={(e) => setQuery(e.target.value)}/></label><div className="surah-list">{filteredSurahs.map((s) => <button key={s.id} className="surah" onClick={() => void openChapter(s.id)}><span className="number">{s.id}</span><span><strong>{s.transliteration}</strong><small>{s.translation} · {s.totalVerses} verses</small></span><span className="surah-arabic" lang="ar">{s.name}</span></button>)}</div></>}</>}
+      {page === 'practice' && <><PageTitle eyebrow="DAILY PRACTICE" title="A moment to pause" description="Prayer times and remembrance, at your pace."/><div className="section-head"><h2>Prayer times</h2><MoonStar size={20}/></div><label className="field">Location<select value={city} onChange={(e) => setCity(e.target.value)}>{prayerPlaces.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label><div className="prayers">{prayerNames.map((name) => <div key={name}><span>{prayerLabels[name].label}</span><strong>{new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: place.timeZone }).format(prayerTimes[name])}</strong></div>)}</div><p className="footnote">Calculated for {place.label} using {prayerMethod === 'city' ? place.method : prayerMethod}; Asr: {madhab}. Verify with your local mosque.</p><WorshipTools place={place} date={prayerDate} reminders={reminders}/><div className="section-head"><h2>Remembrance</h2></div><DhikrCounter/><button className="wide-action" onClick={() => setDuasOpen(!duasOpen)} aria-expanded={duasOpen}><BookOpen size={20}/><span>Qur’anic supplications<small>Browse the collection</small></span><ArrowRight size={18}/></button>{duasOpen && <div>{duas.map((dua) => <article className="verse" key={dua.id}><strong>{dua.title}</strong><p className="arabic" lang="ar" dir="rtl">{dua.arabic}</p><p>{dua.meaning}</p><small>{dua.source}</small></article>)}</div>}</>}
+      {page === 'library' && <><PageTitle eyebrow="YOUR COLLECTION" title="Your library" description="Your recordings, saved on this device."/><input ref={input} type="file" accept="audio/*" multiple hidden onChange={(e) => { const files = e.currentTarget.files; void importFiles(files); e.currentTarget.value = ''; }}/><button className="import" disabled={importing} onClick={() => void addDeviceAudio()}><span className="destination-icon"><Plus/></span><span><strong>{importing ? 'Scanning audio…' : androidPlaybackAvailable() ? 'Add device audio' : 'Add recordings'}</strong><small>{androidPlaybackAvailable() ? 'Import audio for offline, background playback' : 'Copy audio files into your library'}</small></span><ArrowRight size={18}/></button>{androidPlaybackAvailable() && <section className="device-folders" aria-label="Music folders"><div className="section-head"><h2>Music folders</h2><button className="text-button" disabled={importing} onClick={() => void refreshDeviceLibrary()}>Scan now</button></div><p className="footnote">Folder access stays on this device. New and changed audio appears after a scan.</p>{deviceFolders.map((folder) => <div className="device-folder" key={folder.uri}><span><strong>{folder.name}</strong><small>Included in library scan</small></span><button className="text-button" onClick={() => void removeDeviceFolder(folder)}>Remove</button></div>)}<button className="text-button" disabled={importing} onClick={() => void addDeviceFolder()}>Choose a folder to scan</button></section>}{libraryError && <p className="empty" role="alert">{libraryError}</p>}<div className="section-head"><h2>{favoritesOnly ? 'Favorites' : 'Recordings'}</h2><button className="text-button" onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly}>{favoritesOnly ? 'Show all' : 'Favorites'}</button></div><label className="search library-search"><Search size={18}/><input aria-label="Search your recordings" placeholder="Search title, reciter or album" value={libraryQuery} onChange={(event) => setLibraryQuery(event.target.value)}/></label><div className="library-filters"><label className="field">Sort<select value={librarySort} onChange={(event) => setLibrarySort(event.target.value as LibrarySort)}><option value="recent">Recently added</option><option value="title">Title</option><option value="artist">Reciter</option><option value="album">Album</option></select></label><label className="field">Group<select value={libraryGroup} onChange={(event) => setLibraryGroup(event.target.value as LibraryGroup)}><option value="none">All recordings</option><option value="artist">Reciter</option><option value="album">Album</option></select></label></div>{libraryGroups.every((group) => group.tracks.length === 0) ? <div className="empty-card"><Headphones size={28}/><strong>{libraryQuery ? 'No matching recordings' : favoritesOnly ? 'No favorites yet' : 'Your listening starts here'}</strong><p>{libraryQuery ? 'Try another search.' : favoritesOnly ? 'Save a recording to see it here.' : 'Choose recordings from your device to listen.'}</p></div> : <div className="track-list">{libraryGroups.map((group) => <section key={group.label || 'all'}>{group.label && <h3 className="library-group">{group.label}</h3>}{group.tracks.map((track) => <article className="track" key={track.id}><button className="track-play" onClick={() => play(track)}><Artwork file={track.blob} localSource={track.artworkPath ? convertFileSrc(track.artworkPath) : null}/><span className="track-text"><strong>{recordingTitle(track)}</strong><small>{track.artist || 'On this device'}{track.album ? ` · ${track.album}` : ''} · {(track.size / 1024 / 1024).toFixed(1)} MB</small></span><Play size={18}/></button>{selectedPlaylist && <button className="row-action" onClick={() => { const playlist = playlists.find((item) => item.id === selectedPlaylist); if (playlist && !playlist.trackIds.includes(track.id)) void updatePlaylist(playlist, [...playlist.trackIds, track.id]); }} aria-label={`Add ${track.name} to selected playlist`}><Plus size={18}/></button>}<button className="row-action" onClick={() => enqueue(localQueueEntry(track))} aria-label={`Add ${track.name} to queue`}><ListMusic size={18}/></button><button className="row-action" onClick={() => void toggleFavorite(track)} aria-label={track.favorite ? `Remove ${track.name} from favorites` : `Add ${track.name} to favorites`} aria-pressed={track.favorite}><Heart size={18} fill={track.favorite ? 'currentColor' : 'none'}/></button><button className="row-action" onClick={() => void removeTrack(track)} aria-label={`Remove ${track.name}`}><Trash2 size={18}/></button></article>)}</section>)}</div>}<section aria-label="Recently played"><button className="wide-action" onClick={() => setRecentOpen(!recentOpen)} aria-expanded={recentOpen}><span>Recently played<small>Local recordings played on this device</small></span><ArrowRight size={18}/></button>{recentOpen && <>{recent.map((id) => { const item = local.find((track) => track.id === id); return item ? <button className="discovery-row" key={id} onClick={() => play(item)}><strong>{recordingTitle(item)}</strong><small>{item.artist || 'On this device'}</small></button> : null; })}{!recent.some((id) => local.some((track) => track.id === id)) && <p className="footnote">No recently played local recordings.</p>}{recent.length > 0 && <button className="text-button" onClick={() => { if (window.confirm('Clear local listening history?')) setRecent([]); }}>Clear local history</button>}</>}</section><section aria-label="Listening statistics"><button className="wide-action" onClick={() => setStatsOpen(!statsOpen)} aria-expanded={statsOpen}><span>Listening insights<small>Based on your listening history</small></span><ArrowRight size={18}/></button>{statsOpen && <><div className="prayers"><div><span>Listening time</span><strong>{Math.floor(stats.reduce((sum, item) => sum + item.seconds, 0) / 60)} min</strong></div><div><span>Plays</span><strong>{stats.reduce((sum, item) => sum + item.plays, 0)}</strong></div></div>{[...stats].sort((a, b) => b.seconds - a.seconds).slice(0, 10).map((item) => <div className="discovery-row" key={item.id}><strong>{item.title}</strong><small>{Math.floor(item.seconds / 60)} min · {item.plays} plays</small></div>)}{stats.length > 0 && <button className="text-button" onClick={() => { if (window.confirm('Clear local listening insights?')) statsTracker.current.clear(); }}>Clear insights</button>}<p className="footnote">Insights use listening history recorded on this device. Some background or offline playback may not be included.</p></>}</section>{listeningStorageError && <p className="empty" role="alert">Could not save listening data on this device.</p>}<section aria-label="Downloads"><div className="section-head"><h2>Downloads</h2></div>{downloads.length === 0 ? <p className="empty">Downloaded recordings appear here.</p> : <div className="track-list">{downloads.map((item) => <article className="track" key={item.id}><button className="track-play" onClick={() => playDownload(item)}><Artwork url={item.artworkUrl}/><span className="track-text"><strong>{item.title}</strong><small>{item.artist} · {(item.size / 1024 / 1024).toFixed(1)} MB</small></span><Play size={18}/></button><button className="row-action" onClick={() => enqueue(downloadQueueEntry(item))} aria-label={`Add ${item.title} to queue`}><ListMusic size={18}/></button><button className="row-action" onClick={() => void removeDownloaded(item)} aria-label={`Remove download ${item.title}`}><Trash2 size={18}/></button></article>)}</div>}</section><section aria-label="Local playlists"><div className="section-head"><h2>Playlists</h2></div><form className="search" onSubmit={(event) => { event.preventDefault(); void createPlaylist(); }}><input aria-label="New playlist name" placeholder="Playlist name" maxLength={80} value={playlistName} onChange={(event) => setPlaylistName(event.target.value)}/><button type="submit">Create</button></form>{playlists.length > 0 && <><label className="field quran-setting">Selected playlist<select value={selectedPlaylist} onChange={(event) => setSelectedPlaylist(event.target.value)}><option value="">Select a playlist</option>{playlists.map((playlist) => <option key={playlist.id} value={playlist.id}>{playlist.name} ({playlist.trackIds.length})</option>)}</select></label>{playlists.filter((playlist) => playlist.id === selectedPlaylist).map((playlist) => <div key={playlist.id}><p className="footnote">Use the plus button beside a recording to add it here.</p><button className="text-button" disabled={!playlist.trackIds.length} onClick={() => playPlaylist(playlist)}>Play playlist</button><button className="text-button" onClick={() => void removePlaylist(playlist)}>Delete playlist</button>{playlist.trackIds.map((id, index) => { const track = local.find((item) => item.id === id); if (!track) return null; return <div className="queue-row" key={id}><span>{track.name}</span><button aria-label={`Move ${track.name} up`} disabled={index === 0} onClick={() => { const ids = [...playlist.trackIds]; [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!]; void updatePlaylist(playlist, ids); }}><ChevronUp size={18}/></button><button aria-label={`Move ${track.name} down`} disabled={index === playlist.trackIds.length - 1} onClick={() => { const ids = [...playlist.trackIds]; [ids[index + 1], ids[index]] = [ids[index]!, ids[index + 1]!]; void updatePlaylist(playlist, ids); }}><ChevronDown size={18}/></button><button aria-label={`Remove ${track.name} from playlist`} onClick={() => void updatePlaylist(playlist, playlist.trackIds.filter((trackId) => trackId !== id))}><X size={18}/></button></div>; })}</div>)}</>}</section><button className="wide-action" onClick={() => setQueueOpen(!queueOpen)} aria-expanded={queueOpen}><ListMusic size={20}/><span>Up next<small>{queue.length} queued recordings</small></span><ArrowRight size={18}/></button>{queueOpen && <div className="queue-list">{queue.length === 0 ? <p className="empty">Add recordings using the queue button.</p> : queue.map((entry, index) => <div className="queue-row" key={`${entry.id}-${index}`}><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{entry.title}</strong><small>{entry.artist}</small></button><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${entry.title} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${entry.title} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${entry.title} from queue`}><X size={18}/></button></div>)}{queue.length > 0 && <button className="text-button" onClick={() => setQueue([])}>Clear queue</button>}</div>}<p className="footnote">Imported recordings and recent listening history are saved on this device. Removing a recording here does not delete the original file.</p></>}
+      {page === 'library' && queueOpen && <><div className="queue-snapshot-actions"><button className="text-button" disabled={queue.length < 2} onClick={shuffleQueue}><Shuffle size={16}/> Shuffle queue</button></div><QueueSnapshots queue={queue} onRestore={setQueue} onStorageError={() => setListeningStorageError(true)}/></>}
+      {page === 'library' && statsOpen && <ListeningInsights stats={stats} sessions={sessionLengths} library={local} onPlay={(id) => void playStat(id)}/>}
+      {page === 'discover' && signedIn && <AccountNotifications onOpen={(url) => { if (androidPlaybackAvailable()) void openExternalNative(url).catch(() => setAccountError('Could not open this notification.')); else window.open(url, '_blank', 'noopener'); }}/>}
     </main>
-    {playing && <div className="mini"><Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl}/><div><button className="mini-details" onClick={() => setPlayerExpanded(!playerExpanded)} aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button></div><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack size={18}/></button><button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => { if (!playQueued()) playNeighbor(1); }}><SkipForward size={18}/></button><button className="icon-button" aria-label="Close player" onClick={closePlayer}><X size={18}/></button></div>}
-    {playing && playerExpanded && <section className="player-expanded" aria-label="Playback position"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><input type="range" aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/>{engine.current === 'native' && <><button className="text-button" onClick={() => void openEqualizerNative().catch(() => setAudioError('No compatible device equalizer is available.'))}>Device equalizer</button><SleepTimer/></>}</section>}
-    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') setPosition(event.currentTarget.currentTime || 0); }} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); if (!playQueued() && playing?.id.startsWith('quran:')) playNeighbor(1); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
-    <nav className="nav" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/></span><small>{label}</small></button>)}</nav>
-  </div>;
+    {playing && <div className="mini" style={{ '--artwork-color': 'var(--accent)' } as React.CSSProperties}>
+      {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="mini-artwork-backdrop"/>}
+      <Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/>
+      <button className="mini-details" onClick={() => setPlayerExpanded(true)} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
+      {playingLocal && <button className="icon-button compact-player-action" aria-label={playingLocal.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={playingLocal.favorite} onClick={() => void toggleFavorite(playingLocal)}><Heart size={18} fill={playingLocal.favorite ? 'currentColor' : 'none'}/></button>}
+      {nativeActive && castEligible && <button className={`icon-button compact-player-action${castConnected ? ' is-active' : ''}`} aria-label="Cast to a device" onClick={() => void openCastPicker()}><Cast size={18}/></button>}
+      <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
+      <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward size={18}/></button>
+    </div>}
+    {playing && playerExpanded && <section className="player-expanded" aria-label="Now playing" role="dialog" aria-modal="true">
+      {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="player-sheet-backdrop"/>}
+      <div className="player-sheet-content">
+        <header className="player-sheet-header"><button className="icon-button" aria-label="Close player" onClick={() => setPlayerExpanded(false)}><ChevronDown/></button><div><p className="eyebrow">NOW PLAYING</p><strong>{castConnected ? 'Casting' : engine.current === 'native' ? 'Android player' : 'On this device'}</strong></div><button className="icon-button" aria-label="Close playback" onClick={closePlayer}><X/></button></header>
+        <div className="player-identity"><Artwork className="player-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div><h2>{playing.name}</h2><p>{playing.subtitle}</p>{audioError && <small className="player-status" role="status">{audioError}</small>}</div></div>
+        <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><input type="range" aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
+        <label className="player-volume"><span>Volume</span><input type="range" min={0} max={100} step={1} value={playerSettings.volume} onChange={(event) => updatePlayerSettings({ ...playerSettings, volume: Number(event.target.value) })}/><output>{playerSettings.volume}%</output></label>
+        <div className="player-transport">
+          <button className={`player-mode${playerSettings.shuffle ? ' selected' : ''}`} aria-label="Shuffle" aria-pressed={playerSettings.shuffle} onClick={toggleShuffle}><Shuffle size={19}/><small>Shuffle</small></button>
+          <button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack/></button>
+          <button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause size={24} fill="currentColor"/> : <Play size={24} fill="currentColor"/>}</button>
+          <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward/></button>
+          <button className={`player-mode${playerSettings.repeatMode !== 'off' ? ' selected' : ''}`} aria-label={`Repeat ${playerSettings.repeatMode}`} aria-pressed={playerSettings.repeatMode !== 'off'} onClick={cycleRepeat}><Repeat2 size={19}/><small>{playerSettings.repeatMode === 'one' ? 'Repeat one' : 'Repeat'}</small></button>
+        </div>
+        <div className="player-quick-tools">
+          {playingLocal && <button className={`player-tool${playingLocal.favorite ? ' selected' : ''}`} onClick={() => void toggleFavorite(playingLocal)}><Heart size={18} fill={playingLocal.favorite ? 'currentColor' : 'none'}/><span>Favorite</span></button>}
+          <button className={`player-tool${equalizerOpen ? ' selected' : ''}`} aria-pressed={equalizerOpen} onClick={() => setEqualizerOpen(!equalizerOpen)}><AudioLines size={18}/><span>Equalizer</span></button>
+          <button className={`player-tool${queueOpen ? ' selected' : ''}`} aria-pressed={queueOpen} onClick={() => setQueueOpen(!queueOpen)}><ListMusic size={18}/><span>Queue · {queue.length}</span></button>
+          <button className="player-tool" onClick={() => { const speeds = [.5, .75, 1, 1.25, 1.5, 1.75, 2]; const index = speeds.indexOf(playerSettings.speed); updatePlayerSettings({ ...playerSettings, speed: speeds[(index + 1 + speeds.length) % speeds.length]! }); }}><Gauge size={18}/><span>{playerSettings.speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}×</span></button>
+          {nativeActive && <>{castEligible && <button className={`player-tool${castConnected ? ' selected' : ''}`} onClick={() => void openCastPicker()}><Cast size={18}/><span>{castConnected ? 'Casting' : 'Cast'}</span></button>}<button className="player-tool" onClick={() => void openOutputPicker()}><Radio size={18}/><span>Output</span></button></>}
+          {nativeActive && <button className="player-tool" onClick={enterPictureInPicture}><Maximize2 size={18}/><span>Picture-in-picture</span></button>}
+          <button className="player-tool" onClick={openZen}><Zap size={18}/><span>Zen mode</span></button>
+        </div>
+        {playerNotice && <p className="player-notice" role="status">{playerNotice}<button className="text-button" onClick={() => setPlayerNotice('')}>Dismiss</button></p>}
+        <React.Suspense fallback={<p className="footnote">Loading lyrics…</p>}><LyricsPanel lyrics={playing.lyrics} catalogLyrics={playing.catalogLyrics} elapsed={position} powerMode={appSettings.powerMode}/></React.Suspense>
+        <section className="visualizer-panel"><header className="tool-panel-head"><div><p className="eyebrow">VISUALIZER</p><strong>Ambient motion</strong><small>Decorative animation · no microphone access</small></div><button className="text-button" onClick={() => setVisualizerOpen(!visualizerOpen)}>{visualizerOpen ? 'Hide' : 'Show'}</button></header>{visualizerOpen && <><div className="visualizer-settings"><label className="field">Style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label><label className="field">Detail<select value={playerSettings.visualizerQuality} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerQuality: event.target.value as PlayerPreferences['visualizerQuality'] })}><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="high">High</option></select></label><label className="field">Frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div><React.Suspense fallback={null}><MobileVisualizer mode={playerSettings.visualizerMode} quality={playerSettings.visualizerQuality} fps={playerSettings.visualizerFps} playing={isPlaying} powerMode={appSettings.powerMode}/></React.Suspense></>}</section>
+        {equalizerOpen && <EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} note={nativeActive ? 'Android Media3 effects · online catalog and downloads' : 'Web Audio filters · local in-app playback'}/>}
+        {queueOpen && <section className="player-queue"><header className="tool-panel-head"><div><p className="eyebrow">UP NEXT</p><strong>{queue.length} queued recordings</strong></div><div><button className="text-button" onClick={shuffleQueue} disabled={queue.length < 2}><Shuffle size={16}/> Shuffle</button><button className="text-button" onClick={() => setQueue([])} disabled={!queue.length}>Clear</button></div></header>{queue.map((entry, index) => <div className="queue-row" key={`${entry.id}-${index}`}><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{entry.title}</strong><small>{entry.artist}</small></button><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${entry.title} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${entry.title} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${entry.title} from queue`}><X size={18}/></button></div>)}{queue.length === 0 && <p className="footnote">Add recordings from your library to build a queue.</p>}</section>}
+        {nativeActive && !castConnected && <SleepTimer/>}
+      </div>
+    </section>}
+    {zenMode && playing && <section className="zen-mode" role="dialog" aria-modal="true" aria-label="Zen mode">
+      {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="zen-backdrop"/>}
+      <header><span className="eyebrow">ZEN MODE</span><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
+      <div className="zen-content"><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><h1>{playing.name}</h1><p>{playing.subtitle}</p><React.Suspense fallback={null}><MobileVisualizer mode={playerSettings.visualizerMode} quality="efficient" fps={30} playing={isPlaying} powerMode={appSettings.powerMode}/></React.Suspense>
+        <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><input type="range" aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
+        <div className="zen-transport"><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack/></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause size={26} fill="currentColor"/> : <Play size={26} fill="currentColor"/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward/></button></div>
+        <div className="zen-actions"><button className="text-button" onClick={() => { setZenMode(false); setPlayerExpanded(true); setQueueOpen(true); }}><ListMusic size={17}/> Queue · {queue.length}</button>{nativeActive && <button className="text-button" onClick={enterPictureInPicture}><Maximize2 size={17}/> Picture-in-picture</button>}</div>
+      </div>
+    </section>}
+    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') setPosition(event.currentTarget.currentTime || 0); }} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
+    <nav className="nav" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/></span><small>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</small></button>)}</nav>
+    {guideOpen && <QuickGuide open={guideOpen} onClose={closeGuide} onNavigate={(section) => go(section)}/>}{shortcutGuideOpen && <ShortcutGuide open={shortcutGuideOpen} onClose={() => setShortcutGuideOpen(false)}/>}
+  </div></LocalizedTree>;
 }
 function clock(seconds: number) { const whole = Math.max(0, Math.floor(seconds)); return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`; }
-function PageTitle({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) { return <div className="page-title"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div>; }
+function nativeQueueEntry(id: string, title: string, artist: string, artworkUrl?: string): QueueEntry {
+  const catalog = /^catalog:(.+)$/.exec(id);
+  if (catalog) return { id, kind: 'catalog', slug: catalog[1], title, artist, artworkUrl };
+  const download = /^download:(.+)$/.exec(id);
+  if (download) return { id, kind: 'download', title, artist, artworkUrl };
+  const quranDownload = /^quran-full:(.+)$/.exec(id);
+  if (quranDownload) return { id, kind: 'quran-download', title, artist, artworkUrl };
+  const verse = /^quran:(\d+):(\d+)(?::([^:]+))?$/.exec(id);
+  if (verse) return { id, kind: 'quran', title, artist, artworkUrl, surah: Number(verse[1]), verse: Number(verse[2]), reciter: verse[3] };
+  return { id, kind: 'local', title, artist, artworkUrl };
+}
+const destinationLabelKey: Partial<Record<Destination, string>> = {
+  home: navLabelKey.home, discover: navLabelKey.online, quran: navLabelKey.quran, practice: navLabelKey.worship,
+  library: navLabelKey.library, albums: navLabelKey.albums, reciters: navLabelKey.reciters, playlists: navLabelKey.playlists,
+  favorites: navLabelKey.favorites, recent: navLabelKey.recent, queue: navLabelKey.queue, folders: navLabelKey.folders,
+  stats: navLabelKey.stats, downloads: navLabelKey.downloads, account: navLabelKey.account, settings: navLabelKey.settings,
+};
+function PageTitle({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) { return <LocalizedTree language={useMobileLanguage()}><div className="page-title"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div></LocalizedTree>; }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><React.Suspense fallback={null}><App/></React.Suspense></React.StrictMode>);

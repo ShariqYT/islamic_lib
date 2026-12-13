@@ -1834,7 +1834,7 @@ input[type="range"]::-moz-range-thumb {
     linear-gradient(168deg, #1e264c 0%, #141a38 48%, #0d1128 100%);
   overflow: hidden;
   user-select: none;
-  transition: opacity 0.62s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.62s;
+  transition: opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.22s;
 }
 .startup-splash::before {
   content: "";
@@ -6144,7 +6144,6 @@ input[type="search"]::-webkit-search-cancel-button {
 :root[data-power="power-saver"] .expanded-ambient {
   display: none !important;
 }
-
 /* 8. Hearing Protection Warning Popover */
 .bp-volume-wrap {
   position: relative;
@@ -7167,3 +7166,37 @@ textarea,
 .expanded-art-wrap .expanded-art { width: 100% !important; height: 100% !important; }
 @media (max-height: 900px) { .expanded-art-wrap { width: min(100%, clamp(185px, 32vh, 300px)); } }
 @media (max-height: 740px) { .expanded-art-wrap { width: min(100%, clamp(150px, 26vh, 215px)); } }
+
+/* Catalog lyrics in Now Playing mirror the catalog detail page. */
+.catalog-lyric-line { padding: 5px 0; }
+.catalog-lyric-line p { margin: 3px 0; }
+.catalog-lyric-line .lyric-translation { color: var(--text-3); font-size: 12.5px; }
+.catalog-translation-block { margin-top: 18px; border-top: 1px solid var(--hairline); padding-top: 12px; }
+
+/* Power mode overrides stay last so later component skins cannot re-enable effects. */
+:root[data-power="power-saver"] *,
+:root[data-power="power-saver"] *::before,
+:root[data-power="power-saver"] *::after {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+:root[data-power="power-saver"] .expanded-viz-bg,
+:root[data-power="power-saver"] .expanded-particles,
+:root[data-power="power-saver"] .expanded-ambient,
+:root[data-power="power-saver"] .expanded-grain,
+:root[data-power="power-saver"] .expanded-artwork-backdrop,
+:root[data-power="power-saver"] .expanded-art-halo,
+:root[data-power="power-saver"] .zen-artwork-backdrop,
+:root[data-power="power-saver"] .zen-aura,
+:root[data-power="power-saver"] .zen-viz-bg,
+:root[data-power="power-saver"] .zen-particles,
+:root[data-power="power-saver"] .zen-grain { display: none !important; }
+:root[data-power="balanced"] .expanded-artwork-backdrop img,
+:root[data-power="balanced"] .zen-artwork-backdrop img { filter: blur(22px) saturate(1.05) !important; }
+:root[data-power="balanced"] .expanded-art-halo,
+:root[data-power="balanced"] .zen-aura { filter: blur(32px) !important; }

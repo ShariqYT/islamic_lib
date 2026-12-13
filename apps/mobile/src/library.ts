@@ -1,5 +1,6 @@
 /** Private app storage for copies explicitly selected by the user. */
-export type LocalRecording = { id: string; name: string; size: number; type: string; addedAt: number; favorite: boolean; blob: Blob; title?: string; artist?: string; album?: string };
+export type LocalRecording = { id: string; name: string; size: number; type: string; addedAt: number; favorite: boolean; blob?: Blob; title?: string; artist?: string; album?: string; lyrics?: string; sourceUri?: string; nativePath?: string; artworkPath?: string; durationMs?: number; folderName?: string; deviceManaged?: boolean };
+export type DeviceLibraryItem = { id: string; name: string; title: string; artist: string; album: string; size: number; duration: number; path: string; artworkPath?: string | null; lyrics: string; sourceUri: string; addedAt: number; folder: string };
 const DB_NAME = 'islamiclib-mobile-library';
 const STORE = 'recordings';
 const PLAYLISTS = 'playlists';
@@ -38,17 +39,39 @@ export async function listRecordings(): Promise<LocalRecording[]> {
   });
 }
 
-export async function saveRecording(file: File): Promise<LocalRecording> {
+export async function saveRecording(file: File, lyrics = ''): Promise<LocalRecording> {
   let tags: Pick<LocalRecording, 'title' | 'artist' | 'album'> = {};
+  let embeddedLyrics = '';
   try {
     const { parseBlob } = await import('music-metadata');
     const { common } = await parseBlob(file, { skipCovers: true, duration: false, maxMemoryAllocation: 8 * 1024 * 1024 });
     const clean = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 200) || undefined : undefined;
     tags = { title: clean(common.title), artist: clean(common.artist), album: clean(common.album) };
+    const rawLyrics = (common as unknown as { lyrics?: unknown }).lyrics;
+    embeddedLyrics = (Array.isArray(rawLyrics) ? rawLyrics.map((entry) => typeof entry === 'string' ? entry : entry && typeof entry === 'object' && 'text' in entry && typeof entry.text === 'string' ? entry.text : '').filter(Boolean).join('\n') : typeof rawLyrics === 'string' ? rawLyrics : '').slice(0, 1_000_000);
   } catch { /* Unsupported or malformed tags do not prevent importing audio. */ }
-  const record: LocalRecording = { id: crypto.randomUUID(), name: file.name, size: file.size, type: file.type, addedAt: Date.now(), favorite: false, blob: file, ...tags };
+  const record: LocalRecording = { id: crypto.randomUUID(), name: file.name, size: file.size, type: file.type, addedAt: Date.now(), favorite: false, blob: file, lyrics: embeddedLyrics || lyrics, ...tags };
   await write(record);
   return record;
+}
+
+/** Merge a native SAF scan into the same persistent list without dropping user favorites. */
+export async function syncDeviceRecordings(items: DeviceLibraryItem[]): Promise<LocalRecording[]> {
+  const existing = await listRecordings();
+  const oldDevice = new Map(existing.filter((item) => item.deviceManaged).map((item) => [item.id, item]));
+  const next = items.map((item): LocalRecording => {
+    const previous = oldDevice.get(item.id);
+    return {
+      ...previous, id: item.id, name: item.name, title: item.title || undefined, artist: item.artist || undefined,
+      album: item.album || undefined, size: item.size, type: 'audio/*', addedAt: previous?.addedAt || item.addedAt || Date.now(),
+      favorite: previous?.favorite ?? false, lyrics: item.lyrics || '', sourceUri: item.sourceUri,
+      nativePath: item.path, artworkPath: item.artworkPath || undefined, durationMs: item.duration || 0, folderName: item.folder, deviceManaged: true,
+    };
+  });
+  const found = new Set(next.map((item) => item.id));
+  for (const stale of oldDevice.values()) if (!found.has(stale.id)) await removeRecording(stale.id);
+  for (const item of next) await write(item);
+  return [...existing.filter((item) => !item.deviceManaged), ...next].sort((a, b) => b.addedAt - a.addedAt);
 }
 
 export async function setRecordingFavorite(record: LocalRecording, favorite: boolean): Promise<LocalRecording> {
