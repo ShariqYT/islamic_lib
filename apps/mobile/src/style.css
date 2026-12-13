@@ -63,3 +63,4 @@
   .mini{bottom:calc(58px + env(safe-area-inset-bottom))}
   .player-expanded{bottom:calc(129px + env(safe-area-inset-bottom));max-height:calc(100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
+.dhikr-mobile{display:grid;gap:10px;background:var(--surface);border:1px solid var(--surface-3);border-radius:20px;padding:16px;min-width:0}.dhikr-mobile .arabic{margin:0;overflow-wrap:anywhere}.dhikr-mobile .footnote{margin:0}.dhikr-mobile progress{width:100%;accent-color:var(--accent)}.dhikr-mobile .counter span{font-size:12px;color:var(--text-2)}.dhikr-reset{display:inline-flex;align-items:center;gap:6px;justify-self:start}.counter-actions button:disabled{opacity:.4}
