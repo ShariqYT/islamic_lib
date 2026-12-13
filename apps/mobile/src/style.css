@@ -17,3 +17,4 @@
 .android-shell input,.android-shell textarea,.android-shell [contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .android-shell img{-webkit-user-drag:none;user-select:none}
 .android-shell button,.android-shell a{touch-action:manipulation}
+.artwork-frame{overflow:hidden;aspect-ratio:1;flex:none}.artwork-frame img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}

@@ -20,6 +20,7 @@
     "@tauri-apps/api": "^2.13.0",
     "adhan": "4.4.6",
     "lucide-react": "^1.88.0",
+    "music-metadata": "^13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
