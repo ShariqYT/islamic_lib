@@ -4,7 +4,6 @@ import { MessageCard } from './message-card';
 import { createQueueKeys } from './queue-animation';
 import { readWebPlayerState, saveWebPlayerState, clearWebPlayerState } from './web-player-state';
 import { CommandPalette } from './command-palette';
-import { Collections } from './collections';
 import { useMonitorRefreshRate } from '../../desktop/src/lib/refreshRate';
 import { fpsOptionsForDisplay, effectiveVisualizerFps } from './player-preferences';
 import { useArtworkColors } from './artwork-color';
@@ -53,27 +52,29 @@ import './themes.css';
 import './style.css';
 import './queue-snapshots.css';
 
+const Collections = React.lazy(() => import('./collections').then((module) => ({ default: module.Collections })));
+const WorshipTools = React.lazy(() => import('./worship-tools').then((module) => ({ default: module.WorshipTools })));
+const Discovery = React.lazy(() => import('./discovery').then((module) => ({ default: module.Discovery })));
+const CatalogDetail = React.lazy(() => import('./catalog-detail').then((module) => ({ default: module.CatalogDetail })));
+const AccountFavorites = React.lazy(() => import('./account-favorites').then((module) => ({ default: module.AccountFavorites })));
+const AccountPlaylists = React.lazy(() => import('./account-playlists').then((module) => ({ default: module.AccountPlaylists })));
+const AccountSettings = React.lazy(() => import('./account-settings').then((module) => ({ default: module.AccountSettings })));
+const AccountNotifications = React.lazy(() => import('./account-notifications').then((module) => ({ default: module.AccountNotifications })));
+const AccountReminders = React.lazy(() => import('./account-reminders').then((module) => ({ default: module.AccountReminders })));
+const ListeningInsights = React.lazy(() => import('./listening-insights').then((module) => ({ default: module.ListeningInsights })));
+const SettingsPanel = React.lazy(() => import('./settings-panel').then((module) => ({ default: module.SettingsPanel })));
+const AccountPlayerState = React.lazy(() => import('./account-player-state').then((module) => ({ default: module.AccountPlayerState })));
 const MobileVisualizer = React.lazy(() => import('./mobile-visualizer').then((module) => ({ default: module.MobileVisualizer })));
 const LyricsPanel = React.lazy(() => import('./lyrics-panel').then((module) => ({ default: module.LyricsPanel })));
 import { QuranLibraryTools } from './quran-tools';
 import { VerseTafsir, QuranDaily, saveLastRead } from './quran-tools';
 import { globalVerseNumber } from '../../desktop/src/services/quran';
 import { pageOfVerse, juzOfVerse } from '../../desktop/src/data/quranMeta';
-import { WorshipTools } from './worship-tools';
-import { Discovery } from './discovery';
-import { CatalogDetail } from './catalog-detail';
-import { AccountFavorites } from './account-favorites';
-import { AccountPlaylists } from './account-playlists';
-import { AccountSettings } from './account-settings';
-import { AccountPlayerState, type SavedState } from './account-player-state';
-import { AccountNotifications } from './account-notifications';
-import { AccountReminders } from './account-reminders';
-import { ListeningInsights } from './listening-insights';
-import { SupportPanel } from './support-panel';
-import { SettingsPanel } from './settings-panel';
+import type { SavedState } from './account-player-state';
 import { QuickGuide } from './quick-guide';
 import { Welcome, WELCOME_KEY, shouldShowWelcome } from './welcome';
 import { ShortcutGuide } from './shortcut-guide';
+import { SupportPanel } from './support-panel';
 
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library' | 'support' | 'settings';
 type Destination = Page | 'albums' | 'reciters' | 'playlists' | 'favorites' | 'recent' | 'queue' | 'stats' | 'folders' | 'downloads' | 'account';
@@ -1100,6 +1101,7 @@ function App() {
     {prayerAlert && <div className="reminder-alert" role="status"><strong>{prayerAlert}</strong><button className="text-button" onClick={() => setPrayerAlert('')}>Dismiss</button></div>}
     {updateNotice && <div className="update-available-banner" role="status"><strong>New Android update available</strong><span>v{updateNotice.latestVersion}</span><button className="text-button" onClick={() => { setUpdateNotice(null); setSettingsStart('about'); go('settings'); }}>Open updates</button><button className="text-button" aria-label="Dismiss update notice" onClick={() => setUpdateNotice(null)}><X size={16}/></button></div>}
      <main ref={contentRef} id="main-content" tabIndex={-1} className={`content${playing ? " has-player" : ""}`}>
+      <React.Suspense fallback={<p className="empty loading-status" role="status">Loading…</p>}>
       {page === 'support' && <><PageTitle eyebrow="HELP &amp; FEEDBACK" title="Support IslamicLib" description="Send feedback or contact the team."/><SupportPanel/></>}
       {page === 'settings' && <><div className="settings-help"><button className="text-button" onClick={() => setGuideOpen(true)}><BookOpen size={16}/> Getting started</button><button className="text-button" onClick={() => setShortcutGuideOpen(true)}>Keyboard shortcuts</button></div>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<div className="settings-page-title"><span aria-hidden="true"><Settings2 size={22}/></span><PageTitle eyebrow="PREFERENCES" title="Settings" description="Personalize your listening room, playback and worship alerts."/></div><SettingsPanel key={settingsStart} initialSection={settingsStart} settings={appSettings} theme={theme} player={playerSettings} signedIn={signedIn} onSettings={setAppSettings} onTheme={(next) => { setTheme(next); setAppSettings((old) => ({ ...old, appearanceMode: themeMode(next), accent: themeAccent(next) })); }} onPlayer={updatePlayerSettings} onOpenAccount={() => { openDestination('account'); }} onOpenLibrary={() => go('library')} onReset={() => { if (window.confirm('Restore appearance and playback defaults?')) { setTheme('watermelon'); setAppSettings({ ...defaultMobileAppSettings }); setPlayerSettings({ ...defaultPlayerPreferences }); } }}/></>}
       {page === 'library' && activeDestination === 'folders' && hiddenDeviceAudio.length > 0 && <section className="device-folders hidden-recordings" aria-label="Hidden recordings"><details><summary>Hidden recordings · {hiddenDeviceAudio.length}</summary><p className="footnote">These device recordings are excluded from scans. Restore one to add it back to your library.</p>{hiddenDeviceAudio.map((item) => <div className="device-folder" key={item.sourceUri}><span><strong>{item.title || item.name}</strong><small>{item.artist || item.folder}</small></span><button className="text-button" onClick={() => void restoreDeviceAudio(item)}>Restore</button></div>)}</details></section>}
@@ -1142,6 +1144,7 @@ function App() {
         {listeningStorageError && <p className="empty" role="alert">Could not save listening data on this device.</p>}
       </>}
       {page === 'discover' && activeDestination === 'account' && signedIn && <AccountNotifications onOpen={(url) => { if (androidPlaybackAvailable()) void openExternalNative(url).catch(() => setAccountError('Could not open this notification.')); else window.open(url, '_blank', 'noopener'); }}/>}
+      </React.Suspense>
     </main>
     <AnimatePresence initial={false}>{playing && <motion.div key="mini-player" className="mini" style={playerArtworkStyle} onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'close') closePlayer(); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClickCapture={(event) => { if (suppressMiniClick.current) { suppressMiniClick.current = false; event.preventDefault(); event.stopPropagation(); } }} initial={motionDisabled ? false : { y: 180 }} animate={{ y: 0 }} exit={{ y: motionDisabled ? 0 : 180, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .65, ease: [0.22, 1, 0.36, 1] }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="mini-artwork-backdrop"/>}
