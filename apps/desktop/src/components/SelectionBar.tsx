@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './AnimatedNumber';
 import { useEffect, useMemo, useState } from "react";
 import {
   Copy,
@@ -172,7 +173,7 @@ export function SelectionBar() {
       <div className="selection-bar">
         <span className="selection-bar-count">
           <ListChecks size={15} aria-hidden />
-          <b>{orderedIds.length}</b> selected
+          <b><AnimatedNumber value={orderedIds.length}/></b> selected
         </span>
         <span className="selection-bar-divider" aria-hidden />
         <button className="selection-bar-btn" onClick={playSelection} title="Play selection">

@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './AnimatedNumber';
 import { useEffect, useMemo, useRef, type ReactElement } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
@@ -350,7 +351,7 @@ export function Stage({
         </span>
         <span className="sidebar-item-label">{t(navLabelKey[item.id], uiLanguage)}</span>
         {item.countKey !== undefined && counts[item.countKey] > 0 && (
-          <span className="sidebar-item-count">{counts[item.countKey]}</span>
+          <span className="sidebar-item-count"><AnimatedNumber value={counts[item.countKey]}/></span>
         )}
       </button>,
     );
@@ -437,7 +438,7 @@ export function Stage({
             </span>
             <span className="sidebar-item-label">{signedInEmail ? (accountName.trim() || "Account") : "Sign in"}</span>
             {unreadNotifications > 0 && (
-              <span className="sidebar-item-count" aria-label={`${unreadNotifications} unread notifications`}>{unreadNotifications}</span>
+              <span className="sidebar-item-count" aria-label={`${unreadNotifications} unread notifications`}><AnimatedNumber value={unreadNotifications}/></span>
             )}
           </button>,
         )}

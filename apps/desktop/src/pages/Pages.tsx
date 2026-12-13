@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -231,6 +232,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     setPageIntent = usePlayer((s) => s.setPageIntent),
     allAvailable = usePlayer((s) => s.tracks),
     favorites = usePlayer((s) => s.favorites),
+    homeQueue = usePlayer((s) => s.queue),
     recentIds = usePlayer((s) => s.recentIds),
     playlists = usePlayer((s) => s.playlists),
     snapshots = usePlayer((s) => s.trackSnapshots),
@@ -387,22 +389,22 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
         <div className="room-stat-pills">
           <button type="button" className="room-stat-pill" onClick={() => setPage("library")}>
             <Library size={14} />
-            <b>{available.length}</b>
+            <b><AnimatedNumber value={available.length}/></b>
             <span>Recordings</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("favorites")}>
             <Heart size={14} />
-            <b>{favorites.length}</b>
+            <b><AnimatedNumber value={favorites.length}/></b>
             <span>Favorites</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("playlists")}>
             <Music2 size={14} />
-            <b>{playlists.length}</b>
+            <b><AnimatedNumber value={playlists.length}/></b>
             <span>Playlists</span>
           </button>
           <button type="button" className="room-stat-pill" onClick={() => setPage("queue")}>
             <ListOrdered size={14} />
-            <b>{usePlayer.getState().queue.length}</b>
+            <b><AnimatedNumber value={homeQueue.length}/></b>
             <span>In Queue</span>
           </button>
         </div>

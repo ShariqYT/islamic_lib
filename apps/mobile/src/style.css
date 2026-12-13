@@ -424,3 +424,12 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .player-expanded,.zen-mode{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color) 42%,var(--artwork-neutral)),color-mix(in srgb,var(--artwork-color) 18%,var(--artwork-neutral)))}
 .mini-artwork-backdrop:after{background:linear-gradient(90deg,color-mix(in srgb,var(--artwork-neutral) 64%,transparent),color-mix(in srgb,var(--artwork-color) 22%,transparent),color-mix(in srgb,var(--artwork-neutral) 64%,transparent));opacity:1}
 .player-sheet-backdrop:after{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color) 24%,transparent),color-mix(in srgb,var(--artwork-neutral) 55%,transparent));opacity:1}
+/* Clip visual frames while keeping exactly one accessible value. */
+.animated-number{display:inline-block;position:relative;vertical-align:baseline;font:inherit;letter-spacing:inherit;font-variant-numeric:tabular-nums}
+.animated-number-sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.animated-number-stack{display:inline-grid;overflow:hidden;vertical-align:baseline;font:inherit;letter-spacing:inherit;line-height:1.2}
+.animated-number-stack>span{grid-area:1/1;display:block;font:inherit;letter-spacing:inherit;line-height:inherit;white-space:nowrap}
+.dhikr-ring-inner .animated-number,.dhikr-ring-inner .animated-number-stack,.dhikr-ring-inner .animated-number-stack>span{font:inherit;letter-spacing:inherit;color:inherit}
+/* Counter internals must not inherit navigation icon-box dimensions. */
+.nav button .animated-number,.nav button .animated-number-stack,.nav button .animated-number-stack>span{width:auto;height:auto;min-width:0;min-height:0;padding:0;background:none;transform:none;border-radius:0}
+.nav button .animated-number{display:inline-block}.nav button .animated-number-stack{display:inline-grid}.nav button .animated-number-stack>span{display:block}

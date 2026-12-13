@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './animated-number';
 import { useState } from 'react';
 import { RangeControl } from './range-control';
 import { useMonitorRefreshRate } from '../../desktop/src/lib/refreshRate';
@@ -54,7 +55,7 @@ export function SettingsPanel({
       <div className="settings-player-modes"><button type="button" className={player.shuffle ? 'selected' : ''} aria-pressed={player.shuffle} onClick={() => onPlayer({ ...player, shuffle: !player.shuffle })}>Shuffle {player.shuffle ? 'on' : 'off'}</button><button type="button" className={player.repeatMode !== 'off' ? 'selected' : ''} onClick={() => onPlayer({ ...player, repeatMode: player.repeatMode === 'off' ? 'all' : player.repeatMode === 'all' ? 'one' : 'off' })}>Repeat {player.repeatMode}</button></div>
       <EqualizerPanel settings={player} onChange={onPlayer} note="Five-band EQ · presets · saved on this device"/>
       <label className="settings-toggle"><span><strong>Crossfade</strong><small>Blend into the next queued recording.</small></span><input type="checkbox" checked={player.crossfadeEnabled} onChange={(event) => onPlayer({ ...player, crossfadeEnabled: event.target.checked })}/></label>
-      {player.crossfadeEnabled && <label className="field">Crossfade length <span>{player.crossfadeSeconds}s</span><RangeControl min={1} max={12} step={1} value={player.crossfadeSeconds} onChange={(event) => onPlayer({ ...player, crossfadeSeconds: Number(event.target.value) })}/></label>}
+      {player.crossfadeEnabled && <label className="field">Crossfade length <span><AnimatedNumber value={player.crossfadeSeconds}/>s</span><RangeControl min={1} max={12} step={1} value={player.crossfadeSeconds} onChange={(event) => onPlayer({ ...player, crossfadeSeconds: Number(event.target.value) })}/></label>}
     </section>}
 
     {section === 'account' && <section className="settings-card"><p className="eyebrow">ACCOUNT &amp; LANGUAGE</p><h2 className="settings-section-title"><UserRound size={19} aria-hidden="true"/>Your IslamicLib account</h2><div className="settings-status"><span><strong>{signedIn ? 'Signed in' : 'Not signed in'}</strong><small>{signedIn ? 'Streaming, downloads and sync are available.' : 'Sign in to stream, download and sync.'}</small></span><button className="text-button" onClick={onOpenAccount}>{signedIn ? 'Manage account' : 'Sign in'}</button></div><ChoiceField label="App language" value={settings.language} options={[{value: 'en', label: 'English'}, {value: 'ur', label: 'اردو'}, {value: 'ar', label: 'العربية'}]} onChange={(value) => onSettings({ ...settings, language: value as UiLanguage })}/><p className="footnote">Urdu and Arabic use right-to-left layout. Qur’an translation has its own setting.</p></section>}

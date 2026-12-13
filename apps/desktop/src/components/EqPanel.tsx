@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './AnimatedNumber';
 import { useRef, useState } from "react";
 import { Power, RotateCcw } from "lucide-react";
 import { usePlayer } from "../stores/player";
@@ -60,7 +61,7 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
           return (
             <label className="eq-fader" key={band} htmlFor={`eq-${idSuffix}-${index}`}>
               <span className={`eq-gain ${value > 0 ? "pos" : value < 0 ? "neg" : ""}`}>
-                {value > 0 ? `+${value}` : value}
+                <AnimatedNumber value={value} display={value > 0 ? `+${value}` : String(value)}/>
               </span>
               <Fader
                 id={`eq-${idSuffix}-${index}`}

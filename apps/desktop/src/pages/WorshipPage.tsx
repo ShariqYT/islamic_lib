@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../components/AnimatedNumber';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
@@ -746,18 +747,15 @@ function DhikrTab() {
   const count = counts[preset.id] ?? 0;
   const progress = target > 0 ? Math.min(100, (count / target) * 100) : 0;
   const completedRounds = target > 0 ? Math.floor(count / target) : 0;
-  const [pulse, setPulse] = useState(0);
 
   const tapPlus = () => {
     increment();
-    setPulse((p) => p + 1);
     if (navigator.vibrate) navigator.vibrate(12);
   };
 
   const tapMinus = () => {
     if (count <= 0) return;
     decrement();
-    setPulse((p) => p + 1);
     if (navigator.vibrate) navigator.vibrate(8);
   };
 
@@ -854,11 +852,11 @@ function DhikrTab() {
             </svg>
             <div className="dhikr-orb-inner">
               <span className="dhikr-orb-hint">TAP TO COUNT</span>
-              <span key={pulse} className="dhikr-count">{count}</span>
+              <span className="dhikr-count"><AnimatedNumber value={count}/></span>
               <span className="dhikr-of">of {target}</span>
               {completedRounds > 0 && (
                 <span className="dhikr-round-badge">
-                  <ContextIcon size={10} /> {completedRounds} {completedRounds === 1 ? "round" : "rounds"}
+                  <ContextIcon size={10} /> <AnimatedNumber value={completedRounds}/> {completedRounds === 1 ? "round" : "rounds"}
                 </span>
               )}
             </div>

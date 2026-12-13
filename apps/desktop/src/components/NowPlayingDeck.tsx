@@ -1,3 +1,4 @@
+import { AnimatedNumber } from './AnimatedNumber';
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -377,7 +378,7 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
               setLyricsOpen(false);
             }}
           >
-            Queue ({queued.length})
+            Queue (<AnimatedNumber value={queued.length}/>)
           </button>
           <button
             role="tab"
