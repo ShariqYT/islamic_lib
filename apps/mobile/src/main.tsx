@@ -1,3 +1,4 @@
+import { useArtworkColors } from './artwork-color';
 import { LyricsPreview } from './lyrics-preview';
 import { TrackOptions } from './track-options';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -251,6 +252,7 @@ function App() {
   const [prayerMethod, setPrayerMethod] = useState(preferences.prayerMethod);
   const [madhab, setMadhab] = useState<AsrMadhab>(preferences.madhab);
   const [theme, setTheme] = useState<ThemeId>(preferences.theme);
+  const playerArtworkStyle = useArtworkColors(playing?.artworkFile, playing?.artworkUrl, playing?.localArtworkUrl, themeMode(theme) === 'light');
   const [prayerAlert, setPrayerAlert] = useState('');
   const [prayerDate, setPrayerDate] = useState(() => new Date());
   const [duasOpen, setDuasOpen] = useState(false);
@@ -1092,7 +1094,7 @@ function App() {
       {page === 'library' && statsOpen && <ListeningInsights stats={stats} sessions={sessionLengths} library={local} onPlay={(id) => void playStat(id)}/>}
       {page === 'discover' && signedIn && <AccountNotifications onOpen={(url) => { if (androidPlaybackAvailable()) void openExternalNative(url).catch(() => setAccountError('Could not open this notification.')); else window.open(url, '_blank', 'noopener'); }}/>}
     </main>
-    {playing && <div className="mini" style={{ '--artwork-color': 'var(--accent)' } as React.CSSProperties}>
+    {playing && <div className="mini" style={playerArtworkStyle}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="mini-artwork-backdrop"/>}
       <Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/>
       <button className="mini-details" onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClick={() => { if (suppressMiniClick.current) { suppressMiniClick.current = false; return; } setPlayerExpanded(true); }} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
@@ -1101,7 +1103,7 @@ function App() {
       <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
       <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward size={18}/></button>
     </div>}
-    <AnimatePresence initial={false}>{playing && playerExpanded && <motion.section key="full-player" className="player-expanded" aria-label="Now playing" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .4, ease: 'easeOut' }}>
+    <AnimatePresence initial={false}>{playing && playerExpanded && <motion.section key="full-player" className="player-expanded" style={playerArtworkStyle} aria-label="Now playing" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .4, ease: 'easeOut' }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="player-sheet-backdrop"/>}
       <div className="player-sheet-content">
         <header className="player-sheet-header" onTouchStart={(event) => { if (event.touches.length === 1 && event.target instanceof Element && !event.target.closest('button')) sheetTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { sheetTouch.current = null; }} onTouchEnd={(event) => { const start = sheetTouch.current; sheetTouch.current = null; const end = event.changedTouches[0]; if (start && end && dismissPlayerSwipe(end.clientX - start.x, end.clientY - start.y)) setPlayerExpanded(false); }}><button className="icon-button" aria-label="Close player" onClick={() => setPlayerExpanded(false)}><ChevronDown/></button><div><p className="eyebrow">NOW PLAYING</p><strong>{castConnected ? 'Casting' : engine.current === 'native' ? 'Android player' : 'On this device'}</strong></div><button className="icon-button" aria-label="Close playback" onClick={closePlayer}><X/></button></header>
@@ -1135,7 +1137,7 @@ function App() {
       </div>
     </motion.section>}</AnimatePresence>
     <EqualizerDialog open={Boolean(playing && playerExpanded && equalizerOpen)} onClose={() => setEqualizerOpen(false)} settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} powerSaver={appSettings.powerMode === 'power-saver'} note={nativeActive ? 'Android Media3 effects · local playback' : 'Web Audio filters · local in-app playback'}/>
-    <AnimatePresence>{zenMode && playing && <motion.section key="zen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .3 }} className="zen-mode" role="dialog" aria-modal="true" aria-label="Zen mode">
+    <AnimatePresence>{zenMode && playing && <motion.section key="zen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .3 }} className="zen-mode" style={playerArtworkStyle} role="dialog" aria-modal="true" aria-label="Zen mode">
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="zen-backdrop"/>}
       <header><span className="eyebrow">ZEN MODE</span><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
       <div className="zen-content"><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><h1>{playing.name}</h1><p>{playing.subtitle}</p><React.Suspense fallback={null}><MobileVisualizer key={playing.id} mode={playerSettings.visualizerMode} quality="efficient" fps={30} playing={isPlaying} native={nativeActive} nativeCapture={nativeVisualization && !castConnected} onCaptureError={setVisualizationError} powerMode={appSettings.powerMode}/></React.Suspense>

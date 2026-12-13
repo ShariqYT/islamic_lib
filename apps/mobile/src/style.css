@@ -288,3 +288,7 @@
 @supports (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}.app details::details-content{block-size:0;overflow:hidden;transition:block-size .25s ease,content-visibility .25s allow-discrete}.app details[open]::details-content{block-size:auto}.app details[open]>:not(summary){animation:none}}
 @media(prefers-reduced-motion:reduce){.app details::details-content{transition:none!important}}
 :root[data-power="power-saver"] .app details::details-content{transition:none!important}
+/* Artwork colors are scoped to the player, leaving the rest of the theme alone. */
+.mini{background:color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 24%,var(--bg-elev));border-color:color-mix(in srgb,var(--accent) 25%,var(--surface-3))}
+.player-expanded,.zen-mode{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 32%,var(--bg-elev)),var(--bg-elev) 60%)}
+.mini,.player-expanded,.zen-mode{--artwork-color:var(--accent)}
