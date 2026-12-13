@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Hisn } from './hisn';
+import { Compass } from './compass';
 import { buildRakahs, compassPoint, formatHijri, prayerGuides, qiblaDirection, toHijri, upcomingIslamicEvents, type PrayerPlace } from '../../desktop/src/services/worship';
 
 export function WorshipTools({ place, date }: { place: PrayerPlace; date: Date }) {
   const [guideId, setGuideId] = useState(prayerGuides[0]!.id);
   const [following, setFollowing] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [qiblaOpen, setQiblaOpen] = useState(false);
   const guide = prayerGuides.find((item) => item.id === guideId) ?? prayerGuides[0]!;
   const bearing = qiblaDirection(place.latitude, place.longitude);
   const events = useMemo(() => calendarOpen ? upcomingIslamicEvents(date, place.timeZone).slice(0, 5) : [], [calendarOpen, date, place.timeZone]);
   const hijri = formatHijri(toHijri(date, place.timeZone));
   return <section className="worship-tools" aria-label="Worship tools">
-    <details><summary>Qibla direction</summary><p>From {place.label}: <strong>{Math.round(bearing)}° {compassPoint(bearing)}</strong> from true north.</p><p className="footnote">This is a calculated bearing for the selected city, not a live compass. Verify your exact location and direction.</p></details>
+    <details onToggle={(event) => setQiblaOpen(event.currentTarget.open)}><summary>Qibla direction</summary><p>From {place.label}: <strong>{Math.round(bearing)}° {compassPoint(bearing)}</strong> from true north.</p><p className="footnote">The bearing is calculated for the selected city; verify your exact location.</p>{qiblaOpen && <Compass bearing={bearing}/>}</details>
     <details onToggle={(event) => setCalendarOpen(event.currentTarget.open)}><summary>Hijri calendar</summary><p>{hijri}</p><p className="footnote">Calculated dates are estimates and can differ from local moon sightings.</p>{events.map((event) => <div className="calendar-event" key={event.id}><strong>{event.title}</strong><small>{new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: place.timeZone }).format(event.date)}</small></div>)}</details>
     <Hisn/>
     <details><summary>Prayer guide</summary><label className="field quran-setting">Hanafi guide<select value={guide.id} onChange={(event) => setGuideId(event.target.value)}>{prayerGuides.map((item) => <option key={item.id} value={item.id}>{item.prayer} {item.label} · {item.count} rak'ah</option>)}</select></label><label className="follow-imam"><input type="checkbox" checked={following} onChange={(event) => setFollowing(event.target.checked)}/> Following an imam</label><p className="footnote">For learning; verify with a qualified teacher.</p>{buildRakahs(guide, following).map((rakah) => <details className="guide-unit" key={rakah.number}><summary>Rak'ah {rakah.number} · {rakah.title}</summary><p>{rakah.summary}</p>{rakah.steps.map((step, index) => <article className="guide-step" key={`${step.name}-${index}`}><strong>{index + 1}. {step.title}</strong>{step.arabic && <p className="arabic" lang="ar" dir="rtl">{step.arabic}</p>}{step.transliteration && <p>{step.transliteration}</p>}{step.meaning && <p>{step.meaning}</p>}<p>{step.instruction}</p>{step.note && <p className="footnote">{step.note}</p>}</article>)}</details>)}</details>
