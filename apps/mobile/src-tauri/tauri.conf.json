@@ -1,7 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "IslamicLib",
+<<<<<<< HEAD
   "version": "1.2.3",
+=======
+  "version": "1.2.0",
+>>>>>>> bca7a15e8c1b07dc2b404491795b2e6513d251ce
   "identifier": "app.islamiclib.mobile",
   "build": {
     "beforeDevCommand": "npm run dev",
