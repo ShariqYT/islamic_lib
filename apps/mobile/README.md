@@ -8,11 +8,11 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 - Public catalog search through a narrow read-only Rust command.
 - Bundled surah index; reader reuses the desktop Qur'an service and fetches chapters on demand.
 - Prayer calculations and supplications use the desktop resources directly. Prayer calculations are estimates; check local times.
-- User-selected audio files can be played for the current session using the WebView audio element. This is not yet a persistent media library and requires Android WebView/device verification.
+- User-selected audio files are copied into app-private WebView storage, with persistent favorites, removal and previous/next controls. Playback uses the WebView audio element and requires Android WebView/device verification. App data removal or uninstall deletes these copies; originals remain untouched.
 
 ## Not yet migrated
 
-Account login, authenticated catalog streaming, persistent device library and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, queue, playlists, recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
+Account login, authenticated catalog streaming, native device-library scanning and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, queue, playlists, recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
 
 ## Setup and build
 
