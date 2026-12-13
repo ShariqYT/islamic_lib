@@ -1,5 +1,5 @@
 /** Private app storage for copies explicitly selected by the user. */
-export type LocalRecording = { id: string; name: string; size: number; type: string; addedAt: number; favorite: boolean; blob: Blob };
+export type LocalRecording = { id: string; name: string; size: number; type: string; addedAt: number; favorite: boolean; blob: Blob; title?: string; artist?: string; album?: string };
 const DB_NAME = 'islamiclib-mobile-library';
 const STORE = 'recordings';
 const PLAYLISTS = 'playlists';
@@ -39,7 +39,14 @@ export async function listRecordings(): Promise<LocalRecording[]> {
 }
 
 export async function saveRecording(file: File): Promise<LocalRecording> {
-  const record: LocalRecording = { id: crypto.randomUUID(), name: file.name, size: file.size, type: file.type, addedAt: Date.now(), favorite: false, blob: file };
+  let tags: Pick<LocalRecording, 'title' | 'artist' | 'album'> = {};
+  try {
+    const { parseBlob } = await import('music-metadata');
+    const { common } = await parseBlob(file, { skipCovers: true, duration: false, maxMemoryAllocation: 8 * 1024 * 1024 });
+    const clean = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 200) || undefined : undefined;
+    tags = { title: clean(common.title), artist: clean(common.artist), album: clean(common.album) };
+  } catch { /* Unsupported or malformed tags do not prevent importing audio. */ }
+  const record: LocalRecording = { id: crypto.randomUUID(), name: file.name, size: file.size, type: file.type, addedAt: Date.now(), favorite: false, blob: file, ...tags };
   await write(record);
   return record;
 }
