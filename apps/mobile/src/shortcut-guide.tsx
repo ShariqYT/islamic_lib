@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { useDialogFocus } from './use-dialog-focus';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 
 const shortcuts = [
@@ -5,8 +7,10 @@ const shortcuts = [
 ];
 export function ShortcutGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const language = useMobileLanguage();
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialogFocus(open, dialogRef);
   if (!open) return null;
-  return <LocalizedTree language={language}><div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="guide-card shortcut-guide" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+  return <LocalizedTree language={language}><div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section ref={dialogRef} tabIndex={-1} className="guide-card shortcut-guide" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
     <header><span className="guide-icon">?</span><span>HARDWARE KEYBOARD</span><button className="text-button" onClick={onClose}>Close</button></header>
     <h2 id="shortcut-title">Keyboard shortcuts</h2><p>Connect a keyboard to use these controls. Shortcuts are ignored while you type in a field.</p>
     <div className="shortcut-list">{shortcuts.map(([key, description]) => <div key={key}><kbd>{key}</kbd><span>{description}</span></div>)}</div>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialogFocus } from './use-dialog-focus';
 import { ArrowLeft, ArrowRight, BookOpen, Compass, Headphones, Library, MoonStar } from 'lucide-react';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 
@@ -13,11 +14,13 @@ const guideSteps = [
 export function QuickGuide({ open, onClose, onNavigate }: { open: boolean; onClose: () => void; onNavigate: (section: 'discover' | 'library' | 'quran' | 'practice') => void }) {
   const language = useMobileLanguage();
   const [step, setStep] = useState(0);
+  const dialogRef = useRef<HTMLElement>(null);
+  useDialogFocus(open, dialogRef);
   useEffect(() => { if (open) setStep(0); }, [open]);
   if (!open) return null;
   const current = guideSteps[step]!;
   const Icon = current.Icon;
-  return <LocalizedTree language={language}><div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
+  return <LocalizedTree language={language}><div className="guide-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section ref={dialogRef} tabIndex={-1} className="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
     <header><span className="guide-icon"><Icon size={22}/></span><span>GETTING STARTED · {step + 1} OF {guideSteps.length}</span><button className="text-button" onClick={onClose}>Close</button></header>
     <h2 id="guide-title">{current.title}</h2><p id="guide-description">{current.text}</p>
     <div className="guide-progress" aria-hidden="true">{guideSteps.map((item, index) => <i key={item.title} className={index === step ? 'active' : ''}/>)}</div>
