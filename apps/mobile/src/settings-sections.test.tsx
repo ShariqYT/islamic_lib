@@ -1,0 +1,21 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+vi.mock('../../desktop/src/lib/refreshRate', () => ({ useMonitorRefreshRate: () => 60 }));
+vi.mock('./android-update-panel', () => ({ AndroidUpdatePanel: () => <div>Update panel</div> }));
+import { SettingsPanel } from './settings-panel';
+import { defaultMobileAppSettings } from './app-settings';
+import { defaultPlayerPreferences } from './player-preferences';
+
+it('keeps unrelated settings in separate, accessible sections', async () => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host);
+  await act(async () => root.render(<SettingsPanel settings={defaultMobileAppSettings} theme="watermelon" player={defaultPlayerPreferences} signedIn={false} onSettings={() => {}} onTheme={() => {}} onPlayer={() => {}} onOpenAccount={() => {}} onOpenLibrary={() => {}} onReset={() => {}}/>));
+  expect(host.textContent).toContain('Appearance & power'); expect(host.querySelector('.equalizer-panel')).toBeNull();
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>('nav button')].find((button) => button.textContent === 'Playback')!.click());
+  expect(host.querySelector('.equalizer-panel')).not.toBeNull(); expect(host.textContent).not.toContain('Dark atmospheres');
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>('nav button')].find((button) => button.textContent === 'About & updates')!.click());
+  expect(host.textContent).toContain('Update panel');
+  await act(async () => root.unmount()); host.remove();
+});

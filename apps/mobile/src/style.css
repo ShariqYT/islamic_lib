@@ -403,3 +403,13 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .loading-status::before{width:18px;height:18px;border-width:2px}
 @media(prefers-reduced-motion:reduce){.mobile-startup-indicator i{animation:none;opacity:.8}}
 :root[data-power="power-saver"] .mobile-startup-indicator i{animation:none;opacity:.8}
+/* Keep the floating header below display cutouts, including when sticky. */
+.app{padding-top:calc(env(safe-area-inset-top, 0px) + 12px)}
+.topbar{top:calc(env(safe-area-inset-top, 0px) + 8px);height:70px;padding-top:0}
+@media(min-width:900px){.topbar{height:76px}}
+.library-destinations{display:flex;gap:8px;max-width:100%;margin:10px 0 18px;padding:4px 0 10px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.library-destinations button{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;min-height:48px;padding:8px 12px;border:1px solid var(--surface-3);border-radius:999px;background:var(--surface);color:var(--text-2);font-weight:650;font-size:12px;white-space:nowrap}
+.library-destinations button[aria-current="page"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface));color:var(--text)}
+.library-destinations button svg{color:var(--accent);flex:none}.library-destinations b{min-width:22px;padding:3px 5px;border-radius:999px;background:var(--surface-3);font-size:10px;text-align:center}
+.library-grid>section>div{min-width:0}.track-list>section{position:relative}.track-list>section>div{min-width:0}
+.quran-offline summary{min-height:48px;padding:12px;border:1px solid var(--surface-3);border-radius:14px;background:var(--surface);font-weight:700}

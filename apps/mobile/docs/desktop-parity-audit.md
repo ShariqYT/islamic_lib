@@ -4,6 +4,8 @@ Audit date: 2026-12-06. Compared the current Tauri desktop app in `apps/desktop/
 
 **Result: Android is not yet a complete desktop port.** Many core capabilities exist, but multiple desktop features are absent or reduced. The list below inventories all 16 desktop routes, then shared features and platform differences. “Present” means an analogous implementation was found; it does not mean device-tested, identical in design, or identical in every edge case. “Partial” means a meaningful portion exists but specific parity gaps remain. “Missing” means no equivalent Android implementation was found in the inspected app code.
 
+The mobile library now separates recordings, downloads, playlists, folders, queue and insights into distinct destinations; catalog account management, worship areas and settings categories are likewise separated. Local recording and download removal use layout transitions where motion is enabled. The top bar uses safe-area insets plus extra spacing; actual display cutout behavior depends on the Android WebView and device.
+
 ## Current follow-up summary
 
 This section supersedes the original snapshot tables below. The implemented follow-ups include library list/grid and some batch actions, playlist rename, catalog station/lyrics search, pagination and similar recordings, Qur’an reader additions, account reminders and explicit account queue restoration, native playback-session visualization, and progressive lyric fill (approved in the browser preview). Track option menus cover library and catalog rows but are not a complete port of every desktop context action.
