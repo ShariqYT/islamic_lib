@@ -46,8 +46,11 @@ call npm run build || goto :fail
 call npx vitest run || goto :fail
 
 echo [2/6] Checking the Rust Android target...
-rustup target list --installed | findstr /x /c:"aarch64-linux-android" >nul
-if errorlevel 1 (echo ERROR: Run rustup target add aarch64-linux-android.& goto :fail)
+pushd "%~dp0src-tauri" || goto :fail
+node "%~dp0scripts\check-android-target.cjs"
+set "TARGET_CHECK=%ERRORLEVEL%"
+popd
+if not "%TARGET_CHECK%"=="0" goto :fail
 
 echo [3/6] Preparing the Tauri Android project and IslamicLib icons...
 if not exist "src-tauri\gen\android\gradlew.bat" call npm run android:init || goto :fail
