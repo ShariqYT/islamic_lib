@@ -2,11 +2,13 @@
 export type LocalRecording = { id: string; name: string; size: number; type: string; addedAt: number; favorite: boolean; blob: Blob };
 const DB_NAME = 'islamiclib-mobile-library';
 const STORE = 'recordings';
+const PLAYLISTS = 'playlists';
+export type LocalPlaylist = { id: string; name: string; trackIds: string[]; createdAt: number };
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    const request = indexedDB.open(DB_NAME, 2);
+    request.onupgradeneeded = () => { const db = request.result; if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' }); if (!db.objectStoreNames.contains(PLAYLISTS)) db.createObjectStore(PLAYLISTS, { keyPath: 'id' }); };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Unable to open library storage'));
     request.onblocked = () => reject(new Error('Library storage is blocked by another window'));
@@ -49,9 +51,44 @@ export async function setRecordingFavorite(record: LocalRecording, favorite: boo
 export async function removeRecording(id: string): Promise<void> {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
+    const tx = db.transaction([STORE, PLAYLISTS], 'readwrite');
     tx.objectStore(STORE).delete(id);
+    const playlists = tx.objectStore(PLAYLISTS);
+    const cursor = playlists.openCursor();
+    cursor.onsuccess = () => { const row = cursor.result; if (!row) return; const playlist = row.value as LocalPlaylist; if (playlist.trackIds.includes(id)) row.update({ ...playlist, trackIds: playlist.trackIds.filter((trackId) => trackId !== id) }); row.continue(); };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onabort = tx.onerror = () => { const error = tx.error; db.close(); reject(error ?? new Error('Unable to remove recording')); };
+  });
+}
+
+export async function listPlaylists(): Promise<LocalPlaylist[]> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PLAYLISTS, 'readonly');
+    const request = tx.objectStore(PLAYLISTS).getAll();
+    request.onsuccess = () => resolve((request.result as LocalPlaylist[]).sort((a, b) => a.createdAt - b.createdAt));
+    request.onerror = () => reject(request.error ?? new Error('Unable to read playlists'));
+    tx.oncomplete = () => db.close();
+    tx.onabort = () => db.close();
+  });
+}
+
+export async function savePlaylist(playlist: LocalPlaylist): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PLAYLISTS, 'readwrite');
+    tx.objectStore(PLAYLISTS).put(playlist);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = tx.onerror = () => { const error = tx.error; db.close(); reject(error ?? new Error('Unable to save playlist')); };
+  });
+}
+
+export async function deletePlaylist(id: string): Promise<void> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PLAYLISTS, 'readwrite');
+    tx.objectStore(PLAYLISTS).delete(id);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = tx.onerror = () => { const error = tx.error; db.close(); reject(error ?? new Error('Unable to delete playlist')); };
   });
 }

@@ -8,11 +8,11 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 - Public catalog search through a narrow read-only Rust command.
 - Bundled surah index; reader reuses the desktop Qur'an service, translations and verse recitation. Chapters are fetched on demand. Recitation requires network access and Android device verification.
 - Prayer calculations and supplications use the desktop resources directly. Prayer calculations are estimates; check local times.
-- User-selected audio files are copied into app-private WebView storage, with persistent favorites, removal, previous/next controls and a session-only local queue. Playback uses the WebView audio element and requires Android WebView/device verification. App data removal or uninstall deletes these copies; originals remain untouched.
+- User-selected audio files are copied into app-private WebView storage, with persistent favorites, removal, previous/next controls a session-only local queue, and local playlists. Playback uses the WebView audio element and requires Android WebView/device verification. App data removal or uninstall deletes these copies; originals remain untouched.
 
 ## Not yet migrated
 
-Account login, authenticated catalog streaming, native device-library scanning and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, persistent queue, playlists, offline recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
+Account login, authenticated catalog streaming, native device-library scanning and embedded artwork, background audio and media notification controls, casting, Android equalizer, downloads, persistent queue, account-synced playlists, offline recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
 
 ## Setup and build
 
