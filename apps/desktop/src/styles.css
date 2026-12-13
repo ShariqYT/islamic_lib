@@ -7203,3 +7203,84 @@ textarea,
 
 .catalog-lyric-seek { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .catalog-lyric-seek:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+/* Live lyric styling inside the existing Now Playing panel. */
+.expanded-tab-panel .catalog-live-lyrics { overflow: visible; padding: 4px 2px 45%; }
+.catalog-live-lyrics .overline { display: block; margin-bottom: 12px; }
+.catalog-live-lyrics .catalog-lyric-line { position: relative; isolation: isolate; padding: 9px 12px; border: 1px solid transparent; border-radius: 13px; color: color-mix(in srgb, var(--text) 32%, transparent); transition: color .3s ease; }
+.catalog-live-lyrics .catalog-lyric-line.lyric-next { color: color-mix(in srgb, var(--text) 56%, transparent); }
+.catalog-live-lyrics .catalog-lyric-line.lyric-past { color: color-mix(in srgb, var(--text) 24%, transparent); }
+.catalog-live-lyrics .catalog-lyric-line.lyric-current { color: var(--text); border-color: color-mix(in srgb, var(--accent) 28%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.catalog-live-lyrics .catalog-lyric-line.lyric-current::before { content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline-start: 0; width: var(--lyric-progress, 0%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent)); border-bottom: 2px solid var(--accent); pointer-events: none; }
+.catalog-live-lyrics .catalog-lyric-line p { margin: 0; }
+.catalog-live-lyrics .catalog-lyric-seek { display: block; width: 100%; font-size: clamp(17px, 1.5vw, 24px); font-weight: 800; line-height: 1.65; text-align: start; }
+.catalog-live-lyrics .catalog-lyric-line:dir(rtl) .catalog-lyric-seek { text-align: right; }
+.catalog-live-lyrics .lyric-current .catalog-lyric-seek { text-shadow: 0 0 18px var(--accent-glow); }
+.catalog-live-lyrics .catalog-lyric-line .lyric-sub, .catalog-live-lyrics .catalog-lyric-line .lyric-translation { margin-top: 3px; font-size: 13px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .catalog-live-lyrics .catalog-lyric-line { transition: none; } }
+
+.catalog-live-lyrics.plain-lyrics .catalog-lyric-line { color: var(--text-2); }
+.catalog-live-lyrics.plain-lyrics .catalog-lyric-seek { cursor: default; }
+
+/* Website-style full player: artwork and transport left, tall live panel right. */
+.expanded-stage { padding: calc(var(--chrome-h) + 10px) clamp(20px, 5vw, 96px) 22px !important; }
+.expanded-stage .expanded-body { width: min(100%, 1200px); margin: 0 auto; grid-template-columns: minmax(260px, .8fr) minmax(360px, 1.2fr) !important; align-items: stretch !important; gap: clamp(32px, 5vw, 72px) !important; padding: 10px 0 4px !important; overflow: hidden !important; }
+.expanded-stage .expanded-art-col { display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.expanded-stage .expanded-art-wrap { flex: 0 0 auto; width: min(100%, clamp(180px, 38vh, 400px)) !important; margin: 0 auto; }
+.expanded-stage .expanded-art-wrap .expanded-art { width: 100% !important; height: 100% !important; }
+.expanded-stage .expanded-detail { flex: 0 0 auto; max-height: none !important; overflow: visible !important; padding-top: 18px !important; }
+.expanded-stage .expanded-detail > .eyebrow { display: none; }
+.expanded-stage .expanded-detail h1 { font-size: clamp(22px, 2.3vw, 32px) !important; line-height: 1.2 !important; margin-bottom: 5px !important; }
+.expanded-stage .expanded-reciter { margin-bottom: 12px !important; }
+.expanded-stage .expanded-transport { justify-content: center !important; }
+.expanded-stage .expanded-subactions { flex-wrap: wrap; gap: 8px !important; }
+.expanded-stage .expanded-tabs-wrap { width: 100%; height: 100%; min-height: 0 !important; max-height: none !important; border: 1px solid var(--hairline); border-radius: 22px; background: color-mix(in srgb, var(--bg-elev) 78%, transparent); }
+.expanded-stage .expanded-tabs-bar { flex: 0 0 auto; border-bottom: 1px solid var(--hairline); }
+.expanded-stage .expanded-tabs { align-self: stretch; width: 100%; margin: 0; padding: 6px; border: 0; border-radius: 0; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.expanded-stage .expanded-tabs button { flex: 1; height: 36px; padding-inline: 8px; font-size: 12px; }
+.expanded-stage .expanded-tab-panel { flex: 1 1 auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; border: 0; border-radius: 0; padding: 16px 18px 24px; background: transparent; overflow-y: auto !important; overscroll-behavior: contain; }
+.expanded-stage .catalog-live-lyrics .catalog-lyric-seek { font-size: clamp(20px, 2vw, 29px); line-height: 1.65; }
+.expanded-stage .catalog-live-lyrics .catalog-lyric-line { padding: 10px 12px; }
+.expanded-stage .expanded-queue-toolbar { padding: 4px 10px 8px; }
+@media (max-width: 760px) {
+  .expanded-stage { overflow-y: auto !important; padding-inline: 18px !important; }
+  .expanded-stage .expanded-body { display: flex !important; flex-direction: column; overflow: visible !important; gap: 20px !important; }
+  .expanded-stage .expanded-art-col { overflow: visible; }
+  .expanded-stage .expanded-art-wrap { width: min(76vw, 330px) !important; }
+  .expanded-stage .expanded-tabs-wrap { flex: 0 0 auto !important; height: min(60vh, 520px); min-height: 280px !important; }
+  .expanded-stage .expanded-tab-panel { min-height: 200px !important; }
+}
+@media (max-height: 620px) and (min-width: 761px) {
+  .expanded-stage .expanded-art-wrap { width: min(100%, 25vh) !important; }
+  .expanded-stage .expanded-detail { padding-top: 8px !important; }
+  .expanded-stage .expanded-seek, .expanded-stage .expanded-transport, .expanded-stage .expanded-subactions { margin-bottom: 4px !important; }
+}
+.expanded-stage .expanded-body { max-width: 1200px; }
+.expanded-stage .expanded-detail { height: auto !important; }
+@media (max-width: 760px) { .expanded-stage .expanded-body { flex: 0 0 auto; } }
+
+/* Keep the visualization atmospheric, not in front of the reading surface. */
+.expanded-stage .expanded-viz-bg { opacity: .12; }
+[data-mode="light"] .expanded-stage .expanded-viz-bg { opacity: .08; }
+.expanded-stage .expanded-tabs-wrap { background: var(--bg-elev); box-shadow: 0 24px 60px #0003; }
+.expanded-stage .expanded-tab-panel { background: transparent; }
+.expanded-stage .expanded-art-col { align-items: center; }
+.expanded-stage .expanded-detail { width: min(100%, 420px); }
+.expanded-stage .expanded-top-center small { color: var(--text); font-size: 11px; letter-spacing: 0; text-transform: none; }
+.expanded-stage .expanded-queue { max-height: none; overflow: visible; gap: 4px; }
+.expanded-stage .expanded-queue .queue-row { display: flex; align-items: center; min-height: 68px; gap: 10px; padding: 8px 10px; cursor: pointer; }
+.expanded-stage .expanded-queue .q-index { flex: 0 0 22px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-3); font-size: 11px; }
+.expanded-stage .expanded-queue .q-art { width: 42px; height: 42px; flex-basis: 42px; }
+.expanded-stage .expanded-queue .q-meta small { display: block; margin-top: 3px; }
+.expanded-stage .expanded-queue .q-row-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+.expanded-stage .expanded-queue .q-action-btn { display: grid; place-items: center; width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 9px; }
+.expanded-stage .expanded-queue .q-action-btn:disabled { opacity: .35; }
+@media (max-width: 480px) {
+  .expanded-stage .expanded-queue .queue-row { gap: 6px; padding-inline: 4px; }
+  .expanded-stage .expanded-queue .q-art { width: 36px; height: 36px; flex-basis: 36px; }
+  .expanded-stage .expanded-queue .q-action-btn { width: 30px; min-width: 30px; }
+  .expanded-stage .expanded-queue .q-time { display: none; }
+}
+
+/* Keep the app title bar and window controls above the Now Playing surface. */
+.expanded-stage { inset-block-start: var(--chrome-h) !important; padding-top: 10px !important; }
