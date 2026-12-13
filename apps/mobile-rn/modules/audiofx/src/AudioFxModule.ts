@@ -8,6 +8,7 @@ declare class AudioFxModule extends NativeModule<{}> {
   setEnabled(enabled: boolean): boolean;
   getBandLevels(): number[];
   extractArtwork(source: string): Promise<string | null>;
+  extractArtworkAccent(source: string): Promise<string | null>;
 }
 
 export default requireNativeModule<AudioFxModule>('AudioFx');

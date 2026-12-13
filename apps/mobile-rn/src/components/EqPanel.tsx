@@ -139,12 +139,20 @@ export function EqPanel({
                   const h = e.nativeEvent.layout.height;
                   if (h > 40) setFaderHeight(h);
                 }}
-                onPress={(e) => {
+                onStartShouldSetResponder={() => true}
+                onMoveShouldSetResponder={() => true}
+                onResponderGrant={(e) => {
                   const y = e.nativeEvent.locationY;
                   const ratio = 1 - Math.min(1, Math.max(0, y / Math.max(1, faderHeight)));
                   const nextGain = clampGain(
                     EQ_GAIN_MIN + ratio * (EQ_GAIN_MAX - EQ_GAIN_MIN),
                   );
+                  onSetBand(idx, nextGain);
+                }}
+                onResponderMove={(e) => {
+                  const y = e.nativeEvent.locationY;
+                  const ratio = 1 - Math.min(1, Math.max(0, y / Math.max(1, faderHeight)));
+                  const nextGain = clampGain(EQ_GAIN_MIN + ratio * (EQ_GAIN_MAX - EQ_GAIN_MIN));
                   onSetBand(idx, nextGain);
                 }}
                 style={styles.faderTrack}

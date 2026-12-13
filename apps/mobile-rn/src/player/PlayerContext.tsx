@@ -20,10 +20,11 @@ import {
   type AudioPlayer,
 } from 'expo-audio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert } from 'react-native';
+import { Alert, DeviceEventEmitter } from 'react-native';
 import { addListenSeconds, addPlay } from '../stats';
 import { makePlaybackQueue } from './playbackQueue';
 import { useSession } from '../auth/SessionContext';
+import { useCastPlayback } from '../components/CastPlayback';
 import {
   artworkUrl,
   getMediaUrl,
@@ -189,8 +190,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   volumeRef.current = volume;
 
   const session = useSession();
+  const cast = useCastPlayback();
+  const castConnected = cast?.connected ?? false;
+  const castLoadMedia = cast?.loadMedia;
+  const castPlay = cast?.play;
+  const castPause = cast?.pause;
+  const castStop = cast?.stop;
+  const castSeek = cast?.seek;
+  const castSetVolume = cast?.setVolume;
+  const castSetSpeed = cast?.setSpeed;
   const signedIn = session.signedIn;
   const playerRef = useRef<AudioPlayer | null>(null);
+  const castConnectionRef = useRef(false);
+  const castPositionRef = useRef(0);
+  const castWasPlayingRef = useRef(false);
+  const castPlayerStateRef = useRef<string | null>(null);
   const loadSeqRef = useRef(0);
   const lastPositionWriteRef = useRef(0);
   const historyRef = useRef<{ sessionId: string; onlineId: string } | null>(null);
@@ -317,7 +331,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (!signedIn || !track?.onlineId) return;
     const sessionId = genUUID();
     historyRef.current = { sessionId, onlineId: track.onlineId };
-    void startHistorySession(track.onlineId, sessionId).catch(() => {});
+    void startHistorySession(track.onlineId, sessionId)
+      .then(() => DeviceEventEmitter.emit('islamiclib-cloud-library-changed'))
+      .catch(() => {});
     const timer = setInterval(() => {
       void updateHistorySession(sessionId, Math.floor(positionSecRef.current), false).catch(() => {});
     }, 15000);
@@ -351,7 +367,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [queue, currentIndex, shuffle, repeatMode, signedIn]);
 
   const loadAndPlay = useCallback(
-    (track: PlayerTrack, initialPositionSec = 0) => {
+    (track: PlayerTrack, initialPositionSec = 0, shouldPlay = true) => {
+      if (castConnected && track.source.type === 'local') {
+        Alert.alert('Local audio stays on this device', 'Disconnect the Cast session to play a recording stored on this phone. Online catalog recordings can play on Cast devices.');
+        return;
+      }
       const seq = ++loadSeqRef.current;
       // Stop the previous recording while resolving the next one, so a failed
       // source can never keep playing under the new track's title.
@@ -385,13 +405,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         if (seq !== loadSeqRef.current) return;
+        const startPos = Math.max(0, Number(initialPositionSec) || 0);
+        if (castConnected && castLoadMedia) {
+          await castLoadMedia({
+            url: uri,
+            title: track.title,
+            artist: track.artist,
+            artworkUrl: track.artworkUrl,
+            durationSec: track.durationMs / 1000,
+            startAtSec: startPos,
+            autoplay: shouldPlay,
+            speed: speedRef.current,
+            volume: volumeRef.current,
+          });
+          if (seq !== loadSeqRef.current) return;
+          lastPositionWriteRef.current = startPos;
+          writePosition(startPos);
+          setDurationSec(track.durationMs / 1000);
+          setIsPlaying(shouldPlay);
+          AsyncStorage.setItem('fl.last_track', JSON.stringify(track)).catch(() => {});
+          return;
+        }
         if (!playerRef.current) {
           playerRef.current = createAudioPlayer({ uri });
           attachListener(playerRef.current);
         } else {
           (playerRef.current as any).replace({ uri });
         }
-        const startPos = Math.max(0, Number(initialPositionSec) || 0);
         lastPositionWriteRef.current = startPos;
         writePosition(startPos);
         setDurationSec(track.durationMs / 1000);
@@ -404,7 +444,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         } catch {
           /* rate/volume/seek are best-effort on every platform */
         }
-        playerRef.current.play();
+        if (shouldPlay) playerRef.current.play();
+        else playerRef.current.pause();
         try {
           playerRef.current?.setActiveForLockScreen?.(
             true,
@@ -428,8 +469,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
       })().catch((e) => console.warn('[IslamicLib] player load failed', e));
     },
-    [attachListener],
+    [attachListener, castConnected, castLoadMedia, writePosition],
   );
+
+  useEffect(() => {
+    if (!castConnected) return;
+    if (typeof cast?.streamPosition === 'number') {
+      castPositionRef.current = cast.streamPosition;
+      writePosition(cast.streamPosition);
+    }
+    if (cast?.mediaState === 'playing' || cast?.mediaState === 'buffering') {
+      castWasPlayingRef.current = true;
+      setIsPlaying(true);
+    } else if (cast?.mediaState === 'paused') {
+      castWasPlayingRef.current = false;
+      setIsPlaying(false);
+    }
+  }, [castConnected, cast?.mediaState, cast?.streamPosition, writePosition]);
+
+  useEffect(() => {
+    const wasConnected = castConnectionRef.current;
+    castConnectionRef.current = castConnected;
+    const track = currentTrackRef.current;
+    if (!track) return;
+    if (castConnected && !wasConnected && track.source.type === 'remote') {
+      loadAndPlay(track, positionSecRef.current, isPlaying);
+    } else if (castConnected && !wasConnected && track.source.type === 'local') {
+      Alert.alert('Local recording stays on this phone', 'Google Cast needs a stream the receiver can reach. Use Device audio for speaker or Bluetooth routing, or choose an online catalog recording to Cast.');
+    } else if (!castConnected && wasConnected && track.source.type === 'remote') {
+      loadAndPlay(track, castPositionRef.current || positionSecRef.current, castWasPlayingRef.current);
+    }
+  }, [castConnected, currentTrack?.id, isPlaying, loadAndPlay]);
 
   const pickNextIndex = useCallback(
     (from: number, direction: 1 | -1, len: number, shuffled: boolean): number => {
@@ -640,7 +710,24 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadAndPlay, pickNextIndex]);
 
+  useEffect(() => {
+    if (!castConnected) {
+      castPlayerStateRef.current = null;
+      return;
+    }
+    const previous = castPlayerStateRef.current;
+    const nextState = cast?.mediaState ?? null;
+    if (previous === 'playing' && nextState === 'idle') handleFinish();
+    castPlayerStateRef.current = nextState;
+  }, [castConnected, cast?.mediaState, handleFinish]);
+
   const toggle = useCallback(() => {
+    if (castConnected && currentTrackRef.current?.source.type === 'remote') {
+      const shouldPlay = !isPlaying;
+      void Promise.resolve(shouldPlay ? castPlay?.() : castPause?.()).catch(() => {});
+      setIsPlaying(shouldPlay);
+      return;
+    }
     const player = playerRef.current;
     if (!player) {
       if (currentTrackRef.current) loadAndPlay(currentTrackRef.current);
@@ -652,17 +739,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       console.warn('[IslamicLib] toggle failed', e);
     }
-  }, [isPlaying, loadAndPlay]);
+  }, [isPlaying, loadAndPlay, castConnected, castPlay, castPause]);
 
   const seekTo = useCallback((seconds: number) => {
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') {
+        void Promise.resolve(castSeek?.(seconds, isPlaying)).catch(() => {});
+      }
       Promise.resolve((playerRef.current as any)?.seekTo?.(seconds)).catch(() => {});
       lastPositionWriteRef.current = seconds;
       writePosition(seconds);
     } catch {
       /* best effort */
     }
-  }, []);
+  }, [castConnected, castSeek, isPlaying, writePosition]);
 
   const next = useCallback(() => {
     const idx = currentIndexRef.current;
@@ -727,6 +817,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (sleepTimerSec == null) return;
     if (sleepTimerSec <= 0) {
       try {
+        if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castPause?.()).catch(() => {});
         playerRef.current?.pause();
         if (playerRef.current) playerRef.current.volume = volumeRef.current;
       } catch {
@@ -738,6 +829,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     if (sleepTimerSec <= 10) {
       try {
+        if (castConnected && currentTrackRef.current?.source.type === 'remote') {
+          void Promise.resolve(castSetVolume?.(Math.max(0, (sleepTimerSec / 10) * volumeRef.current))).catch(() => {});
+        }
         if (playerRef.current) {
           playerRef.current.volume = Math.max(0, (sleepTimerSec / 10) * volumeRef.current);
         }
@@ -747,7 +841,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     const timer = setInterval(() => setSleepTimerSec((s) => (s == null ? null : s - 1)), 1000);
     return () => clearInterval(timer);
-  }, [sleepTimerSec]);
+  }, [sleepTimerSec, castConnected, castPause, castSetVolume]);
 
   const cycleSleepTimer = useCallback(() => {
     setSleepTimerSec((current) => {
@@ -764,11 +858,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     const clamped = Math.min(2, Math.max(0.5, Number(nextSpeed) || 1));
     setSpeed(clamped);
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castSetSpeed?.(clamped)).catch(() => {});
       playerRef.current?.setPlaybackRate(clamped, 'high');
     } catch {
       /* best effort */
     }
-  }, []);
+  }, [castConnected, castSetSpeed]);
 
   const cycleSpeed = useCallback(() => {
     setSpeed((current) => {
@@ -776,13 +871,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const idx = steps.indexOf(current);
       const next = steps[(idx + 1) % steps.length];
       try {
+        if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castSetSpeed?.(next)).catch(() => {});
         playerRef.current?.setPlaybackRate(next, 'high');
       } catch {
         /* best effort */
       }
       return next;
     });
-  }, []);
+  }, [castConnected, castSetSpeed]);
 
   const setEqBand = useCallback((index: number, gain: number) => {
     setEq((current) => {
@@ -853,11 +949,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
     setVolumeState(clamped);
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castSetVolume?.(clamped)).catch(() => {});
       if (playerRef.current) playerRef.current.volume = clamped;
     } catch {
       /* best effort */
     }
-  }, []);
+  }, [castConnected, castSetVolume]);
 
   const dismissEarWarning = useCallback(() => {
     earDismissedRef.current = true;
@@ -868,11 +965,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setEarWarningVisible(false);
     setVolumeState(0.45);
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castSetVolume?.(0.45)).catch(() => {});
       if (playerRef.current) playerRef.current.volume = 0.45;
     } catch {
       /* best effort */
     }
-  }, []);
+  }, [castConnected, castSetVolume]);
 
   const setSoundMode = useCallback((mode: SoundModeId) => {
     setSoundModeState(mode);
@@ -944,6 +1042,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const clearQueue = useCallback(() => {
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castStop?.()).catch(() => {});
       playerRef.current?.pause();
     } catch {}
     setIsPlaying(false);
@@ -951,7 +1050,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setCurrentIndex(-1);
     lastPositionWriteRef.current = 0;
     writePosition(0);
-  }, [writePosition]);
+  }, [writePosition, castConnected, castStop]);
 
   const addToQueue = useCallback((track: PlayerTrack) => {
     setQueue((prev) => {
@@ -962,11 +1061,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const pause = useCallback(() => {
     try {
+      if (castConnected && currentTrackRef.current?.source.type === 'remote') void Promise.resolve(castPause?.()).catch(() => {});
       playerRef.current?.pause();
     } catch {
       /* best effort */
     }
-  }, []);
+  }, [castConnected, castPause]);
 
   const toggleShuffle = useCallback(() => {
     shuffleOrder.current = [];

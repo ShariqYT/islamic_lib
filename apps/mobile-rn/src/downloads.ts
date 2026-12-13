@@ -55,6 +55,11 @@ async function readStore(): Promise<DownloadedEntry[]> {
   }
 }
 
+/** Metadata for the offline library view (file size and save date). */
+export async function getDownloadedEntries(): Promise<DownloadedEntry[]> {
+  return readStore();
+}
+
 async function writeStore(entries: DownloadedEntry[]) {
   await AsyncStorage.setItem(KEY, JSON.stringify(entries));
 }

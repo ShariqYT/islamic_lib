@@ -11,14 +11,18 @@ verified) using Expo (managed workflow) + React Native.
 ## Stack
 
 - Expo SDK 58, React Native 0.88, React 19, TypeScript (strict)
-- `@react-navigation/bottom-tabs` — flush 5-tab bottom bar with a gold hairline
-  and a slim floating mini player above it
+- Custom 5-tab Android navigation — compact destination bar with a mini player
+  dock and tablet-safe centered page width
 - `expo-audio` — background playback (foreground service, media controls)
+- `react-native-reanimated` — UI-thread visualizer frames follow the active
+  display refresh cadence in balanced mode; power saver throttles animation
+- `react-native-google-cast` — Android Cast device discovery and remote playback
 - `expo-media-library` (legacy API) — on-device audio scan
 - `expo-file-system` (legacy API) — Qur'an text disk cache (works offline after first read)
 - `@react-native-async-storage/async-storage` — session cookie jar, favorites,
   sort mode, listening stats
-- Deterministic generated artwork (seeded gradient tiles) — no network art required
+- Android artwork palettes — blurred player backgrounds follow local or catalog
+  cover art, with seeded gradients as the no-art fallback
 
 ## npm standalone (not in the pnpm workspace)
 
@@ -67,25 +71,36 @@ Cloud build instead: `npx eas-cli@latest build -p android --profile preview`
 
 ## What's implemented
 
-- Player tab: device audio scan (Android 13+ granular `audio` permission),
-  search, sort (title/artist/length), favorites filter, flat rows
-- Now Playing: immersive stage, hairline seek, shuffle / repeat off-all-one
-- Mini player on every tab + Insights (listening-time stats, device-local)
-- Online tab: trending + full-text catalog search, streaming (sign-in
-  required), cross-device favorites (account-backed, optimistic UI)
-- Qur'an tab: 114 surahs, Arabic + transliteration + 10 translations,
-  verse-by-verse recitation playback (5 reciters)
-- Worship tab: bundled du'as (40), Hisn al-Muslim (132 chapters via the
-  website's allowlisted proxy), dhikr counter, prayer guides
-- Account tab: sign-in (NextAuth credentials flow, cookie jar), weekly
-  digest toggle, change password, sign-out
+- Library tab: device audio scan (Android 13+ granular `audio` permission),
+  file and folder import, search, sort, multi-select, offline downloads,
+  artist and album groupings, synced favorites, playlists and listening history
+- Browse: full catalog, trending, new releases, public playlists, server-side
+  filters (language, recording type, performance, mood and lyrics), streaming,
+  account favorites, offline saves and add-to-playlist
+- Player: background playback, lock-screen/media controls, queue and lyrics,
+  shuffle/repeat, speed, sleep timer, native 5-band EQ for local and catalog
+  playback, six refresh-synced decorative visualizer modes, sound modes, queue
+  snapshots, hearing protection, Car Mode, Google Cast and device audio settings
+- Qur'an: 114 surahs, Arabic, transliteration, ten translations, bookmarks and
+  recitation playback with five reciters
+- Worship: prayer-time estimates and Qibla compass, Hijri dates, dhikr counter,
+  du'as, Hisn al-Muslim, prayer guides and recurring device reminders while the
+  app is open
+- Account: sign-in, profile, security, email preferences, notifications and
+  account deletion through the shared IslamicLib session
 
-## Not yet (deliberately deferred)
+## Platform-specific differences
 
-- EQ / visualizer / sleep timer — port after core verification on-device
-- Downloads / offline listening for the online catalog
-- Push notifications, reminders (LocalReminders port)
-- Desktop/website theme parity beyond the shared emerald system
+- Android does not yet schedule local prayer or dhikr notifications while the
+  app is closed. Worship guidance and prayer times are available in the app.
+- Device recordings are shown as a searchable library; desktop-only folder
+  indexing and folder management use Android's system media-library model
+  instead of the desktop folder tree.
+- Google Cast streams online catalog items. Phone-local files remain on the
+  device; Bluetooth and speaker routing use Android's system audio controls.
+- The visualizer intentionally remains decorative and requests no microphone
+  permission. Android frame callbacks follow the display cadence while the
+  app is active; power-saver mode reduces the drawing rate.
 
 ## Notes
 
@@ -94,5 +109,5 @@ Cloud build instead: `npx eas-cli@latest build -p android --profile preview`
 - Hisn al-Muslim entries stream through `islamiclib.vercel.app/api/worship/hisn/:id`
   (server-side allowlisted upstream). Hisn audio URLs are restricted to
   `www.hisnmuslim.com` when played.
-- The app can't be run from this repo's CI/sandbox (no Android SDK); build
-  and runtime verification happens on a developer machine / MuMu emulator.
+- Local debug APK builds are written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+- Runtime interaction should be checked on an Android device or emulator.

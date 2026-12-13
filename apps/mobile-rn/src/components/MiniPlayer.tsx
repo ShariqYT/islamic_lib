@@ -25,6 +25,7 @@ import { usePlayer } from '../player/PlayerContext';
 import { usePlaybackSeconds } from '../player/playbackClock';
 import { formatTime } from '../api';
 import { Artwork } from './Artwork';
+import { getArtworkAccent, getPlayerArtwork } from '../artworkPalette';
 
 export function MiniPlayer() {
   const t = useTheme();
@@ -32,10 +33,28 @@ export function MiniPlayer() {
   const player = usePlayer();
   const [trackWidth, setTrackWidth] = useState(260);
   const track = player.currentTrack;
+  const localArtworkSource = track?.source.type === 'local' ? track.source.uri : null;
+  const [artworkBackdropUri, setArtworkBackdropUri] = useState<string | null>(track?.artworkUrl ?? null);
+  const [artworkPalette, setArtworkPalette] = useState<string | null>(null);
   const { powerMode } = useThemeActions();
   const reduceMotion = useReducedMotion();
   const reveal = useRef(new Animated.Value(1)).current;
   const hasTrack = !!track;
+  useEffect(() => {
+    let cancelled = false;
+    setArtworkBackdropUri(track?.artworkUrl ?? null);
+    setArtworkPalette(null);
+    if (!track) return () => { cancelled = true; };
+    void getPlayerArtwork(track).then(async (uri) => {
+      if (cancelled) return;
+      setArtworkBackdropUri(uri);
+      if (uri) {
+        const color = await getArtworkAccent(uri);
+        if (!cancelled) setArtworkPalette(color);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [track?.id, track?.artworkUrl, localArtworkSource]);
   useEffect(() => {
     reveal.stopAnimation();
     if (!hasTrack || reduceMotion || powerMode === 'power-saver') { reveal.setValue(1); return; }
@@ -69,12 +88,18 @@ export function MiniPlayer() {
         styles.card,
         { opacity: reveal, transform: [{ translateY: reveal.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }] },
         {
-          backgroundColor: t.surface2,
-          borderColor: withAlpha(t.accent, 0.32),
+          backgroundColor: mix(artworkPalette ?? t.accent, t.surface2, 0.13),
+          borderColor: withAlpha(artworkPalette ?? t.accent, 0.38),
         },
       ]}
     >
-      {track.artworkUrl ? <Image key={track.artworkUrl} source={{ uri: track.artworkUrl }} blurRadius={35} style={[StyleSheet.absoluteFill, { opacity: 0.22 }]} pointerEvents="none" /> : null}
+      {artworkBackdropUri ? <Image key={artworkBackdropUri} source={{ uri: artworkBackdropUri }} blurRadius={45} style={[StyleSheet.absoluteFill, { opacity: 0.19 }]} pointerEvents="none" /> : null}
+      <LinearGradient
+        colors={[withAlpha(artworkPalette ?? t.accent, 0.2), withAlpha(t.surface2, 0.78), t.surface2]}
+        locations={[0, 0.62, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <Pressable
         style={styles.row}
         onPress={() => player.setExpanded(true)}

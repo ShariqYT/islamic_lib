@@ -33,23 +33,31 @@ import { withAlpha } from '../theme/tokens';
 import { usePlayer, type PlayerTrack } from '../player/PlayerContext';
 import { TrackRow } from '../components/TrackRow';
 import { InsightsModal } from '../components/InsightsModal';
+import { HorizontalScrollRow } from '../components/HorizontalScrollRow';
 import { Chip, GhostButton, IconBtn, PrimaryButton, SearchField } from '../components/ui';
 import { Surface } from '../components/Surface';
+import { LibraryCollections, type LibraryCollectionSection } from './LibraryCollections';
+import { LocalLibraryGroups } from './LocalLibraryGroups';
 
 const REMOVED_TRACKS_KEY = 'il.removed_tracks.v1';
 
 export function PlayerScreen({
   onBackHome,
   onOpenSettings,
+  onSignIn,
+  onBrowse,
 }: {
   onBackHome?: () => void;
   onOpenSettings?: () => void;
+  onSignIn?: () => void;
+  onBrowse?: () => void;
 }) {
   const t = useTheme();
   const notch = useNotchSafePadding();
   const player = usePlayer();
   const [tracks, setTracks] = useState<PlayerTrack[]>([]);
   const [artistOf, setArtistOf] = useState<Record<string, string>>({});
+  const [albumNames, setAlbumNames] = useState<Record<string, string>>({});
   const [sortMode, setSortMode] = useState<'recent' | 'title' | 'artist' | 'length'>('recent');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [downloadedOnly, setDownloadedOnly] = useState(false);
@@ -65,6 +73,7 @@ export function PlayerScreen({
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [collection, setCollection] = useState<'device' | 'artists' | 'albums' | LibraryCollectionSection>('device');
 
   const styles = useMemo(() => createStyles(t), [t]);
 
@@ -94,6 +103,7 @@ export function PlayerScreen({
         setPermission('granted');
         setTracks([]);
         setArtistOf({});
+        setAlbumNames({});
         return;
       }
       const perm = await MediaLibrary.getPermissionsAsync();
@@ -108,6 +118,7 @@ export function PlayerScreen({
       if (status !== 'granted') {
         setPermission('denied');
         setTracks([]);
+        setAlbumNames({});
         return;
       }
       setPermission('granted');
@@ -116,6 +127,8 @@ export function PlayerScreen({
         first: 500,
         sortBy: [['creationTime', false]],
       });
+      const albums = await MediaLibrary.getAlbumsAsync({ includeSmartAlbums: false }).catch(() => []);
+      const albumTitleById = new Map(albums.map((album) => [album.id, album.title]));
       const assets = await Promise.all(
         page.assets.map(async (asset) => {
           let uri = asset.uri;
@@ -138,6 +151,10 @@ export function PlayerScreen({
       );
       setTracks(assets);
       setArtistOf(Object.fromEntries(assets.map((t2) => [t2.id, t2.artist])));
+      setAlbumNames(Object.fromEntries(page.assets.flatMap((asset) => {
+        const album = asset.albumId ? albumTitleById.get(asset.albumId) : undefined;
+        return album ? [[asset.id, album]] : [];
+      })));
     } catch (e) {
       console.warn('[IslamicLib] library scan failed', e);
       setPermission('denied');
@@ -373,6 +390,43 @@ export function PlayerScreen({
         </View>
       </View>
 
+      <HorizontalScrollRow contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 7, gap: 7 }}>
+        {([
+          { id: 'device', label: 'On device', icon: 'phone-portrait-outline' },
+          { id: 'artists', label: 'Artists', icon: 'people-outline' },
+          { id: 'albums', label: 'Albums', icon: 'albums-outline' },
+          { id: 'downloads', label: 'Downloads', icon: 'cloud-download-outline' },
+          { id: 'favorites', label: 'Favorites', icon: 'heart-outline' },
+          { id: 'playlists', label: 'Playlists', icon: 'list-outline' },
+          { id: 'history', label: 'History', icon: 'time-outline' },
+        ] as const).map((item) => {
+          const active = collection === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              onPress={() => { setCollection(item.id); setSelectMode(false); setSelectedIds(new Set()); }}
+              style={({ pressed }) => [{
+                minHeight: 36,
+                paddingHorizontal: 12,
+                borderRadius: 13,
+                borderWidth: 1,
+                borderColor: active ? t.accent : t.line,
+                backgroundColor: active ? t.accent : t.surface,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }, pressed && { opacity: 0.8 }]}
+            >
+              <Ionicons name={item.icon} size={14} color={active ? t.onAccent : t.text2} />
+              <Text style={{ color: active ? t.onAccent : t.text2, fontFamily: active ? t.fonts.uiBold : t.fonts.uiMedium, fontSize: 11.5 }}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
+      </HorizontalScrollRow>
+
+      {collection === 'device' ? <>
       {/* Search in your nasheeds... */}
       <View style={styles.searchRow}>
         <View style={{ flex: 1 }}>
@@ -563,6 +617,15 @@ export function PlayerScreen({
               onLongPressTrack={handleLongPressTrack}
             />
           )}
+        />
+      )}
+      </> : collection === 'artists' || collection === 'albums' ? (
+        <LocalLibraryGroups kind={collection} tracks={allTracks} albumNames={albumNames} />
+      ) : (
+        <LibraryCollections
+          section={collection}
+          onSignIn={onSignIn ?? onOpenSettings ?? (() => {})}
+          onBrowse={onBrowse ?? (() => {})}
         />
       )}
 
