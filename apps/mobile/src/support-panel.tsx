@@ -13,11 +13,7 @@ export function SupportPanel() {
   const [kind, setKind] = useState<(typeof feedbackKinds)[number][0]>('OTHER');
   const [message, setMessage] = useState('');
   const [replyEmail, setReplyEmail] = useState('');
-  const [claimantName, setClaimantName] = useState('');
-  const [claimantEmail, setClaimantEmail] = useState('');
-  const [trackId, setTrackId] = useState('');
-  const [workDescription, setWorkDescription] = useState('');
-  const [authorized, setAuthorized] = useState(false);
+  /* Copyright reports are opened from a recording's options. */
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -27,14 +23,6 @@ export function SupportPanel() {
     try {
       await invoke('send_feedback', { kind, message, email: replyEmail.trim() || null });
       setMessage(''); setStatus('Thank you. Your feedback was sent to IslamicLib.');
-    } catch (reason) { setError(String(reason).replace(/^Error: /, '')); }
-    finally { setBusy(false); }
-  }
-  async function sendCopyrightReport(event: React.FormEvent) {
-    event.preventDefault(); setBusy(true); setError(''); setStatus('');
-    try {
-      await invoke('send_copyright_report', { trackId: trackId.trim() || null, claimantName, claimantEmail, workDescription });
-      setWorkDescription(''); setStatus('Report received. The team may contact you about supporting evidence.');
     } catch (reason) { setError(String(reason).replace(/^Error: /, '')); }
     finally { setBusy(false); }
   }
@@ -50,11 +38,30 @@ export function SupportPanel() {
         <button className="primary" type="submit" disabled={busy || message.trim().length < 10}>Send feedback</button>
       </form>
     </section>
+    {status && <p role="status" className="player-notice">{status}</p>}{error && <p role="alert" className="player-notice">{error}</p>}
+  </div></LocalizedTree>;
+}
+
+export function CopyrightReport({ trackId, title, onClose }: { trackId: string; title: string; onClose: () => void }) {
+  const [claimantName, setClaimantName] = useState('');
+  const [claimantEmail, setClaimantEmail] = useState('');
+  const [workDescription, setWorkDescription] = useState('');
+  const [authorized, setAuthorized] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  async function sendCopyrightReport(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setStatus('');
+    try { await invoke('send_copyright_report', { trackId, claimantName, claimantEmail, workDescription }); setWorkDescription(''); setAuthorized(false); setStatus('Report received. The team may contact you about supporting evidence.'); }
+    catch (reason) { setError(String(reason).replace(/^Error: /, '')); }
+    finally { setBusy(false); }
+  }
+  return <div className="track-options-backdrop" onClick={onClose}><div className="track-options-dialog" role="dialog" aria-modal="true" aria-label="Copyright report" onClick={(event) => event.stopPropagation()}><button type="button" className="text-button" onClick={onClose}>Close</button><p className="footnote">Recording: {title}</p>
     <section className="account-panel">
       <h2>Copyright report</h2>
       <p className="footnote">For rights holders reporting a recording published on IslamicLib.</p>
       <form className="account-form" onSubmit={(event) => void sendCopyrightReport(event)}>
-        <label>Recording ID (optional)<input maxLength={24} value={trackId} onChange={(event) => setTrackId(event.target.value)} placeholder="24 character recording ID"/></label>
+        <label>Recording ID<input value={trackId} readOnly/></label>
         <label>Your name<input required minLength={2} maxLength={160} value={claimantName} onChange={(event) => setClaimantName(event.target.value)} autoComplete="name"/></label>
         <label>Your email<input required type="email" maxLength={254} value={claimantEmail} onChange={(event) => setClaimantEmail(event.target.value)} autoComplete="email"/></label>
         <label>Describe the work and your claim<textarea required minLength={20} maxLength={4000} rows={4} value={workDescription} onChange={(event) => setWorkDescription(event.target.value)}/></label>
@@ -62,6 +69,5 @@ export function SupportPanel() {
         <button className="primary" type="submit" disabled={busy || !authorized || workDescription.trim().length < 20}>Send report</button>
       </form>
     </section>
-    {status && <p role="status" className="player-notice">{status}</p>}{error && <p role="alert" className="player-notice">{error}</p>}
-  </div></LocalizedTree>;
+{status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}</div></div>;
 }
