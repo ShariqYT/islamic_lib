@@ -292,3 +292,14 @@
 .mini{background:color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 24%,var(--bg-elev));border-color:color-mix(in srgb,var(--accent) 25%,var(--surface-3))}
 .player-expanded,.zen-mode{background:linear-gradient(180deg,color-mix(in srgb,var(--artwork-color,var(--bg-elev)) 32%,var(--bg-elev)),var(--bg-elev) 60%)}
 .mini,.player-expanded,.zen-mode{--artwork-color:var(--accent)}
+/* Keep page layouts inside the viewport; horizontal lists wrap rather than hide controls. */
+html,body{max-width:100%;overflow-x:clip}
+.app,.content,.content>*,.track-list>section{min-width:0;max-width:100%}
+.discovery-tabs,.eq-presets{flex-wrap:wrap;overflow-x:visible}
+.discovery-tabs button,.eq-presets button{white-space:normal}
+.track-options-row>.track{min-width:0}.track-options-row .track-play{min-width:0;flex:1 1 110px}
+.quran-reader-options .field,.catalog-search-options .field{min-width:min(100%,160px)}
+.account-form input,.account-form textarea{min-width:0;max-width:100%}
+/* Center independently of transform so the mini-player can slide vertically. */
+.mini{translate:-50% 0;transform:none}
+@media(max-width:360px){.track-options-row>.track{flex-wrap:wrap}.zen-actions{gap:4px}}

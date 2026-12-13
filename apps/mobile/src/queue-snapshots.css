@@ -62,3 +62,11 @@
 .insight-track>small{flex:none}
 @media(max-width:440px){.insight-rankings{grid-template-columns:1fr}.full-listening-insights .section-head{align-items:flex-start;flex-direction:column}.full-listening-insights .section-head>span{max-width:none;text-align:left}}
 @media(max-width:360px){.queue-snapshot-form{align-items:stretch;flex-direction:column}.queue-snapshot-form button{justify-content:flex-start}}
+/* Grid intrinsic sizing and the range control must not widen Zen mode. */
+.zen-mode{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;overflow-x:clip;overflow-y:auto}
+.zen-mode>header,.zen-content{min-width:0;max-width:100%}
+.zen-content{grid-template-columns:minmax(0,1fr)}
+.zen-content .player-seek,.zen-content .player-seek input,.zen-content .mobile-visualizer{min-width:0;max-width:100%}
+.zen-content .player-seek input{display:block;width:100%;margin-inline:0;accent-color:var(--accent)}
+.zen-content>p,.zen-content h1{overflow-wrap:anywhere}
+.zen-transport,.zen-actions{max-width:100%;min-width:0;flex-wrap:wrap}

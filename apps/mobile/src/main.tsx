@@ -1094,7 +1094,7 @@ function App() {
       {page === 'library' && statsOpen && <ListeningInsights stats={stats} sessions={sessionLengths} library={local} onPlay={(id) => void playStat(id)}/>}
       {page === 'discover' && signedIn && <AccountNotifications onOpen={(url) => { if (androidPlaybackAvailable()) void openExternalNative(url).catch(() => setAccountError('Could not open this notification.')); else window.open(url, '_blank', 'noopener'); }}/>}
     </main>
-    {playing && <div className="mini" style={playerArtworkStyle}>
+    <AnimatePresence initial={false}>{playing && <motion.div key="mini-player" className="mini" style={playerArtworkStyle} initial={motionDisabled ? false : { y: 180 }} animate={{ y: 0 }} exit={{ y: motionDisabled ? 0 : 180, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .65, ease: [0.22, 1, 0.36, 1] }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="mini-artwork-backdrop"/>}
       <Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/>
       <button className="mini-details" onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClick={() => { if (suppressMiniClick.current) { suppressMiniClick.current = false; return; } setPlayerExpanded(true); }} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
@@ -1102,7 +1102,7 @@ function App() {
       {nativeActive && (castEligible || castConnected) && <button className={`icon-button compact-player-action${castConnected ? ' is-active' : ''}`} aria-label="Cast to a device" onClick={() => void openCastPicker()}><Cast size={18}/></button>}
       <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
       <button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward size={18}/></button>
-    </div>}
+    </motion.div>}</AnimatePresence>
     <AnimatePresence initial={false}>{playing && playerExpanded && <motion.section key="full-player" className="player-expanded" style={playerArtworkStyle} aria-label="Now playing" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .4, ease: 'easeOut' }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="player-sheet-backdrop"/>}
       <div className="player-sheet-content">
