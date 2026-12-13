@@ -20,6 +20,36 @@ async fn catalog_search(query: String, page: u32) -> Result<serde_json::Value, S
     response.json().await.map_err(|_| "The catalog returned an invalid response".into())
 }
 
+/// Public discovery endpoints, restricted to fixed routes and validated identifiers.
+#[tauri::command]
+async fn catalog_discovery(kind: String, id: Option<String>, page: u32) -> Result<serde_json::Value, String> {
+    if page == 0 || page > 10_000 { return Err("Invalid page".into()); }
+    let path = match kind.as_str() {
+        "trending" => "trending".to_string(),
+        "new-releases" => "new-releases".to_string(),
+        "public-playlists" => "public-playlists".to_string(),
+        "playlist" => {
+            let value = id.ok_or("Missing playlist identifier")?;
+            if value.len() != 24 || !value.bytes().all(|b| b.is_ascii_hexdigit()) { return Err("Invalid playlist identifier".into()); }
+            format!("public-playlists/{value}")
+        },
+        _ => return Err("Unknown catalog endpoint".into()),
+    };
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "Could not initialize network client")?;
+    let response = client.get(format!("https://islamiclib.vercel.app/api/catalog/{path}"))
+        .query(&[("page", page.to_string()), ("limit", "24".to_string())])
+        .send().await.map_err(|_| "Could not load discovery")?;
+    if !response.status().is_success() { return Err("Discovery is temporarily unavailable".into()); }
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not load discovery")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid catalog response".into())
+}
+
 /// Fetch only a known Hisn chapter; callers cannot select an arbitrary host.
 #[tauri::command]
 async fn hisn_chapter(id: u32) -> Result<serde_json::Value, String> {
@@ -190,7 +220,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, hisn_chapter, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
