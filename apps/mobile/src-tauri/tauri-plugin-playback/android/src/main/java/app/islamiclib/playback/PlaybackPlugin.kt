@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.tauri.annotation.Command
@@ -29,6 +31,31 @@ class SeekArgs { var positionMs: Long = 0 }
 @TauriPlugin
 class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
     private var future: ListenableFuture<MediaController>? = null
+    private var observed: MediaController? = null
+    private val listener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val event = JSObject()
+            event.put("playing", isPlaying)
+            trigger("playback-state", event)
+        }
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            val event = JSObject()
+            event.put("state", when (playbackState) {
+                Player.STATE_IDLE -> "idle"
+                Player.STATE_BUFFERING -> "buffering"
+                Player.STATE_READY -> "ready"
+                Player.STATE_ENDED -> "ended"
+                else -> "unknown"
+            })
+            trigger("playback-state", event)
+        }
+        override fun onPlayerError(error: PlaybackException) {
+            val event = JSObject()
+            event.put("state", "error")
+            event.put("message", "Audio could not be played.")
+            trigger("playback-state", event)
+        }
+    }
 
     private fun withController(invoke: Invoke, action: (MediaController) -> Unit) {
         activity.runOnUiThread {
@@ -37,8 +64,20 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                     activity, SessionToken(activity, ComponentName(activity, PlaybackService::class.java))
                 ).buildAsync().also { future = it }
                 current.addListener({
-                    try { action(current.get()) }
-                    catch (_: Exception) { future = null; invoke.reject("Playback service unavailable") }
+                    try {
+                        val controller = current.get()
+                        if (observed !== controller) {
+                            observed?.removeListener(listener)
+                            observed = controller
+                            controller.addListener(listener)
+                        }
+                        action(controller)
+                    } catch (_: Exception) {
+                        observed?.removeListener(listener)
+                        observed = null
+                        future = null
+                        invoke.reject("Playback service unavailable")
+                    }
                 }, ContextCompat.getMainExecutor(activity))
             } catch (_: Exception) { invoke.reject("Playback service unavailable") }
         }
@@ -53,7 +92,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         }
         if (uri.scheme == "file") {
             val candidate = try { File(uri.path ?: return null).canonicalFile } catch (_: Exception) { return null }
-            val root = File(activity.filesDir, "downloads").canonicalFile
+            val root = File(activity.dataDir, "downloads").canonicalFile
             if (candidate.parentFile == root && candidate.isFile) return Uri.fromFile(candidate)
         }
         return null
