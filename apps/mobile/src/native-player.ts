@@ -9,4 +9,7 @@ export function playNative(source: NativeSource): Promise<unknown> { return invo
 export function pauseNative(): Promise<unknown> { return invoke('plugin:playback|pause'); }
 export function resumeNative(): Promise<unknown> { return invoke('plugin:playback|resume'); }
 export function stopNative(): Promise<unknown> { return invoke('plugin:playback|stop'); }
+export type NativeStatus = { playing: boolean; positionMs: number; durationMs: number };
+export function nativeStatus(): Promise<NativeStatus> { return invoke('plugin:playback|status'); }
+export function seekNative(positionMs: number): Promise<unknown> { return invoke('plugin:playback|seek', { positionMs: Math.max(0, Math.round(positionMs)) }); }
 export function listenNative(handler: (event: NativePlaybackEvent) => void) { return addPluginListener<NativePlaybackEvent>('playback', 'playback-state', handler); }
