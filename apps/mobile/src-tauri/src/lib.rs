@@ -139,6 +139,21 @@ fn account_sign_out(state: tauri::State<'_, AccountClient>) -> Result<(), String
     Ok(())
 }
 
+/// Read account player state without exposing cookies or modifying another device's queue.
+#[tauri::command]
+async fn account_player_state(state: tauri::State<'_, AccountClient>) -> Result<serde_json::Value, String> {
+    let client = account_client(&state)?;
+    let mut response = client.get("https://islamiclib.vercel.app/api/library/player-state")
+        .send().await.map_err(|_| "Could not load saved player state")?;
+    if !response.status().is_success() { return Err("Could not load saved player state. Sign in again if your session expired.".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not load saved player state")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Player state response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid player state response".into())
+}
+
 /// Account favorites use fixed routes and never expose session cookies to the webview.
 #[tauri::command]
 async fn account_favorites(state: tauri::State<'_, AccountClient>, page: u32) -> Result<serde_json::Value, String> {
@@ -345,7 +360,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_history_write, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, hisn_chapter, account_favorites, account_favorite, account_playlists, account_settings, account_player_state, account_history_write, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
