@@ -1,6 +1,6 @@
 import { ChoiceField } from './choice-field';
 import { useEffect, useState } from 'react';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { Check, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { dhikrPresets } from '../../desktop/src/services/worship';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 const KEY = 'islamiclib-mobile-dhikr-v1';
@@ -24,9 +24,21 @@ export function saveDhikr(value: DhikrState): boolean { try { localStorage.setIt
 export function DhikrCounter() {
   const [state, setState] = useState(readDhikr);
   const [saveError, setSaveError] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   useEffect(() => { setSaveError(!saveDhikr(state)); }, [state]);
   const preset = dhikrPresets.find((item) => item.id === state.presetId) ?? dhikrPresets[0]!;
   const count = state.counts[preset.id] ?? 0;
-  const updateCount = (next: number) => setState((old) => ({ ...old, counts: { ...old.counts, [preset.id]: Math.min(1_000_000, Math.max(0, next)) } }));
-  return <LocalizedTree language={useMobileLanguage()}><section className="dhikr-mobile" aria-label="Dhikr counter"><ChoiceField label="Remembrance" value={preset.id} options={dhikrPresets.map((item) => ({ value: item.id, label: item.transliteration }))} onChange={(value) => { const selected = dhikrPresets.find((item) => item.id === value); if (selected) setState((old) => ({ ...old, presetId: selected.id, target: selected.target })); }}/><ChoiceField label="Target" value={String(state.target)} options={targets.map((target) => ({ value: String(target), label: String(target) }))} onChange={(value) => setState((old) => ({ ...old, target: Number(value) }))}/><p className="arabic" lang="ar" dir="rtl">{preset.arabic}</p><strong>{preset.transliteration}</strong><p className="footnote">{preset.meaning}</p><div className="counter"><div><p className="eyebrow">DHIKR COUNTER</p><strong>{count}</strong><span>of {state.target} · {Math.floor(count / state.target)} rounds</span></div><div className="counter-actions"><button aria-label="Decrease dhikr count" disabled={count === 0} onClick={() => updateCount(count - 1)}><Minus/></button><button className="count" aria-label="Increase dhikr count" onClick={() => updateCount(count + 1)}><Plus/></button></div></div><progress max={state.target} value={Math.min(count, state.target)} aria-label="Progress toward target"/><button className="text-button dhikr-reset" onClick={() => updateCount(0)}><RotateCcw size={16}/> Reset counter</button>{saveError && <p role="alert">Could not save dhikr counts on this device.</p>}</section></LocalizedTree>;
+  const changeCount = (change: number) => setState((old) => ({ ...old, counts: { ...old.counts, [preset.id]: Math.min(1_000_000, Math.max(0, (old.counts[preset.id] ?? 0) + change)) } }));
+  const progress = count > 0 && count % state.target === 0 ? state.target : count % state.target;
+  const progressPercent = progress / state.target * 100;
+  return <LocalizedTree language={useMobileLanguage()}><section className="dhikr-mobile" aria-label="Dhikr counter">
+    <div className="dhikr-selectors"><ChoiceField label="Remembrance" value={preset.id} options={dhikrPresets.map((item) => ({ value: item.id, label: item.transliteration }))} onChange={(value) => { const selected = dhikrPresets.find((item) => item.id === value); if (selected) { setConfirmReset(false); setState((old) => ({ ...old, presetId: selected.id, target: selected.target })); } }}/><ChoiceField label="Target" value={String(state.target)} options={targets.map((target) => ({ value: String(target), label: String(target) }))} onChange={(value) => setState((old) => ({ ...old, target: Number(value) }))}/></div>
+    <div className="dhikr-phrase"><p className="arabic" lang="ar" dir="rtl">{preset.arabic}</p><strong>{preset.transliteration}</strong><p>{preset.meaning}</p></div>
+    <div className="dhikr-count-card"><div className="dhikr-count-heading"><div><p className="eyebrow">YOUR REMEMBRANCE</p><strong>Dhikr counter</strong></div><span>{Math.floor(count / state.target)} rounds</span></div>
+      <div className="dhikr-ring" style={{ background: `conic-gradient(var(--accent) ${progressPercent}%, var(--surface-3) 0)` }}><div className="dhikr-ring-inner"><span>COUNT</span><strong>{count.toLocaleString()}</strong><small>of {state.target} per round</small></div></div>
+      <progress className="sr-only" max={state.target} value={progress} aria-label="Progress in current round"/>
+      <div className="dhikr-counter-actions"><button type="button" className="dhikr-adjust" aria-label="Decrease dhikr count" disabled={count === 0} onClick={() => changeCount(-1)}><Minus size={22}/></button><button type="button" className="dhikr-tap" aria-label={`Count remembrance. Current count ${count}, target ${state.target} per round`} disabled={count >= 1_000_000} onClick={() => changeCount(1)}><Plus size={22}/><span>Tap to count</span></button><button type="button" className="dhikr-adjust" aria-label="Reset dhikr count" disabled={count === 0} onClick={() => setConfirmReset(true)}><RotateCcw size={20}/></button></div>
+      {confirmReset && <div className="dhikr-confirm" role="group" aria-label="Confirm reset"><span>Reset this remembrance to zero?</span><button type="button" onClick={() => setConfirmReset(false)}><X size={16}/> Cancel</button><button type="button" onClick={() => { setState((old) => ({ ...old, counts: { ...old.counts, [preset.id]: 0 } })); setConfirmReset(false); }}><Check size={16}/> Reset</button></div>}
+    </div>{saveError && <p role="alert">Could not save dhikr counts on this device.</p>}
+  </section></LocalizedTree>;
 }

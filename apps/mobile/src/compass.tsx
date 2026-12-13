@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigation } from 'lucide-react';
+import { Compass as CompassIcon, Navigation2, Square, Info } from 'lucide-react';
 
 type OrientationData = { alpha: number | null; beta: number | null; gamma: number | null; absolute: boolean; webkitCompassHeading?: number };
 export function compassHeading(event: OrientationData): number | null {
@@ -45,5 +45,20 @@ export function Compass({ bearing }: { bearing: number }) {
   }
   function stop() { token.current++; setEnabled(false); setHeading(null); setMessage(''); }
   const rotation = heading === null ? 0 : (bearing - heading + 360) % 360;
-  return <div className="compass"><button className="text-button" onClick={() => enabled ? stop() : void start()}>{enabled ? 'Stop compass' : 'Start compass'}</button>{enabled && <div className="compass-display"><Navigation aria-hidden="true" size={34} style={{ transform: `rotate(${rotation}deg)` }}/><span>{heading === null ? 'Waiting for sensor' : `Heading ${Math.round(heading)}° · Qibla ${Math.round(rotation)}° clockwise`}</span></div>}{message && <p className="footnote" role="status">{message}</p>}<p className="footnote">Hold the phone flat in portrait orientation. Sensor readings may use magnetic north; the Qibla bearing uses true north. Local magnetic declination and interference can cause error. Verify the direction independently.</p></div>;
+  const bearingText = `${Math.round(bearing) % 360}°`;
+  return <div className="qibla-compass">
+    <div className="qibla-compass-heading"><div><p className="eyebrow">FIND YOUR DIRECTION</p><h3>Qibla compass</h3><p>Point the top of your phone toward the arrow.</p></div><span className="qibla-compass-badge"><CompassIcon size={19}/></span></div>
+    <div className={`qibla-dial${heading === null ? ' is-waiting' : ' is-active'}`} role="img" aria-label={heading === null ? `Qibla bearing ${bearingText} from true north. Compass reading unavailable.` : `Heading ${Math.round(heading) % 360} degrees. Qibla ${Math.round(rotation) % 360} degrees clockwise from the top of the phone.`}>
+      <div className="qibla-phone-marker" aria-hidden="true"/>
+      <div className="qibla-dial-face" style={{ transform: `rotate(${- (heading ?? 0)}deg)` }} aria-hidden="true">
+        {Array.from({ length: 36 }, (_, index) => <i key={index} className={index % 9 === 0 ? 'major' : index % 3 === 0 ? 'medium' : ''} style={{ transform: `translateX(-50%) rotate(${index * 10}deg)` }}/>) }
+        <span className="qibla-cardinal north">N</span><span className="qibla-cardinal east">E</span><span className="qibla-cardinal south">S</span><span className="qibla-cardinal west">W</span>
+      </div>
+      <div className="qibla-center" aria-hidden="true">{heading === null ? <CompassIcon size={30}/> : <Navigation2 size={48} fill="currentColor" strokeWidth={1.5} style={{ transform: `rotate(${rotation}deg)` }}/>}</div>
+    </div>
+    <div className="qibla-readings"><div><span>Qibla bearing</span><strong>{bearingText}</strong><small>from true north</small></div><div><span>Device heading</span><strong>{heading === null ? '—' : `${Math.round(heading) % 360}°`}</strong><small>{heading === null ? 'Not available' : 'sensor reading'}</small></div></div>
+    <button type="button" className="qibla-toggle" onClick={() => enabled ? stop() : void start()}>{enabled ? <Square size={16}/> : <Navigation2 size={17}/>} {enabled ? 'Stop compass' : 'Start compass'}</button>
+    {message && <p className="qibla-status" role="status">{message}</p>}
+    <p className="qibla-note"><Info size={16}/><span>Hold your phone flat in portrait orientation, away from metal. The sensor may use magnetic north while the bearing uses true north, so declination and interference can cause error. Verify the direction independently.</span></p>
+  </div>;
 }
