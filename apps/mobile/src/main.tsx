@@ -42,21 +42,21 @@ import './queue-snapshots.css';
 
 const MobileVisualizer = React.lazy(() => import('./mobile-visualizer').then((module) => ({ default: module.MobileVisualizer })));
 const LyricsPanel = React.lazy(() => import('./lyrics-panel').then((module) => ({ default: module.LyricsPanel })));
-const QuranLibraryTools = React.lazy(() => import('./quran-tools').then((module) => ({ default: module.QuranLibraryTools })));
-const VerseTafsir = React.lazy(() => import('./quran-tools').then((module) => ({ default: module.VerseTafsir })));
-const WorshipTools = React.lazy(() => import('./worship-tools').then((module) => ({ default: module.WorshipTools })));
-const Discovery = React.lazy(() => import('./discovery').then((module) => ({ default: module.Discovery })));
-const CatalogDetail = React.lazy(() => import('./catalog-detail').then((module) => ({ default: module.CatalogDetail })));
-const AccountFavorites = React.lazy(() => import('./account-favorites').then((module) => ({ default: module.AccountFavorites })));
-const AccountPlaylists = React.lazy(() => import('./account-playlists').then((module) => ({ default: module.AccountPlaylists })));
-const AccountSettings = React.lazy(() => import('./account-settings').then((module) => ({ default: module.AccountSettings })));
-const AccountPlayerState = React.lazy(() => import('./account-player-state').then((module) => ({ default: module.AccountPlayerState })));
-const AccountNotifications = React.lazy(() => import('./account-notifications').then((module) => ({ default: module.AccountNotifications })));
-const ListeningInsights = React.lazy(() => import('./listening-insights').then((module) => ({ default: module.ListeningInsights })));
-const SupportPanel = React.lazy(() => import('./support-panel').then((module) => ({ default: module.SupportPanel })));
-const SettingsPanel = React.lazy(() => import('./settings-panel').then((module) => ({ default: module.SettingsPanel })));
-const QuickGuide = React.lazy(() => import('./quick-guide').then((module) => ({ default: module.QuickGuide })));
-const ShortcutGuide = React.lazy(() => import('./shortcut-guide').then((module) => ({ default: module.ShortcutGuide })));
+import { QuranLibraryTools } from './quran-tools';
+import { VerseTafsir } from './quran-tools';
+import { WorshipTools } from './worship-tools';
+import { Discovery } from './discovery';
+import { CatalogDetail } from './catalog-detail';
+import { AccountFavorites } from './account-favorites';
+import { AccountPlaylists } from './account-playlists';
+import { AccountSettings } from './account-settings';
+import { AccountPlayerState } from './account-player-state';
+import { AccountNotifications } from './account-notifications';
+import { ListeningInsights } from './listening-insights';
+import { SupportPanel } from './support-panel';
+import { SettingsPanel } from './settings-panel';
+import { QuickGuide } from './quick-guide';
+import { ShortcutGuide } from './shortcut-guide';
 
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library' | 'support' | 'settings';
 type Destination = Page | 'albums' | 'reciters' | 'playlists' | 'favorites' | 'recent' | 'queue' | 'stats' | 'folders' | 'downloads' | 'account';
@@ -1017,7 +1017,7 @@ function App() {
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="player-sheet-backdrop"/>}
       <div className="player-sheet-content">
         <header className="player-sheet-header" onTouchStart={(event) => { if (event.touches.length === 1 && event.target instanceof Element && !event.target.closest('button')) sheetTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { sheetTouch.current = null; }} onTouchEnd={(event) => { const start = sheetTouch.current; sheetTouch.current = null; const end = event.changedTouches[0]; if (start && end && dismissPlayerSwipe(end.clientX - start.x, end.clientY - start.y)) setPlayerExpanded(false); }}><button className="icon-button" aria-label="Close player" onClick={() => setPlayerExpanded(false)}><ChevronDown/></button><div><p className="eyebrow">NOW PLAYING</p><strong>{castConnected ? 'Casting' : engine.current === 'native' ? 'Android player' : 'On this device'}</strong></div><button className="icon-button" aria-label="Close playback" onClick={closePlayer}><X/></button></header>
-        <div className="player-identity"><Artwork className="player-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div><h2>{playing.name}</h2><p>{playing.subtitle}</p>{audioError && <small className="player-status" role="status">{audioError}</small>}</div></div>
+        <div className="player-primary"><div className="player-identity"><Artwork className="player-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div><h2>{playing.name}</h2><p>{playing.subtitle}</p>{audioError && <small className="player-status" role="status">{audioError}</small>}</div></div>
         <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><input type="range" aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
         <label className="player-volume"><span>Volume</span><input type="range" min={0} max={100} step={1} value={playerSettings.volume} onChange={(event) => updatePlayerSettings({ ...playerSettings, volume: Number(event.target.value) })}/><output>{playerSettings.volume}%</output></label>
         <div className="player-transport">
@@ -1038,11 +1038,13 @@ function App() {
         </div>
         {playerNotice && <p className="player-notice" role="status">{playerNotice}<button className="text-button" onClick={() => setPlayerNotice('')}>Dismiss</button></p>}
         <section className="visualizer-panel"><header className="tool-panel-head"><div><p className="eyebrow">VISUALIZER</p><strong>Ambient motion</strong><small>Decorative animation · no microphone access</small></div><button className="text-button" onClick={() => setVisualizerOpen(!visualizerOpen)}>{visualizerOpen ? 'Hide' : 'Show'}</button></header>{visualizerOpen && <><div className="visualizer-settings"><label className="field">Style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label><label className="field">Detail<select value={playerSettings.visualizerQuality} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerQuality: event.target.value as PlayerPreferences['visualizerQuality'] })}><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="high">High</option></select></label><label className="field">Frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div><React.Suspense fallback={null}><MobileVisualizer mode={playerSettings.visualizerMode} quality={playerSettings.visualizerQuality} fps={playerSettings.visualizerFps} playing={isPlaying} powerMode={appSettings.powerMode}/></React.Suspense></>}</section>
+        </div><div className="player-side">
         <div className="player-tabs" role="tablist" aria-label="Player panels">{([{ id: 'lyrics', label: 'Lyrics' }, { id: 'queue', label: `Queue (${queue.length})` }, { id: 'equalizer', label: 'Equalizer' }] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={playerTab === tab.id} onClick={() => setPlayerTab(tab.id)}>{tab.label}</button>)}</div>
         {playerTab === 'lyrics' && <React.Suspense fallback={<p className="footnote">Loading lyrics…</p>}><LyricsPanel key={playing.id} lyrics={playing.lyrics} catalogLyrics={playing.catalogLyrics} elapsed={position} powerMode={appSettings.powerMode} onSeek={seekTo} isCatalog={playing.id.startsWith('catalog:')} loading={lyricsLoad?.id === playing.id && lyricsLoad.status === 'loading'} loadError={lyricsLoad?.id === playing.id && lyricsLoad.status === 'error'} onRetry={() => setLyricsRetry((value) => value + 1)}/></React.Suspense>}
         {playerTab === 'equalizer' && <EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} note={nativeActive ? 'Android Media3 effects · online catalog and downloads' : 'Web Audio filters · local in-app playback'}/>}
         {playerTab === 'queue' && <section className="player-queue"><header className="tool-panel-head"><div><p className="eyebrow">UP NEXT</p><strong>{queue.length} queued recordings</strong></div><div><button className="text-button" onClick={shuffleQueue} disabled={queue.length < 2}><Shuffle size={16}/> Shuffle</button><button className="text-button" onClick={() => setQueue([])} disabled={!queue.length}>Clear</button></div></header>{queue.map((entry, index) => <div className="queue-row" key={`${entry.id}-${index}`}><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{entry.title}</strong><small>{entry.artist}</small></button><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${entry.title} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${entry.title} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${entry.title} from queue`}><X size={18}/></button></div>)}{queue.length === 0 && <p className="footnote">Add recordings from your library to build a queue.</p>}</section>}
         {nativeActive && !castConnected && <SleepTimer/>}
+        </div>
       </div>
     </section>}
     {zenMode && playing && <section className="zen-mode" role="dialog" aria-modal="true" aria-label="Zen mode">
@@ -1079,4 +1081,4 @@ const destinationLabelKey: Partial<Record<Destination, string>> = {
 };
 function PageTitle({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) { return <LocalizedTree language={useMobileLanguage()}><div className="page-title"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p>{description}</p></div></LocalizedTree>; }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><React.Suspense fallback={null}><App/></React.Suspense></React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
