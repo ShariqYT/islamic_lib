@@ -129,6 +129,7 @@ function pickAssets(assets: ReleaseAssetInfo[]) {
     lower.find(({ n }) => n.endsWith(".msi"))?.a ?? null;
 
   const androidApk =
+    lower.find(({ n }) => n === "islamiclib-tauri-android-latest.apk")?.a ??
     lower.find(({ n }) => n.endsWith(".apk") && n.includes("latest"))?.a ??
     lower.find(({ n }) => n.endsWith(".apk") && n.includes("release"))?.a ??
     lower.find(({ n }) => n.endsWith(".apk"))?.a ??

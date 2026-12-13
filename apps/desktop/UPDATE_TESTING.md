@@ -1,7 +1,7 @@
 # Native update release checks
 
 The in-app updater needs a newer GitHub release containing the exact assets
-`IslamicLib-Windows-Setup.exe` and `IslamicLib-Android-latest.apk` (or the matching versioned assets in newer clients), with GitHub's
+`IslamicLib-Windows-Setup.exe` and `IslamicLib-Tauri-Android-latest.apk` (or the matching versioned assets in newer clients), with GitHub's
 SHA-256 digest and size populated in the release API. The downloaded bytes
 must match that metadata; missing metadata or mismatched content fails closed.
 A checksum from the same release service detects corruption but is not an
@@ -9,9 +9,7 @@ independent publisher signature. GitHub account security and platform code
 signing remain important. The Android install permission may be subject to
 store policies; do not assume this flow is appropriate for a Play Store build.
 
-After backing up any manual native project changes, regenerate Android with
-`npx expo prebuild --platform android --no-install` from `apps/mobile-rn`;
-install dependencies and build both apps. Test on real Windows and Android
+Build the active Android app with `apps\mobile\build-android-release.bat` after configuring signing; see `apps/mobile/README.md`. Build both apps. Test on real Windows and Android
 with an older version installed and a genuinely newer test release available.
 Do not replace production assets just to perform a test.
 

@@ -21,14 +21,14 @@ function main(tag) {
     }
     const errors = validate(tag.slice(1), release.body || '');
     if (errors.length) throw new Error(`Invalid published release notes: ${errors.join('; ')}`);
-    for (const name of ['IslamicLib-Windows-Setup.exe', 'IslamicLib-Windows.msi', 'IslamicLib-Android-latest.apk']) {
+    for (const name of ['IslamicLib-Windows-Setup.exe', 'IslamicLib-Windows.msi', 'IslamicLib-Tauri-Android-latest.apk']) {
       if (!(release.assets || []).some(asset => asset.name === name && asset.state === 'uploaded' && asset.size > 0)) {
         throw new Error(`Missing or incomplete ${name}; older assets were not removed.`);
       }
     }
   };
   const installerFingerprint = (release) => JSON.stringify((release.assets || [])
-    .filter(asset => ['IslamicLib-Windows-Setup.exe', 'IslamicLib-Windows.msi', 'IslamicLib-Android-latest.apk'].includes(asset.name))
+    .filter(asset => ['IslamicLib-Windows-Setup.exe', 'IslamicLib-Windows.msi', 'IslamicLib-Tauri-Android-latest.apk'].includes(asset.name))
     .map(asset => [asset.name, asset.id, asset.size, asset.state]).sort((a, b) => a[0].localeCompare(b[0])));
   const release = latest();
   validateRelease(release);
@@ -41,7 +41,7 @@ function main(tag) {
     version: tag.slice(1), tagName: tag, name: release.name || `IslamicLib ${tag}`,
     publishedAt: release.published_at, notes: release.body,
     windowsExeName: 'IslamicLib-Windows-Setup.exe', windowsMsiName: 'IslamicLib-Windows.msi',
-    androidApkName: 'IslamicLib-Android-latest.apk',
+    androidApkName: 'IslamicLib-Tauri-Android-latest.apk',
   };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'islamiclib-release-'));
   try {

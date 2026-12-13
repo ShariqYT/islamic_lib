@@ -59,7 +59,7 @@ The signed release batch script has not been run here. This workspace currently 
 
 If this migration is eventually used to update the existing installed app, changing its application ID, signing key, version code and data migration needs a separately reviewed release plan; otherwise Android will install it as a separate app or reject the update.
 
-The desktop source resources are imported from `../desktop`, and the bundled surah index from `../mobile-rn`; keep those directories in the checkout when building.
+Shared desktop source resources are imported from `../desktop`; keep the desktop directory in the checkout when building. The icon, Qur’an font and surah index are bundled within `apps/mobile`.
 
 ### Android reminder notifications
 

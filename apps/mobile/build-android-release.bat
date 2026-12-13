@@ -74,6 +74,8 @@ if not exist "%OUT%" mkdir "%OUT%" || goto :fail
 rem Do not overwrite the published React Native APK or its release marker.
 copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-v%APP_VERSION%-arm64.apk" >nul || goto :fail
 copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-latest.apk" >nul || goto :fail
+>"%OUT%\tauri-android-build-version.txt" echo %APP_VERSION%
+if errorlevel 1 goto :fail
 if exist "%ALIGNED%" del /q "%ALIGNED%" >nul 2>nul
 if exist "%SIGNED%" del /q "%SIGNED%" >nul 2>nul
 echo.

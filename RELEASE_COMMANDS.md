@@ -78,51 +78,32 @@ notepad "RELEASE_NOTES_v$Version.md"
 node scripts/check-release-notes.cjs $Version
 ```
 
-The version bump changes website, Windows and Android configuration. Review `git diff` and any lockfile changes; it does **not** update an existing generated Android project's Gradle file. It also changes the local release manifest's version; the publisher fills in the release notes when publishing.
+The version bump changes website, Windows and Tauri Android configuration. Review `git diff` and lockfiles; verify the generated Android project matches before publishing. It also changes the local release manifest's version; the publisher fills in the release notes when publishing.
 
-## 3. Check Android native version and signing
+## 3. Prepare Tauri Android signing
 
-If `apps/mobile-rn/android` already exists, back up manual native and signing changes. Compare `apps/mobile-rn/app.json` with `apps/mobile-rn/android/app/build.gradle` in `defaultConfig`:
-
-```powershell
-notepad .\apps\mobile-rn\app.json
-notepad .\apps\mobile-rn\android\app\build.gradle
-Push-Location .\apps\mobile-rn
-node .\scripts\verify-native-version.cjs
-Pop-Location
-```
-
-If verification reports a mismatch, set the generated Gradle `versionName` and `versionCode` to the values from `app.json`, then run the check again. For example, **v1.2.3 uses `versionName "1.2.3"` and `versionCode 10203`**. Do not run a clean prebuild without backing up native changes and the signing configuration.
-
-**Release signing is essential.** Configure the existing production signing key before building; the generated project may otherwise use a debug key. An APK must be signed compatibly with the installed app to update it. Never commit a keystore, password or signing secret, and never share them in chat.
-
-If the build reports stale or missing mobile dependencies, install them in the mobile directory and review the resulting lockfile changes:
-
-```powershell
-Push-Location .\apps\mobile-rn
-npm install
-Pop-Location
-```
+The active Android project is `apps/mobile`. Install Rust, Android SDK/NDK and the ARM64 target (`rustup target add aarch64-linux-android`). Configure `ISLAMICLIB_ANDROID_KEYSTORE`, `ISLAMICLIB_ANDROID_KEY_ALIAS` and `ISLAMICLIB_ANDROID_STORE_PASSWORD` in the local PowerShell session; set `ISLAMICLIB_ANDROID_KEY_PASSWORD` if it differs. See `apps/mobile/README.md`. Never commit the key or disclose passwords. Keep using the same key to update the Tauri app; its application ID differs from the previous Android app.
 
 ## 4. Build both platforms
 
 ```powershell
 .\apps\desktop\build-windows.bat
-.\apps\mobile-rn\build-android-release.bat
+.\apps\mobile\build-android-release.bat
 ```
 
 The release builder places these files in `dist-releases` and overwrites those names on later successful builds:
 
 - `IslamicLib-Windows-Setup.exe`
 - `IslamicLib-Windows.msi`
-- `IslamicLib-Android-latest.apk`
+- `IslamicLib-Tauri-Android-latest.apk`
+- `IslamicLib-Tauri-Android-v<version>-arm64.apk`
 
 It also writes platform version markers checked by the local publisher. A marker is **not** proof of the file's signature, integrity, or exact source commit.
 
 ```powershell
-Get-Item dist-releases\IslamicLib-Windows-Setup.exe, dist-releases\IslamicLib-Windows.msi, dist-releases\IslamicLib-Android-latest.apk
+Get-Item dist-releases\IslamicLib-Windows-Setup.exe, dist-releases\IslamicLib-Windows.msi, dist-releases\IslamicLib-Tauri-Android-latest.apk
 Get-Content dist-releases\windows-build-version.txt
-Get-Content dist-releases\android-build-version.txt
+Get-Content dist-releases\tauri-android-build-version.txt
 ```
 
 Both markers should match `$Version`. If a build fails, fix the error and rebuild; don't publish an older installer under the new tag. Tauri's internal bundle directory can still contain versioned filenames.
@@ -134,7 +115,7 @@ Before release, back up important device data and test the APK as an update on A
 To print file hashes:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 dist-releases\IslamicLib-Windows-Setup.exe, dist-releases\IslamicLib-Windows.msi, dist-releases\IslamicLib-Android-latest.apk
+Get-FileHash -Algorithm SHA256 dist-releases\IslamicLib-Windows-Setup.exe, dist-releases\IslamicLib-Windows.msi, dist-releases\IslamicLib-Tauri-Android-latest.apk
 ```
 
 To compare the Android APK signing certificate with a previously installed APK, locate `apksigner.bat` in your Android SDK's `build-tools` and run:
@@ -143,7 +124,7 @@ To compare the Android APK signing certificate with a previously installed APK, 
 $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\Sdk" }
 $Signer = Get-ChildItem (Join-Path $Sdk "build-tools") -Filter apksigner.bat -Recurse | Select-Object -First 1 -ExpandProperty FullName
 if (-not $Signer) { throw "Android apksigner.bat not found in $Sdk" }
-& $Signer verify --print-certs dist-releases\IslamicLib-Android-latest.apk
+& $Signer verify --print-certs dist-releases\IslamicLib-Tauri-Android-latest.apk
 ```
 
 Run the same command with your previous APK's actual path and compare the signer certificate SHA-256 digests. A file checksum alone does not establish publisher identity. Do not publish an APK signed with an unintended key.

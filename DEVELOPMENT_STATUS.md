@@ -6,7 +6,9 @@ Updated: 2026-12-06
 
 The requested application feature set is implemented, including the recent public/admin UI refresh and word-level player highlighting. Production launch is not fully verified yet: the external checks below still need to be completed. Lyrics without timestamps now receive duration-weighted line and word timing automatically; the upload preview also supports one-click manual line timing. Automatic pacing is an estimate from text and track length, not speech recognition or forced alignment. Translations are entered by uploaders rather than generated automatically.
 
-## Native Android rewrite — Expo / React Native (2026-12-06)
+## Historical Android rewrite — Expo / React Native (2026-12-06)
+
+The active Android project is now `apps/mobile` (Tauri). The notes below document earlier work on the retired React Native app and do not describe the current app.
 
 - The Android app is being rebuilt in React Native at `apps/mobile-rn/` (Expo SDK 58, React 19, RN 0.88, strict TypeScript), replacing the Kotlin/XML app in `apps/mobile/`, which is kept as a frozen reference until the rewrite reaches verified parity and is then deleted. The Kotlin app remains untouched; its `71945ef` full-app premium UI pass and `c78b675` Player redesign were committed but never compiled.
 - Implemented: 5-tab shell (Player / Online / Qur'an / Worship / Account) with flush bottom bar, gold hairline, floating mini player and immersive Now Playing (seek, shuffle, repeat off/all/one, lock-screen media session); device audio scan with search/sort/favorites; deterministic generated artwork; listening-time Insights; online catalog (trending + full-text search, signed streaming URLs, cross-device favorites); Qur'an reader (114 surahs, 10 translations, disk-cached CDN text, verse-by-verse recitation with 5 reciters); Worship (40 bundled du'as, Hisn al-Muslim via the website's allowlisted proxy, dhikr counter, prayer guides); Account (NextAuth credentials sign-in, cookie jar, weekly digest, change password, sign out).

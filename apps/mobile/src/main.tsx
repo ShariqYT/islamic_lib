@@ -32,7 +32,7 @@ import { configureAndroidShell } from './native-shell';
 import { readMobileAppSettings, saveMobileAppSettings, defaultMobileAppSettings, type MobileAppSettings } from './app-settings';
 import { checkForAndroidUpdate, getInstalledVersion, isTrustedAndroidApk, type AndroidUpdateInfo } from './app-updater';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
-import quranFont from '../../mobile-rn/assets/fonts/AmiriQuran-Regular.ttf';
+import quranFont from '../assets/fonts/AmiriQuran-Regular.ttf';
 import '../../desktop/src/inter-fonts.css';
 import './themes.css';
 import './style.css';
@@ -59,7 +59,7 @@ const ShortcutGuide = React.lazy(() => import('./shortcut-guide').then((module) 
 type Page = 'home' | 'discover' | 'quran' | 'practice' | 'library' | 'support' | 'settings';
 type Destination = Page | 'albums' | 'reciters' | 'playlists' | 'favorites' | 'recent' | 'queue' | 'stats' | 'folders' | 'downloads' | 'account';
 type CatalogTrack = { id: string; slug: string; title: string; primaryArtist?: { name?: string }; artworkUrl?: string | null; downloadAllowed?: boolean; lyrics?: CatalogLyrics | null };
-type SurahSummary = (typeof import('../../mobile-rn/src/assets/quran-surahs.json'))[number];
+type SurahSummary = (typeof import('./assets/quran-surahs.json'))[number];
 type Dua = (typeof import('../../desktop/src/data/duas'))['duas'][number];
 type CatalogResult = { items?: CatalogTrack[]; pages?: number };
 type QuranAudioDownload = { id: string; path: string; size: number; surah: number; reciter: QuranReciterId };
@@ -454,7 +454,7 @@ function App() {
   useEffect(() => {
     if (page !== 'quran' || surahSummaries.length) return;
     let active = true;
-    void import('../../mobile-rn/src/assets/quran-surahs.json').then((module) => { if (active) setSurahSummaries(module.default as SurahSummary[]); });
+    void import('./assets/quran-surahs.json').then((module) => { if (active) setSurahSummaries(module.default as SurahSummary[]); });
     return () => { active = false; };
   }, [page, surahSummaries.length]);
   useEffect(() => {

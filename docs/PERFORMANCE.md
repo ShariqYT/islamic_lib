@@ -1,9 +1,10 @@
 # Performance & Resource Efficiency
 
+> Historical React Native analysis: the Android sections below describe the retired `apps/mobile-rn` project, not the active Tauri Android app. Do not use its Expo build commands for the active app; see `apps/mobile/README.md`.
+
 Measured behaviour and the design rules that keep IslamicLib light on CPU, RAM,
 GPU, battery and disk for both the Windows Desktop build (`apps/desktop`) and
-the Android build (`apps/mobile-rn`). Every item below is implemented in the
-current code — this is a reference for future changes, not a wish list.
+the Android build (`apps/mobile-rn`). Android observations are historical and should not be assumed to apply to the active Tauri code.
 
 ---
 
@@ -108,7 +109,7 @@ viewport instead of the dataset.
 
 ```bash
 # Android
-cd apps/mobile-rn && npx tsc --noEmit && npx expo export --platform web
+cd apps/mobile && npm ci && npm run build && npx vitest run
 
 # Desktop
 cd apps/desktop && npx tsc --noEmit && npx vite build

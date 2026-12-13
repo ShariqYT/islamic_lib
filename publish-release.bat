@@ -32,11 +32,11 @@ if errorlevel 1 (
 if not exist "dist-releases" mkdir "dist-releases"
 
 echo Checking installers and build versions for %TAG%...
-node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile-rn/app.json').expo.version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
+node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile/src-tauri/tauri.conf.json').version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
 set "EXE=dist-releases\IslamicLib-Windows-Setup.exe"
 set "MSI=dist-releases\IslamicLib-Windows.msi"
-set "APK=dist-releases\IslamicLib-Android-latest.apk"
-for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "dist-releases\android-build-version.txt") do (
+set "APK=dist-releases\IslamicLib-Tauri-Android-latest.apk"
+for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "dist-releases\tauri-android-build-version.txt") do (
   if not exist "%%~F" (
     echo ERROR: Missing %%~F. Build both platforms with the current scripts before publishing.
     exit /b 1
@@ -45,10 +45,12 @@ for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "d
 set "WINDOWS_BUILT="
 set "ANDROID_BUILT="
 set /p WINDOWS_BUILT=<"dist-releases\windows-build-version.txt"
-set /p ANDROID_BUILT=<"dist-releases\android-build-version.txt"
+set /p ANDROID_BUILT=<"dist-releases\tauri-android-build-version.txt"
 if not "!WINDOWS_BUILT!"=="!VERSION!" ( echo ERROR: Windows installer marker does not match %TAG%. Rebuild Windows. & exit /b 1 )
 if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker does not match %TAG%. Rebuild Android. & exit /b 1 )
-set "FILES="!EXE!" "!MSI!" "!APK!""
+set "VERSIONED_APK=dist-releases\IslamicLib-Tauri-Android-v%VERSION%-arm64.apk"
+if not exist "!VERSIONED_APK!" ( echo ERROR: Missing versioned Tauri Android APK. Rebuild Android. & exit /b 1 )
+set "FILES="!EXE!" "!MSI!" "!APK!" "!VERSIONED_APK!""
 echo   Found default installer filenames with matching build markers.
 
 set "NOTES_FILE=RELEASE_NOTES_v%VERSION%.md"
@@ -56,7 +58,7 @@ node scripts\check-release-notes.cjs "%VERSION%" || exit /b 1
 
 echo.
 echo Updating public\releases\latest.json to %TAG%...
-node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.notes=fs.readFileSync('RELEASE_NOTES_v%VERSION%.md','utf8');j.windowsExeName='IslamicLib-Windows-Setup.exe';j.windowsMsiName='IslamicLib-Windows.msi';j.androidApkName='IslamicLib-Android-latest.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');" || exit /b 1
+node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):{};j.version='%VERSION%';j.tagName='%TAG%';j.name='IslamicLib %TAG% \u2014 Official Production Release (Windows & Android)';j.publishedAt=new Date().toISOString();j.notes=fs.readFileSync('RELEASE_NOTES_v%VERSION%.md','utf8');j.windowsExeName='IslamicLib-Windows-Setup.exe';j.windowsMsiName='IslamicLib-Windows.msi';j.androidApkName='IslamicLib-Tauri-Android-latest.apk';fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n','utf8');" || exit /b 1
 
 echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...
