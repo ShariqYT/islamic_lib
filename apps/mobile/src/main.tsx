@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
-import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Cast, ChevronDown, ChevronUp, Compass, Download, Gauge, Headphones, Heart, Home, Library, ListMusic, Maximize2, MoonStar, Pause, Play, Plus, Radio, Repeat2, Search, Settings2, Shuffle, SkipBack, SkipForward, Trash2, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Cast, ChevronDown, ChevronUp, Compass, Download, Gauge, Headphones, Heart, Home, Library, ListMusic, ListOrdered, Menu, Disc3, Mic2, Clock3, Folder, ChartNoAxesColumn, User, LifeBuoy, Maximize2, MoonStar, Pause, Play, Plus, Radio, Repeat2, Search, Settings2, Shuffle, SkipBack, SkipForward, Trash2, X, Zap } from 'lucide-react';
 import { getSurah, recitationUrl, quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode, type Surah } from '../../desktop/src/services/quran';
 import { computePrayerTimes, prayerPlaces, prayerNames, prayerLabels, prayerMethods, type PrayerMethodId, type AsrMadhab } from '../../desktop/src/services/worship';
 import { listRecordings, saveRecording, removeRecording, setRecordingFavorite, listPlaylists, savePlaylist, deletePlaylist, listDownloads, saveDownload, removeDownloadRecord, syncDeviceRecordings, type DeviceLibraryItem, type OfflineDownload, type LocalPlaylist, type LocalRecording } from './library';
@@ -83,6 +83,15 @@ const appDestinations: { id: Destination; label: string }[] = [
   { id: 'downloads', label: 'Downloads' }, { id: 'account', label: 'Account & sync' }, { id: 'support', label: 'Support & reports' }, { id: 'settings', label: 'Settings' },
 ];
 
+const sidebarSections: { label: string; items: { id: Destination; label: string; Icon: typeof Home }[] }[] = [
+  { label: 'Browse', items: [{ id: 'home', label: 'Listening room', Icon: Home }, { id: 'discover', label: 'Online catalog', Icon: Compass }, { id: 'library', label: 'All recordings', Icon: Library }, { id: 'queue', label: 'Play queue', Icon: ListOrdered }] },
+  { label: 'Worship', items: [{ id: 'quran', label: "Qur’an", Icon: BookOpen }, { id: 'practice', label: 'Prayer & dhikr', Icon: MoonStar }] },
+  { label: 'Collections', items: [{ id: 'albums', label: 'Albums', Icon: Disc3 }, { id: 'reciters', label: 'Reciters', Icon: Mic2 }, { id: 'playlists', label: 'Playlists', Icon: ListMusic }] },
+  { label: 'Saved', items: [{ id: 'favorites', label: 'Favorites', Icon: Heart }, { id: 'recent', label: 'Recently played', Icon: Clock3 }, { id: 'downloads', label: 'Downloads', Icon: Download }] },
+  { label: 'Device', items: [{ id: 'folders', label: 'Folders', Icon: Folder }, { id: 'stats', label: 'Listening insights', Icon: ChartNoAxesColumn }] },
+  { label: 'Account', items: [{ id: 'account', label: 'Account', Icon: User }, { id: 'support', label: 'Support', Icon: LifeBuoy }, { id: 'settings', label: 'Settings', Icon: Settings2 }] },
+];
+
 const fontStyle = `@font-face { font-family: IslamicLibQuran; src: url(${quranFont}) format('truetype'); font-display: swap; }`;
 
 configureAndroidShell(isTauri(), navigator.userAgent);
@@ -95,6 +104,8 @@ function App() {
   const [preferencesError, setPreferencesError] = useState(false);
   const [targetVerse, setTargetVerse] = useState<number | null>(null);
   const [page, setPage] = useState<Page>('home');
+  const [activeDestination, setActiveDestination] = useState<Destination>('home');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [updateNotice, setUpdateNotice] = useState<AndroidUpdateInfo | null>(null);
   const [query, setQuery] = useState('');
   const [tracks, setTracks] = useState<CatalogTrack[]>([]);
@@ -495,7 +506,8 @@ function App() {
   }, [appSettings.prayerAlerts, place, prayerMethod, madhab]);
   const libraryGroups = useMemo(() => browseRecordings(local, libraryQuery, favoritesOnly, librarySort, libraryGroup), [local, libraryQuery, favoritesOnly, librarySort, libraryGroup]);
   const filteredSurahs = surahSummaries.filter((s) => `${s.transliteration} ${s.translation} ${s.id}`.toLowerCase().includes(query.toLowerCase()));
-  function go(next: Page) { setPage(next); setQuery(''); setChapter(null); setChapterError(''); setChapterLoading(false); chapterGeneration.current++; setMore(false); }
+  function go(next: Page) { setActiveDestination(next); setSidebarOpen(false); setPage(next); setQuery(''); setChapter(null); setChapterError(''); setChapterLoading(false); chapterGeneration.current++; setMore(false); }
+  useEffect(() => { if (!sidebarOpen) return; const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidebarOpen(false); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [sidebarOpen]);
   function closeGuide() { setGuideOpen(false); try { localStorage.setItem('islamiclib-mobile-guide-complete-v1', '1'); } catch { /* Guide dismissal is best effort. */ } }
   function openZen() { setPlayerExpanded(false); setZenMode(true); }
   function enterPictureInPicture() { void enterPictureInPictureNative().catch(() => setPlayerNotice('Android could not open picture-in-picture.')); }
@@ -503,7 +515,6 @@ function App() {
   function openDestination(destination: Destination) {
     if (destination === 'home' || destination === 'discover' || destination === 'quran' || destination === 'practice' || destination === 'library' || destination === 'support' || destination === 'settings') {
       go(destination);
-      if (destination === 'discover') window.setTimeout(() => document.querySelector('.account-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
       return;
     }
     const libraryTargets: Record<Exclude<Destination, Page | 'account'>, string> = {
@@ -929,7 +940,13 @@ function App() {
   const castEligible = Boolean(playing?.nativeUri?.startsWith('https://'));
 
   return <LocalizedTree language={appSettings.language}><div className="app">
-    <style>{fontStyle}</style><header className="topbar"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><button className="icon-button" onClick={() => setMore(!more)} aria-label="Settings and app sections" aria-expanded={more}>{more ? <X/> : <Settings2/>}</button></header>
+    <style>{fontStyle}</style>
+    {sidebarOpen && <button className="app-sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}/>}
+    <aside className={`app-sidebar${sidebarOpen ? ' is-open' : ''}`} aria-label="Primary navigation">
+      <div className="app-sidebar-brand"><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button><small>Nasheed Player</small><button className="icon-button app-sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={19}/></button></div>
+      <nav className="app-sidebar-nav">{sidebarSections.map((section) => <section key={section.label}><p>{section.label}</p>{section.items.map(({ id, label, Icon }) => <button key={id} type="button" className={activeDestination === id ? 'is-active' : ''} aria-current={activeDestination === id ? 'page' : undefined} onClick={() => { openDestination(id); setActiveDestination(id); setSidebarOpen(false); }}><Icon size={18}/><span>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</span></button>)}</section>)}</nav>
+    </aside>
+    <header className="topbar"><div className="topbar-leading"><button className="icon-button app-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" aria-expanded={sidebarOpen}><Menu/></button><button className="brand" onClick={() => go('home')} aria-label="IslamicLib home">Islamic<span>Lib</span></button></div><button className="icon-button" onClick={() => setMore(!more)} aria-label="Settings and app sections" aria-expanded={more}>{more ? <X/> : <Settings2/>}</button></header>
     {more && <aside className="notice"><strong>Settings &amp; app sections</strong><details className="destination-menu"><summary>Open a section</summary><div className="destination-grid">{appDestinations.map(({ id, label }) => <button type="button" key={id} onClick={() => openDestination(id)}>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</button>)}</div></details><div className="guide-actions"><button className="text-button" onClick={() => setGuideOpen(true)}><BookOpen size={16}/> Getting started guide</button><button className="text-button" onClick={() => setShortcutGuideOpen(true)}>? Keyboard shortcuts</button>{playing && <button className="text-button" onClick={openZen}><Zap size={16}/> Zen mode</button>}</div><label className="field">Appearance<select value={theme} onChange={(event) => chooseTheme(event.target.value as ThemeId)}>{themes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.mode}</option>)}</select></label><label className="field">Prayer location<select value={city} onChange={(event) => setCity(event.target.value)}>{prayerPlaces.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Prayer calculation method<select value={prayerMethod} onChange={(event) => setPrayerMethod(event.target.value as PrayerMethodId | 'city')}><option value="city">City default</option>{prayerMethods.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label><label className="field">Asr calculation<select value={madhab} onChange={(event) => setMadhab(event.target.value as AsrMadhab)}><option value="hanafi">Hanafi (later Asr)</option><option value="shafi">Standard (Shafi'i / Maliki / Hanbali)</option></select></label><label className="field">Qur'an translation<select value={translation} onChange={(event) => { const next = event.target.value as QuranTranslationCode; setTranslation(next); if (chapter) void openChapter(chapter.id, next); }}>{quranTranslationLanguages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label><label className="field">Qur'an reciter<select value={reciter} onChange={(event) => setReciter(event.target.value as QuranReciterId)}>{quranReciters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{preferencesError && <p role="alert">Settings could not be saved on this device.</p>}<button onClick={() => setMore(false)}>Close</button></aside>}
     {more && <section className="settings-audio"><details><summary>Audio, equalizer &amp; visualizer</summary><EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} note="Five bands · built-in presets · saved on this device"/><div className="settings-visualizer"><label className="field">Visualizer style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode}>{mode}</option>)}</select></label><label className="field">Visualizer frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div></details></section>}
     {reminders.alert && <div className="reminder-alert" role="alert"><strong>{reminders.alert}</strong><button className="text-button" onClick={reminders.dismiss}>Dismiss</button></div>}
