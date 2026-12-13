@@ -1,10 +1,11 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { listRecordings, removeRecording, saveRecording, setRecordingFavorite, savePlaylist, listPlaylists, deletePlaylist } from './library';
+import { listRecordings, removeRecording, saveRecording, setRecordingFavorite, savePlaylist, listPlaylists, deletePlaylist, saveDownload, listDownloads, removeDownloadRecord } from './library';
 
 beforeEach(async () => {
   for (const item of await listRecordings()) await removeRecording(item.id);
   for (const item of await listPlaylists()) await deletePlaylist(item.id);
+  for (const item of await listDownloads()) await removeDownloadRecord(item.id);
 });
 
 describe('local recording library', () => {
@@ -30,5 +31,14 @@ describe('local playlists', () => {
     await deletePlaylist('list-1');
     expect(await listPlaylists()).toEqual([]);
     expect((await listRecordings()).map((item) => item.id)).toEqual([second.id]);
+  });
+});
+
+describe('offline download metadata', () => {
+  it('persists and removes download records independently of recordings', async () => {
+    await saveDownload({ id: '123.mp3', path: '/private/downloads/123.mp3', filename: 'audio.mp3', title: 'Recording', artist: 'Artist', size: 100, addedAt: 1 });
+    expect((await listDownloads())[0].title).toBe('Recording');
+    await removeDownloadRecord('123.mp3');
+    expect(await listDownloads()).toEqual([]);
   });
 });

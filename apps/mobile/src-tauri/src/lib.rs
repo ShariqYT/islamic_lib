@@ -1,4 +1,6 @@
 use std::time::Duration;
+use std::io::Write;
+use tauri::Manager;
 
 /// Read-only catalog endpoint. Never accepts a caller-provided URL or credentials.
 #[tauri::command]
@@ -70,9 +72,13 @@ fn account_sign_out(state: tauri::State<'_, AccountClient>) -> Result<(), String
     Ok(())
 }
 
+fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty() && slug.len() <= 300 && slug.chars().all(|ch| ch.is_alphanumeric() || ch == '-' || ('\u{300}'..='\u{36f}').contains(&ch))
+}
+
 #[tauri::command]
 async fn account_media_url(state: tauri::State<'_, AccountClient>, slug: String) -> Result<String, String> {
-    if slug.is_empty() || slug.len() > 300 || !slug.chars().all(|ch| ch.is_alphanumeric() || ch == '-' || ('\u{300}'..='\u{36f}').contains(&ch)) {
+    if !valid_slug(&slug) {
         return Err("Invalid recording identifier".into());
     }
     let client = account_client(&state)?;
@@ -91,11 +97,79 @@ async fn account_media_url(state: tauri::State<'_, AccountClient>, slug: String)
     Ok(url.to_owned())
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadInfo { id: String, path: String, filename: String, size: u64 }
+
+// A partially downloaded file is removed even if the task is dropped or fails.
+struct PartialDownload(std::path::PathBuf);
+impl Drop for PartialDownload {
+    fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+}
+
+fn downloads_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    let base = app.path().app_data_dir().map_err(|_| "Could not access app storage")?;
+    let directory = base.join("downloads");
+    std::fs::create_dir_all(&directory).map_err(|_| "Could not access downloads")?;
+    Ok(directory)
+}
+
+#[tauri::command]
+async fn account_download(app: tauri::AppHandle, state: tauri::State<'_, AccountClient>, slug: String) -> Result<DownloadInfo, String> {
+    if !valid_slug(&slug) { return Err("Invalid recording identifier".into()); }
+    let client = account_client(&state)?;
+    let mut endpoint = reqwest::Url::parse("https://islamiclib.vercel.app/api/catalog/tracks/").map_err(|_| "Invalid service URL")?;
+    endpoint.path_segments_mut().map_err(|_| "Invalid service URL")?.pop_if_empty().push(&slug).push("download");
+    endpoint.query_pairs_mut().append_pair("format", "json");
+    let response = client.get(endpoint).send().await.map_err(|_| "Could not request download")?;
+    if response.status().as_u16() == 401 || response.status().as_u16() == 403 { return Err("Sign in to download this recording".into()); }
+    if !response.status().is_success() { return Err("Downloads are not available for this recording".into()); }
+    let data: serde_json::Value = response.json().await.map_err(|_| "Invalid download response")?;
+    let remote = data.get("url").and_then(|value| value.as_str()).ok_or("Invalid download response")?;
+    let url = reqwest::Url::parse(remote).map_err(|_| "Invalid download URL")?;
+    if url.scheme() != "https" || !url.host_str().unwrap_or("").ends_with(".r2.cloudflarestorage.com") || !url.username().is_empty() || url.password().is_some() { return Err("Unsupported download host".into()); }
+    // Do not send the account cookie to the storage host and do not follow redirects.
+    let download_client = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(600)).build().map_err(|_| "Could not initialize download")?;
+    let mut response = download_client.get(url).send().await.map_err(|_| "Could not download recording")?;
+    if !response.status().is_success() { return Err("Download failed or expired".into()); }
+    const LIMIT: u64 = 500 * 1024 * 1024;
+    if response.content_length().is_some_and(|size| size > LIMIT) { return Err("Recording exceeds download size limit".into()); }
+    let filename = data.get("filename").and_then(|value| value.as_str()).unwrap_or("Recording").chars().filter(|c| !c.is_control()).take(150).collect::<String>();
+    let extension = filename.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    let ext = match extension.as_str() { "mp3" | "m4a" | "aac" | "flac" | "ogg" | "wav" | "webm" => extension, _ => "mp3".to_string() };
+    let id = format!("{}-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_| "Invalid clock")?.as_nanos(), std::process::id());
+    let dir = downloads_path(&app)?;
+    let partial = PartialDownload(dir.join(format!("{id}.part")));
+    let target = dir.join(format!("{id}.{ext}"));
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&partial.0).map_err(|_| "Could not create download")?;
+    let mut size: u64 = 0;
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Download interrupted")? {
+        size = size.checked_add(chunk.len() as u64).ok_or("Download too large")?;
+        if size > LIMIT { return Err("Recording exceeds download size limit".into()); }
+        file.write_all(&chunk).map_err(|_| "Could not save download; check device storage")?;
+    }
+    if size == 0 { return Err("Downloaded recording was empty".into()); }
+    file.flush().map_err(|_| "Could not save download")?;
+    drop(file);
+    std::fs::rename(&partial.0, &target).map_err(|_| "Could not finish download")?;
+    Ok(DownloadInfo { id: format!("{id}.{ext}"), path: target.to_string_lossy().into_owned(), filename, size })
+}
+
+#[tauri::command]
+fn remove_download(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    // IDs are generated by this app; never accept a path from the frontend.
+    if id.is_empty() || id.len() > 100 || !id.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.') || id.starts_with('.') || id.contains("..") {
+        return Err("Invalid download identifier".into());
+    }
+    let path = downloads_path(&app)?.join(id);
+    match std::fs::remove_file(path) { Ok(()) => Ok(()), Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()), Err(_) => Err("Could not remove download".into()) }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, account_sign_in, account_sign_out, account_media_url])
+        .invoke_handler(tauri::generate_handler![catalog_search, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
