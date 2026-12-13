@@ -84,3 +84,8 @@ AGENTS.md
 # lockfile there resolves different versions than the actual install and once
 # pinned reanimated 4.8.1, which does not build against worklets 0.13.x.
 apps/mobile-rn/pnpm-lock.yaml
+
+# Tauri Android generated projects and build products
+apps/mobile/dist/
+apps/mobile/src-tauri/target/
+apps/mobile/src-tauri/gen/
