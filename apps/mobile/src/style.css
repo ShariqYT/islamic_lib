@@ -322,3 +322,25 @@ html,body{max-width:100%;overflow-x:clip}
 .app button:not(:disabled):active,.eq-dialog button:not(:disabled):active,.choice-dialog button:not(:disabled):active{transition-duration:.12s}
 @media(prefers-reduced-motion:reduce){.player-panel-enter{animation:none}}
 :root[data-power="power-saver"] .player-panel-enter{animation:none}
+/* Listening room and helpful, recoverable feedback. */
+.home-hero{min-height:0;margin:8px 0 24px;background:radial-gradient(circle at 95% 5%,color-mix(in srgb,var(--accent) 17%,transparent),transparent 48%),linear-gradient(140deg,var(--surface-2),var(--bg-elev))}
+.home-hero .hero-inner{padding:clamp(22px,5vw,36px)}
+.home-hero h1{max-width:500px;font-size:clamp(30px,7vw,46px);line-height:1.12}
+.home-hero p:not(.eyebrow){max-width:360px;font-size:14px}
+.home-hero .hero-orbit{opacity:.45;pointer-events:none}
+.home-shelf .section-head{margin-top:24px}
+.home-destinations button{min-height:108px;border-radius:16px;padding:14px}
+.home-destinations button strong{font-size:14px}
+.home-destinations button small{line-height:1.4}
+.message-card{display:flex;align-items:flex-start;gap:12px;margin:14px 0;padding:16px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--surface-3));border-radius:16px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--text)}
+.message-card>svg{flex:none;margin-top:1px;color:var(--accent)}
+.message-card>div{min-width:0;flex:1}
+.message-card strong{font-size:14px;line-height:1.4}
+.message-card p{margin:5px 0 0;color:var(--text-2);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.message-card-action{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.message-card-action .text-button{min-height:42px}
+.catalog-search-options{align-items:center;gap:12px 18px;margin:14px 0 18px}
+.catalog-search-options .follow-imam{display:flex;align-items:center;gap:9px;min-height:44px}
+.discovery-tabs button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 18%,var(--surface));border-color:color-mix(in srgb,var(--accent) 50%,var(--surface-3));color:var(--text)}
+/* Keep existing inline alerts readable without changing their actions or semantics. */
+.content p[role="alert"]:not(.message-card p),.player-sheet-content p[role="alert"]{padding:12px 14px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--surface-3));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface));color:var(--text);line-height:1.5;overflow-wrap:anywhere}
