@@ -1,0 +1,58 @@
+use serde::Serialize;
+use tauri::{plugin::{Builder, TauriPlugin}, Manager, Runtime};
+
+#[cfg(target_os = "android")]
+struct Playback<R: Runtime>(tauri::plugin::PluginHandle<R>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PlayRequest { uri: String, title: String, artist: String }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SeekRequest { position_ms: u64 }
+
+#[tauri::command]
+async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, artist: String) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "android")]
+    {
+        let handle = app.state::<Playback<R>>().0.clone();
+        return handle.run_mobile_plugin_async("play", PlayRequest { uri, title, artist }).await.map_err(|_| "Could not start Android playback".into());
+    }
+    #[cfg(not(target_os = "android"))]
+    { let _ = (app, uri, title, artist); Err("Android playback is unavailable".into()) }
+}
+
+macro_rules! control {
+    ($name:ident) => {
+        #[tauri::command]
+        async fn $name<R: Runtime>(app: tauri::AppHandle<R>) -> Result<serde_json::Value, String> {
+            #[cfg(target_os = "android")]
+            { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async(stringify!($name), ()).await.map_err(|_| "Android playback command failed".into()); }
+            #[cfg(not(target_os = "android"))]
+            { let _ = app; Err("Android playback is unavailable".into()) }
+        }
+    };
+}
+control!(pause);
+control!(resume);
+control!(stop);
+control!(status);
+
+#[tauri::command]
+async fn seek<R: Runtime>(app: tauri::AppHandle<R>, position_ms: u64) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "android")]
+    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("seek", SeekRequest { position_ms }).await.map_err(|_| "Android playback command failed".into()); }
+    #[cfg(not(target_os = "android"))]
+    { let _ = (app, position_ms); Err("Android playback is unavailable".into()) }
+}
+
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("playback")
+        .invoke_handler(tauri::generate_handler![play, pause, resume, stop, status, seek])
+        .setup(|_app, _api| {
+            #[cfg(target_os = "android")]
+            _app.manage(Playback(_api.register_android_plugin("app.islamiclib.playback", "PlaybackPlugin")?));
+            Ok(())
+        })
+        .build()
+}
