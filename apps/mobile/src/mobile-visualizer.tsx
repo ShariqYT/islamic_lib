@@ -30,7 +30,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
         const data = await readNativeVisualizer();
         if (!cancelled && version === generation) { nativeData.current = { frequency: Uint8Array.from(data.frequency), waveform: Uint8Array.from(data.waveform) }; wakeRef.current(); }
       } catch { if (!cancelled && version === generation) { nativeData.current = null; errorRef.current?.('Playback visualization is unavailable on this device.'); } return; }
-      if (!cancelled && version === generation) timer = window.setTimeout(() => void poll(version), 100);
+      if (!cancelled && version === generation) timer = window.setTimeout(() => void poll(version), propsRef.current.playing ? 33 : 250);
     };
     const start = () => {
       const version = ++generation;
@@ -97,7 +97,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
       const bg = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * .62);
       bg.addColorStop(0, `rgba(${r},${g},${b},${.05 + energy * .12})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
       context.fillStyle = bg; context.fillRect(0, 0, width, height);
-      const quality = p.powerMode === 'balanced' ? 'efficient' : p.quality;
+      const quality = p.quality;
       const limit = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
       for (let i = 0; i < values.length; i++) {
         const bin = frequencyData ? Math.min(frequencyData.length - 1, Math.floor((i / values.length) ** 2.1 * frequencyData.length * .72)) : 0;
@@ -111,8 +111,9 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
         const gradient = context.createLinearGradient(0, 0, width, 0);
         gradient.addColorStop(0, `rgba(${r},${g},${b},.05)`); gradient.addColorStop(.2, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(.8, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(1, `rgba(${r},${g},${b},.05)`);
         context.strokeStyle = gradient; context.lineWidth = 2; context.beginPath();
-        for (let i = 0; i <= 180; i++) {
-          const q = i / 180;
+        const points = quality === 'efficient' ? 72 : quality === 'balanced' ? 120 : 180;
+        for (let i = 0; i <= points; i++) {
+          const q = i / points;
           const sample = timeData ? (timeData[Math.min(timeData.length - 1, Math.floor(q * timeData.length))] ?? 128) : 128;
           const y = height / 2 + ((sample - 128) / 128) * height * .42;
           if (!i) context.moveTo(0, y); else context.lineTo(q * width, y);

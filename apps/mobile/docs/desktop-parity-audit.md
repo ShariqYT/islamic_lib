@@ -8,14 +8,17 @@ Audit date: 2026-12-06. Compared the current Tauri desktop app in `apps/desktop/
 
 This section supersedes the original snapshot tables below. The implemented follow-ups include library list/grid and some batch actions, playlist rename, catalog station/lyrics search, pagination and similar recordings, Qur’an reader additions, account reminders and explicit account queue restoration, native playback-session visualization, and progressive lyric fill (approved in the browser preview). Track option menus cover library and catalog rows but are not a complete port of every desktop context action.
 
+### Latest desktop-parity follow-up
+
+Dedicated local album, reciter, favorite and recent collection screens, album/reciter home shelves, a local-playlist picker in local track menus, next-prayer presentation, searchable Qur’anic supplications, queue sorting and artwork rows, and a page/local-recording command search have been added. Visualizer quality now responds in balanced mode; frame-rate choices are limited to the measured display rate. The native visualizer's audio capture is sampled at up to roughly 30 times per second even if the canvas can render faster.
+
 ### Remaining desktop feature implementation gaps
 
-- Dedicated searchable album, reciter, favorites and recent collections, richer home shelves and desktop-equivalent collection/detail workflows.
-- Full selection and context-menu parity, including all desktop batch and playlist-picker actions; account playlist adding remains tied to the last selected catalog track in some flows.
+- More complete desktop track context actions, batch operations and playlist-picker workflows, including account/catalog actions. The new collections cover local recordings, not all account/catalog collections; album/reciter home shelf items open the collection rather than the chosen detail.
 - Creator studio upload/submission and status, richer account workflows and full cross-device state parity.
-- Downloaded artwork persisted for offline use; more complete listening-insights accounting and parity with desktop queue sorting.
-- Worship: desktop next-prayer/today presentation and searchable supplications, plus reminder notes and complete reminder workflow parity.
-- Global command palette, complete translation coverage and desktop-equivalent settings/player options; web crossfade and some sleep-timer controls differ.
+- Downloaded artwork persisted for offline use, plus fuller listening-insights accounting.
+- Further worship parity, including reminder notes and complete reminder workflow parity.
+- The new command search covers pages and local recordings, not all desktop actions and themes. Complete translation coverage and some desktop-equivalent settings/player options remain missing; web crossfade and some sleep-timer controls differ.
 - Browsable Android Auto/Automotive integration (platform-specific, previously outside the scoped implementation).
 
 ### Persistence boundaries

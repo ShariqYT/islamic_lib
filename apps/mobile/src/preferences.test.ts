@@ -18,3 +18,13 @@ describe('preferences', () => {
     expect(savePreferences({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'city', madhab: 'hanafi' })).toBe(false);
   });
 });
+
+describe('display frame rates', () => {
+  it('offers only frame rates supported by the measured display', async () => {
+    const { fpsOptionsForDisplay, effectiveVisualizerFps } = await import('./player-preferences');
+    expect(fpsOptionsForDisplay(60).map((option) => option.value)).toEqual(['15', '30', '60']);
+    expect(fpsOptionsForDisplay(120).at(-1)?.value).toBe('120');
+    expect(effectiveVisualizerFps(144, 60)).toBe('auto');
+    expect(effectiveVisualizerFps(30, 60)).toBe(30);
+  });
+});

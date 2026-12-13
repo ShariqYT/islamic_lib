@@ -20,3 +20,11 @@ it('does not offer copyright reports for local recordings', async () => {
   await act(async () => document.querySelector<HTMLButtonElement>('.track-more')!.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('Report copyright');
 });
+it('adds the chosen local recording to the chosen playlist', async () => {
+  const add = vi.fn();
+  await act(async () => root.render(<TrackOptions track={{ id: 'local', slug: '', title: 'Local' }} onPlay={() => {}} onQueue={() => {}} onDownload={() => {}} reportAvailable={false} playlists={[{ id: 'p1', title: 'Morning' }]} onPlaylist={add}><span>Local</span></TrackOptions>));
+  await act(async () => document.querySelector<HTMLButtonElement>('.track-more')!.click());
+  await act(async () => [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('Add to playlist'))!.click());
+  await act(async () => [...document.querySelectorAll('button')].find((button) => button.textContent === 'Morning')!.click());
+  expect(add).toHaveBeenCalledWith('p1');
+});

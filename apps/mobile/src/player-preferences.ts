@@ -59,3 +59,11 @@ export function readPlayerPreferences(): PlayerPreferences {
 export function savePlayerPreferences(value: PlayerPreferences): boolean {
   try { localStorage.setItem(KEY, JSON.stringify(value)); return true; } catch { return false; }
 }
+
+/** Never offer rates above the measured display refresh rate. */
+export function fpsOptionsForDisplay(rate: number) {
+  return VISUALIZER_FPS.filter((fps) => fps <= (Number.isFinite(rate) && rate > 0 ? rate : 60)).map((fps) => ({ value: String(fps), label: `${fps} FPS` }));
+}
+export function effectiveVisualizerFps(fps: VisualizerFps, rate: number): VisualizerFps {
+  return fps !== 'auto' && fps > rate ? 'auto' : fps;
+}

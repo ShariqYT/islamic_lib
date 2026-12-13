@@ -4,7 +4,7 @@ import { useDialogFocus } from './use-dialog-focus';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 
 const shortcuts = [
-  ['Space', 'Play or pause'], ['Left or Right arrow', 'Seek 5 seconds'], ['Shift + Left or Right arrow', 'Previous or next recording'], ['Up or Down arrow', 'Adjust volume'], ['M', 'Mute or restore volume'], ['S / R', 'Shuffle / repeat mode'], ['F', 'Toggle favorite for the current local recording'], ['E', 'Open or close the equalizer'], ['Q', 'Open the queue'], ['P', 'Enter Android picture-in-picture'], ['Z', 'Open Zen mode'], ['?', 'Show this guide'], ['Control or Command + K', 'Focus search'],
+  ['Space', 'Play or pause'], ['Left or Right arrow', 'Seek 5 seconds'], ['Shift + Left or Right arrow', 'Previous or next recording'], ['Up or Down arrow', 'Adjust volume'], ['M', 'Mute or restore volume'], ['S / R', 'Shuffle / repeat mode'], ['F', 'Toggle favorite for the current local recording'], ['E', 'Open or close the equalizer'], ['Q', 'Open the queue'], ['P', 'Enter Android picture-in-picture'], ['Z', 'Open Zen mode'], ['?', 'Show this guide'], ['Control or Command + K', 'Search pages and recordings'],
 ];
 export function ShortcutGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const language = useMobileLanguage();
