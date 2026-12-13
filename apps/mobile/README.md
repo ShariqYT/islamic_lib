@@ -25,10 +25,15 @@ Account login, authenticated catalog streaming, native device-library scanning a
    npm ci
    npm run build
    npm run android:init
+   npm run android:icons
    ```
 
    `android:init` generates the ignored `src-tauri/gen/android` project. The Tauri CLI may ask to install additional Rust targets.
-4. Connect a device or start an emulator and run `npm run android:dev`. To produce a release build, run `npm run android:build`; configure signing separately for distribution.
+4. For an installable test APK, run `npm run android:apk:debug`. Gradle signs this with its debug key. Find it under `src-tauri/gen/android/app/build/outputs/apk/` in a `debug` directory (or use the path printed at the end of the build). Copy it to the phone or install it with `adb install -r "path-to-debug.apk"`. Alternatively, connect a device or start an emulator and run `npm run android:dev`.
+
+   `npm run android:build` instead produces an **unsigned release APK** unless release signing is configured; Android cannot install it as-is. Release signing is a separate step. Debug and release builds signed with different keys cannot update one another; uninstalling the existing app removes its data. The new app ID is separate from the React Native app.
+
+   After running `android:init` on an existing checkout, run `npm run android:icons` to apply the existing IslamicLib Android icon assets to the generated Android project. The icon command writes to the ignored generated project, so repeat it if that project is regenerated.
 5. Check catalog loading, surah reading, selected-file playback, screen sizes, safe areas and Android lifecycle behavior on the actual device. Browser rendering is not a native Android test.
 
 If this migration is eventually used to update the existing installed app, changing its application ID, signing key, version code and data migration needs a separately reviewed release plan; otherwise Android will install it as a separate app or reject the update.
