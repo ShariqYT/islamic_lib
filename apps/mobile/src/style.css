@@ -281,3 +281,10 @@
 .lyrics-lines .lyrics-line>p:first-child,.lyrics-lines .lyrics-line.is-active>p:first-child{margin:0;color:inherit;font-size:clamp(17px,1.5vw,24px);font-weight:800;line-height:1.65}
 .lyrics-line .lyric-seek{display:block;width:100%;text-align:start}.lyrics-line.is-active .lyric-seek{text-shadow:0 0 18px var(--accent-glow)}
 @media(prefers-reduced-motion:reduce){.lyrics-line{transition:none}}
+/* Space each library row independently, including grouped lists. */
+.track-list:not(.library-grid) section>.track-options-row + .track-options-row{margin-top:8px}
+.lyrics-line.is-active .lyric-seek{ text-shadow:0 0 9px color-mix(in srgb,var(--accent) 60%,transparent),0 0 22px var(--accent-glow) }
+/* Native disclosures animate both directions where the WebView supports it. */
+@supports (interpolate-size:allow-keywords){:root{interpolate-size:allow-keywords}.app details::details-content{block-size:0;overflow:hidden;transition:block-size .25s ease,content-visibility .25s allow-discrete}.app details[open]::details-content{block-size:auto}.app details[open]>:not(summary){animation:none}}
+@media(prefers-reduced-motion:reduce){.app details::details-content{transition:none!important}}
+:root[data-power="power-saver"] .app details::details-content{transition:none!important}
