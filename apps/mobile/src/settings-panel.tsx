@@ -42,7 +42,7 @@ export function SettingsPanel({
     </section>
 
     <section className="settings-card"><p className="eyebrow">LISTENING</p><h2>Sound &amp; playback</h2>
-      <label className="field">Default volume <span>{player.volume}%</span><input type="range" min={0} max={100} value={player.volume} onChange={(event) => onPlayer({ ...player, volume: Number(event.target.value) })}/></label>
+      <p className="footnote">Use your device’s volume buttons to control playback volume.</p>
       <ChoiceField label="Playback speed" value={String(player.speed)} options={[0.25, 0.5, 0.75, 0.8, 1, 1.1, 1.25, 1.5, 1.75, 2].map((speed) => ({ value: String(speed), label: `${speed}×` }))} onChange={(value) => onPlayer({ ...player, speed: Number(value) })}/>
       <ChoiceField label="Visualizer style" value={player.visualizerMode} options={['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => ({ value: mode, label: mode }))} onChange={(value) => onPlayer({ ...player, visualizerMode: value as PlayerPreferences['visualizerMode'] })}/>
       <ChoiceField label="Visualizer quality" value={player.visualizerQuality} options={[{value: 'efficient', label: 'Efficient'}, {value: 'balanced', label: 'Balanced'}, {value: 'high', label: 'High'}]} onChange={(value) => onPlayer({ ...player, visualizerQuality: value as PlayerPreferences['visualizerQuality'] })}/>

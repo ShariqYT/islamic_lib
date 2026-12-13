@@ -28,7 +28,7 @@ export const visualizerFpsOptions = VISUALIZER_FPS;
 export const defaultPlayerPreferences: PlayerPreferences = {
   equalizer: [0, 0, 0, 0, 0], equalizerPreset: 'Flat', equalizerEnabled: true,
   visualizerMode: 'Spectrum', visualizerQuality: 'balanced', visualizerFps: 'auto',
-  speed: 1, volume: 72, shuffle: false, repeatMode: 'off', crossfadeEnabled: false, crossfadeSeconds: 4,
+  speed: 1, volume: 100, shuffle: false, repeatMode: 'off', crossfadeEnabled: false, crossfadeSeconds: 4,
 };
 
 export function readPlayerPreferences(): PlayerPreferences {
@@ -47,7 +47,7 @@ export function readPlayerPreferences(): PlayerPreferences {
       visualizerQuality: value.visualizerQuality === 'efficient' || value.visualizerQuality === 'high' ? value.visualizerQuality : 'balanced',
       visualizerFps: fps as VisualizerFps,
       speed: typeof value.speed === 'number' && Number.isFinite(value.speed) ? Math.max(0.25, Math.min(2, value.speed)) : 1,
-      volume: typeof value.volume === 'number' && Number.isFinite(value.volume) ? Math.round(Math.max(0, Math.min(100, value.volume))) : 72,
+      volume: 100,
       shuffle: value.shuffle === true,
       repeatMode: value.repeatMode === 'all' || value.repeatMode === 'one' ? value.repeatMode : 'off',
       crossfadeEnabled: value.crossfadeEnabled === true,

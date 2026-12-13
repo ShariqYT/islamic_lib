@@ -38,7 +38,7 @@ class PlaybackService : MediaSessionService() {
     private var equalizerEnabled = true
     private val playbackPreferences by lazy { getSharedPreferences("media-queue", MODE_PRIVATE) }
     private var crossfadeSeconds = 0
-    private var crossfadeBaseVolume = 0.72f
+    private var crossfadeBaseVolume = 1f
     private var crossfadePreloadedIndex = C.INDEX_UNSET
     private var crossfadeStartElapsed = 0L
     private var crossfadePromoting = false
@@ -95,7 +95,7 @@ class PlaybackService : MediaSessionService() {
             }
             if (command.customAction == queueOptionsCommand.customAction) {
                 val seconds = args.getInt("crossfadeSeconds", 0)
-                val volume = args.getFloat("baseVolume", 0.72f)
+                val volume = args.getFloat("baseVolume", 1f)
                 if (seconds !in -1..12 || !volume.isFinite() || volume !in 0f..1f) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
                 if (seconds >= 0) crossfadeSeconds = seconds
                 crossfadeBaseVolume = volume
@@ -245,10 +245,10 @@ class PlaybackService : MediaSessionService() {
             player.setMediaItems(items, index, data.optLong("positionMs", 0).coerceAtLeast(0))
             player.repeatMode = data.optInt("repeatMode", Player.REPEAT_MODE_OFF).coerceIn(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL)
             player.shuffleModeEnabled = data.optBoolean("shuffle", false)
-            crossfadeBaseVolume = data.optDouble("volume", playbackPreferences.getFloat("baseVolume", 0.72f).toDouble()).toFloat().coerceIn(0f, 1f)
+            crossfadeBaseVolume = 1f
             player.volume = crossfadeBaseVolume
             player.prepare()
-            player.playWhenReady = data.optBoolean("playWhenReady", false)
+            player.playWhenReady = false
         } catch (_: Exception) { playbackPreferences.edit().remove("queue").apply() }
     }
 

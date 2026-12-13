@@ -28,3 +28,12 @@ describe('display frame rates', () => {
     expect(effectiveVisualizerFps(30, 60)).toBe(30);
   });
 });
+
+describe('device-controlled volume', () => {
+  it('ignores old in-app volume settings after upgrade', async () => {
+    const { readPlayerPreferences, defaultPlayerPreferences } = await import('./player-preferences');
+    stored = JSON.stringify({ volume: 17 });
+    expect(readPlayerPreferences().volume).toBe(100);
+    expect(defaultPlayerPreferences.volume).toBe(100);
+  });
+});

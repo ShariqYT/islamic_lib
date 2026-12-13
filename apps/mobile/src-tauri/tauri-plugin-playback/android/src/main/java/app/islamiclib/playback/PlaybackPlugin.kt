@@ -247,7 +247,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             val metadata = metadataBuilder.build()
             val item = MediaItem.Builder().setMediaId(args.playbackId.take(100)).setUri(uri).setMediaMetadata(metadata).build()
             controller.setMediaItem(item)
-            controller.volume = args.volume
+            if (controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL) controller.volume = args.volume
             controller.prepare()
             controller.play()
             invoke.resolve(JSObject())
@@ -274,7 +274,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                 try {
                     if (result.get().resultCode != SessionResult.RESULT_SUCCESS) { invoke.reject("Could not configure Android queue"); return@addListener }
                     controller.setMediaItems(mediaItems, start, args.positionMs)
-                    controller.volume = args.volume
+                    if (controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL) controller.volume = args.volume
                     controller.shuffleModeEnabled = args.shuffle
                     controller.repeatMode = when (args.repeatMode) { "all" -> Player.REPEAT_MODE_ALL; "one" -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
                     controller.prepare()
@@ -394,7 +394,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             result.addListener({
                 try {
                     if (result.get().resultCode != SessionResult.RESULT_SUCCESS) { invoke.reject("Could not change Android playback volume"); return@addListener }
-                    controller.volume = args.volume / 100f
+                    if (controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL) controller.volume = args.volume / 100f
                     invoke.resolve(JSObject())
                 } catch (_: Exception) { invoke.reject("Could not change Android playback volume") }
             }, ContextCompat.getMainExecutor(activity))

@@ -1,3 +1,4 @@
+import { readWebPlayerState, saveWebPlayerState, clearWebPlayerState } from './web-player-state';
 import { CommandPalette } from './command-palette';
 import { Collections } from './collections';
 import { useMonitorRefreshRate } from '../../desktop/src/lib/refreshRate';
@@ -176,6 +177,7 @@ function App() {
   const [quranDownloadError, setQuranDownloadError] = useState('');
   const [downloadStatus, setDownloadStatus] = useState('');
   const [local, setLocal] = useState<LocalRecording[]>([]);
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [deviceFolders, setDeviceFolders] = useState<DeviceFolder[]>(readDeviceFolders);
   const [hiddenDeviceAudio, setHiddenDeviceAudio] = useState<DeviceLibraryItem[]>(readHiddenDeviceAudio);
   const [libraryError, setLibraryError] = useState('');
@@ -189,6 +191,11 @@ function App() {
   const [libraryGroup, setLibraryGroup] = useState<LibraryGroup>(libraryView.group);
   const [playing, setPlaying] = useState<LocalTrack | null>(null);
   const restoredPosition = useRef<{ id: string; ms: number } | null>(null);
+  const pausedWebRestore = useRef<string | null>(null);
+  const webRestoreAttempted = useRef(false);
+  const lastWebSave = useRef(0);
+  const webSourceId = useRef('');
+  const webPositionPending = useRef(false);
   const [surahSummaries, setSurahSummaries] = useState<SurahSummary[]>([]);
   const [duas, setDuas] = useState<Dua[]>([]);
   const [duaQuery, setDuaQuery] = useState('');
@@ -277,7 +284,6 @@ function App() {
   const playerGeneration = useRef(0);
   const recordedPlaying = useRef<string | null>(null);
   const seekGeneration = useRef(0);
-  const previousVolume = useRef(70);
   const onNativeEvent = useRef<(event: NativePlaybackEvent) => void>(() => {});
   const nativeTransition = useRef('');
   const nativeRestore = useRef('');
@@ -315,13 +321,13 @@ function App() {
     if (!nativeActive) return;
     if (!castConnected) void setNativeEqualizer(playerSettings.equalizer, playerSettings.equalizerEnabled).catch(() => setPlayerNotice('Android audio effects are unavailable for this output.'));
     void setNativePlaybackSpeed(playerSettings.speed).catch(() => setPlayerNotice('Could not update Android playback speed.'));
-    if (!castConnected) void setNativeVolume(playerSettings.volume).catch(() => setPlayerNotice('Could not update Android playback volume.'));
+    if (!castConnected) void setNativeVolume(100).catch(() => setPlayerNotice('Could not update Android playback volume.'));
   }, [playerSettings, nativeActive, castConnected]);
   useEffect(() => {
     if (engine.current !== 'web' || !audio.current) return;
     if (!setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled)) setPlayerNotice('Sound controls are unavailable here.');
     audio.current.playbackRate = playerSettings.speed;
-    audio.current.volume = playerSettings.volume / 100;
+    audio.current.volume = 1;
   }, [playerSettings, playing]);
   useEffect(() => {
     const root = document.documentElement;
@@ -372,16 +378,7 @@ function App() {
       if (event.shiftKey && event.key === 'ArrowRight') { event.preventDefault(); advancePlayback(true); return; }
       if (event.key === 'ArrowLeft') { event.preventDefault(); seekTo(position - 5); return; }
       if (event.key === 'ArrowRight') { event.preventDefault(); seekTo(position + 5); return; }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        event.preventDefault();
-        const delta = event.key === 'ArrowUp' ? 5 : -5;
-        updatePlayerSettings({ ...playerSettings, volume: Math.max(0, Math.min(100, playerSettings.volume + delta)) });
-        return;
-      }
-      if (key === 'm') {
-        if (playerSettings.volume > 0) { previousVolume.current = playerSettings.volume; updatePlayerSettings({ ...playerSettings, volume: 0 }); }
-        else updatePlayerSettings({ ...playerSettings, volume: previousVolume.current || 70 });
-      } else if (key === 's') toggleShuffle();
+      if (key === 's') toggleShuffle();
       else if (key === 'r') cycleRepeat();
       else if (key === 'f' && playingLocal) void toggleFavorite(playingLocal);
       else if (key === 'e') { setPlayerExpanded(true); setEqualizerOpen(true); }
@@ -393,7 +390,24 @@ function App() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [playing, playingLocal, playerSettings, isPlaying, position, duration, queue, shortcutGuideOpen, guideOpen, zenMode, playerExpanded, appSettings.language]);
   useEffect(() => () => { if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current); }, []);
-  useEffect(() => { let active = true; void (async () => { try { setLocal(await listRecordings()); if (androidPlaybackAvailable()) { const result = await scanMusicFoldersNative(); const merged = await syncDeviceRecordings(result.items ?? []); if (active) setLocal(merged); } } catch { if (active) setLibraryError('Your library could not be opened or scanned. Check folder access and retry.'); } })(); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void (async () => { try { const items = await listRecordings(); if (active) { setLocal(items); setLibraryLoaded(true); } if (androidPlaybackAvailable()) { const result = await scanMusicFoldersNative(); const merged = await syncDeviceRecordings(result.items ?? []); if (active) setLocal(merged); } } catch { if (active) setLibraryError('Your library could not be opened or scanned. Check folder access and retry.'); } })(); return () => { active = false; }; }, []);
+  // The web fallback restores a stable local library ID and position, paused.
+  // Native Media3 has its own persisted queue; never race or replace its session.
+  useEffect(() => {
+    if (androidPlaybackAvailable() || webRestoreAttempted.current) return;
+    if (playing) { webRestoreAttempted.current = true; return; }
+    if (!libraryLoaded) return;
+    webRestoreAttempted.current = true;
+    const saved = readWebPlayerState();
+    const track = saved && local.find((item) => item.id === saved.id && item.blob);
+    if (!saved || !track?.blob) return;
+    const url = URL.createObjectURL(track.blob);
+    playbackUrl.current = url;
+    pausedWebRestore.current = track.id;
+    restoredPosition.current = { id: track.id, ms: Math.round(saved.position * 1000) };
+    setPosition(saved.position);
+    setPlaying({ id: track.id, name: recordingTitle(track), subtitle: track.artist || 'On this device', url, artworkFile: track.blob, lyrics: track.lyrics });
+  }, [libraryLoaded, local, playing]);
   useEffect(() => { try { localStorage.setItem(DEVICE_FOLDERS_KEY, JSON.stringify(deviceFolders)); } catch { setListeningStorageError(true); } }, [deviceFolders]);
   useEffect(() => { try { localStorage.setItem(DEVICE_HIDDEN_KEY, JSON.stringify(hiddenDeviceAudio)); } catch { setListeningStorageError(true); } }, [hiddenDeviceAudio]);
 
@@ -929,7 +943,8 @@ function App() {
   };
   useEffect(() => {
     historyTracker.current.finish(); statsTracker.current.finish();
-    setPosition(0); setDuration(0); seekGeneration.current++; recordedPlaying.current = null;
+    if (!playing || (nativeRestore.current !== playing.id && nativeTransition.current !== playing.id && pausedWebRestore.current !== playing.id)) setPosition(0);
+    setDuration(0); seekGeneration.current++; recordedPlaying.current = null;
     if (nativeReady === 'loading') return;
     const generation = ++playerGeneration.current;
     const native = nativeReady === 'ready' && Boolean(playing?.nativeUri);
@@ -950,10 +965,10 @@ function App() {
           const resolved = await resolveNativeQueue();
           if (resolved) {
             nativeQueueSources.current = resolved.sources;
-            await setNativeQueue(resolved.sources, id, startMs, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+            await setNativeQueue(resolved.sources, id, startMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
           } else {
             nativeQueueSources.current = [];
-            await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id, artworkUri: playing.artworkUri || playing.artworkUrl, volume: playerSettings.volume / 100 });
+            await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id, artworkUri: playing.artworkUri || playing.artworkUrl, volume: 1 });
             if (startMs) await seekNative(startMs);
           }
         }
@@ -962,17 +977,22 @@ function App() {
           if (generation === playerGeneration.current && audio.current) {
              setNativeActive(false);
             engine.current = 'web'; setAudioError('Background player unavailable; playing in app only.');
-            if (startMs) { const element = audio.current; element.addEventListener('loadedmetadata', () => { if (generation === playerGeneration.current) element.currentTime = Math.min(startMs / 1000, Number.isFinite(element.duration) ? element.duration : startMs / 1000); }, { once: true }); }
-             setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = playerSettings.volume / 100; audio.current.src = playing.url; audio.current.load();
+            webPositionPending.current = Boolean(startMs);
+            if (startMs) { const element = audio.current; element.addEventListener('loadedmetadata', () => { if (generation === playerGeneration.current) { element.currentTime = Math.min(startMs / 1000, Number.isFinite(element.duration) ? element.duration : startMs / 1000); webPositionPending.current = false; } }, { once: true }); }
+             setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = 1; webSourceId.current = playing.id; audio.current.src = playing.url; audio.current.load();
             await audio.current.play().catch(() => { setIsPlaying(false); setAudioError('Audio could not be played.'); });
           }
         }
       } else if (audio.current) {
         const startMs = restoredPosition.current?.id === playing.id ? restoredPosition.current.ms : 0;
+        const restorePaused = pausedWebRestore.current === playing.id;
+        pausedWebRestore.current = null;
         restoredPosition.current = null;
-        if (startMs) { const element = audio.current; element.addEventListener('loadedmetadata', () => { if (generation === playerGeneration.current) element.currentTime = Math.min(startMs / 1000, Number.isFinite(element.duration) ? element.duration : startMs / 1000); }, { once: true }); }
-        setNativeActive(false); engine.current = 'web'; setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = playerSettings.volume / 100; audio.current.src = playing.url; audio.current.load();
-        await audio.current.play().catch(() => { if (generation === playerGeneration.current) { setIsPlaying(false); setAudioError('Audio could not be played.'); } });
+        webPositionPending.current = Boolean(startMs);
+            if (startMs) { const element = audio.current; element.addEventListener('loadedmetadata', () => { if (generation === playerGeneration.current) { element.currentTime = Math.min(startMs / 1000, Number.isFinite(element.duration) ? element.duration : startMs / 1000); webPositionPending.current = false; } }, { once: true }); }
+        setNativeActive(false); engine.current = 'web'; setWebEqualizer(audio.current, playerSettings.equalizer, playerSettings.equalizerEnabled); audio.current.playbackRate = playerSettings.speed; audio.current.volume = 1; webSourceId.current = playing.id; audio.current.src = playing.url; audio.current.load();
+        if (restorePaused) setIsPlaying(false);
+        else await audio.current.play().catch(() => { if (generation === playerGeneration.current) { setIsPlaying(false); setAudioError('Audio could not be played.'); } });
       }
     });
   }, [playing, nativeReady]);
@@ -985,7 +1005,7 @@ function App() {
       const resolved = await resolveNativeQueue(status.positionMs);
       if (!resolved || !active || nativePlayingId.current !== playing.id) return;
       nativeQueueSources.current = resolved.sources;
-      await setNativeQueue(resolved.sources, playing.id, status.positionMs, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
     }).catch(() => {});
     return () => { active = false; };
   }, [queue]);
@@ -1006,14 +1026,14 @@ function App() {
     return () => { active = false; window.clearInterval(timer); };
   }, [playing, playerExpanded, zenMode, isPlaying]);
   useEffect(() => {
-    if (!nativeActive || castConnected || !playing?.nativeUri || nativePlayingId.current !== playing.id) return;
+    if (!nativeActive || !isPlaying || castConnected || !playing?.nativeUri || nativePlayingId.current !== playing.id) return;
     void nativeStatus().then(async (status) => {
       const resolved = await resolveNativeQueue(status.positionMs);
       if (!resolved || nativePlayingId.current !== playing.id) return;
       nativeQueueSources.current = resolved.sources;
-      await setNativeQueue(resolved.sources, playing.id, status.positionMs, playerSettings.volume / 100, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
     }).catch(() => {});
-  }, [nativeActive, castConnected, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled, playerSettings.crossfadeSeconds]);
+  }, [nativeActive, isPlaying, castConnected, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled, playerSettings.crossfadeSeconds]);
   function seekTo(seconds: number) {
     if (!Number.isFinite(seconds) || duration <= 0) return;
     const value = Math.max(0, Math.min(seconds, duration));
@@ -1055,13 +1075,21 @@ function App() {
     recordedPlaying.current = playing.id;
     setRecent((old) => addRecent(old, playing.id));
   }
+  function persistWebPlayback(force = false) {
+    if (engine.current !== 'web' || !playing || webSourceId.current !== playing.id || webPositionPending.current || !audio.current || !local.some((item) => item.id === playing.id && item.blob)) return;
+    const now = Date.now();
+    if (!force && now - lastWebSave.current < 5000) return;
+    const seconds = Math.min(86400, Math.max(0, Number.isFinite(audio.current.currentTime) ? audio.current.currentTime : 0));
+    if (!saveWebPlayerState({ id: playing.id, position: seconds })) setListeningStorageError(true);
+    lastWebSave.current = now;
+  }
   function togglePlayback() {
     if (engine.current === 'native') {
       void (isPlaying ? pauseNative() : resumeNative()).catch(() => setAudioError('Android player control failed.'));
     } else if (isPlaying) audio.current?.pause();
     else { resumeWebAudio(); void audio.current?.play().catch(() => setAudioError('Audio could not be played.')); }
   }
-  function closePlayer() { audio.current?.pause(); if (engine.current === 'native') void stopNative().catch(() => undefined); setNativeActive(false); setZenMode(false); setPlaying(null); }
+  function closePlayer() { audio.current?.pause(); if (engine.current === 'native') void stopNative().catch(() => undefined); engine.current = 'none'; webSourceId.current = ''; webPositionPending.current = false; if (!clearWebPlayerState()) setListeningStorageError(true); setIsPlaying(false); setNativeActive(false); setZenMode(false); setPlayerExpanded(false); setPlaying(null); }
   useEffect(() => { if (!playing || !playerExpanded) setEqualizerOpen(false); }, [playing, playerExpanded]);
   const castEligible = Boolean(playing?.nativeUri?.startsWith('https://'));
 
@@ -1110,10 +1138,10 @@ function App() {
       {page === 'library' && statsOpen && <ListeningInsights stats={stats} sessions={sessionLengths} library={local} onPlay={(id) => void playStat(id)}/>}
       {page === 'discover' && signedIn && <AccountNotifications onOpen={(url) => { if (androidPlaybackAvailable()) void openExternalNative(url).catch(() => setAccountError('Could not open this notification.')); else window.open(url, '_blank', 'noopener'); }}/>}
     </main>
-    <AnimatePresence initial={false}>{playing && <motion.div key="mini-player" className="mini" style={playerArtworkStyle} initial={motionDisabled ? false : { y: 180 }} animate={{ y: 0 }} exit={{ y: motionDisabled ? 0 : 180, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .65, ease: [0.22, 1, 0.36, 1] }}>
+    <AnimatePresence initial={false}>{playing && <motion.div key="mini-player" className="mini" style={playerArtworkStyle} onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'close') closePlayer(); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClickCapture={(event) => { if (suppressMiniClick.current) { suppressMiniClick.current = false; event.preventDefault(); event.stopPropagation(); } }} initial={motionDisabled ? false : { y: 180 }} animate={{ y: 0 }} exit={{ y: motionDisabled ? 0 : 180, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .65, ease: [0.22, 1, 0.36, 1] }}>
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="mini-artwork-backdrop"/>}
       <Artwork className="mini-icon" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/>
-      <button className="mini-details" onTouchStart={(event) => { if (event.touches.length === 1) miniTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { miniTouch.current = null; }} onTouchEnd={(event) => { const start = miniTouch.current; miniTouch.current = null; const end = event.changedTouches[0]; if (!start || !end) return; const action = playerSwipe(end.clientX - start.x, end.clientY - start.y); if (!action) return; suppressMiniClick.current = true; window.setTimeout(() => { suppressMiniClick.current = false; }, 400); if (action === 'open') setPlayerExpanded(true); else if (action === 'next') advancePlayback(true); else playNeighbor(-1); }} onClick={() => { if (suppressMiniClick.current) { suppressMiniClick.current = false; return; } setPlayerExpanded(true); }} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
+      <button className="mini-details" onClick={() => setPlayerExpanded(true)} aria-label="Open full player" aria-expanded={playerExpanded}><strong>{playing.name}</strong><small>{audioError || playing.subtitle}</small></button>
       {playingLocal && <button className="icon-button compact-player-action" aria-label={playingLocal.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={playingLocal.favorite} onClick={() => void toggleFavorite(playingLocal)}><Heart size={18} fill={playingLocal.favorite ? 'currentColor' : 'none'}/></button>}
       {nativeActive && (castEligible || castConnected) && <button className={`icon-button compact-player-action${castConnected ? ' is-active' : ''}`} aria-label="Cast to a device" onClick={() => void openCastPicker()}><Cast size={18}/></button>}
       <button className="icon-button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause/> : <Play/>}</button>
@@ -1125,7 +1153,6 @@ function App() {
         <header className="player-sheet-header" onTouchStart={(event) => { if (event.touches.length === 1 && event.target instanceof Element && !event.target.closest('button')) sheetTouch.current = { x: event.touches[0]!.clientX, y: event.touches[0]!.clientY }; }} onTouchCancel={() => { sheetTouch.current = null; }} onTouchEnd={(event) => { const start = sheetTouch.current; sheetTouch.current = null; const end = event.changedTouches[0]; if (start && end && dismissPlayerSwipe(end.clientX - start.x, end.clientY - start.y)) setPlayerExpanded(false); }}><button className="icon-button" aria-label="Close player" onClick={() => setPlayerExpanded(false)}><ChevronDown/></button><div><p className="eyebrow">NOW PLAYING</p><strong>{castConnected ? 'Casting' : engine.current === 'native' ? 'Android player' : 'On this device'}</strong></div><button className="icon-button" aria-label="Close playback" onClick={closePlayer}><X/></button></header>
         <div className="player-primary"><div className="player-identity"><Artwork className="player-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div><h2>{playing.name}</h2><p>{playing.subtitle}</p>{audioError && <small className="player-status" role="status">{audioError}</small>}</div></div>
         <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><input type="range" aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
-        <label className="player-volume"><span>Volume</span><input type="range" min={0} max={100} step={1} value={playerSettings.volume} onChange={(event) => updatePlayerSettings({ ...playerSettings, volume: Number(event.target.value) })}/><output>{playerSettings.volume}%</output></label>
         <div className="player-transport">
           <button className={`player-mode${playerSettings.shuffle ? ' selected' : ''}`} aria-label="Shuffle" aria-pressed={playerSettings.shuffle} onClick={toggleShuffle}><Shuffle size={19}/><small>Shuffle</small></button>
           <button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack/></button>
@@ -1167,7 +1194,7 @@ function App() {
         <div className="zen-actions"><button className="text-button" onClick={() => { setZenMode(false); setPlayerExpanded(true); setPlayerTab('queue'); }}><ListMusic size={17}/> Queue · {queue.length}</button>{nativeActive && <button className="text-button" onClick={enterPictureInPicture}><Maximize2 size={17}/> Picture-in-picture</button>}</div>
       </div>
     </motion.section>}</AnimatePresence>
-    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') setPosition(event.currentTarget.currentTime || 0); }} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
+    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') { setPosition(event.currentTarget.currentTime || 0); persistWebPlayback(); } }} onSeeked={() => persistWebPlayback(true)} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { persistWebPlayback(true); setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
     <nav className="nav" data-tour="navigation" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} data-tour={`nav-${id}`} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/></span><small>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</small></button>)}</nav>
     <CommandPalette open={commandOpen} destinations={appDestinations} tracks={local} onClose={() => setCommandOpen(false)} onNavigate={(id) => openDestination(id as Destination)} onPlay={play}/>
     <Welcome open={welcomeOpen} onSkip={finishWelcome} onTour={() => { finishWelcome(); setGuideOpen(true); }} onLogin={() => { finishWelcome(); openDestination('account'); }} onSupport={() => { finishWelcome(); go('support'); }}/>{guideOpen && <QuickGuide open={guideOpen} onClose={closeGuide} onNavigate={(section) => go(section)}/>}{shortcutGuideOpen && <ShortcutGuide open={shortcutGuideOpen} onClose={() => setShortcutGuideOpen(false)}/>}
