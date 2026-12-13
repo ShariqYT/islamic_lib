@@ -283,21 +283,21 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
                   ? "Reading audio details from your local collection."
                   : isNativeDesktop
                     ? "Bring your own recordings. They stay in their original folders, ready whenever you are."
-                    : "Connect a local music folder in the installed IslamicLib desktop player. Your files stay on this device.")}
+                    : "Choose audio files to preview locally. They stay on your device and must be added again after refreshing.")}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button
                 className="btn btn-primary"
-                disabled={loading || !isNativeDesktop}
+                disabled={loading}
                 onClick={onImportFolder}
                 title={
                   isNativeDesktop
                     ? "Choose a local music folder"
-                    : "Install the desktop player to scan local folders"
+                    : "Choose audio files for this browser session"
                 }
               >
                 <FolderPlus size={16} />
-                {isNativeDesktop ? "Choose your music folder" : "Desktop app required"}
+                {isNativeDesktop ? "Choose your music folder" : "Add audio files"}
               </button>
               <button className="btn btn-ghost" onClick={() => setPage("online")}>
                 <Globe size={15} /> Explore Online Catalog
@@ -373,8 +373,8 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     <>
       <Heading page="home">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button variant="ghost" onClick={onImportFolder} disabled={!isNativeDesktop}>
-            <FolderPlus size={15} /> Add folder
+          <Button variant="ghost" onClick={onImportFolder}>
+            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
           </Button>
           <Button variant="ghost" onClick={() => setPage("library")}>
             <Library size={15} /> Browse all ({available.length})
@@ -1726,8 +1726,8 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
               <RotateCcw size={15} /> Restore {excludedPaths.length} excluded
             </button>
           )}
-          <button className="btn btn-ghost" disabled={loading || !isNativeDesktop} onClick={onImportFolder}>
-            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Desktop app required"}
+          <button className="btn btn-ghost" disabled={loading} onClick={onImportFolder}>
+            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
           </button>
         </div>
       </Heading>
@@ -1741,10 +1741,10 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           <p style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
             {isNativeDesktop
               ? "Folders and dragged-in audio files are indexed locally. You can remove any folder or individual audio file from the library without deleting files from your disk."
-              : "Folder scanning is available in the installed IslamicLib desktop player. This browser view does not access your files."}
+              : "Choose audio files for this browser session. They stay on your device and are not retained after refreshing."}
           </p>
           <span className="eyebrow" style={{ marginTop: 6 }}>
-            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : "DESKTOP APP REQUIRED"}
+            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : `${allTracks.length} TRACKS IN THIS SESSION`}
           </span>
         </div>
       </div>

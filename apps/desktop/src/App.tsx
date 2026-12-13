@@ -123,6 +123,9 @@ const themeCommands: { id: ThemeId; title: string }[] = [
 }));
 
 export function App() {
+  const previewFileInput = useRef<HTMLInputElement>(null);
+  const previewUrls = useRef<string[]>([]);
+  useEffect(() => () => { previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
@@ -169,7 +172,11 @@ export function App() {
       }).catch(() => {});
     }, 3500);
     if (isNativeDesktop) return () => window.clearTimeout(updateTimer);
-    const timer = window.setInterval(tick, 1000);
+    const timer = window.setInterval(() => {
+      const state = usePlayer.getState();
+      const current = state.tracks.find((track) => track.id === state.currentId);
+      if (!current?.path?.startsWith("blob:")) tick();
+    }, 1000);
     return () => {
       window.clearTimeout(updateTimer);
       window.clearInterval(timer);
@@ -484,7 +491,7 @@ export function App() {
   }, [handleDropped]);
 
   const importFolder = useCallback(async (path?: string) => {
-    if (!isNativeDesktop) return;
+    if (!isNativeDesktop) { previewFileInput.current?.click(); return; }
     const setLoading = usePlayer.getState().setLibraryLoading;
     setLoading(true);
     usePlayer.getState().setLibraryError(null);
@@ -612,6 +619,37 @@ export function App() {
   return (
     <>
       <StartupSplash />
+      {!isNativeDesktop && <input ref={previewFileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.lrc" multiple hidden onChange={(event) => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        event.currentTarget.value = "";
+        if (!files.length) return;
+        const state = usePlayer.getState();
+        state.setLibraryLoading(true);
+        const sidecars = new Map(files.filter((file) => /\.lrc$/i.test(file.name) && file.size <= 1_000_000).map((file) => [file.name.replace(/\.lrc$/i, "").toLowerCase(), file]));
+        const audioFiles = files.filter((file) => file.type.startsWith("audio/") || /\.(?:mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(file.name));
+        void Promise.all(audioFiles.map(async (file): Promise<import("./types").Track | null> => {
+          const path = URL.createObjectURL(file);
+          previewUrls.current.push(path);
+          const duration = await new Promise<number>((resolve) => {
+            const audio = new Audio();
+            let finished = false;
+            const finish = (value: number) => { if (finished) return; finished = true; window.clearTimeout(timeout); audio.removeAttribute("src"); audio.load(); resolve(value); };
+            const timeout = window.setTimeout(() => finish(0), 8000);
+            audio.preload = "metadata";
+            audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) ? audio.duration : 0);
+            audio.onerror = () => finish(0);
+            audio.src = path;
+          });
+          if (duration <= 0) { URL.revokeObjectURL(path); previewUrls.current = previewUrls.current.filter((url) => url !== path); return null; }
+          const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+          const lyrics = await sidecars.get(title.toLowerCase())?.text().catch(() => "");
+          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, source: "local" };
+        })).then((items) => {
+          const added = items.filter((item): item is import("./types").Track => item !== null);
+          usePlayer.getState().setTracks([...usePlayer.getState().tracks, ...added]);
+          notify(added.length ? `Added ${added.length} recording${added.length === 1 ? "" : "s"} for this preview session.` : "No playable audio files were selected.");
+        }).catch(() => { usePlayer.getState().setLibraryLoading(false); notify("Could not add those audio files."); });
+      }}/>}
       <AppTour />
       <NativeAudio />
       {dropActive && (

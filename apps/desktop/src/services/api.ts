@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isNativeDesktop } from "./adapters";
 import type { Track } from "../types";
+import { isPublicCatalogRead } from "./catalog-access";
 
 /**
  * IslamicLib website API client for the desktop app.
@@ -113,9 +114,12 @@ async function rawRequest(
       extraHeaders,
     });
   }
+  // Public catalog reads can be used from a browser preview without sharing
+  // account cookies. Private routes and media keep their existing behavior.
+  const publicCatalog = isPublicCatalogRead(method, path);
   const response = await fetch(url, {
     method,
-    credentials: "include",
+    credentials: publicCatalog ? "omit" : "include",
     headers: {
       Accept: "application/json",
       ...options.headers,

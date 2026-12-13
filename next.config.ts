@@ -97,7 +97,14 @@ const nextConfig: NextConfig = {
       source:
         "/(api|admin|account|settings|profile|library|history|notifications|upload|my-submissions|creator|recommendations|login|register|forgot-password|reset-password|verify-email|email|copyright/report|feedback/report|offline)/:path*",
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-    }, {
+    },
+    // These endpoints return published public catalog data only. Anonymous
+    // cross-origin GETs let app previews browse without exposing cookies or
+    // opening authenticated media/account endpoints to cross-origin scripts.
+    ...["/api/catalog/tracks", "/api/catalog/tracks/:slug/lyrics", "/api/catalog/trending", "/api/catalog/new-releases", "/api/catalog/autoplay", "/api/catalog/detail/:path*", "/api/catalog/public-playlists/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+    })), {
       source: "/sw.js",
       headers: [
         { key: "Content-Type", value: "application/javascript; charset=utf-8" },

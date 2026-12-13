@@ -6,7 +6,8 @@ import { useSeekDrag } from "../lib/useSeekDrag";
 
 /** Tell the playback engine to seek (native event) or the store (browser preview). */
 export function seekTo(seconds: number) {
-  if (isNativeDesktop)
+  const current = usePlayer.getState().tracks.find((track) => track.id === usePlayer.getState().currentId);
+  if (isNativeDesktop || current?.path?.startsWith("blob:"))
     window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
   else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
