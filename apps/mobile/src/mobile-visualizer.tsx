@@ -1,15 +1,53 @@
 import { useEffect, useRef } from 'react';
 import { currentWebAnalyser } from './audio-effects';
+import { readNativeVisualizer, startNativeVisualizer, stopNativeVisualizer } from './native-player';
 import type { VisualizerFps, VisualizerMode, VisualizerQuality } from './player-preferences';
 
-type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; native: boolean; powerMode: 'power-saver' | 'balanced' | 'performance' };
+type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; native: boolean; powerMode: 'power-saver' | 'balanced' | 'performance'; nativeCapture?: boolean; onCaptureError?: (message: string) => void };
 
-/** Visualizes the actual Web Audio output; no microphone capture is used. */
-export function MobileVisualizer({ mode, quality, fps, playing, native, powerMode }: Props) {
+// Serialize start/stop across player/Zen transitions so an old cleanup cannot stop a new session.
+let nativeOperations: Promise<unknown> = Promise.resolve();
+function nativeOperation<T>(task: () => Promise<T>): Promise<T> {
+  const next = nativeOperations.catch(() => {}).then(task);
+  nativeOperations = next;
+  return next;
+}
+
+/** Visualizes real Web Audio or an explicitly enabled Android playback session. */
+export function MobileVisualizer({ mode, quality, fps, playing, native, powerMode, nativeCapture = false, onCaptureError }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef({ mode, quality, fps, playing, native, powerMode });
+  const nativeData = useRef<{ frequency: Uint8Array<ArrayBuffer>; waveform: Uint8Array<ArrayBuffer> } | null>(null);
+  const errorRef = useRef(onCaptureError); errorRef.current = onCaptureError;
   const wakeRef = useRef<() => void>(() => {});
   useEffect(() => { propsRef.current = { mode, quality, fps, playing, native, powerMode }; wakeRef.current(); }, [mode, quality, fps, playing, native, powerMode]);
+  useEffect(() => {
+    if (!native || !nativeCapture || powerMode === 'power-saver') return;
+    let cancelled = false, running = false, timer = 0, generation = 0;
+    const poll = async (version: number) => {
+      if (cancelled || !running || document.hidden || version !== generation) return;
+      try {
+        const data = await readNativeVisualizer();
+        if (!cancelled && version === generation) { nativeData.current = { frequency: Uint8Array.from(data.frequency), waveform: Uint8Array.from(data.waveform) }; wakeRef.current(); }
+      } catch { if (!cancelled && version === generation) { nativeData.current = null; errorRef.current?.('Playback visualization is unavailable on this device.'); } return; }
+      if (!cancelled && version === generation) timer = window.setTimeout(() => void poll(version), 100);
+    };
+    const start = () => {
+      const version = ++generation;
+      void nativeOperation(() => startNativeVisualizer()).then(() => {
+        if (cancelled || version !== generation || document.hidden) return;
+        running = true; void poll(version);
+      }).catch(() => { if (!cancelled && version === generation) errorRef.current?.('Playback visualization is unavailable on this device.'); });
+    };
+    const stop = () => {
+      generation++; running = false; window.clearTimeout(timer); nativeData.current = null;
+      void nativeOperation(() => stopNativeVisualizer()).catch(() => {});
+    };
+    const visibility = () => { if (document.hidden) stop(); else start(); };
+    if (!document.hidden) start();
+    document.addEventListener('visibilitychange', visibility);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', visibility); stop(); };
+  }, [native, nativeCapture, powerMode]);
   useEffect(() => {
     if (powerMode === 'power-saver') return;
     const canvas = canvasRef.current;
@@ -41,14 +79,14 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
     const draw = (now: number) => {
       const p = propsRef.current;
       const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 1 / 60; previous = now;
-      if (p.native) { energy = 0; values.fill(0); }
       const analyser = p.native ? null : currentWebAnalyser();
       if (analyser && p.playing) {
         if (!frequencyData || frequencyData.length !== analyser.frequencyBinCount) frequencyData = new Uint8Array(analyser.frequencyBinCount);
         if (!timeData || timeData.length !== analyser.fftSize) timeData = new Uint8Array(analyser.fftSize);
         analyser.getByteFrequencyData(frequencyData);
         analyser.getByteTimeDomainData(timeData);
-      } else { frequencyData = null; timeData = null; }
+      } else if (p.native && p.playing && nativeData.current) { frequencyData = nativeData.current.frequency; timeData = nativeData.current.waveform; }
+      else { frequencyData = null; timeData = null; }
       const bass = frequencyData ? frequencyData.slice(1, 12).reduce((sum, value) => sum + value, 0) / (11 * 255) : 0;
       const target = bass;
       energy = reducedMotion ? target : energy + (target - energy) * (1 - Math.exp(-8 * dt));
@@ -133,7 +171,7 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
       const interval = p.powerMode === 'balanced' ? Math.max(1000 / 30, p.fps === 'auto' ? 0 : 1000 / p.fps) : p.fps === 'auto' ? 0 : 1000 / p.fps;
       if (!last || !interval || now - last >= interval - 2) { draw(now); last = now; }
       const settled = !p.playing && energy < .005 && values.every((value) => value < .005);
-      if (!settled && !p.native && !document.hidden && !reducedMotion) frame = requestAnimationFrame(step);
+      if (!settled && (!p.native || nativeData.current) && !document.hidden && !reducedMotion) frame = requestAnimationFrame(step);
     };
     const wake = () => {
       if (reducedMotion) { draw(performance.now()); return; }
@@ -146,5 +184,5 @@ export function MobileVisualizer({ mode, quality, fps, playing, native, powerMod
     observer.observe(canvas); document.addEventListener('visibilitychange', wake); resize(); wake();
     return () => { wakeRef.current = () => {}; cancelAnimationFrame(frame); observer.disconnect(); accentObserver.disconnect(); document.removeEventListener('visibilitychange', wake); };
   }, [powerMode]);
-  return <canvas className="mobile-visualizer" ref={canvasRef} aria-label={native ? "Audio visualization unavailable for Android playback" : "Audio-reactive visualizer. No microphone access is used."} />;
+  return <canvas className="mobile-visualizer" ref={canvasRef} aria-label={native && !nativeCapture ? "Audio visualization not enabled" : "Audio-reactive playback visualizer"} />;
 }

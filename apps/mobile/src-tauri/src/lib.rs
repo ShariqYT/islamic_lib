@@ -139,6 +139,21 @@ async fn catalog_detail(kind: String, slug: String, page: u32) -> Result<serde_j
     serde_json::from_slice(&bytes).map_err(|_| "Invalid catalog response".into())
 }
 
+/// Public recommendations for one validated recording; the host and route are fixed.
+#[tauri::command]
+async fn catalog_related(id: String) -> Result<serde_json::Value, String> {
+    if !valid_object_id(&id) { return Err("Invalid recording identifier".into()); }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "Could not initialize network client")?;
+    let mut response = client.get("https://islamiclib.vercel.app/api/catalog/autoplay").query(&[("after", id.as_str()), ("exclude", id.as_str()), ("limit", "5")]).send().await.map_err(|_| "Could not load recommendations")?;
+    if !response.status().is_success() { return Err("Recommendations unavailable".into()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not load recommendations")? {
+        if bytes.len() + chunk.len() > 1_000_000 { return Err("Catalog response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid catalog response".into())
+}
+
 /// Fetch only a known Hisn chapter; callers cannot select an arbitrary host.
 #[tauri::command]
 async fn hisn_chapter(id: u32) -> Result<serde_json::Value, String> {
@@ -584,7 +599,7 @@ pub fn run() {
         .plugin(tauri_plugin_playback::init())
         .plugin(tauri_plugin_notification::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client")), std::sync::atomic::AtomicBool::new(false)))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, catalog_lyrics, hisn_chapter, account_favorites, account_favorite, account_notifications, account_playlists, account_settings, account_player_state, account_history_write, account_reminders, account_sign_in, account_sign_out, account_status, account_media_url, account_download, remove_download, quran_audio_download, quran_audio_downloads, remove_quran_audio_download, send_feedback, send_copyright_report])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, catalog_detail, catalog_related, catalog_lyrics, hisn_chapter, account_favorites, account_favorite, account_notifications, account_playlists, account_settings, account_player_state, account_history_write, account_reminders, account_sign_in, account_sign_out, account_status, account_media_url, account_download, remove_download, quran_audio_download, quran_audio_downloads, remove_quran_audio_download, send_feedback, send_copyright_report])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }

@@ -30,3 +30,13 @@ export function scanMusicFoldersNative(): Promise<{ items: DeviceLibraryItem[] }
 export function removeMusicFolderNative(uri: string): Promise<unknown> { return invoke('plugin:playback|remove_music_folder', { uri }); }
 export function setMusicItemExcludedNative(uri: string, excluded: boolean): Promise<unknown> { return invoke('plugin:playback|set_music_item_excluded', { uri, excluded }); }
 export function listenNative(handler: (event: NativePlaybackEvent) => void) { return addPluginListener<NativePlaybackEvent>('playback', 'playback-state', handler); }
+
+/** Android requires RECORD_AUDIO for the playback-session Visualizer, even though it does not capture microphone audio. */
+export async function requestVisualizationPermission(): Promise<boolean> {
+  let state = await invoke<{ audioVisualization?: string }>('plugin:playback|check_permissions');
+  if (state.audioVisualization === 'prompt' || state.audioVisualization === 'prompt-with-rationale') state = await invoke('plugin:playback|request_permissions', { permissions: ['audioVisualization'] });
+  return state.audioVisualization === 'granted';
+}
+export function startNativeVisualizer(): Promise<unknown> { return invoke('plugin:playback|visualizer_start'); }
+export function readNativeVisualizer(): Promise<{ frequency: number[]; waveform: number[] }> { return invoke('plugin:playback|visualizer_read'); }
+export function stopNativeVisualizer(): Promise<unknown> { return invoke('plugin:playback|visualizer_stop'); }
