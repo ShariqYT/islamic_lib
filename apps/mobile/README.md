@@ -17,6 +17,17 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 
 Persistent account sessions, native device-library scanning, verified background audio and media notification controls, casting, Android equalizer, native background downloads, persistent queue, account-synced playlists, offline recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
 
+## Windows signed ARM64 release APK
+
+The Tauri migration has its own `build-android-release.bat`; the similarly named script in `apps/mobile-rn` builds the existing React Native app. The Tauri script builds an APK only, signs and verifies it using your own keystore, and stages it as `dist-releases/IslamicLib-Tauri-Android-arm64.apk` without overwriting the existing app's release asset. This is a release-mode build of an incomplete migration, **not a production-ready release**.
+
+1. Install the prerequisites below, Android SDK build tools with `zipalign` supporting `-P 16`, and the ARM64 Rust target. Keep the keystore backed up outside this repository. Never paste passwords into chat or commit them.
+2. In a local PowerShell session set `ISLAMICLIB_ANDROID_KEYSTORE` to the absolute path of your own keystore and `ISLAMICLIB_ANDROID_KEY_ALIAS` to its alias. Set `ISLAMICLIB_ANDROID_STORE_PASSWORD` and (if different) `ISLAMICLIB_ANDROID_KEY_PASSWORD` locally. Use an appropriate secure way to supply the values in your environment; the batch script does not print or save them. Do not use the existing app's release key without reviewing the separate application ID and release plan.
+3. Run `apps\mobile\build-android-release.bat` from the repository root. It checks dependencies, runs the frontend build and tests, generates the project if needed, applies the icon, builds an ARM64 release APK, aligns it, signs it with the supplied key, and verifies it before staging. Gradle-signed release APKs are intentionally rejected by this script to avoid accidentally publishing with a different key.
+4. The output goes to `dist-releases\IslamicLib-Tauri-Android-arm64.apk`. Inspect the printed certificate fingerprint before installation. A previously staged file is left untouched if a build fails; do not mistake it for a fresh build.
+
+The batch script has not been run in this environment (Windows, Java, Rust and the Android SDK are unavailable). It must be validated on the build machine. Its output will not update the existing React Native app because the application IDs differ.
+
 ## Setup and build
 
 1. Install Node.js, Rust via rustup, Android Studio, its JDK, Android SDK, platform tools, build tools, command-line tools and NDK. Configure `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` as described in [Tauri's prerequisites](https://v2.tauri.app/start/prerequisites/).
