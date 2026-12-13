@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'react';
+import { currentWebAnalyser } from './audio-effects';
 import type { VisualizerFps, VisualizerMode, VisualizerQuality } from './player-preferences';
 
-type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; powerMode: 'power-saver' | 'balanced' | 'performance' };
+type Props = { mode: VisualizerMode; quality: VisualizerQuality; fps: VisualizerFps; playing: boolean; native: boolean; powerMode: 'power-saver' | 'balanced' | 'performance' };
 
-/** Desktop-inspired decorative renderer. It does not access the microphone. */
-export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Props) {
+/** Visualizes the actual Web Audio output; no microphone capture is used. */
+export function MobileVisualizer({ mode, quality, fps, playing, native, powerMode }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef({ mode, quality, fps, playing, powerMode });
+  const propsRef = useRef({ mode, quality, fps, playing, native, powerMode });
   const wakeRef = useRef<() => void>(() => {});
-  useEffect(() => { propsRef.current = { mode, quality, fps, playing, powerMode }; wakeRef.current(); }, [mode, quality, fps, playing, powerMode]);
+  useEffect(() => { propsRef.current = { mode, quality, fps, playing, native, powerMode }; wakeRef.current(); }, [mode, quality, fps, playing, native, powerMode]);
   useEffect(() => {
     if (powerMode === 'power-saver') return;
     const canvas = canvasRef.current;
@@ -17,6 +18,8 @@ export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Pro
     let frame = 0, previous = 0, last = 0, width = 1, height = 1, energy = propsRef.current.playing ? 1 : 0;
     let accent = { r: 184, g: 166, b: 255 }, accentHex = '', nebulaAngle = 0, ncsAngle = 0;
     const values = new Float32Array(120);
+    let frequencyData: Uint8Array<ArrayBuffer> | null = null;
+    let timeData: Uint8Array<ArrayBuffer> | null = null;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -38,23 +41,31 @@ export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Pro
     const draw = (now: number) => {
       const p = propsRef.current;
       const dt = previous ? Math.min(0.1, (now - previous) / 1000) : 1 / 60; previous = now;
-      const target = p.playing ? 1 : 0;
-      energy = reducedMotion ? target : energy + (target - energy) * (1 - Math.exp(-2.7 * dt));
-      if (Math.abs(target - energy) < .004) energy = target;
+      if (p.native) { energy = 0; values.fill(0); }
+      const analyser = p.native ? null : currentWebAnalyser();
+      if (analyser && p.playing) {
+        if (!frequencyData || frequencyData.length !== analyser.frequencyBinCount) frequencyData = new Uint8Array(analyser.frequencyBinCount);
+        if (!timeData || timeData.length !== analyser.fftSize) timeData = new Uint8Array(analyser.fftSize);
+        analyser.getByteFrequencyData(frequencyData);
+        analyser.getByteTimeDomainData(timeData);
+      } else { frequencyData = null; timeData = null; }
+      const bass = frequencyData ? frequencyData.slice(1, 12).reduce((sum, value) => sum + value, 0) / (11 * 255) : 0;
+      const target = bass;
+      energy = reducedMotion ? target : energy + (target - energy) * (1 - Math.exp(-8 * dt));
+      if (!p.playing && energy < .004) energy = 0;
       const { r, g, b } = accent;
-      const t = now / 1000;
       context.clearRect(0, 0, width, height);
       context.globalAlpha = 1;
       const bg = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * .62);
-      bg.addColorStop(0, `rgba(${r},${g},${b},${.08 + energy * .08})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
+      bg.addColorStop(0, `rgba(${r},${g},${b},${.05 + energy * .12})`); bg.addColorStop(1, 'rgba(0,0,0,0)');
       context.fillStyle = bg; context.fillRect(0, 0, width, height);
       const quality = p.powerMode === 'balanced' ? 'efficient' : p.quality;
       const limit = quality === 'efficient' ? 36 : quality === 'balanced' ? 60 : 84;
       for (let i = 0; i < values.length; i++) {
-        const q = i / 120;
-        const envelope = Math.max(.28, 1 - Math.abs(q - .42) * 1.35);
-        const wave = Math.sin(t * 2.4 + i * .38) * .55 + Math.sin(t * 3.9 + i * .15 + 1.7) * .3 + Math.sin(t * 1.2 + i * 1.02 + 4.2) * .18;
-        values[i] = (.12 + Math.max(.05, (.54 + wave * .42) * envelope) * energy) * (.68 + .32 * Math.sin(t * 1.2 + i * .1));
+        const bin = frequencyData ? Math.min(frequencyData.length - 1, Math.floor((i / values.length) ** 2.1 * frequencyData.length * .72)) : 0;
+        const targetValue = frequencyData ? (frequencyData[bin] ?? 0) / 255 : 0;
+        const previousValue = values[i] ?? 0;
+        values[i] = previousValue + (targetValue - previousValue) * (targetValue > previousValue ? .5 : .13);
       }
       context.fillStyle = `rgb(${r},${g},${b})`; context.strokeStyle = `rgb(${r},${g},${b})`;
       context.lineCap = 'round'; context.lineJoin = 'round';
@@ -63,8 +74,9 @@ export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Pro
         gradient.addColorStop(0, `rgba(${r},${g},${b},.05)`); gradient.addColorStop(.2, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(.8, `rgba(${r},${g},${b},.95)`); gradient.addColorStop(1, `rgba(${r},${g},${b},.05)`);
         context.strokeStyle = gradient; context.lineWidth = 2; context.beginPath();
         for (let i = 0; i <= 180; i++) {
-          const q = i / 180, envelope = Math.sin(q * Math.PI);
-          const y = height / 2 + Math.sin(q * 25 + t * 5.2) * height * (.23 + .08 * energy) * envelope;
+          const q = i / 180;
+          const sample = timeData ? (timeData[Math.min(timeData.length - 1, Math.floor(q * timeData.length))] ?? 128) : 128;
+          const y = height / 2 + ((sample - 128) / 128) * height * .42;
           if (!i) context.moveTo(0, y); else context.lineTo(q * width, y);
         }
         context.stroke(); context.globalAlpha = .18; context.lineWidth = 7; context.stroke(); context.globalAlpha = 1;
@@ -120,8 +132,8 @@ export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Pro
       const p = propsRef.current;
       const interval = p.powerMode === 'balanced' ? Math.max(1000 / 30, p.fps === 'auto' ? 0 : 1000 / p.fps) : p.fps === 'auto' ? 0 : 1000 / p.fps;
       if (!last || !interval || now - last >= interval - 2) { draw(now); last = now; }
-      const settled = !p.playing && energy < .005;
-      if (!settled && !document.hidden && !reducedMotion) frame = requestAnimationFrame(step);
+      const settled = !p.playing && energy < .005 && values.every((value) => value < .005);
+      if (!settled && !p.native && !document.hidden && !reducedMotion) frame = requestAnimationFrame(step);
     };
     const wake = () => {
       if (reducedMotion) { draw(performance.now()); return; }
@@ -134,5 +146,5 @@ export function MobileVisualizer({ mode, quality, fps, playing, powerMode }: Pro
     observer.observe(canvas); document.addEventListener('visibilitychange', wake); resize(); wake();
     return () => { wakeRef.current = () => {}; cancelAnimationFrame(frame); observer.disconnect(); accentObserver.disconnect(); document.removeEventListener('visibilitychange', wake); };
   }, [powerMode]);
-  return <canvas className="mobile-visualizer" ref={canvasRef} aria-label="Decorative music visualizer. No microphone access is used." />;
+  return <canvas className="mobile-visualizer" ref={canvasRef} aria-label={native ? "Audio visualization unavailable for Android playback" : "Audio-reactive visualizer. No microphone access is used."} />;
 }
