@@ -1,10 +1,6 @@
 {
   "name": "islamiclib-mobile",
-<<<<<<< HEAD
   "version": "1.2.3",
-=======
-  "version": "1.2.0",
->>>>>>> bca7a15e8c1b07dc2b404491795b2e6513d251ce
   "private": true,
   "type": "module",
   "license": "UNLICENSED",

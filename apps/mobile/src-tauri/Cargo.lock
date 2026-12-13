@@ -1687,11 +1687,7 @@ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
 
 [[package]]
 name = "islamiclib-mobile"
-<<<<<<< HEAD
 version = "1.2.3"
-=======
-version = "1.2.0"
->>>>>>> bca7a15e8c1b07dc2b404491795b2e6513d251ce
 dependencies = [
  "reqwest 0.12.28",
  "serde",
