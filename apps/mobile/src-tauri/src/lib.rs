@@ -122,6 +122,37 @@ fn account_sign_out(state: tauri::State<'_, AccountClient>) -> Result<(), String
     Ok(())
 }
 
+/// Account favorites use fixed routes and never expose session cookies to the webview.
+#[tauri::command]
+async fn account_favorites(state: tauri::State<'_, AccountClient>, page: u32) -> Result<serde_json::Value, String> {
+    if page == 0 || page > 10_000 { return Err("Invalid page".into()); }
+    let client = account_client(&state)?;
+    let response = client.get("https://islamiclib.vercel.app/api/library/favorites")
+        .query(&[("page", page.to_string()), ("limit", "50".to_string())])
+        .send().await.map_err(|_| "Could not load favorites")?;
+    if !response.status().is_success() { return Err("Could not load favorites. Sign in again if your session expired.".into()); }
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not load favorites")? {
+        if bytes.len() + chunk.len() > 2_000_000 { return Err("Favorites response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid favorites response".into())
+}
+
+#[tauri::command]
+async fn account_favorite(state: tauri::State<'_, AccountClient>, track_id: String, favorite: bool) -> Result<(), String> {
+    if track_id.len() != 24 || !track_id.bytes().all(|b| b.is_ascii_hexdigit()) { return Err("Invalid recording identifier".into()); }
+    let client = account_client(&state)?;
+    let endpoint = "https://islamiclib.vercel.app/api/library/favorites";
+    let request = if favorite { client.post(endpoint) } else { client.delete(endpoint) };
+    let response = request.header("Origin", "https://islamiclib.vercel.app")
+        .json(&serde_json::json!({"trackId": track_id}))
+        .send().await.map_err(|_| "Could not update favorites")?;
+    if !response.status().is_success() { return Err("Could not update favorites. Sign in again if your session expired.".into()); }
+    Ok(())
+}
+
 fn valid_slug(slug: &str) -> bool {
     !slug.is_empty() && slug.len() <= 300 && slug.chars().all(|ch| ch.is_alphanumeric() || ch == '-' || ('\u{300}'..='\u{36f}').contains(&ch))
 }
@@ -220,7 +251,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, catalog_discovery, hisn_chapter, account_favorites, account_favorite, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
