@@ -5,7 +5,6 @@ rem Only stage a freshly built, aligned, verified APK signed with the user's key
 cd /d "%~dp0"
 
 echo IslamicLib Tauri Android - ARM64 release build
-echo WARNING: migration is incomplete and has not been validated for production.
 echo.
 
 where node >nul 2>nul || (echo ERROR: Node.js is required.& exit /b 1)
