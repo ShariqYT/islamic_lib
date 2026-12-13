@@ -101,7 +101,7 @@ function translate(text: string, language: UiLanguage) {
 
 function localize(node: React.ReactNode, language: UiLanguage): React.ReactNode {
   if (typeof node === 'string') return translate(node, language);
-  if (Array.isArray(node)) return node.map((child) => localize(child, language));
+  if (Array.isArray(node)) return React.Children.map(node, (child) => localize(child, language));
   if (!React.isValidElement(node)) return node;
   const element = node as React.ReactElement<Record<string, unknown>>;
   const props = { ...element.props };

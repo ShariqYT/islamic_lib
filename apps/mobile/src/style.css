@@ -205,3 +205,11 @@
 @media(max-height:520px) and (orientation:landscape) and (max-width:759px){.player-sheet-content{display:block}.player-identity .player-cover{width:min(48vw,220px)}}
 /* The immersive player must sit above persistent app chrome, but below dialogs. */
 .player-expanded{z-index:30}
+
+/* Equalizer is a focused sheet on phones and a dialog on tablets. */
+.eq-dialog-backdrop{position:fixed;inset:0;z-index:110;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:rgba(4,6,12,.76);overscroll-behavior:contain}
+.eq-dialog{display:flex;flex-direction:column;width:min(100%,560px);max-height:min(85dvh,720px);min-width:0;overflow:hidden;border:1px solid var(--surface-3);border-radius:22px;background:var(--bg-elev);color:var(--text);box-shadow:0 24px 70px #0008}
+.eq-dialog:focus{outline:none}.eq-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--surface-3)}.eq-dialog-header h2{margin:4px 0 0;font-size:21px;line-height:1.2}.eq-dialog-header .eyebrow{margin:0}.eq-dialog-header .icon-button{flex:none}
+.eq-dialog-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 22px}.eq-dialog .equalizer-panel{margin:0;padding:0;background:transparent;border:0}.eq-dialog .eq-band{min-height:48px}.eq-dialog .eq-presets{overscroll-behavior-inline:contain}.eq-dialog .eq-reset{min-height:44px}.eq-dialog .tool-panel-head>div{min-width:0}.eq-dialog .tool-panel-head small{display:block;overflow-wrap:anywhere}
+@media(min-width:600px){.eq-dialog-backdrop{align-items:center;padding:24px}.eq-dialog{border-radius:24px}}
+@media(max-height:480px){.eq-dialog-backdrop{padding:8px}.eq-dialog{max-height:calc(100dvh - 16px)}.eq-dialog-header{padding:10px 16px}.eq-dialog-body{padding:12px 16px}}

@@ -24,7 +24,7 @@ import { DhikrCounter } from './dhikr';
 import { androidPlaybackAvailable, listenNative, playNative, setNativeQueue, pauseNative, resumeNative, stopNative, nativeStatus, seekNative, chooseMusicFolderNative, chooseAudioFilesNative, scanMusicFoldersNative, removeMusicFolderNative, setMusicItemExcludedNative, openExternalNative, enterPictureInPictureNative, type NativePlaybackEvent, type NativeQueueSource } from './native-player';
 import { openCastPickerNative, openOutputPickerNative, setNativeEqualizer, setNativePlaybackSpeed, setNativeVolume } from './native-player';
 import { ArtworkBackdrop } from './artwork-backdrop';
-import { EqualizerPanel } from './equalizer-panel';
+import { EqualizerDialog } from './equalizer-dialog';
 import { defaultPlayerPreferences, readPlayerPreferences, savePlayerPreferences, type PlayerPreferences } from './player-preferences';
 import { resumeWebAudio, setWebEqualizer } from './audio-effects';
 import { DEFAULT_DARK_THEME, DEFAULT_LIGHT_THEME, themeAccent, themeMode } from '../../desktop/src/lib/themes';
@@ -190,7 +190,8 @@ function App() {
   const [playerSettings, setPlayerSettings] = useState<PlayerPreferences>(readPlayerPreferences);
   const [nativeActive, setNativeActive] = useState(false);
   const [castConnected, setCastConnected] = useState(false);
-  const [playerTab, setPlayerTab] = useState<'lyrics' | 'queue' | 'equalizer'>('lyrics');
+  const [playerTab, setPlayerTab] = useState<'lyrics' | 'queue'>('lyrics');
+  const [equalizerOpen, setEqualizerOpen] = useState(false);
   const [visualizerOpen, setVisualizerOpen] = useState(true);
   const [playerNotice, setPlayerNotice] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -332,7 +333,7 @@ function App() {
       } else if (key === 's') toggleShuffle();
       else if (key === 'r') cycleRepeat();
       else if (key === 'f' && playingLocal) void toggleFavorite(playingLocal);
-      else if (key === 'e') { setPlayerExpanded(true); setPlayerTab('equalizer'); }
+      else if (key === 'e') { setPlayerExpanded(true); setEqualizerOpen(true); }
       else if (key === 'q') { setPlayerExpanded(true); setPlayerTab('queue'); }
       else if (key === 'p' && androidPlaybackAvailable()) void enterPictureInPictureNative().catch(() => setPlayerNotice('Android could not open picture-in-picture.'));
       else if (key === 'z') setZenMode((value) => !value);
@@ -961,6 +962,7 @@ function App() {
     else { resumeWebAudio(); void audio.current?.play().catch(() => setAudioError('Audio could not be played.')); }
   }
   function closePlayer() { audio.current?.pause(); if (engine.current === 'native') void stopNative().catch(() => undefined); setNativeActive(false); setZenMode(false); setPlaying(null); }
+  useEffect(() => { if (!playing || !playerExpanded) setEqualizerOpen(false); }, [playing, playerExpanded]);
   const castEligible = Boolean(playing?.nativeUri?.startsWith('https://'));
 
   return <LocalizedTree language={appSettings.language}><div className="app">
@@ -1029,7 +1031,7 @@ function App() {
         </div>
         <div className="player-quick-tools">
           {playingLocal && <button className={`player-tool${playingLocal.favorite ? ' selected' : ''}`} onClick={() => void toggleFavorite(playingLocal)}><Heart size={18} fill={playingLocal.favorite ? 'currentColor' : 'none'}/><span>Favorite</span></button>}
-          <button className={`player-tool${playerTab === 'equalizer' ? ' selected' : ''}`} aria-pressed={playerTab === 'equalizer'} onClick={() => setPlayerTab('equalizer')}><AudioLines size={18}/><span>Equalizer</span></button>
+          <button className={`player-tool${equalizerOpen ? ' selected' : ''}`} aria-haspopup="dialog" aria-expanded={equalizerOpen} onClick={() => setEqualizerOpen(true)}><AudioLines size={18}/><span>Equalizer</span></button>
           <button className={`player-tool${playerTab === 'queue' ? ' selected' : ''}`} aria-pressed={playerTab === 'queue'} onClick={() => setPlayerTab('queue')}><ListMusic size={18}/><span>Queue · {queue.length}</span></button>
           <button className="player-tool" onClick={() => { const speeds = [.5, .75, 1, 1.25, 1.5, 1.75, 2]; const index = speeds.indexOf(playerSettings.speed); updatePlayerSettings({ ...playerSettings, speed: speeds[(index + 1 + speeds.length) % speeds.length]! }); }}><Gauge size={18}/><span>{playerSettings.speed.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}×</span></button>
           {nativeActive && <>{(castEligible || castConnected) && <button className={`player-tool${castConnected ? ' selected' : ''}`} onClick={() => void openCastPicker()}><Cast size={18}/><span>{castConnected ? 'Casting' : 'Cast'}</span></button>}<button className="player-tool" onClick={() => void openOutputPicker()}><Radio size={18}/><span>Output</span></button></>}
@@ -1039,14 +1041,14 @@ function App() {
         {playerNotice && <p className="player-notice" role="status">{playerNotice}<button className="text-button" onClick={() => setPlayerNotice('')}>Dismiss</button></p>}
         <section className="visualizer-panel"><header className="tool-panel-head"><div><p className="eyebrow">VISUALIZER</p><strong>Audio visualizer</strong><small>{nativeActive ? 'Unavailable for Android playback and Cast' : 'Reacts to the audio output · no microphone'}</small></div><button className="text-button" onClick={() => setVisualizerOpen(!visualizerOpen)}>{visualizerOpen ? 'Hide' : 'Show'}</button></header>{visualizerOpen && <><div className="visualizer-settings"><label className="field">Style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label><label className="field">Detail<select value={playerSettings.visualizerQuality} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerQuality: event.target.value as PlayerPreferences['visualizerQuality'] })}><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="high">High</option></select></label><label className="field">Frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div><React.Suspense fallback={null}><MobileVisualizer mode={playerSettings.visualizerMode} quality={playerSettings.visualizerQuality} fps={playerSettings.visualizerFps} playing={isPlaying} native={nativeActive} powerMode={appSettings.powerMode}/></React.Suspense></>}</section>
         </div><div className="player-side">
-        <div className="player-tabs" role="tablist" aria-label="Player panels">{([{ id: 'lyrics', label: 'Lyrics' }, { id: 'queue', label: `Queue (${queue.length})` }, { id: 'equalizer', label: 'Equalizer' }] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={playerTab === tab.id} onClick={() => setPlayerTab(tab.id)}>{tab.label}</button>)}</div>
+        <div className="player-tabs" role="tablist" aria-label="Player panels">{([{ id: 'lyrics', label: 'Lyrics' }, { id: 'queue', label: `Queue (${queue.length})` }] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={playerTab === tab.id} onClick={() => setPlayerTab(tab.id)}>{tab.label}</button>)}</div>
         {playerTab === 'lyrics' && <React.Suspense fallback={<p className="footnote">Loading lyrics…</p>}><LyricsPanel key={playing.id} lyrics={playing.lyrics} catalogLyrics={playing.catalogLyrics} elapsed={position} powerMode={appSettings.powerMode} onSeek={seekTo} isCatalog={playing.id.startsWith('catalog:')} loading={lyricsLoad?.id === playing.id && lyricsLoad.status === 'loading'} loadError={lyricsLoad?.id === playing.id && lyricsLoad.status === 'error'} onRetry={() => setLyricsRetry((value) => value + 1)}/></React.Suspense>}
-        {playerTab === 'equalizer' && <EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} note={nativeActive ? 'Android Media3 effects · online catalog and downloads' : 'Web Audio filters · local in-app playback'}/>}
         {playerTab === 'queue' && <section className="player-queue"><header className="tool-panel-head"><div><p className="eyebrow">UP NEXT</p><strong>{queue.length} queued recordings</strong></div><div><button className="text-button" onClick={shuffleQueue} disabled={queue.length < 2}><Shuffle size={16}/> Shuffle</button><button className="text-button" onClick={() => setQueue([])} disabled={!queue.length}>Clear</button></div></header>{queue.map((entry, index) => <div className="queue-row" key={`${entry.id}-${index}`}><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{entry.title}</strong><small>{entry.artist}</small></button><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${entry.title} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${entry.title} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${entry.title} from queue`}><X size={18}/></button></div>)}{queue.length === 0 && <p className="footnote">Add recordings from your library to build a queue.</p>}</section>}
         {nativeActive && !castConnected && <SleepTimer/>}
         </div>
       </div>
     </section>}
+    <EqualizerDialog open={Boolean(playing && playerExpanded && equalizerOpen)} onClose={() => setEqualizerOpen(false)} settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} note={nativeActive ? 'Android Media3 effects · local playback' : 'Web Audio filters · local in-app playback'}/>
     {zenMode && playing && <section className="zen-mode" role="dialog" aria-modal="true" aria-label="Zen mode">
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="zen-backdrop"/>}
       <header><span className="eyebrow">ZEN MODE</span><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
