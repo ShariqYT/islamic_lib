@@ -6,20 +6,20 @@ struct Playback<R: Runtime>(tauri::plugin::PluginHandle<R>);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PlayRequest { uri: String, title: String, artist: String }
+struct PlayRequest { uri: String, title: String, artist: String, playback_id: String }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SeekRequest { position_ms: u64 }
 
 #[tauri::command]
-async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, artist: String) -> Result<serde_json::Value, String> {
+async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, artist: String, playback_id: String) -> Result<serde_json::Value, String> {
     #[cfg(target_os = "android")]
     {
         let handle = app.state::<Playback<R>>().0.clone();
-        return handle.run_mobile_plugin_async("play", PlayRequest { uri, title, artist }).await.map_err(|_| "Could not start Android playback".into());
+        return handle.run_mobile_plugin_async("play", PlayRequest { uri, title, artist, playback_id }).await.map_err(|_| "Could not start Android playback".into());
     }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, uri, title, artist); Err("Android playback is unavailable".into()) }
+    { let _ = (app, uri, title, artist, playback_id); Err("Android playback is unavailable".into()) }
 }
 
 macro_rules! control {

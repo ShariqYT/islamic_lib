@@ -1,1 +1,12 @@
-{"$schema":"../gen/schemas/mobile-schema.json","identifier":"main","description":"Minimum access for the IslamicLib app window","windows":["main"],"permissions":["core:default"]}
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "main",
+  "description": "Minimum access for the IslamicLib app window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "playback:default"
+  ]
+}

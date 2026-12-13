@@ -1,3 +1,3 @@
 [default]
 description = "Playback controls for the IslamicLib Android player"
-permissions = ["allow-play", "allow-pause", "allow-resume", "allow-stop", "allow-status", "allow-seek"]
+permissions = ["allow-play", "allow-pause", "allow-resume", "allow-stop", "allow-status", "allow-seek", "allow-register-listener", "allow-remove-listener"]

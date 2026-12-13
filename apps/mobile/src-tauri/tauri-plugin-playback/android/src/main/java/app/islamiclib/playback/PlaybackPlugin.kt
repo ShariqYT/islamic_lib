@@ -24,6 +24,7 @@ class PlayArgs {
     var uri: String = ""
     var title: String = ""
     var artist: String = ""
+    var playbackId: String = ""
 }
 @InvokeArg
 class SeekArgs { var positionMs: Long = 0 }
@@ -36,10 +37,12 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             val event = JSObject()
             event.put("playing", isPlaying)
+            event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             trigger("playback-state", event)
         }
         override fun onPlaybackStateChanged(playbackState: Int) {
             val event = JSObject()
+            event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             event.put("state", when (playbackState) {
                 Player.STATE_IDLE -> "idle"
                 Player.STATE_BUFFERING -> "buffering"
@@ -51,6 +54,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         }
         override fun onPlayerError(error: PlaybackException) {
             val event = JSObject()
+            event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             event.put("state", "error")
             event.put("message", "Audio could not be played.")
             trigger("playback-state", event)
@@ -104,7 +108,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         val uri = allowedUri(args.uri) ?: run { invoke.reject("Unsupported playback source"); return }
         withController(invoke) { controller ->
             val metadata = MediaMetadata.Builder().setTitle(args.title.take(300)).setArtist(args.artist.take(300)).build()
-            val item = MediaItem.Builder().setUri(uri).setMediaMetadata(metadata).build()
+            val item = MediaItem.Builder().setMediaId(args.playbackId.take(100)).setUri(uri).setMediaMetadata(metadata).build()
             controller.setMediaItem(item)
             controller.prepare()
             controller.play()

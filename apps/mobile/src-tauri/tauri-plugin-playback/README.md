@@ -1,5 +1,7 @@
-# Android playback integration (in progress)
+# Android playback integration
 
-This plugin contains a Media3 `MediaSessionService` and Tauri command bridge. It is not yet registered by the app or connected to its player; the app still uses WebView audio. It is not production ready. The Rust and Kotlin code have not been compiled or exercised on Android. The plugin exposes state events and configures Media3 audio focus/noisy-device handling, but neither is yet connected to the UI.
+This plugin is registered by the Tauri app and routes Quran audio, catalog streams and downloaded recordings to Media3 `MediaSessionService` on Android. Imported IndexedDB recordings still use WebView audio. If the bridge cannot initialize or start, the app falls back to WebView playback; this does not provide native background playback.
 
-Before enabling it: integrate local imported files (currently IndexedDB blobs), native player event subscriptions and queue/notification controls, validate the actual app-data directory for downloaded audio, handle background lifecycle and notification permission, and test on real devices across supported Android versions. Media URLs must be restricted; never pass account cookies or signed URLs to another application as credentials.
+This integration is **not production ready**: the Rust and Kotlin code have not been compiled or exercised on Android. Verify app-private download paths, Android lifecycle, notification permissions, foreground service behavior, system controls and audio focus on devices. Queue advancement currently depends on the WebView receiving playback events; it is not a service-owned native queue. Restoring playback state after activity/process recreation, native playback of imported recordings, artwork in media notifications and casting are not implemented.
+
+Media sources are restricted to the Quran CDN, standard Cloudflare R2 hosts and app-private downloads. Account cookies are not passed to the Android player.
