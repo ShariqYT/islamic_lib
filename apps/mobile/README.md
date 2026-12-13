@@ -6,8 +6,8 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 
 - Android-oriented React/Vite interface, adaptive layout and reduced-motion support. The Android WebView suppresses page zoom, non-input text selection, context menus and overscroll where supported; text fields retain editing and selection. This behavior needs real-device and accessibility verification. Tauri still renders the interface in Android WebView; it is not a native-widget UI.
 - Public catalog search, session-only account sign-in and catalog streaming are implemented through narrow Rust commands. The account session is held in memory; it is not restored after closing the app. Streaming currently accepts standard Cloudflare R2 media hosts only. Android compilation and device playback have not been verified.
-- Bundled surah index; reader reuses the desktop Qur'an service, translations and verse recitation. Chapters are fetched on demand. Recitation requires network access and Android device verification.
-- Prayer calculations and supplications use the desktop resources directly. Prayer calculations are estimates; check local times.
+- Bundled surah index; reader reuses the desktop Qur'an service, translations, verse recitation, tafsir and reading plans. Bookmarks and plan progress are stored locally. Chapters are fetched on demand. Recitation requires network access and Android device verification.
+- Prayer calculations, Qibla bearing, Hijri dates, prayer guides and supplications use the desktop resources directly. The bearing is not a live compass. Prayer calculations are estimates; check local times.
 - The Android Media3 plugin is wired for Qur’an recitation, catalog streams and app-private downloaded recordings; it falls back to WebView playback when unavailable. The integration is uncompiled and unverified on Android. Queue advancement depends on the WebView being active; imported recordings do not use the native service.
 - Permitted catalog downloads are saved to app-private storage for offline playback and removal; download permission is checked by the server. This implementation and its Android asset-protocol access are not yet compiled or device-tested. Downloaded cover images require network access.
 - Catalog artwork and embedded artwork in selected audio are shown in the library and player with centered cover cropping. Catalog artwork redirects to standard Cloudflare R2 hosts. Malformed or unsupported covers fall back to an icon. Android WebView behavior remains unverified.
@@ -15,7 +15,7 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 
 ## Not yet migrated
 
-Persistent account sessions, native device-library scanning, verified background audio and media notification controls, casting, Android equalizer, native background downloads, persistent queue, account-synced playlists, offline recitation, reminders, compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
+Persistent account sessions, native device-library scanning, verified background audio and media notification controls, casting, Android equalizer, native background downloads, persistent queue, account-synced playlists, offline recitation, reminders, live compass, desktop appearance options and settings are **not implemented** here. Do not ship this as a replacement until these are ported and tested on real Android hardware. Data and authentication are not shared with the React Native app. `apps/desktop` and `apps/mobile-rn` remain unchanged.
 
 ## Windows signed ARM64 release APK
 
