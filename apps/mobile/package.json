@@ -20,6 +20,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-notification": "2.6.0",
     "adhan": "4.4.6",
+    "framer-motion": "^15.0.2",
     "lucide-react": "^1.88.0",
     "music-metadata": "^13.4.0",
     "react": "^19.3.1",
