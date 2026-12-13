@@ -7200,3 +7200,6 @@ textarea,
 :root[data-power="balanced"] .zen-artwork-backdrop img { filter: blur(22px) saturate(1.05) !important; }
 :root[data-power="balanced"] .expanded-art-halo,
 :root[data-power="balanced"] .zen-aura { filter: blur(32px) !important; }
+
+.catalog-lyric-seek { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.catalog-lyric-seek:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 import type { CatalogLyrics } from './discovery';
 
@@ -17,7 +17,8 @@ function parseLyrics(value: string): Line[] {
   });
 }
 
-export function LyricsPanel({ lyrics, catalogLyrics, elapsed, powerMode }: { lyrics?: string; catalogLyrics?: CatalogLyrics | null; elapsed: number; powerMode: 'power-saver' | 'balanced' | 'performance' }) {
+export function LyricsPanel({ lyrics, catalogLyrics, elapsed, powerMode, onSeek, loading, loadError, onRetry, isCatalog }: { lyrics?: string; catalogLyrics?: CatalogLyrics | null; elapsed: number; powerMode: 'power-saver' | 'balanced' | 'performance'; onSeek: (seconds: number) => void; loading?: boolean; loadError?: boolean; onRetry: () => void; isCatalog?: boolean }) {
+  const [showTranslation, setShowTranslation] = useState(false);
   const activeRef = useRef<HTMLParagraphElement>(null);
   const lines = useMemo(() => {
     if (catalogLyrics?.lines?.length) return catalogLyrics.lines.map((line) => ({
@@ -36,9 +37,12 @@ export function LyricsPanel({ lyrics, catalogLyrics, elapsed, powerMode }: { lyr
 
   return <LocalizedTree language={useMobileLanguage()}><section className="lyrics-panel" aria-label="Recording lyrics">
     <header className="tool-panel-head"><div><p className="eyebrow">LYRICS</p><strong>{timed ? 'Synced lyrics' : 'Recording lyrics'}</strong></div></header>
-    {!lines.length && !translation ? <p className="footnote">No embedded or sidecar lyrics were found for this recording.</p> : <>
-      {lines.length > 0 && <div className="lyrics-lines" aria-live={timed ? 'off' : undefined}>{lines.map((line, index) => <div key={`${index}-${line.time ?? 'plain'}`} className={`lyrics-line${index === active ? ' is-active' : ''}`}><p ref={index === active ? activeRef : undefined}>{line.text}</p>{line.transliteration && <p className="lyrics-transliteration" dir="auto">{line.transliteration}</p>}{line.translation && <p className="lyrics-translation" dir="auto">{line.translation}</p>}</div>)}</div>}
-      {translation && <div className="lyrics-translation-block"><p className="eyebrow">TRANSLATION{catalogLyrics?.translationLanguage ? ` · ${catalogLyrics.translationLanguage}` : ''}</p>{translation.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={index} dir="auto">{line}</p>)}</div>}
+    {loading ? <p className="footnote">Loading published lyrics…</p> : loadError ? <p className="footnote">Could not load lyrics. <button type="button" className="text-button" onClick={onRetry}>Retry</button></p> : <>
+    {(translation || lines.some(line => line.translation)) && <label>Language <select value={showTranslation ? 'translation' : 'original'} onChange={(event) => setShowTranslation(event.target.value === 'translation')}><option value="original">Original</option><option value="translation">{catalogLyrics?.translationLanguage || 'Translation'}</option></select></label>}
+    {!lines.length && !translation ? <p className="footnote">{isCatalog ? 'No published lyrics are available for this recording.' : 'No embedded or sidecar lyrics were found for this recording.'}</p> : <>
+      {lines.length > 0 && <div className="lyrics-lines" aria-live={timed ? 'off' : undefined}>{lines.map((line, index) => <div key={`${index}-${line.time ?? 'plain'}`} className={`lyrics-line${index === active ? ' is-active' : ''}`}><p ref={index === active ? activeRef : undefined}>{line.time !== null ? <button className="lyric-seek" type="button" onClick={() => onSeek(line.time!)} dir="auto">{showTranslation ? line.translation || line.text : line.text}</button> : (showTranslation ? line.translation || line.text : line.text)}</p>{!showTranslation && line.transliteration && <p className="lyrics-transliteration" dir="auto">{line.transliteration}</p>}{!showTranslation && line.translation && <p className="lyrics-translation" dir="auto">{line.translation}</p>}</div>)}</div>}
+      {translation && showTranslation && <div className="lyrics-translation-block"><p className="eyebrow">TRANSLATION{catalogLyrics?.translationLanguage ? ` · ${catalogLyrics.translationLanguage}` : ''}</p>{translation.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={index} dir="auto">{line}</p>)}</div>}
+    </>}
     </>}
   </section></LocalizedTree>;
 }

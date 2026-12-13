@@ -101,3 +101,5 @@
 :root[data-power="balanced"] .settings-card{backdrop-filter:blur(8px) saturate(110%);-webkit-backdrop-filter:blur(8px) saturate(110%);box-shadow:0 5px 18px #0002}
 .lyrics-line{padding:4px 0}.lyrics-line>p:first-child{margin:4px 0}.lyrics-line.is-active>p:first-child{color:var(--accent);font-weight:750}.lyrics-transliteration,.lyrics-translation{margin:2px 0 4px!important;color:var(--text-2)!important;font-size:12px!important;line-height:1.5!important}.lyrics-translation{color:var(--text)!important}.lyrics-translation-block{margin-top:16px;padding-top:12px;border-top:1px solid var(--surface-3)}.lyrics-translation-block>p:not(.eyebrow){margin:7px 0;line-height:1.65}
 :root[data-power="power-saver"]{scroll-behavior:auto!important}
+
+.lyric-seek{font:inherit;color:inherit;text-align:start;background:none;border:0;padding:0;cursor:pointer}.lyric-seek:focus-visible{outline:2px solid var(--accent);outline-offset:3px}

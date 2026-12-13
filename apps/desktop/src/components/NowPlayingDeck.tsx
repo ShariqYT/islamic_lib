@@ -33,7 +33,7 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { EqPanel } from "./EqPanel";
 import { SleepTimer } from "./SleepTimer";
 import { Particles } from "./Particles";
-import { SeekBar } from "./SeekBar";
+import { SeekBar, seekTo } from "./SeekBar";
 import { VISUALIZER_OPTIONS } from "../lib/visualizer";
 import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
@@ -101,7 +101,7 @@ export function ExpandedStage() {
   const favorite = track ? favorites.includes(track.id) : false;
 
   useEffect(() => {
-    if (!expanded || !isCatalogTrack || !track?.slug || track.catalogLyrics !== undefined) {
+    if (!expanded || !isCatalogTrack || !track?.slug) {
       setCatalogLyricsState(null);
       return;
     }
@@ -110,13 +110,15 @@ export function ExpandedStage() {
     setCatalogLyricsState({ trackId, status: "loading" });
     void getTrackLyrics(track.slug).then(({ lyrics }) => {
       if (cancelled || usePlayer.getState().currentId !== track.id) return;
-      usePlayer.getState().addOnlineTracks([{ ...track, catalogLyrics: lyrics }]);
+      const latest = usePlayer.getState().tracks.find((item) => item.id === trackId);
+      if (latest) usePlayer.getState().addOnlineTracks([{ ...latest, catalogLyrics: lyrics }]);
+      setCatalogLyricsState(null);
     }).catch(() => {
       if (cancelled || usePlayer.getState().currentId !== trackId) return;
       setCatalogLyricsState({ trackId, status: "error" });
     });
     return () => { cancelled = true; };
-  }, [expanded, isCatalogTrack, track?.id, track?.slug, track?.source, track?.catalogLyrics, lyricsRetryKey]);
+  }, [expanded, isCatalogTrack, track?.id, track?.slug, track?.source, lyricsRetryKey]);
 
   return (
     <AnimatePresence>
@@ -340,7 +342,6 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
   const currentId = usePlayer((s) => s.currentId);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
-  const isCatalogTrack = Boolean(track && (track.source === "online" || (track.source === "download" && track.slug)));
   const queue = usePlayer((s) => s.queue);
   const removeQueued = usePlayer((s) => s.removeQueued);
   const moveInQueue = usePlayer((s) => s.moveInQueue);
@@ -437,7 +438,7 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
         {active === "lyrics" && (track ? <Lyrics
           track={track}
           elapsed={elapsed}
-          loading={isCatalogTrack && track.catalogLyrics === undefined && !(catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "error")}
+          loading={Boolean(track.slug && catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "loading")}
           loadError={catalogLyricsState?.trackId === track.id && catalogLyricsState.status === "error"}
           onRetry={onRetryLyrics}
         /> : null)}
@@ -525,6 +526,8 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
 }
 
 function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track; elapsed: number; loading: boolean; loadError: boolean; onRetry: () => void }) {
+  const [showTranslation, setShowTranslation] = useState(false);
+  useEffect(() => { setShowTranslation(false); }, [track.id]);
   const isCatalogTrack = track.source === "online" || (track.source === "download" && Boolean(track.slug));
   if (loading) return (
     <div className="lyrics-panel">
@@ -546,11 +549,12 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
     if (synced.length) return (
       <div className="lyrics-panel expanded-lyrics">
         <span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>
+        {(catalog.unsyncedTranslation || synced.some((line) => line.translation)) && <label>Language <select value={showTranslation ? "translation" : "original"} onChange={(event) => setShowTranslation(event.target.value === "translation")}><option value="original">Original</option><option value="translation">{catalog.translationLanguage || "Translation"}</option></select></label>}
         {synced.map((line, index) => (
           <div key={`${index}-${line.startMs}`} className={`catalog-lyric-line ${index === current ? "lyric-current" : ""}`}>
-            <p>{line.text}</p>
-            {line.transliteration && <p className="lyric-sub" dir="auto">{line.transliteration}</p>}
-            {line.translation && <p className="lyric-translation" dir="auto">{line.translation}</p>}
+            <p><button type="button" className="catalog-lyric-seek" dir="auto" onClick={() => seekTo(line.startMs / 1000)}>{showTranslation ? line.translation || line.text : line.text}</button></p>
+            {!showTranslation && line.transliteration && <p className="lyric-sub" dir="auto">{line.transliteration}</p>}
+            {!showTranslation && line.translation && <p className="lyric-translation" dir="auto">{line.translation}</p>}
           </div>
         ))}
       </div>

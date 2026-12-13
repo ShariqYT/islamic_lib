@@ -135,25 +135,25 @@ function App() {
   const [playing, setPlaying] = useState<LocalTrack | null>(null);
   const [surahSummaries, setSurahSummaries] = useState<SurahSummary[]>([]);
   const [duas, setDuas] = useState<Dua[]>([]);
+  const [lyricsLoad, setLyricsLoad] = useState<{ id: string; status: 'loading' | 'error' } | null>(null);
+  const [lyricsRetry, setLyricsRetry] = useState(0);
+  const playingId = playing?.id;
   useEffect(() => {
-    const current = playing;
-    if (!current?.id.startsWith('catalog:') || current.catalogLyrics !== undefined) return;
-    const slug = current.id.slice('catalog:'.length);
+    if (!playingId?.startsWith('catalog:')) { setLyricsLoad(null); return; }
+    const slug = playingId.slice('catalog:'.length);
     let active = true;
-    const request = cachedCatalogRequest(`detail:track:${slug}:page:1`, () => isTauri()
-      ? invoke<{ detail: { lyrics?: CatalogLyrics | null } }>('catalog_detail', { kind: 'track', slug, page: 1 })
-      : fetch(`https://islamiclib.vercel.app/api/catalog/detail/track/${encodeURIComponent(slug)}?page=1`).then(async (response) => {
+    setLyricsLoad({ id: playingId, status: 'loading' });
+    const request = cachedCatalogRequest(`lyrics:${slug}`, () => isTauri()
+      ? invoke<{ lyrics: CatalogLyrics | null }>('catalog_lyrics', { slug })
+      : fetch(`https://islamiclib.vercel.app/api/catalog/tracks/${encodeURIComponent(slug)}/lyrics`).then(async (response) => {
         if (!response.ok) throw new Error('Catalog lyrics unavailable');
-        return response.json() as Promise<{ detail: { lyrics?: CatalogLyrics | null } }>;
-      }),
-    { ttlMs: catalogCacheTtl.detail });
-    void request.then(({ detail }) => {
-      if (active) setPlaying((item) => item?.id === current.id ? { ...item, catalogLyrics: detail.lyrics ?? null } : item);
-    }).catch(() => {
-      if (active) setPlaying((item) => item?.id === current.id ? { ...item, catalogLyrics: null } : item);
-    });
+        return response.json() as Promise<{ lyrics: CatalogLyrics | null }>;
+      }), { ttlMs: catalogCacheTtl.detail });
+    void request.then(({ lyrics }) => {
+      if (active) { setPlaying((item) => item?.id === playingId ? { ...item, catalogLyrics: lyrics ?? null } : item); setLyricsLoad(null); }
+    }).catch(() => { if (active) setLyricsLoad({ id: playingId, status: 'error' }); });
     return () => { active = false; };
-  }, [playing]);
+  }, [playingId, lyricsRetry]);
   const playingLocal = playing ? local.find((item) => item.id === playing.id) : undefined;
   const [queue, setQueue] = useState<QueueEntry[]>(readQueue);
   const queueRef = useRef(queue);
@@ -988,7 +988,7 @@ function App() {
           <button className="player-tool" onClick={openZen}><Zap size={18}/><span>Zen mode</span></button>
         </div>
         {playerNotice && <p className="player-notice" role="status">{playerNotice}<button className="text-button" onClick={() => setPlayerNotice('')}>Dismiss</button></p>}
-        <React.Suspense fallback={<p className="footnote">Loading lyrics…</p>}><LyricsPanel lyrics={playing.lyrics} catalogLyrics={playing.catalogLyrics} elapsed={position} powerMode={appSettings.powerMode}/></React.Suspense>
+        <React.Suspense fallback={<p className="footnote">Loading lyrics…</p>}><LyricsPanel key={playing.id} lyrics={playing.lyrics} catalogLyrics={playing.catalogLyrics} elapsed={position} powerMode={appSettings.powerMode} onSeek={seekTo} isCatalog={playing.id.startsWith('catalog:')} loading={lyricsLoad?.id === playing.id && lyricsLoad.status === 'loading'} loadError={lyricsLoad?.id === playing.id && lyricsLoad.status === 'error'} onRetry={() => setLyricsRetry((value) => value + 1)}/></React.Suspense>
         <section className="visualizer-panel"><header className="tool-panel-head"><div><p className="eyebrow">VISUALIZER</p><strong>Ambient motion</strong><small>Decorative animation · no microphone access</small></div><button className="text-button" onClick={() => setVisualizerOpen(!visualizerOpen)}>{visualizerOpen ? 'Hide' : 'Show'}</button></header>{visualizerOpen && <><div className="visualizer-settings"><label className="field">Style<select value={playerSettings.visualizerMode} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerMode: event.target.value as PlayerPreferences['visualizerMode'] })}>{['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label><label className="field">Detail<select value={playerSettings.visualizerQuality} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerQuality: event.target.value as PlayerPreferences['visualizerQuality'] })}><option value="efficient">Efficient</option><option value="balanced">Balanced</option><option value="high">High</option></select></label><label className="field">Frame rate<select value={String(playerSettings.visualizerFps)} onChange={(event) => updatePlayerSettings({ ...playerSettings, visualizerFps: event.target.value === 'auto' ? 'auto' : Number(event.target.value) as PlayerPreferences['visualizerFps'] })}><option value="auto">Auto · display refresh</option>{[15, 30, 60, 75, 90, 120, 144, 200, 240, 360].map((fps) => <option value={fps} key={fps}>{fps} FPS</option>)}</select></label></div><React.Suspense fallback={null}><MobileVisualizer mode={playerSettings.visualizerMode} quality={playerSettings.visualizerQuality} fps={playerSettings.visualizerFps} playing={isPlaying} powerMode={appSettings.powerMode}/></React.Suspense></>}</section>
         {equalizerOpen && <EqualizerPanel settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} note={nativeActive ? 'Android Media3 effects · online catalog and downloads' : 'Web Audio filters · local in-app playback'}/>}
         {queueOpen && <section className="player-queue"><header className="tool-panel-head"><div><p className="eyebrow">UP NEXT</p><strong>{queue.length} queued recordings</strong></div><div><button className="text-button" onClick={shuffleQueue} disabled={queue.length < 2}><Shuffle size={16}/> Shuffle</button><button className="text-button" onClick={() => setQueue([])} disabled={!queue.length}>Clear</button></div></header>{queue.map((entry, index) => <div className="queue-row" key={`${entry.id}-${index}`}><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{entry.title}</strong><small>{entry.artist}</small></button><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${entry.title} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${entry.title} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${entry.title} from queue`}><X size={18}/></button></div>)}{queue.length === 0 && <p className="footnote">Add recordings from your library to build a queue.</p>}</section>}
