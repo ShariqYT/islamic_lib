@@ -7,6 +7,7 @@ import { duas } from '../../desktop/src/data/duas';
 import { getSurah, recitationUrl, quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode, type Surah } from '../../desktop/src/services/quran';
 import { computePrayerTimes, prayerPlaces, prayerNames, prayerLabels } from '../../desktop/src/services/worship';
 import { listRecordings, saveRecording, removeRecording, setRecordingFavorite, listPlaylists, savePlaylist, deletePlaylist, type LocalPlaylist, type LocalRecording } from './library';
+import { configureAndroidShell } from './native-shell';
 import quranFont from '../../mobile-rn/assets/fonts/AmiriQuran-Regular.ttf';
 import '@fontsource-variable/inter';
 import './style.css';
@@ -27,6 +28,8 @@ function catalogArtwork(url?: string | null): string | null {
   if (!url) return null;
   try { const parsed = new URL(url, 'https://islamiclib.vercel.app'); return parsed.protocol === 'https:' && parsed.hostname === 'islamiclib.vercel.app' ? parsed.href : null; } catch { return null; }
 }
+
+configureAndroidShell(isTauri(), navigator.userAgent);
 
 function App() {
   const [page, setPage] = useState<Page>('home');
@@ -126,7 +129,7 @@ function App() {
   }, [page]);
   const prayerTimes = useMemo(() => computePrayerTimes({ ...place, date: prayerDate }), [place, prayerDate]);
   const filteredSurahs = surahs.filter((s) => `${s.transliteration} ${s.translation} ${s.id}`.toLowerCase().includes(query.toLowerCase()));
-  function go(next: Page) { setPage(next); setQuery(''); setChapter(null); setChapterError(''); chapterGeneration.current++; setMore(false); }
+  function go(next: Page) { setPage(next); setQuery(''); setChapter(null); setChapterError(''); setChapterLoading(false); chapterGeneration.current++; setMore(false); }
   async function importFiles(files: FileList | null) {
     if (!files?.length) return;
     const incoming = Array.from(files).filter((file) => file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(file.name));

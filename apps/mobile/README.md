@@ -4,7 +4,7 @@ This is a **work-in-progress migration**, separate from `apps/mobile-rn` and the
 
 ## What is implemented
 
-- Android-oriented React/Vite interface, adaptive layout and reduced-motion support.
+- Android-oriented React/Vite interface, adaptive layout and reduced-motion support. The Android WebView suppresses page zoom, non-input text selection, context menus and overscroll where supported; text fields retain editing and selection. This behavior needs real-device and accessibility verification. Tauri still renders the interface in Android WebView; it is not a native-widget UI.
 - Public catalog search, session-only account sign-in and catalog streaming are implemented through narrow Rust commands. The account session is held in memory; it is not restored after closing the app. Streaming currently accepts standard Cloudflare R2 media hosts only. Android compilation and device playback have not been verified.
 - Bundled surah index; reader reuses the desktop Qur'an service, translations and verse recitation. Chapters are fetched on demand. Recitation requires network access and Android device verification.
 - Prayer calculations and supplications use the desktop resources directly. Prayer calculations are estimates; check local times.
