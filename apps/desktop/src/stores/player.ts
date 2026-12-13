@@ -418,7 +418,7 @@ export const usePlayer = create<Store>()(
       localReminders: [],
       setPage: (page) => set({ page, query: "", selection: [], selectionAnchor: null }),
       setTracks: (next) => {
-        // Local scans replace local/demo tracks but keep online, downloaded,
+        // Local scans replace local tracks but keep online, downloaded,
         // and active/queued snapshot-revived recordings so the mini player
         // never goes blank after a folder scan on startup.
         const prev = get();

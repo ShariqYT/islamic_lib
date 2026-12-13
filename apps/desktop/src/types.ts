@@ -27,7 +27,7 @@ export type Track = {
   mood?: string;
   /** Seconds into the track where the listener last left it. */
   position?: number;
-  /** Where this recording comes from. Undefined means a local/demo track. */
+  /** Where this recording comes from. Undefined means a local track. */
   source?: TrackSource;
   /** Resolved from the persisted snapshot: the recording itself is no
    *  longer in the indexed library (its folder was removed). */
