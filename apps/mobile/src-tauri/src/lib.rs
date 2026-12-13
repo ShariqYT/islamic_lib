@@ -20,6 +20,26 @@ async fn catalog_search(query: String, page: u32) -> Result<serde_json::Value, S
     response.json().await.map_err(|_| "The catalog returned an invalid response".into())
 }
 
+/// Fetch only a known Hisn chapter; callers cannot select an arbitrary host.
+#[tauri::command]
+async fn hisn_chapter(id: u32) -> Result<serde_json::Value, String> {
+    if !(1..=132).contains(&id) { return Err("Invalid chapter".into()); }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none()).build()
+        .map_err(|_| "Could not initialize network client")?;
+    let response = client.get(format!("https://islamiclib.vercel.app/api/worship/hisn/{id}"))
+        .send().await.map_err(|_| "Could not load the chapter")?;
+    if !response.status().is_success() { return Err("Chapter temporarily unavailable".into()); }
+    if response.content_length().unwrap_or(0) > 1_000_000 { return Err("Chapter response too large".into()); }
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Could not load the chapter")? {
+        if bytes.len() + chunk.len() > 1_000_000 { return Err("Chapter response too large".into()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(|_| "Invalid chapter response".into())
+}
+
 // Authentication is scoped to the catalog origin. The cookie jar is held in
 // memory, never returned to the WebView, and is discarded on sign-out.
 struct AccountClient(std::sync::Mutex<reqwest::Client>);
@@ -170,7 +190,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_playback::init())
         .manage(AccountClient(std::sync::Mutex::new(new_account_client().expect("account client"))))
-        .invoke_handler(tauri::generate_handler![catalog_search, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
+        .invoke_handler(tauri::generate_handler![catalog_search, hisn_chapter, account_sign_in, account_sign_out, account_media_url, account_download, remove_download])
         .run(tauri::generate_context!())
         .expect("error while running IslamicLib");
 }
