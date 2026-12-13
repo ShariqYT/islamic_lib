@@ -38,7 +38,7 @@ import { HintTooltip } from "./ui/tooltip";
 import { Select } from "./ui/select";
 import type { Track } from "../types";
 import { getTrackLyrics } from "../services/api";
-import { useLiveProgress } from "../lib/liveProgress";
+import { liveSeconds, useLiveProgress } from "../lib/liveProgress";
 
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
@@ -532,16 +532,24 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
   });
   const catalogLines = track.catalogLyrics?.lines ?? [];
   const syncedLines = catalogLines.length ? catalogLines : localLines.map((line) => ({ startMs: line.time === null ? Number.POSITIVE_INFINITY : line.time * 1000 }));
-  const currentLine = syncedLines.reduce((last, line, index) => line.startMs <= elapsed * 1000 ? index : last, -1);
-  const activeLine = syncedLines[currentLine];
-  const nextLine = syncedLines[currentLine + 1];
+  const [currentLine, setCurrentLine] = useState(-1);
   const updateProgress = (seconds: number) => {
-    const duration = nextLine && activeLine ? nextLine.startMs - activeLine.startMs : 0;
+    const index = syncedLines.reduce((last, line, i) => line.startMs <= seconds * 1000 ? i : last, -1);
+    if (index !== currentLine) {
+      setCurrentLine(index);
+      return;
+    }
+    const activeLine = syncedLines[index];
+    const nextLine = syncedLines[index + 1];
+    const end = nextLine?.startMs ?? track.duration * 1000;
+    const duration = activeLine ? end - activeLine.startMs : 0;
     const progress = duration > 0 && activeLine ? Math.max(0, Math.min(1, (seconds * 1000 - activeLine.startMs) / duration)) : 0;
     activeLineRef.current?.style.setProperty("--lyric-progress", `${progress * 100}%`);
   };
   useLiveProgress(track.duration, updateProgress);
-  useEffect(() => { updateProgress(elapsed); });
+  // Once React moves the ref to a new line, paint from the audio clock rather
+  // than the whole-second store value (which causes pause/resume jumps).
+  useEffect(() => { updateProgress(track.duration > 0 ? liveSeconds(track.duration) : elapsed); }, [track.id, track.duration, track.lyrics, track.catalogLyrics, currentLine, showTranslation]);
   useEffect(() => { setShowTranslation(false); }, [track.id]);
   useEffect(() => {
     const line = activeLineRef.current;
@@ -573,7 +581,7 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
         {(catalog.unsyncedTranslation || synced.some((line) => line.translation)) && <label>Language <select value={showTranslation ? "translation" : "original"} onChange={(event) => setShowTranslation(event.target.value === "translation")}><option value="original">Original</option><option value="translation">{catalog.translationLanguage || "Translation"}</option></select></label>}
         {synced.map((line, index) => (
           <div key={`${index}-${line.startMs}`} ref={index === currentLine ? activeLineRef : undefined} className={`catalog-lyric-line ${index === currentLine ? "lyric-current" : index < currentLine ? "lyric-past" : index === currentLine + 1 ? "lyric-next" : ""}`} dir="auto" aria-current={index === currentLine ? "time" : undefined}>
-            <p><button type="button" className="catalog-lyric-seek" dir="auto" onClick={() => seekTo(line.startMs / 1000)}>{showTranslation ? line.translation || line.text : line.text}</button></p>
+            <p><button type="button" className="catalog-lyric-seek" onClick={() => seekTo(line.startMs / 1000)}>{showTranslation ? line.translation || line.text : line.text}</button></p>
             {!showTranslation && line.transliteration && <p className="lyric-sub" dir="auto">{line.transliteration}</p>}
             {!showTranslation && line.translation && <p className="lyric-translation" dir="auto">{line.translation}</p>}
           </div>

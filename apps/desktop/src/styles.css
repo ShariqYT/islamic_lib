@@ -7207,11 +7207,14 @@ textarea,
 /* Live lyric styling inside the existing Now Playing panel. */
 .expanded-tab-panel .catalog-live-lyrics { overflow: visible; padding: 4px 2px 45%; }
 .catalog-live-lyrics .overline { display: block; margin-bottom: 12px; }
-.catalog-live-lyrics .catalog-lyric-line { position: relative; isolation: isolate; padding: 9px 12px; border: 1px solid transparent; border-radius: 13px; color: color-mix(in srgb, var(--text) 32%, transparent); transition: color .3s ease; }
+.catalog-live-lyrics .catalog-lyric-line { position: relative; isolation: isolate; overflow: hidden; padding: 9px 12px; border: 1px solid transparent; border-radius: 13px; color: color-mix(in srgb, var(--text) 32%, transparent); transition: color .3s ease; }
 .catalog-live-lyrics .catalog-lyric-line.lyric-next { color: color-mix(in srgb, var(--text) 56%, transparent); }
 .catalog-live-lyrics .catalog-lyric-line.lyric-past { color: color-mix(in srgb, var(--text) 24%, transparent); }
 .catalog-live-lyrics .catalog-lyric-line.lyric-current { color: var(--text); border-color: color-mix(in srgb, var(--accent) 28%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .catalog-live-lyrics .catalog-lyric-line.lyric-current::before { content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline-start: 0; width: var(--lyric-progress, 0%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent)); border-bottom: 2px solid var(--accent); pointer-events: none; }
+/* Mirror the fill and its leading edge for right-to-left lyrics. The line's
+   direction comes from the displayed lyric, not its transliteration. */
+.catalog-live-lyrics .catalog-lyric-line.lyric-current:dir(rtl)::before { background: linear-gradient(270deg, transparent, color-mix(in srgb, var(--accent) 26%, transparent)); }
 .catalog-live-lyrics .catalog-lyric-line p { margin: 0; }
 .catalog-live-lyrics .catalog-lyric-seek { display: block; width: 100%; font-size: clamp(17px, 1.5vw, 24px); font-weight: 800; line-height: 1.65; text-align: start; }
 .catalog-live-lyrics .catalog-lyric-line:dir(rtl) .catalog-lyric-seek { text-align: right; }
