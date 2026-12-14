@@ -10,6 +10,8 @@ describe('now playing lyrics', () => {
     expect(html).toContain('Translated line');
     expect(html).toContain('lyric-seek');
     expect(html).toContain('is-active');
+    expect(html).toContain('LIVE LYRICS');
+    expect(html).not.toContain('lyrics-lines is-plain');
   });
   it('distinguishes a loading error from no lyrics and provides retry', () => {
     const html = renderToStaticMarkup(<LyricsPanel {...base} loadError />);
@@ -18,6 +20,9 @@ describe('now playing lyrics', () => {
     expect(html).not.toContain('No embedded');
   });
   it('preserves local untimed lyrics', () => {
-    expect(renderToStaticMarkup(<LyricsPanel {...base} lyrics="Local lyric" />)).toContain('Local lyric');
+    const html = renderToStaticMarkup(<LyricsPanel {...base} lyrics="Local lyric" />);
+    expect(html).toContain('Local lyric');
+    expect(html).toContain('lyrics-lines is-plain');
+    expect(html).not.toContain('lyric-seek');
   });
 });
