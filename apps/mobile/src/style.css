@@ -814,3 +814,7 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 
 /* Keep the library total legible without inheriting navigation icon sizing. */
 .nav button .nav-count{display:flex;align-items:center;justify-content:center;inset-inline-start:calc(50% + 8px);top:-5px;min-width:22px;height:20px;padding:0 4px;border:2px solid var(--bg-elev);border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Anchor progress explicitly to the reading edge on Android WebView. */
+.lyrics-line.is-active[dir="ltr"]::before{left:0;right:auto;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--accent) 26%,transparent))}
+.lyrics-line.is-active[dir="rtl"]::before{left:auto;right:0;background:linear-gradient(to left,transparent,color-mix(in srgb,var(--accent) 26%,transparent))}

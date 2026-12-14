@@ -42,3 +42,17 @@ it('does not restart playback when the native queue or settings are synchronized
   expect(plugin).toContain('if (!sameQueue)');
   expect(plugin).toContain('Playback changed during queue update');
 });
+
+it('opens Cast route dialogs with an AppCompat theme and logs failures', () => {
+  const plugin = readFileSync('src-tauri/tauri-plugin-playback/android/src/main/java/app/islamiclib/playback/PlaybackPlugin.kt', 'utf8');
+  expect(plugin).toContain('ContextThemeWrapper(activity, androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert)');
+  expect(plugin).toContain('MediaRouteChooserDialog(dialogContext)');
+  expect(plugin).toContain('MediaRouteControllerDialog(dialogContext)');
+  expect(plugin).toContain('Log.e("IslamicLibPlayback", "Could not open Cast picker", error)');
+});
+
+it('does not announce ordinary playback with a toast', () => {
+  const main = readFileSync('src/main.tsx', 'utf8');
+  expect(main).not.toContain('notify(`Playing ');
+  expect(main).not.toContain('announcedNativePlayback');
+});

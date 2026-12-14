@@ -5,6 +5,12 @@ import type { CatalogLyrics } from './discovery';
 
 type Line = { time: number | null; text: string; transliteration?: string; translation?: string };
 
+// Determine direction from the displayed lyric alone, not its translation or transliteration.
+export function lyricDirection(text: string): 'rtl' | 'ltr' {
+  const first = text.match(/\p{L}/u)?.[0];
+  return first && /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(first) ? 'rtl' : 'ltr';
+}
+
 function parseLyrics(value: string): Line[] {
   return value.split(/\r?\n/).flatMap<Line>((raw) => {
     const text = raw.replace(/\[[^\]]*\]/g, '').trim();
@@ -73,7 +79,7 @@ export function LyricsPanel({ lyrics, catalogLyrics, elapsed, powerMode, onSeek,
     {loading ? <p className="footnote">Loading published lyrics…</p> : loadError ? <p className="footnote">Could not load lyrics. <button type="button" className="text-button" onClick={onRetry}>Retry</button></p> : <>
     {(translation || lines.some(line => line.translation)) && <ChoiceField label="Language" value={showTranslation ? 'translation' : 'original'} options={[{ value: 'original', label: 'Original' }, { value: 'translation', label: catalogLyrics?.translationLanguage || 'Translation' }]} onChange={(value) => setShowTranslation(value === 'translation')}/>}
     {!lines.length && !translation ? <p className="footnote">{isCatalog ? 'No published lyrics are available for this recording.' : 'No embedded or sidecar lyrics were found for this recording.'}</p> : <>
-      {lines.length > 0 && <div ref={linesRef} className={`lyrics-lines${timed ? '' : ' is-plain'}`} onWheel={() => { userScrolledAt.current = Date.now(); }} onTouchMove={() => { userScrolledAt.current = Date.now(); }} onPointerDown={() => { userScrolledAt.current = Date.now(); }} aria-live={timed ? 'off' : undefined}>{lines.map((line, index) => <div key={`${index}-${line.time ?? 'plain'}`} ref={index === active ? activeRef : undefined} className={`lyrics-line${index === active ? ' is-active' : timed && index < active ? ' is-past' : timed && index === active + 1 ? ' is-next' : ''}`} dir="auto" aria-current={index === active ? 'time' : undefined}><p>{line.time !== null ? <button className="lyric-seek" type="button" onClick={() => onSeek(line.time!)} dir="auto">{showTranslation ? line.translation || line.text : line.text}</button> : (showTranslation ? line.translation || line.text : line.text)}</p>{!showTranslation && line.transliteration && <p className="lyrics-transliteration" dir="auto">{line.transliteration}</p>}{!showTranslation && line.translation && <p className="lyrics-translation" dir="auto">{line.translation}</p>}</div>)}</div>}
+      {lines.length > 0 && <div ref={linesRef} className={`lyrics-lines${timed ? '' : ' is-plain'}`} onWheel={() => { userScrolledAt.current = Date.now(); }} onTouchMove={() => { userScrolledAt.current = Date.now(); }} onPointerDown={() => { userScrolledAt.current = Date.now(); }} aria-live={timed ? 'off' : undefined}>{lines.map((line, index) => <div key={`${index}-${line.time ?? 'plain'}`} ref={index === active ? activeRef : undefined} className={`lyrics-line${index === active ? ' is-active' : timed && index < active ? ' is-past' : timed && index === active + 1 ? ' is-next' : ''}`} dir={lyricDirection(showTranslation ? line.translation || line.text : line.text)} aria-current={index === active ? 'time' : undefined}><p>{line.time !== null ? <button className="lyric-seek" type="button" onClick={() => onSeek(line.time!)} dir="auto">{showTranslation ? line.translation || line.text : line.text}</button> : (showTranslation ? line.translation || line.text : line.text)}</p>{!showTranslation && line.transliteration && <p className="lyrics-transliteration" dir="auto">{line.transliteration}</p>}{!showTranslation && line.translation && <p className="lyrics-translation" dir="auto">{line.translation}</p>}</div>)}</div>}
       {translation && showTranslation && <div className="lyrics-translation-block"><p className="eyebrow">TRANSLATION{catalogLyrics?.translationLanguage ? ` · ${catalogLyrics.translationLanguage}` : ''}</p>{translation.split(/\r?\n/).filter(Boolean).map((line, index) => <p key={index} dir="auto">{line}</p>)}</div>}
     </>}
     </>}

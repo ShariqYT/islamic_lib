@@ -294,7 +294,6 @@ function App() {
 
   const input = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
-  const announcedNativePlayback = useRef<string | null>(null);
   const playbackUrl = useRef<string | null>(null);
   const nativePlayingId = useRef('');
   const nativePlayingIndex = useRef(0);
@@ -903,7 +902,7 @@ function App() {
   }
   async function openCastPicker() {
     try { await openCastPickerNative(); setPlayerNotice('Choose a Cast device to move playback.'); }
-    catch { setPlayerNotice('Google Cast could not open. Check Wi-Fi and make sure the device is on the same network.'); }
+    catch { setPlayerNotice('The Cast picker could not open on this device. Check that Google Play services is available and try again.'); }
   }
   async function openOutputPicker() {
     try { await openOutputPickerNative(); setPlayerNotice('Choose an Android audio output.'); }
@@ -1014,7 +1013,6 @@ function App() {
     }
     if (typeof event.remote === 'boolean') setCastConnected(event.remote);
     if (event.state === 'ready') { setNativeActive(true); setAudioError(''); }
-    if (event.playing && announcedNativePlayback.current !== event.id) { announcedNativePlayback.current = event.id; notify(`Playing ${audioTitle(event.title || (playing?.id === event.id ? playing.name : 'recording'))}.`, 'info'); } else if (event.playing === false) announcedNativePlayback.current = null;
     if (typeof event.playing === 'boolean') { setIsPlaying(event.playing); if (event.playing) { if (!transitioned) { rememberPlayback(); startHistory(); startStats(); } } else { historyTracker.current.pause(); statsTracker.current.pause(); } }
     if (event.state === 'error') { setIsPlaying(false); const code = /^ERROR_CODE_[A-Z0-9_]{1,80}$/.test(event.message || '') ? ` (${event.message})` : ''; setAudioError(`This recording couldn’t be played${code}. Check that it is still available and try again.`); }
     if (event.state === 'ended') { historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); if (transitioned || queue.length > 0) advancePlayback(); }
@@ -1305,7 +1303,7 @@ function App() {
         <div className="zen-actions"><button className="text-button" onClick={() => { setZenMode(false); setPlayerExpanded(true); setPlayerTab('queue'); }}><ListMusic size={17}/> Queue · <AnimatedNumber value={queue.length}/></button>{nativeActive && <button className="text-button" onClick={enterPictureInPicture}><Maximize2 size={17}/> Picture-in-picture</button>}</div>
       </div>
     </motion.section>}</AnimatePresence>
-    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') { setPosition(event.currentTarget.currentTime || 0); persistWebPlayback(); } }} onSeeked={() => persistWebPlayback(true)} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { if (playing) notify(`Playing ${audioTitle(playing.name)}.`, 'info'); setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { persistWebPlayback(true); setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
+    <audio ref={audio} onTimeUpdate={(event) => { if (engine.current === 'web') { setPosition(event.currentTarget.currentTime || 0); persistWebPlayback(); } }} onSeeked={() => persistWebPlayback(true)} onDurationChange={(event) => { if (engine.current === 'web') setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0); }} onPlay={() => { if (engine.current === 'web') { setIsPlaying(true); rememberPlayback(); startHistory(); startStats(); } }} onPause={() => { if (engine.current === 'web') { persistWebPlayback(true); setIsPlaying(false); historyTracker.current.pause(); statsTracker.current.pause(); } }} onEnded={() => { if (engine.current !== 'web') return; historyTracker.current.finish(true); statsTracker.current.finish(true); setIsPlaying(false); advancePlayback(); }} onError={() => { if (engine.current === 'web' && playing) { setIsPlaying(false); setAudioError('Audio could not be played.'); } }}/>
     <nav className="nav" data-tour="navigation" aria-label="Main navigation">{tabs.map(({id, label, Icon}) => <button key={id} data-tour={`nav-${id}`} onClick={() => go(id)} aria-current={page === id ? 'page' : undefined}><span><Icon size={21}/>{id === 'library' && local.length > 0 && <b className="nav-count" aria-label={`${local.length} recordings`}>{local.length > 999 ? '999+' : local.length}</b>}</span><small>{destinationLabelKey[id] ? t(destinationLabelKey[id]!, appSettings.language) : label}</small></button>)}</nav>
     {playlistRequest && <PlaylistPicker playlists={playlists} count={playlistRequest.length} onClose={() => setPlaylistRequest(null)} onSelect={async (id) => { const playlist = playlists.find((item) => item.id === id); if (!playlist) throw Error('Playlist unavailable'); const trackIds = [...new Set([...playlist.trackIds, ...playlistRequest])]; await savePlaylist({ ...playlist, trackIds }); setPlaylists((old) => old.map((item) => item.id === id ? { ...item, trackIds } : item)); setSelectedPlaylist(id); notify(trackIds.length === playlist.trackIds.length ? 'Recordings are already in this playlist.' : 'Added to playlist.'); }} onCreate={async (name) => { const playlist: LocalPlaylist = { id: crypto.randomUUID(), name, trackIds: [...new Set(playlistRequest)], createdAt: Date.now() }; await savePlaylist(playlist); setPlaylists((old) => [...old, playlist]); setSelectedPlaylist(playlist.id); notify('Playlist created and recordings added.'); }}/>}
     <FeedbackHost hasPlayer={Boolean(playing)} expanded={playerExpanded || zenMode}/>

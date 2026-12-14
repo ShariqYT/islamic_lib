@@ -426,21 +426,26 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         activity.runOnUiThread {
             try {
                 val castContext = CastContext.getSharedInstance(activity)
+                // MediaRouter dialogs require an AppCompat theme; Tauri's activity need not have one.
+                val dialogContext = androidx.appcompat.view.ContextThemeWrapper(activity, androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert)
                 if (castContext.sessionManager.currentCastSession != null) {
-                    MediaRouteControllerDialog(activity).apply {
+                    MediaRouteControllerDialog(dialogContext).apply {
                         setTitle("Casting")
                         show()
                     }
                 } else {
                     val selector = castContext.mergedSelector ?: throw IllegalStateException("Cast routes unavailable")
-                    MediaRouteChooserDialog(activity).apply {
+                    MediaRouteChooserDialog(dialogContext).apply {
                         setRouteSelector(selector)
                         setTitle("Cast to device")
                         show()
                     }
                 }
                 invoke.resolve(JSObject())
-            } catch (_: Exception) { invoke.reject("Google Cast is unavailable on this device") }
+            } catch (error: Exception) {
+                Log.e("IslamicLibPlayback", "Could not open Cast picker", error)
+                invoke.reject("Google Cast is unavailable on this device")
+            }
         }
     }
     @Command fun openOutputPicker(invoke: Invoke) {

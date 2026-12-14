@@ -26,3 +26,14 @@ describe('now playing lyrics', () => {
     expect(html).not.toContain('lyric-seek');
   });
 });
+
+describe('lyric reading direction', () => {
+  it('uses the displayed original line rather than an LTR translation', () => {
+    const html = renderToStaticMarkup(<LyricsPanel {...base} catalogLyrics={{ lines: [{ startMs: 1000, text: 'يا رب ارحمني', transliteration: 'Ya rab', translation: 'My Lord' }] }} />);
+    expect(html).toMatch(/class="lyrics-line is-active" dir="rtl"/);
+  });
+  it('keeps English original lyrics left to right even with an Arabic translation', () => {
+    const html = renderToStaticMarkup(<LyricsPanel {...base} catalogLyrics={{ lines: [{ startMs: 1000, text: 'My Lord', translation: 'يا رب' }] }} />);
+    expect(html).toMatch(/class="lyrics-line is-active" dir="ltr"/);
+  });
+});
