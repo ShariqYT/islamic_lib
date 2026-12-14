@@ -47,3 +47,14 @@ it('keeps playback and crossfade controls functional', async () => {
   await act(async () => crossfade.click()); expect(onPlayer).toHaveBeenCalledWith({ ...player, crossfadeEnabled: false });
   await act(async () => root.unmount()); host.remove();
 });
+
+it('retains account, prayer and library actions', async () => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host); const onAccount = vi.fn(); const onLibrary = vi.fn(); const onSettings = vi.fn();
+  await act(async () => root.render(<SettingsPanel settings={defaultMobileAppSettings} theme="watermelon" player={defaultPlayerPreferences} signedIn={false} onSettings={onSettings} onTheme={() => {}} onPlayer={() => {}} onOpenAccount={onAccount} onOpenLibrary={onLibrary} onReset={() => {}}/>));
+  const open = async (label: string) => { await act(async () => [...host.querySelectorAll<HTMLButtonElement>('nav button')].find((button) => button.textContent === label)!.click()); };
+  await open('Account & language'); await act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Sign in')!.click()); expect(onAccount).toHaveBeenCalledOnce();
+  await open('Prayer alerts'); await act(async () => host.querySelector<HTMLInputElement>('.settings-alert-control input')!.click()); expect(onSettings).toHaveBeenCalledWith({ ...defaultMobileAppSettings, prayerAlerts: !defaultMobileAppSettings.prayerAlerts });
+  await open('Library'); await act(async () => host.querySelector<HTMLButtonElement>('.settings-library-link')!.click()); expect(onLibrary).toHaveBeenCalledOnce();
+  await act(async () => root.unmount()); host.remove();
+});
