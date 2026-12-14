@@ -1,0 +1,22 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it, vi } from 'vitest';
+const { checkSigning } = createRequire(import.meta.url)('../scripts/check-android-signing.cjs');
+const env = { ISLAMICLIB_ANDROID_KEYSTORE: 'C:\\Users\\Example User\\release key.jks', ISLAMICLIB_ANDROID_KEY_ALIAS: 'release', ISLAMICLIB_ANDROID_STORE_PASSWORD: 'local-password' };
+const file = { statSync: vi.fn(() => ({ isFile: () => true })), accessSync: vi.fn() };
+describe('Android signing preflight', () => {
+  it('accepts a readable file path with spaces and does not print secrets', () => {
+    expect(checkSigning(env, file)).toEqual({ ok: true });
+    expect(file.statSync).toHaveBeenCalledWith(env.ISLAMICLIB_ANDROID_KEYSTORE);
+  });
+  it('rejects directories, missing paths, and quotes in environment values', () => {
+    expect(checkSigning({ ...env, ISLAMICLIB_ANDROID_KEYSTORE: '' }, file).error).toContain('full path');
+    expect(checkSigning({ ...env, ISLAMICLIB_ANDROID_KEYSTORE: '"C:\\My Key.jks"' }, file).error).toContain('quotation marks');
+    expect(checkSigning(env, { statSync: () => ({ isFile: () => false }) }).error).toContain('not a folder');
+    expect(checkSigning(env, { statSync: () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); } }).error).toContain('could not be found');
+  });
+  it('reports inaccessible keys and missing signing variables without exposing secrets', () => {
+    expect(checkSigning(env, { statSync: () => { throw Object.assign(new Error('private data'), { code: 'EACCES' }); } }).error).toContain('not readable');
+    expect(checkSigning({ ...env, ISLAMICLIB_ANDROID_KEY_ALIAS: '' }, file).error).toContain('KEY_ALIAS');
+    expect(checkSigning({ ...env, ISLAMICLIB_ANDROID_STORE_PASSWORD: '' }, file).error).toContain('STORE_PASSWORD');
+  });
+});

@@ -20,10 +20,8 @@ if not exist "%ANDROID_HOME%\build-tools" (echo ERROR: Android SDK build-tools n
 
 rem Signing information stays in this process and is never written to this repo.
 rem The key must be chosen by the app owner; this script never creates a key.
-if not defined ISLAMICLIB_ANDROID_KEYSTORE (echo ERROR: Set ISLAMICLIB_ANDROID_KEYSTORE to your signing keystore path.& exit /b 1)
-if not exist "%ISLAMICLIB_ANDROID_KEYSTORE%" (echo ERROR: Signing keystore was not found.& exit /b 1)
-if not defined ISLAMICLIB_ANDROID_KEY_ALIAS (echo ERROR: Set ISLAMICLIB_ANDROID_KEY_ALIAS.& exit /b 1)
-if not defined ISLAMICLIB_ANDROID_STORE_PASSWORD (echo ERROR: Set ISLAMICLIB_ANDROID_STORE_PASSWORD locally.& exit /b 1)
+node "%~dp0scripts\check-android-signing.cjs"
+if errorlevel 1 exit /b 1
 if not defined ISLAMICLIB_ANDROID_KEY_PASSWORD set "ISLAMICLIB_ANDROID_KEY_PASSWORD=%ISLAMICLIB_ANDROID_STORE_PASSWORD%"
 
 set "BUILD_TOOLS="
