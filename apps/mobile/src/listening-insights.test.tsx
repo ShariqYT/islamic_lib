@@ -21,4 +21,14 @@ describe('desktop-aligned listening insights', () => {
     expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Library explored 100 percent');
     await act(async () => document.querySelector<HTMLButtonElement>('.mobile-stats-track')!.click()); expect(play).toHaveBeenCalledWith('a');
   });
+  it('retains long album and recording names in their panels', async () => {
+    const title = 'A very long album title '.repeat(12).trim();
+    const library = [{ id: 'a', title, name: title, artist: 'Voice', album: title, favorite: false }] as LocalRecording[];
+    const stats = [{ id: 'a', title, artist: 'Voice', album: title, plays: 1, seconds: 12, completed: 0, lastPlayed: 1 }];
+    await act(async () => root.render(<ListeningInsights stats={stats} library={library} onPlay={vi.fn()} onBrowse={vi.fn()}/>));
+    expect(document.querySelector('.mobile-stats-bar [title]')?.getAttribute('title')).toBe('Voice');
+    expect([...document.querySelectorAll('.mobile-stats-bar [title]')].some((element) => element.getAttribute('title') === title)).toBe(true);
+    expect(document.querySelector('.mobile-stats-recent')?.getAttribute('aria-label')).toContain(title);
+  });
+
 });
