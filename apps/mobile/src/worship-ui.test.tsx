@@ -64,4 +64,20 @@ describe('worship tools interface', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('shows Roman and English to the left of Arabic and Urdu for each dhikr preset', async () => {
+    await act(async () => root.render(<DhikrCounter/>));
+    expect(document.querySelector('.recitation-left')?.textContent).toContain('SubhanAllah');
+    expect(document.querySelector('.recitation-left')?.textContent).toContain('Glory be to Allah');
+    expect(document.querySelector('.recitation-right [lang="ar"]')?.textContent).toContain('سُبْحَانَ');
+    expect(document.querySelector('.recitation-right [lang="ur"]')?.textContent).toContain('اللہ پاک ہے');
+    const trigger = document.querySelector<HTMLButtonElement>('[aria-label^="Remembrance:"]')!;
+    await act(async () => trigger.click());
+    const option = document.querySelector<HTMLButtonElement>('[role="option"][value="alhamdulillah"]')!;
+    expect(option.querySelector('[lang="ar"]')?.textContent).toContain('ٱلْحَمْدُ');
+    expect(option.querySelector('[lang="ur"]')?.textContent).toContain('تمام تعریف');
+    await act(async () => option.click());
+    expect(document.querySelector('.recitation-left')?.textContent).toContain('Alhamdulillah');
+    expect(document.querySelector('.recitation-right [lang="ur"]')?.textContent).toContain('تمام تعریف');
+  });
+
 });

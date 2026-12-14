@@ -5,7 +5,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { useDialogFocus } from './use-dialog-focus';
 import { translate, useMobileLanguage } from './mobile-i18n';
 
-export type ChoiceOption = { value: string; label: string; disabled?: boolean; group?: string; displayLabel?: string };
+export type ChoiceOption = { value: string; label: string; disabled?: boolean; group?: string; displayLabel?: string; arabic?: string; urdu?: string };
 /** A themed picker with a scrollable, accessible phone sheet / tablet dialog. */
 export function ChoiceField({ label, value, options, onChange }: { label: string; value: string; options: ChoiceOption[]; onChange: (value: string) => void }) {
   const reduced = Boolean(useReducedMotion()) || (typeof document !== 'undefined' && document.documentElement.dataset.power === 'power-saver');
@@ -42,7 +42,7 @@ export function ChoiceField({ label, value, options, onChange }: { label: string
     else last.options.push(option);
     return result;
   }, []);
-  const renderOption = (option: ChoiceOption) => <button type="button" role="option" value={option.value} tabIndex={option.value === activeValue && !option.disabled ? 0 : -1} onFocus={() => setActiveValue(option.value)} aria-selected={option.value === value} disabled={option.disabled} className={option.value === value ? 'selected' : ''} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}><span>{translate(option.label, language)}</span>{option.value === value && <Check size={18} aria-hidden="true"/>}</button>;
+  const renderOption = (option: ChoiceOption) => <button type="button" role="option" value={option.value} tabIndex={option.value === activeValue && !option.disabled ? 0 : -1} onFocus={() => setActiveValue(option.value)} aria-selected={option.value === value} disabled={option.disabled} className={option.value === value ? 'selected' : ''} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}><span className="choice-option-label">{translate(option.label, language)}</span>{(option.arabic || option.urdu) && <span className="choice-option-script" dir="rtl">{option.arabic && <span lang="ar">{option.arabic}</span>}{option.urdu && <small lang="ur">{option.urdu}</small>}</span>}{option.value === value && <Check size={18} aria-hidden="true"/>}</button>;
   const dialog = typeof document !== 'undefined' ? createPortal(<AnimatePresence>{open && <motion.div key="picker" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: reduced ? 0 : .2 }} className="choice-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}><motion.section initial={reduced ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduced ? 0 : 12 }} transition={{ duration: reduced ? 0 : .22 }} ref={ref} className="choice-dialog" role="dialog" aria-modal="true" aria-label={localizedLabel} tabIndex={-1} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); } }}><header><strong>{localizedLabel}</strong><button type="button" className="icon-button" aria-label="Close" onClick={() => setOpen(false)}><X size={18}/></button></header><div className="choice-options" role="listbox" aria-label={localizedLabel} onKeyDown={(event) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)'));

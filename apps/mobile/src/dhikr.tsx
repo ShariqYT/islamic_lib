@@ -1,3 +1,5 @@
+import { RecitationText } from './recitation-text';
+import { dhikrUrdu } from './dhikr-urdu';
 import { AnimatedNumber } from './animated-number';
 import { ChoiceField } from './choice-field';
 import { useEffect, useState } from 'react';
@@ -33,8 +35,8 @@ export function DhikrCounter() {
   const progress = count > 0 && count % state.target === 0 ? state.target : count % state.target;
   const progressPercent = progress / state.target * 100;
   return <LocalizedTree language={useMobileLanguage()}><section className="dhikr-mobile" aria-label="Dhikr counter">
-    <div className="dhikr-selectors"><ChoiceField label="Remembrance" value={preset.id} options={dhikrPresets.map((item) => ({ value: item.id, label: item.transliteration }))} onChange={(value) => { const selected = dhikrPresets.find((item) => item.id === value); if (selected) { setConfirmReset(false); setState((old) => ({ ...old, presetId: selected.id, target: selected.target })); } }}/><ChoiceField label="Target" value={String(state.target)} options={targets.map((target) => ({ value: String(target), label: String(target) }))} onChange={(value) => setState((old) => ({ ...old, target: Number(value) }))}/></div>
-    <div className="dhikr-phrase"><p className="arabic" lang="ar" dir="rtl">{preset.arabic}</p><strong>{preset.transliteration}</strong><p>{preset.meaning}</p></div>
+    <div className="dhikr-selectors"><ChoiceField label="Remembrance" value={preset.id} options={dhikrPresets.map((item) => ({ value: item.id, label: item.transliteration, arabic: item.arabic, urdu: dhikrUrdu[item.id] }))} onChange={(value) => { const selected = dhikrPresets.find((item) => item.id === value); if (selected) { setConfirmReset(false); setState((old) => ({ ...old, presetId: selected.id, target: selected.target })); } }}/><ChoiceField label="Target" value={String(state.target)} options={targets.map((target) => ({ value: String(target), label: String(target) }))} onChange={(value) => setState((old) => ({ ...old, target: Number(value) }))}/></div>
+    <div className="dhikr-phrase"><RecitationText arabic={preset.arabic} urdu={dhikrUrdu[preset.id]} roman={preset.transliteration} english={preset.meaning}/></div>
     <div className="dhikr-count-card"><div className="dhikr-count-heading"><div><p className="eyebrow">YOUR REMEMBRANCE</p><strong>Dhikr counter</strong></div><span><AnimatedNumber value={Math.floor(count / state.target)}/> rounds</span></div>
       <div className="dhikr-ring" style={{ background: `conic-gradient(var(--accent) ${progressPercent}%, var(--surface-3) 0)` }}><div className="dhikr-ring-inner"><span>COUNT</span><strong><AnimatedNumber value={count} display={count.toLocaleString()}/></strong><small>of {state.target} per round</small></div></div>
       <progress className="sr-only" max={state.target} value={progress} aria-label="Progress in current round"/>
