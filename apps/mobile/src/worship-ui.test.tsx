@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Compass } from './compass';
+import { Hisn } from './hisn';
 import { DhikrCounter } from './dhikr';
 
 let root: ReturnType<typeof createRoot>;
@@ -29,7 +30,7 @@ describe('worship tools interface', () => {
   it('shows a bearing before the sensor starts and gives an honest unavailable state', async () => {
     await act(async () => root.render(<Compass bearing={123.4}/>));
     expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('123° from true north');
-    expect(document.querySelector('.qibla-readings')?.textContent).toContain('Not available');
+    expect(document.querySelector('.qibla-readings')?.textContent).toContain('Start compass');
     await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
     expect(document.querySelector('[role="status"]')?.textContent).toContain('does not provide a compass');
   });
@@ -44,6 +45,21 @@ describe('worship tools interface', () => {
     expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('Heading 90 degrees. Qibla 10 degrees clockwise');
     await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
     expect(document.querySelector('.qibla-dial')?.className).toContain('is-waiting');
+  });
+
+  it('searches Hisn chapters and offers a retry when the source fails', async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: true, json: async () => ({ entries: [{ ID: 1, ARABIC_TEXT: 'دعاء', TRANSLATED_TEXT: 'Remembrance', REPEAT: 1 }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    await act(async () => root.render(<Hisn/>));
+    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search Hisn chapters"]')!;
+    await act(async () => { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!; setter.call(search, 'wake up'); search.dispatchEvent(new Event('input', { bubbles: true })); });
+    const chapter = document.querySelector<HTMLButtonElement>('.hisn-chapter')!;
+    expect(chapter.textContent?.toLowerCase()).toContain('wake up');
+    await act(async () => { chapter.click(); });
+    expect(document.querySelector('.hisn-status')?.textContent).toContain('Could not load');
+    await act(async () => { document.querySelector<HTMLButtonElement>('.hisn-retry')!.click(); });
+    expect(document.querySelector('.hisn-entry')?.textContent).toContain('Remembrance');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
 });
