@@ -33,3 +33,14 @@ it('boots the Windows signing helper before invoking the release build', async (
   expect(helper).toContain('& $BuildScript --signing-ready');
   expect(helper).toContain('-storepass:env ISLAMICLIB_ANDROID_STORE_PASSWORD');
 });
+
+it('isolates the release Gradle home and cleans up its daemons without killing other Java processes', async () => {
+  const { readFileSync } = await import('node:fs');
+  const batch = readFileSync(new URL('../build-android-release.bat', import.meta.url), 'utf8');
+  expect(batch).toContain('android-release-gradle');
+  expect(batch).toContain('-Dorg.gradle.daemon=false');
+  expect(batch).toContain('-Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process');
+  expect(batch).toContain('call gradlew.bat --stop');
+  expect(batch.match(/call :stop_gradle/g)).toHaveLength(2);
+  expect(batch).not.toMatch(/taskkill|Stop-Process/i);
+});

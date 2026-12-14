@@ -437,7 +437,7 @@ export default async function GetTheAppPage() {
           <Code2 size={18} aria-hidden="true" /> Built by Mohammad Shariq
         </h2>
         <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 14, lineHeight: 1.55 }}>
-          Designed and engineered by <strong>Mohammad Shariq</strong> across Web, Windows Desktop (Tauri + Rust + React) and Android (React Native + Expo + Kotlin).
+          Designed and engineered by <strong>Mohammad Shariq</strong> across Web, Windows Desktop (Tauri + Rust + React) and Android (Tauri + Rust + Kotlin).
         </p>
         <div className="app-page-actions" style={{ marginTop: 8 }}>
           <a

@@ -28,7 +28,7 @@ Welcome to the official **v1.0.0 production release** of **IslamicLib** — a ca
 * **IslamicLib Connect, Audio Output Router & Wireless Cast**: Switch between Headphones, Speakers, Bluetooth, HDMI, or USB DACs inside the player, cast wirelessly, and hand off playback to Android or Web.
 * **Built-In Update Checker**: One-click update check and download in *Settings → About & Updates*.
 
-#### 2. Android Player (`apps/mobile-rn`)
+#### 2. Android Player (legacy Android app)
 * **Native 5-Band Hardware Equalizer (`AudioFx`)**: Binds directly to Android's hardware `android.media.audiofx.Equalizer` on the active audio session with all 8 desktop presets and custom band sliders.
 * **6-Mode Live Visualizer on Mobile**: Real-time 60fps *Spectrum, Waveform, Circular, Bars, Orb,* and *Ribbons* inside Now Playing.
 * **Full-Screen Car Mode (Driving View)**: High-contrast automotive interface with oversized touch targets (`Play/Pause`, `-15s`, `+15s`, `Prev`, `Next`, `Speed`, `Repeat`) + Android Auto & Bluetooth AVRCP metadata.

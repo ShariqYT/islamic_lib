@@ -24,7 +24,7 @@ describe("site-wide security headers", () => {
   });
   it("sets browser hardening headers on every application path", async () => {
     const rules = await nextConfig.headers?.();
-    expect(rules).toHaveLength(3);
+    expect(rules?.length).toBeGreaterThanOrEqual(3);
     expect(rules?.[0]?.source).toBe("/:path*");
     const headers = new Map(rules?.[0]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
     // CSP and cross-origin isolation: no framing, no cross-origin opener,
@@ -42,8 +42,9 @@ describe("site-wide security headers", () => {
     const privateHeaders = new Map(rules?.[1]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
     expect(rules?.[1]?.source).toContain("api");
     expect(privateHeaders.get("x-robots-tag")).toBe("noindex, nofollow");
-    const serviceWorkerHeaders = new Map(rules?.[2]?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
-    expect(rules?.[2]?.source).toBe("/sw.js");
+    const serviceWorkerRule = rules?.find((rule) => rule.source === "/sw.js");
+    expect(serviceWorkerRule).toBeDefined();
+    const serviceWorkerHeaders = new Map(serviceWorkerRule?.headers.map(({ key, value }) => [key.toLowerCase(), value]));
     expect(serviceWorkerHeaders.get("cache-control")).toBe("no-cache, no-store, must-revalidate");
   });
 

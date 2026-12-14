@@ -27,7 +27,7 @@ Welcome to **IslamicLib v1.1.0**, an update to the nasheed player, Qur'an reader
 
 ### What's New in v1.1.0
 
-#### 1. Android Player (`apps/mobile-rn`)
+#### 1. Android Player (legacy Android app)
 
 - Redesigned mobile screens, startup splash, onboarding and guided tour; rounded artwork and controls, a draggable mini-player seek bar, wrapping Dhikr options and a cleaner app shell. Bug reporting is available from Home, Settings and the command palette.
 - Improved notch insets, large Qur'an text layout, Android search-field styling, chip-row scrolling and pager gesture coordination; fixed the mini-player hook crash. Player slides from the bottom, touch targets are larger, and player, car mode and shell layouts adapt to smaller screens and tablets. Rotation is enabled.
@@ -55,7 +55,7 @@ Welcome to **IslamicLib v1.1.0**, an update to the nasheed player, Qur'an reader
 #### 4. Builds & Release Tooling
 
 - Android release tooling now selects an appropriate CMake/Ninja for Windows long paths, accepts CMake 4.1.2 and checks dependency compatibility. It uses RAM-aware build limits and defaults to one ABI, and fixes Windows batch redirection errors. Reanimated and Worklets are pinned to compatible Expo SDK versions.
-- Android builds preflight installed dependencies, config plugins and npm lockfile consistency; the unused mobile pnpm lockfile was removed. Run `npm install` in `apps/mobile-rn` after pulling dependency changes. Existing native Android projects require Expo prebuild to apply configuration changes; back up manual native edits first. See `docs/RELEASING.md` for build and publishing instructions.
+- Android builds preflight installed dependencies, config plugins and npm lockfile consistency; the unused mobile pnpm lockfile was removed. This historical build instruction applied to the legacy Android app. Existing native Android projects require Expo prebuild to apply configuration changes; back up manual native edits first. See `docs/RELEASING.md` for build and publishing instructions.
 - Version-bump and release metadata tooling was improved. Older release assets are retained until the latest release has all three installers and the manifest. Legal, author and repository metadata and commit guidance were updated. After the v1.1.0 source tag, PRs #36–#39 updated release notes and made asset cleanup verify the latest release and required files, avoid debug APK substitution, and support older GitHub CLI versions. These release tooling changes are on main, not in the v1.1.0 tagged source.
 
 ---

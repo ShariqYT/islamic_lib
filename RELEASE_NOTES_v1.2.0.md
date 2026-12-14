@@ -27,7 +27,7 @@ Welcome to **IslamicLib v1.2.0**, an update to playback, audio opening and the i
 
 ### What's New in v1.2.0
 
-#### 1. Android Player (`apps/mobile-rn`)
+#### 1. Android Player (legacy Android app)
 
 - Playing a track replaces the queue with that track; playing from a collection loads its ordered queue at the selected track. Explicit enqueue and queue navigation remain available.
 - Navigation and player transitions are smoother, with reduced-motion support.

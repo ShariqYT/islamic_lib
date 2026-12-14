@@ -10,7 +10,7 @@ ISLAMICLIB — PROPRIETARY & SOURCE-AVAILABLE LICENSE
 This repository and all associated software, source code, user interface
 designs, visual assets, audio processing modules, brand elements, and
 compiled binaries across Web (https://islamiclib.vercel.app), Windows
-Desktop (Tauri / Rust), and Android (React Native / Kotlin) (collectively,
+Desktop (Tauri / Rust), and Android (Tauri / Rust / Kotlin) (collectively,
 "IslamicLib") are the exclusive intellectual property and original work of
 Mohammad Shariq.
 
