@@ -1,7 +1,8 @@
+import { audioTitle } from './audio-title';
 import type { LocalRecording } from './library';
 export type LibrarySort = 'recent' | 'title' | 'artist' | 'album';
 export type LibraryGroup = 'none' | 'artist' | 'album';
-export function recordingTitle(track: LocalRecording) { return track.title || track.name; }
+export function recordingTitle(track: LocalRecording) { return audioTitle(track.title || track.name); }
 export function browseRecordings(tracks: LocalRecording[], query: string, favorites: boolean, sort: LibrarySort, group: LibraryGroup): { label: string; tracks: LocalRecording[] }[] {
   const normalized = query.trim().toLocaleLowerCase();
   const result = tracks.filter((track) => (!favorites || track.favorite) && (!normalized || [track.name, track.title, track.artist, track.album].some((value) => value?.toLocaleLowerCase().includes(normalized))));
