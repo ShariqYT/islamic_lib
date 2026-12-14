@@ -66,10 +66,16 @@ class PlaybackService : MediaSessionService() {
         override fun run() { saveQueueState(); handler.postDelayed(this, 2000) }
     }
     private val callback = object : MediaSession.Callback {
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val result = super.onConnect(session, controller)
-            if (controller.packageName != packageName) return result
-            return MediaSession.ConnectionResult.accept(result.availableSessionCommands.buildUpon().add(sleepCommand).add(equalizerCommand).add(setEqualizerCommand).add(queueOptionsCommand).build(), result.availablePlayerCommands)
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+        override fun onConnectAsync(session: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.ConnectionResult> {
+            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            if (controller.packageName == packageName && controller.uid == android.os.Process.myUid()) {
+                val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    .add(sleepCommand).add(equalizerCommand).add(setEqualizerCommand).add(queueOptionsCommand).build()
+                builder.setAvailableSessionCommands(commands)
+                    .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+            }
+            return Futures.immediateFuture(builder.build())
         }
         @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
