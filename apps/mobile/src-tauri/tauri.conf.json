@@ -13,7 +13,8 @@
     "windows": [
       {
         "label": "main",
-        "title": "IslamicLib"
+        "title": "IslamicLib",
+        "backgroundColor": "#160f14"
       }
     ],
     "security": {

@@ -56,3 +56,19 @@ it('does not announce ordinary playback with a toast', () => {
   expect(main).not.toContain('notify(`Playing ');
   expect(main).not.toContain('announcedNativePlayback');
 });
+
+it('provides a native launch background and early WebView fallback before React mounts', () => {
+  const base = 'src-tauri/tauri-plugin-playback/android/src/main/';
+  const manifest = readFileSync(`${base}AndroidManifest.xml`, 'utf8');
+  const theme = readFileSync(`${base}res/values/islamiclib_launch.xml`, 'utf8');
+  const theme31 = readFileSync(`${base}res/values-v31/islamiclib_launch.xml`, 'utf8');
+  const html = readFileSync('index.html', 'utf8');
+  const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+  expect(manifest).toContain('android:theme="@style/Theme.IslamicLib.Launch"');
+  expect(theme).toContain('@drawable/islamiclib_launch_background');
+  expect(theme31).toContain('android:windowSplashScreenAnimatedIcon');
+  expect(theme31).toContain('android:windowSplashScreenBackground');
+  expect(config.app.windows[0].backgroundColor.toLowerCase()).toBe('#160f14');
+  expect(html).toContain('class="launch-fallback"');
+  expect(html).toContain('IslamicLib is starting');
+});
