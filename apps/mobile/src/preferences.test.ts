@@ -9,8 +9,9 @@ describe('preferences', () => {
   });
   it('uses safe defaults for malformed or unknown values', () => {
     stored = JSON.stringify({ city: 'missing', translation: 'missing', reciter: 'missing' });
-    expect(readPreferences()).toEqual({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'city', madhab: 'hanafi' });
-    stored = JSON.stringify({ prayerMethod: 'unknown', madhab: 'invalid' }); expect(readPreferences()).toMatchObject({ prayerMethod: 'city', madhab: 'hanafi' });
+    expect(readPreferences()).toEqual({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'MuslimWorldLeague', madhab: 'hanafi' });
+    stored = JSON.stringify({ prayerMethod: 'unknown', madhab: 'invalid' }); expect(readPreferences()).toMatchObject({ prayerMethod: 'MuslimWorldLeague', madhab: 'hanafi' });
+    stored = JSON.stringify({ prayerMethod: 'city' }); expect(readPreferences().prayerMethod).toBe('city');
     stored = '{'; expect(readPreferences().translation).toBe('en');
   });
   it('reports storage failures', () => {
