@@ -38,11 +38,13 @@ describe('worship tools interface', () => {
     vi.stubGlobal('DeviceOrientationEvent', class DeviceOrientationEvent {});
     await act(async () => root.render(<Compass bearing={100}/>));
     expect(document.querySelector('.qibla-dial')?.className).toContain('is-waiting');
+    expect(document.querySelector('.qibla-direction-line')).toBeNull();
     await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
     const event = new Event('deviceorientationabsolute');
     Object.assign(event, { alpha: 270, beta: 0, gamma: 0, absolute: true });
     await act(async () => window.dispatchEvent(event));
     expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('Heading 90 degrees. Qibla 10 degrees clockwise');
+    expect((document.querySelector('.qibla-direction-line') as HTMLElement).style.transform).toContain('rotate(10deg)');
     await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
     expect(document.querySelector('.qibla-dial')?.className).toContain('is-waiting');
   });

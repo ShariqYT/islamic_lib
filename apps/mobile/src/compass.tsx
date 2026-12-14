@@ -47,14 +47,15 @@ export function Compass({ bearing }: { bearing: number }) {
   const rotation = heading === null ? 0 : (bearing - heading + 360) % 360;
   const bearingText = `${Math.round(bearing) % 360}°`;
   return <div className="qibla-compass">
-    <div className="qibla-compass-heading"><div><p className="eyebrow">FIND YOUR DIRECTION</p><h3>Qibla compass</h3><p>{heading === null ? 'Start the compass to see the direction on your device.' : 'Turn your phone until the arrow points to the top.'}</p></div><span className="qibla-compass-badge"><CompassIcon size={19}/></span></div>
+    <div className="qibla-compass-heading"><div><p className="eyebrow">FIND YOUR DIRECTION</p><h3>Qibla compass</h3><p>{heading === null ? 'Start the compass to see the direction on your device.' : 'Turn your phone until the direction line points to the top.'}</p></div><span className="qibla-compass-badge"><CompassIcon size={19}/></span></div>
     <div className={`qibla-dial${heading === null ? ' is-waiting' : ' is-active'}`} role="img" aria-label={heading === null ? `Qibla bearing ${bearingText} from true north. Compass reading unavailable.` : `Heading ${Math.round(heading) % 360} degrees. Qibla ${Math.round(rotation) % 360} degrees clockwise from the top of the phone.`}>
       <div className="qibla-phone-marker" aria-hidden="true"/>
       <div className="qibla-dial-face" style={{ transform: `rotate(${- (heading ?? 0)}deg)` }} aria-hidden="true">
         {Array.from({ length: 36 }, (_, index) => <i key={index} className={index % 9 === 0 ? 'major' : index % 3 === 0 ? 'medium' : ''} style={{ transform: `translateX(-50%) rotate(${index * 10}deg)` }}/>) }
         <span className="qibla-cardinal north">N</span><span className="qibla-cardinal east">E</span><span className="qibla-cardinal south">S</span><span className="qibla-cardinal west">W</span>
       </div>
-      <div className="qibla-center" aria-hidden="true">{heading === null ? <CompassIcon size={30}/> : <Navigation2 size={48} fill="currentColor" strokeWidth={1.5} style={{ transform: `rotate(${rotation}deg)` }}/>}</div>
+      {heading !== null && <div className="qibla-direction-line" style={{ transform: `translateX(-50%) rotate(${rotation}deg)` }} aria-hidden="true"><span/></div>}
+      <div className="qibla-center" aria-hidden="true">{heading === null ? <CompassIcon size={30}/> : <span className="qibla-center-dot"/>}</div>
     </div>
     <div className="qibla-readings"><div><span>Qibla bearing</span><strong>{bearingText}</strong><small>from true north</small></div><div><span>Device heading</span><strong>{heading === null ? '—' : `${Math.round(heading) % 360}°`}</strong><small>{heading === null ? (enabled ? 'Waiting for sensor' : 'Start compass') : 'sensor reading'}</small></div></div>
     <button type="button" className="qibla-toggle" onClick={() => enabled ? stop() : void start()}>{enabled ? <Square size={16}/> : <Navigation2 size={17}/>} {enabled ? 'Stop compass' : 'Start compass'}</button>
