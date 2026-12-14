@@ -818,3 +818,8 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 /* Anchor progress explicitly to the reading edge on Android WebView. */
 .lyrics-line.is-active[dir="ltr"]::before{left:0;right:auto;background:linear-gradient(to right,transparent,color-mix(in srgb,var(--accent) 26%,transparent))}
 .lyrics-line.is-active[dir="rtl"]::before{left:auto;right:0;background:linear-gradient(to left,transparent,color-mix(in srgb,var(--accent) 26%,transparent))}
+
+/* Release hardening for long catalog text and narrow phone screens. */
+.catalog-detail-identity,.catalog-detail-identity .catalog-detail-artist,.player-identity>div,.track-play,.track-text{min-width:0;max-width:100%}
+.catalog-detail-identity .catalog-detail-artist,.catalog-detail-identity .footnote,.catalog-detail-recordings h3,.player-identity h2,.player-identity p{overflow-wrap:anywhere;white-space:normal}
+@media(max-width:340px){.player-quick-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-detail-hero{align-items:flex-start}.catalog-detail-hero>.artwork-frame{width:min(88px,30vw)}}

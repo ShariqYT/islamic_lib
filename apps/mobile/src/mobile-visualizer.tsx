@@ -87,7 +87,8 @@ export function MobileVisualizer({ mode, fps, playing, native, powerMode, native
         analyser.getByteTimeDomainData(timeData);
       } else if (p.native && p.playing && nativeData.current) { frequencyData = nativeData.current.frequency; timeData = nativeData.current.waveform; }
       else { frequencyData = null; timeData = null; }
-      const bass = frequencyData ? frequencyData.slice(1, 12).reduce((sum, value) => sum + value, 0) / (11 * 255) : 0;
+      let bass = 0;
+      if (frequencyData) { for (let i = 1; i < Math.min(12, frequencyData.length); i++) bass += frequencyData[i]!; bass /= 11 * 255; }
       const target = bass;
       energy = reducedMotion ? target : energy + (target - energy) * (1 - Math.exp(-8 * dt));
       if (!p.playing && energy < .004) energy = 0;

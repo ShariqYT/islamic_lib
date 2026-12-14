@@ -1,7 +1,7 @@
 import { audioTitle } from './audio-title';
 import { MessageCard } from './message-card';
 import { TrackOptions } from './track-options';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Artwork } from './artwork';
 import { CatalogCoverStack } from './catalog-cover-stack';
@@ -15,7 +15,7 @@ export type DiscoveryTrack = { id: string; slug: string; title: string; primaryA
 type Release = { id: string; slug: string; title: string; releaseDate: string; trackCount: number; artist?: { name?: string } };
 type Playlist = { id: string; title: string; description?: string; trackCount?: number; owner?: { name?: string }; tracks?: { track: DiscoveryTrack }[] };
 type Feed = 'trending' | 'new-releases' | 'public-playlists';
-async function load<T>(kind: Feed | 'playlist', page: number, id?: string): Promise<T> {
+async function load<T>(kind: Feed | 'playlist', page: number, id?: string, forceRefresh = false): Promise<T> {
   const cacheKey = kind === 'playlist' ? `playlist:${id ?? ''}` : `${kind}:page:${page}`;
   return cachedCatalogRequest(cacheKey, async () => {
     if (isTauri()) return invoke<T>('catalog_discovery', { kind, page, id: id ?? null });
@@ -23,7 +23,7 @@ async function load<T>(kind: Feed | 'playlist', page: number, id?: string): Prom
     const response = await fetch(`https://islamiclib.vercel.app/api/catalog/${path}?page=${page}&limit=24`);
     if (!response.ok) throw new Error('Catalog unavailable');
     return response.json() as Promise<T>;
-  }, { ttlMs: kind === 'playlist' ? catalogCacheTtl.detail : catalogCacheTtl.discovery });
+  }, { ttlMs: kind === 'playlist' ? catalogCacheTtl.detail : catalogCacheTtl.discovery, forceRefresh });
 }
 export function Discovery({ onPlay, onDownload, onQueue, onOpen, retryRevision = 0, suppressError = false, onPlaylistViewChange }: { retryRevision?: number; suppressError?: boolean; onPlaylistViewChange?: (open: boolean) => void; onPlay: (track: DiscoveryTrack) => void; onDownload: (track: DiscoveryTrack) => void; onQueue: (track: DiscoveryTrack) => void; onOpen: (target: DetailTarget) => void }) {
   const [feed, setFeed] = useState<Feed>('trending');
@@ -35,10 +35,13 @@ export function Discovery({ onPlay, onDownload, onQueue, onOpen, retryRevision =
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
+  const refreshRef = useRef({ retry, retryRevision });
   useEffect(() => { onPlaylistViewChange?.(Boolean(playlistId)); }, [playlistId, onPlaylistViewChange]);
   useEffect(() => {
     let active = true; setLoading(true); setError(''); setItems([]); setPlaylist(null);
-    const request = playlistId ? load<{ playlist: Playlist }>('playlist', 1, playlistId) : load<{ items: (DiscoveryTrack | Release | Playlist)[]; pages?: number }>(feed, page);
+    const forceRefresh = retry !== refreshRef.current.retry || retryRevision !== refreshRef.current.retryRevision;
+    refreshRef.current = { retry, retryRevision };
+    const request = playlistId ? load<{ playlist: Playlist }>('playlist', 1, playlistId, forceRefresh) : load<{ items: (DiscoveryTrack | Release | Playlist)[]; pages?: number }>(feed, page, undefined, forceRefresh);
     void request.then((result) => { if (!active) return; if ('playlist' in result) setPlaylist(result.playlist); else { setItems(Array.isArray(result.items) ? result.items : []); setPages(result.pages ?? 1); } }).catch(() => { if (active) setError('Check your connection and try again. The service may be temporarily unavailable.'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [feed, page, playlistId, retry, retryRevision]);

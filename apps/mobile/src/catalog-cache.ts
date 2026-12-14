@@ -10,6 +10,7 @@ type CacheOptions = {
   ttlMs: number;
   staleMs?: number;
   persist?: boolean;
+  forceRefresh?: boolean;
 };
 
 const STORAGE_KEY = 'islamiclib.mobile.catalog-cache.v1';
@@ -95,9 +96,9 @@ function saveEntry(key: string, body: string, options: CacheOptions) {
 export async function cachedCatalogRequest<T>(key: string, load: () => Promise<T>, options: CacheOptions): Promise<T> {
   const cacheKey = `catalog:${key}`;
   const cached = getEntry(cacheKey);
-  if (cached?.fresh) return JSON.parse(cached.entry.body) as T;
   const active = activeRequests.get(cacheKey);
   if (active) return JSON.parse(await active) as T;
+  if (cached?.fresh && !options.forceRefresh) return JSON.parse(cached.entry.body) as T;
 
   const request = (async () => {
     try {
