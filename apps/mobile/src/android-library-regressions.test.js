@@ -27,3 +27,18 @@ describe('Android playback and location regressions', () => {
     expect(main).toContain('latitude: deviceLocation.latitude, longitude: deviceLocation.longitude');
   });
 });
+
+it('does not restart playback when the native queue or settings are synchronized', () => {
+  const main = readFileSync('src/main.tsx', 'utf8');
+  const bridge = readFileSync('src/native-player.ts', 'utf8');
+  const rust = readFileSync('src-tauri/tauri-plugin-playback/src/lib.rs', 'utf8');
+  const plugin = readFileSync('src-tauri/tauri-plugin-playback/android/src/main/java/app/islamiclib/playback/PlaybackPlugin.kt', 'utf8');
+  expect(main.match(/playerSettings\.crossfadeSeconds : 0, false\);/g)).toHaveLength(2);
+  expect(main).not.toContain('[nativeActive, isPlaying, castConnected, playerSettings.shuffle');
+  expect(bridge).toContain('startPlayback = true');
+  expect(rust).toContain('start_playback: bool');
+  expect(plugin).toContain('if (args.startPlayback) controller.play()');
+  expect(plugin).toContain('else controller.currentPosition.coerceAtLeast(0)');
+  expect(plugin).toContain('if (!sameQueue)');
+  expect(plugin).toContain('Playback changed during queue update');
+});

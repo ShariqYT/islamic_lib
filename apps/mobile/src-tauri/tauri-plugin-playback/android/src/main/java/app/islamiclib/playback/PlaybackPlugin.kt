@@ -87,6 +87,7 @@ class QueueArgs {
     var shuffle: Boolean = false
     var repeatMode: String = "off"
     var crossfadeSeconds: Int = 0
+    var startPlayback: Boolean = true
 }
 @InvokeArg
 class SeekArgs { var positionMs: Long = 0 }
@@ -279,12 +280,21 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             result.addListener({
                 try {
                     if (result.get().resultCode != SessionResult.RESULT_SUCCESS) { invoke.reject("Could not configure Android queue"); return@addListener }
-                    controller.setMediaItems(mediaItems, start, args.positionMs)
+                    if (!args.startPlayback && controller.currentMediaItem?.mediaId != args.currentId) { invoke.reject("Playback changed during queue update"); return@addListener }
+                    val sameQueue = !args.startPlayback && controller.mediaItemCount == mediaItems.size &&
+                        controller.currentMediaItemIndex == start && mediaItems.indices.all {
+                            val existing = controller.getMediaItemAt(it)
+                            existing.mediaId == mediaItems[it].mediaId && existing.localConfiguration?.uri == mediaItems[it].localConfiguration?.uri
+                        }
+                    if (!sameQueue) {
+                        val position = if (args.startPlayback) args.positionMs else controller.currentPosition.coerceAtLeast(0)
+                        controller.setMediaItems(mediaItems, start, position)
+                    }
                     if (controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL) controller.volume = args.volume
                     controller.shuffleModeEnabled = args.shuffle
                     controller.repeatMode = when (args.repeatMode) { "all" -> Player.REPEAT_MODE_ALL; "one" -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
-                    controller.prepare()
-                    controller.play()
+                    if (args.startPlayback || controller.playbackState == Player.STATE_IDLE) controller.prepare()
+                    if (args.startPlayback) controller.play()
                     invoke.resolve(JSObject())
                 } catch (_: Exception) { invoke.reject("Could not start Android playback queue") }
             }, ContextCompat.getMainExecutor(activity))

@@ -6,7 +6,7 @@ describe('playback restore safeguards', () => {
   it('leaves web restore paused and ignores an older web audio source', () => {
     expect(source).toContain('if (restorePaused) setIsPlaying(false)');
     expect(source).toContain('webSourceId.current !== playing.id');
-    expect(source).toContain('if (!nativeActive || !isPlaying || castConnected');
+    expect(source).toContain('if (!nativeActive || castConnected');
   });
   it('does not auto-play the persisted native queue and ignores old in-app volume', () => {
     expect(service).toContain('player.playWhenReady = false');

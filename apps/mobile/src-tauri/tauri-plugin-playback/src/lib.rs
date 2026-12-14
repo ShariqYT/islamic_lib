@@ -12,7 +12,7 @@ struct PlayRequest { uri: String, title: String, artist: String, playback_id: St
 struct NativeQueueItem { id: String, uri: String, title: String, artist: String, artwork_uri: Option<String> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct NativeQueueRequest { items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8 }
+struct NativeQueueRequest { items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8, start_playback: bool }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SeekRequest { position_ms: u64 }
@@ -86,7 +86,7 @@ async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, 
 }
 
 #[tauri::command]
-async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8) -> Result<serde_json::Value, String> {
+async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8, start_playback: bool) -> Result<serde_json::Value, String> {
     if items.is_empty() || items.len() > 1000 || !volume.is_finite() || !(0.0..=1.0).contains(&volume) || position_ms > 86_400_000 || !["off", "all", "one"].contains(&repeat_mode.as_str()) || crossfade_seconds > 12 {
         return Err("Invalid playback queue".into());
     }
@@ -94,9 +94,9 @@ async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<Nativ
         return Err("Invalid playback queue item".into());
     }
     #[cfg(target_os = "android")]
-    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("setQueue", NativeQueueRequest { items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds }).await.map_err(|_| "Could not update Android playback queue".into()); }
+    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("setQueue", NativeQueueRequest { items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds, start_playback }).await.map_err(|_| "Could not update Android playback queue".into()); }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds); Err("Android playback is unavailable".into()) }
+    { let _ = (app, items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds, start_playback); Err("Android playback is unavailable".into()) }
 }
 
 macro_rules! control {

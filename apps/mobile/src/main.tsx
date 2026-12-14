@@ -1090,7 +1090,7 @@ function App() {
       const resolved = await resolveNativeQueue(status.positionMs);
       if (!resolved || !active || nativePlayingId.current !== playing.id) return;
       nativeQueueSources.current = resolved.sources;
-      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0, false);
     }).catch(() => {});
     return () => { active = false; };
   }, [queue]);
@@ -1111,14 +1111,14 @@ function App() {
     return () => { active = false; window.clearInterval(timer); };
   }, [playing, playerExpanded, zenMode, isPlaying]);
   useEffect(() => {
-    if (!nativeActive || !isPlaying || castConnected || !playing?.nativeUri || nativePlayingId.current !== playing.id) return;
+    if (!nativeActive || castConnected || !playing?.nativeUri || nativePlayingId.current !== playing.id) return;
     void nativeStatus().then(async (status) => {
       const resolved = await resolveNativeQueue(status.positionMs);
       if (!resolved || nativePlayingId.current !== playing.id) return;
       nativeQueueSources.current = resolved.sources;
-      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+      await setNativeQueue(resolved.sources, playing.id, status.positionMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0, false);
     }).catch(() => {});
-  }, [nativeActive, isPlaying, castConnected, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled, playerSettings.crossfadeSeconds]);
+  }, [nativeActive, castConnected, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled, playerSettings.crossfadeSeconds]);
   function seekTo(seconds: number) {
     if (!Number.isFinite(seconds) || duration <= 0) return;
     const value = Math.max(0, Math.min(seconds, duration));
