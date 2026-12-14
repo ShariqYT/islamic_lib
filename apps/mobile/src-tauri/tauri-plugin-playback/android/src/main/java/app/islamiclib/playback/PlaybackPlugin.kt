@@ -3,9 +3,13 @@ package app.islamiclib.playback
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.audiofx.Visualizer
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.Context
 import android.content.ClipData
 import android.content.ComponentName
 import android.media.MediaRouter2
@@ -103,7 +107,7 @@ class AndroidUpdateArgs { var version: String = ""; var url: String = ""; var di
 @InvokeArg
 class AndroidUpdateInstallArgs { var version: String = ""; var digest: String = ""; var size: Long = 0 }
 
-@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "audioVisualization")])
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "audioVisualization"), Permission(strings = [Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location")])
 class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
     private var visualizer: Visualizer? = null
     private val libraryWorker = Executors.newSingleThreadExecutor()
@@ -629,6 +633,47 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         result.put("artworkUri", it.currentMediaItem?.mediaMetadata?.artworkUri?.toString() ?: "")
         result.put("uri", it.currentMediaItem?.localConfiguration?.uri?.toString() ?: "")
         invoke.resolve(result)
+    }
+
+    @Command fun openAppSettings(invoke: Invoke) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+            invoke.resolve(JSObject())
+        } catch (_: Exception) { invoke.reject("Could not open Android app settings") }
+    }
+
+    @Suppress("DEPRECATION")
+    @Command fun getDeviceLocation(invoke: Invoke) {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            invoke.reject("Location permission is not granted"); return
+        }
+        val manager = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val done = AtomicBoolean(false)
+        val handler = Handler(Looper.getMainLooper())
+        var listener: LocationListener? = null
+        val finish: (Location?) -> Unit = { location ->
+            if (done.compareAndSet(false, true)) {
+                listener?.let { runCatching { manager.removeUpdates(it) } }
+                if (location == null) invoke.reject("Could not get a current location. Check Android location services.")
+                else invoke.resolve(JSObject().apply { put("latitude", location.latitude); put("longitude", location.longitude); put("accuracy", location.accuracy.toDouble()) })
+            }
+        }
+        activity.runOnUiThread {
+            try {
+                if (!manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { finish(null); return@runOnUiThread }
+                val last = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                if (last != null && System.currentTimeMillis() - last.time in 0L..60_000L) { finish(last); return@runOnUiThread }
+                val currentListener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) { finish(location) }
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) { finish(null) }
+                    @Deprecated("Deprecated in Android") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                }
+                listener = currentListener
+                manager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, currentListener, Looper.getMainLooper())
+                handler.postDelayed({ finish(null) }, 15_000)
+            } catch (_: Exception) { finish(null) }
+        }
     }
 
     @Command fun chooseMusicFolder(invoke: Invoke) {

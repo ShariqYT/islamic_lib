@@ -448,3 +448,22 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .collection-recordings .track-options-row,.collection-recordings .track{min-width:0;max-width:100%}
 .collection-group span:not(.artwork-frame),.collection-recordings .track-text{min-width:0;overflow:hidden}
 .collection-group strong,.collection-group small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Recording identity gets a full row; actions have large, evenly spaced targets. */
+.track-options-stacked{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 6px;padding:12px;align-items:center}
+.track-options-stacked>.track{display:contents}
+.track-options-stacked .track-play{grid-column:1/-1;width:100%;min-height:52px;padding:0 2px 8px}
+.track-options-stacked .track-text strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.track-options-stacked .row-action,.track-options-stacked .track-more{width:100%;min-width:0;height:44px;border-radius:12px}
+.track-options-stacked .row-action:active,.track-options-stacked .track-more:active{background:var(--surface-3)}
+.library-grid .track-options-stacked{grid-template-columns:repeat(3,minmax(0,1fr))}
+.track-options-dialog{padding:18px;max-height:min(85dvh,720px);border-radius:24px 24px 20px 20px;box-shadow:0 20px 70px #0008}
+.track-options-dialog header{align-items:flex-start;gap:14px;padding:2px 0 15px;margin-bottom:8px}
+.track-options-heading{min-width:0;display:grid;gap:5px;flex:1}
+.track-options-heading small{font-size:10px;letter-spacing:.12em;font-weight:750;color:var(--accent)}
+.track-options-heading strong{line-height:1.35;overflow-wrap:anywhere}
+.track-options-heading span{font-size:12px;color:var(--text-2)}
+.track-options-dialog>button:not(.text-button){margin:2px 0;padding:12px;gap:14px}
+.track-options-dialog>button:not(.text-button) svg{color:var(--accent);flex:none}
+.player-expanded{top:0}
+.player-sheet-content{padding-top:calc(12px + env(safe-area-inset-top, 0px))}

@@ -110,6 +110,8 @@ macro_rules! control {
         }
     };
 }
+control!(get_device_location, "getDeviceLocation");
+control!(open_app_settings, "openAppSettings");
 control!(pause, "pause");
 control!(resume, "resume");
 control!(stop, "stop");
@@ -268,7 +270,7 @@ async fn open_external_url<R: Runtime>(app: tauri::AppHandle<R>, url: String) ->
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("playback")
-        .invoke_handler(tauri::generate_handler![play, set_native_queue, pause, resume, stop, status, visualizer_start, visualizer_read, visualizer_stop, seek, sleep_timer, open_equalizer, open_cast_picker, open_output_picker, enter_picture_in_picture, set_equalizer, set_playback_speed, set_volume, open_external_url, open_update_release_page, download_android_update, cancel_android_update, install_android_update, choose_music_folder, choose_audio_files, scan_music_folders, remove_music_folder, set_music_item_excluded])
+        .invoke_handler(tauri::generate_handler![play, set_native_queue, get_device_location, open_app_settings, pause, resume, stop, status, visualizer_start, visualizer_read, visualizer_stop, seek, sleep_timer, open_equalizer, open_cast_picker, open_output_picker, enter_picture_in_picture, set_equalizer, set_playback_speed, set_volume, open_external_url, open_update_release_page, download_android_update, cancel_android_update, install_android_update, choose_music_folder, choose_audio_files, scan_music_folders, remove_music_folder, set_music_item_excluded])
         .setup(|_app, _api| {
             #[cfg(target_os = "android")]
             _app.manage(Playback(_api.register_android_plugin("app.islamiclib.playback", "PlaybackPlugin")?));
