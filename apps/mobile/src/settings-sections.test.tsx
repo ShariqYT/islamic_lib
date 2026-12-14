@@ -32,3 +32,18 @@ it('opens theme groups and preserves theme selection controls', async () => {
   await act(async () => toggle.click()); expect(host.querySelector('.settings-theme')).toBeNull();
   await act(async () => root.unmount()); host.remove();
 });
+
+it('keeps playback and crossfade controls functional', async () => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host); const onPlayer = vi.fn();
+  const player = { ...defaultPlayerPreferences, crossfadeEnabled: true, crossfadeSeconds: 3 };
+  await act(async () => root.render(<SettingsPanel settings={defaultMobileAppSettings} theme="watermelon" player={player} signedIn={false} onSettings={() => {}} onTheme={() => {}} onPlayer={onPlayer} onOpenAccount={() => {}} onOpenLibrary={() => {}} onReset={() => {}}/>));
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>('nav button')].find((button) => button.textContent === 'Playback')!.click());
+  const shuffle = [...host.querySelectorAll<HTMLButtonElement>('.settings-player-modes button')][0]!;
+  await act(async () => shuffle.click()); expect(onPlayer).toHaveBeenCalledWith({ ...player, shuffle: !player.shuffle });
+  const range = host.querySelector<HTMLInputElement>('.playback-crossfade-length input[type=range]')!;
+  expect(range.min).toBe('1'); expect(range.max).toBe('12'); expect(range.value).toBe('3');
+  const crossfade = host.querySelector<HTMLInputElement>('.playback-crossfade input[type=checkbox]')!;
+  await act(async () => crossfade.click()); expect(onPlayer).toHaveBeenCalledWith({ ...player, crossfadeEnabled: false });
+  await act(async () => root.unmount()); host.remove();
+});
