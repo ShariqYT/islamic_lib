@@ -408,7 +408,7 @@ export const usePlayer = create<Store>()(
       tafsirSlug: null,
       khatamPlan: null,
       prayerPlaceId: "kanpur",
-      prayerMethod: "Karachi",
+      prayerMethod: "MuslimWorldLeague",
       prayerMadhab: "hanafi",
       prayerCustom: null,
       prayerAlerts: true,
@@ -1191,7 +1191,7 @@ export const usePlayer = create<Store>()(
           if (state.tafsirSlug === undefined) state.tafsirSlug = null;
           if (state.khatamPlan === undefined) state.khatamPlan = null;
           if (state.prayerPlaceId === undefined) state.prayerPlaceId = "kanpur";
-          if (state.prayerMethod === undefined) state.prayerMethod = "Karachi";
+          if (state.prayerMethod === undefined) state.prayerMethod = "MuslimWorldLeague";
           if (state.prayerMadhab === undefined) state.prayerMadhab = "hanafi";
           if (state.prayerAlerts === undefined) state.prayerAlerts = true;
           if (state.prayerCustom === undefined) state.prayerCustom = null;

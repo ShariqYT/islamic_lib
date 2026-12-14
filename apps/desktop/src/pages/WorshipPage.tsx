@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+import { daylightProgress, prayerSkyPhase } from "../services/prayer-sky";
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -206,19 +208,19 @@ function useResolvedPlace() {
   };
 }
 
-function usePrayerSettings(place: ResolvedPlace) {
+function usePrayerSettings() {
   const storedMethod = usePlayer((s) => s.prayerMethod);
   const setMethod = usePlayer((s) => s.setPrayerMethod);
   const storedMadhab = usePlayer((s) => s.prayerMadhab);
   const setMadhab = usePlayer((s) => s.setPrayerMadhab);
-  const method: PrayerMethodId = isPrayerMethod(storedMethod) ? storedMethod : place.method;
+  const method: PrayerMethodId = isPrayerMethod(storedMethod) ? storedMethod : "MuslimWorldLeague";
   const madhab: AsrMadhab = storedMadhab === "shafi" ? "shafi" : "hanafi";
   return { method, setMethod: (m: string) => setMethod(m), madhab, setMadhab: (m: AsrMadhab) => setMadhab(m) };
 }
 
 function PrayerTimesTab() {
   const { place, placeId, setPlaceId, placeOptions, geoError, useMyLocation } = useResolvedPlace();
-  const { method, setMethod, madhab, setMadhab } = usePrayerSettings(place);
+  const { method, setMethod, madhab, setMadhab } = usePrayerSettings();
   const prayerAlerts = usePlayer((s) => s.prayerAlerts);
   const setPrayerAlerts = usePlayer((s) => s.setPrayerAlerts);
   const [now, setNow] = useState(() => new Date());
@@ -234,17 +236,24 @@ function PrayerTimesTab() {
   const next = nextPrayer({ latitude: place.latitude, longitude: place.longitude, method, madhab }, now);
   const current = currentPrayerName(schedule, now);
   const hijri = formatHijri(toHijri(now));
+  const sky = prayerSkyPhase(now, schedule, place.timeZone);
+  const progress = daylightProgress(now, schedule, place.timeZone);
+  const sunStyle = progress === null ? undefined : { "--sun-x": `${82 - progress * 64}%`, "--sun-y": `${90 - Math.sin(progress * Math.PI) * 62}px` } as CSSProperties;
+  const skyLabel = { sunrise: "Sunrise", day: "Daytime", sunset: "Sunset", night: "Night", midnight: "Midnight" }[sky];
+  const clock = (date: Date) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: place.timeZone }).format(date);
 
   return (
     <>
       <div className="prayer-hero">
-        <div className="prayer-next">
-          <span className="eyebrow">NEXT PRAYER · {place.label.toUpperCase()}</span>
+        <div className={`prayer-next desktop-prayer-sky desktop-prayer-sky--${sky}`}>
+          <div className="desktop-prayer-sky-image" aria-hidden="true">{progress !== null && <span className="desktop-prayer-sun" style={sunStyle}/>}</div>
+          <div className="desktop-prayer-sky-label"><span>THE SKY NOW</span><strong>{skyLabel}</strong></div>
+          <div className="desktop-prayer-next-content"><span className="eyebrow">NEXT PRAYER · {place.label.toUpperCase()}</span>
           <h2>{next ? prayerLabels[next.name].label : "—"}</h2>
           <p className="prayer-countdown" aria-live="off">{next ? formatCountdown(next.at.getTime() - now.getTime()) : "—"}</p>
           <p className="online-count">
-            {next ? `at ${formatClockTime(next.at)}` : ""} · now: {current ? prayerLabels[current].label : "—"} · {hijri}
-          </p>
+            {next ? `at ${clock(next.at)}` : ""} · now: {current ? prayerLabels[current].label : "—"} · {hijri}
+          </p></div>
         </div>
         <div className="prayer-settings">
           <label>
@@ -271,19 +280,19 @@ function PrayerTimesTab() {
       <div className="prayer-grid" role="table" aria-label="Today's prayer times">
         {prayerNames.map((name) => {
           const at = schedule[name];
-          const isNext = next?.name === name;
+          const isNext = next?.name === name && next.at.getTime() === at.getTime();
           const isCurrent = current === name;
           return (
-            <div key={name} role="row" className={`prayer-card ${isNext ? "next" : ""} ${isCurrent ? "current" : ""}`}>
+            <div key={name} role="row" data-sky={name === "fajr" || name === "sunrise" ? "sunrise" : name === "maghrib" ? "sunset" : name === "isha" ? "night" : "day"} className={`prayer-card ${isNext ? "next" : ""} ${isCurrent ? "current" : ""}`}>
               <span className="prayer-name">{prayerLabels[name].label} <span className="prayer-arabic" dir="rtl">{prayerLabels[name].arabic}</span></span>
-              <span className="prayer-time">{formatClockTime(at)}</span>
+              <span className="prayer-time">{clock(at)}</span>
               {isNext && <span className="meta-chip">Next</span>}
               {isCurrent && !isNext && <span className="meta-chip">Now</span>}
             </div>
           );
         })}
       </div>
-      <p className="online-count">Times are computed on-device (adhan library). Enable alerts above to be notified as each prayer enters while the app is open.</p>
+      <p className="online-count">Calculated for {place.label} using {prayerMethods.find((item) => item.id === method)?.label}; Asr: {madhab === "hanafi" ? "Hanafi" : "Standard"}. Verify with your local mosque. Alerts work while the app is open.</p>
     </>
   );
 }
@@ -711,7 +720,7 @@ function GuideTab() {
       </div>
       {rakahs.map((rakah) => (
         <section key={rakah.number} className="guide-rakah">
-          <h3>Rak'ah {rakah.number} — {rakah.title}</h3>
+          <h3>{rakah.title}</h3>
           {rakah.summary && <p className="online-count">{rakah.summary}</p>}
           <ol className="guide-steps">
             {rakah.steps.map((step, i) => (

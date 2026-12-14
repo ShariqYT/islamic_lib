@@ -707,10 +707,10 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 
 /* Time-of-day scenes are illustrative, not live weather. Text sits on a dark scrim. */
 .prayer-sky{position:relative;isolation:isolate;overflow:hidden;margin-top:16px;padding:0 12px 12px;border:1px solid var(--surface-3);border-radius:22px;background:var(--surface)}
-.prayer-sky-scene{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,rgba(13,24,37,.42),rgba(13,24,37,.08) 32%,rgba(13,24,37,.28)),url('./assets/prayer-day.jpg') center 55%/cover no-repeat}
-.prayer-sky--sunrise .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(29,19,30,.48),rgba(29,19,30,.08) 32%,rgba(29,19,30,.3)),url('./assets/prayer-dawn.jpg')}
-.prayer-sky--sunset .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(35,20,29,.48),rgba(35,20,29,.08) 32%,rgba(35,20,29,.32)),url('./assets/prayer-sunset.jpg')}
-.prayer-sky--night .prayer-sky-scene,.prayer-sky--midnight .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(5,12,30,.25),rgba(5,12,30,.08) 35%,rgba(5,12,30,.4)),url('./assets/prayer-night.jpg')}
+.prayer-sky-scene{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(180deg,rgba(13,24,37,.42),rgba(13,24,37,.08) 32%,rgba(13,24,37,.28)),url('../../desktop/src/assets/prayer-day.jpg') center 55%/cover no-repeat}
+.prayer-sky--sunrise .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(29,19,30,.48),rgba(29,19,30,.08) 32%,rgba(29,19,30,.3)),url('../../desktop/src/assets/prayer-dawn.jpg')}
+.prayer-sky--sunset .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(35,20,29,.48),rgba(35,20,29,.08) 32%,rgba(35,20,29,.32)),url('../../desktop/src/assets/prayer-sunset.jpg')}
+.prayer-sky--night .prayer-sky-scene,.prayer-sky--midnight .prayer-sky-scene{background-image:linear-gradient(180deg,rgba(5,12,30,.25),rgba(5,12,30,.08) 35%,rgba(5,12,30,.4)),url('../../desktop/src/assets/prayer-night.jpg')}
 .prayer-sky-sun,.prayer-sky-moon{position:absolute;right:12%;top:24px;width:48px;height:48px;pointer-events:none}
 .prayer-sky-sun{border-radius:50%;background:radial-gradient(circle,#fff8e4aa 0%,#fff1c777 18%,#f6ddb33b 40%,transparent 70%);filter:blur(2px);box-shadow:0 0 32px 13px #fff1c455}
 .prayer-sky--sunrise .prayer-sky-sun,.prayer-sky--sunset .prayer-sky-sun{top:51px;background:radial-gradient(circle,#fff3daaa 0%,#ffc89177 20%,#f2aa7133 45%,transparent 72%);box-shadow:0 0 34px 15px #ffb77c44}
@@ -720,10 +720,10 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .prayer-sky-heading span{font-size:10px;letter-spacing:.13em;font-weight:750;color:#f2f5fa}.prayer-sky-heading strong{font-size:20px;letter-spacing:-.02em}
 .prayer-sky-content .next-prayer-card{margin-top:0;background:var(--surface)}
 .practice-page .prayer-sky-content .prayers>div,.practice-page .prayer-sky-content .prayers>div.is-next{position:relative;overflow:hidden;isolation:isolate;background:#1a2435;border-color:#ffffff45;color:#fff;text-shadow:0 1px 3px #0a101c}
-.practice-page .prayer-sky-content .prayers>div::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(12,20,32,.84),rgba(12,20,32,.55)),url('./assets/prayer-day.jpg') center 60%/cover no-repeat}
-.practice-page .prayer-sky-content .prayers>div[data-sky=sunrise]::before{background-image:linear-gradient(90deg,rgba(24,17,28,.85),rgba(24,17,28,.55)),url('./assets/prayer-dawn.jpg')}
-.practice-page .prayer-sky-content .prayers>div[data-sky=sunset]::before{background-image:linear-gradient(90deg,rgba(29,15,24,.85),rgba(29,15,24,.55)),url('./assets/prayer-sunset.jpg')}
-.practice-page .prayer-sky-content .prayers>div[data-sky=night]::before{background-image:linear-gradient(90deg,rgba(7,14,31,.82),rgba(7,14,31,.5)),url('./assets/prayer-night.jpg')}
+.practice-page .prayer-sky-content .prayers>div::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(12,20,32,.84),rgba(12,20,32,.55)),url('../../desktop/src/assets/prayer-day.jpg') center 60%/cover no-repeat}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunrise]::before{background-image:linear-gradient(90deg,rgba(24,17,28,.85),rgba(24,17,28,.55)),url('../../desktop/src/assets/prayer-dawn.jpg')}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunset]::before{background-image:linear-gradient(90deg,rgba(29,15,24,.85),rgba(29,15,24,.55)),url('../../desktop/src/assets/prayer-sunset.jpg')}
+.practice-page .prayer-sky-content .prayers>div[data-sky=night]::before{background-image:linear-gradient(90deg,rgba(7,14,31,.82),rgba(7,14,31,.5)),url('../../desktop/src/assets/prayer-night.jpg')}
 .practice-page .prayer-sky-content .prayers>div:nth-child(1)::before{background-position:center 35%}.practice-page .prayer-sky-content .prayers>div:nth-child(4)::before{background-position:center 75%}
 .practice-page .prayer-sky-content .prayers>div span{color:#f4f4f5}.practice-page .prayer-sky-content .prayers>div strong,.practice-page .prayer-sky-content .prayers>div.is-next strong{color:#fff}
 .practice-page .prayer-sky-content .prayers>div.is-next{border:1px solid #ffd5a1;box-shadow:inset 0 0 0 1px #ffd5a144}
