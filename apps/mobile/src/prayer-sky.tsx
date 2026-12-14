@@ -1,4 +1,3 @@
-import { Cloud, Moon, Sun } from 'lucide-react';
 import type { PrayerSchedule } from '../../desktop/src/services/worship';
 
 export type SkyPhase = 'sunrise' | 'day' | 'sunset' | 'night' | 'midnight';
@@ -26,8 +25,8 @@ export function PrayerSky({ phase, children }: { phase: SkyPhase; children: Reac
   const daylight = phase === 'day' || phase === 'sunrise' || phase === 'sunset';
   return <div className={`prayer-sky prayer-sky--${phase}`}>
     <div className="prayer-sky-scene" aria-hidden="true">
-      {daylight ? <><Sun className="prayer-sky-orb" strokeWidth={1.2}/><Cloud className="prayer-sky-cloud prayer-sky-cloud-one" strokeWidth={1.2}/><Cloud className="prayer-sky-cloud prayer-sky-cloud-two" strokeWidth={1.2}/></> : <><Moon className="prayer-sky-orb" strokeWidth={1.2}/><i className="prayer-sky-stars"/><i className="prayer-sky-stars prayer-sky-stars-more"/><Cloud className="prayer-sky-cloud prayer-sky-cloud-one" strokeWidth={1.2}/></>}
-      <span className="prayer-sky-horizon"/>
+      <span className={daylight ? 'prayer-sky-sun' : 'prayer-sky-moon'}/>
+      {!daylight && <><i className="prayer-sky-stars"/><i className="prayer-sky-stars prayer-sky-stars-more"/></>}
     </div>
     <div className="prayer-sky-heading"><span>THE SKY NOW</span><strong>{labels[phase]}</strong></div>
     <div className="prayer-sky-content">{children}</div>

@@ -718,3 +718,23 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .prayer-sky-horizon{position:absolute;left:24%;right:-8%;bottom:-46px;height:80px;border-radius:50% 50% 0 0;background:color-mix(in srgb,var(--text) 5%,transparent)}
 .prayer-sky-heading{height:100px;padding:20px 4px 0;display:flex;flex-direction:column;gap:5px}.prayer-sky-heading span{font-size:10px;letter-spacing:.13em;font-weight:750;color:var(--text-2)}.prayer-sky-heading strong{font-size:20px;letter-spacing:-.02em;color:var(--text)}
 .prayer-sky-content .next-prayer-card{margin-top:0;background:color-mix(in srgb,var(--surface) 94%,transparent)}.practice-page .prayer-sky-content .prayers>div{background:color-mix(in srgb,var(--surface) 94%,transparent)}.practice-page .prayer-sky-content .prayers>div.is-next{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+
+/* A single quiet landscape is tinted by local time; no network or weather feed is used. */
+.prayer-sky{background:var(--surface);}
+.prayer-sky-scene{inset:0;height:auto;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 48%,transparent),color-mix(in srgb,var(--surface) 74%,transparent) 70%,var(--surface)),url('./assets/prayer-sky.jpg') center center/cover no-repeat}
+.prayer-sky--sunrise .prayer-sky-scene{background-image:linear-gradient(180deg,color-mix(in srgb,var(--surface) 39%,#bd785855),color-mix(in srgb,var(--surface) 76%,transparent) 72%,var(--surface)),url('./assets/prayer-sky.jpg')}
+.prayer-sky--sunset .prayer-sky-scene{background-image:linear-gradient(180deg,color-mix(in srgb,var(--surface) 42%,#ac5b6355),color-mix(in srgb,var(--surface) 76%,transparent) 72%,var(--surface)),url('./assets/prayer-sky.jpg')}
+.prayer-sky--night .prayer-sky-scene,.prayer-sky--midnight .prayer-sky-scene{background-image:linear-gradient(180deg,color-mix(in srgb,var(--surface) 61%,#14234899),color-mix(in srgb,var(--surface) 84%,#14234855) 72%,var(--surface)),url('./assets/prayer-sky.jpg')}
+.prayer-sky-sun,.prayer-sky-moon{position:absolute;right:13%;top:25px;width:40px;height:40px;border-radius:50%;pointer-events:none}
+.prayer-sky-sun{background:radial-gradient(circle at 42% 40%,#fff9e6 0%,#fbe4b6 46%,#eebc7c 85%);box-shadow:0 0 20px 10px #fce2aa44,0 0 65px 24px #efc08c33;opacity:.85}
+.prayer-sky--sunrise .prayer-sky-sun,.prayer-sky--sunset .prayer-sky-sun{top:50px;width:36px;height:36px;background:radial-gradient(circle,#fff1d7,#f3ba84 65%,#e39270);box-shadow:0 0 30px 15px #f1b08266}
+.prayer-sky-moon{background:radial-gradient(circle at 36% 35%,#f3f2e8,#d7d8d1 65%,#a7b2bb);box-shadow:0 0 26px 9px #d9e4f033;opacity:.82}
+.prayer-sky-stars{right:31%;top:28px;opacity:.85}.prayer-sky-stars-more{right:15%;top:75px}
+.prayer-sky-heading{height:112px;padding:22px 5px 0;text-shadow:0 1px 12px var(--surface)}
+.prayer-sky-content .next-prayer-card,.practice-page .prayer-sky-content .prayers>div{background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(8px)}
+.practice-page .prayer-sky-content .prayers>div{position:relative;overflow:hidden;isolation:isolate}
+.practice-page .prayer-sky-content .prayers>div::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(100deg,var(--surface) 5%,color-mix(in srgb,var(--surface) 72%,transparent)),url('./assets/prayer-sky.jpg') center 45%/cover no-repeat;opacity:.85}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunrise]::before{background-image:linear-gradient(100deg,var(--surface) 5%,color-mix(in srgb,var(--surface) 68%,#c37a5a55)),url('./assets/prayer-sky.jpg')}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunset]::before{background-image:linear-gradient(100deg,var(--surface) 5%,color-mix(in srgb,var(--surface) 68%,#ac626255)),url('./assets/prayer-sky.jpg')}
+.practice-page .prayer-sky-content .prayers>div[data-sky=night]::before{background-image:linear-gradient(100deg,var(--surface) 5%,color-mix(in srgb,var(--surface) 72%,#33486788)),url('./assets/prayer-sky.jpg')}
+.practice-page .prayer-sky-content .prayers>div.is-next{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}.practice-page .prayer-sky-content .prayers>div.is-next::before{opacity:.55}
