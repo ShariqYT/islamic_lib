@@ -19,3 +19,16 @@ it('keeps unrelated settings in separate, accessible sections', async () => {
   expect(host.textContent).toContain('Update panel');
   await act(async () => root.unmount()); host.remove();
 });
+
+it('opens theme groups and preserves theme selection controls', async () => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const host = document.createElement('div'); document.body.append(host); const root = createRoot(host); const onTheme = vi.fn();
+  await act(async () => root.render(<SettingsPanel settings={defaultMobileAppSettings} theme="watermelon" player={defaultPlayerPreferences} signedIn={false} onSettings={() => {}} onTheme={onTheme} onPlayer={() => {}} onOpenAccount={() => {}} onOpenLibrary={() => {}} onReset={() => {}}/>));
+  const toggle = host.querySelector<HTMLButtonElement>('.settings-theme-toggle')!;
+  expect(toggle.getAttribute('aria-expanded')).toBe('false'); expect(toggle.textContent).toContain('Watermelon');
+  await act(async () => toggle.click()); expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  const selected = host.querySelector<HTMLButtonElement>('.settings-theme[aria-pressed=true]')!;
+  await act(async () => selected.click()); expect(onTheme).toHaveBeenCalledWith('watermelon');
+  await act(async () => toggle.click()); expect(host.querySelector('.settings-theme')).toBeNull();
+  await act(async () => root.unmount()); host.remove();
+});
