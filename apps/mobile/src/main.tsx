@@ -1,3 +1,4 @@
+import { useDialogFocus } from './use-dialog-focus';
 import { audioTitle } from './audio-title';
 import { playlistAfter } from './playlist-playback';
 import { PlaylistPicker } from './playlist-picker';
@@ -274,6 +275,8 @@ function App() {
   const [duration, setDuration] = useState(0);
   const [playerExpanded, setPlayerExpanded] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  const zenRef = useRef<HTMLElement>(null);
+  useDialogFocus(zenMode && Boolean(playing), zenRef);
   const [shortcutGuideOpen, setShortcutGuideOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => shouldShowWelcome(localStorage));
@@ -1293,10 +1296,10 @@ function App() {
       </div>
     </motion.section>}</AnimatePresence>
     <EqualizerDialog open={Boolean(playing && playerExpanded && equalizerOpen)} onClose={() => setEqualizerOpen(false)} settings={playerSettings} onChange={updatePlayerSettings} disabled={castConnected} powerSaver={appSettings.powerMode === 'power-saver'} note={nativeActive ? 'Android Media3 effects · local playback' : 'Web Audio filters · local in-app playback'}/>
-    <AnimatePresence>{zenMode && playing && <motion.section key="zen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .3 }} className="zen-mode" style={playerArtworkStyle} role="dialog" aria-modal="true" aria-label="Zen mode">
+    <AnimatePresence>{zenMode && playing && <motion.section key="zen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .3 }} className="zen-mode" ref={zenRef} tabIndex={-1} style={playerArtworkStyle} role="dialog" aria-modal="true" aria-label="Zen mode">
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="zen-backdrop"/>}
-      <header><span className="eyebrow">ZEN MODE</span><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
-      <div className="zen-content" data-playing={isPlaying}><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><h1>{audioTitle(playing.name)}</h1><p>{playing.subtitle}</p><React.Suspense fallback={null}><MobileVisualizer key={playing.id} mode={playerSettings.visualizerMode} fps={30} playing={isPlaying} native={nativeActive} nativeCapture={nativeVisualization && !castConnected} onCaptureError={setVisualizationError} powerMode={appSettings.powerMode}/></React.Suspense>
+      <header><div className="zen-header-label"><span className="zen-header-icon"><MoonStar size={17} aria-hidden="true"/></span><span><span className="eyebrow">ZEN MODE</span><small>Now playing</small></span></div><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
+      <div className="zen-content" data-playing={isPlaying}><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div className="zen-identity"><h1>{audioTitle(playing.name)}</h1><p>{playing.subtitle}</p>{audioError && <p className="zen-error" role="status">{audioError}</p>}</div><React.Suspense fallback={null}><MobileVisualizer key={playing.id} mode={playerSettings.visualizerMode} fps={30} playing={isPlaying} native={nativeActive} nativeCapture={nativeVisualization && !castConnected} onCaptureError={setVisualizationError} powerMode={appSettings.powerMode}/></React.Suspense>
         <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><RangeControl aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
         <div className="zen-transport"><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack/></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause size={26} fill="currentColor"/> : <Play size={26} fill="currentColor"/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward/></button></div>
         <div className="zen-actions"><button className="text-button" onClick={() => { setZenMode(false); setPlayerExpanded(true); setPlayerTab('queue'); }}><ListMusic size={17}/> Queue · <AnimatedNumber value={queue.length}/></button>{nativeActive && <button className="text-button" onClick={enterPictureInPicture}><Maximize2 size={17}/> Picture-in-picture</button>}</div>
