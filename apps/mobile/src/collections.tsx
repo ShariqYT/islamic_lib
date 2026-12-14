@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { ArrowLeft, ListMusic, Play, Search } from 'lucide-react';
 import { Artwork } from './artwork';
@@ -12,6 +12,7 @@ export function Collections({ kind, tracks, recent, playlists, onPlay, onQueue, 
   const motionDisabled = Boolean(useReducedMotion()) || (typeof document !== 'undefined' && document.documentElement.dataset.power === 'power-saver');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  useEffect(() => { if (!selected) return; const onBack = (event: Event) => { event.preventDefault(); setSelected(null); }; window.addEventListener('islamiclib-back', onBack); return () => window.removeEventListener('islamiclib-back', onBack); }, [selected]);
   const names = { albums: 'Albums', reciters: 'Reciters', favorites: 'Favorites', recent: 'Recently played' };
   const grouping = kind === 'albums' || kind === 'reciters';
   const items = useMemo(() => {

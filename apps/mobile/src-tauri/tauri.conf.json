@@ -24,6 +24,8 @@
           "$APPDATA/downloads/*",
           "$APPDATA/recordings/*",
           "$APPDATA/recording-artwork/*",
+          "$APPDATA/files/recording-artwork/*",
+          "$APPDATA/files/recordings/*",
           "$APPDATA/quran-audio/*"
         ]
       }

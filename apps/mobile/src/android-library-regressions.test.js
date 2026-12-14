@@ -8,4 +8,8 @@ describe('Android library configuration', () => {
     expect(build).toContain('"set_music_item_excluded"');
     expect(permissions).toContain('"allow-set-music-item-excluded"');
   });
+  it('allows artwork extracted to Android filesDir', () => {
+    const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+    expect(config.app.security.assetProtocol.scope).toContain('$APPDATA/files/recording-artwork/*');
+  });
 });

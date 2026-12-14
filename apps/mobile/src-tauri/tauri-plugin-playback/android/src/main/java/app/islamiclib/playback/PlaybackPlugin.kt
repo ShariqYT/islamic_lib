@@ -12,6 +12,7 @@ import android.media.MediaRouter2
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Rational
+import android.util.Log
 import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Bundle
@@ -170,6 +171,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             trigger("playback-state", event)
         }
         override fun onPlayerError(error: PlaybackException) {
+            Log.e("IslamicLibPlayback", "Player error: ${error.errorCodeName}")
             val event = JSObject()
             event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             event.put("state", "error")

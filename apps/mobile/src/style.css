@@ -440,3 +440,11 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 
 /* Animated recording wrappers need their own layout gap. */
 .track-list:not(.library-grid)>section{display:grid;gap:8px}
+
+/* Keep the mini-player clear of the floating navigation and long titles contained. */
+@media(max-width:899px){.mini{bottom:calc(96px + env(safe-area-inset-bottom))}}
+@media(min-width:900px){.mini{bottom:calc(96px + env(safe-area-inset-bottom))}}
+.collection-page,.collection-recordings,.collection-recordings>div,.collection-groups,.collection-group{min-width:0;max-width:100%}
+.collection-recordings .track-options-row,.collection-recordings .track{min-width:0;max-width:100%}
+.collection-group span:not(.artwork-frame),.collection-recordings .track-text{min-width:0;overflow:hidden}
+.collection-group strong,.collection-group small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

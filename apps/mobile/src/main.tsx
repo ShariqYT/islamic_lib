@@ -15,6 +15,7 @@ import { dismissPlayerSwipe, playerSwipe } from './gestures';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { convertFileSrc, invoke, isTauri } from '@tauri-apps/api/core';
+import { onBackButtonPress } from '@tauri-apps/api/app';
 import { ArrowLeft, ArrowRight, AudioLines, BookOpen, Cast, ChevronDown, ChevronUp, Compass, Download, Gauge, Headphones, Heart, Home, Library, ListMusic, Menu, Disc3, Mic2, Clock3, Folder, ChartNoAxesColumn, User, LifeBuoy, Maximize2, MoonStar, Pause, Play, Plus, Radio, Repeat2, Search, Settings2, Shuffle, SkipBack, SkipForward, Trash2, X, Zap } from 'lucide-react';
 import { getSurah, recitationUrl, quranReciters, quranTranslationLanguages, type QuranReciterId, type QuranTranslationCode, type Surah } from '../../desktop/src/services/quran';
 import { computePrayerTimes, prayerPlaces, prayerNames, prayerLabels, prayerMethods, type PrayerMethodId, type AsrMadhab } from '../../desktop/src/services/worship';
@@ -196,6 +197,7 @@ function App() {
   const [librarySort, setLibrarySort] = useState<LibrarySort>(libraryView.sort);
   const [libraryGroup, setLibraryGroup] = useState<LibraryGroup>(libraryView.group);
   const [playing, setPlaying] = useState<LocalTrack | null>(null);
+  const [playRequest, setPlayRequest] = useState(0);
   const restoredPosition = useRef<{ id: string; ms: number } | null>(null);
   const pausedWebRestore = useRef<string | null>(null);
   const webRestoreAttempted = useRef(false);
@@ -471,6 +473,7 @@ function App() {
       const url = await invoke<string>('account_media_url', { slug: track.slug });
       if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
       playbackUrl.current = null; setQuranPlayback(null); setAudioError(''); setLastCatalogTrack(track);
+      setPlayRequest((value) => value + 1);
       setPlaying({ id: `catalog:${track.slug}`, name: track.title, subtitle: track.primaryArtist?.name ?? 'IslamicLib', artworkUrl: track.artworkUrl, nativeUri: url, url, catalogId: track.id, catalogLyrics: track.lyrics });
     } catch { setAccountError('This recording couldn’t be opened. Check your connection and try again.'); }
     finally { setAccountBusy(false); }
@@ -508,6 +511,7 @@ function App() {
     finally { setAccountBusy(false); }
   }
   function playDownload(item: OfflineDownload) {
+    setPlayRequest((value) => value + 1);
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
     playbackUrl.current = null; setQuranPlayback(null); setAudioError('');
     setPlaying({ id: `download:${item.id}`, name: item.title, subtitle: item.artist, url: convertFileSrc(item.path), nativeUri: `file://${item.path.split('/').map(encodeURIComponent).join('/')}`, artworkUrl: item.artworkUrl });
@@ -549,6 +553,7 @@ function App() {
     finally { setQuranDownloadBusy(false); }
   }
   function playQuranDownload(item: QuranAudioDownload) {
+    setPlayRequest((value) => value + 1);
     const summary = surahSummaries.find((surah) => surah.id === item.surah);
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
     playbackUrl.current = null; setQuranPlayback(null); setAudioError('');
@@ -642,6 +647,45 @@ function App() {
     setLibraryQuery('');
     go('library'); setActiveDestination(destination); window.scrollTo({ top: 0, behavior: 'instant' });
   }
+  // Android back closes the current layer or returns to the previous app destination.
+  const backRoutes = useRef<{ page: Page; destination: Destination }[]>([]);
+  const backIsNavigating = useRef(false);
+  useEffect(() => {
+    const routes = backRoutes.current;
+    if (backIsNavigating.current) { backIsNavigating.current = false; return; }
+    const last = routes[routes.length - 1];
+    if (!last || last.page !== page || last.destination !== activeDestination) routes.push({ page, destination: activeDestination });
+    if (routes.length > 50) routes.shift();
+  }, [page, activeDestination]);
+  const onAndroidBack = useRef<() => void>(() => {});
+  onAndroidBack.current = () => {
+    if (zenMode) { setZenMode(false); return; }
+    if (equalizerOpen) { setEqualizerOpen(false); return; }
+    if (playerExpanded) { setPlayerExpanded(false); return; }
+    if (commandOpen) { setCommandOpen(false); return; }
+    if (sidebarOpen) { setSidebarOpen(false); return; }
+    if (shortcutGuideOpen) { setShortcutGuideOpen(false); return; }
+    if (guideOpen) { closeGuide(); return; }
+    if (welcomeOpen) { finishWelcome(); return; }
+    if (!window.dispatchEvent(new Event('islamiclib-back', { cancelable: true }))) return;
+    if (catalogDetail) { setCatalogDetail(null); return; }
+    if (chapter || chapterLoading || chapterError) { chapterGeneration.current++; setChapter(null); setChapterLoading(false); setChapterError(''); return; }
+    const routes = backRoutes.current;
+    if (routes.length > 1) {
+      routes.pop(); const previous = routes[routes.length - 1]!;
+      backIsNavigating.current = true; setPage(previous.page); setActiveDestination(previous.destination);
+      window.scrollTo({ top: pageScroll.current[previous.page] ?? 0, behavior: 'instant' });
+    } else if (page !== 'home' || activeDestination !== 'home') { go('home'); }
+  };
+  useEffect(() => {
+    if (!androidPlaybackAvailable()) return;
+    let disposed = false; let unregister: (() => Promise<void>) | undefined;
+    void onBackButtonPress(() => onAndroidBack.current()).then((listener) => {
+      if (disposed) void listener.unregister(); else unregister = () => listener.unregister();
+    }).catch(() => {});
+    return () => { disposed = true; if (unregister) void unregister(); };
+  }, []);
+
   async function importFiles(files: FileList | null) {
     if (!files?.length) return;
     const selected = Array.from(files);
@@ -684,6 +728,8 @@ function App() {
     catch { setLibraryError('Could not import the selected audio files.'); }
   }
   function play(track: LocalRecording) {
+    if (!track.nativePath && !track.blob) { setAudioError('This recording is no longer available. Rescan your music folders and try again.'); return; }
+    setPlayRequest((value) => value + 1);
     if (track.nativePath) {
       if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
       playbackUrl.current = null; setQuranPlayback(null); setAudioError('');
@@ -758,6 +804,7 @@ function App() {
     return { entries, sources: sources as NativeQueueSource[], positionMs };
   }
   function playVerse(surah: Surah, verse: number, reader: QuranReciterId = reciter) {
+    setPlayRequest((value) => value + 1);
     saveLastRead(surah.id, verse);
     if (playbackUrl.current) URL.revokeObjectURL(playbackUrl.current);
     playbackUrl.current = null;
@@ -953,12 +1000,19 @@ function App() {
         const id = playing.id;
         const startMs = restoredPosition.current?.id === id ? restoredPosition.current.ms : 0;
         restoredPosition.current = null;
-        nativePlayingId.current = id; engine.current = 'native';
+        nativePlayingId.current = id; nativePlayingIndex.current = 0; engine.current = 'native';
         try {
           const resolved = await resolveNativeQueue();
           if (resolved) {
             nativeQueueSources.current = resolved.sources;
-            await setNativeQueue(resolved.sources, id, startMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+            try {
+              await setNativeQueue(resolved.sources, id, startMs, 1, playerSettings.shuffle, playerSettings.repeatMode, playerSettings.crossfadeEnabled ? playerSettings.crossfadeSeconds : 0);
+            } catch {
+              nativeQueueSources.current = [];
+              await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id, artworkUri: playing.artworkUri || playing.artworkUrl, volume: 1 });
+              if (startMs) await seekNative(startMs);
+              setPlayerNotice('Playing this recording without the Android queue.');
+            }
           } else {
             nativeQueueSources.current = [];
             await playNative({ uri: playing.nativeUri, title: playing.name, artist: playing.subtitle, playbackId: id, artworkUri: playing.artworkUri || playing.artworkUrl, volume: 1 });
@@ -988,7 +1042,7 @@ function App() {
         else await audio.current.play().catch(() => { if (generation === playerGeneration.current) { setIsPlaying(false); setAudioError('Audio could not be played.'); } });
       }
     });
-  }, [playing, nativeReady]);
+  }, [playing?.id, playing?.nativeUri, playing?.url, playRequest, nativeReady]);
   useEffect(() => {
     if (skipQueueResync.current) { skipQueueResync.current = false; return; }
     if (engine.current !== 'native' || !playing || nativePlayingId.current !== playing.id || nativeTransition.current === playing.id) return;
