@@ -704,3 +704,17 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 @media(max-width:360px){.prayer-options{grid-template-columns:1fr}.practice-page .prayers{grid-template-columns:repeat(2,minmax(0,1fr))}.practice-page .prayers>div{flex-direction:column;align-items:flex-start;gap:5px}.next-prayer-card{gap:8px}.next-prayer-card time{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.worship-tools>details>summary>svg:last-child,.catalog-discovery .discovery-row{transition:none}}
 :root[data-power="power-saver"] .worship-tools>details>summary>svg:last-child{transition:none}
+
+/* Decorative local-time sky; it does not represent live weather. */
+.prayer-sky{position:relative;isolation:isolate;overflow:hidden;margin-top:16px;padding:0 12px 12px;border:1px solid var(--surface-3);border-radius:22px;background:linear-gradient(165deg,color-mix(in srgb,#84a9c8 28%,var(--surface)) 0%,var(--surface) 60%)}
+.prayer-sky--sunrise{background:linear-gradient(165deg,color-mix(in srgb,#e5a879 32%,var(--surface)),var(--surface) 62%)}
+.prayer-sky--sunset{background:linear-gradient(165deg,color-mix(in srgb,#c77d79 32%,var(--surface)),var(--surface) 62%)}
+.prayer-sky--night{background:linear-gradient(165deg,color-mix(in srgb,#7286a9 28%,var(--surface)),var(--surface) 62%)}
+.prayer-sky--midnight{background:linear-gradient(165deg,color-mix(in srgb,#696e9f 30%,var(--surface)),var(--surface) 62%)}
+.prayer-sky-scene{position:absolute;z-index:-1;inset:0 0 auto;height:125px;overflow:hidden;pointer-events:none;color:var(--text)}
+.prayer-sky-orb{position:absolute;right:13%;top:18px;width:54px;height:54px;opacity:.5;color:#e9a355}.prayer-sky--night .prayer-sky-orb,.prayer-sky--midnight .prayer-sky-orb{color:#bbc7e4;transform:rotate(-18deg)}
+.prayer-sky-cloud{position:absolute;color:var(--text);opacity:.14}.prayer-sky-cloud-one{right:25%;top:48px;width:79px;height:45px}.prayer-sky-cloud-two{right:2%;top:61px;width:61px;height:34px}
+.prayer-sky-stars{position:absolute;right:30%;top:24px;width:3px;height:3px;border-radius:50%;background:#c8d1e8;box-shadow:25px 23px #c8d1e8,78px 3px #c8d1e8,112px 28px #c8d1e8,155px 4px #c8d1e8;opacity:.7}.prayer-sky-stars-more{right:12%;top:69px;transform:scale(.7)}
+.prayer-sky-horizon{position:absolute;left:24%;right:-8%;bottom:-46px;height:80px;border-radius:50% 50% 0 0;background:color-mix(in srgb,var(--text) 5%,transparent)}
+.prayer-sky-heading{height:100px;padding:20px 4px 0;display:flex;flex-direction:column;gap:5px}.prayer-sky-heading span{font-size:10px;letter-spacing:.13em;font-weight:750;color:var(--text-2)}.prayer-sky-heading strong{font-size:20px;letter-spacing:-.02em;color:var(--text)}
+.prayer-sky-content .next-prayer-card{margin-top:0;background:color-mix(in srgb,var(--surface) 94%,transparent)}.practice-page .prayer-sky-content .prayers>div{background:color-mix(in srgb,var(--surface) 94%,transparent)}.practice-page .prayer-sky-content .prayers>div.is-next{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
