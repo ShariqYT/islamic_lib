@@ -1,3 +1,4 @@
+import { Bell, ChevronDown } from 'lucide-react';
 import { confirmAction, notify } from './feedback';
 import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
@@ -20,7 +21,7 @@ export function AccountReminders() {
     try { await invoke('account_reminders', { action, id, data }); if (action === 'create') { setTitle(''); setNote(''); } setRevision((value) => value + 1); notify('Account reminder updated.'); }
     catch { notify('Could not update account reminders.', 'error'); setError('Could not update account reminders. Check your connection and try again.'); setBusy(false); }
   }
-  return <LocalizedTree language={useMobileLanguage()}><section aria-label="Account reminders"><button className="wide-action" onClick={() => setOpen(!open)} aria-expanded={open}><span>Account reminders<small>Manage reminders saved to your IslamicLib account</small></span></button>{open && <>
+  return <LocalizedTree language={useMobileLanguage()}><section aria-label="Account reminders"><button className="wide-action" onClick={() => setOpen(!open)} aria-expanded={open}><Bell size={18} aria-hidden="true"/><span>Account reminders<small>Manage reminders saved to your IslamicLib account</small></span><ChevronDown className="account-chevron" size={18}/></button>{open && <>
     <p className="footnote">Account reminders sync with the website. To receive Android notifications, configure device reminders separately in Practice.</p>
     <form className="account-reminder-form" onSubmit={(event) => { event.preventDefault(); if (title.trim()) void action('create', null, { title: title.trim(), time, kind, note: note.trim() || undefined, days: [], timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', enabled: true }); }}>
       <label className="field">Reminder title<input required maxLength={80} value={title} onChange={(event) => setTitle(event.target.value)}/></label><label className="field">Time<input required type="time" value={time} onChange={(event) => setTime(event.target.value)}/></label>
