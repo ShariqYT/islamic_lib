@@ -80,4 +80,26 @@ describe('worship tools interface', () => {
     expect(document.querySelector('.recitation-right [lang="ur"]')?.textContent).toContain('تمام تعریف');
   });
 
+  it('advances at the target, skips completed remembrances and celebrates the full cycle', async () => {
+    await act(async () => root.render(<DhikrCounter/>));
+    const tap = () => document.querySelector<HTMLButtonElement>('.dhikr-tap')!;
+    await act(async () => { for (let n = 0; n < 33; n++) tap().click(); });
+    expect(document.querySelector('.recitation-left')?.textContent).toContain('Alhamdulillah');
+    expect(tap().getAttribute('aria-label')).toContain('Current count 0, target 33');
+    const saved = JSON.parse(localStorage.getItem('islamiclib-mobile-dhikr-v1')!);
+    expect(saved.counts.subhanallah).toBe(33);
+    expect(saved.completed).toEqual(['subhanallah']);
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label^="Remembrance:"]')!.click());
+    expect(document.querySelector<HTMLButtonElement>('[role="option"][value="subhanallah"]')?.disabled).toBe(true);
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
+    await act(async () => { for (let n = 0; n < 6 * 33; n++) tap().click(); });
+    expect(document.querySelector('.dhikr-complete')?.textContent).toContain('You completed all 7 remembrances');
+    const final = JSON.parse(localStorage.getItem('islamiclib-mobile-dhikr-v1')!);
+    expect(final.completed).toHaveLength(7);
+    expect(Object.values(final.counts)).toEqual(Array(7).fill(33));
+    await act(async () => document.querySelector<HTMLButtonElement>('.dhikr-complete button')!.click());
+    expect(tap().getAttribute('aria-label')).toContain('Current count 0, target 33');
+    expect(document.querySelector('.recitation-left')?.textContent).toContain('SubhanAllah');
+  });
+
 });
