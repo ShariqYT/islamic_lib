@@ -12,7 +12,7 @@ it('announces and dismisses messages', async () => {
   await act(async () => notify('Added to queue.'));
   expect(document.querySelector('[role="status"]')?.textContent).toContain('Added to queue.');
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Dismiss message"]')!.click());
-  expect(document.querySelector('[role="status"]')).toBeNull();
+  await vi.waitFor(() => expect(document.querySelector('[role="status"]')).toBeNull());
 });
 it('returns confirmation only after the user accepts and cancels on back', async () => {
   await act(async () => root.render(<FeedbackHost hasPlayer={false} expanded={false}/>));

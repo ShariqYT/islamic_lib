@@ -670,3 +670,17 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .feedback-dialog{width:min(100%,420px);max-height:85dvh;overflow:auto;padding:22px;border:1px solid var(--surface-3);border-radius:22px;background:var(--bg-elev);color:var(--text);box-shadow:0 20px 70px #0009}.feedback-dialog h2{margin:0;font-size:19px}.feedback-dialog p{margin:10px 0 0;color:var(--text-2);font-size:14px;line-height:1.6;overflow-wrap:anywhere}.feedback-dialog input{width:100%;min-height:48px;margin-top:14px;padding:10px 12px;border:1px solid var(--surface-3);border-radius:12px;background:var(--surface);color:var(--text)}.feedback-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.feedback-dialog-actions button{min-height:46px;padding:0 16px;border:1px solid var(--surface-3);border-radius:13px;background:var(--surface);color:var(--text);font-weight:700}.feedback-dialog-actions .feedback-confirm{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 .scroll-top{position:fixed;z-index:18;inset-inline-end:16px;bottom:calc(90px + env(safe-area-inset-bottom, 0px));display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--surface-3);border-radius:16px;background:var(--bg-elev);color:var(--accent);box-shadow:0 6px 20px #0005}.scroll-top.has-player{bottom:calc(176px + env(safe-area-inset-bottom, 0px))}.scroll-top.is-expanded{z-index:20;bottom:calc(20px + env(safe-area-inset-bottom, 0px))}
 .quran-daily .quran-continue>.quran-continue-icon{flex:0 0 44px}.quran-tools details>.plan-create{margin-bottom:14px}
+
+/* Subtle motion for app feedback, with power-saving and reduced-motion fallbacks. */
+@keyframes feedback-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes feedback-dialog-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes feedback-lifetime{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.feedback-backdrop{animation:feedback-backdrop-in .18s ease-out both}
+.feedback-dialog{animation:feedback-dialog-in .24s cubic-bezier(.2,.8,.2,1) both}
+.app-toast{overflow:hidden}
+.app-toast::after{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:var(--accent);transform-origin:left;animation:feedback-lifetime 4.5s linear forwards}
+[dir=rtl] .app-toast::after{transform-origin:right}
+.scroll-top,.feedback-dialog-actions button,.app-toast button{transition:background-color .18s ease,color .18s ease}
+@media(prefers-reduced-motion:reduce){.feedback-backdrop,.feedback-dialog,.app-toast::after{animation:none!important}.scroll-top,.feedback-dialog-actions button,.app-toast button{transition:none!important}}
+:root[data-power="power-saver"] .feedback-backdrop,:root[data-power="power-saver"] .feedback-dialog,:root[data-power="power-saver"] .app-toast::after{animation:none!important}
+:root[data-power="power-saver"] .scroll-top,:root[data-power="power-saver"] .feedback-dialog-actions button,:root[data-power="power-saver"] .app-toast button{transition:none!important}
