@@ -6,7 +6,7 @@ function duration(seconds: number) {
   const safe = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return hours ? `${hours}h ${minutes}m` : minutes ? `${minutes}m` : `${safe}s`;
 }
 
 function Rankings({ title, rows }: { title: string; rows: { name: string; seconds: number }[] }) {
@@ -33,7 +33,7 @@ export function ListeningInsights({ stats, sessions, library, onPlay }: { stats:
   const localFavorites = library.filter((item) => item.favorite).length;
 
   return <LocalizedTree language={useMobileLanguage()}><section className="full-listening-insights" aria-label="Detailed listening insights">
-    <header className="section-head"><div><p className="eyebrow">YOUR LISTENING</p><h2>Listening insights</h2></div><span>{completion}% of your local library explored</span></header>
+    <header className="section-head"><div><p className="eyebrow">YOUR LISTENING</p><h2>Overview</h2></div><span>{completion}% of your local library explored</span></header>
     <div className="insight-summary"><div><small>Listening time</small><strong>{duration(seconds)}</strong></div><div><small>Plays</small><strong>{plays.toLocaleString()}</strong></div><div><small>Average session</small><strong>{sessions.length ? duration(averageSession) : '—'}</strong></div><div><small>Favorites</small><strong>{localFavorites}</strong></div></div>
     <div className="insight-rankings"><Rankings title="Time by reciter" rows={aggregate('artist')}/><Rankings title="Time by album" rows={aggregate('album')}/></div>
     <section className="insight-top"><h3>Most listened recordings</h3>{top.length ? top.map((item, index) => <button className="insight-track" key={item.id} onClick={() => onPlay(item.id)}><b>{String(index + 1).padStart(2, '0')}</b><span><strong>{item.title}</strong><small>{item.artist || 'IslamicLib'}{item.plays ? ` · ${item.plays} plays` : ''}</small></span><small>{duration(item.seconds)}</small></button>) : <p className="footnote">Play a recording to start building your insights.</p>}</section>
