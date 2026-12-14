@@ -20,3 +20,16 @@ describe('Android signing preflight', () => {
     expect(checkSigning({ ...env, ISLAMICLIB_ANDROID_STORE_PASSWORD: '' }, file).error).toContain('STORE_PASSWORD');
   });
 });
+
+it('boots the Windows signing helper before invoking the release build', async () => {
+  const { readFileSync } = await import('node:fs');
+  const batch = readFileSync(new URL('../build-android-release.bat', import.meta.url), 'utf8');
+  const helper = readFileSync(new URL('../scripts/android-signing-setup.ps1', import.meta.url), 'utf8');
+  expect(batch).toContain('android-signing-setup.ps1');
+  expect(batch).toContain('--signing-ready');
+  expect(helper).toContain('Read-Host \'Keystore password\' -AsSecureString');
+  expect(helper).toContain('Export-Clixml');
+  expect(helper).toContain('Import-Clixml');
+  expect(helper).toContain('& $BuildScript --signing-ready');
+  expect(helper).toContain('-storepass:env ISLAMICLIB_ANDROID_STORE_PASSWORD');
+});

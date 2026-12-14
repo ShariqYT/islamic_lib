@@ -1,5 +1,10 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
+rem The helper loads or securely saves the existing signing key once per Windows user.
+if /i "%~1"=="--signing-ready" goto :signing_ready
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\android-signing-setup.ps1" "%~f0"
+exit /b %ERRORLEVEL%
+:signing_ready
 rem Build the Tauri migration, NOT the published React Native app.
 rem Only stage a freshly built, aligned, verified APK signed with the user's key.
 cd /d "%~dp0"
@@ -18,7 +23,7 @@ if not defined ANDROID_HOME if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_H
 if not defined ANDROID_HOME (echo ERROR: Set ANDROID_HOME to the Android SDK.& exit /b 1)
 if not exist "%ANDROID_HOME%\build-tools" (echo ERROR: Android SDK build-tools not found.& exit /b 1)
 
-rem Signing information stays in this process and is never written to this repo.
+rem The helper keeps encrypted credentials outside the repository and passes them only to this process.
 rem The key must be chosen by the app owner; this script never creates a key.
 node "%~dp0scripts\check-android-signing.cjs"
 if errorlevel 1 exit /b 1
