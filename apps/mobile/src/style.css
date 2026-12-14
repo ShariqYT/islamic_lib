@@ -727,3 +727,16 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .practice-page .prayer-sky-content .prayers>div:nth-child(1)::before{background-position:center 35%}.practice-page .prayer-sky-content .prayers>div:nth-child(4)::before{background-position:center 75%}
 .practice-page .prayer-sky-content .prayers>div span{color:#f4f4f5}.practice-page .prayer-sky-content .prayers>div strong,.practice-page .prayer-sky-content .prayers>div.is-next strong{color:#fff}
 .practice-page .prayer-sky-content .prayers>div.is-next{border:1px solid #ffd5a1;box-shadow:inset 0 0 0 1px #ffd5a144}
+
+/* Keep the sky and horizon in frame on short, wide prayer cards. */
+.prayer-sky-scene{background-position:center 22%}
+.prayer-sky--sunrise .prayer-sky-scene{background-position:center 78%}
+.prayer-sky--sunset .prayer-sky-scene{background-position:center 53%}
+.prayer-sky--night .prayer-sky-scene,.prayer-sky--midnight .prayer-sky-scene{background-position:center 30%}
+.prayer-sky-sun,.prayer-sky--sunrise .prayer-sky-sun,.prayer-sky--sunset .prayer-sky-sun{left:var(--sun-x);top:var(--sun-y);right:auto;transform:translate(-50%,-50%);width:42px;height:42px}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunrise]::before{background-position:center 74%}
+.practice-page .prayer-sky-content .prayers>div[data-sky=day]::before{background-position:center 25%}
+.practice-page .prayer-sky-content .prayers>div[data-sky=sunset]::before{background-position:center 48%}
+.practice-page .prayer-sky-content .prayers>div[data-sky=night]::before{background-position:center 31%}
+.practice-page .prayer-sky-content .prayers>div:nth-child(1)::before{background-position:center 62%}
+.practice-page .prayer-sky-content .prayers>div:nth-child(4)::before{background-position:center 42%}
