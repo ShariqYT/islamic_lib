@@ -27,3 +27,9 @@ it('returns from a selected collection on Android back', async () => {
   expect(event.defaultPrevented).toBe(true);
   expect(document.querySelector('.collection-group')?.textContent).toContain('Reciter');
 });
+it('opens a specific album from the listening room and can return to all albums', async () => {
+  await act(async () => root.render(<Collections kind="albums" initialGroup="Album" tracks={tracks} recent={[]} playlists={[]} onPlay={() => {}} onQueue={() => {}} onFavorite={() => {}} onPlaylist={() => {}}/>));
+  expect(document.querySelector('.collection-recordings')?.textContent).toContain('One');
+  await act(async () => document.querySelector<HTMLButtonElement>('.collection-page .back')!.click());
+  expect(document.querySelector('.collection-group')?.textContent).toContain('Album');
+});

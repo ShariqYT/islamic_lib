@@ -8,10 +8,10 @@ import type { LocalPlaylist, LocalRecording } from './library';
 import { TrackOptions } from './track-options';
 
 type Collection = 'albums' | 'reciters' | 'favorites' | 'recent';
-export function Collections({ kind, tracks, recent, playlists, onPlay, onQueue, onFavorite, onPlaylist }: { kind: Collection; tracks: LocalRecording[]; recent: string[]; playlists: LocalPlaylist[]; onPlay: (track: LocalRecording) => void; onQueue: (track: LocalRecording) => void; onFavorite: (track: LocalRecording) => void; onPlaylist: (track: LocalRecording, playlist: LocalPlaylist) => void }) {
+export function Collections({ kind, tracks, recent, playlists, onPlay, onQueue, onFavorite, onPlaylist, initialGroup = null }: { kind: Collection; initialGroup?: string | null; tracks: LocalRecording[]; recent: string[]; playlists: LocalPlaylist[]; onPlay: (track: LocalRecording) => void; onQueue: (track: LocalRecording) => void; onFavorite: (track: LocalRecording) => void; onPlaylist: (track: LocalRecording, playlist: LocalPlaylist) => void }) {
   const motionDisabled = Boolean(useReducedMotion()) || (typeof document !== 'undefined' && document.documentElement.dataset.power === 'power-saver');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialGroup);
   useEffect(() => { if (!selected) return; const onBack = (event: Event) => { event.preventDefault(); setSelected(null); }; window.addEventListener('islamiclib-back', onBack); return () => window.removeEventListener('islamiclib-back', onBack); }, [selected]);
   const names = { albums: 'Albums', reciters: 'Reciters', favorites: 'Favorites', recent: 'Recently played' };
   const grouping = kind === 'albums' || kind === 'reciters';
