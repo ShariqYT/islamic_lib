@@ -1,4 +1,5 @@
 import { ChoiceField } from './choice-field';
+import { MessageSquareText, Send } from 'lucide-react';
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
@@ -28,14 +29,14 @@ export function SupportPanel() {
   }
 
   return <LocalizedTree language={useMobileLanguage()}><div className="support-panel">
-    <section className="account-panel">
-      <h2>Feedback</h2>
+    <section className="account-panel support-feedback">
+      <div className="support-feedback-heading"><span><MessageSquareText size={21}/></span><div><p className="eyebrow">WE'RE LISTENING</p><h2>Share feedback</h2></div></div>
       <p className="footnote">Report a Qur’an text issue, incorrect lyrics, an audio problem, or send a suggestion.</p>
       <form className="account-form" onSubmit={(event) => void sendFeedback(event)}>
         <ChoiceField label="Category" value={kind} options={feedbackKinds.map(([value, label]) => ({ value, label }))} onChange={(value) => setKind(value as typeof kind)}/>
-        <label>Message<textarea required minLength={10} maxLength={2000} rows={4} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened (at least 10 characters)"/></label>
+        <label>Message<textarea required minLength={10} maxLength={2000} rows={5} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Tell us what happened (at least 10 characters)"/><span className="support-message-hint"><span>Please include details that can help us understand.</span><span>{message.length} / 2000</span></span></label>
         <label>Email for a reply (optional)<input type="email" maxLength={254} value={replyEmail} onChange={(event) => setReplyEmail(event.target.value)} placeholder="you@example.com"/></label>
-        <button className="primary" type="submit" disabled={busy || message.trim().length < 10}>Send feedback</button>
+        <button className="primary support-submit" type="submit" disabled={busy || message.trim().length < 10}><Send size={16}/> {busy ? 'Sending…' : 'Send feedback'}</button>
       </form>
     </section>
     {status && <p role="status" className="player-notice">{status}</p>}{error && <p role="alert" className="player-notice">{error}</p>}
