@@ -13,3 +13,17 @@ describe('Android library configuration', () => {
     expect(config.app.security.assetProtocol.scope).toContain('$APPDATA/files/recording-artwork/*');
   });
 });
+
+describe('Android playback and location regressions', () => {
+  it('prepares an idle player again when the user retries', () => {
+    const plugin = readFileSync('src-tauri/tauri-plugin-playback/android/src/main/java/app/islamiclib/playback/PlaybackPlugin.kt', 'utf8');
+    expect(plugin).toMatch(/controller\.playbackState == Player\.STATE_IDLE && controller\.mediaItemCount > 0\) controller\.prepare\(\)/);
+    expect(plugin).toContain('event.put("message", error.errorCodeName)');
+  });
+  it('shows the active device location rather than the previous city', () => {
+    const main = readFileSync('src/main.tsx', 'utf8');
+    expect(main).toContain("value={deviceLocation ? 'device' : city}");
+    expect(main).toContain("{ value: 'device', label: 'Current device location' }");
+    expect(main).toContain('latitude: deviceLocation.latitude, longitude: deviceLocation.longitude');
+  });
+});

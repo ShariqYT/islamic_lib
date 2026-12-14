@@ -179,7 +179,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             val event = JSObject()
             event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             event.put("state", "error")
-            event.put("message", "Audio could not be played.")
+            event.put("message", error.errorCodeName)
             trigger("playback-state", event)
         }
     }
@@ -291,7 +291,13 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
     @Command fun pause(invoke: Invoke) = withController(invoke) { it.pause(); invoke.resolve(JSObject()) }
-    @Command fun resume(invoke: Invoke) = withController(invoke) { it.play(); invoke.resolve(JSObject()) }
+    @Command fun resume(invoke: Invoke) = withController(invoke) { controller ->
+        // A stopped player or an ExoPlayer error leaves the item idle; play() alone
+        // does not prepare it again. Retrying should actually reload the source.
+        if (controller.playbackState == Player.STATE_IDLE && controller.mediaItemCount > 0) controller.prepare()
+        controller.play()
+        invoke.resolve(JSObject())
+    }
     @Command fun stop(invoke: Invoke) = withController(invoke) { it.stop(); it.clearMediaItems(); invoke.resolve(JSObject()) }
     @Command fun seek(invoke: Invoke) {
         val args = invoke.parseArgs(SeekArgs::class.java)
