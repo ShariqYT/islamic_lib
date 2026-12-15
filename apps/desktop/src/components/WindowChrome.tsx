@@ -129,9 +129,11 @@ export function WindowChrome() {
         </span>
       </div>
       <div className="window-chrome-context" data-tauri-drag-region>
-        <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i /><i /><i /></span>
-        <span className="window-context-label" data-tauri-drag-region>{currentTrack ? (playing ? "PLAYING" : "PAUSED") : "YOUR SPACE TO LISTEN"}</span>
-        {currentTrack && <span className="window-context-track" data-tauri-drag-region title={currentTrack.title}>{currentTrack.title}</span>}
+        {currentTrack && <>
+          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i /><i /><i /></span>
+          <span className="window-context-label" data-tauri-drag-region>{playing ? "PLAYING" : "PAUSED"}</span>
+          <span className="window-context-track" data-tauri-drag-region title={currentTrack.title}>{currentTrack.title}</span>
+        </>}
       </div>
       <div className="window-chrome-actions">
         <div className="window-utility-controls" role="group" aria-label="Help and tools">

@@ -7431,3 +7431,14 @@ textarea,
 .window-action:disabled:hover { background: transparent; color: var(--text-2); }
 @media (max-width: 760px) { .window-chrome-context { display: none; } .window-chrome { justify-content: space-between; gap: 8px; } }
 @media (max-width: 480px) { .window-brand-edition { display: none; } .window-chrome { padding-inline: 8px 4px; } .window-chrome-actions { gap: 3px; } .window-utility-controls { padding-right: 3px; } .window-action { width: 27px; } }
+
+/* Let the title bar recede into the app rather than drawing a separate box. */
+:root .window-chrome,
+:root[data-mode="light"] .window-chrome,
+:root[data-mode="light"][data-material] .window-chrome {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.window-chrome::after { content: none; }

@@ -8,7 +8,8 @@ describe('desktop window chrome', () => {
   it('shows actual listening context without inventing a track', () => {
     expect(chrome).toContain('s.tracks.find((track) => track.id === s.currentId)');
     expect(chrome).toContain('playing ? "PLAYING" : "PAUSED"');
-    expect(chrome).toContain('"YOUR SPACE TO LISTEN"');
+    expect(chrome).not.toContain('YOUR SPACE TO LISTEN');
+    expect(css).toContain('.window-chrome::after { content: none; }');
     expect(css).toContain('.window-context-track');
   });
   it('preserves drag region, window actions and compact layouts', () => {
