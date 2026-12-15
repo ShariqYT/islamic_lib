@@ -8,9 +8,12 @@ const stage = readFileSync('apps/desktop/src/components/Stage.tsx', 'utf8');
 describe('desktop search palette', () => {
   it('connects the dialog animation to the sidebar and respects quiet motion', () => {
     expect(app).toContain('document.querySelector<HTMLElement>(".sidebar-search")?.getBoundingClientRect()');
-    expect(app).toContain('initial={quietMotion ? false : { opacity: 1, ...origin, borderRadius: 12 }}');
-    expect(app).toContain('opacity: { duration: 0.14, delay: 0.42 }');
+    expect(app).toContain('initial={quietMotion ? false : { opacity: 1, ...originTransform, borderRadius: 12 }}');
+    expect(app).toContain('opacity: { duration: 0.12, delay: 0.52 }');
     expect(app).toContain('className="palette-dim"');
+    expect(app).toContain('className="palette-content"');
+    expect(app).toContain('exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : 0.08 } }}');
+    expect(app).toContain('origin.sourceHeight / panelHeight');
     expect(app).toContain('when: "afterChildren"');
     expect(css).not.toContain('.palette { animation: palette-rise');
   });

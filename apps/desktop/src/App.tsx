@@ -134,7 +134,7 @@ export function App() {
     return () => { previewMounted.current = false; previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; };
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [paletteOrigin, setPaletteOrigin] = useState({ x: 0, y: -12, scaleX: 0.97, scaleY: 0.97 });
+  const [paletteOrigin, setPaletteOrigin] = useState({ x: 0, y: -12, scaleX: 0.97, scaleY: 0.97, sourceHeight: 36 });
   const palettePreviousFocus = useRef<HTMLElement | null>(null);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
@@ -632,7 +632,7 @@ export function App() {
     const source = document.querySelector<HTMLElement>(".sidebar-search")?.getBoundingClientRect();
     if (source && source.width && source.height) {
       const width = Math.min(560, window.innerWidth * 0.92);
-      setPaletteOrigin({ x: source.left - (window.innerWidth - width) / 2, y: source.top - window.innerHeight * 0.14, scaleX: source.width / width, scaleY: 0.16 });
+      setPaletteOrigin({ x: source.left - (window.innerWidth - width) / 2, y: source.top - window.innerHeight * 0.14, scaleX: source.width / width, scaleY: 0.16, sourceHeight: source.height });
     }
     setPaletteOpen(true);
   }, [paletteOpen]);
@@ -770,8 +770,10 @@ function CommandPalette({
   onTheme: (id: ThemeId) => void;
   allTracks: typeof tracks;
   quietMotion: boolean;
-  origin: { x: number; y: number; scaleX: number; scaleY: number };
+  origin: { x: number; y: number; scaleX: number; scaleY: number; sourceHeight: number };
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState(0);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -783,6 +785,16 @@ function CommandPalette({
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
   const favs = usePlayer((s) => s.favorites);
   const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string }[]>([]);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const measure = () => setPanelHeight(panel.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [open]);
+  const originTransform = { x: origin.x, y: origin.y, scaleX: origin.scaleX, scaleY: panelHeight ? origin.sourceHeight / panelHeight : origin.scaleY };
   useEffect(() => {
     if (!open || !isNativeDesktop || query.trim().length < 2) {
       setOnlineResults([]);
@@ -972,24 +984,32 @@ function CommandPalette({
           />
           <motion.div
             id="search-dialog"
+            ref={panelRef}
             className="palette"
             role="dialog"
             aria-modal="true"
             aria-label="Search recordings and commands"
             style={{ transformOrigin: "top left" }}
-            initial={quietMotion ? false : { opacity: 1, ...origin, borderRadius: 12 }}
+            initial={quietMotion ? false : { opacity: 1, ...originTransform, borderRadius: 12 }}
             animate={{ opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: 20 }}
             exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
-              ...origin,
+              ...originTransform,
               borderRadius: 12,
               opacity: 0,
               transition: {
-                default: { type: "spring", stiffness: 230, damping: 19, mass: 0.9 },
-                opacity: { duration: 0.14, delay: 0.42 },
+                default: { type: "spring", stiffness: 230, damping: 20, mass: 0.9, delay: 0.08 },
+                opacity: { duration: 0.12, delay: 0.52 },
               },
             }}
             transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 230, damping: 19, mass: 0.9 }}
           >
+            <motion.div
+              className="palette-content"
+              initial={quietMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : 0.08 } }}
+              transition={{ duration: quietMotion ? 0 : 0.18, delay: quietMotion ? 0 : 0.2 }}
+            >
             <div className="palette-input">
               <Search size={18} />
               <Input
@@ -1056,6 +1076,7 @@ function CommandPalette({
               <span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span>
               <span><Command size={12} /> K to search anywhere</span>
             </div>
+            </motion.div>
           </motion.div>
         </motion.div>
       )}
