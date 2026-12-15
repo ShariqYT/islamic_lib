@@ -1,4 +1,3 @@
-import { isCatalogDemo } from "../lib/catalogDemo";
 import { useMemo, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
@@ -308,7 +307,7 @@ export function TrackContextMenu({
               >
                 <Plus size={15} /> Add to queue
               </ContextMenu.Item>
-              {track.source === "online" && track.slug && !isCatalogDemo(track.slug) && (
+              {track.source === "online" && track.slug && (
                 <>
                   <ContextMenu.Item
                     className="track-context-item"

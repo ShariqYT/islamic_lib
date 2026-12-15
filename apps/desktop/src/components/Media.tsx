@@ -1,4 +1,3 @@
-import { isCatalogDemo } from "../lib/catalogDemo";
 import {
   Check,
   Download,
@@ -87,7 +86,6 @@ function SelectCheck({
 }
 
 export function SourceBadge({ track }: { track: Track }) {
-  if (isCatalogDemo(track.slug)) return <span className="source-badge">Sample</span>;
   if (track.source === "download")
     return <span className="source-badge source-downloaded">Downloaded</span>;
   if (track.source === "online") return <span className="source-badge">Online</span>;

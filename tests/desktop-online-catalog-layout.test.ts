@@ -14,9 +14,10 @@ describe('online catalog discovery', () => {
     expect(css).toContain('@container (max-width: 520px)');
   });
   it('keeps failure details available and retry usable', () => {
-    expect(page).toContain('className="catalog-preview-notice" role="status"');
-    expect(page).toContain('<summary>Connection details</summary><p>{liveCatalogError}</p>');
-    expect(page).toContain('setPreviewCatalog(false)');
+    expect(page).toContain('className="empty-state catalog-message" role="alert"');
+    expect(page).toContain('<summary>Technical details</summary><p>{error}</p>');
+    expect(page).toContain('onClick={() => void loadBrowse()}');
+    expect(page).not.toContain('Preview catalog');
     expect(page).toContain('aria-label="Loading catalog"');
   });
   it('keeps discovery compact and groups playback with the visible results', () => {
@@ -43,7 +44,6 @@ describe('online catalog discovery', () => {
     expect(media).toContain('className="card-detail-link"');
     expect(media).toContain('className="card-view-details"');
     expect(page).toContain('allowRemoveFromLibrary={false}');
-    expect(media).toContain('if (isCatalogDemo(track.slug)) return <span className="source-badge">Sample</span>');
     expect(media).toContain('aria-label={`Play ${track.title}`}');
   });
 });

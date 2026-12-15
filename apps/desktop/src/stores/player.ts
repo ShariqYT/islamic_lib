@@ -1025,7 +1025,7 @@ export const usePlayer = create<Store>()(
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => debouncedStorage),
       merge: (persistedState, currentState) => {
         const merged = {
@@ -1118,6 +1118,21 @@ export const usePlayer = create<Store>()(
       },
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 8) {
+          // Discard the former fictional catalog preview from restored sessions.
+          const isPreview = (id: string) => id === "__islamiclib_catalog_preview__" || id.startsWith("__islamiclib_catalog_preview__-");
+          const withoutPreview = (ids: string[]) => ids.filter((id) => !isPreview(id));
+          if (state.tracks) state.tracks = state.tracks.filter((track) => !isPreview(track.id));
+          if (state.trackSnapshots) state.trackSnapshots = Object.fromEntries(Object.entries(state.trackSnapshots).filter(([id]) => !isPreview(id)));
+          if (state.queue) state.queue = withoutPreview(state.queue);
+          if (state.currentId && isPreview(state.currentId)) { state.currentId = ""; state.elapsed = 0; }
+          if (state.favorites) state.favorites = withoutPreview(state.favorites);
+          if (state.recentIds) state.recentIds = withoutPreview(state.recentIds);
+          if (state.playlists) state.playlists = state.playlists.map((playlist) => ({ ...playlist, ids: withoutPreview(playlist.ids) }));
+          if (state.playCounts) state.playCounts = Object.fromEntries(Object.entries(state.playCounts).filter(([id]) => !isPreview(id)));
+          if (state.listeningSeconds) state.listeningSeconds = Object.fromEntries(Object.entries(state.listeningSeconds).filter(([id]) => !isPreview(id)));
+          if (state.positions) state.positions = Object.fromEntries(Object.entries(state.positions).filter(([id]) => !isPreview(id)));
+        }
         if (version < 6) {
           // v6 adds visualizerFps ("auto" matches the monitor refresh rate).
           if (state.visualizerFps === undefined) state.visualizerFps = "auto";

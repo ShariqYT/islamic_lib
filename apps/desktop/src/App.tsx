@@ -1,4 +1,3 @@
-import { isCatalogDemo } from "./lib/catalogDemo";
 import { createPortal } from "react-dom";
 import { BackdropLease } from "./components/ui/shared-backdrop";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -193,7 +192,7 @@ export function App() {
     const timer = window.setInterval(() => {
       const state = usePlayer.getState();
       const current = state.tracks.find((track) => track.id === state.currentId);
-      if (!current?.path?.startsWith("blob:") && !isCatalogDemo(current?.slug)) tick();
+      if (!current?.path?.startsWith("blob:")) tick();
     }, 1000);
     return () => {
       window.clearTimeout(updateTimer);

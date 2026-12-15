@@ -1,4 +1,3 @@
-import { catalogDemoAsset, isCatalogDemo } from "../lib/catalogDemo";
 import { useEffect, useMemo, useRef } from "react";
 import { isNativeDesktop, loopbackRemoteMediaUrl, nativeMediaUrl } from "../services/adapters";
 import {
@@ -62,7 +61,6 @@ function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
 async function resolveTrackSource(
   track: Track,
 ): Promise<{ src: string; remote: boolean; viaLoopbackProxy: boolean }> {
-  if (isCatalogDemo(track.slug)) return { src: catalogDemoAsset("catalog-sample.wav"), remote: false, viaLoopbackProxy: false };
   if (track.path) {
     return { src: await nativeMediaUrl(track), remote: false, viaLoopbackProxy: false };
   }
@@ -407,7 +405,7 @@ export function NativeAudio() {
           );
         });
       const track = currentTrack();
-      const remote = track?.source === "online" && !track.path && !isCatalogDemo(track.slug);
+      const remote = track?.source === "online" && !track.path;
       const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
       if (isNativeDesktop && (!remote || proxiedRemote)) {
         void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
@@ -440,7 +438,7 @@ export function NativeAudio() {
     const track = currentTrack();
     if (!audio) return;
     stopCrossfadeDeck();
-    if (!track || (!track.path && !isCatalogDemo(track.slug) && !(isNativeDesktop && track.source === "online" && track.slug))) {
+    if (!track || (!track.path && !(isNativeDesktop && track.source === "online" && track.slug))) {
       audio.pause();
       pauseRemoteProbe();
       audio.removeAttribute("src");
