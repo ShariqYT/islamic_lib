@@ -4246,11 +4246,6 @@ body {
   to   { opacity: 1; transform: none; filter: none; }
 }
 
-.toast { animation: toast-in .45s var(--ease-apple-spring) both; }
-@keyframes toast-in {
-  from { opacity: 0; transform: translate(-50%, 18px) scale(.96); }
-  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
 
 /* --- Icon buttons / tooltips / small reveals --- */
 .icon-btn:hover, .tool-btn:hover, .mode-button:hover { transition: all .34s var(--ease-apple) !important; }
@@ -6460,13 +6455,26 @@ input[type="search"]::-webkit-search-cancel-button {
    ============================================================ */
 
 /* 1. Toast & Ear Protection Popover Positioning (Never overlaps bottom player) */
-.toast {
-  bottom: 98px !important;
-  z-index: 110 !important;
-  white-space: nowrap;
-  max-width: calc(100vw - 48px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Centering is owned by the stationary wrapper, not the animated element. */
+.toast-positioner {
+  position: fixed;
+  inset-inline: 0;
+  top: calc(var(--chrome-h, 40px) + 16px);
+  z-index: 110;
+  display: flex;
+  justify-content: center;
+  padding-inline: 24px;
+  pointer-events: none;
+}
+.toast-positioner .toast {
+  position: relative;
+  inset: auto;
+  transform: none;
+  pointer-events: auto;
+  max-width: min(560px, 100%);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .ear-warning-popover {

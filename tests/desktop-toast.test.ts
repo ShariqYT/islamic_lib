@@ -1,0 +1,20 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const app = readFileSync('apps/desktop/src/App.tsx', 'utf8');
+const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
+
+describe('desktop toast animation', () => {
+  it('centers a stationary wrapper and animates the toast vertically from above', () => {
+    expect(app).toContain('className="toast-positioner"');
+    expect(app).toContain('{ opacity: 0, y: -20 }');
+    expect(app).toContain('duration: 0.6, ease: [0.22, 1, 0.36, 1]');
+    expect(css).toMatch(/\.toast-positioner\s*\{[^}]*justify-content:\s*center/s);
+    expect(css).toMatch(/\.toast-positioner \.toast\s*\{[^}]*position:\s*relative;[^}]*transform:\s*none/s);
+    expect(css).not.toContain('@keyframes toast-in');
+  });
+  it('honours reduced motion and clears the dismissal timer', () => {
+    expect(app).toContain('initial={quietMotion ? false : { opacity: 0, y: -20 }}');
+    expect(app).toContain('useEffect(() => () => window.clearTimeout(toastTimer.current), []);');
+  });
+});

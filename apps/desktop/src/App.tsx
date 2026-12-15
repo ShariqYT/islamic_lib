@@ -130,6 +130,7 @@ export function App() {
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const setToast = (message: string) => {
     window.clearTimeout(toastTimer.current);
     setToastState(message);
@@ -699,21 +700,23 @@ export function App() {
         }}
         onTheme={(id) => setTheme(id)}
       />
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            className="toast"
-            role="status"
-            onClick={() => setToast("")}
-            initial={quietMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8 }}
-            transition={quietMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-          >
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div className="toast-positioner">
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              className="toast"
+              role="status"
+              onClick={() => setToast("")}
+              initial={quietMotion ? false : { opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -12 }}
+              transition={quietMotion ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </>
   );
 }
