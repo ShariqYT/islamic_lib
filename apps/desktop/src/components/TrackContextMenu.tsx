@@ -23,6 +23,7 @@ import { isNativeDesktop } from "../services/adapters";
 import { downloadTrackToDevice } from "../services/downloads";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
+import { Artwork } from "./Artwork";
 
 /** Native-feeling, nasheed-only actions shown when a track is right-clicked.
  *  When the right-clicked track is part of a multi-selection (more than one
@@ -196,7 +197,13 @@ export function TrackContextMenu({
         >
           {batchMode ? (
             <>
-              <div className="track-context-heading">{resolvedSelection.length} SELECTED</div>
+              <div className="track-context-header track-context-header--selection">
+                <span className="track-context-selection-icon" aria-hidden="true"><ListChecks size={18} /></span>
+                <div className="track-context-header-copy">
+                  <span className="track-context-heading">Selection</span>
+                  <strong>{resolvedSelection.length} recordings selected</strong>
+                </div>
+              </div>
               <ContextMenu.Item className="track-context-item" onSelect={playSelection}>
                 <Play size={14} /> Play selection
               </ContextMenu.Item>
@@ -218,7 +225,7 @@ export function TrackContextMenu({
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Sub>
                 <ContextMenu.SubTrigger className="track-context-item track-context-subtrigger">
-                  <ListMusic size={15} /> Add selection to playlist
+                  <ListMusic size={15} /> <span>Add selection to playlist</span>
                   <ChevronRight className="track-context-chevron" size={14} />
                 </ContextMenu.SubTrigger>
                 <ContextMenu.Portal>
@@ -270,7 +277,14 @@ export function TrackContextMenu({
             </>
           ) : (
             <>
-              <div className="track-context-heading">NASHEED OPTIONS</div>
+              <div className="track-context-header">
+                <Artwork track={track} size="small" className="track-context-art" />
+                <div className="track-context-header-copy">
+                  <span className="track-context-heading">Recording</span>
+                  <strong title={track.title}>{track.title}</strong>
+                  <span className="track-context-reciter" title={track.reciter}>{track.reciter}</span>
+                </div>
+              </div>
               <ContextMenu.Item
                 className="track-context-item"
                 onSelect={() => play(track.id, playbackContext)}
@@ -359,7 +373,7 @@ export function TrackContextMenu({
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Sub>
                 <ContextMenu.SubTrigger className="track-context-item track-context-subtrigger">
-                  <ListMusic size={15} /> Add to playlist
+                  <ListMusic size={15} /> <span>Add to playlist</span>
                   <ChevronRight className="track-context-chevron" size={14} />
                 </ContextMenu.SubTrigger>
                 <ContextMenu.Portal>
