@@ -8,6 +8,7 @@ describe('desktop bottom player layout', () => {
   it('puts quick controls in a keyboard-accessible menu without removing functionality', () => {
     expect(player).toContain('<DropdownMenu.Trigger asChild>');
     expect(player).toContain('aria-label="Player tools"');
+    expect(player).toContain('side="top" align="end" sideOffset={22}');
     expect(player).toContain('Playback tools</DropdownMenu.Label>');
     expect(player).toContain('Listening modes</DropdownMenu.Label>');
     for (const action of ['openQueue', 'setEqOpen(true)', 'setConnectOpen(true)', 'toggleZenMode', 'toggleMiniPlayer']) expect(player).toContain(action);

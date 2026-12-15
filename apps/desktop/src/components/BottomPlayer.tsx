@@ -247,7 +247,7 @@ export function BottomPlayer() {
               </DropdownMenu.Trigger>
             </HintTooltip>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content className="bp-tools-menu" side="top" align="end" sideOffset={10} collisionPadding={12}
+              <DropdownMenu.Content className="bp-tools-menu" side="top" align="end" sideOffset={22} collisionPadding={12}
                 onCloseAutoFocus={(event) => { if (skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false; }}>
                 <DropdownMenu.Label className="bp-tools-label">Playback tools</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; openQueue(); }}><ListMusic size={16} /><span>Queue</span><kbd>Q</kbd></DropdownMenu.Item>
