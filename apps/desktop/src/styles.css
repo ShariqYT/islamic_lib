@@ -8319,3 +8319,15 @@ textarea, .app-textarea {
   .khatam-summary, .khatam-next { padding: 18px; }
   .khatam-tracker { padding: 18px; }
 }
+
+/* Planner cancellation and progressive Qur'an loading. */
+.khatam-cancel-trigger { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid color-mix(in srgb, #de6972 35%, var(--line)); border-radius: 9px; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+.khatam-cancel-trigger:hover { color: #e97880; border-color: #e97880; background: color-mix(in srgb, #e97880 10%, transparent); }
+.khatam-cancel-trigger:focus-visible, .quran-load-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.khatam-cancel-copy { font-size: 13px; line-height: 1.65; color: var(--text-2); }
+.khatam-cancel-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.quran-load-more { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; min-height: 44px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--accent); font-size: 12px; font-weight: 650; cursor: pointer; }
+.quran-load-more:hover { border-color: var(--accent); background: var(--surface-2); }
+.quran-load-more span { color: var(--text-2); font-size: 11px; font-weight: 400; }
+.quran-index .surah-grid .quran-load-more { grid-column: 1 / -1; }
+.reader-nav-pending { font-size: 12px; color: var(--text-2); line-height: 1.5; }

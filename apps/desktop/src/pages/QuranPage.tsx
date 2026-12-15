@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Bookmark,
@@ -13,6 +13,7 @@ import {
   Play,
   Search,
   HandHeart,
+  Trash2,
 } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { Select } from "../components/ui/select";
@@ -21,8 +22,11 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Slider } from "../components/ui/slider";
 import { absoluteUrl, notify } from "../services/api";
-import { juzOfVerse, pageOfVerse } from "../data/quranMeta";
+import { juzOfVerse, pageOfVerse, surahVerseCounts } from "../data/quranMeta";
 import { quranReadingPosition, readingLineIndex } from "../lib/quranReadingProgress";
+import { useNearViewport } from "../lib/useNearViewport";
+import { extendVerseRange, initialVerseRange, rangeForAudioVerse } from "../lib/quranBatches";
+import { GooeyModal } from "../components/ui/gooey-modal";
 import {
   BASMALAH,
   completeKhatamRange,
@@ -59,14 +63,18 @@ export function QuranPage() {
   const setTranslation = usePlayer((s) => s.setQuranTranslation);
   const [openSurah, setOpenSurah] = useState<number | null>(null);
   const [pendingVerse, setPendingVerse] = useState<number | null>(null);
-  const reading = useRef<{ startId: number; surah: number; planCreatedAt: number } | null>(null);
   const beginReading = (surah: number, verse = 1) => {
-    const plan = usePlayer.getState().khatamPlan;
-    reading.current = plan ? { startId: globalVerseNumber(surah, verse), surah, planCreatedAt: plan.createdAt } : null;
+    const state = usePlayer.getState();
+    const plan = state.khatamPlan;
+    const previous = state.khatamReadingSession;
+    const startId = globalVerseNumber(surah, verse);
+    // Resume only the actual saved position, never a random jump into the middle of a portion.
+    const isResume = plan && previous && previous.planCreatedAt === plan.createdAt && previous.surah === surah && state.quranLastRead === `${surah}:${verse}` && startId >= previous.startId;
+    state.setKhatamReadingSession(plan ? (isResume ? previous : { startId, surah, planCreatedAt: plan.createdAt }) : null);
   };
   const completeThroughSurah = (surah: number) => {
     const state = usePlayer.getState();
-    const session = reading.current;
+    const session = state.khatamReadingSession;
     const plan = state.khatamPlan;
     if (!session || !plan || session.planCreatedAt !== plan.createdAt || session.surah !== surah) return;
     const updated = completeKhatamRange(plan, session.startId, globalVerseNumber(surah + 1, 1) - 1);
@@ -84,15 +92,16 @@ export function QuranPage() {
         surahId={openSurah}
         translation={translationCode}
         initialVerse={pendingVerse}
-        onBack={() => { reading.current = null; setOpenSurah(null); setPendingVerse(null); }}
+        onBack={() => { setOpenSurah(null); setPendingVerse(null); }}
         onOpenSurah={(id) => {
           if (id === openSurah + 1) {
             completeThroughSurah(openSurah);
-            if (reading.current) reading.current.surah = id;
+            const session = usePlayer.getState().khatamReadingSession;
+            if (session && session.surah === openSurah) usePlayer.getState().setKhatamReadingSession({ ...session, surah: id });
           } else beginReading(id);
           setPendingVerse(null); setOpenSurah(id);
         }}
-        onFinish={() => { completeThroughSurah(openSurah); reading.current = null; setOpenSurah(null); setPendingVerse(null); }}
+        onFinish={() => { completeThroughSurah(openSurah); usePlayer.getState().setKhatamReadingSession(null); setOpenSurah(null); setPendingVerse(null); }}
       />
     );
   }
@@ -126,6 +135,9 @@ function QuranIndex({
   const [dailyVerse, setDailyVerse] = useState<{ arabic: string; translation: string; reference: string; surah: number; verse: number } | null>(null);
   const [dailyDua, setDailyDua] = useState<{ theme: string; reference: string; arabic: string; translation: string; surah: number; verse: number } | null>(null);
   const [planDays, setPlanDays] = useState(30);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [surahLimit, setSurahLimit] = useState(24);
+  const surahMoreRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,6 +193,8 @@ function QuranIndex({
       `${s.id} ${s.name} ${s.transliteration} ${s.translation}`.toLowerCase().includes(q),
     );
   }, [index, search]);
+
+  useNearViewport(surahMoreRef, !loading && !error && surahLimit < filtered.length, () => setSurahLimit((limit) => Math.min(limit + 24, filtered.length)));
 
   const lastReadParts = lastRead ? lastRead.split(":").map(Number) : null;
   const lastReadSummary = lastReadParts ? index.find((s) => s.id === lastReadParts[0]) : null;
@@ -287,11 +301,16 @@ function QuranIndex({
                   );
                 })}
               </div>
-              <div className="khatam-tracker-footer"><span><Check size={13} aria-hidden="true" /> Completed</span><Button variant="ghost" size="sm" onClick={() => setKhatamPlan(null)}>Cancel plan</Button></div>
+              <div className="khatam-tracker-footer"><span><Check size={13} aria-hidden="true" /> Completed</span><button type="button" className="khatam-cancel-trigger" onClick={() => setCancelOpen(true)}><Trash2 size={14} /> Cancel plan</button></div>
             </div>
           </div>
         )}
       </section>
+
+      <GooeyModal open={cancelOpen} onClose={() => setCancelOpen(false)} sourceSelector=".khatam-cancel-trigger" title="Cancel Khatam plan?" icon={<Trash2 size={16} />} width={460}>
+        <p className="khatam-cancel-copy">This removes the plan and its completion checks from this device. Your bookmarks and reading position will stay.</p>
+        <div className="khatam-cancel-actions"><Button variant="ghost" onClick={() => setCancelOpen(false)}>Keep plan</Button><button className="btn btn-danger" onClick={() => { setKhatamPlan(null); setCancelOpen(false); notify("Khatam plan cancelled"); }}><Trash2 size={15} /> Cancel plan</button></div>
+      </GooeyModal>
 
       {bookmarks.length > 0 && (
         <section className="section">
@@ -319,7 +338,7 @@ function QuranIndex({
       <div className="section-head quran-surahs-heading"><div><span className="eyebrow">EXPLORE THE QUR'AN</span><h2 id="surah-list-heading">Surahs</h2></div>{!loading && !error && <span className="online-count">{filtered.length} of {index.length} surahs</span>}</div>
       <div className="online-search quran-search">
         <Search size={16} />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search surahs by number, name or transliteration…" aria-label="Search surahs" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
+        <Input value={search} onChange={(e) => { setSearch(e.target.value); setSurahLimit(24); }} placeholder="Search surahs by number, name or transliteration…" aria-label="Search surahs" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
       </div>
 
       {loading ? (
@@ -328,7 +347,7 @@ function QuranIndex({
         <div className="empty-state"><h2>Surah list unavailable</h2><p>{error}</p></div>
       ) : (
         <div className="surah-grid">
-          {filtered.map((surah) => (
+          {filtered.slice(0, surahLimit).map((surah) => (
             <button key={surah.id} className="surah-card" onClick={() => onOpenSurah(surah.id)}>
               <span className="surah-number">{surah.id}</span>
               <span className="surah-meta">
@@ -340,6 +359,7 @@ function QuranIndex({
             </button>
           ))}
           {filtered.length === 0 && <p className="online-count">No surahs match “{search}”.</p>}
+          {surahLimit < filtered.length && <button ref={surahMoreRef} type="button" className="quran-load-more" onClick={() => setSurahLimit((limit) => Math.min(limit + 24, filtered.length))}>Load more surahs <span>{Math.min(surahLimit, filtered.length)} of {filtered.length} shown</span></button>}
         </div>
       )}
       </section>
@@ -376,6 +396,11 @@ function QuranReader({
   const setTafsirSlug = usePlayer((s) => s.setTafsirSlug);
 
   const [surah, setSurah] = useState<Surah | null>(null);
+  const [verseRange, setVerseRange] = useState(() => initialVerseRange(surahVerseCounts[surahId - 1] ?? 0, initialVerse));
+  const [pendingAudioVerse, setPendingAudioVerse] = useState<number | null>(null);
+  const beforeRef = useRef<HTMLButtonElement | null>(null);
+  const afterRef = useRef<HTMLButtonElement | null>(null);
+  const prependAnchor = useRef<{ element: HTMLElement; top: number } | null>(null);
   const [error, setError] = useState("");
   const [playingVerse, setPlayingVerse] = useState<number | null>(null);
   const [readingVerse, setReadingVerse] = useState(initialVerse ?? 1);
@@ -391,6 +416,24 @@ function QuranReader({
   }, []);
   const playAllRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const loadEarlier = () => {
+    const element = scrollRef.current?.querySelector<HTMLElement>("[data-reading-verse]");
+    if (element) prependAnchor.current = { element, top: element.getBoundingClientRect().top };
+    setVerseRange((range) => extendVerseRange(range, surah?.verses.length ?? 0, "earlier"));
+  };
+  const loadLater = () => setVerseRange((range) => extendVerseRange(range, surah?.verses.length ?? range.end, "later"));
+  useNearViewport(beforeRef, Boolean(surah && verseRange.start > 0), loadEarlier);
+  useNearViewport(afterRef, Boolean(surah && verseRange.end < surah.verses.length), loadLater);
+  useLayoutEffect(() => {
+    const anchor = prependAnchor.current;
+    if (!anchor) return;
+    prependAnchor.current = null;
+    const delta = anchor.element.getBoundingClientRect().top - anchor.top;
+    const scroller = scrollRef.current?.closest<HTMLElement>(".canvas-scroll");
+    if (scroller) scroller.scrollTop += delta;
+    else window.scrollBy(0, delta);
+  }, [verseRange.start]);
 
   useEffect(() => {
     let cancelled = false;
@@ -449,7 +492,15 @@ function QuranReader({
     // The deep-link scroll runs on the first frame; measure after it has settled.
     const initialFrame = requestAnimationFrame(() => { frame = requestAnimationFrame(update); });
     return () => { target.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); cancelAnimationFrame(initialFrame); if (frame) cancelAnimationFrame(frame); };
-  }, [surah]);
+  }, [surah, verseRange.start, verseRange.end]);
+
+  useEffect(() => {
+    if (pendingAudioVerse === null || !surah) return;
+    const element = document.getElementById(`qverse-${pendingAudioVerse}`);
+    if (!element) return;
+    const frame = requestAnimationFrame(() => { element.scrollIntoView({ block: "center", behavior: "smooth" }); setPendingAudioVerse(null); });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingAudioVerse, verseRange.start, verseRange.end, surah]);
 
   useEffect(() => {
     if (!hasVisibleVerse) return;
@@ -492,9 +543,8 @@ function QuranReader({
       notify("Recitation audio could not be played. Check your connection and retry.");
       setPlayingVerse(null);
     }
-    requestAnimationFrame(() => {
-      document.getElementById(`qverse-${verse}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-    });
+    setVerseRange((range) => rangeForAudioVerse(range, surahVerseCounts[surahId - 1] ?? verse, verse));
+    setPendingAudioVerse(verse);
   }, [reciterId, setLastRead, surahId]);
 
   const stopAudio = () => {
@@ -545,7 +595,7 @@ function QuranReader({
     <div className="quran-reader">
       <audio ref={setAudioElement} preload="none" />
       <div className="reader-toolbar">
-        <Button variant="ghost" size="sm" onClick={onBack}><ChevronLeft size={15} /> All surahs</Button>
+        <Button variant="ghost" size="sm" onClick={() => { if (hasVisibleVerse) setLastRead(`${surahId}:${readingVerse}`); onBack(); }}><ChevronLeft size={15} /> All surahs</Button>
         <div className="reader-toolbar-actions">
           <Select ariaLabel="Reciter" value={reciterId} onValueChange={setReciter} options={quranReciters.map((r) => ({ value: r.id, label: r.name }))} />
           <Select
@@ -596,7 +646,8 @@ function QuranReader({
       )}
 
       <div className="reader-verses" ref={scrollRef}>
-        {surah.verses.map((verse) => {
+        {verseRange.start > 0 && <button ref={beforeRef} type="button" className="quran-load-more quran-load-verses" onClick={loadEarlier}>Load earlier verses <span>{verseRange.start} above</span></button>}
+        {surah.verses.slice(verseRange.start, verseRange.end).map((verse) => {
           const reference = `${surahId}:${verse.id}`;
           const bookmarked = bookmarks.includes(reference);
           const active = playingVerse === verse.id;
@@ -683,6 +734,7 @@ function QuranReader({
             </article>
           );
         })}
+        {verseRange.end < surah.verses.length && <button ref={afterRef} type="button" className="quran-load-more quran-load-verses" onClick={loadLater}>Load more verses <span>{verseRange.end} of {surah.verses.length} shown</span></button>}
       </div>
 
       <div className="reader-nav">
@@ -692,8 +744,8 @@ function QuranReader({
           </Button>
         )}
         <span className="online-count">Surah {surahId} of 114</span>
-        {surahId < 114 ? (
-          <Button variant="ghost" onClick={() => onOpenSurah(surahId + 1)}>
+        {verseRange.end < surah.verses.length ? <span className="reader-nav-pending">Continue scrolling to reach the end of this surah</span> : surahId < 114 ? (
+          <Button variant="ghost" onClick={() => { setLastRead(`${surahId + 1}:1`); onOpenSurah(surahId + 1); }}>
             Next surah <ChevronRight size={16} aria-hidden="true" />
           </Button>
         ) : <Button variant="ghost" onClick={onFinish}>Finish reading <Check size={16} aria-hidden="true" /></Button>}

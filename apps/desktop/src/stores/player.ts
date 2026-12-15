@@ -106,6 +106,7 @@ type Store = {
   quranMemorise: boolean;
   tafsirSlug: string | null;
   khatamPlan: KhatamPlan | null;
+  khatamReadingSession: { startId: number; surah: number; planCreatedAt: number } | null;
   // Prayer preferences
   prayerPlaceId: string;
   prayerMethod: string;
@@ -138,6 +139,7 @@ type Store = {
   setQuranMemorise: (enabled: boolean) => void;
   setTafsirSlug: (slug: string | null) => void;
   setKhatamPlan: (plan: KhatamPlan | null) => void;
+  setKhatamReadingSession: (session: { startId: number; surah: number; planCreatedAt: number } | null) => void;
   setPrayerPlaceId: (id: string) => void;
   setPrayerMethod: (method: string) => void;
   setPrayerMadhab: (madhab: string) => void;
@@ -408,6 +410,7 @@ export const usePlayer = create<Store>()(
       quranMemorise: false,
       tafsirSlug: null,
       khatamPlan: null,
+      khatamReadingSession: null,
       prayerPlaceId: "kanpur",
       prayerMethod: "MuslimWorldLeague",
       prayerMadhab: "hanafi",
@@ -979,7 +982,8 @@ export const usePlayer = create<Store>()(
       setQuranLastRead: (quranLastRead) => set({ quranLastRead }),
       setQuranMemorise: (quranMemorise) => set({ quranMemorise }),
       setTafsirSlug: (tafsirSlug) => set({ tafsirSlug }),
-      setKhatamPlan: (khatamPlan) => set({ khatamPlan }),
+      setKhatamPlan: (khatamPlan) => set((state) => ({ khatamPlan, khatamReadingSession: khatamPlan && state.khatamReadingSession?.planCreatedAt === khatamPlan.createdAt ? state.khatamReadingSession : null })),
+      setKhatamReadingSession: (khatamReadingSession) => set({ khatamReadingSession }),
       setPrayerPlaceId: (prayerPlaceId) => set({ prayerPlaceId, prayerCustom: null }),
       setPrayerMethod: (prayerMethod) => set({ prayerMethod }),
       setPrayerMadhab: (prayerMadhab) => set({ prayerMadhab }),
@@ -1306,6 +1310,7 @@ export const usePlayer = create<Store>()(
         quranMemorise: state.quranMemorise,
         tafsirSlug: state.tafsirSlug,
         khatamPlan: state.khatamPlan,
+        khatamReadingSession: state.khatamReadingSession,
         prayerPlaceId: state.prayerPlaceId,
         prayerMethod: state.prayerMethod,
         prayerMadhab: state.prayerMadhab,
