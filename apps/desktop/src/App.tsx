@@ -972,6 +972,8 @@ function CommandPalette({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, commands, active]);
   return (
+    <>
+    <BackdropLease active={open} />
     <AnimatePresence>
       {open && (
         <motion.div
@@ -984,7 +986,6 @@ function CommandPalette({
             if (e.target === e.currentTarget) close();
           }}
         >
-          <BackdropLease />
           <motion.div
             className="palette-dim"
             aria-hidden="true"
@@ -1092,6 +1093,7 @@ function CommandPalette({
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
 }
 

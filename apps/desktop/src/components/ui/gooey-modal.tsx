@@ -46,9 +46,12 @@ export function GooeyModal({ open, ...props }: Props) {
   }, [open]);
 
   return createPortal(
-    <AnimatePresence>
-      {open && <GooeyModalSurface {...props} onClose={() => closeRef.current()} quietMotion={!!quietMotion} />}
-    </AnimatePresence>,
+    <>
+      <BackdropLease active={open} />
+      <AnimatePresence>
+        {open && <GooeyModalSurface {...props} onClose={() => closeRef.current()} quietMotion={!!quietMotion} />}
+      </AnimatePresence>
+    </>,
     document.body,
   );
 }
@@ -80,7 +83,6 @@ function GooeyModalSurface({ onClose, sourceSelector, title, label, icon, width,
       initial="hidden" animate="visible" exit="hidden"
       variants={{ visible: {}, hidden: { transition: { when: "afterChildren" } } }}
       onPointerDown={close} style={{ pointerEvents: isPresent ? "auto" : "none" }}>
-      <BackdropLease />
       <motion.div className="gooey-modal-dim" aria-hidden="true"
         variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
         transition={{ duration: quietMotion ? 0 : 0.3 }} />

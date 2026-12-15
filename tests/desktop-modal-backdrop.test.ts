@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from '../apps/desktop/node_modules/react';
 import { createRoot } from '../apps/desktop/node_modules/react-dom/client';
+import { AnimatePresence, motion } from '../apps/desktop/node_modules/framer-motion';
 import { describe, expect, it } from 'vitest';
 import { BackdropLease, SharedBackdrop } from '../apps/desktop/src/components/ui/shared-backdrop';
 import { readFileSync } from 'node:fs';
@@ -28,9 +29,36 @@ describe('shared desktop modal backdrop', () => {
     expect(document.querySelectorAll('.shared-modal-blur')).toHaveLength(0);
     await act(async () => root.unmount()); host.remove();
   });
+  it('releases blur on close even while a surface remains mounted', async () => {
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const root = createRoot(host);
+    const render = (active: boolean) => createElement('div', null,
+      createElement(SharedBackdrop), createElement(BackdropLease, { active }));
+    await act(async () => { root.render(render(true)); });
+    expect(document.querySelector('.shared-modal-blur')).not.toBeNull();
+    await act(async () => { root.render(render(false)); });
+    expect(document.querySelector('.shared-modal-blur')).toBeNull();
+    await act(async () => root.unmount()); host.remove();
+  });
+  it('releases the blur at the start of a real presence exit', async () => {
+    const host = document.createElement('div'); document.body.appendChild(host);
+    const root = createRoot(host);
+    const render = (open: boolean) => createElement('div', null, createElement(SharedBackdrop),
+      createElement(BackdropLease, { active: open }),
+      createElement(AnimatePresence, null, open && createElement(motion.div,
+        { key: 'surface', 'data-testid': 'exiting', exit: { opacity: 0, transition: { duration: 2 } } })));
+    await act(async () => { root.render(render(true)); });
+    expect(document.querySelector('.shared-modal-blur')).not.toBeNull();
+    await act(async () => { root.render(render(false)); });
+    expect(host.querySelector('[data-testid="exiting"]')).not.toBeNull();
+    expect(document.querySelector('.shared-modal-blur')).toBeNull();
+    await act(async () => root.unmount()); host.remove();
+  });
   it('leases the stable blur for search, gooey and standard modals', () => {
     const read = (file: string) => readFileSync(`apps/desktop/src/${file}`, 'utf8');
-    for (const file of ['App.tsx', 'components/ui/gooey-modal.tsx', 'components/ui/modal.tsx']) expect(read(file)).toContain('<BackdropLease />');
+    for (const file of ['App.tsx', 'components/ui/gooey-modal.tsx']) expect(read(file)).toContain('<BackdropLease active={open} />');
+    expect(read('components/ui/modal.tsx')).toContain('<BackdropLease />');
+    expect(read('components/ui/shared-backdrop.tsx')).toContain('if (!active) return');
     const css = read('styles.css');
     expect(css).toMatch(/\.shared-modal-blur\s*\{[^}]*backdrop-filter: blur\(14px\)/s);
     expect(css).toContain(':root[data-power="power-saver"] *');

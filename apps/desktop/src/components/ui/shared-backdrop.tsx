@@ -9,14 +9,15 @@ const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => leases.size;
 
-/** Mount inside the animated presence, so blur remains until exit completes. */
-export function BackdropLease() {
+/** Release when exit starts, while keeping another open surface's blur intact. */
+export function BackdropLease({ active = true }: { active?: boolean }) {
   useLayoutEffect(() => {
+    if (!active) return;
     const id = Symbol("backdrop");
     leases.add(id);
     emit();
     return () => { leases.delete(id); emit(); };
-  }, []);
+  }, [active]);
   return null;
 }
 

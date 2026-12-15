@@ -372,13 +372,7 @@ export function Stage({
       <WindowChrome />
       <aside className="sidebar" aria-label="Primary navigation" data-tour="sidebar">
         <div className="sidebar-brand">
-          <div className="sidebar-brand-mark">
-            <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
-          </div>
-          <div className="sidebar-brand-text">
-            <b>IslamicLib</b>
-            <small>Nasheed Player</small>
-          </div>
+          <div className="sidebar-brand-text"><span className="sidebar-navigation-label">Navigation</span></div>
           <HintTooltip label={collapsed ? "Expand sidebar" : "Collapse sidebar"} side="right">
             <button
               className="sidebar-toggle"
