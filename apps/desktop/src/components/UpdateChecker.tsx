@@ -16,6 +16,7 @@ import { listen } from "@tauri-apps/api/event";
 import { isNativeDesktop } from "../services/adapters";
 import {
   checkForAppUpdates,
+  compareSemver,
   getLastUpdateCheck,
   GITHUB_RELEASES_URL,
   type UpdateCheckResult,
@@ -226,11 +227,12 @@ function ReleaseNotesMarkdown({ markdown }: { markdown: string }) {
   return <div className="md-preview">{blocks}</div>;
 }
 
-export function UpdateChecker({ compact = false }: { compact?: boolean }) {
+export function UpdateChecker({ compact = false, settings = false }: { compact?: boolean; settings?: boolean }) {
   const [result, setResult] = useState<UpdateCheckResult | null>(() =>
     getLastUpdateCheck(),
   );
   const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState("");
   const [notesExpanded, setNotesExpanded] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -256,12 +258,12 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     if (!result) {
+      let cancelled = false;
+      setChecking(true);
       void checkForAppUpdates()
-        .then((res) => {
-          setResult(res);
-          if (res.hasUpdate) setNotesExpanded(true);
-        })
-        .catch(() => {});
+        .then((res) => { if (!cancelled) { setChecking(false); setResult(res); setCheckError(""); if (res.hasUpdate) setNotesExpanded(true); } })
+        .catch(() => { if (!cancelled) { setChecking(false); setCheckError("Could not check for updates. Check your connection and try again."); } });
+      return () => { cancelled = true; };
     } else if (result.hasUpdate) {
       setNotesExpanded(true);
     }
@@ -269,6 +271,7 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
 
   const runCheck = async () => {
     setChecking(true);
+    setCheckError("");
     try {
       const res = await checkForAppUpdates();
       setResult(res);
@@ -276,9 +279,10 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         setNotesExpanded(true);
         notify(`Update available: IslamicLib ${res.tagName} is ready to download.`);
       } else {
-        notify(`You're on the latest version (v${APP_VERSION}).`);
+        notify(compareSemver(APP_VERSION, res.latestVersion) > 0 ? `Installed v${APP_VERSION} is newer than the latest release ${res.tagName}.` : `You're on the latest version (v${APP_VERSION}).`);
       }
     } catch {
+      setCheckError("Could not check for updates. Check your connection and try again.");
       notify("Could not check for updates. Please try again.");
     } finally {
       setChecking(false);
@@ -286,19 +290,20 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
   };
 
   return (
-    <div className={`update-checker-card${compact ? " is-compact" : ""}`}>
-      <div className="update-checker-top">
+    <div className={`update-checker-card${compact ? " is-compact" : ""}${settings ? " update-checker-settings" : ""}`}>
+      {settings && <div className="update-settings-heading"><span className="update-settings-icon" aria-hidden="true"><RefreshCw size={19}/></span><div><span className="eyebrow">RELEASES</span><h3>App updates</h3><p>Check for a newer desktop release.</p></div></div>}
+      <div className="update-checker-top" aria-busy={checking}>
         <div className="update-checker-meta">
           <div className="update-checker-badges">
             <span className="update-version-pill">v{APP_VERSION}</span>
-            {result ? (
+            {checkError ? <span className="update-status-pill is-error">Check unavailable</span> : checking ? <span className="update-status-pill">Checking…</span> : result ? (
               result.hasUpdate ? (
                 <span className="update-status-pill is-available">
                   <ContextIcon size={11} /> New release {result.tagName} available
                 </span>
               ) : (
                 <span className="update-status-pill is-current">
-                  <CheckCircle2 size={11} /> Up to date
+                  <CheckCircle2 size={11} /> {compareSemver(APP_VERSION, result.latestVersion) > 0 ? "Ahead of latest release" : "Up to date"}
                 </span>
               )
             ) : (
@@ -306,19 +311,19 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
             )}
           </div>
           <div className="update-checker-title">
-            {result?.hasUpdate
+            {!checkError && result?.hasUpdate
               ? `${result.name} is ready to install`
               : "IslamicLib Desktop for Windows"}
           </div>
           <div className="update-checker-sub">
-            {result?.hasUpdate
+            {checkError ? checkError : result?.hasUpdate
               ? `Installed: v${APP_VERSION} · Latest: v${result.latestVersion}${
                   result.publishedAt
                     ? ` · Released ${new Date(result.publishedAt).toLocaleDateString()}`
                     : ""
                 }`
               : result
-                ? `Installed v${APP_VERSION} is up to date · Latest version is ${result.tagName}`
+                ? `Installed v${APP_VERSION} · Latest release ${result.tagName}${compareSemver(APP_VERSION, result.latestVersion) > 0 ? " · Installed version is newer" : ""}`
                 : "Checks for the latest version of IslamicLib for Windows."}
           </div>
         </div>
@@ -356,11 +361,13 @@ export function UpdateChecker({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
+      {settings && <div className="update-settings-facts" aria-label="Version details"><div><span>INSTALLED</span><b>v{APP_VERSION}</b><small>Desktop app</small></div><div><span>LATEST RELEASE</span><b>{result && !checkError ? result.tagName : "—"}</b><small>{result && !checkError ? "Latest checked release" : checkError ? "Check unavailable" : "Waiting for a check"}</small></div><div><span>LAST CHECKED</span><b>{result && Number.isFinite(result.checkedAt) && result.checkedAt > 0 ? new Date(result.checkedAt).toLocaleDateString() : "—"}</b><small>{checkError && result ? "Last successful check" : result ? "On this device" : "Not checked yet"}</small></div></div>}
       {result?.notes ? (
         <div className="update-checker-notes">
           <button
             type="button"
             className="update-notes-toggle"
+            aria-expanded={notesExpanded}
             onClick={() => setNotesExpanded((v) => !v)}
           >
             <b>What&apos;s new in {result.tagName}</b>

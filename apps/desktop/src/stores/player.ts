@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { countDhikr, changeDhikrTarget } from "../lib/dhikrCycle";
+import { dhikrPresets } from "../services/worship";
 import { playbackQueue } from "../lib/playbackQueue";
 import { normalizeVisualizerMode } from "../lib/visualizer";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -104,6 +106,7 @@ type Store = {
   quranBookmarks: string[];
   quranLastRead: string | null;
   quranMemorise: boolean;
+  quranOpenRequest: { surah: number; verse: number } | null;
   tafsirSlug: string | null;
   khatamPlan: KhatamPlan | null;
   khatamReadingSession: { startId: number; surah: number; planCreatedAt: number } | null;
@@ -117,6 +120,7 @@ type Store = {
   dhikrCounts: Record<string, number>;
   dhikrPresetId: string;
   dhikrTarget: number;
+  dhikrCompleted: string[];
   // Personal reminders kept on this device
   localReminders: LocalReminder[];
   setPage: (page: PageId) => void;
@@ -137,6 +141,8 @@ type Store = {
   toggleQuranBookmark: (reference: string) => void;
   setQuranLastRead: (reference: string | null) => void;
   setQuranMemorise: (enabled: boolean) => void;
+  openQuranReference: (surah: number, verse: number) => void;
+  clearQuranOpenRequest: () => void;
   setTafsirSlug: (slug: string | null) => void;
   setKhatamPlan: (plan: KhatamPlan | null) => void;
   setKhatamReadingSession: (session: { startId: number; surah: number; planCreatedAt: number } | null) => void;
@@ -149,6 +155,7 @@ type Store = {
   incrementDhikr: () => void;
   decrementDhikr: () => void;
   resetDhikr: () => void;
+  restartDhikr: () => void;
   addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
   updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
   removeLocalReminder: (id: string) => void;
@@ -408,6 +415,7 @@ export const usePlayer = create<Store>()(
       quranBookmarks: [],
       quranLastRead: null,
       quranMemorise: false,
+      quranOpenRequest: null,
       tafsirSlug: null,
       khatamPlan: null,
       khatamReadingSession: null,
@@ -417,6 +425,7 @@ export const usePlayer = create<Store>()(
       prayerCustom: null,
       prayerAlerts: true,
       dhikrCounts: {},
+      dhikrCompleted: [],
       dhikrPresetId: "subhanallah",
       dhikrTarget: 33,
       localReminders: [],
@@ -980,6 +989,8 @@ export const usePlayer = create<Store>()(
             : [...state.quranBookmarks, reference],
         })),
       setQuranLastRead: (quranLastRead) => set({ quranLastRead }),
+      openQuranReference: (surah, verse) => set({ quranOpenRequest: { surah, verse }, page: "quran", query: "", selection: [], selectionAnchor: null }),
+      clearQuranOpenRequest: () => set({ quranOpenRequest: null }),
       setQuranMemorise: (quranMemorise) => set({ quranMemorise }),
       setTafsirSlug: (tafsirSlug) => set({ tafsirSlug }),
       setKhatamPlan: (khatamPlan) => set((state) => ({ khatamPlan, khatamReadingSession: khatamPlan && state.khatamReadingSession?.planCreatedAt === khatamPlan.createdAt ? state.khatamReadingSession : null })),
@@ -989,28 +1000,19 @@ export const usePlayer = create<Store>()(
       setPrayerMadhab: (prayerMadhab) => set({ prayerMadhab }),
       setPrayerCustom: (prayerCustom) => set({ prayerCustom }),
       setPrayerAlerts: (prayerAlerts) => set({ prayerAlerts }),
-      setDhikrPreset: (dhikrPresetId, dhikrTarget) => set({ dhikrPresetId, dhikrTarget }),
-      incrementDhikr: () =>
-        set((state) => ({
-          dhikrCounts: {
-            ...state.dhikrCounts,
-            [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
-          },
-        })),
-      decrementDhikr: () =>
-        set((state) => ({
-          dhikrCounts: {
-            ...state.dhikrCounts,
-            [state.dhikrPresetId]: Math.max(
-              0,
-              (state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1,
-            ),
-          },
-        })),
-      resetDhikr: () =>
-        set((state) => ({
-          dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 },
-        })),
+      setDhikrPreset: (id, target) => set((state) => {
+        const cycle = changeDhikrTarget({ presetId: state.dhikrPresetId, target: state.dhikrTarget, counts: state.dhikrCounts, completed: state.dhikrCompleted }, dhikrPresets.map((p) => p.id), target);
+        return { dhikrTarget: target, dhikrCompleted: cycle.completed, dhikrPresetId: cycle.completed.includes(id) ? cycle.presetId : id };
+      }),
+      incrementDhikr: () => set((state) => {
+        const cycle = countDhikr({ presetId: state.dhikrPresetId, target: state.dhikrTarget, counts: state.dhikrCounts, completed: state.dhikrCompleted }, dhikrPresets.map((p) => p.id));
+        return { dhikrCounts: cycle.counts, dhikrCompleted: cycle.completed, dhikrPresetId: cycle.presetId };
+      }),
+      decrementDhikr: () => set((state) => ({
+        dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: Math.max(0, Math.min(state.dhikrTarget, state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1) },
+      })),
+      resetDhikr: () => set((state) => ({ dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 } })),
+      restartDhikr: () => set({ dhikrCounts: {}, dhikrCompleted: [], dhikrPresetId: dhikrPresets[0]!.id }),
       addLocalReminder: (reminder) =>
         set((state) => ({
           localReminders: [
@@ -1317,6 +1319,7 @@ export const usePlayer = create<Store>()(
         prayerCustom: state.prayerCustom,
         prayerAlerts: state.prayerAlerts,
         dhikrCounts: state.dhikrCounts,
+        dhikrCompleted: state.dhikrCompleted,
         dhikrPresetId: state.dhikrPresetId,
         dhikrTarget: state.dhikrTarget,
         localReminders: state.localReminders,

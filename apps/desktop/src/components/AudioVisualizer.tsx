@@ -1,3 +1,4 @@
+import { effectiveRenderProfile } from "../lib/renderProfile";
 import { frequencyBandLevel, smoothVisualizerValue, visualizerBarCount } from "../lib/visualizerMath";
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
@@ -42,17 +43,20 @@ export function AudioVisualizer({
     canvas: HTMLCanvasElement;
     wake: () => void;
     snapshot: () => void;
+    resize: () => void;
   } | null>(null);
 
   // After every render: sync params, detect a mode change (crossfade), and
   // make sure the render loop is awake. Runs after the mount effect below.
   useEffect(() => {
     const prevMode = envelopeRef.current.mode;
+    const powerChanged = paramsRef.current.powerMode !== powerMode;
     if (prevMode !== mode && handleRef.current && powerMode !== "power-saver") {
       handleRef.current.snapshot();
     }
     envelopeRef.current.mode = mode;
     paramsRef.current = { playing, mode, native, quality, fps, powerMode };
+    if (powerChanged) handleRef.current?.resize();
     handleRef.current?.wake();
   });
 
@@ -80,7 +84,7 @@ export function AudioVisualizer({
     let freqBuf: Uint8Array<ArrayBuffer> | null = null;
     let timeBuf: Uint8Array<ArrayBuffer> | null = null;
     let analyser = currentAudioAnalyser();
-    if (paramsRef.current.fps === "auto") detectRefreshRate();
+    detectRefreshRate();
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -143,7 +147,7 @@ export function AudioVisualizer({
 
     const resize = () => {
       const box = canvas.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = effectiveRenderProfile(paramsRef.current.powerMode, paramsRef.current.quality, paramsRef.current.fps, getRefreshRate(), window.devicePixelRatio || 1).pixelRatio;
       // Layout dimensions ignore the stage's opening transform. Measuring the
       // scaled bounding box would permanently leave the canvas at icon size.
       const cssWidth = Math.max(1, canvas.clientWidth || box.width);
@@ -299,7 +303,7 @@ export function AudioVisualizer({
         return synth(96);
       })();
 
-      const quality = p.quality;
+      const quality = effectiveRenderProfile(p.powerMode, p.quality, p.fps, getRefreshRate(), window.devicePixelRatio || 1).quality;
 
       {
         if (wantsWave) {
@@ -393,20 +397,9 @@ export function AudioVisualizer({
 
     // Effective fps: explicit cap, or the detected monitor rate when "auto".
     const fpsCap = (): number => {
-      if (paramsRef.current.powerMode === "power-saver") return 15;
-      if (paramsRef.current.powerMode === "balanced") {
-        const cap = paramsRef.current.fps;
-        const raw = cap === "auto" ? (getRefreshRate() ?? 60) : cap;
-        return Math.min(60, raw);
-      }
-      const cap = paramsRef.current.fps;
-      if (cap === "auto") {
-        const detectedRate = getRefreshRate();
-        if (detectedRate !== null) return detectedRate;
-        detectRefreshRate();
-        return 60; // until the measurement resolves
-      }
-      return cap;
+      const { powerMode, quality, fps } = paramsRef.current;
+      if (fps === "auto" && getRefreshRate() === null && powerMode !== "power-saver") detectRefreshRate();
+      return effectiveRenderProfile(powerMode, quality, fps, getRefreshRate(), window.devicePixelRatio || 1).fps || 1;
     };
     const intervalFor = () => 1000 / fpsCap();
 
@@ -457,7 +450,7 @@ export function AudioVisualizer({
       wake();
     };
 
-    handleRef.current = { canvas, wake, snapshot: snapshotCanvas };
+    handleRef.current = { canvas, wake, snapshot: snapshotCanvas, resize };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     window.addEventListener("nasheed-analyser-ready", ready);

@@ -49,7 +49,7 @@ export const surfaceMaterials: { id: SurfaceMaterial; name: string; detail: stri
   { id: "frost", name: "Frost", detail: "Diffused, cool panels" },
   { id: "clay", name: "Clay", detail: "Soft raised surfaces" },
   { id: "paper", name: "Paper", detail: "Flat matte ink on stock" },
-  { id: "prismatic", name: "Prismatic", detail: "Iridescent edge-light panes" },
-  { id: "slate", name: "Slate", detail: "Deep etched graphite slabs" },
-  { id: "walnut", name: "Walnut", detail: "Warm wood-grain panels" },
+  { id: "prismatic", name: "Prismatic", detail: "Accent-lit translucent panels" },
+  { id: "slate", name: "Slate", detail: "Subtle graphite-toned panels" },
+  { id: "walnut", name: "Walnut", detail: "Warm, wood-toned panels" },
 ];

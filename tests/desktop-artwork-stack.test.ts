@@ -30,7 +30,9 @@ describe('collection artwork stacks', () => {
     const pages = readFileSync('apps/desktop/src/pages/Pages.tsx', 'utf8');
     expect(pages).toContain('resolveTrackRefs(p.ids, tracks, snapshots)');
     expect(pages).toContain('<ArtworkStack tracks={playlistTracks} />');
-    expect(pages).toContain('<ArtworkStack tracks={list} />');
+    expect(pages).toContain('<ArtworkStack tracks={item.tracks}/>');
+    expect(pages).toContain('<ArtworkStack tracks={album.tracks}/>');
+    expect(pages).toContain('<ArtworkStack tracks={selectedCollection.tracks}/>');
     expect(pages).toContain('<ArtworkStack tracks={activeTracks} />');
     expect(pages).toContain('<ArtworkStack tracks={folderTracks} compact />');
     expect(pages).toContain('isPathInside(folder, t.path)');

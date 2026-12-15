@@ -27,12 +27,13 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
     <div className={`eq-console ${equalizerEnabled ? "" : "eq-bypassed"}`}>
       <div className="eq-console-head">
         <div>
-          <span className="overline">FIVE-BAND EQUALIZER</span>
+          <span className="eq-console-overline">FIVE-BAND EQUALIZER</span>
           <p className="eq-console-sub">Shapes local &amp; downloaded recordings</p>
         </div>
         <HintTooltip label={equalizerEnabled ? "Bypass EQ" : "Engage EQ"} side="top">
           <label className="eq-power">
           <Power size={14} strokeWidth={2.2} aria-hidden />
+          <span className="eq-power-status">{equalizerEnabled ? "On" : "Bypassed"}</span>
           <Switch
             checked={equalizerEnabled}
             onCheckedChange={setEqualizerEnabled}
@@ -46,6 +47,8 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
         {EQUALIZER_PRESETS.map((preset) => (
           <HintTooltip key={preset.name} label={preset.detail} side="top">
             <button
+              type="button"
+              aria-pressed={equalizerPreset === preset.name}
               className={`eq-chip ${equalizerPreset === preset.name ? "selected" : ""}`}
               onClick={() => setEqualizerPreset(preset.name, [...preset.bands])}
             >
@@ -61,7 +64,7 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
           return (
             <label className="eq-fader" key={band} htmlFor={`eq-${idSuffix}-${index}`}>
               <span className={`eq-gain ${value > 0 ? "pos" : value < 0 ? "neg" : ""}`}>
-                <AnimatedNumber value={value} display={value > 0 ? `+${value}` : String(value)}/>
+                <AnimatedNumber value={value} display={value > 0 ? `+${value}` : String(value)}/> <span className="eq-gain-unit">dB</span>
               </span>
               <Fader
                 id={`eq-${idSuffix}-${index}`}
@@ -81,6 +84,7 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
       </div>
 
       <button
+        type="button"
         className="eq-reset"
         onClick={() => setEqualizerPreset("Flat", [0, 0, 0, 0, 0])}
       >
@@ -114,6 +118,7 @@ function Fader({
     const el = trackRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    if (rect.height <= 0) return;
     const ratio = 1 - (clientY - rect.top) / rect.height;
     onChange(clampGain(GAIN_MIN + Math.min(1, Math.max(0, ratio)) * (GAIN_MAX - GAIN_MIN)));
   };
@@ -129,6 +134,7 @@ function Fader({
       aria-valuemin={GAIN_MIN}
       aria-valuemax={GAIN_MAX}
       aria-valuenow={value}
+      aria-valuetext={`${value > 0 ? "+" : ""}${value} decibels`}
       aria-disabled={disabled}
       className={`eq-fader-track ${dragging ? "dragging" : ""} ${disabled ? "disabled" : ""}`}
       onPointerDown={(e) => {

@@ -1,11 +1,12 @@
 import { HearingVolumeIcon } from "../components/HearingProtection";
 import { AnimatedNumber } from '../components/AnimatedNumber';
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
   AudioLines,
   BatteryCharging,
+  Bell,
   BookOpen,
   Check,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  MapPin,
   Mic2,
   Monitor,
   Moon,
@@ -38,6 +40,7 @@ import {
   RotateCcw,
   Save,
   Search,
+  Settings,
   Shuffle,
   ListMusic as ContextIcon,
   Sun,
@@ -46,8 +49,9 @@ import {
   Zap,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import gsap from "gsap";
 import { isOfflineTrack, offlineTracks, resolveTrackRefs } from "../lib/library";
+import { buildAlbumCollections, shuffleAlbumTracks } from "../lib/albums";
+import { buildReciterCollections } from "../lib/reciters";
 import { availableLibrarySort, libraryMetadataColumns, librarySortOptions, meaningfulLibraryAlbum, meaningfulLibraryReciter } from "../lib/libraryPresentation";
 import type { LibrarySort } from "../lib/libraryPresentation";
 import { usePlayer } from "../stores/player";
@@ -59,6 +63,7 @@ import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork } from "../components/Artwork";
 import { ArtworkStack } from "../components/ArtworkStack";
+import { CollectionSurface, CollectionTransition } from "../components/CollectionTransition";
 import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -70,6 +75,7 @@ import { Input } from "../components/ui/input";
 import { Select } from "../components/ui/select";
 import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
+import { prayerMethods, prayerPlaces } from "../services/worship";
 import { notify } from "../services/api";
 import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
 
@@ -696,602 +702,252 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
 function AlbumsPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [albumQuery, setAlbumQuery] = useState("");
-  const storeTracks = usePlayer((s) => s.tracks),
-    tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  const [trackQuery, setTrackQuery] = useState("");
+  const [albumSort, setAlbumSort] = useState("name");
+  const [trackSort, setTrackSort] = useState("original");
+  const storeTracks = usePlayer((s) => s.tracks);
+  const tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
   useEffect(() => {
     const intent = usePlayer.getState().pageIntent;
-    if (intent?.kind === "album" && intent.value) {
-      setSelected(intent.value);
-    }
+    if (intent?.kind === "album" && intent.value) setSelected(intent.value);
     if (intent) usePlayer.getState().setPageIntent(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const albums = useMemo(() => [...new Set(tracks.map((t) => t.album).filter(Boolean))], [tracks]);
-  const filteredAlbums = useMemo(
-    () =>
-      albums.filter((album) => {
-        if (!albumQuery.trim()) return true;
-        const list = tracks.filter((t) => t.album === album);
-        return matchesSearchQuery(
-          [album, ...list.map((t) => `${t.title} ${t.reciter}`)],
-          albumQuery,
-        );
-      }),
-    [albums, tracks, albumQuery],
-  );
+  const albums = useMemo(() => buildAlbumCollections(tracks), [tracks]);
+  const filteredAlbums = useMemo(() => albums.filter((album) => matchesSearchQuery([album.name, ...album.tracks.map((t) => `${t.title} ${t.reciter}`)], albumQuery)).sort((a, b) => albumSort === "count" ? b.tracks.length - a.tracks.length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)), [albums, albumQuery, albumSort]);
+  const album = albums.find((item) => item.name === selected);
 
   if (selected) {
-    const allItems = tracks.filter((t) => t.album === selected);
-    const items = albumQuery.trim()
-      ? allItems.filter((t) => matchesTrackQuery(t, albumQuery))
-      : allItems;
-    const first = allItems[0];
-    if (!first) {
-      return (
-        <>
-          <Heading page="albums">
-            <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
-              <ArrowLeft size={14} /> All albums
-            </button>
-          </Heading>
-          <Empty title="No recordings in this album" text="Add a local music folder to refresh your album list." />
-        </>
-      );
-    }
-    return (
-      <>
-        <Heading page="albums">
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              setSelected(null);
-              setAlbumQuery("");
-            }}
-          >
-            <ArrowLeft size={14} /> All albums
-          </button>
-        </Heading>
-        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
-          <div className="hero-now-art" style={{ width: 120, height: 120 }}>
-            <ArtworkStack tracks={allItems} />
-          </div>
-          <div className="hero-now-text">
-            <span className="eyebrow">ALBUM · {first.year || "YEAR NOT TAGGED"}</span>
-            <h2 style={{ fontSize: 26 }}>{selected}</h2>
-            <p>{first.reciter} · {allItems.length} recordings</p>
-            <div className="hero-now-actions">
-              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(first.id, allItems.map(t => t.id))}>
-                <Play size={15} fill="currentColor" /> Play album
-              </button>
-              <button
-                className="btn btn-ghost"
-                onClick={() => {
-                  const ordered = [...allItems].sort(() => Math.random() - 0.5);
-                  usePlayer.getState().play(ordered[0]!.id, ordered.map((t) => t.id));
-                }}
-              >
-                <Shuffle size={15} /> Shuffle
-              </button>
-            </div>
-          </div>
+    if (!album) return <CollectionTransition kind="album" viewKey={`detail:${selected}`}><div className="albums-page"><Heading page="albums"><button className="btn btn-ghost btn-sm" onClick={() => { setSelected(null); setTrackQuery(""); }}><ArrowLeft size={14}/> All albums</button></Heading><Empty title="No recordings in this album" text="This album no longer has recordings in your library."/></div></CollectionTransition>;
+    const allItems = [...album.tracks];
+    if (trackSort === "title") allItems.sort((a, b) => a.title.localeCompare(b.title));
+    if (trackSort === "duration") allItems.sort((a, b) => (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Infinity) - (Number.isFinite(b.duration) && b.duration > 0 ? b.duration : Infinity));
+    const items = trackQuery.trim() ? allItems.filter((t) => matchesTrackQuery(t, trackQuery)) : allItems;
+    const metadata = libraryMetadataColumns(allItems);
+    const order = allItems.map((t) => t.id);
+    const playAlbum = () => { if (order[0]) usePlayer.getState().play(order[0], order); };
+    const shuffle = () => { const random = shuffleAlbumTracks(allItems).map((t) => t.id); if (random[0]) usePlayer.getState().play(random[0], random); };
+    return <CollectionTransition kind="album" viewKey={`detail:${selected}`}><div className={`albums-page albums-detail ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.category ? "has-categories" : "no-categories"}`}>
+      <Heading page="albums"><button type="button" className="btn btn-ghost btn-sm" onClick={() => { setSelected(null); setTrackQuery(""); setTrackSort("original"); }}><ArrowLeft size={14}/> All albums</button></Heading>
+      <section className="album-detail-hero collection-morph-hero" aria-label={`${album.name} details`}><CollectionSurface kind="album" identity={album.name}/>
+        <div className="album-detail-art"><ArtworkStack tracks={album.tracks}/></div>
+        <div className="album-detail-copy"><span className="eyebrow">{album.untagged ? "UNTAGGED COLLECTION" : "ALBUM"}{album.year ? ` · ${album.year}` : ""}</span><h2>{album.name}</h2><p>{album.untagged ? "Recordings without an album tag" : album.reciter}</p><div className="album-detail-meta"><span>{allItems.length} {allItems.length === 1 ? "recording" : "recordings"}</span>{album.duration !== undefined && <span>{formatTime(album.duration)} total</span>}{album.untagged && <span>On this device</span>}</div>
+          <div className="album-detail-actions"><button type="button" className="btn btn-primary" onClick={playAlbum}><Play size={15} fill="currentColor"/> Play {album.untagged ? "collection" : "album"}</button><button type="button" className="btn btn-ghost" onClick={shuffle}><Shuffle size={15}/> Shuffle</button></div>
         </div>
-        <div className="toolbar">
-          <InstantSearchBar
-            value={albumQuery}
-            onChange={setAlbumQuery}
-            placeholder={`Search inside ${selected}…`}
-            countLabel={`${items.length} of ${allItems.length}`}
-          />
-        </div>
-        <TrackList items={items} />
-      </>
-    );
+      </section>
+      <div className="album-section-heading"><div><span className="eyebrow">IN THIS {album.untagged ? "COLLECTION" : "ALBUM"}</span><h3>Recordings</h3></div><span>{items.length} of {allItems.length}</span></div>
+      <div className="toolbar album-toolbar"><InstantSearchBar value={trackQuery} onChange={setTrackQuery} placeholder={`Search inside ${selected}…`} countLabel={`${items.length} of ${allItems.length}`}/><Select ariaLabel="Sort album recordings" value={trackSort} onValueChange={setTrackSort} options={[{value:"original",label:"Order: Library"},{value:"title",label:"Sort: Title"},{value:"duration",label:"Sort: Duration"}]}/></div>
+      {trackQuery.trim() && <p className="album-filter-hint">Play {album.untagged ? "collection" : "album"} and Shuffle include all recordings; selecting a row plays the filtered list.</p>}
+      {items.length ? <TrackList items={items} playbackContext={items.map((item) => item.id)}/> : <div className="empty-state album-empty" role="status"><Search size={22}/><h2>No matching recordings</h2><p>Try a different title or reciter.</p><button type="button" className="btn btn-ghost btn-sm" onClick={() => setTrackQuery("")}>Clear search</button></div>}
+    </div></CollectionTransition>;
   }
-  return (
-    <>
-      <Heading page="albums" />
-      {albums.length > 0 && (
-        <div className="toolbar">
-          <InstantSearchBar
-            value={albumQuery}
-            onChange={setAlbumQuery}
-            placeholder="Search albums by title, reciter, or track…"
-            countLabel={`${filteredAlbums.length} albums`}
-          />
-        </div>
-      )}
-      {filteredAlbums.length === 0 ? (
-        <Empty
-          title={albumQuery ? "No matching albums" : "No albums yet"}
-          text={albumQuery ? "Try a different album or reciter name." : "Add a local music folder to discover album tags."}
-        />
-      ) : (
-        <div className="tile-grid">
-          {filteredAlbums.map((album) => {
-            const list = tracks.filter((t) => t.album === album),
-              t = list[0]!;
-            return (
-              <button
-                className="tile"
-                key={album}
-                onClick={() => {
-                  setSelected(album);
-                  setAlbumQuery("");
-                }}
-              >
-                <div className="tile-cover">
-                  <ArtworkStack tracks={list} />
-                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
-                </div>
-                <div className="tile-name">{album}</div>
-                <div className="tile-sub">{t.reciter} · {list.length} tracks</div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </>
-  );
+  return <CollectionTransition kind="album" viewKey="index"><div className="albums-page albums-index">
+    <Heading page="albums" />
+    <section className="albums-overview" aria-label="Album collection summary"><div><span className="eyebrow">YOUR COLLECTION</span><h2>Find your next listen.</h2><p>Browse your albums and recordings stored on this device.</p></div><div className="albums-overview-stats"><span><b>{albums.length}</b><small>{albums.length === 1 ? "collection" : "collections"}</small></span><span><b>{tracks.length}</b><small>{tracks.length === 1 ? "recording" : "recordings"}</small></span></div></section>
+    {albums.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={albumQuery} onChange={setAlbumQuery} placeholder="Search albums by title, reciter, or track…" countLabel={`${filteredAlbums.length} ${filteredAlbums.length === 1 ? "collection" : "collections"}`}/><Select ariaLabel="Sort albums" value={albumSort} onValueChange={setAlbumSort} options={[{value:"name",label:"Sort: Name"},{value:"count",label:"Sort: Most recordings"}]}/></div>}
+    <div className="album-section-heading"><div><span className="eyebrow">{albumQuery ? "SEARCH RESULTS" : "YOUR ALBUMS"}</span><h3>{albumQuery ? "Matching collections" : "Browse collections"}</h3></div><span>{filteredAlbums.length} {filteredAlbums.length === 1 ? "collection" : "collections"}</span></div>
+    {filteredAlbums.length === 0 ? <div className="empty-state album-empty" role="status"><Disc3 size={22}/><h2>{albumQuery ? "No matching albums" : "No albums yet"}</h2><p>{albumQuery ? "Try a different album, reciter or recording." : "Add recordings to your library to browse their albums."}</p>{albumQuery && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAlbumQuery("")}>Clear search</button>}</div> : <div className="album-collection-grid">{filteredAlbums.map((item) => <button type="button" className="album-collection-card collection-morph-card" data-collection-key={item.name} key={item.name} onClick={() => { setSelected(item.name); setTrackQuery(""); setTrackSort("original"); }}>
+      <CollectionSurface kind="album" identity={item.name}/><div className="album-collection-cover"><ArtworkStack tracks={item.tracks}/><span className="album-open-icon" aria-hidden="true"><ArrowUpRight size={17}/></span></div>
+      <div className="album-collection-info"><span className="album-collection-kind">{item.untagged ? "UNTAGGED COLLECTION" : "ALBUM"}</span><b>{item.name}</b><span>{item.untagged ? "Recordings without album tags" : item.reciter}</span><small>{item.tracks.length} {item.tracks.length === 1 ? "recording" : "recordings"}{item.duration !== undefined ? ` · ${formatTime(item.duration)}` : ""}</small></div>
+    </button>)}</div>}
+  </div></CollectionTransition>;
 }
 
 function RecitersPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [reciterQuery, setReciterQuery] = useState("");
-  const storeTracks = usePlayer((s) => s.tracks),
-    tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  const [trackQuery, setTrackQuery] = useState("");
+  const [reciterSort, setReciterSort] = useState("name");
+  const [trackSort, setTrackSort] = useState("original");
+  const storeTracks = usePlayer((s) => s.tracks);
+  const tracks = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
   useEffect(() => {
     const intent = usePlayer.getState().pageIntent;
-    if (intent?.kind === "reciter" && intent.value) {
-      setSelected(intent.value);
-    }
+    if (intent?.kind === "reciter" && intent.value) setSelected(intent.value);
     if (intent) usePlayer.getState().setPageIntent(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const names = useMemo(() => [...new Set(tracks.map((t) => t.reciter).filter(Boolean))], [tracks]);
-  const filteredNames = useMemo(
-    () =>
-      names.filter((name) => {
-        if (!reciterQuery.trim()) return true;
-        const list = tracks.filter((t) => t.reciter === name);
-        return matchesSearchQuery([name, ...list.map((t) => `${t.title} ${t.album}`)], reciterQuery);
-      }),
-    [names, tracks, reciterQuery],
-  );
-
+  const collections = useMemo(() => buildReciterCollections(tracks), [tracks]);
+  const filteredCollections = useMemo(() => collections.filter((item) => matchesSearchQuery([item.name, ...item.tracks.map((track) => `${track.title} ${track.album}`)], reciterQuery)).sort((a, b) => reciterSort === "count" ? b.tracks.length - a.tracks.length || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)), [collections, reciterQuery, reciterSort]);
+  const selectedCollection = collections.find((item) => item.name === selected);
   if (selected) {
-    const allItems = tracks.filter((t) => t.reciter === selected);
-    const items = reciterQuery.trim()
-      ? allItems.filter((t) => matchesTrackQuery(t, reciterQuery))
-      : allItems;
-    if (allItems.length === 0) {
-      return (
-        <>
-          <Heading page="reciters">
-            <button className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>
-              <ArrowLeft size={14} /> All reciters
-            </button>
-          </Heading>
-          <Empty title="No recordings for this artist" text="Rescan your music folders to refresh artist tags." />
-        </>
-      );
-    }
-    return (
-      <>
-        <Heading page="reciters">
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => {
-              setSelected(null);
-              setReciterQuery("");
-            }}
-          >
-            <ArrowLeft size={14} /> All reciters
-          </button>
-        </Heading>
-        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
-          <div className="hero-now-art" style={{ width: 110, height: 110 }}>
-            <ArtworkStack tracks={allItems} />
-          </div>
-          <div className="hero-now-text">
-            <span className="eyebrow">ARTIST TAG FROM YOUR FILES</span>
-            <h2 style={{ fontSize: 26 }}>{selected}</h2>
-            <p>{allItems.length} recordings in your local library.</p>
-            <div className="hero-now-actions">
-              <button className="btn btn-primary" onClick={() => usePlayer.getState().play(allItems[0]!.id, allItems.map(t => t.id))}>
-                <Play size={15} fill="currentColor" /> Play collection
-              </button>
-            </div>
-          </div>
+    const goBack = () => { setSelected(null); setTrackQuery(""); setTrackSort("original"); };
+    if (!selectedCollection) return <CollectionTransition kind="reciter" viewKey={`detail:${selected}`}><div className="albums-page reciters-page"><Heading page="reciters"><button type="button" className="btn btn-ghost btn-sm" onClick={goBack}><ArrowLeft size={14}/> All reciters</button></Heading><Empty title="No recordings in this collection" text="This collection no longer has recordings in your library."/></div></CollectionTransition>;
+    const allItems = [...selectedCollection.tracks];
+    if (trackSort === "title") allItems.sort((a, b) => a.title.localeCompare(b.title));
+    if (trackSort === "duration") allItems.sort((a, b) => (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : Infinity) - (Number.isFinite(b.duration) && b.duration > 0 ? b.duration : Infinity));
+    const items = trackQuery.trim() ? allItems.filter((track) => matchesTrackQuery(track, trackQuery)) : allItems;
+    const metadata = libraryMetadataColumns(allItems);
+    const order = allItems.map((track) => track.id);
+    const playAll = () => { if (order[0]) usePlayer.getState().play(order[0], order); };
+    const shuffle = () => { const shuffled = shuffleAlbumTracks(allItems).map((track) => track.id); if (shuffled[0]) usePlayer.getState().play(shuffled[0], shuffled); };
+    return <CollectionTransition kind="reciter" viewKey={`detail:${selected}`}><div className={`albums-page reciters-page reciters-detail ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`}>
+      <Heading page="reciters"><button type="button" className="btn btn-ghost btn-sm" onClick={goBack}><ArrowLeft size={14}/> All reciters</button></Heading>
+      <section className="album-detail-hero collection-morph-hero" aria-label={`${selectedCollection.name} details`}><CollectionSurface kind="reciter" identity={selectedCollection.name}/><div className="album-detail-art"><ArtworkStack tracks={selectedCollection.tracks}/></div>
+        <div className="album-detail-copy"><span className="eyebrow">{selectedCollection.untagged ? "UNTAGGED COLLECTION" : "RECITER / ARTIST"}</span><h2>{selectedCollection.name}</h2><p>{selectedCollection.untagged ? "Recordings without a reciter or artist tag" : "Recordings in your library"}</p>
+          <div className="album-detail-meta"><span>{allItems.length} {allItems.length === 1 ? "recording" : "recordings"}</span>{selectedCollection.albumCount > 0 && <span>{selectedCollection.albumCount} {selectedCollection.albumCount === 1 ? "album" : "albums"}</span>}{selectedCollection.duration !== undefined && <span>{formatTime(selectedCollection.duration)} total</span>}</div>
+          <div className="album-detail-actions"><button type="button" className="btn btn-primary" onClick={playAll}><Play size={15} fill="currentColor"/> Play collection</button><button type="button" className="btn btn-ghost" onClick={shuffle}><Shuffle size={15}/> Shuffle</button></div>
         </div>
-        <div className="toolbar">
-          <InstantSearchBar
-            value={reciterQuery}
-            onChange={setReciterQuery}
-            placeholder={`Filter recordings by ${selected}…`}
-            countLabel={`${items.length} of ${allItems.length}`}
-          />
-        </div>
-        <TrackList items={items} />
-      </>
-    );
+      </section>
+      <div className="album-section-heading"><div><span className="eyebrow">IN THIS COLLECTION</span><h3>Recordings</h3></div><span>{items.length} of {allItems.length}</span></div>
+      <div className="toolbar album-toolbar"><InstantSearchBar value={trackQuery} onChange={setTrackQuery} placeholder={`Filter recordings by ${selected}…`} countLabel={`${items.length} of ${allItems.length}`}/><Select ariaLabel="Sort reciter recordings" value={trackSort} onValueChange={setTrackSort} options={[{value:"original",label:"Order: Library"},{value:"title",label:"Sort: Title"},{value:"duration",label:"Sort: Duration"}]}/></div>
+      {trackQuery.trim() && <p className="album-filter-hint">Play collection and Shuffle include all recordings; selecting a row plays the filtered list.</p>}
+      {items.length ? <TrackList items={items} playbackContext={items.map((item) => item.id)}/> : <div className="empty-state album-empty" role="status"><Search size={22}/><h2>No matching recordings</h2><p>Try a different title or album.</p><button type="button" className="btn btn-ghost btn-sm" onClick={() => setTrackQuery("")}>Clear search</button></div>}
+    </div></CollectionTransition>;
   }
-  return (
-    <>
-      <Heading page="reciters" />
-      {names.length > 0 && (
-        <div className="toolbar">
-          <InstantSearchBar
-            value={reciterQuery}
-            onChange={setReciterQuery}
-            placeholder="Search reciters and artists…"
-            countLabel={`${filteredNames.length} reciters`}
-          />
-        </div>
-      )}
-      {filteredNames.length === 0 ? (
-        <Empty
-          title={reciterQuery ? "No matching reciters" : "No artists yet"}
-          text={reciterQuery ? "Try a different name or track title." : "Add a local music folder to discover artist tags."}
-        />
-      ) : (
-        <div className="tile-grid">
-          {filteredNames.map((name) => {
-            const list = tracks.filter((t) => t.reciter === name);
-            return (
-              <button
-                className="tile"
-                key={name}
-                onClick={() => {
-                  setSelected(name);
-                  setReciterQuery("");
-                }}
-              >
-                <div className="tile-cover">
-                  <ArtworkStack tracks={list} />
-                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
-                </div>
-                <div className="tile-name">{name}</div>
-                <div className="tile-sub">{list.length} recordings · {[...new Set(list.map((t) => t.album))].length} albums</div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </>
-  );
+  return <CollectionTransition kind="reciter" viewKey="index"><div className="albums-page reciters-page reciters-index"><Heading page="reciters"/>
+    <section className="albums-overview" aria-label="Reciter collection summary"><div><span className="eyebrow">VOICES IN YOUR LIBRARY</span><h2>Explore your collection.</h2><p>Browse recordings by their reciter or artist tags.</p></div><div className="albums-overview-stats"><span><b>{collections.length}</b><small>{collections.length === 1 ? "collection" : "collections"}</small></span><span><b>{tracks.length}</b><small>{tracks.length === 1 ? "recording" : "recordings"}</small></span></div></section>
+    {collections.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={reciterQuery} onChange={setReciterQuery} placeholder="Search reciters, artists, albums or recordings…" countLabel={`${filteredCollections.length} ${filteredCollections.length === 1 ? "collection" : "collections"}`}/><Select ariaLabel="Sort reciters" value={reciterSort} onValueChange={setReciterSort} options={[{value:"name",label:"Sort: Name"},{value:"count",label:"Sort: Most recordings"}]}/></div>}
+    <div className="album-section-heading"><div><span className="eyebrow">{reciterQuery ? "SEARCH RESULTS" : "YOUR RECITERS"}</span><h3>{reciterQuery ? "Matching collections" : "Browse voices"}</h3></div><span>{filteredCollections.length} {filteredCollections.length === 1 ? "collection" : "collections"}</span></div>
+    {filteredCollections.length === 0 ? <div className="empty-state album-empty" role="status"><Mic2 size={22}/><h2>{reciterQuery ? "No matching reciters" : "No reciters yet"}</h2><p>{reciterQuery ? "Try a different name, album or recording." : "Add recordings to browse their reciter and artist tags."}</p>{reciterQuery && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReciterQuery("")}>Clear search</button>}</div> : <div className="album-collection-grid">{filteredCollections.map((item) => <button type="button" className="album-collection-card reciter-collection-card collection-morph-card" data-collection-key={item.name} key={item.name} onClick={() => { setSelected(item.name); setTrackQuery(""); setTrackSort("original"); }}>
+      <CollectionSurface kind="reciter" identity={item.name}/><div className="album-collection-cover"><ArtworkStack tracks={item.tracks}/><span className="album-open-icon" aria-hidden="true"><ArrowUpRight size={17}/></span></div><div className="album-collection-info"><span className="album-collection-kind">{item.untagged ? "UNTAGGED COLLECTION" : "RECITER / ARTIST"}</span><b>{item.name}</b><span>{item.untagged ? "Recordings without artist tags" : "From your library"}</span><small>{item.tracks.length} {item.tracks.length === 1 ? "recording" : "recordings"}{item.albumCount ? ` · ${item.albumCount} ${item.albumCount === 1 ? "album" : "albums"}` : ""}</small></div>
+    </button>)}</div>}
+  </div></CollectionTransition>;
 }
 
 function PlaylistsPage() {
-  const playlists = usePlayer((s) => s.playlists),
-    create = usePlayer((s) => s.createPlaylist),
-    rename = usePlayer((s) => s.renamePlaylist),
-    remove = usePlayer((s) => s.removePlaylist),
-    add = usePlayer((s) => s.addToPlaylist),
-    removeTrack = usePlayer((s) => s.removeFromPlaylist);
+  const playlists = usePlayer((s) => s.playlists);
+  const create = usePlayer((s) => s.createPlaylist);
+  const rename = usePlayer((s) => s.renamePlaylist);
+  const remove = usePlayer((s) => s.removePlaylist);
+  const add = usePlayer((s) => s.addToPlaylist);
+  const removeTrack = usePlayer((s) => s.removeFromPlaylist);
   const [name, setName] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [playlistTrackQuery, setPlaylistTrackQuery] = useState("");
   const [libraryPickerQuery, setLibraryPickerQuery] = useState("");
   const [playlistOverviewQuery, setPlaylistOverviewQuery] = useState("");
-
-  const storeTracks = usePlayer((s) => s.tracks),
-    library = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
-  const snapshots = usePlayer((s) => s.trackSnapshots);
-  const tracks = storeTracks; // curated playlist contents may hold online ids
-  const selected = playlists.find((p) => p.id === active);
-  const activeTracks = useMemo(
-    () => (selected ? resolveTrackRefs(selected.ids, tracks, snapshots) : []),
-    [selected, tracks, snapshots],
-  );
-  const filteredActiveTracks = useMemo(
-    () =>
-      playlistTrackQuery.trim()
-        ? activeTracks.filter((t) => matchesTrackQuery(t, playlistTrackQuery))
-        : activeTracks,
-    [activeTracks, playlistTrackQuery],
-  );
-  const addableLibraryTracks = useMemo(() => {
-    const base = selected
-      ? library.filter((t) => !selected.ids.includes(t.id))
-      : library;
-    if (!libraryPickerQuery.trim()) return base.slice(0, 25);
-    return base.filter((t) => matchesTrackQuery(t, libraryPickerQuery));
-  }, [library, selected, libraryPickerQuery]);
-
-  const filteredPlaylists = useMemo(
-    () =>
-      playlistOverviewQuery.trim()
-        ? playlists.filter((p) => matchesSearchQuery([p.name], playlistOverviewQuery))
-        : playlists,
-    [playlists, playlistOverviewQuery],
-  );
-
-  const addFirst = selected?.id ?? playlists[0]?.id;
-
-  if (selected) {
-    return (
-      <>
-        <Heading page="playlists">
-          <div className="page-head-actions">
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                setActive(null);
-                setPlaylistTrackQuery("");
-                setLibraryPickerQuery("");
-              }}
-            >
-              <ArrowLeft size={14} /> Playlists
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                const renamed = window.prompt("Rename playlist", selected.name);
-                if (renamed?.trim()) rename(selected.id, renamed.trim());
-              }}
-            >
-              Rename
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                if (window.confirm(`Delete “${selected.name}”?`)) {
-                  remove(selected.id);
-                  setActive(null);
-                }
-              }}
-            >
-              Delete
-            </button>
-          </div>
-        </Heading>
-        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
-          <div className="hero-now-art" style={{ width: 110, height: 110 }}>
-            <ArtworkStack tracks={activeTracks} />
-          </div>
-          <div className="hero-now-text">
-            <span className="eyebrow">YOUR COLLECTION · {activeTracks.length} RECORDINGS</span>
-            <h2 style={{ fontSize: 26 }}>{selected.name}</h2>
-            <p>Saved locally on this device.</p>
-            <div className="hero-now-actions">
-              <button
-                className="btn btn-primary"
-                disabled={!activeTracks.length}
-                onClick={() => activeTracks[0] && usePlayer.getState().play(activeTracks[0].id, activeTracks.map(t => t.id))}
-              >
-                <Play size={15} fill="currentColor" /> Play playlist
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {activeTracks.length > 0 && (
-          <div className="toolbar">
-            <InstantSearchBar
-              value={playlistTrackQuery}
-              onChange={setPlaylistTrackQuery}
-              placeholder={`Search recordings inside “${selected.name}”…`}
-              countLabel={`${filteredActiveTracks.length} of ${activeTracks.length}`}
-            />
-          </div>
-        )}
-
-        {filteredActiveTracks.length ? (
-          <TrackList items={filteredActiveTracks} playbackContext={activeTracks.map(t => t.id)} onRemove={(t) => removeTrack(selected.id, t.id)} />
-        ) : (
-          <Empty
-            title={playlistTrackQuery ? "No matching tracks in playlist" : "A fresh playlist"}
-            text={
-              playlistTrackQuery
-                ? "Try a different keyword or search below to add recordings from your library."
-                : "Search and add recordings from your library below."
-            }
-          />
-        )}
-
-        {library.length > 0 && (
-          <section className="section" style={{ marginTop: 26 }}>
-            <div className="section-head">
-              <div>
-                <span className="eyebrow">ADD TO THIS PLAYLIST</span>
-                <h2>Library recordings</h2>
-              </div>
-            </div>
-            <div className="toolbar">
-              <InstantSearchBar
-                value={libraryPickerQuery}
-                onChange={setLibraryPickerQuery}
-                placeholder="Search your library by title, reciter, or album to add to this playlist…"
-                countLabel={`${addableLibraryTracks.length} shown`}
-              />
-            </div>
-            {addableLibraryTracks.length > 0 ? (
-              <TrackList
-                items={addableLibraryTracks}
-                onAdd={(t) => {
-                  add(selected.id, t.id);
-                  notify(`Added “${t.title}” to ${selected.name}`);
-                }}
-              />
-            ) : (
-              <Empty
-                title="No matching library recordings"
-                text="All matching recordings are already in this playlist, or try another search term."
-              />
-            )}
-          </section>
-        )}
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Heading page="playlists">
-        <form
-          className="new-playlist"
-          style={{ display: "flex", gap: 8 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) {
-              create(name.trim());
-              setName("");
-            }
-          }}
-        >
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Name a new playlist"
-            aria-label="New playlist name"
-            className="min-w-[200px]"
-          />
-          <button className="btn btn-primary" type="submit">
-            <Plus size={15} /> Create
-          </button>
-        </form>
-      </Heading>
-
-      {playlists.length > 1 && (
-        <div className="toolbar">
-          <InstantSearchBar
-            value={playlistOverviewQuery}
-            onChange={setPlaylistOverviewQuery}
-            placeholder="Filter playlists by name…"
-            countLabel={`${filteredPlaylists.length} playlists`}
-          />
-        </div>
-      )}
-
-      {filteredPlaylists.length === 0 ? (
-        <Empty
-          title={playlistOverviewQuery ? "No matching playlists" : "Create your first playlist"}
-          text={
-            playlistOverviewQuery
-              ? "Try a different playlist name."
-              : "Playlists are saved on this device. Add recordings after scanning a music folder."
-          }
-        />
-      ) : (
-        <div className="tile-grid">
-          {filteredPlaylists.map((p) => {
-            const playlistTracks = resolveTrackRefs(p.ids, tracks, snapshots);
-            return (
-              <button type="button" className="tile" key={p.id} onClick={() => setActive(p.id)}>
-                <div className="tile-cover">
-                  <ArtworkStack tracks={playlistTracks} />
-                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
-                </div>
-                <div className="tile-name">{p.name}</div>
-                <div className="tile-sub">{p.ids.length} recordings · YOUR COLLECTION</div>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {library.length > 0 && (
-        <section className="section" style={{ marginTop: 26 }}>
-          <div className="section-head">
-            <div>
-              <span className="eyebrow">ADD SOMETHING TO A COLLECTION</span>
-              <h2>Library recordings</h2>
-            </div>
-          </div>
-          <div className="toolbar">
-            <InstantSearchBar
-              value={libraryPickerQuery}
-              onChange={setLibraryPickerQuery}
-              placeholder="Search your library to add recordings to a playlist…"
-              countLabel={`${addableLibraryTracks.length} shown`}
-            />
-          </div>
-          <TrackList
-            items={addableLibraryTracks}
-            onAdd={
-              addFirst
-                ? (t) => {
-                    add(addFirst, t.id);
-                    const plName = playlists.find((p) => p.id === addFirst)?.name ?? "playlist";
-                    notify(`Added “${t.title}” to ${plName}`);
-                  }
-                : undefined
-            }
-          />
-        </section>
-      )}
-    </>
-  );
-}
-
-function SimpleCollection({ page }: { page: "favorites" | "recent" }) {
-  const [collectionQuery, setCollectionQuery] = useState("");
-  const ids =
-    page === "favorites"
-      ? usePlayer((s) => s.favorites)
-      : usePlayer((s) => s.recentIds);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const storeTracks = usePlayer((s) => s.tracks);
   const snapshots = usePlayer((s) => s.trackSnapshots);
-  const allItems = useMemo(
-    () => resolveTrackRefs(ids, storeTracks, snapshots).filter(isOfflineTrack),
-    [ids, storeTracks, snapshots],
-  );
-  const items = useMemo(
-    () =>
-      collectionQuery.trim()
-        ? allItems.filter((t) => matchesTrackQuery(t, collectionQuery))
-        : allItems,
-    [allItems, collectionQuery],
-  );
-  return (
-    <>
-      <Heading page={page}>
-        {allItems.length > 0 && (
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                usePlayer.getState().play(allItems[0]!.id, allItems.map((t) => t.id));
-              }}
-            >
-              <Play size={14} fill="currentColor" /> Play all
-            </button>
-          </div>
-        )}
-      </Heading>
-      {allItems.length > 0 && (
-        <div className="toolbar">
-          <InstantSearchBar
-            value={collectionQuery}
-            onChange={setCollectionQuery}
-            placeholder={`Search ${page === "favorites" ? "favorites" : "recently played"}…`}
-            countLabel={`${items.length} of ${allItems.length}`}
-          />
+  const library = useMemo(() => offlineTracks(storeTracks), [storeTracks]);
+  const tracks = storeTracks; // Curated playlists may also contain online tracks or snapshots.
+  const selected = playlists.find((p) => p.id === active);
+  const activeTracks = useMemo(() => selected ? resolveTrackRefs(selected.ids, tracks, snapshots) : [], [selected, tracks, snapshots]);
+  const filteredActiveTracks = useMemo(() => playlistTrackQuery.trim() ? activeTracks.filter((t) => matchesTrackQuery(t, playlistTrackQuery)) : activeTracks, [activeTracks, playlistTrackQuery]);
+  const matchingLibraryTracks = useMemo(() => {
+    if (!selected) return [];
+    const base = library.filter((t) => !selected.ids.includes(t.id));
+    return libraryPickerQuery.trim() ? base.filter((t) => matchesTrackQuery(t, libraryPickerQuery)) : base;
+  }, [library, selected, libraryPickerQuery]);
+  const addableLibraryTracks = libraryPickerQuery.trim() ? matchingLibraryTracks : matchingLibraryTracks.slice(0, 25);
+  const filteredPlaylists = useMemo(() => playlists.filter((p) => matchesSearchQuery([p.name], playlistOverviewQuery)), [playlists, playlistOverviewQuery]);
+  const closePlaylist = () => { setActive(null); setPlaylistTrackQuery(""); setLibraryPickerQuery(""); setPickerOpen(false); setRenaming(false); setConfirmDelete(false); };
+  const openPlaylist = (playlist: { id: string; ids: string[] }) => { setActive(playlist.id); setPlaylistTrackQuery(""); setLibraryPickerQuery(""); setPickerOpen(playlist.ids.length === 0); setRenaming(false); setConfirmDelete(false); };
+  const tableClass = (items: Track[]) => { const metadata = libraryMetadataColumns(items); return `library-page playlist-track-table ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`; };
+
+  if (selected) {
+    const playlistIds = activeTracks.map((track) => track.id);
+    const unresolved = selected.ids.length - activeTracks.length;
+    const duration = activeTracks.length > 0 && activeTracks.every((track) => Number.isFinite(track.duration) && track.duration > 0) ? activeTracks.reduce((sum, track) => sum + track.duration, 0) : undefined;
+    return <CollectionTransition kind="playlist" viewKey={`detail:${selected.id}`}><div className="albums-page playlists-page playlists-detail">
+      <Heading page="playlists"><button type="button" className="btn btn-ghost btn-sm" onClick={closePlaylist}><ArrowLeft size={14}/> All playlists</button></Heading>
+      <section className="album-detail-hero playlist-detail-hero collection-morph-hero" aria-label={`${selected.name} playlist`}><CollectionSurface kind="playlist" identity={selected.id}/>
+        <div className="album-detail-art"><ArtworkStack tracks={activeTracks} /></div>
+        <div className="album-detail-copy"><span className="eyebrow">YOUR PLAYLIST · SAVED ON THIS DEVICE</span><h2>{selected.name}</h2><p>Your recordings, together in one place.</p>
+          <div className="album-detail-meta"><span>{selected.ids.length} {selected.ids.length === 1 ? "recording" : "recordings"}</span>{duration !== undefined && unresolved === 0 && <span>{formatTime(duration)} total</span>}{unresolved > 0 && <span>{unresolved} unavailable</span>}</div>
+          <div className="album-detail-actions"><button type="button" className="btn btn-primary" disabled={!activeTracks.length} onClick={() => { if (playlistIds[0]) usePlayer.getState().play(playlistIds[0], playlistIds); }}><Play size={15} fill="currentColor"/> Play playlist</button><button type="button" className="btn btn-ghost" disabled={!activeTracks.length} onClick={() => { const shuffled = shuffleAlbumTracks(activeTracks).map((track) => track.id); if (shuffled[0]) usePlayer.getState().play(shuffled[0], shuffled); }}><Shuffle size={15}/> Shuffle</button><button type="button" className="btn btn-ghost" aria-expanded={pickerOpen} aria-controls={pickerOpen ? "playlist-library-picker" : undefined} onClick={() => setPickerOpen((open) => !open)}><Plus size={15}/> {pickerOpen ? "Hide library" : "Add recordings"}</button></div>
         </div>
-      )}
-      {items.length ? (
-        <TrackList items={items} />
-      ) : (
-        <Empty
-          title={
-            collectionQuery
-              ? "No matching recordings"
-              : page === "favorites"
-                ? "Nothing saved here yet"
-                : "No listening history yet"
-          }
-          text={
-            collectionQuery
-              ? "Try a different title, reciter, or album."
-              : page === "favorites"
-                ? "Tap the heart beside a track to keep it close."
-                : "Tracks you start playing will appear here."
-          }
-        />
-      )}
-    </>
-  );
+      </section>
+      <div className="playlist-manage-bar"><span>Manage playlist</span><div><button type="button" className="btn btn-ghost btn-sm" onClick={() => { setRenameValue(selected.name); setRenaming(true); setConfirmDelete(false); }}>Rename</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => { setConfirmDelete(true); setRenaming(false); }}>Delete</button></div></div>
+      {renaming && <form className="playlist-inline-action" onSubmit={(event) => { event.preventDefault(); if (!renameValue.trim()) return; rename(selected.id, renameValue.trim()); setRenaming(false); }}><label htmlFor="playlist-rename">Playlist name</label><Input id="playlist-rename" aria-label="Rename playlist" value={renameValue} onChange={(event) => setRenameValue(event.target.value)} autoFocus required/><Button type="submit">Save name</Button><Button type="button" variant="ghost" onClick={() => setRenaming(false)}>Cancel</Button></form>}
+      {confirmDelete && <div className="playlist-inline-action" role="group" aria-label={`Delete playlist ${selected.name}?`}><span>Delete “{selected.name}”? Recordings stay in your library.</span><Button type="button" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button type="button" variant="destructive" onClick={() => { remove(selected.id); closePlaylist(); }}>Delete playlist</Button></div>}
+      <div className="album-section-heading"><div><span className="eyebrow">YOUR PLAYLIST</span><h3>Recordings</h3></div><span>{filteredActiveTracks.length} of {activeTracks.length}</span></div>
+      {activeTracks.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={playlistTrackQuery} onChange={setPlaylistTrackQuery} placeholder={`Search recordings inside “${selected.name}”…`} countLabel={`${filteredActiveTracks.length} of ${activeTracks.length}`}/></div>}
+      {playlistTrackQuery.trim() && <p className="album-filter-hint">Playback uses the full playlist, including when the list is filtered.</p>}
+      {filteredActiveTracks.length ? <div className={tableClass(activeTracks)}><TrackList items={filteredActiveTracks} playbackContext={playlistIds} allowRemoveFromLibrary={false} onRemove={(t) => removeTrack(selected.id, t.id)}/></div> : <div className="empty-state album-empty" role="status"><ContextIcon size={22}/><h2>{playlistTrackQuery ? "No matching recordings" : "This playlist is ready for you"}</h2><p>{playlistTrackQuery ? "Try another search or clear the filter." : "Add recordings from your library to start listening."}</p>{playlistTrackQuery ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlaylistTrackQuery("")}>Clear search</button> : !pickerOpen && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPickerOpen(true)}>Add recordings</button>}</div>}
+      {pickerOpen && <section id="playlist-library-picker" className="playlist-picker-section" aria-labelledby="playlist-picker-title"><div className="album-section-heading"><div><span className="eyebrow">ADD TO {selected.name.toUpperCase()}</span><h3 id="playlist-picker-title">Library recordings</h3><p>Choose recordings to add to this playlist.</p></div><span>{addableLibraryTracks.length} of {matchingLibraryTracks.length} shown</span></div>
+        {library.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={libraryPickerQuery} onChange={setLibraryPickerQuery} placeholder="Search your library by title, reciter, or album to add to this playlist…" countLabel={`${addableLibraryTracks.length} of ${matchingLibraryTracks.length}`}/></div>}
+        {addableLibraryTracks.length > 0 ? <div className={tableClass(addableLibraryTracks)}><TrackList items={addableLibraryTracks} allowRemoveFromLibrary={false} onAdd={(t) => { add(selected.id, t.id); notify(`Added “${t.title}” to ${selected.name}`); }}/></div> : <div className="empty-state album-empty" role="status"><Search size={22}/><h2>{library.length ? "No recordings to add" : "Your library is empty"}</h2><p>{library.length ? "Try another search, or all matching recordings are already in this playlist." : "Add local recordings to your library first."}</p>{libraryPickerQuery && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLibraryPickerQuery("")}>Clear library search</button>}</div>}
+      </section>}
+    </div></CollectionTransition>;
+  }
+  return <CollectionTransition kind="playlist" viewKey="index"><div className="albums-page playlists-page playlists-index">
+    <Heading page="playlists"><form className="new-playlist" onSubmit={(event) => { event.preventDefault(); const trimmed = name.trim(); if (!trimmed) return; create(trimmed); const currentPlaylists = usePlayer.getState().playlists; const created = currentPlaylists[currentPlaylists.length - 1]; setName(""); if (created) openPlaylist(created); }}><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name a new playlist" aria-label="New playlist name"/><button className="btn btn-primary" type="submit" disabled={!name.trim()}><Plus size={15}/> Create</button></form></Heading>
+    <section className="albums-overview playlist-overview" aria-label="Playlist overview"><div><span className="eyebrow">MADE BY YOU</span><h2>Your listening, your way.</h2><p>Create a playlist for the recordings you want to return to.</p></div><div className="albums-overview-stats"><span><b>{playlists.length}</b><small>{playlists.length === 1 ? "playlist" : "playlists"}</small></span><span><b>{playlists.reduce((sum, item) => sum + item.ids.length, 0)}</b><small>saved entries</small></span></div></section>
+    {playlists.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={playlistOverviewQuery} onChange={setPlaylistOverviewQuery} placeholder="Filter playlists by name…" countLabel={`${filteredPlaylists.length} ${filteredPlaylists.length === 1 ? "playlist" : "playlists"}`}/></div>}
+    <div className="album-section-heading"><div><span className="eyebrow">YOUR COLLECTIONS</span><h3>{playlistOverviewQuery ? "Matching playlists" : "Your playlists"}</h3></div><span>{filteredPlaylists.length} {filteredPlaylists.length === 1 ? "playlist" : "playlists"}</span></div>
+    {filteredPlaylists.length === 0 ? <div className="empty-state album-empty playlist-overview-empty" role="status"><ContextIcon size={22}/><h2>{playlistOverviewQuery ? "No matching playlists" : "Create your first playlist"}</h2><p>{playlistOverviewQuery ? "Try a different playlist name." : "Name your playlist above, then add recordings inside it."}</p>{playlistOverviewQuery && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlaylistOverviewQuery("")}>Clear search</button>}</div> : <div className="album-collection-grid">{filteredPlaylists.map((p) => {
+      const playlistTracks = resolveTrackRefs(p.ids, tracks, snapshots);
+      return <button type="button" className="album-collection-card playlist-card collection-morph-card" data-collection-key={p.id} key={p.id} onClick={() => openPlaylist(p)}><CollectionSurface kind="playlist" identity={p.id}/><div className="album-collection-cover"><ArtworkStack tracks={playlistTracks} /><span className="album-open-icon" aria-hidden="true"><ArrowUpRight size={17}/></span></div><div className="album-collection-info"><span className="album-collection-kind">YOUR PLAYLIST</span><b>{p.name}</b><span>Saved on this device</span><small>{p.ids.length} {p.ids.length === 1 ? "recording" : "recordings"}</small></div></button>;
+    })}</div>}
+  </div></CollectionTransition>;
+}
+
+function FavoritesPage() {
+  const ids = usePlayer((state) => state.favorites);
+  const tracks = usePlayer((state) => state.tracks);
+  const snapshots = usePlayer((state) => state.trackSnapshots);
+  const setPage = usePlayer((state) => state.setPage);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("saved");
+  // Keep the existing local/downloaded-library scope, including recoverable snapshots.
+  const allItems = useMemo(() => resolveTrackRefs(ids, tracks, snapshots).filter(isOfflineTrack), [ids, tracks, snapshots]);
+  const items = useMemo(() => {
+    const filtered = query.trim() ? allItems.filter((track) => matchesTrackQuery(track, query)) : [...allItems];
+    if (sort === "title") filtered.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    if (sort === "duration") filtered.sort((a, b) => (Number.isFinite(b.duration) ? b.duration : 0) - (Number.isFinite(a.duration) ? a.duration : 0));
+    return filtered;
+  }, [allItems, query, sort]);
+  const playable = allItems.filter((track) => !track.fileMissing);
+  const duration = allItems.length > 0 && allItems.every((track) => Number.isFinite(track.duration) && track.duration > 0) ? allItems.reduce((total, track) => total + track.duration, 0) : undefined;
+  const metadata = libraryMetadataColumns(allItems);
+  const start = (shuffle: boolean) => {
+    const queue = (shuffle ? shuffleAlbumTracks(playable) : playable).map((track) => track.id);
+    if (queue[0]) usePlayer.getState().play(queue[0], queue);
+  };
+  return <div className={`albums-page favorites-page library-page ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`}>
+    <Heading page="favorites"/>
+    <section className="favorites-hero" aria-label="Favorites collection summary">
+      <div className="favorites-hero-art" aria-hidden="true">{allItems.length ? <ArtworkStack tracks={allItems}/> : <Heart size={38}/>}<span><Heart size={15} fill="currentColor"/></span></div>
+      <div className="favorites-hero-copy"><span className="eyebrow">KEPT CLOSE</span><h2>Your favorites, together.</h2><p>The recordings you have marked with a heart, ready whenever you are.</p>
+        <div className="album-detail-meta"><span>{allItems.length} {allItems.length === 1 ? "recording" : "recordings"}</span>{duration !== undefined && <span>{formatTime(duration)} total</span>}{allItems.some((track) => track.fileMissing) && <span>{allItems.filter((track) => track.fileMissing).length} missing from library</span>}</div>
+        <div className="album-detail-actions"><button type="button" className="btn btn-primary" disabled={!playable.length} onClick={() => start(false)}><Play size={15} fill="currentColor"/> Play all</button><button type="button" className="btn btn-ghost" disabled={!playable.length} onClick={() => start(true)}><Shuffle size={15}/> Shuffle</button></div>
+      </div>
+    </section>
+    <div className="album-section-heading"><div><span className="eyebrow">YOUR COLLECTION</span><h3>{query.trim() ? "Matching recordings" : "Saved recordings"}</h3></div><span>{items.length} {items.length === 1 ? "recording" : "recordings"}</span></div>
+    {allItems.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={query} onChange={setQuery} placeholder="Search title, reciter, album or category…" countLabel={`${items.length} of ${allItems.length}`}/><Select ariaLabel="Sort favorites" value={sort} onValueChange={setSort} options={[{value:"saved",label:"Order: Saved"},{value:"title",label:"Sort: Title"},{value:"duration",label:"Sort: Duration"}]}/></div>}
+    {query.trim() && items.length > 0 && <p className="album-filter-hint">Play all and Shuffle include all available favorites; selecting a row plays the filtered list.</p>}
+    {items.length ? <TrackList items={items} playbackContext={items.map((track) => track.id)}/> : <div className="empty-state album-empty favorites-empty" role="status"><Heart size={23}/><h2>{query.trim() ? "No matching favorites" : "No favorites yet"}</h2><p>{query.trim() ? "Try a different title, reciter, album or category." : "Use the heart on a recording to keep it here for later."}</p>{query.trim() ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery("")}>Clear search</button> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPage("library")}><Library size={14}/> Browse recordings</button>}</div>}
+  </div>;
+}
+
+function RecentPage() {
+  const ids = usePlayer((state) => state.recentIds);
+  const tracks = usePlayer((state) => state.tracks);
+  const snapshots = usePlayer((state) => state.trackSnapshots);
+  const setPage = usePlayer((state) => state.setPage);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("recent");
+  const allItems = useMemo(() => resolveTrackRefs(ids, tracks, snapshots).filter(isOfflineTrack), [ids, tracks, snapshots]);
+  const items = useMemo(() => {
+    const result = query.trim() ? allItems.filter((track) => matchesTrackQuery(track, query)) : [...allItems];
+    if (sort === "title") result.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    if (sort === "duration") result.sort((a, b) => (Number.isFinite(b.duration) ? b.duration : 0) - (Number.isFinite(a.duration) ? a.duration : 0));
+    return result;
+  }, [allItems, query, sort]);
+  const playable = allItems.filter((track) => !track.fileMissing);
+  const missing = allItems.length - playable.length;
+  const metadata = libraryMetadataColumns(allItems);
+  const start = (shuffle: boolean) => {
+    const queue = (shuffle ? shuffleAlbumTracks(playable) : playable).map((track) => track.id);
+    if (queue[0]) usePlayer.getState().play(queue[0], queue);
+  };
+  return <div className={`albums-page favorites-page recent-page library-page ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`}>
+    <Heading page="recent"/>
+    <section className="favorites-hero" aria-label="Recently played summary">
+      <div className="favorites-hero-art" aria-hidden="true">{allItems.length ? <ArtworkStack tracks={allItems}/> : <Clock3 size={38}/>}<span><Clock3 size={16}/></span></div>
+      <div className="favorites-hero-copy"><span className="eyebrow">YOUR LISTENING HISTORY</span><h2>Pick up where you left off.</h2><p>Revisit recordings you recently started, with the most recent first.</p>
+        <div className="album-detail-meta"><span>{allItems.length} {allItems.length === 1 ? "recording" : "recordings"}</span>{missing > 0 && <span>{missing} missing from library</span>}</div>
+        <div className="album-detail-actions"><button type="button" className="btn btn-primary" disabled={!playable.length} onClick={() => start(false)}><Play size={15} fill="currentColor"/> Play all</button><button type="button" className="btn btn-ghost" disabled={!playable.length} onClick={() => start(true)}><Shuffle size={15}/> Shuffle</button></div>
+      </div>
+    </section>
+    <div className="album-section-heading"><div><span className="eyebrow">YOUR HISTORY</span><h3>{query.trim() ? "Matching recordings" : "Recently played"}</h3></div><span>{items.length} {items.length === 1 ? "recording" : "recordings"}</span></div>
+    {allItems.length > 0 && <div className="toolbar album-toolbar"><InstantSearchBar value={query} onChange={setQuery} placeholder="Search title, reciter, album or category…" countLabel={`${items.length} of ${allItems.length}`}/><Select ariaLabel="Sort recently played" value={sort} onValueChange={setSort} options={[{value:"recent",label:"Order: Recent"},{value:"title",label:"Sort: Title"},{value:"duration",label:"Sort: Duration"}]}/></div>}
+    {query.trim() && items.length > 0 && <p className="album-filter-hint">Play all and Shuffle include all available recent recordings; selecting a row plays the filtered list.</p>}
+    {items.length ? <TrackList items={items} playbackContext={items.map((track) => track.id)}/> : <div className="empty-state album-empty favorites-empty" role="status"><Clock3 size={23}/><h2>{query.trim() ? "No matching recordings" : "No listening history yet"}</h2><p>{query.trim() ? "Try a different title, reciter, album or category." : "Recordings you start playing will appear here."}</p>{query.trim() ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery("")}>Clear search</button> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPage("library")}><Library size={14}/> Browse recordings</button>}</div>}
+  </div>;
 }
 
 function QueuePage() {
@@ -1594,6 +1250,12 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
     allTracks = usePlayer((s) => s.tracks),
     removeFolder = usePlayer((s) => s.removeFolder);
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const [confirmClearFiles, setConfirmClearFiles] = useState(false);
+  const [pathQuery, setPathQuery] = useState("");
+  const localTracks = allTracks.filter((track) => !track.source || track.source === "local");
+  const sessionCount = allTracks.filter((track) => track.id.startsWith("browser-file:")).length;
+  const visibleFolders = folders.filter((path) => matchesSearchQuery([path], pathQuery));
+  const visibleFiles = addedFiles.filter((path) => matchesSearchQuery([path], pathQuery));
   const pendingCount = pendingRemove
     ? allTracks.filter((t) => isPathInside(pendingRemove, t.path)).length
     : 0;
@@ -1612,7 +1274,7 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
   };
 
   return (
-    <>
+    <div className="albums-page folders-page">
       {pendingRemove && (
         <Modal
           title="Remove folder"
@@ -1627,8 +1289,8 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
               <b>{pendingCount} recording{pendingCount === 1 ? "" : "s"}</b> will leave your
               library — the queue and album/artist listings will no longer show them.{" "}
               <b>Files on disk are never deleted.</b> Favorites, playlists, recent listening
-              and Insights are kept and will reappear if you add the folder again — downloads
-              live with your account and are never affected.
+              and Insights are kept and will reappear if you add the folder again — downloaded
+              files outside this folder are not affected.
             </p>
             <div className="remove-folder-actions">
               <button className="btn btn-ghost" onClick={() => setPendingRemove(null)}>Keep folder</button>
@@ -1659,30 +1321,21 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
               <RotateCcw size={15} /> Restore {excludedPaths.length} excluded
             </button>
           )}
-          <button className="btn btn-ghost" disabled={loading} onClick={onImportFolder}>
-            <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
-          </button>
         </div>
       </Heading>
-      {error && <div style={{ color: "var(--accent)", fontSize: 12, marginBottom: 12 }}>{error}</div>}
-      <div className="stats-panel" style={{ display: "flex", gap: 16, alignItems: "center" }}>
-        <div style={{ width: 48, height: 48, borderRadius: 14, display: "grid", placeItems: "center", background: "var(--surface-2)", color: "var(--accent)" }}>
-          <Music2 size={24} />
+      {error && <div className="folders-error" role="alert">{error}</div>}
+      <section className="favorites-hero folders-hero" aria-label="Local sources summary">
+        <div className="folders-hero-icon" aria-hidden="true"><HardDrive size={30}/></div>
+        <div className="favorites-hero-copy"><span className="eyebrow">ON THIS DEVICE</span><h2>{isNativeDesktop ? "Your recordings, your device." : "Your listening session."}</h2><p>{isNativeDesktop ? "Folders and imported audio files are indexed locally. Removing them from the library does not delete files on disk." : "Choose audio files for this browser session. They stay on your device and are not retained after refreshing."}</p>
+          <div className="album-detail-meta">{isNativeDesktop ? <><span>{folders.length} {folders.length === 1 ? "folder" : "folders"}</span><span>{addedFiles.length} imported {addedFiles.length === 1 ? "file" : "files"}</span><span>{localTracks.length} local {localTracks.length === 1 ? "recording" : "recordings"}</span></> : <span>{sessionCount} session {sessionCount === 1 ? "recording" : "recordings"}</span>}{excludedPaths.length > 0 && <span>{excludedPaths.length} excluded</span>}</div>
+          <div className="album-detail-actions"><button type="button" className="btn btn-primary" disabled={loading} onClick={onImportFolder}><FolderPlus size={15}/>{isNativeDesktop ? "Add folder" : "Add audio files"}</button><button type="button" className="btn btn-ghost" onClick={() => usePlayer.getState().setPage("library")}><Library size={15}/> Browse recordings</button></div>
         </div>
-        <div>
-          <b style={{ fontSize: 14 }}>{isNativeDesktop ? "Local audio folders & imported files" : "Local folders"}</b>
-          <p style={{ fontSize: 12, color: "var(--text-2)", marginTop: 2 }}>
-            {isNativeDesktop
-              ? "Folders and dragged-in audio files are indexed locally. You can remove any folder or individual audio file from the library without deleting files from your disk."
-              : "Choose audio files for this browser session. They stay on your device and are not retained after refreshing."}
-          </p>
-          <span className="eyebrow" style={{ marginTop: 6 }}>
-            {isNativeDesktop ? `${allTracks.length} TRACKS INDEXED` : `${allTracks.length} TRACKS IN THIS SESSION`}
-          </span>
-        </div>
-      </div>
+      </section>
+      {isNativeDesktop && (folders.length > 0 || addedFiles.length > 0) && <div className="toolbar album-toolbar"><InstantSearchBar value={pathQuery} onChange={setPathQuery} placeholder="Search folder and file paths…" countLabel={`${visibleFolders.length + visibleFiles.length} of ${folders.length + addedFiles.length}`}/></div>}
+      {isNativeDesktop && folders.length === 0 && addedFiles.length === 0 && <div className="empty-state album-empty folders-empty"><FolderPlus size={23}/><h2>No local sources yet</h2><p>Add a folder or drag audio files into the app to build your library.</p></div>}
+      {pathQuery.trim() && visibleFolders.length + visibleFiles.length === 0 && <div className="empty-state album-empty folders-empty" role="status"><Search size={23}/><h2>No matching paths</h2><p>Try a different folder or filename.</p><button type="button" className="btn btn-ghost btn-sm" onClick={() => setPathQuery("")}>Clear search</button></div>}
 
-      {folders.length > 0 && (
+      {visibleFolders.length > 0 && (
         <section className="section" style={{ marginTop: 18 }}>
           <div className="section-head">
             <div>
@@ -1691,7 +1344,7 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {folders.map((folder) => {
+            {visibleFolders.map((folder) => {
               const folderTracks = allTracks.filter((t) => isPathInside(folder, t.path));
               const count = folderTracks.length;
               return (
@@ -1714,7 +1367,7 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
         </section>
       )}
 
-      {addedFiles.length > 0 && (
+      {visibleFiles.length > 0 && (
         <section className="section" style={{ marginTop: 22 }}>
           <div className="section-head">
             <div>
@@ -1724,21 +1377,18 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
             <button
               type="button"
               className="btn btn-danger btn-sm"
-              onClick={() => {
-                const norms = new Set(addedFiles.map((p) => normalizePath(p).toLowerCase()));
-                const ids = allTracks
-                  .filter((t) => norms.has(normalizePath(t.path ?? t.id).toLowerCase()))
-                  .map((t) => t.id);
-                removeTracksFromLibrary(ids);
-                setAddedFiles([]);
-                notify("Removed all individually imported files from library");
-              }}
+              onClick={() => setConfirmClearFiles(true)}
             >
               <Trash2 size={14} /> Clear all imported files
             </button>
           </div>
+          {confirmClearFiles && <div className="playlist-inline-action folders-confirm" role="group" aria-label="Clear all imported files"><span>Remove all {addedFiles.length} imported files from the library? Files on disk will not be deleted.</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClearFiles(false)}>Cancel</button><button type="button" className="btn btn-danger btn-sm" onClick={() => {
+            const norms = new Set(addedFiles.map((p) => normalizePath(p).toLowerCase()));
+            const ids = allTracks.filter((t) => norms.has(normalizePath(t.path ?? t.id).toLowerCase())).map((t) => t.id);
+            removeTracksFromLibrary(ids); setAddedFiles([]); setConfirmClearFiles(false); notify("Removed all individually imported files from library");
+          }}>Remove all from library</button></div>}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {addedFiles.map((filePath) => (
+            {visibleFiles.map((filePath) => (
               <div key={filePath} className="stats-panel folder-row">
                 <span className="folder-icon"><FileAudio size={16} /></span>
                 <span className="folder-path" title={filePath}>{filePath}</span>
@@ -1758,8 +1408,8 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
         </section>
       )}
 
-      {loading && <p style={{ color: "var(--text-3)", fontSize: 12, marginTop: 12 }}>Scanning folder metadata…</p>}
-    </>
+      {loading && <p className="folders-loading" role="status">Scanning folder metadata…</p>}
+    </div>
   );
 }
 
@@ -1770,34 +1420,49 @@ function AccountSettingsRow() {
   const unread = usePlayer((s) => s.unreadNotifications);
   const setPage = usePlayer((s) => s.setPage);
   return (
-    <div className="setting-row">
-      <div className="label" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {signedInEmail && (
-          <Avatar url={accountAvatar} name={accountName} email={signedInEmail} size={38} />
-        )}
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <b>{signedInEmail ? (accountName || signedInEmail) : "Not signed in"}</b>
-          <small>{signedInEmail ? `Signed in${unread ? ` · ${unread} unread notification${unread === 1 ? "" : "s"}` : ""}` : "Streaming and downloads need an account"}</small>
-        </span>
+    <div className="account-settings-content">
+      <div className="account-settings-identity">
+        {signedInEmail ? <Avatar url={accountAvatar} name={accountName} email={signedInEmail} size={46} /> : <span className="account-settings-avatar" aria-hidden="true"><CircleUserRound size={23} /></span>}
+        <div className="account-settings-person">
+          <span className={`account-connection-status ${signedInEmail ? "is-connected" : ""}`}><i aria-hidden="true" />{signedInEmail ? "SIGNED IN" : "NOT SIGNED IN"}</span>
+          <b>{signedInEmail ? (accountName || signedInEmail) : "Connect your account"}</b>
+          <small dir="auto">{signedInEmail ? (accountName ? signedInEmail : "Your account is connected on this device") : "Sign in to access your online library."}</small>
+          {signedInEmail && unread > 0 && <small>{unread} unread notification{unread === 1 ? "" : "s"}</small>}
+        </div>
       </div>
-      <Button size="sm" variant="ghost" onClick={() => setPage("account")}>
-        <CircleUserRound size={14} /> {signedInEmail ? "Manage account" : "Sign in"}
+      <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Stream the catalog and sync favorites, playlists and history with your account."}</p>
+      <Button size="sm" variant={signedInEmail ? "ghost" : "default"} onClick={() => setPage("account")}>
+        <CircleUserRound size={14} /> {signedInEmail ? "Manage account" : "Sign in"} <ChevronRight size={14} aria-hidden="true" />
       </Button>
     </div>
   );
+}
+
+function settingsRadioKeys(event: React.KeyboardEvent<HTMLDivElement>) {
+  const { key, currentTarget } = event;
+  if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"].includes(key)) return;
+  const buttons = [...currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
+  const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (index < 0 || buttons.length === 0) return;
+  const next = key === "Home" ? 0 : key === "End" ? buttons.length - 1 : (index + (key === "ArrowRight" || key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+  event.preventDefault(); buttons[next]?.focus(); buttons[next]?.click();
 }
 
 function LanguageSettingsRow() {
   const uiLanguage = usePlayer((s) => s.uiLanguage);
   const setUiLanguage = usePlayer((s) => s.setUiLanguage);
   return (
-    <div className="setting-row">
-      <div className="label"><b>App language</b><small>Interface language — Urdu and Arabic switch the layout to RTL</small></div>
-      <div className="mode-switch" role="radiogroup" aria-label="Interface language">
-        {([["en", "English"], ["ur", "اردو"], ["ar", "العربية"]] as const).map(([id, label]) => (
-          <button key={id} role="radio" aria-checked={uiLanguage === id} className={uiLanguage === id ? "selected" : ""} onClick={() => setUiLanguage(id)}>{label}</button>
+    <div className="language-settings-content">
+      <div className="language-settings-copy"><b>App language</b><small>Choose a language for navigation and common actions.</small></div>
+      <div className="language-options" role="radiogroup" aria-label="Interface language" onKeyDown={settingsRadioKeys}>
+        {([["en", "English", "English", "Left to right"], ["ur", "اردو", "Urdu", "Right to left"], ["ar", "العربية", "Arabic", "Right to left"]] as const).map(([id, label, name, direction]) => (
+          <button key={id} type="button" role="radio" aria-checked={uiLanguage === id} className={uiLanguage === id ? "selected" : ""} onClick={() => setUiLanguage(id)}>
+            <span className="language-option-name"><b lang={id} dir="auto">{label}</b>{uiLanguage === id && <Check size={15} aria-hidden="true" />}</span>
+            <span>{id === "en" ? direction : `${name} · ${direction}`}</span>
+          </button>
         ))}
       </div>
+      <p className="language-settings-note">Urdu and Arabic use a right-to-left layout. Some interface text remains in English; Qur’an translations are selected separately in the reader.</p>
     </div>
   );
 }
@@ -1806,19 +1471,31 @@ function PrayerAlertRow() {
   const prayerAlerts = usePlayer((s) => s.prayerAlerts);
   const setPrayerAlerts = usePlayer((s) => s.setPrayerAlerts);
   const setPage = usePlayer((s) => s.setPage);
+  const placeId = usePlayer((s) => s.prayerPlaceId);
+  const custom = usePlayer((s) => s.prayerCustom);
+  const method = usePlayer((s) => s.prayerMethod);
+  const madhab = usePlayer((s) => s.prayerMadhab);
+  const place = custom?.label || prayerPlaces.find((item) => item.id === placeId)?.label || prayerPlaces[0]!.label;
+  const methodLabel = prayerMethods.find((item) => item.id === method)?.label || "Default method";
   return (
-    <>
-      <div className="setting-row">
-        <div className="label"><b>Prayer-time alerts</b><small>Notify when Fajr, Dhuhr, Asr, Maghrib or Isha enters</small></div>
-        <Switch checked={prayerAlerts} onCheckedChange={(v) => setPrayerAlerts(v)} />
+    <div className="prayer-alert-settings">
+      <div className="prayer-alert-main">
+        <span className="prayer-alert-icon" aria-hidden="true"><Bell size={20} /></span>
+        <div className="prayer-alert-main-copy">
+          <span className={`prayer-alert-status ${prayerAlerts ? "is-enabled" : ""}`}><i aria-hidden="true" />{prayerAlerts ? "ALERTS ON" : "ALERTS OFF"}</span>
+          <b>Prayer-time alerts</b>
+          <p>{prayerAlerts ? "Reminders are enabled for the five daily prayers." : "Turn on reminders for the five daily prayers."}</p>
+        </div>
+        <Switch aria-label="Prayer-time alerts" checked={prayerAlerts} onCheckedChange={(v) => setPrayerAlerts(v)} />
       </div>
-      <div className="setting-row" style={{ borderBottom: 0 }}>
-        <div className="label"><b>Place &amp; method</b><small>Choose your city, calculation method and Asr madhab</small></div>
-        <Button size="sm" variant="ghost" onClick={() => setPage("worship")}>
-          <MoonStar size={14} /> Open Worship
-        </Button>
+      <div className="prayer-alert-prayers" aria-label="Prayers covered"><span>Fajr</span><span>Dhuhr</span><span>Asr</span><span>Maghrib</span><span>Isha</span></div>
+      <div className="prayer-alert-details">
+        <div className="prayer-alert-details-heading"><span className="prayer-alert-details-icon" aria-hidden="true"><MapPin size={16} /></span><div><b>Location &amp; calculation</b><small>Used to determine your prayer times</small></div></div>
+        <div className="prayer-alert-facts"><div><span>LOCATION</span><b dir="auto">{place}</b></div><div><span>METHOD</span><b>{methodLabel}</b></div><div><span>ASR</span><b>{madhab === "shafi" ? "Standard" : "Hanafi"}</b></div></div>
+        <Button size="sm" variant="ghost" onClick={() => setPage("worship")}><MoonStar size={14} /> Manage in Worship <ChevronRight size={14} aria-hidden="true" /></Button>
       </div>
-    </>
+      <p className="prayer-alert-notice"><b>When reminders appear</b><span>Alerts are checked only while the app is open. System notifications require permission; if unavailable, an in-app message is shown instead.</span></p>
+    </div>
   );
 }
 
@@ -1865,23 +1542,20 @@ function SettingsPage() {
     crossfade = usePlayer((s) => s.crossfade),
     setCrossfade = usePlayer((s) => s.setCrossfade);
   const setEqualizerPreset = usePlayer((s) => s.setEqualizerPreset);
+  const setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
   const setEqualizerDefault = () => setEqualizerPreset("Flat", [0, 0, 0, 0, 0]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState<SettingsSectionId>("about");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const setPage = usePlayer((s) => s.setPage);
+  const localTracks = usePlayer((s) => s.tracks);
+  const folders = usePlayer((s) => s.folders);
+  const importedFiles = usePlayer((s) => s.addedFiles);
+  const downloads = usePlayer((s) => s.downloads);
 
-  // Detect monitor refresh rate and cap available FPS options to the monitor's max rate.
+  // Estimate the monitor refresh rate without overwriting a saved selection.
   const monitorHz = useMonitorRefreshRate();
-  const cappedFpsOptions = useMemo(
-    () => VISUALIZER_FPS.filter((rate) => rate <= monitorHz),
-    [monitorHz],
-  );
-
-  useEffect(() => {
-    if (typeof visualizerFps === "number" && visualizerFps > monitorHz) {
-      setVisualizerFps("auto");
-    }
-  }, [visualizerFps, monitorHz, setVisualizerFps]);
-
+  const fpsAboveMonitor = visualizerFps !== "auto" && visualizerFps > monitorHz;
   // Scroll-spy for the section rail.
   useEffect(() => {
     const groups = Array.from(
@@ -1897,33 +1571,18 @@ function SettingsPage() {
           }
         }
       },
-      { rootMargin: "-15% 0px -60% 0px", threshold: 0 },
+      { root: rootRef.current?.closest(".canvas-scroll") ?? null, rootMargin: "-10% 0px -75% 0px", threshold: 0 },
     );
     groups.forEach((group) => observer.observe(group));
     return () => observer.disconnect();
   }, []);
 
-  useLayoutEffect(() => {
-    if (!rootRef.current) return;
-    if (
-      powerMode === "power-saver" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ".settings-group",
-        { autoAlpha: 0, y: 24 },
-        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.09, ease: "power3.out", clearProps: "all" },
-      );
-    }, rootRef);
-    return () => ctx.revert();
-  }, [powerMode]);
-
-  const jumpTo = (id: SettingsSectionId) =>
-    document
-      .querySelector(`[data-settings-section="${id}"]`)
-      ?.scrollIntoView({ behavior: powerMode === "power-saver" ? "auto" : "smooth", block: "start" });
+  const jumpTo = (id: SettingsSectionId) => {
+    setSection(id);
+    const quiet = powerMode === "power-saver" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rootRef.current?.querySelector(`[data-settings-section="${id}"]`)
+      ?.scrollIntoView({ behavior: quiet ? "auto" : "smooth", block: "start" });
+  };
 
   const resetAppearanceAndSound = () => {
     setTheme("watermelon");
@@ -1938,19 +1597,23 @@ function SettingsPage() {
     setVolume(72);
     setCrossfade({ enabled: false, seconds: 4 });
     setEqualizerDefault();
+    setEqualizerEnabled(true);
+    setConfirmReset(false);
+    notify("Appearance and sound settings restored to defaults.");
   };
 
   return (
     <>
       <Heading page="settings" />
       <div className="settings-shell" ref={rootRef}>
-        <div className="settings-topbar" role="tablist" aria-label="Settings sections">
+        <div className="settings-intro"><div className="settings-intro-icon"><Settings size={21}/></div><div><span className="eyebrow">YOUR SPACE, YOUR PREFERENCES</span><h2>Make IslamicLib yours.</h2><p>Choose a section below. Changes are saved as you make them.</p></div><span className="settings-intro-badge">SAVED ON THIS DEVICE</span></div>
+        <nav className="settings-topbar" aria-label="Settings sections">
           <div className="settings-topbar-inner">
             {SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
-                role="tab"
-                aria-selected={section === id}
+                type="button"
+                aria-current={section === id ? "location" : undefined}
                 className={`settings-tab ${section === id ? "active" : ""}`}
                 onClick={() => jumpTo(id)}
               >
@@ -1960,54 +1623,48 @@ function SettingsPage() {
               </button>
             ))}
           </div>
-        </div>
+        </nav>
 
         <div className="settings-stack">
           {/* ---------- ABOUT & UPDATES (AT TOP OF SETTINGS) ---------- */}
-          <section className="settings-group" data-settings-section="about">
-            <div className="settings-group-title">
-              <span className="eyebrow">APP UPDATES</span>
-              <h2><span className="settings-group-icon"><BookOpen size={15} /></span> About &amp; updates</h2>
-              <p>IslamicLib brings the website catalog, Qur&apos;an reader, worship tools and your local nasheed collection together in one calm listening room.</p>
-            </div>
-            <UpdateChecker />
-            <div className="about-credit">
-              <span className="overline">DEVELOPER</span>
-              <div className="about-credit-row">
-                <div className="about-credit-avatar" aria-hidden="true">MS</div>
-                <div>
-                  <div className="about-credit-name">Mohammad Shariq</div>
-                  <a className="about-credit-site" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}>shariqmohammad.vercel.app</a>
+          <section className="settings-group" data-settings-section="about" aria-label="About and updates">
+            <div className="about-hero"><div className="about-hero-mark"><img src="/brand/islamiclib-mark.svg" alt=""/></div><div className="about-hero-copy"><span className="eyebrow">ABOUT &amp; UPDATES</span><h2>Built for a mindful listening experience.</h2><p>Your local recordings, the online catalog, Qur&apos;an and worship tools, together in one place.</p></div><span className="about-hero-platform">DESKTOP FOR WINDOWS</span></div>
+            <div className="about-layout">
+              <UpdateChecker settings />
+              <section className="about-developer" aria-labelledby="settings-developer-title">
+                <div className="about-developer-heading"><div className="about-credit-avatar" aria-hidden="true">MS</div><div><span className="eyebrow">DEVELOPER</span><h3 id="settings-developer-title">Mohammad Shariq</h3><p>Creator of IslamicLib</p></div></div>
+                <p className="about-developer-copy">Explore the project and connect with the developer through the links below.</p>
+                <div className="about-developer-links">
+                  <a href="https://github.com/ShariqYT" onClick={(event) => { event.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><span className="about-link-icon"><Code2 size={17}/></span><span><b>GitHub</b><small>github.com/ShariqYT</small></span><ArrowUpRight size={16}/></a>
+                  <a href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(event) => { event.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><span className="about-link-icon"><Briefcase size={17}/></span><span><b>LinkedIn</b><small>Professional profile</small></span><ArrowUpRight size={16}/></a>
+                  <a href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><span className="about-link-icon"><Globe size={17}/></span><span><b>Website</b><small>shariqmohammad.vercel.app</small></span><ArrowUpRight size={16}/></a>
                 </div>
-              </div>
-              <div className="chip-row">
-                <a className="filter-chip" href="https://github.com/ShariqYT" onClick={(event) => { event.preventDefault(); openExternal("https://github.com/ShariqYT"); }}><Code2 size={12} /> GitHub · github.com/ShariqYT <ChevronRight size={12} /></a>
-                <a className="filter-chip" href="https://www.linkedin.com/in/mohd-shariq-sheikh/" onClick={(event) => { event.preventDefault(); openExternal("https://www.linkedin.com/in/mohd-shariq-sheikh/"); }}><Briefcase size={12} /> LinkedIn <ChevronRight size={12} /></a>
-                <a className="filter-chip" href="https://shariqmohammad.vercel.app" onClick={(event) => { event.preventDefault(); openExternal("https://shariqmohammad.vercel.app"); }}><Globe size={12} /> Website <ChevronRight size={12} /></a>
-              </div>
+              </section>
             </div>
           </section>
 
           {/* ---------- APPEARANCE & POWER ---------- */}
-          <section className="settings-group" data-settings-section="appearance">
+          <section className="settings-group appearance-settings" data-settings-section="appearance">
             <div className="settings-group-title">
               <span className="eyebrow">THE ROOM &amp; PERFORMANCE</span>
               <h2><span className="settings-group-icon"><Palette size={15} /></span> Appearance &amp; Power Options</h2>
-              <p>Mode, power profile, atmosphere, accent and surface finish — saved on this device.</p>
+              <p>Choose the look and performance balance that feels right. Changes are saved on this device.</p>
             </div>
+            <div className="appearance-summary" aria-label="Current appearance"><span><b>Atmosphere</b> {themes.find((item) => item.id === theme)?.name ?? theme}</span><span><b>Material</b> {surfaceMaterials.find((item) => item.id === surfaceMaterial)?.name ?? surfaceMaterial}</span><span><b>Profile</b> {powerMode === "power-saver" ? "Power Saving" : powerMode === "balanced" ? "Balanced" : "Full Effects"}</span></div>
 
-            <div className="setting-row">
+            <div className="appearance-controls">
+            <div className="setting-row settings-profile-row">
               <div className="label">
                 <b>Power &amp; graphics profile</b>
                 <small>
                   {powerMode === "power-saver"
-                    ? "Disables animations, particles, blur, shadows and the audio visualizer to minimize graphics work."
+                    ? "Uses solid surfaces, reduces motion and effects, and pauses the visualizer. Saved visualizer settings are kept."
                     : powerMode === "balanced"
-                      ? "Keeps motion subtle, caps the visualizer at 60 FPS, skips particles and prefers the lighter Mica window material."
-                      : "Enables the selected visualizer quality and frame rate, animated player effects, particles and live Acrylic material."}
+                      ? "Caps the visualizer at 60 FPS, limits its resolution and detail, reduces panel blur and uses Mica on supported Windows systems."
+                      : "Uses your selected visualizer quality and frame rate, richer effects and Acrylic on supported Windows systems."}
                 </small>
               </div>
-              <div className="mode-switch" role="radiogroup" aria-label="Power and graphics profile">
+              <div className="mode-switch" role="radiogroup" aria-label="Power and graphics profile" onKeyDown={settingsRadioKeys}>
                 {(
                   [
                     ["power-saver", BatteryCharging, "Power Saving"],
@@ -2031,7 +1688,7 @@ function SettingsPage() {
 
             <div className="setting-row">
               <div className="label"><b>Interface appearance</b><small>System follows your OS; light and dark pin one mode</small></div>
-              <div className="mode-switch" role="radiogroup" aria-label="Interface appearance">
+              <div className="mode-switch" role="radiogroup" aria-label="Interface appearance" onKeyDown={settingsRadioKeys}>
                 {([["system", Monitor, "System"], ["light", Sun, "Light"], ["dark", Moon, "Dark"]] as const).map(([id, Icon, label]) => (
                   <button key={id} role="radio" aria-checked={appearanceMode === id} className={appearanceMode === id ? "selected" : ""} onClick={() => setAppearanceMode(id)}>
                     <Icon size={13} /> {label}
@@ -2040,9 +1697,13 @@ function SettingsPage() {
               </div>
             </div>
 
+            </div>
+            <div className="appearance-section appearance-palettes">
+            <div className="appearance-section-heading"><div><span className="eyebrow">MAKE IT YOURS</span><h3>Atmosphere</h3></div><span>Choose a palette for the entire app</span></div>
+            <p className="settings-hint">Choosing an atmosphere also selects its light or dark mode and matching accent. You can customize the accent afterwards.</p>
             {(["dark", "light"] as const).map((paletteMode) => (
-              <div key={paletteMode} style={{ marginTop: 18 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
+              <div key={paletteMode} className="appearance-palette-group">
+                <div className="appearance-palette-heading">
                   <span className="eyebrow">{paletteMode === "dark" ? "DARK ATMOSPHERES" : "LIGHT ATMOSPHERES"}</span>
                   <small style={{ color: "var(--text-3)", fontSize: 10 }}>{paletteMode === "dark" ? "Deep, low-glare tones" : "Bright, high-clarity surfaces"}</small>
                 </div>
@@ -2075,9 +1736,10 @@ function SettingsPage() {
               </div>
             ))}
 
-            <div className="setting-row" style={{ borderBottom: 0, marginTop: 18 }}>
-              <div className="label"><b>Accent color</b><small>Active track, primary actions and the EQ console</small></div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", maxWidth: 280 }}>
+            </div>
+            <div className="appearance-section appearance-accent">
+              <div className="appearance-section-heading"><div><span className="eyebrow">THE DETAILS</span><h3>Accent color</h3><p>Used for active tracks, primary actions and the EQ console.</p></div></div>
+              <div className="appearance-swatches" role="group" aria-label="Accent color">
                 {ALL_ACCENTS.map((c) => (
                   <button
                     key={c}
@@ -2093,15 +1755,14 @@ function SettingsPage() {
               </div>
             </div>
 
-            <div style={{ marginTop: 14 }}>
-              <div className="label" style={{ marginBottom: 10 }}>
-                <b>Surface material</b>
-                <small>
+            <div className="appearance-section appearance-materials">
+              <div className="appearance-section-heading"><div><span className="eyebrow">THE FINISH</span><h3>Surface material</h3>
+                <p>
                   {powerMode === "power-saver"
-                    ? "Power Saving mode is active — transparent blur is replaced with solid opaque colors."
-                    : "Finish used across panels, cards and the sidebar"}
-                </small>
-              </div>
+                    ? "Power Saving simplifies effects; your selected material is kept."
+                    : powerMode === "balanced" ? "Theme-aware finishes with reduced blur for better performance." : "Preview the finishes used on panels and cards in your current theme."}
+                </p>
+              </div></div>
               <div className="material-grid">
                 {surfaceMaterials.map((m) => (
                   <button
@@ -2119,8 +1780,11 @@ function SettingsPage() {
                         <Check size={12} strokeWidth={3.2} />
                       </motion.span>
                     )}
-                    <span className={`material-thumb material-${m.id}`} />
-                    <span className="theme-name">{m.name}</span>
+                    <span className={`material-thumb material-${m.id}`} aria-hidden="true">
+                      <span className="material-preview-sidebar"><i /><i /><i /></span>
+                      <span className="material-preview-panel"><i /><b /><em /></span>
+                    </span>
+                    <span className="material-choice-title"><span className="theme-name">{m.name}</span>{surfaceMaterial === m.id && <span className="material-selected-label">Selected</span>}</span>
                     <span className="theme-hint">{m.detail}</span>
                   </button>
                 ))}
@@ -2129,37 +1793,45 @@ function SettingsPage() {
           </section>
 
           {/* ---------- SOUND & PLAYBACK ---------- */}
-          <section className="settings-group" data-settings-section="sound">
+          <section className="settings-group sound-settings" data-settings-section="sound">
             <div className="settings-group-title">
               <span className="eyebrow">LISTENING</span>
               <h2><span className="settings-group-icon"><AudioLines size={15} /></span> Sound &amp; playback</h2>
               <p>Personalize local playback, sound shaping and the live visualizer.</p>
             </div>
-            <EqPanel idSuffix="settings" />
-            <SettingSelect title="Visualizer style" value={viz} options={[...VISUALIZER_MODES]} onChange={setViz} />
-            <SettingSelect title="Visualizer quality" value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
+            <div className="settings-subpanel sound-equalizer"><div className="settings-subhead"><div><span className="eyebrow">TUNE YOUR SOUND</span><h3>Equalizer</h3><p>Shape the frequencies of your local and downloaded audio.</p></div><small>5 bands · −12 to +12 dB</small></div><EqPanel idSuffix="settings" /></div>
+            <div className="sound-options-grid">
+            <div className="settings-subpanel sound-options-panel"><div className="settings-subhead"><div><span className="eyebrow">MOTION &amp; GRAPHICS</span><h3>Visualizer</h3><p>Choose how your audio moves.</p></div></div>
+            <p className="sound-profile-note">{powerMode === "power-saver" ? "Paused by Power Saving. Your choices are saved." : powerMode === "balanced" ? "Balanced limits rendering detail and frame rate." : "Full Effects uses your chosen visualizer settings."}</p>
+            <SettingSelect title="Visualizer style" description="Choose how audio is displayed" value={viz} options={[...VISUALIZER_MODES]} onChange={setViz} />
+            <SettingSelect title="Visualizer quality" description={powerMode === "power-saver" ? "Saved preference · visualizer paused in Power Saving" : powerMode === "balanced" && visualizerQuality === "high" ? "Saved preference · Balanced limits rendering detail" : "Controls visual detail and rendering work"} value={visualizerQuality} options={["efficient", "balanced", "high"]} onChange={(v) => setVisualizerQuality(v as "efficient" | "balanced" | "high")} />
             <div className="setting-row">
               <div className="label">
                 <b>Refresh rate</b>
                 <small>
-                  Auto follows your monitor ({monitorHz} Hz detected). Options above {monitorHz} Hz are hidden for your display.
+                  Estimated display rate: {monitorHz} Hz. {fpsAboveMonitor ? "Your saved rate is capped by the estimated display rate. " : ""}{powerMode === "power-saver" ? "The visualizer is paused in Power Saving." : powerMode === "balanced" ? "Balanced also caps rendering at 60 fps." : "Actual frame rate may be lower."}
                 </small>
               </div>
               <Select
                 ariaLabel="Refresh rate"
-                value={String(visualizerFps)}
-                onValueChange={(v) => setVisualizerFps(v === "auto" ? "auto" : (Number(v) as typeof visualizerFps))}
+                value={fpsAboveMonitor ? "limited" : String(visualizerFps)}
+                onValueChange={(v) => { if (v !== "limited") setVisualizerFps(v === "auto" ? "auto" : (Number(v) as typeof visualizerFps)); }}
                 options={[
-                  { value: "auto", label: `Auto — monitor (${monitorHz} Hz)` },
-                  ...cappedFpsOptions.map((rate) => ({ value: String(rate), label: `${rate} fps` })),
+                  { value: "auto", label: `Auto — estimated ${monitorHz} Hz` },
+                  ...(fpsAboveMonitor ? [{ value: "limited", label: `Limited to ${monitorHz} fps` }] : []),
+                  ...VISUALIZER_FPS.filter((rate) => rate <= monitorHz).map((rate) => ({ value: String(rate), label: `${rate} fps` })),
                 ]}
               />
             </div>
-            <SettingRange title="Default volume" value={Math.round(volume)} min={0} max={100} onChange={(v) => setVolume(Math.round(v))} suffix="%" />
-            <SettingSelect title="Playback speed" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
+            </div>
+            <div className="settings-subpanel sound-options-panel"><div className="settings-subhead"><div><span className="eyebrow">YOUR LISTENING</span><h3>Playback</h3><p>Adjust how recordings sound and transition.</p></div></div>
+            <p className="sound-profile-note">Your playback preferences are saved on this device.</p>
+            <SettingRange title="Volume" value={Math.round(volume)} min={0} max={100} onChange={(v) => setVolume(Math.round(v))} suffix="%" />
+            <SettingSelect title="Playback speed" description="Change the speed of playback" value={`${speed}×`} options={["0.25×", "0.5×", "0.75×", "0.8×", "1×", "1.1×", "1.25×", "1.5×", "1.75×", "2×"]} onChange={(v) => setSpeed(Number(v.replace("×", "")))} />
             <div className="setting-row" style={{ borderBottom: 0 }}>
               <div className="label"><b>Crossfade</b><small>Smooth equal-power audio crossfade between consecutive recordings</small></div>
               <Switch
+                aria-label="Crossfade"
                 checked={crossfade.enabled}
                 onCheckedChange={(v) => setCrossfade({ ...crossfade, enabled: v })}
               />
@@ -2167,59 +1839,57 @@ function SettingsPage() {
             {crossfade.enabled && (
               <SettingRange title="Crossfade seconds" value={crossfade.seconds} min={1} max={12} onChange={(v) => setCrossfade({ ...crossfade, seconds: Math.round(v) })} suffix="s" />
             )}
+            </div>
+            </div>
           </section>
 
           {/* ---------- ACCOUNT & LANGUAGE ---------- */}
-          <section className="settings-group" data-settings-section="account">
+          <section className="settings-group account-language-settings" data-settings-section="account">
             <div className="settings-group-title">
               <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
               <h2><span className="settings-group-icon"><CircleUserRound size={15} /></span> Your IslamicLib account</h2>
               <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
             </div>
-            <AccountSettingsRow />
-            <LanguageSettingsRow />
+            <div className="account-language-grid">
+              <div className="settings-subpanel account-settings-panel"><div className="settings-subhead"><div><span className="eyebrow">YOUR ACCOUNT</span><h3>Account connection</h3></div></div><AccountSettingsRow /></div>
+              <div className="settings-subpanel language-settings-panel"><div className="settings-subhead"><div><span className="eyebrow">INTERFACE</span><h3>Language &amp; direction</h3></div></div><LanguageSettingsRow /></div>
+            </div>
           </section>
 
           {/* ---------- PRAYER ALERTS ---------- */}
-          <section className="settings-group" data-settings-section="worship">
+          <section className="settings-group prayer-alert-settings-section" data-settings-section="worship">
             <div className="settings-group-title">
               <span className="eyebrow">WORSHIP</span>
               <h2><span className="settings-group-icon"><MoonStar size={15} /></span> Prayer alerts</h2>
-              <p>Be notified on this device when each prayer enters. Place, calculation method and madhab are set in the Worship tab.</p>
+              <p>Prayer reminders use your saved location and calculation settings while the app is open.</p>
             </div>
-            <PrayerAlertRow />
+            <div className="settings-subpanel prayer-alert-panel"><div className="settings-subhead"><div><span className="eyebrow">ON THIS DEVICE</span><h3>Prayer-time notifications</h3></div></div><PrayerAlertRow /></div>
           </section>
 
           {/* ---------- LOCAL LIBRARY ---------- */}
-          <section className="settings-group" data-settings-section="local">
+          <section className="settings-group local-settings" data-settings-section="local">
             <div className="settings-group-title">
               <span className="eyebrow">PRIVATE BY DESIGN</span>
               <h2><span className="settings-group-icon"><HardDrive size={15} /></span> Local library</h2>
               <p>Your own files stay on this device. Online streaming, downloads and sync only happen through your IslamicLib account.</p>
             </div>
-            <div className="stats-panel" style={{ display: "flex", gap: 14, alignItems: "center" }}>
-              <span className="stat-dot" />
-              <div>
-                <b style={{ fontSize: 13 }}>{isNativeDesktop ? "Local audio ready" : "Local audio"}</b>
-                <small style={{ display: "block", fontSize: 11, color: "var(--text-2)" }}>
-                  {isNativeDesktop
-                    ? "Folder scanning and playback are ready on this device."
-                    : "Open the desktop player to scan folders and play recordings from this device."}
-                </small>
+            <div className="settings-subpanel settings-local-panel"><div className="settings-subhead"><div><span className="eyebrow">ON THIS DEVICE</span><h3>Library overview</h3><p>A snapshot of your local sources and saved downloads.</p></div><span className="local-device-badge">{isNativeDesktop ? "DESKTOP LIBRARY" : "BROWSER PREVIEW"}</span></div>
+              <div className="settings-local-stats"><div><b>{localTracks.filter((track) => !track.source || track.source === "local").length}</b><span>local recordings</span></div><div><b>{folders.length}</b><span>folders</span></div><div><b>{importedFiles.length}</b><span>imported files</span></div><div><b>{Object.keys(downloads).length}</b><span>downloads</span></div></div>
+              <div className="local-storage-note"><HardDrive size={16} aria-hidden="true" /><p>{isNativeDesktop ? "Removing a source from the library does not delete its files from disk." : "Browser-selected audio is available for this session. Folder scanning requires the desktop app."}</p></div>
+              <div className="local-settings-actions">
+                <div className="local-settings-action"><span className="local-action-icon"><FolderPlus size={18} aria-hidden="true" /></span><div><b>Folders &amp; files</b><p>Manage your local audio sources.</p><Button size="sm" variant="ghost" onClick={() => setPage("folders")}>Folders &amp; files</Button></div></div>
+                <div className="local-settings-action"><span className="local-action-icon"><HardDrive size={18} aria-hidden="true" /></span><div><b>Downloads</b><p>View audio saved for offline listening.</p><Button size="sm" variant="ghost" onClick={() => setPage("downloads")}>Downloads</Button></div></div>
               </div>
-              <span className="eyebrow" style={{ marginLeft: "auto" }}>{isNativeDesktop ? "ON DEVICE" : "LOCAL AUDIO"}</span>
             </div>
           </section>
 
-          <div className="settings-foot">
-            <span>
+          <div className="settings-foot settings-restore-card">
+            <span className="settings-restore-copy">
+              <span className="eyebrow">APPEARANCE &amp; SOUND</span>
               <b>Restore IslamicLib defaults</b>
-              <br />
               <small>Atmosphere, power profile, accent, material, visualizer, speed, volume, EQ and crossfade return to shipped defaults. Your library, favorites, downloads and account are untouched.</small>
             </span>
-            <Button variant="ghost" size="sm" onClick={resetAppearanceAndSound}>
-              <RotateCcw size={14} /> Reset defaults
-            </Button>
+            {confirmReset ? <div className="settings-reset-confirm" role="group" aria-label="Confirm settings reset"><span>Restore appearance and sound defaults?</span><Button variant="ghost" size="sm" onClick={() => setConfirmReset(false)}>Cancel</Button><Button size="sm" onClick={resetAppearanceAndSound}>Restore defaults</Button></div> : <Button variant="ghost" size="sm" onClick={() => setConfirmReset(true)}><RotateCcw size={14} /> Reset defaults</Button>}
           </div>
         </div>
       </div>
@@ -2227,10 +1897,10 @@ function SettingsPage() {
   );
 }
 
-function SettingSelect({ title, value, options, onChange }: { title: string; value: string; options: string[]; onChange: (v: string) => void }) {
+function SettingSelect({ title, description = "Saved on this device", value, options, onChange }: { title: string; description?: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
     <div className="setting-row">
-      <div className="label"><b>{title}</b><small>Saved on this device</small></div>
+      <div className="label"><b>{title}</b><small>{description}</small></div>
       <Select value={value} onValueChange={onChange} options={options} ariaLabel={title} />
     </div>
   );
@@ -2239,9 +1909,9 @@ function SettingSelect({ title, value, options, onChange }: { title: string; val
 function SettingRange({ title, value, min, max, onChange, suffix }: { title: string; value: number; min: number; max: number; onChange: (v: number) => void; suffix: string }) {
   return (
     <div className="setting-row">
-      <div className="label"><b>{title}</b><small>Saved locally in player preferences</small></div>
-      <div className="range-wrap" data-hearing-volume={title === "Default volume" ? "settings" : undefined}>
-        {title === "Default volume" && <HearingVolumeIcon volume={value} />}
+      <div className="label"><b>{title}</b><small>{title === "Volume" ? "Current player volume · saved on this device" : "Duration of the transition between recordings"}</small></div>
+      <div className="range-wrap" data-hearing-volume={title === "Volume" ? "settings" : undefined}>
+        {title === "Volume" && <HearingVolumeIcon volume={value} />}
         <Slider
           aria-label={title}
           value={[value]}
@@ -2282,9 +1952,9 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
       ) : page === "playlists" ? (
         <PlaylistsPage />
       ) : page === "favorites" ? (
-        <SimpleCollection page="favorites" />
+        <FavoritesPage />
       ) : page === "recent" ? (
-        <SimpleCollection page="recent" />
+        <RecentPage />
       ) : page === "queue" ? (
         <QueuePage />
       ) : page === "folders" ? (

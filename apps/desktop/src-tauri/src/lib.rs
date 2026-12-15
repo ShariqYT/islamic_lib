@@ -1199,13 +1199,8 @@ fn apply_native_effects_with_options(
     if is_opaque {
         let _ = clear_acrylic(window);
         let _ = clear_mica(window);
-        // Apply an opaque tint matching the mode so no desktop bleed occurs.
-        let tint = if is_light {
-            (246, 244, 239, 255)
-        } else {
-            (18, 20, 26, 255)
-        };
-        let _ = apply_acrylic(window, Some(tint));
+        // The webview paints an opaque theme surface in power saving mode.
+        // Do not re-enable Acrylic here: an opaque tint still activates DWM blur.
         return;
     }
     let tint = if is_light {

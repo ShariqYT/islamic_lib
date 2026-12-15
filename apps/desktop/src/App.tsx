@@ -287,18 +287,18 @@ export function App() {
       if (!state.prayerAlerts) return;
       const place =
         state.prayerCustom != null
-          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const }
+          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
           : (() => {
               const preset = prayerPlaces.find((x) => x.id === state.prayerPlaceId) ?? prayerPlaces[0]!;
-              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab };
+              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab, timeZone: preset.timeZone };
             })();
       const method = isPrayerMethod(state.prayerMethod) ? state.prayerMethod : place.method;
       const madhab = state.prayerMadhab === "shafi" ? "shafi" : "hanafi";
       const now = new Date();
-      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now });
+      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now, timeZone: place.timeZone });
       for (const name of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
         const at = schedule[name];
-        const key = `${now.toDateString()}-${name}`;
+        const key = `${place.latitude},${place.longitude}-${at.getTime()}-${name}`;
         if (now.getTime() >= at.getTime() && now.getTime() < at.getTime() + 60_000 && !prayerAlertsFired.current.has(key)) {
           prayerAlertsFired.current.add(key);
           void nativeNotify("IslamicLib — prayer time", `It is time for ${prayerLabels[name].label}.`);
@@ -323,6 +323,7 @@ export function App() {
         void nativeNotify(reminder.title, reminder.note || reminder.kind);
       }
     };
+    check();
     const timer = window.setInterval(check, 20000);
     return () => window.clearInterval(timer);
   }, []);

@@ -63,6 +63,7 @@ export function QuranPage() {
   const setTranslation = usePlayer((s) => s.setQuranTranslation);
   const [openSurah, setOpenSurah] = useState<number | null>(null);
   const [pendingVerse, setPendingVerse] = useState<number | null>(null);
+  const openRequest = usePlayer((s) => s.quranOpenRequest);
   const beginReading = (surah: number, verse = 1) => {
     const state = usePlayer.getState();
     const plan = state.khatamPlan;
@@ -72,6 +73,15 @@ export function QuranPage() {
     const isResume = plan && previous && previous.planCreatedAt === plan.createdAt && previous.surah === surah && state.quranLastRead === `${surah}:${verse}` && startId >= previous.startId;
     state.setKhatamReadingSession(plan ? (isResume ? previous : { startId, surah, planCreatedAt: plan.createdAt }) : null);
   };
+  useEffect(() => {
+    if (!openRequest || usePlayer.getState().quranOpenRequest !== openRequest) return;
+    const { surah, verse } = openRequest;
+    usePlayer.getState().clearQuranOpenRequest();
+    if (!Number.isInteger(surah) || surah < 1 || surah > surahVerseCounts.length || !Number.isInteger(verse) || verse < 1 || verse > surahVerseCounts[surah - 1]!) return;
+    beginReading(surah, verse);
+    setPendingVerse(verse);
+    setOpenSurah(surah);
+  }, [openRequest]);
   const completeThroughSurah = (surah: number) => {
     const state = usePlayer.getState();
     const session = state.khatamReadingSession;

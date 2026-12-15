@@ -1,0 +1,3 @@
+The WebP drawings are AI-generated illustrations from BernardoDeveloper/salah-imagens, https://github.com/BernardoDeveloper/salah-imagens, dedicated to the public domain under CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. qiyam-retry.png is an AI-generated adaptation of the qiyam image, with the hands lowered. The illustrations are posture cues, not precise anatomical references; limitations are identified in the interface.
+
+The finger-down and finger-touch close-ups are AI-generated illustrations based on a reference image provided by the user. They are cues for the movement; the thumb and middle-finger circle is not visible.

@@ -3,6 +3,7 @@ import type { PrayerSchedule } from './worship';
 export type SkyPhase = 'sunrise' | 'day' | 'sunset' | 'night' | 'midnight';
 
 function minutesAt(date: Date, timeZone: string): number {
+  if (!Number.isFinite(date.getTime())) return NaN;
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);
   return Number(parts.find((part) => part.type === 'hour')?.value) * 60 + Number(parts.find((part) => part.type === 'minute')?.value);
 }

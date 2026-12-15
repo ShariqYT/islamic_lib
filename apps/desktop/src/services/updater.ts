@@ -186,19 +186,6 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     }
   }
 
-  cachedResult = {
-    currentVersion: APP_VERSION,
-    latestVersion: APP_VERSION,
-    tagName: `v${APP_VERSION}`,
-    name: `IslamicLib v${APP_VERSION}`,
-    publishedAt: null,
-    notes: "",
-    hasUpdate: false,
-    releaseUrl: base ? `${base}/app` : GITHUB_RELEASES_URL,
-    windowsInstallerUrl: base ? `${base}/api/releases/download/windows-exe` : null,
-    windowsMsiUrl: base ? `${base}/api/releases/download/windows-msi` : null,
-    androidApkUrl: base ? `${base}/api/releases/download/android-apk` : null,
-    checkedAt: Date.now(),
-  };
-  return cachedResult;
+  // An unreachable update service cannot establish that the app is current.
+  throw new Error("Could not check for updates. Check your connection and try again.");
 }
