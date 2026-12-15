@@ -30,6 +30,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { readPreviewArtwork } from "./lib/preview-artwork";
+import { searchResultTitle } from "./lib/search-result-title";
 import { searchShortcut } from "./lib/shortcuts";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
@@ -40,11 +41,12 @@ import { SelectionBar } from "./components/SelectionBar";
 import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
-import { tracks } from "./data/tracks";
+import { tracks, formatTime } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   apiTrackToTrack,
+  absoluteUrl,
   configureApiBase,
   getPlayerState,
   listNotifications,
@@ -784,7 +786,7 @@ function CommandPalette({
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
   const favs = usePlayer((s) => s.favorites);
-  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string }[]>([]);
+  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string; artworkUrl: string | null }[]>([]);
   useEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
@@ -805,7 +807,7 @@ function CommandPalette({
       void searchCatalog({ q: query.trim(), limit: 6 })
         .then((result) => {
           if (!cancelled) {
-            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "" })));
+            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "", artworkUrl: absoluteUrl(t.artworkUrl) })));
           }
         })
         .catch(() => { if (!cancelled) setOnlineResults([]); });
@@ -845,8 +847,10 @@ function CommandPalette({
       .slice(0, 6)
       .map((t) => ({
         kind: "track" as const,
-        title: t.title,
-        detail: t.reciter,
+        title: searchResultTitle(t.title, t.id.startsWith("browser-file:")),
+        originalTitle: t.title,
+        detail: [t.reciter, t.duration > 0 ? formatTime(t.duration) : null].filter(Boolean).join(" · "),
+        artworkUrl: t.artworkUrl ?? null,
         icon: Disc3,
         id: t.id,
       }));
@@ -874,6 +878,7 @@ function CommandPalette({
       kind: "online" as const,
       title: t.title,
       detail: t.artist ? `${t.artist} · Online catalog` : "Online catalog",
+      artworkUrl: t.artworkUrl,
       icon: Globe,
       id: t.slug,
     }));
@@ -1044,11 +1049,13 @@ function CommandPalette({
                       onMouseEnter={() => setActive(i)}
                       onClick={() => run(c)}
                     >
-                      <span className="pi">
-                        <Icon size={16} />
-                      </span>
+                      {c.kind === "track" || c.kind === "online" ? (
+                        <SearchResultArtwork src={c.artworkUrl} />
+                      ) : (
+                        <span className="pi"><Icon size={16} /></span>
+                      )}
                       <span className="palette-result-copy">
-                        <b>{c.title}</b>
+                        <b dir="auto" title={c.kind === "track" ? c.originalTitle : c.title}>{c.title}</b>
                         <small>{c.detail}</small>
                       </span>
                       {i === active ? (
@@ -1082,4 +1089,11 @@ function CommandPalette({
       )}
     </AnimatePresence>
   );
+}
+
+/** Artwork is decorative here: the recording title already names the result. */
+function SearchResultArtwork({ src }: { src: string | null }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const cover = src && src !== failedSrc ? src : "/brand/universal-artwork.jpg";
+  return <span className="palette-result-art" aria-hidden="true"><img src={cover} alt="" loading="lazy" draggable={false} onError={() => { if (src && cover === src) setFailedSrc(src); }} /></span>;
 }
