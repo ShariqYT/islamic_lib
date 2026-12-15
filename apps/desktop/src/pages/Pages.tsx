@@ -56,7 +56,6 @@ import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
 import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
-import { Card3D } from "../components/ui/3d-card";
 import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -235,7 +234,6 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     recentIds = usePlayer((s) => s.recentIds),
     playlists = usePlayer((s) => s.playlists),
     snapshots = usePlayer((s) => s.trackSnapshots),
-    powerMode = usePlayer((s) => s.powerMode),
     loading = usePlayer((s) => s.libraryLoading),
     error = usePlayer((s) => s.libraryError);
 
@@ -364,6 +362,8 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   }
 
   const spotlight = recentTracks[0] ?? available[0]!;
+  const otherRecent = recentTracks.filter((track) => track.id !== spotlight.id);
+  const collectionPreview = available.slice(0, 5);
   const shuffleAll = () => {
     const ordered = [...available].sort(() => Math.random() - 0.5);
     if (!ordered.length) return;
@@ -374,12 +374,12 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
     <div className="listening-room">
       <Heading page="home">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button variant="ghost" onClick={onImportFolder}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onImportFolder}>
             <FolderPlus size={15} /> {isNativeDesktop ? "Add folder" : "Add audio files"}
-          </Button>
-          <Button variant="ghost" onClick={() => setPage("library")}>
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPage("library")}>
             <Library size={15} /> Browse all ({available.length})
-          </Button>
+          </button>
         </div>
       </Heading>
 
@@ -439,19 +439,16 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           <section className="hero-now">
             <div className="hero-now-text">
               <span className="eyebrow">
-                <ContextIcon size={13} /> FEATURED IN YOUR ROOM
+                <ContextIcon size={13} /> {recentTracks.length ? "RECENTLY PLAYED" : "FROM YOUR LIBRARY"}
               </span>
               <h2 title={spotlight.title}>{spotlight.title}</h2>
               <p>{spotlight.reciter}{spotlight.album ? ` · ${spotlight.album}` : ""}</p>
               <div className="hero-now-actions">
                 <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)}>
-                  <Play size={15} fill="currentColor" /> Play featured
+                  <Play size={15} fill="currentColor" /> {recentTracks.length ? "Play again" : "Play recording"}
                 </MagneticButton>
                 <button type="button" className="btn btn-ghost" onClick={shuffleAll}>
                   <Shuffle size={15} /> Shuffle room ({available.length})
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={() => setPage("online")}>
-                  <Globe size={15} /> Online catalog
                 </button>
               </div>
             </div>
@@ -460,7 +457,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             </div>
           </section>
 
-          {recentTracks.length > 0 && (
+          {otherRecent.length > 0 && (
             <section className="section">
               <div className="section-head">
                 <div>
@@ -478,7 +475,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
                 </button>
               </div>
               <div className="card-grid">
-                {recentTracks.map((t) => (
+                {otherRecent.map((t) => (
                   <TrackCard key={`recent-${t.id}`} track={t} order={recentTracks.map((x) => x.id)} />
                 ))}
               </div>
@@ -489,7 +486,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             <div className="section-head">
               <div>
                 <span className="eyebrow">YOUR COLLECTION</span>
-                <h2>All recordings</h2>
+                <h2>Your recordings</h2>
               </div>
               <button
                 type="button"
@@ -500,15 +497,9 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
               </button>
             </div>
             <div className="card-grid">
-              {available.slice(0, 8).map((t) =>
-                powerMode === "power-saver" ? (
-                  <TrackCard key={t.id} track={t} order={available.slice(0, 8).map((x) => x.id)} />
-                ) : (
-                  <Card3D key={t.id} className="h-full">
-                    <TrackCard track={t} order={available.slice(0, 8).map((x) => x.id)} />
-                  </Card3D>
-                ),
-              )}
+              {collectionPreview.map((t) => (
+                <TrackCard key={t.id} track={t} order={collectionPreview.map((x) => x.id)} />
+              ))}
             </div>
           </section>
 
@@ -568,69 +559,20 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             </section>
           )}
 
-          <div
-            className="stats-two-col"
-            style={{ marginTop: 8 }}
-          >
-            <section className="stats-panel">
+          <section className="room-local-note">
+            <div>
               <span className="eyebrow">LOCAL-FIRST AUDIO</span>
-              <h3 style={{ fontSize: 15, fontWeight: 620, margin: "8px 0 6px" }}>
-                Your files remain in their original folders.
-              </h3>
-              <p style={{ fontSize: 12, color: "var(--text-2)" }}>
-                This player reads supported metadata and streams files locally. You can also remove any individual recording from your library at any time.
-              </p>
-              <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-                <button className="btn btn-ghost btn-sm" onClick={() => setPage("folders")}>
-                  Manage folders &amp; files <ArrowUpRight size={14} />
-                </button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setPage("settings")}>
-                  Settings <ArrowUpRight size={14} />
-                </button>
-              </div>
-            </section>
-            <section className="stats-panel">
-              <span className="eyebrow">QUICK ACCESS</span>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  style={{ justifyContent: "space-between" }}
-                  onClick={() => setPage("favorites")}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <Heart size={15} /> Your favorites
-                  </span>
-                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
-                    {favorites.length} saved
-                  </span>
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  style={{ justifyContent: "space-between" }}
-                  onClick={() => setPage("reciters")}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <Mic2 size={15} /> Reciters
-                  </span>
-                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
-                    {new Set(available.map((t) => t.reciter)).size} voices
-                  </span>
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  style={{ justifyContent: "space-between" }}
-                  onClick={() => setPage("playlists")}
-                >
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <Music2 size={15} /> Playlists
-                  </span>
-                  <span style={{ color: "var(--text-3)", fontSize: 11 }}>
-                    {playlists.length} collections
-                  </span>
-                </button>
-              </div>
-            </section>
-          </div>
+              <p>{isNativeDesktop ? "Your recordings stay in their original folders." : "Your selected recordings stay on this device for this browser session."}</p>
+            </div>
+            <div className="room-local-actions">
+              <button className="btn btn-ghost btn-sm" onClick={() => setPage("folders")}>
+                Manage files <ArrowUpRight size={14} />
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPage("settings")}>
+                Settings <ArrowUpRight size={14} />
+              </button>
+            </div>
+          </section>
         </>
       )}
     </div>
