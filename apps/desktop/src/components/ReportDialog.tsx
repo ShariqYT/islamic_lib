@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bug, ChevronRight, Loader2, Send } from "lucide-react";
-import { Modal } from "./ui/modal";
+import { GooeyModal } from "./ui/gooey-modal";
 import { Select } from "./ui/select";
 import { Textarea } from "./ui/textarea";
 import { Input } from "./ui/input";
@@ -69,7 +69,6 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
     [page, theme, appearanceMode, accent, surfaceMaterial, viz, visualizerQuality, speed, volume, uiLanguage, signedInEmail],
   );
 
-  if (!open) return null;
 
   const canSend = message.trim().length >= 10 && !sending;
 
@@ -98,7 +97,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   return (
-    <Modal
+    <GooeyModal open={open} sourceSelector=".window-report"
       title="Report a problem"
       label="Report a problem — UI bugs, errors, suggestions"
       icon={<Bug size={16} />}
@@ -165,6 +164,6 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
           {sending ? "Sending…" : "Send report"}
         </Button>
       </div>
-    </Modal>
+    </GooeyModal>
   );
 }

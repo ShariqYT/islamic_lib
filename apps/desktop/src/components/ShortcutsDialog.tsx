@@ -1,5 +1,5 @@
 import { Keyboard } from "lucide-react";
-import { Modal } from "./ui/modal";
+import { GooeyModal } from "./ui/gooey-modal";
 import { searchShortcut } from "../lib/shortcuts";
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
@@ -42,9 +42,8 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
 
 /** Keyboard shortcut guide — lives behind the "?" button in the top bar. */
 export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
   return (
-    <Modal
+    <GooeyModal open={open} sourceSelector=".window-shortcuts"
       title="Keyboard shortcuts"
       label="Keyboard shortcuts guide"
       icon={<Keyboard size={16} />}
@@ -70,6 +69,6 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       <p className="shortcut-foot">
         Playback shortcuts pause while you type. Search and full screen shortcuts still work; Zen mode has its own controls.
       </p>
-    </Modal>
+    </GooeyModal>
   );
 }

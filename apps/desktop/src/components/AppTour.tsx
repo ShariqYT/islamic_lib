@@ -6,6 +6,8 @@ import {
   useState,
 } from "react";
 import { ChevronLeft, ChevronRight, Compass, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { usePlayer } from "../stores/player";
 
 /**
  * Guided tour — a first-run spotlight walkthrough of the desktop shell.
@@ -130,6 +132,9 @@ const toRect = (r: DOMRect): Rect => ({
 
 export function AppTour() {
   const [open, setOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
+  const powerSaver = usePlayer((state) => state.powerMode === "power-saver");
+  const quietMotion = reducedMotion || powerSaver;
   const [steps, setSteps] = useState<TourStep[]>(STEPS);
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -252,8 +257,6 @@ export function AppTour() {
     if (open) cardRef.current?.focus({ preventScroll: true });
   }, [open, stepIndex]);
 
-  if (!open) return null;
-
   const step = steps[stepIndex];
   if (!step) return null;
   const isFirst = stepIndex === 0;
@@ -309,13 +312,26 @@ export function AppTour() {
     ? clamp(rect.left + rect.width / 2 - cardLeft, 22, cardW - 22)
     : cardW / 2;
 
+  const launcher = document.querySelector<HTMLElement>(".window-tour")?.getBoundingClientRect();
+  const tourOrigin = launcher && launcher.width && launcher.height ? {
+    x: launcher.left + launcher.width / 2 - (cardLeft + cardW / 2),
+    y: launcher.top + launcher.height / 2 - (cardTop + cardH / 2),
+    scaleX: launcher.width / cardW,
+    scaleY: launcher.height / cardH,
+  } : { x: 0, y: -12, scaleX: 0.96, scaleY: 0.96 };
+
   return (
-    <div className="tour-root" aria-hidden={false}>
+    <AnimatePresence>
+    {open && <motion.div className="tour-root" aria-hidden={false}
+      initial="hidden" animate="visible" exit="hidden"
+      variants={{ visible: {}, hidden: { transition: { when: "afterChildren" } } }}>
       {/* Clicks are swallowed so the app underneath can't be triggered. */}
       <div className="tour-blocker" onMouseDown={(e) => e.stopPropagation()} />
       {rect && (
-        <div
+        <motion.div
           className="tour-spotlight"
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: quietMotion ? 0 : 0.3 }}
           style={{
             top: rect.top - spotlightPad,
             left: rect.left - spotlightPad,
@@ -325,7 +341,7 @@ export function AppTour() {
           aria-hidden="true"
         />
       )}
-      <div
+      <motion.div
         ref={cardRef}
         className="tour-card"
         role="dialog"
@@ -333,7 +349,17 @@ export function AppTour() {
         aria-label={`Guided tour, step ${stepIndex + 1} of ${steps.length}: ${step.title}`}
         tabIndex={-1}
         style={{ top: cardTop, left: cardLeft }}
+        initial={quietMotion ? false : { ...tourOrigin, opacity: 1 }}
+        animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1 }}
+        exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+          ...tourOrigin, opacity: 0,
+          transition: { default: { type: "spring", stiffness: 230, damping: 20, mass: 0.9, delay: 0.08 }, opacity: { duration: 0.12, delay: 0.52 } },
+        }}
+        transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 230, damping: 20, mass: 0.9 }}
       >
+        <motion.div initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : 0.08 } }}
+          transition={{ duration: quietMotion ? 0 : 0.18, delay: quietMotion ? 0 : 0.2 }}>
         <div className={`tour-caret tour-caret-${placement}`} style={caretStyle(caretOffset, placement)} aria-hidden="true" />
         <div className="tour-card-head">
           <span className="tour-card-badge">
@@ -379,8 +405,10 @@ export function AppTour() {
             )}
           </div>
         </div>
-      </div>
-    </div>
+        </motion.div>
+      </motion.div>
+    </motion.div>}
+    </AnimatePresence>
   );
 }
 

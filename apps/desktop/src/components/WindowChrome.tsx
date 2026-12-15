@@ -139,7 +139,7 @@ export function WindowChrome() {
         <div className="window-utility-controls" role="group" aria-label="Help and tools">
         <HintTooltip label="Report a problem" side="bottom">
           <button
-            className="window-action"
+            className="window-action window-report"
             onClick={() => setReportOpen(true)}
             aria-label="Report a problem"
             aria-haspopup="dialog"

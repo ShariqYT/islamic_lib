@@ -7487,3 +7487,11 @@ textarea, .app-textarea {
 @media (max-width: 450px) { .tour-key-hint { display: none; } .tour-card-nav { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { .tour-progress span { transition: none; } }
 :root[data-power="power-saver"] .tour-progress span { transition: none; }
+
+/* A separate dimmer leaves the morphing surface visible all the way home. */
+.gooey-modal-backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
+.gooey-modal-dim { position: absolute; inset: 0; pointer-events: none; background: color-mix(in srgb, #04060b 66%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.gooey-modal { animation: none; transform-origin: center; }
+
+:root[data-power="power-saver"] .tour-spotlight,
+:root[data-power="power-saver"] .tour-card { transition: none; }
