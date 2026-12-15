@@ -36,17 +36,18 @@ export function getPreferredSinkId(): string {
 }
 
 export async function setAudioOutputDevice(sinkId: string): Promise<boolean> {
-  preferredSinkId = sinkId;
-  if (!liveAudio) return true;
+  if (!liveAudio) { preferredSinkId = sinkId; return true; }
   const withSink = liveAudio as HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
   if (typeof withSink.setSinkId === "function") {
     try {
       await withSink.setSinkId(sinkId);
+      preferredSinkId = sinkId;
       return true;
     } catch {
       return false;
     }
   }
+  if (sinkId === "") { preferredSinkId = ""; return true; }
   return false;
 }
 

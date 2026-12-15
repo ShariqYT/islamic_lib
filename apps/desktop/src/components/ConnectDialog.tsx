@@ -8,12 +8,9 @@ import {
   Laptop,
   Radio,
   RefreshCw,
-  Smartphone,
   Speaker,
-  Watch,
-  Car,
 } from "lucide-react";
-import { Modal } from "./ui/modal";
+import { GooeyModal } from "./ui/gooey-modal";
 import { Button } from "./ui/button";
 import {
   getLiveAudioElement,
@@ -39,9 +36,11 @@ type AudioDeviceItem = {
 export function ConnectDialog({
   open,
   onClose,
+  sourceSelector,
 }: {
   open: boolean;
   onClose: () => void;
+  sourceSelector: string;
 }) {
   const [devices, setDevices] = useState<AudioDeviceItem[]>([]);
   const [activeSink, setActiveSink] = useState<string>(() => getPreferredSinkId());
@@ -103,11 +102,11 @@ export function ConnectDialog({
 
   const handleSelectDevice = async (deviceId: string, label: string) => {
     const ok = await setAudioOutputDevice(deviceId);
-    setActiveSink(deviceId);
     if (ok) {
+      setActiveSink(deviceId);
       notify(`Audio output routed to ${label}.`);
     } else {
-      notify(`Selected ${label} (system default router active).`);
+      notify(`Could not switch to ${label}. Your current output is unchanged.`);
     }
   };
 
@@ -149,21 +148,20 @@ export function ConnectDialog({
       return;
     }
     const state = usePlayer.getState();
+    if (!track?.onlineId) {
+      notify("Play an online catalog recording to hand off playback. Local files cannot be synced.");
+      return;
+    }
     const queuedTracks = state.queue
       .map((id) => state.tracks.find((t) => t.id === id))
       .filter((t): t is Track => Boolean(t && t.onlineId));
-    const currentOnline = track?.onlineId ? [track] : [];
-    const list = queuedTracks.length ? queuedTracks : currentOnline;
-    if (!list.length) {
-      notify("Play an online catalog recording to hand off to your phone, car or web player.");
-      return;
-    }
+    // Preserve the actual playing track even if it was missing from the queue.
+    const list = queuedTracks.some((item) => item.onlineId === track.onlineId)
+      ? queuedTracks : [track, ...queuedTracks];
     setSyncing("push");
     try {
       const trackIds = list.map((t) => t.onlineId!);
-      const currentIndex = track?.onlineId
-        ? Math.max(0, trackIds.indexOf(track.onlineId))
-        : 0;
+      const currentIndex = trackIds.indexOf(track.onlineId);
       await savePlayerState({
         trackIds,
         currentIndex,
@@ -227,11 +225,11 @@ export function ConnectDialog({
     }
   };
 
-  if (!open) return null;
-
   return (
-    <Modal
-      title="IslamicLib Connect & Audio Output"
+    <GooeyModal
+      open={open}
+      sourceSelector={sourceSelector}
+      title="Connect & audio output"
       label="Connect, Cast and Audio Output Devices"
       icon={<Cast size={16} />}
       onClose={onClose}
@@ -241,7 +239,7 @@ export function ConnectDialog({
         {/* 1. Active Output & Cast */}
         <div className="connect-section">
           <div className="connect-section-head">
-            <span className="eyebrow">AUDIO OUTPUT &amp; WIRELESS CAST</span>
+            <span className="eyebrow">AUDIO OUTPUT</span>
             <button
               className="connect-refresh-btn"
               onClick={() => void refreshDevices()}
@@ -290,8 +288,8 @@ export function ConnectDialog({
 
           <div className="connect-cast-bar">
             <div>
-              <b>Chromecast, AirPlay &amp; Wireless Speakers</b>
-              <small>Stream audio to smart speakers, TVs or wireless receivers on your network</small>
+              <b>Wireless playback</b>
+              <small>Open the system or browser picker when available.</small>
             </div>
             <Button
               size="sm"
@@ -299,7 +297,7 @@ export function ConnectDialog({
               disabled={casting}
               onClick={() => void handleWirelessCast()}
             >
-              <Radio size={13} /> {casting ? "Scanning…" : "Cast Audio"}
+              <Radio size={13} /> {casting ? "Scanning…" : "Choose device"}
             </Button>
           </div>
         </div>
@@ -307,7 +305,7 @@ export function ConnectDialog({
         {/* 2. IslamicLib Connect (Cross-Device Handoff) */}
         <div className="connect-section">
           <div className="connect-section-head">
-            <span className="eyebrow">ISLAMICLIB CONNECT · CROSS-DEVICE HANDOFF</span>
+            <span className="eyebrow">PLAYBACK HANDOFF</span>
             {lastSyncAt ? (
               <small style={{ color: "var(--text-3)", fontSize: 11 }}>
                 Synced {new Date(lastSyncAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
@@ -315,7 +313,7 @@ export function ConnectDialog({
             ) : null}
           </div>
           <p className="connect-copy">
-            Seamlessly hand off your current recording, queue and exact playback timestamp ({formatTime(elapsed)}) between Windows Desktop, Android, Car Mode and the Web.
+            Send or resume an online catalog queue with your IslamicLib account. Local files cannot be transferred.
           </p>
           <div className="connect-actions-grid">
             <button
@@ -325,11 +323,11 @@ export function ConnectDialog({
             >
               <CloudUpload size={18} />
               <div>
-                <b>Send to Phone / Car / Web</b>
+                <b>Send playback</b>
                 <small>
                   {track
-                    ? `Push "${track.title}" at ${formatTime(elapsed)}`
-                    : "Push current queue to your account"}
+                    ? track.onlineId ? `${track.title} · ${formatTime(elapsed)}` : "Available for online recordings"
+                    : "Play an online recording to send"}
                 </small>
               </div>
             </button>
@@ -340,29 +338,15 @@ export function ConnectDialog({
             >
               <CloudDownload size={18} />
               <div>
-                <b>Resume from Phone / Web</b>
-                <small>Pull active track &amp; timestamp to this PC</small>
+                <b>Resume playback</b>
+                <small>Restore the last saved session</small>
               </div>
             </button>
           </div>
         </div>
 
-        {/* 3. Ecosystem Integrations Status */}
-        <div className="connect-ecosystem-strip">
-          <div className="connect-eco-badge">
-            <Smartphone size={14} />
-            <span>Android &amp; iOS Sync</span>
-          </div>
-          <div className="connect-eco-badge">
-            <Car size={14} />
-            <span>CarPlay &amp; Android Auto Media</span>
-          </div>
-          <div className="connect-eco-badge">
-            <Watch size={14} />
-            <span>WearOS &amp; System Media Keys</span>
-          </div>
-        </div>
+        <p className="connect-account-note">{signedInEmail ? `Signed in as ${signedInEmail}` : "Sign in to use playback handoff."}</p>
       </div>
-    </Modal>
+    </GooeyModal>
   );
 }

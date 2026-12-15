@@ -93,13 +93,17 @@ export function BottomPlayer() {
 
   const [eqOpen, setEqOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [connectSource, setConnectSource] = useState(".bp-more");
   const [sleepRequest, setSleepRequest] = useState(0);
   const toolsButtonRef = useRef<HTMLButtonElement>(null);
   const skipMenuFocus = useRef(false);
   const sleepActive = usePlayer((s) => s.sleepTimer.kind !== "off");
   useEffect(() => {
     const toggle = () => setEqOpen((v) => !v);
-    const toggleConnect = () => setConnectOpen((v) => !v);
+    const toggleConnect = () => {
+      setConnectSource(usePlayer.getState().expanded ? ".expanded-connect-trigger" : ".bp-more");
+      setConnectOpen((v) => !v);
+    };
     window.addEventListener("nasheed-toggle-eq", toggle);
     window.addEventListener("nasheed-toggle-connect", toggleConnect);
     return () => {
@@ -117,7 +121,7 @@ export function BottomPlayer() {
   return (
     <>
     <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
-    <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
+    <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} sourceSelector={connectSource} />
     <footer className="bottom-player" aria-label="Now playing bar">
       {track?.artworkUrl && <div className="bp-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
@@ -241,7 +245,7 @@ export function BottomPlayer() {
                 <DropdownMenu.Label className="bp-tools-label">Playback tools</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; openQueue(); }}><ListMusic size={16} /><span>Queue</span><kbd>Q</kbd></DropdownMenu.Item>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setEqOpen(true); }}><SlidersHorizontal size={16} /><span>Equalizer</span>{equalizerEnabled && <small>On</small>}<kbd>E</kbd></DropdownMenu.Item>
-                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setConnectOpen(true); }}><Cast size={16} /><span>Connect &amp; audio output</span></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setConnectSource(".bp-more"); setConnectOpen(true); }}><Cast size={16} /><span>Connect &amp; audio output</span></DropdownMenu.Item>
                 <DropdownMenu.Separator className="bp-tools-separator" />
                 <DropdownMenu.Label className="bp-tools-label">Listening modes</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setSleepRequest((n) => n + 1); }}><Moon size={16} /><span>Sleep timer</span>{sleepActive && <small>On</small>}</DropdownMenu.Item>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Moon, Timer, Check, X } from "lucide-react";
 import { usePlayer } from "../stores/player";
 import { HintTooltip } from "./ui/tooltip";
@@ -19,6 +20,9 @@ function formatRemaining(ms: number): string {
  *  passes direction="down". */
 export function SleepTimer({ onExpire, direction = "up", openRequest = 0, hideTrigger = false, onExternalClose }: { onExpire: () => void; direction?: "up" | "down"; openRequest?: number; hideTrigger?: boolean; onExternalClose?: () => void }) {
   const sleepTimer = usePlayer((s) => s.sleepTimer);
+  const powerSaver = usePlayer((s) => s.powerMode === "power-saver");
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerSaver || !!reducedMotion;
   const setSleepTimer = usePlayer((s) => s.setSleepTimer);
   const clearSleepTimer = usePlayer((s) => s.clearSleepTimer);
   const [open, setOpen] = useState(false);
@@ -79,6 +83,7 @@ export function SleepTimer({ onExpire, direction = "up", openRequest = 0, hideTr
       event.stopPropagation();
       setOpen(false);
       if (hideTrigger) onExternalClose?.();
+      else wrapRef.current?.querySelector<HTMLButtonElement>(".icon-button")?.focus();
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
@@ -125,8 +130,16 @@ export function SleepTimer({ onExpire, direction = "up", openRequest = 0, hideTr
           )}
         </button>
       </HintTooltip>}
+      <AnimatePresence>
       {open && (
-        <div className={`sleep-timer-popover sleep-timer-${direction}`} role="dialog" aria-label="Sleep timer">
+        <motion.div className={`sleep-timer-popover sleep-timer-${direction}`} role="dialog" aria-label="Sleep timer"
+          initial={quietMotion ? false : { scaleX: .18, scaleY: .12, opacity: 0 }}
+          animate={{ scaleX: 1, scaleY: 1, opacity: 1 }}
+          exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { scaleX: .18, scaleY: .12, opacity: 0, pointerEvents: "none", transition: { type: "spring", stiffness: 260, damping: 22 } }}
+          transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 22 }}>
+          <motion.div initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .07 } }}
+            transition={{ duration: quietMotion ? 0 : .16, delay: quietMotion ? 0 : .12 }}>
           <div className="sleep-timer-head">
             <span className="sleep-timer-title">
               <Timer size={15} /> Sleep timer
@@ -182,8 +195,10 @@ export function SleepTimer({ onExpire, direction = "up", openRequest = 0, hideTr
               ? `Fades playback to silence in ${formatRemaining(remaining ?? 0)}.`
               : "Stop playback automatically when you drift off."}
           </p>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

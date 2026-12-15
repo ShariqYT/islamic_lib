@@ -20,7 +20,6 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Waves,
   Feather,
   Trash2,
@@ -75,9 +74,7 @@ export function ExpandedStage() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setPage = usePlayer((s) => s.setPage),
-    toggleZenMode = usePlayer((s) => s.toggleZenMode),
-    equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
-    setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
+    toggleZenMode = usePlayer((s) => s.toggleZenMode);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
   const [catalogLyricsState, setCatalogLyricsState] = useState<{ trackId: string; status: "loading" | "error" } | null>(null);
@@ -175,21 +172,11 @@ export function ExpandedStage() {
               <div className="expanded-top-actions">
                 <HintTooltip label="Connect, Cast & Audio Output (C)" side="bottom">
                   <button
-                    className="icon-btn"
+                    className="icon-btn expanded-connect-trigger"
                     onClick={() => window.dispatchEvent(new CustomEvent("nasheed-toggle-connect"))}
                     aria-label="Connect, Cast & Audio Output"
                   >
                     <Cast size={17} />
-                  </button>
-                </HintTooltip>
-                <HintTooltip label="Equalizer" side="bottom">
-                  <button
-                    className={`icon-btn ${equalizerEnabled ? "icon-btn-active" : ""}`}
-                    onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                    aria-label="Toggle equalizer"
-                    aria-pressed={equalizerEnabled}
-                  >
-                    <SlidersHorizontal size={17} />
                   </button>
                 </HintTooltip>
                 <HintTooltip label="Listening insights" side="bottom">
