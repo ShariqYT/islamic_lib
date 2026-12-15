@@ -6974,7 +6974,6 @@ textarea,
 :root[data-power="power-saver"] .expanded-grain,
 :root[data-power="power-saver"] .expanded-artwork-backdrop,
 :root[data-power="power-saver"] .expanded-art-halo,
-:root[data-power="power-saver"] .zen-artwork-backdrop,
 :root[data-power="power-saver"] .zen-aura,
 :root[data-power="power-saver"] .zen-viz-bg,
 :root[data-power="power-saver"] .zen-particles,
@@ -7699,4 +7698,23 @@ textarea, .app-textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .zen-header, .zen-content, .zen-tools, .zen-controls { transition: none; }
+}
+
+
+/* Zen's atmosphere comes from the current cover, not a near-black veil. */
+.zen-artwork-backdrop { opacity: .84; }
+.zen-artwork-backdrop img { filter: blur(30px) saturate(1.22); transform: scale(1.13); }
+:root[data-power="balanced"] .zen-artwork-backdrop img { filter: blur(22px) saturate(1.12) !important; }
+.zen-foreground::before { background: linear-gradient(90deg, rgba(10,11,17,.27) 0%, rgba(10,11,17,.48) 46%, rgba(10,11,17,.76) 100%); }
+/* Keep a static artwork wash in power saver without expensive filters. */
+:root[data-power="power-saver"] .zen-artwork-backdrop { opacity: .38; }
+:root[data-power="power-saver"] .zen-artwork-backdrop img { transform: none; }
+:root[data-power="power-saver"] .zen-foreground::before { background: rgba(10,11,17,.65); }
+/* Track identity remains visible in the calm idle state. */
+.zen-idle .zen-album, .zen-idle .zen-artist { opacity: 1; }
+/* The full countdown remains in the timer tooltip and dialog, not over its icon. */
+.zen-tools .sleep-timer-wrap > .icon-button { position: relative; }
+.zen-tools .icon-button-badge { top: 4px; right: 4px; width: 6px; height: 6px; padding: 0; font-size: 0; transform: none; }
+@media (max-width: 760px), (max-height: 620px) {
+  .zen-foreground::before { background: rgba(10,11,17,.64); }
 }

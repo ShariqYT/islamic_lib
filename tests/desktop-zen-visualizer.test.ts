@@ -24,6 +24,14 @@ describe('desktop zen and now playing visualizers', () => {
     expect(css).toContain('@media (max-width: 760px), (max-height: 620px)');
     expect(css).toContain('.zen-idle:focus-within { cursor: auto; }');
   });
+  it('keeps an artwork backdrop visible in every power mode and prevents timer badge overlap', () => {
+    expect(zen).toContain('className="zen-artwork-backdrop"');
+    expect(css).toContain('.zen-artwork-backdrop { opacity: .84; }');
+    expect(css).not.toContain(':root[data-power="power-saver"] .zen-artwork-backdrop,');
+    expect(css).toContain(':root[data-power="power-saver"] .zen-artwork-backdrop { opacity: .38; }');
+    expect(css).toContain('.zen-tools .icon-button-badge { top: 4px; right: 4px; width: 6px');
+    expect(css).toContain('.zen-idle .zen-album, .zen-idle .zen-artist { opacity: 1; }');
+  });
   it('uses untransformed canvas dimensions while surfaces animate open', () => {
     expect(visualizer).toContain('canvas.clientWidth || box.width');
     expect(visualizer).toContain('canvas.clientHeight || box.height');
