@@ -7920,3 +7920,10 @@ textarea, .app-textarea {
 .online-catalog .card-tile.group .card-sub { grid-column: 1 / -1; }
 .online-catalog .card-tile.group .card-title > div { grid-column: 2; grid-row: 3; }
 .online-catalog .card-tile.group .card-meta-row { grid-column: 1; grid-row: 3; margin-top: 0; min-width: 0; }
+.catalog-demo { display: flex; align-items: center; gap: 16px; padding: 16px; margin: 0 0 20px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface); }
+.catalog-demo-art { flex: 0 0 68px; width: 68px !important; height: 68px !important; border-radius: 10px; }
+.catalog-demo-copy { flex: 1; min-width: 0; }
+.catalog-demo-copy h2 { font-size: 16px; font-weight: 650; margin-top: 4px; }
+.catalog-demo-copy p { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.catalog-demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@container (max-width: 600px) { .catalog-demo { flex-wrap: wrap; } .catalog-demo-copy { flex: 1 1 160px; } .catalog-demo-actions { width: 100%; } }

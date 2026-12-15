@@ -1,3 +1,4 @@
+import { catalogDemoDetail, CATALOG_DEMO_SLUG, isCatalogDemo } from "../lib/catalogDemo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -326,6 +327,18 @@ export function OnlinePage() {
           </div>
           </section>
 
+          <section className="catalog-demo" aria-label="Test recording">
+            <Artwork track={apiTrackToTrack(catalogDemoDetail())} size="small" className="catalog-demo-art" />
+            <div className="catalog-demo-copy">
+              <span className="eyebrow">BUNDLED TEST RECORDING</span>
+              <h2>A Quiet Moment</h2>
+              <p>Generated test tone with sample synced lyrics. Works without the catalog connection.</p>
+            </div>
+            <div className="catalog-demo-actions">
+              <button className="btn btn-primary btn-sm" onClick={() => playTracks([apiTrackToTrack(catalogDemoDetail())])}><Play size={14} fill="currentColor" /> Play sample</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setDetailSlug(CATALOG_DEMO_SLUG)}>Artwork &amp; lyrics <ChevronRight size={14} /></button>
+            </div>
+          </section>
           {loading ? (
             <div className="loading-grid" role="status" aria-label="Loading catalog" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
           ) : error ? (
@@ -654,7 +667,7 @@ function TrackDetailView({
         setDetail(result);
         const track = apiTrackToTrack(result as ApiTrack);
         usePlayer.getState().addOnlineTracks([track]);
-        if (result.id) {
+        if (result.id && !isCatalogDemo(slug)) {
           try {
             const auto = await getAutoplay(result.id, [result.id]);
             if (!cancelled) setRelated(auto.items.map(apiTrackToTrack));
@@ -668,13 +681,13 @@ function TrackDetailView({
   }, [slug]);
 
   useEffect(() => {
-    if (!signedInEmail) return;
+    if (!signedInEmail || isCatalogDemo(slug)) return;
     let cancelled = false;
     listServerPlaylists(1, 50)
       .then((r) => { if (!cancelled) setServerPlaylists(r.items); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [signedInEmail]);
+  }, [signedInEmail, slug]);
 
   const track = detail ? apiTrackToTrack(detail as ApiTrack) : null;
   const lines = detail?.lyrics?.lines ?? [];
@@ -695,7 +708,7 @@ function TrackDetailView({
   const seekTo = (ms: number) => {
     if (usePlayer.getState().currentId !== track?.id) return;
     const seconds = ms / 1000;
-    if (isNativeDesktop) {
+    if (isNativeDesktop || isCatalogDemo(track?.slug)) {
       window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
     }
     usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
@@ -721,12 +734,12 @@ function TrackDetailView({
       <div className="track-detail">
         <div className="track-detail-art"><Artwork track={track} size="large" /></div>
         <div className="track-detail-main">
-          <span className="eyebrow">{detail.recordingType === "NAAT" ? "NAAT" : "NASHEED"} · {detail.language ?? "Catalog"}</span>
+          <span className="eyebrow">{isCatalogDemo(slug) ? "TEST RECORDING · GENERATED TONE" : `${detail.recordingType === "NAAT" ? "NAAT" : "NASHEED"} · ${detail.language ?? "Catalog"}`}</span>
           <h1>{detail.title}</h1>
           {detail.transliteration && <p className="track-detail-translit">{detail.transliteration}</p>}
           <p className="track-detail-artist">
-            <button className="linklike" onClick={() => onArtist(detail.primaryArtist.name)}>{detail.primaryArtist.name}</button>
-            {detail.album && <> · <button className="linklike" onClick={() => onAlbum(detail.album!.title)}>{detail.album.title}</button></>}
+            {isCatalogDemo(slug) ? <span>{detail.primaryArtist.name}</span> : <button className="linklike" onClick={() => onArtist(detail.primaryArtist.name)}>{detail.primaryArtist.name}</button>}
+            {detail.album && <> · {isCatalogDemo(slug) ? <span>{detail.album.title}</span> : <button className="linklike" onClick={() => onAlbum(detail.album!.title)}>{detail.album.title}</button>}</>}
           </p>
           <div className="chip-row">
             <span className="meta-chip">{formatTime(detail.durationSeconds)}</span>
@@ -761,7 +774,7 @@ function TrackDetailView({
                 <Download size={15} /> Download
               </Button>
             )}
-            <Button
+            {!isCatalogDemo(slug) && <Button
               variant="ghost"
               onClick={() => {
                 const link = absoluteUrl(`/tracks/${detail.slug}`) ?? "";
@@ -769,14 +782,14 @@ function TrackDetailView({
               }}
             >
               <Link2 size={15} /> Copy link
-            </Button>
+            </Button>}
           </div>
-          {!signedInEmail && (
+          {!signedInEmail && !isCatalogDemo(slug) && (
             <p className="track-detail-note">
               <Info size={13} /> Listening needs an account — sign in from the Account page (browsing and lyrics stay open).
             </p>
           )}
-          {signedInEmail && (
+          {signedInEmail && !isCatalogDemo(slug) && (
             <div className="server-playlist-add">
               <span><ListMusic size={14} /> Add to your playlist:</span>
               <div className="chip-row">

@@ -1,3 +1,4 @@
+import { catalogDemoDetail, isCatalogDemo } from "../lib/catalogDemo";
 import { invoke } from "@tauri-apps/api/core";
 import { isNativeDesktop } from "./adapters";
 import type { Track } from "../types";
@@ -433,13 +434,13 @@ export function apiTrackToTrack(track: ApiTrack): Track {
     palette: PALETTES[hash % PALETTES.length]!,
     mark: (track.title.trim().slice(0, 1) || "ن"),
     source: "online",
-    onlineId: track.id,
+    onlineId: isCatalogDemo(track.slug) ? undefined : track.id,
     slug: track.slug,
     artistSlug: track.primaryArtist?.slug,
     artistId: track.primaryArtist?.id,
     albumSlug: album?.slug ?? null,
     albumId: album?.id ?? track.albumId ?? null,
-    artworkUrl: absoluteUrl(track.artworkUrl ?? null),
+    artworkUrl: isCatalogDemo(track.slug) ? track.artworkUrl ?? null : absoluteUrl(track.artworkUrl ?? null),
     language: track.language,
     transliteration: track.transliteration,
     recordingType: track.recordingType,
@@ -506,10 +507,12 @@ export type TrackDetail = Omit<ApiTrack, "albumTitle" | "albumSlug"> & {
 };
 
 export function getTrackDetail(slug: string): Promise<TrackDetail> {
+  if (isCatalogDemo(slug)) return Promise.resolve(catalogDemoDetail());
   return apiJson<{ detail: TrackDetail }>("GET", `/api/catalog/detail/track/${encodeURIComponent(slug)}?page=1`).then((result) => result.detail);
 }
 
 export function getTrackLyrics(slug: string): Promise<{ lyrics: TrackLyrics | null }> {
+  if (isCatalogDemo(slug)) return Promise.resolve({ lyrics: catalogDemoDetail().lyrics });
   return apiJson("GET", `/api/catalog/tracks/${encodeURIComponent(slug)}/lyrics`);
 }
 

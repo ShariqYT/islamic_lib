@@ -1,3 +1,4 @@
+import { isCatalogDemo } from "../lib/catalogDemo";
 import { useCallback, useRef } from "react";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
@@ -7,7 +8,7 @@ import { useSeekDrag } from "../lib/useSeekDrag";
 /** Tell the playback engine to seek (native event) or the store (browser preview). */
 export function seekTo(seconds: number) {
   const current = usePlayer.getState().tracks.find((track) => track.id === usePlayer.getState().currentId);
-  if (isNativeDesktop || current?.path?.startsWith("blob:"))
+  if (isNativeDesktop || current?.path?.startsWith("blob:") || isCatalogDemo(current?.slug))
     window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
   else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
 }
