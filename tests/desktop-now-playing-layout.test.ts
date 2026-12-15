@@ -19,6 +19,12 @@ describe('desktop now playing', () => {
     expect(stage).toContain('powerMode === "power-saver" || reducedMotion === true');
     expect(app).toContain('expanded: mounted.expanded || expanded');
   });
+  it('keeps the artwork unframed and its backdrop less blurred', () => {
+    expect(css).toMatch(/\.expanded-art-wrap \{[^}]*overflow: visible;[^}]*box-shadow: none;/);
+    expect(css).toContain('filter: blur(22px) saturate(1.2)');
+    expect(css).toContain(':root[data-power="balanced"] .expanded-artwork-backdrop img { filter: blur(12px)');
+    expect(css).toMatch(/\.expanded-art \{[^}]*box-shadow: 0 28px 65px rgba\(0,0,0,\.35\)/);
+  });
   it('fits artwork and controls to height while keeping small windows scrollable', () => {
     expect(css).toContain('clamp(120px, calc(100vh - 570px), 300px)');
     expect(css).toContain('.expanded-stage .expanded-art-col { justify-content: center; overflow-y: auto');
