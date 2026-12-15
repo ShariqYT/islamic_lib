@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CATALOG_DEMO_SLUG, catalogDemoDetail } from '../apps/desktop/src/lib/catalogDemo';
+import { CATALOG_DEMO_SLUG, catalogDemoDetail, catalogDemoTracks, isCatalogDemo } from '../apps/desktop/src/lib/catalogDemo';
 import { apiTrackToTrack, getTrackDetail, getTrackLyrics } from '../apps/desktop/src/services/api';
 
 describe('bundled catalog test recording', () => {
@@ -10,6 +10,13 @@ describe('bundled catalog test recording', () => {
     const detail = await getTrackDetail(CATALOG_DEMO_SLUG);
     const lyrics = await getTrackLyrics(CATALOG_DEMO_SLUG);
     expect(detail.description).toContain('not sung lyrics');
+    expect(catalogDemoTracks()).toHaveLength(8);
+    for (const item of catalogDemoTracks()) {
+      expect(isCatalogDemo(item.slug)).toBe(true);
+      expect((await getTrackDetail(item.slug)).title).toBe(item.title);
+      expect(apiTrackToTrack(item).onlineId).toBeUndefined();
+    }
+    expect(isCatalogDemo(`${CATALOG_DEMO_SLUG}-unknown`)).toBe(false);
     expect(detail.lyrics?.lines?.map((line) => line.startMs)).toEqual([0, 4000, 8000, 12000]);
     expect(lyrics.lyrics).toEqual(detail.lyrics);
     const track = apiTrackToTrack(detail);
@@ -32,6 +39,8 @@ describe('bundled catalog test recording', () => {
     expect(read('components/NativeAudio.tsx')).toContain('catalogDemoAsset("catalog-sample.wav")');
     expect(read('components/SeekBar.tsx')).toContain('isCatalogDemo(current?.slug)');
     expect(read('App.tsx')).toContain('!isCatalogDemo(current?.slug)) tick()');
-    expect(read('pages/OnlinePage.tsx')).toContain('onClick={() => setDetailSlug(CATALOG_DEMO_SLUG)}');
+    expect(read('pages/OnlinePage.tsx')).toContain('onOpenDetails={() => setDetailSlug(track.slug!)}');
+    expect(read('pages/OnlinePage.tsx')).toContain('setPreviewCatalog(true)');
+    expect(read('pages/OnlinePage.tsx')).toContain('Sample catalog preview');
   });
 });

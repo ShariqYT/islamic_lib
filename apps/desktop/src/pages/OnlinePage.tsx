@@ -1,4 +1,4 @@
-import { catalogDemoDetail, CATALOG_DEMO_SLUG, isCatalogDemo } from "../lib/catalogDemo";
+import { catalogDemoTracks, isCatalogDemo } from "../lib/catalogDemo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -104,6 +104,9 @@ export function OnlinePage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [previewCatalog, setPreviewCatalog] = useState(false);
+  const [liveCatalogError, setLiveCatalogError] = useState("");
+  const browseRequest = useRef(0);
 
   useEffect(() => {
     const catalogSearch = (event: Event) => {
@@ -152,8 +155,24 @@ export function OnlinePage() {
   }, []);
 
   const loadBrowse = useCallback(async () => {
+    const request = ++browseRequest.current;
     setLoading(true);
     setError("");
+    if (previewCatalog) {
+      const terms = submittedQuery.toLowerCase().split(/\s+/).filter(Boolean);
+      let examples = catalogDemoTracks().filter((sample) => {
+        const words = lyricsSearch ? sample.lyrics?.lines?.map((line) => line.text).join(" ") ?? "" : `${sample.title} ${sample.primaryArtist.name} ${sample.album?.title ?? ""}`;
+        return terms.every((term) => words.toLowerCase().includes(term)) &&
+          (!language || sample.language === language) && (!mood || sample.moods?.includes(mood)) &&
+          (!recordingType || sample.recordingType === recordingType) && (!instrumentation || sample.instrumentation === instrumentation) &&
+          (!artistFilter || sample.primaryArtist.name === artistFilter) && (!albumFilter || sample.album?.title === albumFilter);
+      });
+      if (sort === "title") examples = [...examples].sort((a, b) => a.title.localeCompare(b.title));
+      const tracks = examples.map(apiTrackToTrack);
+      usePlayer.getState().addOnlineTracks(tracks);
+      setItems(tracks); setTotal(tracks.length); setTotalPages(1); setLoading(false);
+      return;
+    }
     try {
       const result = await searchCatalog({
         q: lyricsSearch ? undefined : submittedQuery || undefined,
@@ -168,18 +187,22 @@ export function OnlinePage() {
         page,
         limit: 24,
       });
+      if (request !== browseRequest.current) return;
       const tracks = result.items.map(apiTrackToTrack);
+      setLiveCatalogError("");
       usePlayer.getState().addOnlineTracks(tracks);
       setItems(tracks);
       setTotal(result.total);
       setTotalPages(Math.max(1, result.pages));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The catalog could not be loaded.");
+      if (request !== browseRequest.current) return;
+      setLiveCatalogError(err instanceof Error ? err.message : "The catalog could not be loaded.");
       setItems([]);
+      setPreviewCatalog(true);
     } finally {
-      setLoading(false);
+      if (request === browseRequest.current) setLoading(false);
     }
-  }, [submittedQuery, lyricsSearch, artistFilter, albumFilter, language, recordingType, instrumentation, mood, sort, page]);
+  }, [submittedQuery, lyricsSearch, artistFilter, albumFilter, language, recordingType, instrumentation, mood, sort, page, previewCatalog]);
 
   useEffect(() => {
     if (mode === "browse") void loadBrowse();
@@ -226,6 +249,7 @@ export function OnlinePage() {
           </p>
         </div>
         <div className="page-head-actions">
+          {!previewCatalog && <button className="btn btn-ghost btn-sm" onClick={() => { ++browseRequest.current; setMode("browse"); setPage(1); setPreviewCatalog(true); }}>Preview catalog</button>}
           {mode === "browse" && items.length > 0 && (
             <button className="btn btn-ghost btn-sm" onClick={() => playTracks(items)}>
               <Play size={15} fill="currentColor" /> Play all
@@ -241,11 +265,17 @@ export function OnlinePage() {
           ["new", "New releases"],
           ["playlists", "Public playlists"],
         ] as [Mode, string][]).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={mode === id} className={`online-tab ${mode === id ? "active" : ""}`} onClick={() => setMode(id)}>
+          <button key={id} type="button" aria-pressed={mode === id} disabled={previewCatalog && id !== "browse"} title={previewCatalog && id !== "browse" ? "Return to the live catalog to open this section" : undefined} className={`online-tab ${mode === id ? "active" : ""}`} onClick={() => setMode(id)}>
             {label}
           </button>
         ))}
       </nav>
+
+      {previewCatalog && <div className="catalog-preview-notice" role="status">
+        <div><strong>Sample catalog preview</strong><p>{liveCatalogError ? "The live catalog could not be loaded. " : ""}These are fictional recordings; all use the same generated test tone and sample lyrics. Preview is limited to Explore.</p>
+          {liveCatalogError && <details><summary>Connection details</summary><p>{liveCatalogError}</p></details>}</div>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setPage(1); setPreviewCatalog(false); }}>Try live catalog</button>
+      </div>}
 
       {mode === "browse" && (
         <>
@@ -327,18 +357,6 @@ export function OnlinePage() {
           </div>
           </section>
 
-          <section className="catalog-demo" aria-label="Test recording">
-            <Artwork track={apiTrackToTrack(catalogDemoDetail())} size="small" className="catalog-demo-art" />
-            <div className="catalog-demo-copy">
-              <span className="eyebrow">BUNDLED TEST RECORDING</span>
-              <h2>A Quiet Moment</h2>
-              <p>Generated test tone with sample synced lyrics. Works without the catalog connection.</p>
-            </div>
-            <div className="catalog-demo-actions">
-              <button className="btn btn-primary btn-sm" onClick={() => playTracks([apiTrackToTrack(catalogDemoDetail())])}><Play size={14} fill="currentColor" /> Play sample</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setDetailSlug(CATALOG_DEMO_SLUG)}>Artwork &amp; lyrics <ChevronRight size={14} /></button>
-            </div>
-          </section>
           {loading ? (
             <div className="loading-grid" role="status" aria-label="Loading catalog" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
           ) : error ? (

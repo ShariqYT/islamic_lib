@@ -7927,3 +7927,11 @@ textarea, .app-textarea {
 .catalog-demo-copy p { margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--text-2); }
 .catalog-demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @container (max-width: 600px) { .catalog-demo { flex-wrap: wrap; } .catalog-demo-copy { flex: 1 1 160px; } .catalog-demo-actions { width: 100%; } }
+.catalog-preview-notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 16px; margin: 0 0 18px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--hairline)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.catalog-preview-notice strong { color: var(--text); font-size: 13px; }
+.catalog-preview-notice p { margin-top: 4px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.catalog-preview-notice details { margin-top: 5px; color: var(--text-3); font-size: 11px; overflow-wrap: anywhere; }
+.catalog-preview-notice summary { cursor: pointer; }
+.catalog-preview-notice > button { flex: 0 0 auto; }
+.online-catalog .online-tab:disabled { opacity: .4; cursor: not-allowed; }
+@container (max-width: 520px) { .catalog-preview-notice { align-items: flex-start; flex-direction: column; } }

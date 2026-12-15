@@ -507,12 +507,12 @@ export type TrackDetail = Omit<ApiTrack, "albumTitle" | "albumSlug"> & {
 };
 
 export function getTrackDetail(slug: string): Promise<TrackDetail> {
-  if (isCatalogDemo(slug)) return Promise.resolve(catalogDemoDetail());
+  if (isCatalogDemo(slug)) return Promise.resolve(catalogDemoDetail(slug));
   return apiJson<{ detail: TrackDetail }>("GET", `/api/catalog/detail/track/${encodeURIComponent(slug)}?page=1`).then((result) => result.detail);
 }
 
 export function getTrackLyrics(slug: string): Promise<{ lyrics: TrackLyrics | null }> {
-  if (isCatalogDemo(slug)) return Promise.resolve({ lyrics: catalogDemoDetail().lyrics });
+  if (isCatalogDemo(slug)) return Promise.resolve({ lyrics: catalogDemoDetail(slug).lyrics });
   return apiJson("GET", `/api/catalog/tracks/${encodeURIComponent(slug)}/lyrics`);
 }
 
