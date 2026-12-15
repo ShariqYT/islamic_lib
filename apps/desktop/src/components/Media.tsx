@@ -14,7 +14,8 @@ import { downloadTrackToDevice } from "../services/downloads";
 import { notify } from "../services/api";
 import { formatTime } from "../data/tracks";
 import { usePlayer } from "../stores/player";
-import { meaningfulLibraryReciter } from "../lib/libraryPresentation";
+import { meaningfulLibraryAlbum, meaningfulLibraryReciter } from "../lib/libraryPresentation";
+import type { LibrarySort } from "../lib/libraryPresentation";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
@@ -143,7 +144,7 @@ export function DownloadButton({
   );
 }
 
-export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary = true }: { track: Track; order?: string[]; onOpenDetails?: () => void; allowRemoveFromLibrary?: boolean }) {
+export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary = true, librarySort }: { track: Track; order?: string[]; onOpenDetails?: () => void; allowRemoveFromLibrary?: boolean; librarySort?: LibrarySort }) {
   const play = usePlayer((s) => s.play);
   const fav = usePlayer((s) => s.favorites.includes(track.id));
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -229,7 +230,7 @@ export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary 
               </HintTooltip>}
             </div>
           </div>
-          <div className={`card-sub ${meaningfulLibraryReciter(track.reciter) ? "" : "card-sub--fallback"}`}>{track.reciter}</div>
+          <div className={`card-sub ${librarySort === "album" ? (meaningfulLibraryAlbum(track.album) ? "" : "card-sub--fallback") : (meaningfulLibraryReciter(track.reciter) ? "" : "card-sub--fallback")}`}>{librarySort === "album" ? track.album : track.reciter}</div>
           <div className="card-meta-row">
             <SourceBadge track={track} />
             <span className="card-library-duration">{formatTime(track.duration)}</span>
@@ -248,8 +249,10 @@ export function TrackList({
   onRemove,
   allowRemoveFromLibrary = true,
   playbackContext,
+  librarySort,
 }: {
   items: Track[];
+  librarySort?: LibrarySort;
   playbackContext?: readonly string[];
   onAdd?: (track: Track) => void;
   onRemove?: (track: Track) => void;
@@ -429,6 +432,9 @@ export function TrackList({
                       <SourceBadge track={track} />
                     )}
                     {track.year ? <> · {track.year}</> : null}
+                    {librarySort === "album" && meaningfulLibraryAlbum(track.album) && <span className="library-sort-detail library-sort-detail--album"> · {track.album}</span>}
+                    {librarySort === "reciter" && meaningfulLibraryReciter(track.reciter) && <span className="library-sort-detail library-sort-detail--reciter"> · {track.reciter}</span>}
+                    {librarySort === "length" && <span className="library-sort-detail library-sort-detail--duration"> · {formatTime(track.duration)}</span>}
                   </small>
                 </div>
               </div>

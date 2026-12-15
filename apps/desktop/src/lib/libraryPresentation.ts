@@ -16,3 +16,17 @@ export function libraryMetadataColumns(tracks: readonly Track[]) {
     category: tracks.some((track) => Boolean(track.genre?.trim() || track.recordingType?.trim())),
   };
 }
+
+export type LibrarySort = "title" | "reciter" | "album" | "length";
+export function librarySortOptions(metadata: ReturnType<typeof libraryMetadataColumns>) {
+  return [
+    { value: "title", label: "Sort: Title" },
+    ...(metadata.reciter ? [{ value: "reciter", label: "Sort: Reciter" }] : []),
+    ...(metadata.album ? [{ value: "album", label: "Sort: Album" }] : []),
+    { value: "length", label: "Sort: Duration" },
+  ];
+}
+export function availableLibrarySort(sort: LibrarySort, metadata: ReturnType<typeof libraryMetadataColumns>): LibrarySort {
+  if ((sort === "reciter" && !metadata.reciter) || (sort === "album" && !metadata.album)) return "title";
+  return sort;
+}

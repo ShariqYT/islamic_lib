@@ -48,7 +48,8 @@ import {
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { isOfflineTrack, offlineTracks, resolveTrackRefs } from "../lib/library";
-import { libraryMetadataColumns } from "../lib/libraryPresentation";
+import { availableLibrarySort, libraryMetadataColumns, librarySortOptions } from "../lib/libraryPresentation";
+import type { LibrarySort } from "../lib/libraryPresentation";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
 import type { PageId, PowerMode, Track } from "../types";
@@ -583,7 +584,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
 
 function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
   const [view, setView] = useState<"list" | "grid">("list");
-  const [sort, setSort] = useState("title");
+  const [sort, setSort] = useState<LibrarySort>("title");
   const query = usePlayer((s) => s.query),
     setQuery = usePlayer((s) => s.setQuery),
     allTracks = usePlayer((s) => s.tracks),
@@ -592,24 +593,26 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
     clearSelection = usePlayer((s) => s.clearSelection),
     loading = usePlayer((s) => s.libraryLoading);
   const tracks = useMemo(() => offlineTracks(allTracks), [allTracks]);
+  const metadata = useMemo(() => libraryMetadataColumns(tracks), [tracks]);
+  const effectiveSort = availableLibrarySort(sort, metadata);
+  useEffect(() => { if (sort !== effectiveSort) setSort(effectiveSort); }, [sort, effectiveSort]);
   const items = useMemo(
     () =>
       tracks
         .filter((t) => matchesTrackQuery(t, query))
         .sort((a, b) =>
-          sort === "reciter"
+          effectiveSort === "reciter"
             ? a.reciter.localeCompare(b.reciter)
-            : sort === "album"
+            : effectiveSort === "album"
               ? (a.album || "").localeCompare(b.album || "")
-              : sort === "length"
+              : effectiveSort === "length"
                 ? a.duration - b.duration
                 : a.title.localeCompare(b.title),
         ),
-    [sort, query, tracks],
+    [effectiveSort, query, tracks],
   );
   const itemIds = useMemo(() => items.map((t) => t.id), [items]);
   const allSelected = itemIds.length > 0 && itemIds.every((id) => selection.includes(id));
-  const metadata = useMemo(() => libraryMetadataColumns(tracks), [tracks]);
 
   return (
     <div className={`library-page ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`}>
@@ -663,14 +666,9 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
           countLabel={`${items.length} of ${tracks.length}`}
         />
         <Select
-          value={sort}
-          onValueChange={setSort}
-          options={[
-            { value: "title", label: "Sort: Title" },
-            { value: "reciter", label: "Sort: Reciter" },
-            { value: "album", label: "Sort: Album" },
-            { value: "length", label: "Sort: Duration" },
-          ]}
+          value={effectiveSort}
+          onValueChange={(value) => setSort(value as LibrarySort)}
+          options={librarySortOptions(metadata)}
           ariaLabel="Sort recordings"
         />
       </div>
@@ -685,10 +683,10 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
           {query ? <button className="btn btn-ghost btn-sm" onClick={() => setQuery("")}>Clear search</button> : <button className="btn btn-primary btn-sm" onClick={onImportFolder}><FolderPlus size={15} /> {isNativeDesktop ? "Add music folder" : "Add audio files"}</button>}
         </div>
       ) : view === "list" ? (
-        <TrackList items={items} />
+        <TrackList items={items} librarySort={effectiveSort} />
       ) : (
         <div className="card-grid library-grid" data-selectable-track-ids={itemIds.join(",")}>
-          {items.map((t) => <TrackCard key={t.id} track={t} order={itemIds} />)}
+          {items.map((t) => <TrackCard key={t.id} track={t} order={itemIds} librarySort={effectiveSort} />)}
         </div>
       )}
     </div>
