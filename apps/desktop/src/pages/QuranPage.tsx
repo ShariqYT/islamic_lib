@@ -24,6 +24,7 @@ import { absoluteUrl, notify } from "../services/api";
 import { juzOfVerse, pageOfVerse } from "../data/quranMeta";
 import {
   BASMALAH,
+  completeKhatamRange,
   duaOfTheDay,
   getSurah,
   getSurahIndex,
@@ -57,6 +58,23 @@ export function QuranPage() {
   const setTranslation = usePlayer((s) => s.setQuranTranslation);
   const [openSurah, setOpenSurah] = useState<number | null>(null);
   const [pendingVerse, setPendingVerse] = useState<number | null>(null);
+  const reading = useRef<{ startId: number; surah: number; planCreatedAt: number } | null>(null);
+  const beginReading = (surah: number, verse = 1) => {
+    const plan = usePlayer.getState().khatamPlan;
+    reading.current = plan ? { startId: globalVerseNumber(surah, verse), surah, planCreatedAt: plan.createdAt } : null;
+  };
+  const completeThroughSurah = (surah: number) => {
+    const state = usePlayer.getState();
+    const session = reading.current;
+    const plan = state.khatamPlan;
+    if (!session || !plan || session.planCreatedAt !== plan.createdAt || session.surah !== surah) return;
+    const updated = completeKhatamRange(plan, session.startId, globalVerseNumber(surah + 1, 1) - 1);
+    if (updated !== plan) {
+      state.setKhatamPlan(updated);
+      const count = updated.done.length - plan.done.length;
+      notify(`Khatam: ${count} ${count === 1 ? "day" : "days"} marked complete`);
+    }
+  };
 
   if (openSurah !== null) {
     return (
@@ -65,8 +83,15 @@ export function QuranPage() {
         surahId={openSurah}
         translation={translationCode}
         initialVerse={pendingVerse}
-        onBack={() => { setOpenSurah(null); setPendingVerse(null); }}
-        onOpenSurah={(id) => { setPendingVerse(null); setOpenSurah(id); }}
+        onBack={() => { reading.current = null; setOpenSurah(null); setPendingVerse(null); }}
+        onOpenSurah={(id) => {
+          if (id === openSurah + 1) {
+            completeThroughSurah(openSurah);
+            if (reading.current) reading.current.surah = id;
+          } else beginReading(id);
+          setPendingVerse(null); setOpenSurah(id);
+        }}
+        onFinish={() => { completeThroughSurah(openSurah); reading.current = null; setOpenSurah(null); setPendingVerse(null); }}
       />
     );
   }
@@ -75,7 +100,7 @@ export function QuranPage() {
     <QuranIndex
       translation={translationCode}
       onTranslation={(code) => setTranslation(code)}
-      onOpenSurah={(id, verse) => { setPendingVerse(verse ?? null); setOpenSurah(id); }}
+      onOpenSurah={(id, verse) => { beginReading(id, verse ?? 1); setPendingVerse(verse ?? null); setOpenSurah(id); }}
     />
   );
 }
@@ -190,6 +215,7 @@ function QuranIndex({
             <span className="eyebrow"><BookOpen size={12} /> VERSE OF THE DAY · {dailyVerse.reference}</span>
             <p className="quran-arabic-preview" lang="ar" dir="rtl">{dailyVerse.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyVerse.translation}</p>
+            <span className="quran-daily-link">Read verse <ChevronRight size={14} aria-hidden="true" /></span>
           </button>
         )}
         {dailyDua && (
@@ -197,6 +223,7 @@ function QuranIndex({
             <span className="eyebrow"><HandHeart size={12} /> DU'A OF THE DAY · {dailyDua.theme} ({dailyDua.reference})</span>
             <p className="quran-arabic-preview" lang="ar" dir="rtl">{dailyDua.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyDua.translation}</p>
+            <span className="quran-daily-link">Read passage <ChevronRight size={14} aria-hidden="true" /></span>
           </button>
         )}
       </div>
@@ -238,7 +265,7 @@ function QuranIndex({
                 Read day {khatam.nextPortion.day}: pages {khatam.nextPortion.fromPage}–{khatam.nextPortion.toPage}
               </Button>
             )}
-            <p className="khatam-day-hint">Mark each day complete as you finish its reading.</p>
+            <p className="khatam-day-hint">Complete portions are checked when you advance to the next surah. You can also mark days manually.</p>
             <div className="khatam-days" aria-label="Mark reading days complete">
               {khatam.portions.map((portion) => {
                 const done = khatamPlan.done.includes(portion.day);
@@ -321,12 +348,14 @@ function QuranReader({
   initialVerse,
   onBack,
   onOpenSurah,
+  onFinish,
 }: {
   surahId: number;
   translation: QuranTranslationCode;
   initialVerse: number | null;
   onBack: () => void;
   onOpenSurah: (surah: number, verse?: number) => void;
+  onFinish: () => void;
 }) {
   const reciterId = usePlayer((s) => s.quranReciter);
   const setReciter = usePlayer((s) => s.setQuranReciter);
@@ -485,9 +514,9 @@ function QuranReader({
       </div>
 
       <header className="reader-head">
+        <div className="reader-head-copy">
         <span className="eyebrow">{surah.type === "meccan" ? "MAKKI" : "MADANI"} · {surah.totalVerses} VERSES</span>
         <h1>{surah.transliteration}</h1>
-        <p className="reader-arabic-name" lang="ar" dir="rtl">{surah.name}</p>
         <p className="reader-surah-meaning">{surah.translation}</p>
         <p className="online-count">
           Mushaf page {pageOfVerse(firstGlobal)} · Juz {juzOfVerse(firstGlobal)}
@@ -498,6 +527,8 @@ function QuranReader({
             <button className="linklike" onClick={() => void playVerse(1, true)}><Play size={13} /> Play from the start</button>
           )}
         </p>
+        </div>
+        <p className="reader-arabic-name" lang="ar" dir="rtl">{surah.name}</p>
       </header>
 
       {showsBasmalahHeader(surahId) && (
@@ -599,11 +630,11 @@ function QuranReader({
           </Button>
         )}
         <span className="online-count">Surah {surahId} of 114</span>
-        {surahId < 114 && (
+        {surahId < 114 ? (
           <Button variant="ghost" onClick={() => onOpenSurah(surahId + 1)}>
             Next surah <ChevronRight size={16} aria-hidden="true" />
           </Button>
-        )}
+        ) : <Button variant="ghost" onClick={onFinish}>Finish reading <Check size={16} aria-hidden="true" /></Button>}
       </div>
     </div>
   );

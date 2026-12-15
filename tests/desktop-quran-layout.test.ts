@@ -15,7 +15,7 @@ describe('desktop Quran reading layout', () => {
     expect(page).toContain('role="progressbar" aria-label="Khatam progress"');
     expect(page).toContain('aria-pressed={planDays === d}');
     expect(page).toContain('aria-pressed={done}');
-    expect(page).toContain('Mark each day complete as you finish its reading.');
+    expect(page).toContain('Complete portions are checked when you advance to the next surah.');
     expect(page).toContain('toggleKhatamDay(khatamPlan, portion.day)');
     expect(page).toContain('onOpenSurah(khatam.nextPortion!.start.surah, khatam.nextPortion!.start.verse)');
   });
@@ -30,7 +30,9 @@ describe('desktop Quran reading layout', () => {
   });
   it('resets the reader between surahs and stops old recitation', () => {
     expect(page).toContain('key={openSurah}');
-    expect(page).toContain('onOpenSurah={(id) => { setPendingVerse(null); setOpenSurah(id); }}');
+    expect(page).toContain('setPendingVerse(null); setOpenSurah(id);');
+    expect(page).toContain('completeThroughSurah(openSurah)');
+    expect(page).toContain('if (id === openSurah + 1)');
     expect(page).toContain('if (!node) audioRef.current?.pause();');
     expect(page).toContain('<audio ref={setAudioElement} preload="none" />');
   });

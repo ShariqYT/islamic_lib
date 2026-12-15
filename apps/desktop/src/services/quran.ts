@@ -339,3 +339,19 @@ export function toggleKhatamDay(plan: KhatamPlan, day: number): KhatamPlan {
   else if (day >= 1 && day <= plan.days) done.add(day);
   return { ...plan, done: [...done].sort((a, b) => a - b) };
 }
+
+/** Credit whole daily portions traversed in a continuous forward reading session.
+ * Advancing from a surah is treated as the reader confirming its remaining verses.
+ * A partial portion is never completed and already-completed days are untouched. */
+export function completeKhatamRange(plan: KhatamPlan, startId: number, endId: number): KhatamPlan {
+  if (!Number.isInteger(startId) || !Number.isInteger(endId) || startId < 1 || endId > 6236 || endId < startId) return plan;
+  const done = new Set(plan.done);
+  let changed = false;
+  for (const portion of khatamPortions(plan.days)) {
+    if (portion.startId >= startId && portion.endId <= endId && !done.has(portion.day)) {
+      done.add(portion.day);
+      changed = true;
+    }
+  }
+  return changed ? { ...plan, done: [...done].sort((a, b) => a - b) } : plan;
+}
