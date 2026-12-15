@@ -25,6 +25,16 @@ describe('desktop bottom player layout', () => {
   });
 });
 
+describe('player tools animation', () => {
+  it('opens and closes from the trigger and respects motion preferences', () => {
+    expect(css).toContain('var(--radix-dropdown-menu-content-transform-origin)');
+    expect(css).toContain('.bp-tools-menu[data-state="open"] { animation: bp-tools-in');
+    expect(css).toContain('.bp-tools-menu[data-state="closed"] { animation: bp-tools-out');
+    expect(css).toContain('bp-tools-content-out .08s');
+    expect(css).toContain(':root[data-power="power-saver"] .bp-tools-menu[data-state]');
+  });
+});
+
 describe('bottom player artwork background', () => {
   it('uses the selected artwork as a visible, non-interactive background', () => {
     expect(player).toContain('track?.artworkUrl && <div className="bp-artwork-backdrop"');
