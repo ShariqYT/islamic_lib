@@ -1,14 +1,15 @@
 import { Keyboard } from "lucide-react";
 import { Modal } from "./ui/modal";
+import { searchShortcut } from "../lib/shortcuts";
 
 const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "Playback",
     items: [
       ["Space", "Play / pause"],
-      ["Left Arrow / Right Arrow", "Seek backward / forward 5s"],
-      ["Shift + Left Arrow / Shift + Right Arrow", "Previous / next track"],
-      ["Up Arrow / Down Arrow", "Volume up / down 5%"],
+      ["← / →", "Seek backward / forward 5 seconds"],
+      ["Shift + ← / →", "Previous / next recording"],
+      ["↑ / ↓", "Adjust volume by 5%"],
       ["M", "Mute / unmute"],
       ["S", "Toggle shuffle"],
       ["R", "Cycle repeat mode"],
@@ -32,7 +33,7 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "Navigation",
     items: [
-      ["Ctrl / Command + K", "Search & command palette"],
+      ["SEARCH_SHORTCUT", "Search & command palette"],
       ["?", "This shortcut guide"],
       ["Esc", "Close the top-most overlay"],
     ],
@@ -50,6 +51,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       onClose={onClose}
       width={640}
     >
+      <p className="shortcut-intro">Move around and control playback without leaving the keyboard.</p>
       <div className="shortcut-grid">
         {GROUPS.map((group) => (
           <section className="shortcut-group" key={group.title} aria-label={group.title}>
@@ -57,7 +59,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
             <dl>
               {group.items.map(([keys, action]) => (
                 <div className="shortcut-row" key={keys}>
-                  <dt><kbd className="kbd">{keys}</kbd></dt>
+                  <dt><kbd className="kbd">{keys === "SEARCH_SHORTCUT" ? searchShortcut() : keys}</kbd></dt>
                   <dd>{action}</dd>
                 </div>
               ))}
@@ -66,8 +68,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
         ))}
       </div>
       <p className="shortcut-foot">
-        Shortcuts pause while you are typing in a field. Zen mode keeps Space, arrows
-        and Esc / Z for its own flow.
+        Playback shortcuts pause while you type. Search and full screen shortcuts still work; Zen mode has its own controls.
       </p>
     </Modal>
   );

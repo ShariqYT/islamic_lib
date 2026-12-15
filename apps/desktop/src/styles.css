@@ -7442,3 +7442,48 @@ textarea,
   -webkit-backdrop-filter: none;
 }
 .window-chrome::after { content: none; }
+
+/* Consistent five-to-ten visible line text fields across the desktop app. */
+textarea, .app-textarea {
+  box-sizing: border-box;
+  line-height: 1.55;
+  min-height: calc(7.75em + 22px);
+  max-height: calc(15.5em + 22px);
+  resize: vertical;
+  overflow-y: auto;
+}
+
+/* Shortcut guide: compact keycaps never overlap their descriptions. */
+.shortcut-intro { margin: 0 0 16px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.shortcut-group { min-width: 0; padding: 12px; border: 1px solid var(--hairline); border-radius: 14px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.shortcut-group:first-child { grid-row: span 3; }
+.shortcut-group h3 { margin: 0 0 9px; color: var(--accent); font-size: 9px; letter-spacing: .14em; }
+.shortcut-group dl { margin: 0; }
+.shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; border-radius: 0; }
+.shortcut-row + .shortcut-row { border-top: 1px solid var(--hairline); }
+.shortcut-row:hover { background: transparent; }
+.shortcut-row dt { min-width: 0; grid-column: 2; grid-row: 1; }
+.shortcut-row dd { min-width: 0; grid-column: 1; grid-row: 1; line-height: 1.4; }
+.shortcut-row .kbd { padding: 2px 6px; font-size: 10px; white-space: nowrap; }
+.shortcut-foot { margin: 14px 0 0; }
+@media (max-width: 560px) { .shortcut-grid { grid-template-columns: minmax(0, 1fr); } .shortcut-group:first-child { grid-row: auto; } }
+
+/* Report and onboarding surfaces. */
+.report-lede { margin-bottom: 16px; }
+.report-field { gap: 7px; margin-bottom: 14px; }
+.report-message-hint { color: var(--text-3); font-size: 10px; text-align: right; }
+.report-diagnostics-toggle { min-height: 42px; }
+.report-error { padding: 10px 12px; border-radius: 10px; color: var(--text); background: color-mix(in srgb, #d84a4a 18%, transparent); font-size: 12px; }
+.report-actions { flex-wrap: wrap; }
+.tour-card { padding: 16px 18px; border-radius: 18px; }
+.tour-card-head { margin-bottom: 11px; }
+.tour-progress { height: 3px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-bottom: 15px; }
+.tour-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .25s ease; }
+.tour-card-title { font-size: 17px; margin-bottom: 7px; }
+.tour-card-body { line-height: 1.6; }
+.tour-card-foot { margin-top: 16px; }
+.tour-key-hint { margin-inline: auto; font-size: 10px; color: var(--text-3); white-space: nowrap; }
+@media (max-width: 450px) { .tour-key-hint { display: none; } .tour-card-nav { margin-left: auto; } }
+@media (prefers-reduced-motion: reduce) { .tour-progress span { transition: none; } }
+:root[data-power="power-saver"] .tour-progress span { transition: none; }

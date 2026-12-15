@@ -347,17 +347,16 @@ export function AppTour() {
             <X size={15} strokeWidth={2} />
           </button>
         </div>
+        <div className="tour-progress" role="progressbar" aria-label="Tour progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={stepIndex + 1}>
+          <span style={{ width: `${((stepIndex + 1) / steps.length) * 100}%` }} />
+        </div>
         <h2 className="tour-card-title">{step.title}</h2>
         <p className="tour-card-body">{step.body}</p>
         <div className="tour-card-foot">
           <button className="tour-skip" onClick={close}>
             Skip tour
           </button>
-          <div className="tour-dots" aria-hidden="true">
-            {steps.map((s, i) => (
-              <span key={s.id} className={`tour-dot ${i === stepIndex ? "is-active" : ""}`} />
-            ))}
-          </div>
+          <span className="tour-key-hint">Use ← → to navigate</span>
           <div className="tour-card-nav">
             {!isFirst && (
               <button className="tour-btn-ghost" onClick={() => setStepIndex((i) => Math.max(0, i - 1))}>
