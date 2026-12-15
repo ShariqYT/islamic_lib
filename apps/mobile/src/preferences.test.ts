@@ -20,16 +20,6 @@ describe('preferences', () => {
   });
 });
 
-describe('display frame rates', () => {
-  it('offers only frame rates supported by the measured display', async () => {
-    const { fpsOptionsForDisplay, effectiveVisualizerFps } = await import('./player-preferences');
-    expect(fpsOptionsForDisplay(60).map((option) => option.value)).toEqual(['15', '30', '60']);
-    expect(fpsOptionsForDisplay(120).at(-1)?.value).toBe('120');
-    expect(effectiveVisualizerFps(144, 60)).toBe('auto');
-    expect(effectiveVisualizerFps(30, 60)).toBe(30);
-  });
-});
-
 describe('device-controlled volume', () => {
   it('ignores old in-app volume settings after upgrade', async () => {
     const { readPlayerPreferences, defaultPlayerPreferences } = await import('./player-preferences');
@@ -39,13 +29,13 @@ describe('device-controlled volume', () => {
   });
 });
 
-describe('efficient mobile visualization', () => {
-  it('migrates previously selected detail modes to efficient', async () => {
-    const { readPlayerPreferences, defaultPlayerPreferences } = await import('./player-preferences');
-    for (const visualizerQuality of ['high', 'balanced', 'efficient']) {
-      stored = JSON.stringify({ visualizerQuality });
-      expect(readPlayerPreferences().visualizerQuality).toBe('efficient');
-    }
-    expect(defaultPlayerPreferences.visualizerQuality).toBe('efficient');
+describe('retired mobile visualizer preferences', () => {
+  it('ignores old visualizer settings without losing playback preferences', async () => {
+    const { readPlayerPreferences } = await import('./player-preferences');
+    stored = JSON.stringify({ visualizerMode: 'Halo', visualizerFps: 120, visualizerQuality: 'high', speed: 1.25, shuffle: true });
+    const restored = readPlayerPreferences();
+    expect(restored.speed).toBe(1.25);
+    expect(restored.shuffle).toBe(true);
+    expect(restored).not.toHaveProperty('visualizerMode');
   });
 });

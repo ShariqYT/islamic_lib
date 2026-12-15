@@ -1,3 +1,5 @@
+> Current note: The mobile visualizer and its Android audio-capture permission were removed. Older entries below are historical.
+
 # Desktop-to-Android feature audit
 
 Audit date: 2026-12-06. Compared the current Tauri desktop app in `apps/desktop/src` with the Tauri Android app in `apps/mobile/src`, `apps/mobile/src-tauri/src`, and the Android playback plugin. This is a **source-code inventory**, not a certification that functionality works on a device or against the live service. The browser preview cannot validate Android plugins, background service behavior, sensors, notifications, Cast, or APK installation. A feature being present is not proof of full parity.

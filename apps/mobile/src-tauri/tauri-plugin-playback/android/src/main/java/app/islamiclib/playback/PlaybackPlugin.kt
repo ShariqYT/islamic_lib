@@ -2,7 +2,6 @@ package app.islamiclib.playback
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.media.audiofx.Visualizer
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -108,9 +107,8 @@ class AndroidUpdateArgs { var version: String = ""; var url: String = ""; var di
 @InvokeArg
 class AndroidUpdateInstallArgs { var version: String = ""; var digest: String = ""; var size: Long = 0 }
 
-@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "audioVisualization"), Permission(strings = [Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location")])
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location")])
 class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
-    private var visualizer: Visualizer? = null
     private val libraryWorker = Executors.newSingleThreadExecutor()
     private val updateWorker = Executors.newSingleThreadExecutor()
     private val updateHandler = Handler(Looper.getMainLooper())
@@ -344,47 +342,6 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject())
             } catch (_: Exception) { invoke.reject("No compatible equalizer is available on this device") }
         }, ContextCompat.getMainExecutor(activity))
-    }
-    // Android's Visualizer reads this app's playback session, not the microphone.
-    // RECORD_AUDIO is nevertheless required by the OS, and is requested separately by the UI.
-    @Command fun visualizerStart(invoke: Invoke) {
-        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { invoke.reject("Audio visualization permission is required"); return }
-        withController(invoke) { controller ->
-            val result = controller.sendCustomCommand(SessionCommand("app.islamiclib.playback.EQUALIZER_SESSION", Bundle.EMPTY), Bundle.EMPTY)
-            result.addListener({
-                try {
-                    val reply = result.get()
-                    val sessionId = reply.extras.getInt("audioSessionId", 0)
-                    if (reply.resultCode != SessionResult.RESULT_SUCCESS || sessionId <= 0) { invoke.reject("Playback visualization is unavailable"); return@addListener }
-                    visualizer?.release(); visualizer = null
-                    val effect = Visualizer(sessionId)
-                    try {
-                        effect.captureSize = Visualizer.getCaptureSizeRange()[0].coerceAtLeast(128)
-                        effect.enabled = true
-                        visualizer = effect
-                    } catch (error: Exception) { effect.release(); throw error }
-                    invoke.resolve(JSObject())
-                } catch (_: Exception) { invoke.reject("This device cannot visualize this audio session") }
-            }, ContextCompat.getMainExecutor(activity))
-        }
-    }
-    @Command fun visualizerRead(invoke: Invoke) {
-        try {
-            val effect = visualizer ?: run { invoke.reject("Visualizer is not running"); return }
-            val fft = ByteArray(effect.captureSize); val wave = ByteArray(effect.captureSize)
-            if (effect.getFft(fft) != Visualizer.SUCCESS || effect.getWaveForm(wave) != Visualizer.SUCCESS) { invoke.reject("Could not read playback audio"); return }
-            val frequencies = JSArray(); val waveform = JSArray()
-            for (i in 0 until fft.size / 2) {
-                val real = fft[i * 2].toInt(); val imaginary = fft[i * 2 + 1].toInt()
-                frequencies.put((kotlin.math.sqrt((real * real + imaginary * imaginary).toDouble()) * 2.0).toInt().coerceIn(0, 255))
-            }
-            for (sample in wave) waveform.put(sample.toInt() and 0xff)
-            invoke.resolve(JSObject().apply { put("frequency", frequencies); put("waveform", waveform) })
-        } catch (_: Exception) { invoke.reject("Playback visualization is unavailable") }
-    }
-    @Command fun visualizerStop(invoke: Invoke) {
-        try { visualizer?.release() } catch (_: Exception) { } finally { visualizer = null }
-        invoke.resolve(JSObject())
     }
     @Command fun setEqualizer(invoke: Invoke) {
         val args = invoke.parseArgs(EqualizerArgs::class.java)

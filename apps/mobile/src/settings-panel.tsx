@@ -1,8 +1,6 @@
 import { AnimatedNumber } from './animated-number';
 import { useState } from 'react';
 import { RangeControl } from './range-control';
-import { useMonitorRefreshRate } from '../../desktop/src/lib/refreshRate';
-import { fpsOptionsForDisplay, effectiveVisualizerFps } from './player-preferences';
 import { ChoiceField } from './choice-field';
 import { BatteryCharging, Check, Gauge, Monitor, Moon, Sun, Zap, Palette, AudioLines, UserRound, MoonStar, Library, ChevronDown, Info, Shuffle, Repeat2, ArrowRight, BellRing, FolderOpen, ExternalLink, RotateCcw } from 'lucide-react';
 import { themes, surfaceMaterials } from '../../desktop/src/lib/themes';
@@ -29,7 +27,6 @@ export function SettingsPanel({
   onSettings: (value: MobileAppSettings) => void; onTheme: (value: ThemeId) => void;
   onPlayer: (value: PlayerPreferences) => void; onOpenAccount: () => void; onOpenLibrary: () => void; onReset: () => void;
 }) {
-  const displayHz = useMonitorRefreshRate();
   const [section, setSection] = useState<'appearance' | 'sound' | 'account' | 'worship' | 'library' | 'about'>(initialSection);
   const [openThemeGroups, setOpenThemeGroups] = useState({ dark: false, light: false });
   const [visitedAbout, setVisitedAbout] = useState(initialSection === 'about');
@@ -41,7 +38,7 @@ export function SettingsPanel({
     {visitedAbout && <div hidden={section !== 'about'}><AndroidUpdatePanel/></div>}
 
     {section === 'appearance' && <section className="settings-card"><p className="eyebrow">THE ROOM &amp; PERFORMANCE</p><h2 className="settings-section-title"><Palette size={19} aria-hidden="true"/>Appearance &amp; power</h2>
-      <div className="settings-field"><strong>Power and graphics</strong><small>{settings.powerMode === 'power-saver' ? 'Turns off animations, blur, shadows, artwork backdrops and the visualizer.' : settings.powerMode === 'balanced' ? 'Limits the visualizer to 30 FPS with lighter artwork and panel effects; the visualizer uses efficient detail.' : 'Uses efficient visualizer detail and your selected frame rate with full artwork and panel effects.'}</small><div className="settings-choice-row">{powerModes.map(({ id, label, Icon }) => <button type="button" key={id} className={settings.powerMode === id ? 'selected' : ''} aria-pressed={settings.powerMode === id} onClick={() => onSettings({ ...settings, powerMode: id })}><Icon size={15}/>{label}</button>)}</div></div>
+      <div className="settings-field"><strong>Power and graphics</strong><small>{settings.powerMode === 'power-saver' ? 'Reduces animations, blur, shadows and artwork backdrops.' : settings.powerMode === 'balanced' ? 'Uses lighter artwork and panel effects.' : 'Uses full artwork and panel effects.'}</small><div className="settings-choice-row">{powerModes.map(({ id, label, Icon }) => <button type="button" key={id} className={settings.powerMode === id ? 'selected' : ''} aria-pressed={settings.powerMode === id} onClick={() => onSettings({ ...settings, powerMode: id })}><Icon size={15}/>{label}</button>)}</div></div>
       <div className="settings-field"><strong>Interface appearance</strong><small>System follows Android’s light or dark setting.</small><div className="settings-choice-row">{appearances.map(({ id, label, Icon }) => <button type="button" key={id} className={settings.appearanceMode === id ? 'selected' : ''} aria-pressed={settings.appearanceMode === id} onClick={() => onSettings({ ...settings, appearanceMode: id })}><Icon size={15}/>{label}</button>)}</div></div>
       {(['dark', 'light'] as const).map((mode) => <div className="settings-field settings-theme-field" key={mode}><button type="button" className="settings-theme-toggle" aria-expanded={openThemeGroups[mode]} onClick={() => setOpenThemeGroups((old) => ({ ...old, [mode]: !old[mode] }))}><span><strong>{mode === 'dark' ? 'Dark atmospheres' : 'Light atmospheres'}</strong><small>{themes.find((item) => item.id === theme && item.mode === mode)?.name || `Explore ${mode} themes`}</small></span><ChevronDown size={18}/></button>{openThemeGroups[mode] && renderTheme(mode)}</div>)}
       <div className="settings-field"><strong>Accent color</strong><div className="settings-accent-grid">{accents.map((accent) => <button type="button" key={accent} aria-label={`Accent ${accent}`} aria-pressed={settings.accent === accent} className={settings.accent === accent ? 'selected' : ''} style={{ background: accent }} onClick={() => onSettings({ ...settings, accent })}>{settings.accent === accent && <Check size={15}/>}</button>)}</div></div>
@@ -51,8 +48,7 @@ export function SettingsPanel({
     {section === 'sound' && <section className="settings-card settings-playback"><p className="eyebrow">LISTENING</p><h2 className="settings-section-title"><AudioLines size={19} aria-hidden="true"/>Sound &amp; playback</h2>
       <p className="footnote">Use your device’s volume buttons to control playback volume.</p>
       <div className="playback-options"><ChoiceField label="Playback speed" value={String(player.speed)} options={[0.25, 0.5, 0.75, 0.8, 1, 1.1, 1.25, 1.5, 1.75, 2].map((speed) => ({ value: String(speed), label: `${speed}×` }))} onChange={(value) => onPlayer({ ...player, speed: Number(value) })}/>
-      <ChoiceField label="Visualizer style" value={player.visualizerMode} options={['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => ({ value: mode, label: mode }))} onChange={(value) => onPlayer({ ...player, visualizerMode: value as PlayerPreferences['visualizerMode'] })}/>
-      <ChoiceField label="Visualizer frame rate" value={String(effectiveVisualizerFps(player.visualizerFps, displayHz))} options={[{ value: 'auto', label: `Auto · display refresh (${displayHz} Hz)` }, ...fpsOptionsForDisplay(displayHz)]} onChange={(value) => onPlayer({ ...player, visualizerFps: value === 'auto' ? 'auto' : Number(value) as PlayerPreferences['visualizerFps'] })}/></div>
+      </div>
       <div className="settings-player-modes"><button type="button" className={player.shuffle ? 'selected' : ''} aria-pressed={player.shuffle} onClick={() => onPlayer({ ...player, shuffle: !player.shuffle })}><Shuffle size={16} aria-hidden="true"/> Shuffle {player.shuffle ? 'on' : 'off'}</button><button type="button" className={player.repeatMode !== 'off' ? 'selected' : ''} aria-label={`Repeat ${player.repeatMode}. Change repeat mode`} onClick={() => onPlayer({ ...player, repeatMode: player.repeatMode === 'off' ? 'all' : player.repeatMode === 'all' ? 'one' : 'off' })}><Repeat2 size={16} aria-hidden="true"/> Repeat {player.repeatMode}</button></div>
       <EqualizerPanel settings={player} onChange={onPlayer} note="Five-band EQ · presets · saved on this device"/>
       <div className="playback-crossfade"><label className="settings-toggle"><span><strong>Crossfade</strong><small>Blend into the next queued recording.</small></span><input type="checkbox" checked={player.crossfadeEnabled} onChange={(event) => onPlayer({ ...player, crossfadeEnabled: event.target.checked })}/></label>

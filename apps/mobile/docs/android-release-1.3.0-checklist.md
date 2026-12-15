@@ -11,7 +11,7 @@ This is a release checklist, not a device certification. The Tauri Android app h
 - [ ] Test sign-in/out, account state, download and deletion, feedback, permissions, location accuracy, compass, notifications/reminders, picture-in-picture, output selection and update installation on supported Android versions. Confirm prayer times against a trusted local timetable and chosen calculation method; prayer alerts are currently foreground-only.
 - [ ] Inspect small and large phones, landscape, display cutouts, gesture navigation, large system font sizes, RTL languages, long text, accessibility labels, focus, reduced motion and every major page/dialog. Check for clipping, unreachable controls and unintended horizontal scrolling.
 - [ ] Profile memory, battery, startup, library scans, large queues, catalog navigation and background playback on representative lower-end hardware. Check behavior with no network and limited storage.
-- [ ] Confirm privacy disclosures, permissions and release store metadata accurately describe the product and its limitations. Native visualization asks for audio recording permission for playback analysis.
+- [ ] Confirm privacy disclosures, permissions and release store metadata accurately describe the product and its limitations.
 - [ ] Confirm remaining known scope gaps are acceptable, including Android audio “Open with”, incomplete desktop parity, foreground-only prayer alerts, offline artwork and native behavior listed in `desktop-parity-audit.md`.
 
 ## Automated checks and limitations

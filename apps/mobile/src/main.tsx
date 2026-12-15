@@ -13,8 +13,6 @@ import { MessageCard } from './message-card';
 import { createQueueKeys } from './queue-animation';
 import { readWebPlayerState, saveWebPlayerState, clearWebPlayerState } from './web-player-state';
 import { CommandPalette } from './command-palette';
-import { useMonitorRefreshRate } from '../../desktop/src/lib/refreshRate';
-import { fpsOptionsForDisplay, effectiveVisualizerFps } from './player-preferences';
 import { useArtworkColors } from './artwork-color';
 import { TrackOptions } from './track-options';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -45,7 +43,7 @@ import { ListeningStats, loadStats } from './listening-stats';
 import { useReminders } from './reminders';
 import { DhikrCounter } from './dhikr';
 import { androidPlaybackAvailable, listenNative, playNative, setNativeQueue, pauseNative, resumeNative, stopNative, nativeStatus, seekNative, chooseMusicFolderNative, chooseAudioFilesNative, scanMusicFoldersNative, removeMusicFolderNative, setMusicItemExcludedNative, openExternalNative, enterPictureInPictureNative, type NativePlaybackEvent, type NativeQueueSource } from './native-player';
-import { openCastPickerNative, openOutputPickerNative, setNativeEqualizer, setNativePlaybackSpeed, setNativeVolume, requestVisualizationPermission } from './native-player';
+import { openCastPickerNative, openOutputPickerNative, setNativeEqualizer, setNativePlaybackSpeed, setNativeVolume } from './native-player';
 import { ArtworkBackdrop } from './artwork-backdrop';
 import { EqualizerDialog } from './equalizer-dialog';
 import { defaultPlayerPreferences, readPlayerPreferences, savePlayerPreferences, type PlayerPreferences } from './player-preferences';
@@ -75,7 +73,6 @@ const AccountReminders = React.lazy(() => import('./account-reminders').then((mo
 const ListeningInsights = React.lazy(() => import('./listening-insights').then((module) => ({ default: module.ListeningInsights })));
 const SettingsPanel = React.lazy(() => import('./settings-panel').then((module) => ({ default: module.SettingsPanel })));
 const AccountPlayerState = React.lazy(() => import('./account-player-state').then((module) => ({ default: module.AccountPlayerState })));
-const MobileVisualizer = React.lazy(() => import('./mobile-visualizer').then((module) => ({ default: module.MobileVisualizer })));
 const LyricsPanel = React.lazy(() => import('./lyrics-panel').then((module) => ({ default: module.LyricsPanel })));
 import { QuranLibraryTools } from './quran-tools';
 import { SurahList } from './surah-list';
@@ -125,7 +122,6 @@ const fontStyle = `@font-face { font-family: IslamicLibQuran; src: url(${quranFo
 configureAndroidShell(isTauri(), navigator.userAgent);
 
 function App() {
-  const displayHz = useMonitorRefreshRate();
   const quranTools = useQuranTools();
   const reminders = useReminders();
   const [preferences] = useState(readPreferences);
@@ -265,10 +261,6 @@ function App() {
   const [castConnected, setCastConnected] = useState(false);
   const [playerTab, setPlayerTab] = useState<'lyrics' | 'queue'>('lyrics');
   const [equalizerOpen, setEqualizerOpen] = useState(false);
-  const [visualizerOpen, setVisualizerOpen] = useState(true);
-  const [nativeVisualization, setNativeVisualization] = useState(false);
-  const [visualizationBusy, setVisualizationBusy] = useState(false);
-  const [visualizationError, setVisualizationError] = useState('');
   const [playerNotice, setPlayerNotice] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [position, setPosition] = useState(0);
@@ -894,12 +886,7 @@ function App() {
   function toggleShuffle() { setPlayerSettings((old) => ({ ...old, shuffle: !old.shuffle })); }
   function cycleRepeat() { setPlayerSettings((old) => ({ ...old, repeatMode: old.repeatMode === 'off' ? 'all' : old.repeatMode === 'all' ? 'one' : 'off' })); }
   function updatePlayerSettings(next: PlayerPreferences) { setPlayerSettings(next); setPlayerNotice(''); }
-  async function enableNativeVisualization() {
-    setVisualizationBusy(true); setVisualizationError('');
-    try { if (await requestVisualizationPermission()) setNativeVisualization(true); else setVisualizationError('Audio visualization permission was not granted.'); }
-    catch { setVisualizationError('Could not request audio visualization permission.'); }
-    finally { setVisualizationBusy(false); }
-  }
+
   async function openCastPicker() {
     try { await openCastPickerNative(); setPlayerNotice('Choose a Cast device to move playback.'); }
     catch { setPlayerNotice('The Cast picker could not open on this device. Check that Google Play services is available and try again.'); }
@@ -1288,7 +1275,6 @@ function App() {
           <div className="player-queue-items"><AnimatePresence initial={false}>{queue.map((entry, index) => { const localTrack = entry.kind === 'local' ? local.find((track) => track.id === entry.id) : undefined; return <motion.div layout={!motionDisabled} initial={motionDisabled ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={motionDisabled ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: .98, transition: { duration: .15 } }} transition={{ layout: { duration: motionDisabled ? 0 : .3, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: motionDisabled ? 0 : .2 }, y: { duration: motionDisabled ? 0 : .25 } }} className="queue-row player-queue-row" key={queueKeys[index]}><Artwork className="queue-cover" file={localTrack?.blob} localSource={localTrack?.artworkPath ? convertFileSrc(localTrack.artworkPath) : null} url={entry.artworkUrl}/><button className="queue-track" onClick={() => void playQueueEntry(entry)}><strong>{audioTitle(entry.title)}</strong><small>{entry.artist}</small></button><div className="queue-row-actions"><button onClick={() => moveQueue(index, -1)} disabled={index === 0} aria-label={`Move ${audioTitle(entry.title)} up`}><ChevronUp size={18}/></button><button onClick={() => moveQueue(index, 1)} disabled={index === queue.length - 1} aria-label={`Move ${audioTitle(entry.title)} down`}><ChevronDown size={18}/></button><button onClick={() => setQueue((old) => old.filter((_, i) => i !== index))} aria-label={`Remove ${audioTitle(entry.title)} from queue`}><X size={18}/></button></div></motion.div>; })}</AnimatePresence></div>
           {queue.length === 0 && <p className="footnote">Add recordings from your library to build a queue.</p>}
         </section>}
-        <section className="visualizer-panel"><header className="tool-panel-head"><div><p className="eyebrow">VISUALIZER</p><strong>Audio visualizer</strong><small>{castConnected ? 'Unavailable while casting' : nativeActive ? 'Reacts to the current device playback session' : 'Reacts to the audio output · no microphone'}</small></div><button className="text-button" onClick={() => setVisualizerOpen(!visualizerOpen)}>{visualizerOpen ? 'Hide' : 'Show'}</button></header>{visualizerOpen && <>{nativeActive && !castConnected && <><p className="footnote">Android requires microphone permission to analyze playback audio. IslamicLib uses it only for this visualization, not to record your microphone.</p><button className="text-button" disabled={visualizationBusy} onClick={() => nativeVisualization ? setNativeVisualization(false) : void enableNativeVisualization()}>{visualizationBusy ? 'Requesting permission…' : nativeVisualization ? 'Disable playback visualization' : 'Enable playback visualization'}</button>{visualizationError && <p role="alert">{visualizationError}</p>}</>}<div className="visualizer-settings"><ChoiceField label="Style" value={playerSettings.visualizerMode} options={['Spectrum', 'Mirror', 'Waveform', 'Halo', 'Nebula', 'NCS'].map((mode) => ({ value: mode, label: mode }))} onChange={(value) => updatePlayerSettings({ ...playerSettings, visualizerMode: value as PlayerPreferences['visualizerMode'] })}/><ChoiceField label="Frame rate" value={String(effectiveVisualizerFps(playerSettings.visualizerFps, displayHz))} options={[{value: 'auto', label: `Auto · display refresh (${displayHz} Hz)`}, ...fpsOptionsForDisplay(displayHz)]} onChange={(value) => updatePlayerSettings({ ...playerSettings, visualizerFps: value === 'auto' ? 'auto' : Number(value) as PlayerPreferences['visualizerFps'] })}/></div><React.Suspense fallback={null}><MobileVisualizer key={playing.id} mode={playerSettings.visualizerMode} fps={effectiveVisualizerFps(playerSettings.visualizerFps, displayHz)} playing={isPlaying} native={nativeActive} nativeCapture={nativeVisualization && !castConnected} onCaptureError={setVisualizationError} powerMode={appSettings.powerMode}/></React.Suspense></>}</section>
         {nativeActive && !castConnected && <SleepTimer/>}
         </div>
       </div>
@@ -1297,7 +1283,7 @@ function App() {
     <AnimatePresence>{zenMode && playing && <motion.section key="zen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} transition={{ duration: motionDisabled ? 0 : .3 }} className="zen-mode" ref={zenRef} tabIndex={-1} style={playerArtworkStyle} role="dialog" aria-modal="true" aria-label="Zen mode">
       {appSettings.powerMode !== 'power-saver' && <ArtworkBackdrop file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl} className="zen-backdrop"/>}
       <header><div className="zen-header-label"><span className="zen-header-icon"><MoonStar size={17} aria-hidden="true"/></span><span><span className="eyebrow">ZEN MODE</span><small>Now playing</small></span></div><button className="icon-button" aria-label="Close Zen mode" onClick={() => setZenMode(false)}><X/></button></header>
-      <div className="zen-content" data-playing={isPlaying}><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div className="zen-identity"><h1>{audioTitle(playing.name)}</h1><p>{playing.subtitle}</p>{audioError && <p className="zen-error" role="status">{audioError}</p>}</div><React.Suspense fallback={null}><MobileVisualizer key={playing.id} mode={playerSettings.visualizerMode} fps={30} playing={isPlaying} native={nativeActive} nativeCapture={nativeVisualization && !castConnected} onCaptureError={setVisualizationError} powerMode={appSettings.powerMode}/></React.Suspense>
+      <div className="zen-content" data-playing={isPlaying}><Artwork className="zen-cover" file={playing.artworkFile} url={playing.artworkUrl} localSource={playing.localArtworkUrl}/><div className="zen-identity"><h1>{audioTitle(playing.name)}</h1><p>{playing.subtitle}</p>{audioError && <p className="zen-error" role="status">{audioError}</p>}</div>
         <div className="player-seek"><div><span>{clock(position)}</span><span>{duration ? clock(duration) : '—:—'}</span></div><RangeControl aria-label="Playback position" min={0} max={duration || 1} step={1} value={Math.min(position, duration || 1)} disabled={!duration} onChange={(event) => seekTo(Number(event.target.value))}/></div>
         <div className="zen-transport"><button className="icon-button" aria-label="Previous recording" onClick={() => playNeighbor(-1)}><SkipBack/></button><button className="player-play" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={togglePlayback}>{isPlaying ? <Pause size={26} fill="currentColor"/> : <Play size={26} fill="currentColor"/>}</button><button className="icon-button" aria-label="Next recording" onClick={() => advancePlayback(true)}><SkipForward/></button></div>
         <div className="zen-actions"><button className="text-button" onClick={() => { setZenMode(false); setPlayerExpanded(true); setPlayerTab('queue'); }}><ListMusic size={17}/> Queue · <AnimatedNumber value={queue.length}/></button>{nativeActive && <button className="text-button" onClick={enterPictureInPicture}><Maximize2 size={17}/> Picture-in-picture</button>}</div>
