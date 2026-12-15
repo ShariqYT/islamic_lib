@@ -151,6 +151,9 @@ export function Stage({
         void toggleFullscreen();
         return;
       }
+      // Menus and dialogs own their arrow keys and text shortcuts. In particular,
+      // navigating the player tools must not seek or change volume underneath.
+      if (e.target instanceof Element && e.target.closest('[role="menu"], [role="dialog"]')) return;
       // Block browser-native shortcuts so the desktop app never behaves like a web browser.
       if (e.key === "F5" || e.key === "F7") {
         e.preventDefault();

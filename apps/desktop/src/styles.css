@@ -7627,3 +7627,30 @@ textarea, .app-textarea {
 @media (max-width: 560px) {
   .bp-tool-group .sleep-timer-popover { right: auto; left: calc(50% - 120px); width: min(240px, calc(100vw - 32px)); }
 }
+
+/* Mini-player tools menu keeps the transport and volume uncluttered. */
+.bp-more-anchor { position: relative; flex: 0 0 auto; display: flex; }
+.bp-more { position: relative; }
+.bp-more-indicator { position: absolute; width: 5px; height: 5px; top: 5px; right: 5px; border-radius: 50%; background: var(--accent); }
+.bp-more-anchor > .sleep-timer-wrap { position: absolute; right: 0; bottom: 0; width: 1px; height: 100%; }
+.bp-more-anchor .sleep-timer-up { right: -2px; }
+.bp-tools-menu {
+  z-index: 150; min-width: 246px; max-width: calc(100vw - 24px); padding: 6px;
+  border: 1px solid var(--hairline-strong); border-radius: 15px;
+  background: var(--bg-elev); color: var(--text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, .35); outline: none;
+}
+.bp-tools-label { padding: 8px 10px 5px; color: var(--text-3); font-size: 9px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.bp-tools-item { display: flex; align-items: center; gap: 10px; min-height: 35px; padding: 7px 10px; border-radius: 9px; color: var(--text-2); font-size: 12px; cursor: default; outline: none; }
+.bp-tools-item > svg { flex: 0 0 auto; color: var(--accent); }
+.bp-tools-item > span { flex: 1; min-width: 0; }
+.bp-tools-item[data-highlighted] { color: var(--text); background: var(--surface-2); }
+.bp-tools-item small { color: var(--accent); font-size: 10px; }
+.bp-tools-item kbd { color: var(--text-3); border: 1px solid var(--hairline); border-radius: 5px; padding: 1px 5px; font-size: 10px; }
+.bp-tools-separator { height: 1px; background: var(--hairline); margin: 5px; }
+@media (max-width: 400px) { .bp-more-anchor .sleep-timer-up { right: -70px; max-width: calc(100vw - 24px); } }
+@media (min-width: 701px) and (max-width: 980px) {
+  .bottom-player { height: 78px; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: none; }
+  .bp-left, .bp-center, .bp-right { grid-area: auto; }
+  .bp-right { flex-wrap: nowrap; }
+}

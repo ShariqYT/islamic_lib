@@ -6,6 +6,8 @@ import {
   ChevronUp,
   Heart,
   ListMusic,
+  MoreHorizontal,
+  Moon,
   Pause,
   PictureInPicture2,
   Play,
@@ -25,6 +27,7 @@ import { useLiveProgress } from "../lib/liveProgress";
 import { useSeekDrag } from "../lib/useSeekDrag";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HintTooltip } from "./ui/tooltip";
 import { EqDialog } from "./EqDialog";
 import { ConnectDialog } from "./ConnectDialog";
@@ -94,6 +97,10 @@ export function BottomPlayer() {
 
   const [eqOpen, setEqOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [sleepRequest, setSleepRequest] = useState(0);
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const skipMenuFocus = useRef(false);
+  const sleepActive = usePlayer((s) => s.sleepTimer.kind !== "off");
   useEffect(() => {
     const toggle = () => setEqOpen((v) => !v);
     const toggleConnect = () => setConnectOpen((v) => !v);
@@ -222,56 +229,37 @@ export function BottomPlayer() {
       </div>
 
       <div className="bp-side bp-right">
-        <div className="bp-tool-group" role="group" aria-label="Queue and audio tools">
-          <HintTooltip label="Queue (Q)" side="top">
-            <button className="tool-btn" onClick={openQueue} aria-label="Queue" data-tour="queue">
-              <ListMusic size={16} strokeWidth={1.9} />
-            </button>
-          </HintTooltip>
-          <HintTooltip label="Equalizer (E)" side="top">
-            <button
-              className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-              onClick={() => setEqOpen(true)}
-              aria-label="Open equalizer"
-              aria-haspopup="dialog"
-              data-tour="eq"
-            >
-              <SlidersHorizontal size={16} strokeWidth={1.9} />
-            </button>
-          </HintTooltip>
-          <HintTooltip label="Connect, Cast & Audio Output" side="top">
-            <button
-              className={`tool-btn ${connectOpen ? "active" : ""}`}
-              onClick={() => setConnectOpen(true)}
-              aria-label="Connect, Cast & Audio Output"
-              aria-haspopup="dialog"
-            >
-              <Cast size={16} strokeWidth={1.9} />
-            </button>
-          </HintTooltip>
-        </div>
-        <div className="bp-tool-group" role="group" aria-label="Listening modes">
-          <SleepTimer
+        <div className="bp-more-anchor">
+          <DropdownMenu.Root>
+            <HintTooltip label="Player tools" side="top">
+              <DropdownMenu.Trigger asChild>
+                <button ref={toolsButtonRef} className="tool-btn bp-more" aria-label="Player tools" data-tour="player-tools">
+                  <MoreHorizontal size={19} />
+                  {(equalizerEnabled || sleepActive || miniPlayer) && <span className="bp-more-indicator" aria-hidden="true" />}
+                </button>
+              </DropdownMenu.Trigger>
+            </HintTooltip>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="bp-tools-menu" side="top" align="end" sideOffset={10} collisionPadding={12}
+                onCloseAutoFocus={(event) => { if (skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false; }}>
+                <DropdownMenu.Label className="bp-tools-label">Playback tools</DropdownMenu.Label>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; openQueue(); }}><ListMusic size={16} /><span>Queue</span><kbd>Q</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setEqOpen(true); }}><SlidersHorizontal size={16} /><span>Equalizer</span>{equalizerEnabled && <small>On</small>}<kbd>E</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setConnectOpen(true); }}><Cast size={16} /><span>Connect &amp; audio output</span></DropdownMenu.Item>
+                <DropdownMenu.Separator className="bp-tools-separator" />
+                <DropdownMenu.Label className="bp-tools-label">Listening modes</DropdownMenu.Label>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setSleepRequest((n) => n + 1); }}><Moon size={16} /><span>Sleep timer</span>{sleepActive && <small>On</small>}</DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          <SleepTimer hideTrigger openRequest={sleepRequest} onExternalClose={() => toolsButtonRef.current?.focus()}
             onExpire={() => {
               if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
               usePlayer.setState({ playing: false });
             }}
           />
-          <HintTooltip label="Zen mode (Z)" side="top">
-            <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" data-tour="zen">
-              <Feather size={16} strokeWidth={1.9} />
-            </button>
-          </HintTooltip>
-          <HintTooltip label="Mini player (P)" side="top">
-            <button
-              className={`tool-btn ${miniPlayer ? "active" : ""}`}
-              onClick={toggleMiniPlayer}
-              aria-label="Toggle compact mini player"
-              aria-pressed={miniPlayer}
-            >
-              <PictureInPicture2 size={16} strokeWidth={1.9} />
-            </button>
-          </HintTooltip>
         </div>
         <span className="bp-divider" aria-hidden="true" />
         <div className="bp-volume-wrap" style={{ position: "relative" }}>

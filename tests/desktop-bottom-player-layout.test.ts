@@ -5,11 +5,13 @@ const sleep = readFileSync('apps/desktop/src/components/SleepTimer.tsx', 'utf8')
 const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
 
 describe('desktop bottom player layout', () => {
-  it('groups quick controls without removing functionality', () => {
-    expect(player).toContain('aria-label="Queue and audio tools"');
-    expect(player).toContain('aria-label="Listening modes"');
+  it('puts quick controls in a keyboard-accessible menu without removing functionality', () => {
+    expect(player).toContain('<DropdownMenu.Trigger asChild>');
+    expect(player).toContain('aria-label="Player tools"');
+    expect(player).toContain('Playback tools</DropdownMenu.Label>');
+    expect(player).toContain('Listening modes</DropdownMenu.Label>');
     for (const action of ['openQueue', 'setEqOpen(true)', 'setConnectOpen(true)', 'toggleZenMode', 'toggleMiniPlayer']) expect(player).toContain(action);
-    expect(player).toContain('<SleepTimer');
+    expect(player).toContain('<SleepTimer hideTrigger openRequest={sleepRequest}');
     expect(player).toContain('aria-label="Volume"');
     expect(player).toContain('aria-label="Playback position"');
   });
@@ -18,5 +20,20 @@ describe('desktop bottom player layout', () => {
     expect(css).toContain('grid-template-areas: "track transport" "tools tools"');
     expect(css).toContain('.bp-right { grid-area: tools; flex-wrap: wrap;');
     expect(sleep).toContain('`Sleep timer: ${formatRemaining(remaining ?? 0)}`');
+    expect(sleep).toContain('if (!openRequest) return;');
+    expect(css).toContain('.bp-tools-menu');
+  });
+});
+
+describe('player tools keyboard and guided tour', () => {
+  const stage = readFileSync('apps/desktop/src/components/Stage.tsx', 'utf8');
+  const tour = readFileSync('apps/desktop/src/components/AppTour.tsx', 'utf8');
+  it('does not trigger playback keys while navigating a menu or dialog', () => {
+    expect(stage).toContain(`e.target.closest('[role="menu"], [role="dialog"]')`);
+    expect(sleep).toContain('role="dialog" aria-label="Sleep timer"');
+  });
+  it('keeps the guided tour anchored to the player tools trigger', () => {
+    expect(player).toContain('data-tour="player-tools"');
+    expect(tour.match(/selector: '\[data-tour="player-tools"\]'/g)).toHaveLength(3);
   });
 });
