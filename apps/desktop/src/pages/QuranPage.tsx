@@ -61,11 +61,12 @@ export function QuranPage() {
   if (openSurah !== null) {
     return (
       <QuranReader
+        key={openSurah}
         surahId={openSurah}
         translation={translationCode}
         initialVerse={pendingVerse}
         onBack={() => { setOpenSurah(null); setPendingVerse(null); }}
-        onOpenSurah={(id) => setOpenSurah(id)}
+        onOpenSurah={(id) => { setPendingVerse(null); setOpenSurah(id); }}
       />
     );
   }
@@ -104,6 +105,7 @@ function QuranIndex({
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setError("");
       try {
         const result = await getSurahIndex(translation);
         if (!cancelled) setIndex(result);
@@ -160,7 +162,7 @@ function QuranIndex({
   const khatam = khatamPlan ? khatamStatus(khatamPlan, todayKey) : null;
 
   return (
-    <>
+    <div className="quran-index">
       <div className="page-head">
         <div>
           <span className="eyebrow">THE NOBLE QUR'AN</span>
@@ -186,20 +188,20 @@ function QuranIndex({
         {dailyVerse && (
           <button className="quran-daily-card" onClick={() => onOpenSurah(dailyVerse.surah, dailyVerse.verse)}>
             <span className="eyebrow"><BookOpen size={12} /> VERSE OF THE DAY · {dailyVerse.reference}</span>
-            <p className="quran-arabic-preview" dir="rtl">{dailyVerse.arabic}</p>
+            <p className="quran-arabic-preview" lang="ar" dir="rtl">{dailyVerse.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyVerse.translation}</p>
           </button>
         )}
         {dailyDua && (
           <button className="quran-daily-card" onClick={() => onOpenSurah(dailyDua.surah, dailyDua.verse)}>
             <span className="eyebrow"><HandHeart size={12} /> DU'A OF THE DAY · {dailyDua.theme} ({dailyDua.reference})</span>
-            <p className="quran-arabic-preview" dir="rtl">{dailyDua.arabic}</p>
+            <p className="quran-arabic-preview" lang="ar" dir="rtl">{dailyDua.arabic}</p>
             <p className="quran-translation-preview" dir={translationDirection(translation)}>{dailyDua.translation}</p>
           </button>
         )}
       </div>
 
-      <section className="section">
+      <section className="section quran-planner">
         <div className="section-head">
           <div>
             <span className="eyebrow">COMPLETE THE QUR'AN</span>
@@ -211,7 +213,7 @@ function QuranIndex({
             <p>Choose a pace — the plan splits the 604 pages into daily portions starting on page boundaries.</p>
             <div className="chip-row">
               {khatamDayOptions.map((d) => (
-                <button key={d} className={`filter-chip ${planDays === d ? "selected" : ""}`} onClick={() => setPlanDays(d)}>
+                <button key={d} className={`filter-chip ${planDays === d ? "selected" : ""}`} aria-pressed={planDays === d} onClick={() => setPlanDays(d)}>
                   {d} days
                 </button>
               ))}
@@ -222,11 +224,12 @@ function QuranIndex({
           </div>
         ) : (
           <div className="khatam-card">
-            <div className="khatam-progress">
+            <div className="khatam-progress-heading"><b>Day {khatam.scheduledDay} of {khatamPlan.days}</b><span>{khatam.completed} of {khatamPlan.days} completed</span></div>
+            <div className="khatam-progress" role="progressbar" aria-label="Khatam progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={khatam.percent}>
               <span style={{ width: `${khatam.percent}%` }} />
             </div>
             <p className="online-count">
-              Day {khatam.scheduledDay} of {khatamPlan.days} · {khatam.completed} done · {khatam.pagesPerDay} pages/day · finishes {khatam.finishDate}
+              {khatam.pagesPerDay} pages/day · finishes {khatam.finishDate}
               {khatam.behind > 0 ? ` · ${khatam.behind} day${khatam.behind === 1 ? "" : "s"} behind` : ""}
               {khatam.ahead > 0 ? ` · ${khatam.ahead} day${khatam.ahead === 1 ? "" : "s"} ahead` : ""}
             </p>
@@ -235,13 +238,16 @@ function QuranIndex({
                 Read day {khatam.nextPortion.day}: pages {khatam.nextPortion.fromPage}–{khatam.nextPortion.toPage}
               </Button>
             )}
-            <div className="khatam-days">
+            <p className="khatam-day-hint">Mark each day complete as you finish its reading.</p>
+            <div className="khatam-days" aria-label="Mark reading days complete">
               {khatam.portions.map((portion) => {
                 const done = khatamPlan.done.includes(portion.day);
                 return (
                   <button
                     key={portion.day}
-                    className={`khatam-day ${done ? "done" : ""}`}
+                    className={`khatam-day ${done ? "done" : ""} ${portion.day === khatam.scheduledDay ? "scheduled" : ""}`}
+                    aria-pressed={done}
+                    aria-label={`Day ${portion.day}, pages ${portion.fromPage} to ${portion.toPage}, ${done ? "completed" : "not completed"}`}
                     onClick={() => setKhatamPlan(toggleKhatamDay(khatamPlan, portion.day))}
                     title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} to ${portion.end.surah}:${portion.end.verse})`}
                   >
@@ -277,7 +283,9 @@ function QuranIndex({
         </section>
       )}
 
-      <div className="online-search" style={{ marginTop: 18 }}>
+      <section className="quran-surahs" aria-labelledby="surah-list-heading">
+      <div className="section-head quran-surahs-heading"><div><span className="eyebrow">EXPLORE THE QUR'AN</span><h2 id="surah-list-heading">Surahs</h2></div>{!loading && !error && <span className="online-count">{filtered.length} of {index.length} surahs</span>}</div>
+      <div className="online-search quran-search">
         <Search size={16} />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search surahs by number, name or transliteration…" aria-label="Search surahs" className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" />
       </div>
@@ -293,15 +301,17 @@ function QuranIndex({
               <span className="surah-number">{surah.id}</span>
               <span className="surah-meta">
                 <b>{surah.transliteration}</b>
-                <small>{surah.translation} · {surah.totalVerses} verses · {surah.type === "meccan" ? "Makki" : "Madani"}</small>
+                <small className="surah-meaning">{surah.translation}</small>
+                <small className="surah-facts">{surah.totalVerses} verses · {surah.type === "meccan" ? "Makki" : "Madani"}</small>
               </span>
-              <span className="surah-arabic" dir="rtl">{surah.name}</span>
+              <span className="surah-arabic" lang="ar" dir="rtl">{surah.name}</span>
             </button>
           ))}
           {filtered.length === 0 && <p className="online-count">No surahs match “{search}”.</p>}
         </div>
       )}
-    </>
+      </section>
+    </div>
   );
 }
 
@@ -338,6 +348,10 @@ function QuranReader({
   const [tafsirText, setTafsirText] = useState("");
   const [tafsirLoading, setTafsirLoading] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const setAudioElement = useCallback((node: HTMLAudioElement | null) => {
+    if (!node) audioRef.current?.pause();
+    audioRef.current = node;
+  }, []);
   const playAllRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -448,8 +462,8 @@ function QuranReader({
   const dir = translationDirection(translation);
 
   return (
-    <>
-      <audio ref={audioRef} preload="none" />
+    <div className="quran-reader">
+      <audio ref={setAudioElement} preload="none" />
       <div className="reader-toolbar">
         <Button variant="ghost" size="sm" onClick={onBack}><ChevronLeft size={15} /> All surahs</Button>
         <div className="reader-toolbar-actions">
@@ -464,7 +478,7 @@ function QuranReader({
             <span>Text</span>
             <Slider value={[fontSize]} min={20} max={44} step={1} onValueChange={(v) => setFontSize(v[0]!)} className="w-24" />
           </label>
-          <button className={`filter-chip ${memorise ? "selected" : ""}`} onClick={() => setMemorise(!memorise)} title="Memorisation mode: Arabic stays hidden until you tap a verse">
+          <button className={`filter-chip ${memorise ? "selected" : ""}`} onClick={() => setMemorise(!memorise)} aria-pressed={memorise} title="Memorisation mode: Arabic stays hidden until you tap a verse">
             <Eye size={13} /> Memorise
           </button>
         </div>
@@ -473,7 +487,8 @@ function QuranReader({
       <header className="reader-head">
         <span className="eyebrow">{surah.type === "meccan" ? "MAKKI" : "MADANI"} · {surah.totalVerses} VERSES</span>
         <h1>{surah.transliteration}</h1>
-        <p className="reader-arabic-name" dir="rtl">{surah.name} · {surah.translation}</p>
+        <p className="reader-arabic-name" lang="ar" dir="rtl">{surah.name}</p>
+        <p className="reader-surah-meaning">{surah.translation}</p>
         <p className="online-count">
           Mushaf page {pageOfVerse(firstGlobal)} · Juz {juzOfVerse(firstGlobal)}
           {" · "}
@@ -486,7 +501,7 @@ function QuranReader({
       </header>
 
       {showsBasmalahHeader(surahId) && (
-        <p className="reader-basmalah" dir="rtl" style={{ fontSize: Math.max(20, fontSize - 4) }}>{BASMALAH}</p>
+        <p className="reader-basmalah" lang="ar" dir="rtl" style={{ fontSize: Math.max(20, fontSize - 4) }}>{BASMALAH}</p>
       )}
 
       <div className="reader-verses" ref={scrollRef}>
@@ -512,7 +527,8 @@ function QuranReader({
                   <HintTooltip label={bookmarked ? "Remove bookmark" : "Bookmark this verse"} side="top">
                     <button
                       className={`tool-btn ${bookmarked ? "is-favorite" : ""}`}
-                      aria-label={`Bookmark verse ${verse.id}`}
+                      aria-label={`${bookmarked ? "Remove bookmark from" : "Bookmark"} verse ${verse.id}`}
+                      aria-pressed={bookmarked}
                       onClick={() => toggleBookmark(reference)}
                     >
                       {bookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
@@ -542,7 +558,7 @@ function QuranReader({
                     <Link2 size={14} />
                   </button>
                   </HintTooltip>
-                  <button className="filter-chip" onClick={() => void openTafsir(verse.id)} title={`Tafsir: ${edition.name}`}>
+                  <button className="filter-chip" onClick={() => void openTafsir(verse.id)} aria-expanded={tafsirOpen === verse.id} title={`Tafsir: ${edition.name}`}>
                     Tafsir
                   </button>
                 </span>
@@ -555,7 +571,7 @@ function QuranReader({
                 }}
                 title={memorise ? "Tap to reveal the Arabic" : undefined}
               >
-                <p className={`verse-arabic ${hidden ? "verse-hidden" : ""}`} dir="rtl" style={{ fontSize }}>{verse.text}</p>
+                <p className={`verse-arabic ${hidden ? "verse-hidden" : ""}`} lang="ar" dir="rtl" style={{ fontSize }}>{verse.text}</p>
                 {verse.transliteration && <p className="verse-transliteration" dir="ltr">{verse.transliteration}</p>}
                 <p className="verse-translation" dir={dir}>{verse.translation}</p>
               </button>
@@ -589,6 +605,6 @@ function QuranReader({
           </Button>
         )}
       </div>
-    </>
+    </div>
   );
 }
