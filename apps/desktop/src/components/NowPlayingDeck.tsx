@@ -149,7 +149,7 @@ export function ExpandedStage() {
               ...origin, opacity: 0, borderRadius: 18,
               transition: { default: { type: "spring", stiffness: 210, damping: 22, mass: .9, delay: .08 }, opacity: { duration: .1, delay: .48 } },
             }}
-            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 210, damping: 22, mass: .9 }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 110, damping: 19, mass: 1.15 }}
           >
             <div className="expanded-ambient" aria-hidden />
             {track.artworkUrl && <div className="expanded-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
@@ -162,7 +162,7 @@ export function ExpandedStage() {
 
             <motion.header className="expanded-top" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
-              transition={{ duration: quietMotion ? 0 : .2, delay: quietMotion ? 0 : .2 }}>
+              transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .28 }}>
               <HintTooltip label="Close (Esc)" side="bottom">
                 <button className="icon-btn expanded-close" onClick={() => setExpanded(false)} aria-label="Close full-screen player">
                   <Minimize2 size={20} />
@@ -214,7 +214,7 @@ export function ExpandedStage() {
 
             <motion.div className="expanded-body" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
               exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
-              transition={{ duration: quietMotion ? 0 : .2, delay: quietMotion ? 0 : .2 }}>
+              transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .28 }}>
               <div className="expanded-art-col">
                 <div className="expanded-art-wrap" data-playing={playing}>
                   <div className="playback-art-scale"><Artwork track={track} size="large" className="expanded-art" /></div>

@@ -14,6 +14,8 @@ describe('desktop now playing', () => {
     expect(stage).toContain('y: launcher.top + launcher.height / 2 - (chromeHeight + stageHeight / 2)');
     expect(stage).toContain('initial={quietMotion ? false : { ...origin');
     expect(stage).toContain('...origin, opacity: 0, borderRadius: 18');
+    expect(stage).toContain('stiffness: 110, damping: 19, mass: 1.15');
+    expect(stage).toContain('delay: quietMotion ? 0 : .28');
     expect(stage).toContain('powerMode === "power-saver" || reducedMotion === true');
     expect(app).toContain('expanded: mounted.expanded || expanded');
   });
