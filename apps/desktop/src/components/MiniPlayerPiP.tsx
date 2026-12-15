@@ -1,3 +1,4 @@
+import { HearingVolumeIcon } from "./HearingProtection";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
@@ -12,8 +13,6 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
@@ -316,13 +315,14 @@ export function MiniPlayerPiP() {
 
               <div
                 className="wmp-mini-volume"
+                    data-hearing-volume="wmp-mini-volume"
                 onWheel={(e) => {
                   e.preventDefault();
                   const delta = e.deltaY < 0 ? 1 : -1;
                   setVolume(Math.round(volume) + delta);
                 }}
               >
-                {volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                <HearingVolumeIcon volume={volume} size={14} />
                 <input
                   type="range"
                   aria-label="Volume"

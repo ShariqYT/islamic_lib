@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isHighHearingRisk } from '../apps/desktop/src/lib/hearingProtection';
 
-const player = readFileSync('apps/desktop/src/components/BottomPlayer.tsx', 'utf8');
-const hearing = readFileSync('apps/desktop/src/lib/hearingProtection.ts', 'utf8');
-const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
+const read = (path: string) => readFileSync(`apps/desktop/src/${path}`, 'utf8');
+const alert = read('components/HearingProtection.tsx');
+const hearing = read('lib/hearingProtection.ts');
+const css = read('styles.css');
 
 describe('desktop hearing protection', () => {
   it('warns for high system output or when system volume cannot be read', () => {
@@ -14,17 +15,28 @@ describe('desktop hearing protection', () => {
     expect(isHighHearingRisk(51, null)).toBe(true);
     expect(hearing).toContain('cachedSystemVolume: number | null = null');
     expect(hearing).toContain('if (!isNativeDesktop) return null');
-    expect(player).toContain('systemVolume === null ? "Your player volume is high."');
-    expect(player).not.toContain('Windows volume is ≥80%');
+    expect(alert).toContain('systemVolume === null ? "Your player volume is high."');
   });
-  it('animates from the warning glyph and keeps motion preferences and actions', () => {
-    expect(player).toContain('anchorRef={warningIconRef}');
-    expect(player).toContain('surface.style.transformOrigin = `${x}px ${y}px`');
-    expect(player).toContain('window.innerWidth - width - 12');
-    expect(player).toContain('quietMotion = !!reducedMotion || powerSaver');
-    expect(player).toContain('onDismiss={() => { volumeInputRef.current?.focus(); dismissWarning(); }}');
-    expect(player).toContain('Set player to 50%');
-    expect(css).toContain('--hearing-alert-gap: 26px');
-    expect(player).toContain('getPropertyValue("--hearing-alert-gap")');
+  it('shares one alert across every player volume slider', () => {
+    for (const file of ['components/BottomPlayer.tsx', 'components/NowPlayingDeck.tsx', 'components/MiniPlayerPiP.tsx', 'pages/Pages.tsx']) {
+      expect(read(file)).toContain('data-hearing-volume=');
+      expect(read(file)).toContain('<HearingVolumeIcon');
+      expect(read(file)).not.toContain('useHearingProtection()');
+    }
+    expect(read('main.tsx')).toContain('<HearingProtectionProvider>');
+    expect(alert).toContain('useHearingProtection()');
+    expect(alert).toContain('lastAnchor.current');
+    expect(alert).toContain('find(visibleAnchor)');
+    expect(alert).toContain('MutationObserver(selectAnchor)');
+  });
+  it('anchors to the active glyph and retains motion preferences and actions', () => {
+    expect(alert).toContain('[data-hearing-icon]');
+    expect(alert).toContain('surface.style.transformOrigin = `${x}px ${y}px`');
+    expect(alert).toContain('window.innerWidth - width - 12');
+    expect(alert).toContain('!!reducedMotion || powerSaver');
+    expect(alert).toContain('focusSlider(); dismissWarning();');
+    expect(alert).toContain('focusSlider(); lowerToSafeVolume();');
+    expect(alert).toContain('Set player to 50%');
+    expect(css).toContain('.ear-warning-popover.ear-warning-portal');
   });
 });

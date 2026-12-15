@@ -1,3 +1,4 @@
+import { HearingVolumeIcon } from "./HearingProtection";
 import { AnimatedNumber } from './AnimatedNumber';
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -22,8 +23,6 @@ import {
   Waves,
   Feather,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
@@ -309,6 +308,7 @@ export function ExpandedStage() {
                   </span>
                   <div
                     className="expanded-volume"
+                    data-hearing-volume="expanded-volume"
                     aria-hidden={false}
                     onWheel={(e) => {
                       e.preventDefault();
@@ -316,7 +316,7 @@ export function ExpandedStage() {
                       setVolume(Math.round(volume) + delta);
                     }}
                   >
-                    {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                    <HearingVolumeIcon volume={volume} size={16} />
                     <input
                       aria-label="Volume"
                       type="range"

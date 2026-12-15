@@ -1,7 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  AlertTriangle,
   SlidersHorizontal,
   Cast,
   ChevronUp,
@@ -17,11 +15,9 @@ import {
   SkipBack,
   SkipForward,
   Feather,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
-import { useHearingProtection } from "../lib/hearingProtection";
+import { HearingVolumeIcon, useHearingRisk } from "./HearingProtection";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
@@ -69,14 +65,7 @@ export function BottomPlayer() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setVolume = usePlayer((s) => s.setVolume);
-  const { isEarRisk, showWarningBanner, systemVolume, dismissWarning, lowerToSafeVolume } =
-    useHearingProtection();
-  const reducedMotion = useReducedMotion();
-  const powerSaver = usePlayer((s) => s.powerMode === "power-saver");
-  const quietMotion = !!reducedMotion || powerSaver;
-  const volumeWrapRef = useRef<HTMLDivElement>(null);
-  const warningIconRef = useRef<SVGSVGElement>(null);
-  const volumeInputRef = useRef<HTMLInputElement>(null);
+  const isEarRisk = useHearingRisk();
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
@@ -269,15 +258,7 @@ export function BottomPlayer() {
           />
         </div>
         <span className="bp-divider" aria-hidden="true" />
-        <div className="bp-volume-wrap" ref={volumeWrapRef}>
-          <AnimatePresence>
-            {showWarningBanner && <HearingAlert
-              volume={volume} systemVolume={systemVolume} quietMotion={quietMotion}
-              anchorRef={warningIconRef} wrapRef={volumeWrapRef}
-              onDismiss={() => { volumeInputRef.current?.focus(); dismissWarning(); }}
-              onLower={() => { volumeInputRef.current?.focus(); lowerToSafeVolume(); }}
-            />}
-          </AnimatePresence>
+        <div className="bp-volume-wrap">
           <HintTooltip
             label={
               isEarRisk
@@ -288,21 +269,15 @@ export function BottomPlayer() {
           >
             <div
               className={`bp-volume ${isEarRisk ? "bp-volume-warn" : ""}`}
+              data-hearing-volume="bottom"
               onWheel={(e) => {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 1 : -1;
                 setVolume(Math.round(volume) + delta);
               }}
             >
-              {volume === 0 ? (
-                <VolumeX size={15} />
-              ) : isEarRisk ? (
-                <AlertTriangle ref={warningIconRef} size={14} className="ear-warn-icon" aria-hidden="true" />
-              ) : (
-                <Volume2 size={15} />
-              )}
+              <HearingVolumeIcon volume={volume} size={15} />
               <input
-                ref={volumeInputRef}
                 aria-label="Volume"
                 type="range"
                 min={0}
@@ -325,62 +300,5 @@ export function BottomPlayer() {
       </div>
     </footer>
     </>
-  );
-}
-
-/** Alert surface grows from the volume warning icon, not from the viewport. */
-function HearingAlert({ volume, systemVolume, quietMotion, anchorRef, wrapRef, onDismiss, onLower }: {
-  volume: number; systemVolume: number | null; quietMotion: boolean;
-  anchorRef: RefObject<SVGSVGElement | null>; wrapRef: RefObject<HTMLDivElement | null>;
-  onDismiss: () => void; onLower: () => void;
-}) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    const wrap = wrapRef.current;
-    if (!panel || !wrap) return;
-    const measure = () => {
-      const anchor = anchorRef.current?.getBoundingClientRect();
-      const box = wrap.getBoundingClientRect();
-      const width = panel.offsetWidth;
-      const height = panel.offsetHeight;
-      const left = Math.max(12, Math.min(box.right - width, window.innerWidth - width - 12));
-      panel.style.right = `${box.right - left - width}px`;
-      const x = (anchor ? anchor.left + anchor.width / 2 : box.left + 16) - left;
-      const gap = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--hearing-alert-gap")) || 0;
-      const y = (anchor ? anchor.top + anchor.height / 2 : box.top + box.height / 2) - (box.top - gap - height);
-      const surface = panel.firstElementChild as HTMLElement | null;
-      if (surface) surface.style.transformOrigin = `${x}px ${y}px`;
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(panel);
-    observer.observe(wrap);
-    window.addEventListener("resize", measure);
-    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [anchorRef, wrapRef]);
-  return (
-    <motion.div ref={panelRef} className="ear-warning-popover" role="group" aria-label="Hearing protection">
-      <motion.div className="ear-warning-surface"
-        initial={quietMotion ? false : { scaleX: .08, scaleY: .08, opacity: 1 }}
-        animate={{ scaleX: 1, scaleY: 1, opacity: 1 }}
-        exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
-          scaleX: .08, scaleY: .08, opacity: 0,
-          transition: { default: { type: "spring", stiffness: 260, damping: 22, delay: .07 }, opacity: { duration: .1, delay: .38 } },
-        }}
-        transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 22 }}>
-        <motion.div initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .07 } }}
-          transition={{ duration: quietMotion ? 0 : .16, delay: quietMotion ? 0 : .16 }}>
-          <div className="ear-warning-head"><span className="ear-warning-symbol"><AlertTriangle size={17} /></span><span><small>HEARING PROTECTION</small><b>High listening volume</b></span></div>
-          <p role="alert">{systemVolume === null ? "Your player volume is high." : "Your player and system output levels are high."} Listening loudly for extended periods can affect your hearing.</p>
-          <div className="ear-warning-levels"><span>PLAYER <b>{Math.round(volume)}%</b></span>{systemVolume !== null && <span>SYSTEM <b>{systemVolume}%</b></span>}</div>
-          <div className="ear-warning-actions">
-            <button type="button" className="ear-warning-secondary" onClick={onDismiss}>Dismiss</button>
-            <button type="button" className="ear-warning-primary" onClick={onLower}>Set player to 50%</button>
-          </div>
-        </motion.div>
-      </motion.div>
-    </motion.div>
   );
 }

@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 import { App } from "./App";
+import { HearingProtectionProvider } from "./components/HearingProtection";
 import { usePlayer } from "./stores/player";
 import "./inter-fonts.css";
 import "./index.css";
@@ -17,7 +18,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>
       <PowerAwareMotion>
-        <App />
+        <HearingProtectionProvider><App /></HearingProtectionProvider>
       </PowerAwareMotion>
     </HashRouter>
   </React.StrictMode>,

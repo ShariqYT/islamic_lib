@@ -1,3 +1,4 @@
+import { HearingVolumeIcon } from "../components/HearingProtection";
 import { AnimatedNumber } from '../components/AnimatedNumber';
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -2308,8 +2309,10 @@ function SettingRange({ title, value, min, max, onChange, suffix }: { title: str
   return (
     <div className="setting-row">
       <div className="label"><b>{title}</b><small>Saved locally in player preferences</small></div>
-      <div className="range-wrap">
+      <div className="range-wrap" data-hearing-volume={title === "Default volume" ? "settings" : undefined}>
+        {title === "Default volume" && <HearingVolumeIcon volume={value} />}
         <Slider
+          aria-label={title}
           value={[value]}
           min={min}
           max={max}

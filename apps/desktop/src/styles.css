@@ -7811,3 +7811,6 @@ textarea, .app-textarea {
 @media (max-width: 480px) {
   .expanded-stage .expanded-top-center { display: none; }
 }
+
+/* Render the shared hearing warning above player overlays without clipping. */
+.ear-warning-popover.ear-warning-portal { position: fixed; bottom: auto !important; right: auto; z-index: 10000 !important; }
