@@ -16,6 +16,18 @@ describe('desktop artwork and visualization', () => {
     expect(visualizerBarCount(100, 52, 96)).toBe(20);
     expect(visualizerBarCount(400, 40, 96)).toBe(40);
   });
+  it('gives live lyrics an artwork-coloured glow and visible bidirectional fill', () => {
+    const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
+    const website = readFileSync('app/styles/player.css', 'utf8');
+    expect(website).toContain('.player-lyric-words { text-shadow:');
+    expect(css).toContain('--lyric-highlight: color-mix(in srgb, var(--lyric-accent, var(--accent)) 65%, white)');
+    expect(css).toContain('0 0 12px color-mix(in srgb, var(--lyric-highlight) 65%, transparent)');
+    expect(css).toContain('var(--lyric-highlight) 38%, transparent');
+    expect(css).toContain('.catalog-lyric-line.lyric-current:dir(rtl)::before');
+    expect(css).toContain('.lyric-current :is(.lyric-sub, .lyric-translation) { color: inherit; opacity: .9; }');
+    expect(css).toContain(':root[data-mode="light"] .expanded-stage .catalog-live-lyrics');
+    expect(css).toContain(':root[data-power="power-saver"] *');
+  });
   it('uses artwork for lyric accents and suppresses theme glows over artwork', () => {
     const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
     const stage = readFileSync('apps/desktop/src/components/NowPlayingDeck.tsx', 'utf8');

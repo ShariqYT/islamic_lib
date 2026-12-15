@@ -7965,3 +7965,31 @@ textarea, .app-textarea {
   .online-catalog .station-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .catalog-results-head { align-items: center; }
 }
+
+/* Match the website's artwork-coloured live lyric treatment. */
+.expanded-stage .expanded-tab-panel .catalog-live-lyrics {
+  --lyric-highlight: color-mix(in srgb, var(--lyric-accent, var(--accent)) 65%, white);
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.expanded-stage .catalog-live-lyrics .catalog-lyric-line { margin: 3px 0; border-radius: 15px; }
+.expanded-stage .catalog-live-lyrics .catalog-lyric-line.lyric-current {
+  color: color-mix(in srgb, var(--lyric-highlight) 30%, white);
+  border-color: color-mix(in srgb, var(--lyric-highlight) 30%, transparent);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--lyric-highlight) 14%, var(--bg-elev)), color-mix(in srgb, var(--lyric-highlight) 23%, var(--bg-elev)));
+  box-shadow: 0 8px 28px #0004, 0 0 22px color-mix(in srgb, var(--lyric-highlight) 24%, transparent);
+}
+.expanded-stage .catalog-live-lyrics .catalog-lyric-line.lyric-current::before {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lyric-highlight) 16%, transparent), color-mix(in srgb, var(--lyric-highlight) 38%, transparent));
+  border-bottom: 2px solid color-mix(in srgb, var(--lyric-highlight) 85%, white);
+}
+.expanded-stage .catalog-live-lyrics .catalog-lyric-line.lyric-current:dir(rtl)::before {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--lyric-highlight) 16%, transparent), color-mix(in srgb, var(--lyric-highlight) 38%, transparent));
+}
+.expanded-stage .catalog-live-lyrics .lyric-current .catalog-lyric-seek {
+  color: inherit;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--lyric-highlight) 65%, transparent), 0 0 25px color-mix(in srgb, var(--lyric-highlight) 38%, transparent);
+}
+.expanded-stage .catalog-live-lyrics .lyric-current :is(.lyric-sub, .lyric-translation) { color: inherit; opacity: .9; }
+:root[data-mode="light"] .expanded-stage .catalog-live-lyrics .catalog-lyric-line.lyric-current { color: color-mix(in srgb, var(--lyric-accent, var(--accent)) 65%, #171820); }
+:root[data-mode="light"] .expanded-stage .catalog-live-lyrics .lyric-current .catalog-lyric-seek { text-shadow: 0 0 14px color-mix(in srgb, var(--lyric-highlight) 30%, transparent); }
