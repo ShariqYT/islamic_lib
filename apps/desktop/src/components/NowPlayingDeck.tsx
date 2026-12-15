@@ -1,9 +1,10 @@
 import { AnimatedNumber } from './AnimatedNumber';
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BarChart3,
+  AudioLines,
   Cast,
   ChevronDown,
   ChevronUp,
@@ -100,6 +101,19 @@ export function ExpandedStage() {
   }, [expanded, setExpanded]);
 
   const favorite = track ? favorites.includes(track.id) : false;
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerMode === "power-saver" || reducedMotion === true;
+  // The mini player remains mounted behind this surface, so both directions
+  // can use its expand control as the same visual anchor.
+  const launcher = document.querySelector<HTMLElement>(".bp-expand")?.getBoundingClientRect();
+  const chromeHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--chrome-h")) || 40;
+  const stageHeight = Math.max(1, window.innerHeight - chromeHeight);
+  const origin = launcher ? {
+    x: launcher.left + launcher.width / 2,
+    y: launcher.top + launcher.height / 2 - chromeHeight,
+    scaleX: Math.max(.02, launcher.width / window.innerWidth),
+    scaleY: Math.max(.02, launcher.height / stageHeight),
+  } : { x: window.innerWidth / 2, y: stageHeight, scaleX: .18, scaleY: .08 };
 
   useEffect(() => {
     if (!expanded || !isCatalogTrack || !track?.slug) {
@@ -128,14 +142,14 @@ export function ExpandedStage() {
           <motion.div
             className="expanded-stage"
             key="expanded"
-            initial={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.65 }}
-            animate={{ y: "0%", opacity: 1 }}
-            exit={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.45 }}
-            transition={
-              powerMode === "power-saver"
-                ? { duration: 0 }
-                : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
-            }
+            style={{ transformOrigin: `${origin.x}px ${origin.y}px` }}
+            initial={quietMotion ? false : { scaleX: origin.scaleX, scaleY: origin.scaleY, opacity: 1, borderRadius: 18 }}
+            animate={{ scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+              scaleX: origin.scaleX, scaleY: origin.scaleY, opacity: 0, borderRadius: 18,
+              transition: { default: { type: "spring", stiffness: 210, damping: 22, mass: .9, delay: .08 }, opacity: { duration: .1, delay: .48 } },
+            }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 210, damping: 22, mass: .9 }}
           >
             <div className="expanded-ambient" aria-hidden />
             {track.artworkUrl && <div className="expanded-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
@@ -146,7 +160,9 @@ export function ExpandedStage() {
             )}
             <div className="expanded-grain" aria-hidden />
 
-            <header className="expanded-top">
+            <motion.header className="expanded-top" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
+              transition={{ duration: quietMotion ? 0 : .2, delay: quietMotion ? 0 : .2 }}>
               <HintTooltip label="Close (Esc)" side="bottom">
                 <button className="icon-btn expanded-close" onClick={() => setExpanded(false)} aria-label="Close full-screen player">
                   <Minimize2 size={20} />
@@ -194,9 +210,11 @@ export function ExpandedStage() {
                   }}
                 />
               </div>
-            </header>
+            </motion.header>
 
-            <div className="expanded-body">
+            <motion.div className="expanded-body" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
+              transition={{ duration: quietMotion ? 0 : .2, delay: quietMotion ? 0 : .2 }}>
               <div className="expanded-art-col">
                 <div className="expanded-art-wrap" data-playing={playing}>
                   <div className="playback-art-scale"><Artwork track={track} size="large" className="expanded-art" /></div>
@@ -319,7 +337,7 @@ export function ExpandedStage() {
                 catalogLyricsState={catalogLyricsState}
                 onRetryLyrics={() => setLyricsRetryKey((key) => key + 1)}
               />
-            </div>
+            </motion.div>
           </motion.div>
         ) : null)}
     </AnimatePresence>
@@ -608,9 +626,10 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
   const current = currentLine;
   if (!lines || !lines.length)
     return (
-      <div className="lyrics-panel">
-        <span className="overline">NO LYRICS AVAILABLE</span>
-        <p>No embedded or sidecar lyrics were found for this recording.</p>
+      <div className="lyrics-panel lyrics-empty">
+        <span className="lyrics-empty-icon" aria-hidden="true"><AudioLines size={22} /></span>
+        <b>No lyrics found</b>
+        <p>This recording doesn’t have embedded or sidecar lyrics.</p>
       </div>
     );
   return (
