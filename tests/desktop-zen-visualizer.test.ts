@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+const read = (path: string) => readFileSync(`apps/desktop/src/${path}`, 'utf8');
+const zen = read('components/ZenMode.tsx');
+const stage = read('components/NowPlayingDeck.tsx');
+const visualizer = read('components/AudioVisualizer.tsx');
+const css = read('styles.css');
+
+describe('desktop zen and now playing visualizers', () => {
+  it('puts visualizers in visible content instead of behind opaque panels', () => {
+    expect(stage).toContain('className="now-playing-visualizer"');
+    expect(zen).toContain('className="zen-visualizer"');
+    expect(stage).not.toContain('className="expanded-viz-bg"');
+    expect(zen).not.toContain('className="zen-viz-bg"');
+    expect(css).toContain('.zen-visualizer { width: min(500px, 78vw)');
+    expect(css).toContain('.expanded-stage .now-playing-visualizer');
+    expect(visualizer).toContain('Math.pow(frequencyBandLevel(data, i, count), .72)');
+  });
+  it('uses untransformed canvas dimensions while surfaces animate open', () => {
+    expect(visualizer).toContain('canvas.clientWidth || box.width');
+    expect(visualizer).toContain('canvas.clientHeight || box.height');
+  });
+  it('morphs Zen from its launcher and back while preserving quiet motion', () => {
+    expect(zen).toContain('expanded ? ".zen-entry" : ".bp-more"');
+    expect(zen).toContain('scaleX: rect.width / window.innerWidth');
+    expect(zen).toContain('initial={quietMotion ? false : { ...originRef.current');
+    expect(zen).toContain('...originRef.current, opacity: 0, borderRadius: 16');
+    expect(zen).toContain('powerMode === "power-saver" || !!reducedMotion');
+    expect(zen).toContain('className="zen-foreground"');
+    expect(css).toContain('.zen-idle:focus-within');
+  });
+});

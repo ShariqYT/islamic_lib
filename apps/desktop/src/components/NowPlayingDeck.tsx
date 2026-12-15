@@ -150,11 +150,6 @@ export function ExpandedStage() {
           >
             <div className="expanded-ambient" aria-hidden />
             {track.artworkUrl && <div className="expanded-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
-            {powerMode !== "power-saver" && (
-              <div className="expanded-viz-bg" aria-hidden>
-                <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
-              </div>
-            )}
             <div className="expanded-grain" aria-hidden />
 
             <motion.header className="expanded-top" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
@@ -212,6 +207,9 @@ export function ExpandedStage() {
                 <h1 title={track.title}>{track.title}</h1>
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
+                <div className="now-playing-visualizer" aria-hidden="true">
+                  <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+                </div>
                 <div className="seek-bar expanded-seek">
                   <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" />
                   <div className="seek-times">

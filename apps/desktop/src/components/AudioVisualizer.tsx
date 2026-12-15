@@ -144,8 +144,10 @@ export function AudioVisualizer({
     const resize = () => {
       const box = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const cssWidth = Math.max(1, box.width);
-      const cssHeight = Math.max(1, box.height);
+      // Layout dimensions ignore the stage's opening transform. Measuring the
+      // scaled bounding box would permanently leave the canvas at icon size.
+      const cssWidth = Math.max(1, canvas.clientWidth || box.width);
+      const cssHeight = Math.max(1, canvas.clientHeight || box.height);
       canvas.width = Math.max(1, Math.round(cssWidth * ratio));
       canvas.height = Math.max(1, Math.round(cssHeight * ratio));
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -268,7 +270,7 @@ export function AudioVisualizer({
               freqBuf = new Uint8Array(analyser.frequencyBinCount);
             analyser.getByteFrequencyData(freqBuf);
             updateBeat(bassOf(freqBuf), dt);
-            const mix = energy * (1 + beatEnv * 0.28);
+            const mix = energy * (1.6 + beatEnv * 0.28);
             for (let i = 0; i < timeBuf.length; i++)
               timeBuf[i] = Math.max(0, Math.min(255, Math.round(128 + (timeBuf[i] - 128) * mix)));
             return timeBuf;
@@ -342,7 +344,7 @@ export function AudioVisualizer({
           fill.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .95)`);
           context.fillStyle = fill;
           for (let i = 0; i < count; i++) {
-            const raw = frequencyBandLevel(data, i, count);
+            const raw = Math.pow(frequencyBandLevel(data, i, count), .72);
             const sample = smoothBar(i, raw);
             const h = Math.max(2, sample * mid * 0.92);
             context.globalAlpha = 0.3 + sample * 0.6;
@@ -362,7 +364,7 @@ export function AudioVisualizer({
           fill.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .35)`);
           context.fillStyle = fill;
           for (let i = 0; i < count; i++) {
-            const raw = frequencyBandLevel(data, i, count);
+            const raw = Math.pow(frequencyBandLevel(data, i, count), .72);
             const sample = smoothBar(i, raw);
             const h = Math.max(2, sample * height * 0.9);
             context.globalAlpha = 0.25 + sample * 0.65;
