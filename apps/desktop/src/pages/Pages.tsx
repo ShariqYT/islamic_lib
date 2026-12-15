@@ -57,8 +57,6 @@ import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
 import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
 import { Card3D } from "../components/ui/3d-card";
-import { Spotlight } from "../components/ui/spotlight";
-import { BackgroundBeams } from "../components/ui/background-beams";
 import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -262,7 +260,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
 
   if (!available.length) {
     return (
-      <>
+      <div className="listening-room listening-room--empty">
         <Heading page="home" />
         <div className="hero-empty">
           <div className="hero-empty-copy">
@@ -361,7 +359,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
             </button>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -373,7 +371,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   };
 
   return (
-    <>
+    <div className="listening-room">
       <Heading page="home">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button variant="ghost" onClick={onImportFolder}>
@@ -439,19 +437,12 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
       ) : (
         <>
           <section className="hero-now">
-            {powerMode !== "power-saver" && <Spotlight fill="var(--accent)" />}
-            {powerMode === "performance" && <BackgroundBeams />}
             <div className="hero-now-text">
               <span className="eyebrow">
                 <ContextIcon size={13} /> FEATURED IN YOUR ROOM
               </span>
-              <h2>
-                Made for <em>stillness.</em>
-              </h2>
-              <p>
-                <strong>{spotlight.title}</strong> · {spotlight.reciter}
-                {spotlight.album ? ` — ${spotlight.album}` : ""}
-              </p>
+              <h2 title={spotlight.title}>{spotlight.title}</h2>
+              <p>{spotlight.reciter}{spotlight.album ? ` · ${spotlight.album}` : ""}</p>
               <div className="hero-now-actions">
                 <MagneticButton className="btn btn-primary" onClick={() => play(spotlight.id)}>
                   <Play size={15} fill="currentColor" /> Play featured
@@ -579,7 +570,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
 
           <div
             className="stats-two-col"
-            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18, marginTop: 8 }}
+            style={{ marginTop: 8 }}
           >
             <section className="stats-panel">
               <span className="eyebrow">LOCAL-FIRST AUDIO</span>
@@ -589,7 +580,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
               <p style={{ fontSize: 12, color: "var(--text-2)" }}>
                 This player reads supported metadata and streams files locally. You can also remove any individual recording from your library at any time.
               </p>
-              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+              <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                 <button className="btn btn-ghost btn-sm" onClick={() => setPage("folders")}>
                   Manage folders &amp; files <ArrowUpRight size={14} />
                 </button>
@@ -642,7 +633,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
 
