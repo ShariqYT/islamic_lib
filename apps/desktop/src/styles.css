@@ -7977,3 +7977,14 @@ textarea, .app-textarea {
 .expanded-stage .catalog-live-lyrics .lyric-current :is(.lyric-sub, .lyric-translation) { color: inherit; opacity: .9; }
 :root[data-mode="light"] .expanded-stage .catalog-live-lyrics .catalog-lyric-line.lyric-current { color: color-mix(in srgb, var(--lyric-accent, var(--accent)) 65%, #171820); }
 :root[data-mode="light"] .expanded-stage .catalog-live-lyrics .lyric-current .catalog-lyric-seek { text-shadow: 0 0 14px color-mix(in srgb, var(--lyric-highlight) 30%, transparent); }
+
+/* Collection covers: three real covers fanned behind the leading recording. */
+.artwork-stack { position: relative; width: 100%; height: 100%; min-width: 0; isolation: isolate; }
+.artwork-stack-layer { position: absolute; width: 70%; height: 70%; left: 8%; top: 21%; border-radius: 13%; overflow: hidden; box-shadow: 0 4px 15px #0005, 0 0 0 1px #ffffff26; background: var(--surface-2); }
+.artwork-stack-layer--0 { z-index: 3; }
+.artwork-stack-layer--1 { z-index: 2; transform: translate(16%, -13%) rotate(5deg); filter: brightness(.87); }
+.artwork-stack-layer--2 { z-index: 1; transform: translate(30%, -25%) rotate(10deg); filter: brightness(.72); }
+.artwork-stack-layer .art, .artwork-stack-layer .artwork-placeholder { width: 100%; height: 100%; border-radius: 0; }
+.artwork-stack--compact { width: 52px; height: 52px; flex: 0 0 52px; }
+.artwork-stack--compact .artwork-placeholder img { max-width: 55%; }
+.tile-cover .artwork-stack .art { border-radius: 0; }

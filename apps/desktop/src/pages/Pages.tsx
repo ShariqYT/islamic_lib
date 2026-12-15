@@ -55,7 +55,8 @@ import { themes, surfaceMaterials } from "../lib/themes";
 import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
 import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
-import { Artwork, ArtworkPlaceholder } from "../components/Artwork";
+import { Artwork } from "../components/Artwork";
+import { ArtworkStack } from "../components/ArtworkStack";
 import { MagneticButton } from "../components/ui/magnetic-button";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -749,7 +750,7 @@ function AlbumsPage() {
         </Heading>
         <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
           <div className="hero-now-art" style={{ width: 120, height: 120 }}>
-            <Artwork track={first} />
+            <ArtworkStack tracks={allItems} />
           </div>
           <div className="hero-now-text">
             <span className="eyebrow">ALBUM · {first.year || "YEAR NOT TAGGED"}</span>
@@ -816,7 +817,7 @@ function AlbumsPage() {
                 }}
               >
                 <div className="tile-cover">
-                  <Artwork track={t} />
+                  <ArtworkStack tracks={list} />
                   <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
                 </div>
                 <div className="tile-name">{album}</div>
@@ -885,8 +886,8 @@ function RecitersPage() {
           </button>
         </Heading>
         <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
-          <div className="hero-now-art" style={{ width: 110, height: 110, background: "var(--surface-2)", display: "grid", placeItems: "center", borderRadius: 22, color: "var(--accent)" }}>
-            <Mic2 size={40} />
+          <div className="hero-now-art" style={{ width: 110, height: 110 }}>
+            <ArtworkStack tracks={allItems} />
           </div>
           <div className="hero-now-text">
             <span className="eyebrow">ARTIST TAG FROM YOUR FILES</span>
@@ -931,7 +932,7 @@ function RecitersPage() {
         />
       ) : (
         <div className="tile-grid">
-          {filteredNames.map((name, i) => {
+          {filteredNames.map((name) => {
             const list = tracks.filter((t) => t.reciter === name);
             return (
               <button
@@ -942,9 +943,9 @@ function RecitersPage() {
                   setReciterQuery("");
                 }}
               >
-                <div className={`reciter-portrait portrait-${i % 8}`}>
-                  <span>{name.split(" ").at(-1)?.[0]}</span>
-                  <i />
+                <div className="tile-cover">
+                  <ArtworkStack tracks={list} />
+                  <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
                 </div>
                 <div className="tile-name">{name}</div>
                 <div className="tile-sub">{list.length} recordings · {[...new Set(list.map((t) => t.album))].length} albums</div>
@@ -1043,7 +1044,7 @@ function PlaylistsPage() {
         </Heading>
         <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center" }}>
           <div className="hero-now-art" style={{ width: 110, height: 110 }}>
-            {activeTracks[0] ? <Artwork track={activeTracks[0]} /> : <ArtworkPlaceholder />}
+            <ArtworkStack tracks={activeTracks} />
           </div>
           <div className="hero-now-text">
             <span className="eyebrow">YOUR COLLECTION · {activeTracks.length} RECORDINGS</span>
@@ -1171,18 +1172,16 @@ function PlaylistsPage() {
       ) : (
         <div className="tile-grid">
           {filteredPlaylists.map((p) => {
-            const track = p.ids[0]
-              ? resolveTrackRefs([p.ids[0]], tracks, snapshots)[0]
-              : undefined;
+            const playlistTracks = resolveTrackRefs(p.ids, tracks, snapshots);
             return (
-              <article className="tile" key={p.id} style={{ cursor: "pointer" }}>
-                <div className="tile-cover" onClick={() => setActive(p.id)} role="button">
-                  {track ? <Artwork track={track} /> : <ArtworkPlaceholder />}
+              <button type="button" className="tile" key={p.id} onClick={() => setActive(p.id)}>
+                <div className="tile-cover">
+                  <ArtworkStack tracks={playlistTracks} />
                   <div className="tile-play"><span><ArrowUpRight size={18} /></span></div>
                 </div>
-                <div className="tile-name" onClick={() => setActive(p.id)} role="button">{p.name}</div>
+                <div className="tile-name">{p.name}</div>
                 <div className="tile-sub">{p.ids.length} recordings · YOUR COLLECTION</div>
-              </article>
+              </button>
             );
           })}
         </div>
@@ -1695,10 +1694,11 @@ function FoldersPage({ onImportFolder }: { onImportFolder: () => void }) {
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {folders.map((folder) => {
-              const count = allTracks.filter((t) => isPathInside(folder, t.path)).length;
+              const folderTracks = allTracks.filter((t) => isPathInside(folder, t.path));
+              const count = folderTracks.length;
               return (
                 <div key={folder} className="stats-panel folder-row">
-                  <span className="folder-icon"><FolderPlus size={16} /></span>
+                  <ArtworkStack tracks={folderTracks} compact />
                   <span className="folder-path" title={folder}>{folder}</span>
                   <span className="eyebrow">{count} TRACKS</span>
                   <button
