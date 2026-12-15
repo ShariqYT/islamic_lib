@@ -29,8 +29,16 @@ describe('desktop zen and now playing visualizers', () => {
     expect(css).toContain('.zen-artwork-backdrop { opacity: .84; }');
     expect(css).not.toContain(':root[data-power="power-saver"] .zen-artwork-backdrop,');
     expect(css).toContain(':root[data-power="power-saver"] .zen-artwork-backdrop { opacity: .38; }');
-    expect(css).toContain('.zen-tools .icon-button-badge { top: 4px; right: 4px; width: 6px');
+    expect(css).toContain('.zen-tools .icon-button-badge { display: none; }');
     expect(css).toContain('.zen-idle .zen-album, .zen-idle .zen-artist { opacity: 1; }');
+  });
+  it('aligns the sleep timer with the other Zen tools in either state', () => {
+    expect(css).toContain('.zen-tools > .zen-tool, .zen-tools > .sleep-timer-wrap { flex: 0 0 40px; width: 40px; height: 40px; }');
+    expect(css).toContain('.zen-tools .sleep-timer-wrap > .icon-button.is-active');
+    expect(css).toContain('.zen-tools :is(.zen-tool, .sleep-timer-wrap > .icon-button):focus-visible');
+    expect(css).toContain('@media (max-width: 280px)');
+    const sleep = read('components/SleepTimer.tsx');
+    expect(sleep).toContain('Sleep timer: ${formatRemaining(remaining ?? 0)}');
   });
   it('uses untransformed canvas dimensions while surfaces animate open', () => {
     expect(visualizer).toContain('canvas.clientWidth || box.width');
