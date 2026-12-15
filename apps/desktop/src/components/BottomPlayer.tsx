@@ -347,7 +347,8 @@ function HearingAlert({ volume, systemVolume, quietMotion, anchorRef, wrapRef, o
       const left = Math.max(12, Math.min(box.right - width, window.innerWidth - width - 12));
       panel.style.right = `${box.right - left - width}px`;
       const x = (anchor ? anchor.left + anchor.width / 2 : box.left + 16) - left;
-      const y = (anchor ? anchor.top + anchor.height / 2 : box.top + box.height / 2) - (box.top - 14 - height);
+      const gap = Number.parseFloat(getComputedStyle(panel).getPropertyValue("--hearing-alert-gap")) || 0;
+      const y = (anchor ? anchor.top + anchor.height / 2 : box.top + box.height / 2) - (box.top - gap - height);
       const surface = panel.firstElementChild as HTMLElement | null;
       if (surface) surface.style.transformOrigin = `${x}px ${y}px`;
     };

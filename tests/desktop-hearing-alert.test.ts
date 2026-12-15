@@ -24,6 +24,7 @@ describe('desktop hearing protection', () => {
     expect(player).toContain('quietMotion = !!reducedMotion || powerSaver');
     expect(player).toContain('onDismiss={() => { volumeInputRef.current?.focus(); dismissWarning(); }}');
     expect(player).toContain('Set player to 50%');
-    expect(css).toContain('bottom: calc(100% + 14px) !important');
+    expect(css).toContain('--hearing-alert-gap: 26px');
+    expect(player).toContain('getPropertyValue("--hearing-alert-gap")');
   });
 });

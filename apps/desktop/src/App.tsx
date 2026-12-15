@@ -15,6 +15,7 @@ import {
   Headphones,
   Heart,
   Home,
+  Info,
   ListMusic,
   ListOrdered,
   MoonStar,
@@ -740,14 +741,14 @@ export function App() {
           {toast && (
             <motion.div
               className="toast"
-              role="status"
-              onClick={() => setToast("")}
               initial={quietMotion ? false : { opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -12 }}
               transition={quietMotion ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             >
-              {toast}
+              <span className="toast-icon" aria-hidden="true"><Info size={16} /></span>
+              <span className="toast-message" role="status">{toast}</span>
+              <button className="toast-dismiss" type="button" aria-label="Dismiss notification" onClick={() => setToast("")}><X size={15} /></button>
               <span className="toast-progress" aria-hidden="true"><span key={toastRevision} className="toast-progress-fill" style={{ animationDuration: `${TOAST_DURATION_MS}ms` }}/></span>
             </motion.div>
           )}

@@ -13,6 +13,12 @@ describe('desktop toast animation', () => {
     expect(css).toMatch(/\.toast-positioner \.toast\s*\{[^}]*position:\s*relative;[^}]*transform:\s*none/s);
     expect(css).not.toContain('@keyframes toast-in');
   });
+  it('has an accessible dismiss control and contains the progress bar', () => {
+    expect(app).toContain('className="toast-message" role="status"');
+    expect(app).toContain('aria-label="Dismiss notification"');
+    expect(css).toContain('padding: 12px 12px 15px; border-radius: 16px; overflow: hidden');
+    expect(css).toContain(':root[data-power="power-saver"] .toast-progress-fill { animation: none; }');
+  });
   it('honours reduced motion and clears the dismissal timer', () => {
     expect(app).toContain('initial={quietMotion ? false : { opacity: 0, y: -20 }}');
     expect(app).toContain('useEffect(() => () => window.clearTimeout(toastTimer.current), []);');
