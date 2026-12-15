@@ -30,6 +30,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
+import { readPreviewArtwork } from "./lib/preview-artwork";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
@@ -127,7 +128,11 @@ const TOAST_DURATION_MS = 4500;
 export function App() {
   const previewFileInput = useRef<HTMLInputElement>(null);
   const previewUrls = useRef<string[]>([]);
-  useEffect(() => () => { previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; }, []);
+  const previewMounted = useRef(false);
+  useEffect(() => {
+    previewMounted.current = true;
+    return () => { previewMounted.current = false; previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; };
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
@@ -647,9 +652,16 @@ export function App() {
           });
           if (duration <= 0) { URL.revokeObjectURL(path); previewUrls.current = previewUrls.current.filter((url) => url !== path); return null; }
           const title = file.name.replace(/\.[^.]+$/, "") || file.name;
-          const lyrics = await sidecars.get(title.toLowerCase())?.text().catch(() => "");
-          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, source: "local" };
+          const [lyrics, artwork] = await Promise.all([
+            sidecars.get(title.toLowerCase())?.text().catch(() => "") ?? Promise.resolve(""),
+            readPreviewArtwork(file),
+          ]);
+          if (!previewMounted.current) return null;
+          const artworkUrl = artwork ? URL.createObjectURL(artwork) : null;
+          if (artworkUrl) previewUrls.current.push(artworkUrl);
+          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, artworkUrl, source: "local" };
         })).then((items) => {
+          if (!previewMounted.current) return;
           const added = items.filter((item): item is import("./types").Track => item !== null);
           usePlayer.getState().setTracks([...usePlayer.getState().tracks, ...added]);
           notify(added.length ? `Added ${added.length} recording${added.length === 1 ? "" : "s"} for this preview session.` : "No playable audio files were selected.");
