@@ -31,6 +31,17 @@ describe('desktop queue layout', () => {
     expect(css).toContain('.queue-page .queue-page-row .queue-controls { display: flex; }');
     expect(css).toContain('input.queue-snapshot-name { width: auto !important');
   });
+  it('prioritises titles while retaining real queue metadata', () => {
+    expect(queue).toContain('libraryMetadataColumns(resolvedQueue.map(({ track }) => track))');
+    expect(queue).toContain('meaningfulLibraryReciter(currentTrack.reciter)');
+    expect(queue).toContain('meaningfulLibraryAlbum(currentTrack.album)');
+    expect(queue).toContain('isCurrent && playing ?');
+    expect(queue).toContain('dir="auto"');
+    expect(queue).toContain('queue-mobile-detail');
+    expect(css).toContain('.queue-page.no-reciters .queue-reciter, .queue-page.no-albums .queue-album { display: none; }');
+    expect(css).toContain('.queue-page .row-track .meta b { display: -webkit-box;');
+    expect(css).toContain('grid-column: 6');
+  });
   it('keeps reorder and snapshot restore working in the player store', () => {
     const old = usePlayer.getState();
     usePlayer.setState({ queue: ['one', 'two', 'three'], queueSnapshots: [] });

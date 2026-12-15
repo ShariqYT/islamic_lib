@@ -48,7 +48,7 @@ import {
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { isOfflineTrack, offlineTracks, resolveTrackRefs } from "../lib/library";
-import { availableLibrarySort, libraryMetadataColumns, librarySortOptions } from "../lib/libraryPresentation";
+import { availableLibrarySort, libraryMetadataColumns, librarySortOptions, meaningfulLibraryAlbum, meaningfulLibraryReciter } from "../lib/libraryPresentation";
 import type { LibrarySort } from "../lib/libraryPresentation";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
@@ -1333,13 +1333,14 @@ function QueuePage() {
     [resolvedQueue, queueQuery],
   );
 
+  const metadata = useMemo(() => libraryMetadataColumns(resolvedQueue.map(({ track }) => track)), [resolvedQueue]);
   const currentTrack = useMemo(
     () => resolvedQueue.find((item) => item.track.id === currentId)?.track ?? null,
     [resolvedQueue, currentId],
   );
 
   return (
-    <div className="queue-page">
+    <div className={`queue-page ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"}`}>
       <Heading page="queue">
         <div className="queue-head-actions">
           {resolvedQueue.length > 2 && (
@@ -1377,10 +1378,11 @@ function QueuePage() {
           <div className="hero-now-text">
             <span className="eyebrow">{playing ? "NOW PLAYING" : "CURRENT RECORDING · PAUSED"}</span>
             <h2 title={currentTrack.title}>{currentTrack.title}</h2>
-            <p>
-              {currentTrack.reciter}
-              {currentTrack.album ? ` · ${currentTrack.album}` : ""} · {formatTime(currentTrack.duration)}
-            </p>
+            <p>{[
+              meaningfulLibraryReciter(currentTrack.reciter) ? currentTrack.reciter : null,
+              meaningfulLibraryAlbum(currentTrack.album) ? currentTrack.album : null,
+              formatTime(currentTrack.duration),
+            ].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
       )}
@@ -1396,6 +1398,7 @@ function QueuePage() {
         </div>
       )}
 
+      {resolvedQueue.length > 0 && <div className="queue-list-label"><span>{queueQuery.trim() ? "MATCHING RECORDINGS" : "QUEUE ORDER"}</span><span>{visibleQueue.length} {visibleQueue.length === 1 ? "recording" : "recordings"}</span></div>}
       {visibleQueue.length === 0 ? (
         <div className="empty-state queue-empty" role="status">
           <div className="empty-glyph">{resolvedQueue.length && queueQuery ? <Search size={24} /> : <ListOrdered size={24} />}</div>
@@ -1411,7 +1414,7 @@ function QueuePage() {
             <span className="queue-reciter">Reciter</span>
             <span className="queue-album">Album</span>
             <span className="queue-duration">Duration</span>
-            <span className="queue-controls">Queue controls</span>
+            <span className="queue-controls">Actions</span>
           </div>
           {visibleQueue.map(({ track, index }) => {
             const isCurrent = track.id === currentId;
@@ -1430,8 +1433,8 @@ function QueuePage() {
                 }}
               >
                 <span className="row-index queue-number">
-                  {isCurrent ? (
-                    <span className="playing-bars">
+                  {isCurrent && playing ? (
+                    <span className="playing-bars" aria-label="Playing">
                       <i />
                       <i />
                       <i />
@@ -1445,12 +1448,13 @@ function QueuePage() {
                     <Artwork track={track} size="small" />
                   </div>
                   <div className="meta">
-                    <b title={track.title}>{track.title}</b>
-                    <small>{isCurrent ? (playing ? "Now playing" : "Paused") : "Queued"}</small>
+                    <b title={track.title} dir="auto">{track.title}</b>
+                    {isCurrent && <small className="queue-current-label">{playing ? "Now playing" : "Paused"}</small>}
+                    <small className="queue-mobile-detail">{[meaningfulLibraryReciter(track.reciter) ? track.reciter : null, formatTime(track.duration)].filter(Boolean).join(" · ")}</small>
                   </div>
                 </div>
-                <span className="row-reciter queue-reciter">{track.reciter}</span>
-                <span className="row-album queue-album">{track.album || "—"}</span>
+                <span className="row-reciter queue-reciter" title={track.reciter}>{meaningfulLibraryReciter(track.reciter) ? track.reciter : "—"}</span>
+                <span className="row-album queue-album" title={track.album}>{meaningfulLibraryAlbum(track.album) ? track.album : "—"}</span>
                 <span className="row-time queue-duration">{formatTime(track.duration)}</span>
                 <span
                   className="row-actions queue-controls"
@@ -1540,7 +1544,7 @@ function QueuePage() {
                 <ArtworkStack tracks={resolveTrackRefs(snap.ids, tracks, snapshots)} compact />
                 <div className="queue-snapshot-info">
                   <b title={snap.name}>{snap.name}</b>
-                  <span>{snap.ids.length} recording{snap.ids.length === 1 ? "" : "s"}</span>
+                  <span>{snap.ids.length} recording{snap.ids.length === 1 ? "" : "s"}{Number.isFinite(snap.at) ? ` · Saved ${new Date(snap.at).toLocaleDateString()}` : ""}</span>
                 </div>
                 <button
                   type="button"
