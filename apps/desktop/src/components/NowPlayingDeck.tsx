@@ -1,3 +1,4 @@
+import { readArtworkColor } from "../lib/artworkColor";
 import { HearingVolumeIcon } from "./HearingProtection";
 import { AnimatedNumber } from './AnimatedNumber';
 import { type CSSProperties, useEffect, useRef, useState } from "react";
@@ -139,7 +140,7 @@ export function ExpandedStage() {
       {expanded &&
         (track ? (
           <motion.div
-            className="expanded-stage"
+            className={`expanded-stage ${track.artworkUrl ? "has-cover-art" : ""}`}
             key="expanded"
             style={{ transformOrigin: "center center" }}
             initial={quietMotion ? false : { ...origin, opacity: 1, borderRadius: 18 }}
@@ -543,6 +544,17 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
 
 function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track; elapsed: number; loading: boolean; loadError: boolean; onRetry: () => void }) {
   const [showTranslation, setShowTranslation] = useState(false);
+  const [coverColor, setCoverColor] = useState<{ src: string; color: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (track.artworkUrl) void readArtworkColor(track.artworkUrl).then((color) => {
+      if (!cancelled) setCoverColor(color ? { src: track.artworkUrl!, color } : null);
+    });
+    else setCoverColor(null);
+    return () => { cancelled = true; };
+  }, [track.artworkUrl]);
+  const lyricColorStyle = coverColor && coverColor.src === track.artworkUrl
+    ? { "--lyric-accent": coverColor.color } as CSSProperties : undefined;
   const activeLineRef = useRef<HTMLDivElement>(null);
   const scrolledAt = useRef(0);
   const localLines = (track.lyrics ?? "").trim().split(/\r?\n/).filter((line) => line.trim()).map((line) => {
@@ -595,7 +607,7 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
   if (catalog) {
     const synced = catalog.lines ?? [];
     if (synced.length) return (
-      <div className="lyrics-panel expanded-lyrics catalog-live-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
+      <div style={lyricColorStyle} className="lyrics-panel expanded-lyrics catalog-live-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
         <span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>
         {(catalog.unsyncedTranslation || synced.some((line) => line.translation)) && <label>Language <select value={showTranslation ? "translation" : "original"} onChange={(event) => setShowTranslation(event.target.value === "translation")}><option value="original">Original</option><option value="translation">{catalog.translationLanguage || "Translation"}</option></select></label>}
         {synced.map((line, index) => (
@@ -633,7 +645,7 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
       </div>
     );
   return (
-    <div className={`lyrics-panel expanded-lyrics catalog-live-lyrics${lines.some((line) => line.time !== null) ? "" : " plain-lyrics"}`} onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
+    <div style={lyricColorStyle} className={`lyrics-panel expanded-lyrics catalog-live-lyrics${lines.some((line) => line.time !== null) ? "" : " plain-lyrics"}`} onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
       <span className="overline">{lines.some((line) => line.time !== null) ? "TIMED LYRICS" : "PLAIN TEXT"}</span>
       {lines.map((line, i) => (
         <div key={`${i}-${line.text}`} ref={i === current ? activeLineRef : undefined} className={`catalog-lyric-line ${i === current ? "lyric-current" : i < current ? "lyric-past" : i === current + 1 && current >= 0 ? "lyric-next" : ""}`} dir="auto" aria-current={i === current ? "time" : undefined}>

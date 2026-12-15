@@ -1,3 +1,4 @@
+import { smoothVisualizerValue, visualizerBarCount } from "../lib/visualizerMath";
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
 import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
@@ -114,10 +115,11 @@ export function AudioVisualizer({
     let bassAvg = 0.25;
     // Bar envelopes persist across frames: fast attack, slow release.
     const smoothedBars = new Float32Array(256);
+    let smoothingDt = 1 / 60;
+    let lastMode = paramsRef.current.mode;
     const smoothBar = (slot: number, target: number) => {
       const previous = smoothedBars[slot] ?? 0;
-      const rate = target >= previous ? 0.5 : 0.13;
-      const next = previous + (target - previous) * rate;
+      const next = smoothVisualizerValue(previous, target, smoothingDt);
       smoothedBars[slot] = next;
       return next;
     };
@@ -129,6 +131,8 @@ export function AudioVisualizer({
         length - 1,
         Math.floor(Math.pow(index / count, 2.1) * length * 0.72),
       );
+    const demoFrequency = new Uint8Array(96);
+    const demoWaveform = new Uint8Array(1024);
     const BEAT_DECAY = 3.4;
     const dtBeat = (dtSeconds: number) => {
       beatEnv *= Math.exp(-dtSeconds * BEAT_DECAY);
@@ -215,6 +219,8 @@ export function AudioVisualizer({
           ? Math.min(0.1, (now - lastDrawTime) / 1000)
           : 1 / 60;
       lastDrawTime = now;
+      smoothingDt = dt;
+      if (lastMode !== p.mode) { smoothedBars.fill(0); lastMode = p.mode; }
 
       // ease energy toward the playback target
       const target = p.playing ? 1 : 0;
@@ -237,7 +243,7 @@ export function AudioVisualizer({
       // pseudo-spectrum so the visualizer is alive everywhere.
       const t = now / 1000;
       const synth = (count: number) => {
-        const arr = new Uint8Array(count);
+        const arr = demoFrequency;
         for (let i = 0; i < count; i++) {
           const q = i / count;
           const envelope = Math.max(0.3, 1 - Math.abs(q - 0.42) * 1.25);
@@ -255,7 +261,7 @@ export function AudioVisualizer({
         return arr;
       };
       const synthWave = (count: number) => {
-        const arr = new Uint8Array(count);
+        const arr = demoWaveform;
         for (let i = 0; i < count; i++) {
           const q = i / count;
           const amp = 84 * (0.6 + 0.4 * Math.sin(t * 1.9 + 0.6));
@@ -291,10 +297,8 @@ export function AudioVisualizer({
               const d = Math.abs((timeBuf[i] ?? 128) - 128);
               if (d > peakDev) peakDev = d;
             }
-            if (p.playing && peakDev < 2) {
-              dtBeat(dt);
-              return synthWave(1024);
-            }
+            // A quiet live signal is silence, not a reason to invent activity.
+            if (p.playing && peakDev < 2) dtBeat(dt);
             // beat reference still comes from the frequency bins
             if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
               freqBuf = new Uint8Array(analyser.frequencyBinCount);
@@ -302,7 +306,7 @@ export function AudioVisualizer({
             updateBeat(bassOf(freqBuf), dt);
             const mix = energy * (1 + beatEnv * 0.28);
             for (let i = 0; i < timeBuf.length; i++)
-              timeBuf[i] = Math.round(128 + (timeBuf[i] - 128) * mix);
+              timeBuf[i] = Math.max(0, Math.min(255, Math.round(128 + (timeBuf[i] - 128) * mix)));
             return timeBuf;
           }
           dtBeat(dt);
@@ -318,10 +322,7 @@ export function AudioVisualizer({
             const v = freqBuf[i] ?? 0;
             if (v > maxVal) maxVal = v;
           }
-          if (p.playing && maxVal < 3) {
-            dtBeat(dt);
-            return synth(96);
-          }
+          if (p.playing && maxVal < 3) dtBeat(dt);
           updateBeat(bassOf(freqBuf), dt);
           const gain = energy * (1 + beatEnv * 0.32);
           for (let i = 0; i < freqBuf.length; i++)
@@ -343,6 +344,8 @@ export function AudioVisualizer({
           gradient.addColorStop(0.82, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
           gradient.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.05)`);
           context.strokeStyle = gradient;
+          context.lineCap = "round";
+          context.lineJoin = "round";
           context.beginPath();
           data.forEach((value, index) => {
             const x = (index / denominator) * width;
@@ -359,7 +362,7 @@ export function AudioVisualizer({
         } else if (wantsMirror) {
           const barLimit =
             quality === "efficient" ? 28 : quality === "balanced" ? 44 : 56;
-          const count = Math.min(barLimit, Math.floor(data.length / 2));
+          const count = visualizerBarCount(width, barLimit, Math.floor(data.length / 2));
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           const mid = height / 2;
@@ -376,13 +379,13 @@ export function AudioVisualizer({
         } else if (wantsNebula) {
           const cx = width / 2;
           const cy = height / 2;
-          const reach = Math.min(width, height) * 0.46;
+          const reach = Math.min(width, height) * 0.34;
           const points =
             quality === "efficient" ? 40 : quality === "balanced" ? 64 : 88;
           let bass = 0;
           for (let i = 0; i < 8; i++) bass += data[i] ?? 0;
           bass /= 8 * 255;
-          nebulaAngle += (0.004 + bass * 0.028 + beatEnv * 0.012) * (0.25 + energy);
+          nebulaAngle += (0.004 + bass * 0.028 + beatEnv * 0.012) * (0.25 + energy) * dt * 60;
           const sprite = glowSprite(accent.r, accent.g, accent.b);
           context.globalAlpha = 0.1 + bass * 0.12;
           context.beginPath();
@@ -394,7 +397,7 @@ export function AudioVisualizer({
               data.length - 1,
               Math.floor(Math.pow(q, 1.5) * data.length * 0.72),
             );
-            const sample = (data[bin] ?? 0) / 255;
+            const sample = smoothBar(i, (data[bin] ?? 0) / 255);
             const angle = i * 2.399963 + nebulaAngle;
             const orbit = (0.16 + q * 0.84) * reach * (1 + sample * 0.28 + bass * 0.12);
             const x = cx + Math.cos(angle) * orbit;
@@ -416,7 +419,7 @@ export function AudioVisualizer({
           let bass = 0;
           for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
           bass /= 2550;
-          ncsAngle += (0.0012 + bass * 0.004 + beatEnv * 0.0018) * (0.25 + energy);
+          ncsAngle += (0.0012 + bass * 0.004 + beatEnv * 0.0018) * (0.25 + energy) * dt * 60;
           const discR = minDim * 0.2 * (1 + bass * 0.16);
           const accentCss = `${accent.r}, ${accent.g}, ${accent.b}`;
           const sprite = glowSprite(accent.r, accent.g, accent.b);
@@ -459,7 +462,7 @@ export function AudioVisualizer({
               data.length - 1,
               Math.floor(Math.pow(half, 1.5) * data.length * 0.72),
             );
-            const sample = (data[bin] ?? 0) / 255;
+            const sample = smoothBar(i, (data[bin] ?? 0) / 255);
             const len = Math.max(1.5, Math.pow(sample, 1.3) * maxSpike);
             heights[i] = len;
             angles[i] = i * step + ncsAngle - Math.PI / 2;
@@ -515,7 +518,7 @@ export function AudioVisualizer({
         } else if (wantsHalo) {
           const cx = width / 2;
           const cy = height / 2;
-          const radius = Math.min(width, height) * 0.31;
+          const radius = Math.min(width, height) * 0.25;
           const barCount =
             quality === "efficient" ? 48 : quality === "balanced" ? 72 : 96;
           const step = (Math.PI * 2) / barCount;
@@ -529,7 +532,7 @@ export function AudioVisualizer({
           context.stroke();
           for (let i = 0; i < barCount; i++) {
             const bin = Math.floor(Math.pow(i / barCount, 1.55) * data.length);
-            const sample = data[Math.min(bin, data.length - 1)] ?? 0;
+            const sample = smoothBar(i, (data[Math.min(bin, data.length - 1)] ?? 0) / 255) * 255;
             const len = Math.max(2, (sample / 255) * radius * 0.85);
             const angle = i * step - Math.PI / 2;
             const innerR = radius;
@@ -549,7 +552,7 @@ export function AudioVisualizer({
         } else {
           const barLimit =
             quality === "efficient" ? 24 : quality === "balanced" ? 40 : 52;
-          const count = Math.min(barLimit, data.length);
+          const count = visualizerBarCount(width, barLimit, data.length);
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           for (let i = 0; i < count; i++) {
