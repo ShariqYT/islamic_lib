@@ -1298,6 +1298,7 @@ function QueuePage() {
   const tracks = usePlayer((s) => s.tracks);
   const snapshots = usePlayer((s) => s.trackSnapshots);
   const currentId = usePlayer((s) => s.currentId);
+  const playing = usePlayer((s) => s.playing);
   const play = usePlayer((s) => s.playQueued);
   const removeQueued = usePlayer((s) => s.removeQueued);
   const moveInQueue = usePlayer((s) => s.moveInQueue);
@@ -1337,9 +1338,9 @@ function QueuePage() {
   );
 
   return (
-    <>
+    <div className="queue-page">
       <Heading page="queue">
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="queue-head-actions">
           {resolvedQueue.length > 2 && (
             <button
               type="button"
@@ -1368,13 +1369,13 @@ function QueuePage() {
       </Heading>
 
       {currentTrack && (
-        <div className="hero-now" style={{ gridTemplateColumns: "auto 1fr", alignItems: "center", marginBottom: 20 }}>
-          <div className="hero-now-art" style={{ width: 96, height: 96 }}>
+        <div className="hero-now queue-current">
+          <div className="hero-now-art queue-current-art">
             <Artwork track={currentTrack} />
           </div>
           <div className="hero-now-text">
-            <span className="eyebrow">NOW PLAYING</span>
-            <h2 style={{ fontSize: 22 }}>{currentTrack.title}</h2>
+            <span className="eyebrow">{playing ? "NOW PLAYING" : "CURRENT RECORDING · PAUSED"}</span>
+            <h2 title={currentTrack.title}>{currentTrack.title}</h2>
             <p>
               {currentTrack.reciter}
               {currentTrack.album ? ` · ${currentTrack.album}` : ""} · {formatTime(currentTrack.duration)}
@@ -1395,23 +1396,21 @@ function QueuePage() {
       )}
 
       {visibleQueue.length === 0 ? (
-        <Empty
-          title={queueQuery ? "No matching tracks in queue" : "Your play queue is empty"}
-          text={
-            queueQuery
-              ? "Try a different search term."
-              : "Play any recording or click 'Add to queue' on tracks in your library or online catalog."
-          }
-        />
+        <div className="empty-state queue-empty" role="status">
+          <div className="empty-glyph">{resolvedQueue.length && queueQuery ? <Search size={24} /> : <ListOrdered size={24} />}</div>
+          <h2>{resolvedQueue.length && queueQuery ? "No matching recordings" : "Your play queue is empty"}</h2>
+          <p>{resolvedQueue.length && queueQuery ? "Try a different title, reciter, or album." : "Play a recording or add tracks to your queue to start listening."}</p>
+          {resolvedQueue.length && queueQuery ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQueueQuery("")}>Clear search</button> : <button type="button" className="btn btn-primary btn-sm" onClick={() => setPage("library")}><Library size={15} /> Browse library</button>}
+        </div>
       ) : (
         <div className="list queue-page-list">
           <div className="list-head queue-page-head">
-            <span>#</span>
-            <span>Title</span>
-            <span>Reciter</span>
-            <span>Album</span>
-            <span>Duration</span>
-            <span style={{ textAlign: "right" }}>Queue Controls</span>
+            <span className="queue-number">#</span>
+            <span className="queue-title">Title</span>
+            <span className="queue-reciter">Reciter</span>
+            <span className="queue-album">Album</span>
+            <span className="queue-duration">Duration</span>
+            <span className="queue-controls">Queue controls</span>
           </div>
           {visibleQueue.map(({ track, index }) => {
             const isCurrent = track.id === currentId;
@@ -1429,7 +1428,7 @@ function QueuePage() {
                   }
                 }}
               >
-                <span className="row-index">
+                <span className="row-index queue-number">
                   {isCurrent ? (
                     <span className="playing-bars">
                       <i />
@@ -1440,22 +1439,22 @@ function QueuePage() {
                     <span className="row-number">{String(index + 1).padStart(2, "0")}</span>
                   )}
                 </span>
-                <div className="row-track">
+                <div className="row-track queue-title">
                   <div className="mini-art">
                     <Artwork track={track} size="small" />
                   </div>
                   <div className="meta">
-                    <b>{track.title}</b>
-                    <small>{isCurrent ? "Now playing" : "Queued"}</small>
+                    <b title={track.title}>{track.title}</b>
+                    <small>{isCurrent ? (playing ? "Now playing" : "Paused") : "Queued"}</small>
                   </div>
                 </div>
-                <span className="row-reciter">{track.reciter}</span>
-                <span className="row-album">{track.album || "—"}</span>
-                <span className="row-time">{formatTime(track.duration)}</span>
+                <span className="row-reciter queue-reciter">{track.reciter}</span>
+                <span className="row-album queue-album">{track.album || "—"}</span>
+                <span className="row-time queue-duration">{formatTime(track.duration)}</span>
                 <span
-                  className="row-actions"
-                  style={{ justifyContent: "flex-end" }}
+                  className="row-actions queue-controls"
                   onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
                 >
                   <button
                     type="button"
@@ -1472,7 +1471,7 @@ function QueuePage() {
                     type="button"
                     className="tool-btn"
                     style={{ width: 28, height: 28 }}
-                    disabled={index === resolvedQueue.length - 1}
+                    disabled={index === queue.length - 1}
                     title="Move down in queue"
                     aria-label={`Move ${track.title} down`}
                     onClick={() => moveInQueue(index, index + 1)}
@@ -1500,11 +1499,12 @@ function QueuePage() {
       )}
 
       {/* Queue Snapshots */}
-      <section className="section" style={{ marginTop: 28 }}>
-        <div className="section-head">
+      <section className="section queue-snapshots">
+        <div className="section-head queue-snapshots-head">
           <div>
             <span className="eyebrow">SAVED QUEUES</span>
             <h2>Queue snapshots</h2>
+            <p>Save this lineup and bring it back whenever you like.</p>
           </div>
           {resolvedQueue.length > 0 && (
             <form
@@ -1520,8 +1520,9 @@ function QueuePage() {
               <Input
                 value={snapName}
                 onChange={(e) => setSnapName(e.target.value)}
-                placeholder="Snapshot name…"
-                className="w-[210px] shrink-0"
+                placeholder="Snapshot name (optional)"
+                aria-label="Snapshot name"
+                className="queue-snapshot-name"
               />
               <button type="submit" className="btn btn-primary btn-sm">
                 <Save size={14} /> Save current queue
@@ -1530,26 +1531,16 @@ function QueuePage() {
           )}
         </div>
         {queueSnapshots.length === 0 ? (
-          <p style={{ fontSize: 12, color: "var(--text-3)" }}>
-            Save your current queue as a snapshot to restore it later with one click, or{" "}
-            <button
-              type="button"
-              className="row-link-btn"
-              onClick={() => setPage("library")}
-              style={{ color: "var(--accent)" }}
-            >
-              browse your library
-            </button>{" "}
-            to add more tracks.
-          </p>
+          <div className="queue-snapshots-empty"><ListOrdered size={19} aria-hidden="true" /><span>No saved queues yet. {resolvedQueue.length ? "Save your current queue to find it here later." : "Build a queue, then save it for later."}</span></div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="queue-snapshot-list">
             {queueSnapshots.map((snap) => (
-              <div key={snap.at} className="stats-panel folder-row">
-                <span className="folder-icon"><ListOrdered size={16} /></span>
-                <span className="folder-path">
-                  <b>{snap.name}</b> · <small style={{ color: "var(--text-3)" }}>{snap.ids.length} tracks</small>
-                </span>
+              <div key={snap.at} className="queue-snapshot-card">
+                <ArtworkStack tracks={resolveTrackRefs(snap.ids, tracks, snapshots)} compact />
+                <div className="queue-snapshot-info">
+                  <b title={snap.name}>{snap.name}</b>
+                  <span>{snap.ids.length} recording{snap.ids.length === 1 ? "" : "s"}</span>
+                </div>
                 <button
                   type="button"
                   className="btn btn-ghost btn-xs"
@@ -1562,7 +1553,7 @@ function QueuePage() {
                 </button>
                 <button
                   type="button"
-                  className="icon-btn folder-remove"
+                  className="icon-btn queue-snapshot-delete"
                   onClick={() => deleteQueueSnapshot(snap.at)}
                   aria-label={`Delete snapshot ${snap.name}`}
                 >
@@ -1573,7 +1564,7 @@ function QueuePage() {
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 
