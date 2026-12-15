@@ -194,11 +194,11 @@ export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary 
                 {track.title}
               </button>
             ) : (
-              <strong title={track.title} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <strong className="card-track-title" title={track.title}>
                 {track.title}
               </strong>
             )}
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+            <div className="card-track-actions" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
               <button
                 className={`tool-btn ${fav ? "is-favorite" : ""}`}
                 style={{ width: 26, height: 26, flex: "0 0 26px" }}

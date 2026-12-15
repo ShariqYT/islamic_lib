@@ -580,7 +580,7 @@ function Home({ onImportFolder }: { onImportFolder: () => void }) {
   );
 }
 
-function LibraryPage() {
+function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
   const [view, setView] = useState<"list" | "grid">("list");
   const [sort, setSort] = useState("title");
   const query = usePlayer((s) => s.query),
@@ -610,9 +610,9 @@ function LibraryPage() {
   const allSelected = itemIds.length > 0 && itemIds.every((id) => selection.includes(id));
 
   return (
-    <>
+    <div className="library-page">
       <Heading page="library">
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <div className="library-head-controls">
           <button type="button" className="btn btn-primary btn-sm" disabled={!itemIds.length}
             onClick={() => itemIds[0] && usePlayer.getState().play(itemIds[0], itemIds)}>
             <Play size={14} fill="currentColor" /> Play all
@@ -629,6 +629,7 @@ function LibraryPage() {
               }
             }}
             title="Select all visible recordings (Ctrl+A)"
+            disabled={!itemIds.length}
           >
             <ListChecks size={14} /> {allSelected ? "Deselect all" : "Select all"}
           </button>
@@ -637,6 +638,7 @@ function LibraryPage() {
             style={view === "list" ? { background: "var(--surface-2)", color: "var(--text)" } : {}}
             onClick={() => setView("list")}
             aria-label="List view"
+            aria-pressed={view === "list"}
           >
             <List size={16} />
           </button>
@@ -645,6 +647,7 @@ function LibraryPage() {
             style={view === "grid" ? { background: "var(--surface-2)", color: "var(--text)" } : {}}
             onClick={() => setView("grid")}
             aria-label="Grid view"
+            aria-pressed={view === "grid"}
           >
             <Grid2X2 size={16} />
           </button>
@@ -670,23 +673,22 @@ function LibraryPage() {
         />
       </div>
       {loading ? (
-        <div className="empty-state"><p>Reading your library…</p></div>
+        <div className="empty-state library-empty" role="status"><div className="empty-glyph"><Disc3 size={24} /></div><h2>Reading your library</h2><p>Finding recordings and artwork on your device.</p></div>
+      ) : items.length === 0 ? (
+        <div className="empty-state library-empty" role="status">
+          <div className="empty-glyph">{query ? <Search size={24} /> : <Disc3 size={24} />}</div>
+          <h2>{query ? "No recordings found" : "Your library is empty"}</h2>
+          <p>{query ? "Try another title, reciter, album, or category." : isNativeDesktop ? "Add a folder or audio files to see your collection here." : "Choose audio files to listen on this device."}</p>
+          {query ? <button className="btn btn-ghost btn-sm" onClick={() => setQuery("")}>Clear search</button> : <button className="btn btn-primary btn-sm" onClick={onImportFolder}><FolderPlus size={15} /> {isNativeDesktop ? "Add music folder" : "Add audio files"}</button>}
+        </div>
       ) : view === "list" ? (
         <TrackList items={items} />
       ) : (
-        <div className="card-grid" data-selectable-track-ids={itemIds.join(",")}>
-          {items.map((t) => (
-            <TrackCard key={t.id} track={t} order={itemIds} />
-          ))}
+        <div className="card-grid library-grid" data-selectable-track-ids={itemIds.join(",")}>
+          {items.map((t) => <TrackCard key={t.id} track={t} order={itemIds} />)}
         </div>
       )}
-      {items.length === 0 && !loading && (
-        <Empty
-          title={query ? "Nothing found" : "Your library is empty"}
-          text={query ? "Try a different title, reciter, or album." : "Add a local folder to index your audio files."}
-        />
-      )}
-    </>
+    </div>
   );
 }
 
@@ -2276,7 +2278,7 @@ export function Pages({ onImportFolder }: { onImportFolder: () => void }) {
       {page === "home" ? (
         <Home onImportFolder={onImportFolder} />
       ) : page === "library" ? (
-        <LibraryPage />
+        <LibraryPage onImportFolder={onImportFolder} />
       ) : page === "albums" ? (
         <AlbumsPage />
       ) : page === "reciters" ? (
