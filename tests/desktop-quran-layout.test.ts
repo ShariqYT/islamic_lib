@@ -15,7 +15,7 @@ describe('desktop Quran reading layout', () => {
     expect(page).toContain('role="progressbar" aria-label="Khatam progress"');
     expect(page).toContain('aria-pressed={planDays === d}');
     expect(page).toContain('aria-pressed={done}');
-    expect(page).toContain('Complete portions are checked when you advance to the next surah.');
+    expect(page).toContain('Days are checked as you advance past completed portions; you can also mark them manually.');
     expect(page).toContain('toggleKhatamDay(khatamPlan, portion.day)');
     expect(page).toContain('onOpenSurah(khatam.nextPortion!.start.surah, khatam.nextPortion!.start.verse)');
   });

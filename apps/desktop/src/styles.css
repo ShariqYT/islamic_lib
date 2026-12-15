@@ -8270,3 +8270,52 @@ textarea, .app-textarea {
   .quran-reading-progress-main > div { flex: 1 1 170px; }
   .quran-portion-range { display: none; }
 }
+
+/* Khatam planner: separate the overall plan, next portion and day tracker. */
+.quran-index .khatam-card, .quran-index .khatam-start { display: block; padding: 0; overflow: hidden; }
+.khatam-overview { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(230px, .85fr); }
+.khatam-summary { min-width: 0; padding: 22px; }
+.quran-index .khatam-progress-heading { align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.khatam-progress-heading h3 { margin-top: 7px; font-size: 22px; line-height: 1.25; color: var(--text); }
+.khatam-progress-heading h3 span { font-size: 14px; font-weight: 500; color: var(--text-2); }
+.khatam-progress-heading > strong { color: var(--accent); font-size: 19px; font-variant-numeric: tabular-nums; }
+.quran-index .khatam-progress { height: 6px; }
+.khatam-stats { display: flex; flex-wrap: wrap; gap: 12px 26px; margin-top: 18px; }
+.khatam-stats span { display: grid; gap: 4px; color: var(--text-2); font-size: 11px; }
+.khatam-stats b { font-size: 12px; font-weight: 600; color: var(--text); }
+.khatam-pace-status { color: var(--text-2); font-size: 12px; margin-top: 14px; }
+.khatam-next { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 9px; min-width: 0; padding: 22px; border-inline-start: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.khatam-next .eyebrow { line-height: 1.5; }
+.khatam-next h3 { font-size: 20px; color: var(--text); line-height: 1.3; }
+.khatam-next p { color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.khatam-next .btn { margin-top: 4px; }
+.khatam-tracker { padding: 19px 22px 14px; border-top: 1px solid var(--line); }
+.khatam-tracker-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.khatam-tracker-heading h4 { font-size: 13px; color: var(--text); font-weight: 650; }
+.khatam-tracker-heading p { margin-top: 4px; color: var(--text-2); font-size: 12px; line-height: 1.5; max-width: 590px; }
+.khatam-tracker-heading > span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 11px; }
+.khatam-tracker-heading i { width: 9px; height: 9px; border: 1px solid var(--accent); border-radius: 3px; }
+.quran-index .khatam-days { gap: 7px; }
+.quran-index .khatam-day { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 38px; padding: 0 7px; font-variant-numeric: tabular-nums; }
+.quran-index .khatam-day.done { color: var(--text); background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.quran-index .khatam-day.scheduled { box-shadow: inset 0 0 0 1px var(--accent); }
+.khatam-tracker-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; }
+.khatam-tracker-footer > span { display: flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 11px; }
+.khatam-tracker-footer > span svg { color: var(--accent); }
+.quran-index .khatam-start-copy { padding: 22px 22px 0; }
+.khatam-start-copy h3 { color: var(--text); font-size: 19px; margin-top: 6px; }
+.quran-index .khatam-start-copy p { color: var(--text-2); font-size: 13px; line-height: 1.6; margin-top: 6px; }
+.khatam-pace-options { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 22px; }
+.khatam-pace { display: grid; justify-items: center; gap: 2px; min-width: 66px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-2); cursor: pointer; }
+.khatam-pace strong { font-size: 15px; color: var(--text); }
+.khatam-pace span { font-size: 11px; }
+.khatam-pace.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.khatam-pace:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.khatam-start-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 22px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12px; }
+.khatam-start-footer b { color: var(--text); }
+@container (max-width: 650px) {
+  .khatam-overview { grid-template-columns: minmax(0, 1fr); }
+  .khatam-next { border-inline-start: 0; border-top: 1px solid var(--line); }
+  .khatam-summary, .khatam-next { padding: 18px; }
+  .khatam-tracker { padding: 18px; }
+}

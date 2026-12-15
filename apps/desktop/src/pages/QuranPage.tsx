@@ -238,53 +238,57 @@ function QuranIndex({
         </div>
         {!khatamPlan || !khatam ? (
           <div className="khatam-start">
-            <p>Choose a pace — the plan splits the 604 pages into daily portions starting on page boundaries.</p>
-            <div className="chip-row">
+            <div className="khatam-start-copy"><span className="eyebrow">BUILD A READING ROUTINE</span><h3>Choose your pace</h3><p>Divide the 604 Mushaf pages into daily portions, beginning on page boundaries.</p></div>
+            <div className="khatam-pace-options" role="group" aria-label="Choose plan duration">
               {khatamDayOptions.map((d) => (
-                <button key={d} className={`filter-chip ${planDays === d ? "selected" : ""}`} aria-pressed={planDays === d} onClick={() => setPlanDays(d)}>
-                  {d} days
+                <button key={d} type="button" className={`khatam-pace ${planDays === d ? "selected" : ""}`} aria-pressed={planDays === d} onClick={() => setPlanDays(d)}>
+                  <strong>{d}</strong><span>days</span>
                 </button>
               ))}
             </div>
-            <Button onClick={() => setKhatamPlan({ days: planDays, startDate: todayKey, done: [], createdAt: Date.now() })}>
-              Start a {planDays}-day khatam
-            </Button>
+            <div className="khatam-start-footer"><span>Approximately <b>{Math.round((604 / planDays) * 10) / 10} pages</b> per day</span><Button onClick={() => setKhatamPlan({ days: planDays, startDate: todayKey, done: [], createdAt: Date.now() })}>Start {planDays}-day plan <ChevronRight size={15} /></Button></div>
           </div>
         ) : (
           <div className="khatam-card">
-            <div className="khatam-progress-heading"><b>Day {khatam.scheduledDay} of {khatamPlan.days}</b><span>{khatam.completed} of {khatamPlan.days} completed</span></div>
-            <div className="khatam-progress" role="progressbar" aria-label="Khatam progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={khatam.percent}>
-              <span style={{ width: `${khatam.percent}%` }} />
+            <div className="khatam-overview">
+              <div className="khatam-summary">
+                <div className="khatam-progress-heading"><div><span className="eyebrow">YOUR PROGRESS</span><h3>{khatam.completed} <span>of {khatamPlan.days} days complete</span></h3></div><strong>{khatam.percent}%</strong></div>
+                <div className="khatam-progress" role="progressbar" aria-label="Khatam progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={khatam.percent}>
+                  <span style={{ width: `${khatam.percent}%` }} />
+                </div>
+                <div className="khatam-stats"><span>Schedule <b>Day {khatam.scheduledDay} of {khatamPlan.days}</b></span><span>Daily pace <b>~{khatam.pagesPerDay} pages</b></span><span>Target finish <b>{khatam.finishDate}</b></span></div>
+                {(khatam.behind > 0 || khatam.ahead > 0) && <p className="khatam-pace-status">{khatam.behind > 0 ? `${khatam.behind} day${khatam.behind === 1 ? "" : "s"} behind schedule` : `${khatam.ahead} day${khatam.ahead === 1 ? "" : "s"} ahead of schedule`}</p>}
+              </div>
+              <div className="khatam-next">
+                {khatam.nextPortion ? <>
+                  <span className="eyebrow">NEXT UNFINISHED PORTION · DAY {khatam.nextPortion.day}</span>
+                  <h3>Pages {khatam.nextPortion.fromPage}–{khatam.nextPortion.toPage}</h3>
+                  <p>{khatam.nextPortion.toPage - khatam.nextPortion.fromPage + 1} pages · {khatam.nextPortion.start.surah}:{khatam.nextPortion.start.verse}–{khatam.nextPortion.end.surah}:{khatam.nextPortion.end.verse}</p>
+                  <Button onClick={() => onOpenSurah(khatam.nextPortion!.start.surah, khatam.nextPortion!.start.verse)}><BookOpen size={15} /> Read day {khatam.nextPortion.day} <ChevronRight size={15} /></Button>
+                </> : <><span className="eyebrow">PLAN COMPLETE</span><h3>All portions completed</h3><p>Every day in this plan is marked complete.</p></>}
+              </div>
             </div>
-            <p className="online-count">
-              {khatam.pagesPerDay} pages/day · finishes {khatam.finishDate}
-              {khatam.behind > 0 ? ` · ${khatam.behind} day${khatam.behind === 1 ? "" : "s"} behind` : ""}
-              {khatam.ahead > 0 ? ` · ${khatam.ahead} day${khatam.ahead === 1 ? "" : "s"} ahead` : ""}
-            </p>
-            {khatam.nextPortion && (
-              <Button onClick={() => onOpenSurah(khatam.nextPortion!.start.surah, khatam.nextPortion!.start.verse)}>
-                Read day {khatam.nextPortion.day}: pages {khatam.nextPortion.fromPage}–{khatam.nextPortion.toPage}
-              </Button>
-            )}
-            <p className="khatam-day-hint">Complete portions are checked when you advance to the next surah. You can also mark days manually.</p>
-            <div className="khatam-days" aria-label="Mark reading days complete">
-              {khatam.portions.map((portion) => {
-                const done = khatamPlan.done.includes(portion.day);
-                return (
-                  <button
-                    key={portion.day}
-                    className={`khatam-day ${done ? "done" : ""} ${portion.day === khatam.scheduledDay ? "scheduled" : ""}`}
-                    aria-pressed={done}
-                    aria-label={`Day ${portion.day}, pages ${portion.fromPage} to ${portion.toPage}, ${done ? "completed" : "not completed"}`}
-                    onClick={() => setKhatamPlan(toggleKhatamDay(khatamPlan, portion.day))}
-                    title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} to ${portion.end.surah}:${portion.end.verse})`}
-                  >
-                    {done ? <Check size={13} /> : portion.day}
-                  </button>
-                );
-              })}
+            <div className="khatam-tracker">
+              <div className="khatam-tracker-heading"><div><h4>Reading days</h4><p>Days are checked as you advance past completed portions; you can also mark them manually.</p></div><span><i aria-hidden="true" /> Scheduled day {khatam.scheduledDay}</span></div>
+              <div className="khatam-days" role="group" aria-label="Mark reading days complete">
+                {khatam.portions.map((portion) => {
+                  const done = khatamPlan.done.includes(portion.day);
+                  return (
+                    <button
+                      key={portion.day}
+                      className={`khatam-day ${done ? "done" : ""} ${portion.day === khatam.scheduledDay ? "scheduled" : ""}`}
+                      aria-pressed={done}
+                      aria-label={`Day ${portion.day}, pages ${portion.fromPage} to ${portion.toPage}, ${done ? "completed" : "not completed"}`}
+                      onClick={() => setKhatamPlan(toggleKhatamDay(khatamPlan, portion.day))}
+                      title={`Day ${portion.day}: pages ${portion.fromPage}–${portion.toPage} (${portion.start.surah}:${portion.start.verse} to ${portion.end.surah}:${portion.end.verse})`}
+                    >
+                      <span>{portion.day}</span>{done && <Check size={12} aria-hidden="true" />}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="khatam-tracker-footer"><span><Check size={13} aria-hidden="true" /> Completed</span><Button variant="ghost" size="sm" onClick={() => setKhatamPlan(null)}>Cancel plan</Button></div>
             </div>
-            <Button variant="ghost" size="sm" onClick={() => setKhatamPlan(null)}>Cancel plan</Button>
           </div>
         )}
       </section>
