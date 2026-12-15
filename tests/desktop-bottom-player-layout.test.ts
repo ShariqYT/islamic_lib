@@ -26,6 +26,10 @@ describe('desktop bottom player layout', () => {
 });
 
 describe('centered playback controls', () => {
+  it('keeps the favorite button full size while the recording title truncates', () => {
+    expect(css).toContain('.bp-left .bp-track { flex: 0 1 400px; min-width: 0; }');
+    expect(css).toContain('.bp-left .bp-fav { flex: 0 0 38px; }');
+  });
   it('uses balanced columns or a centered transport row at narrow widths', () => {
     expect(css).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
     expect(css).toContain('.bp-center { justify-self: center; }');

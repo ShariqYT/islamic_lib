@@ -7671,3 +7671,7 @@ textarea, .app-textarea {
   .bp-center { justify-self: center; }
   .bp-right { justify-content: center; }
 }
+
+/* Keep the favorite control full size; truncate the recording label first. */
+.bp-left .bp-track { flex: 0 1 400px; min-width: 0; }
+.bp-left .bp-fav { flex: 0 0 38px; }
