@@ -349,7 +349,7 @@ export function TrackList({
               : "Nasheed");
 
         return (
-          <TrackContextMenu key={track.id} track={track} selectAllIds={ids} playbackContext={playbackContext}>
+          <TrackContextMenu key={track.id} track={track} selectAllIds={ids} playbackContext={playbackContext} allowRemoveFromLibrary={allowRemoveFromLibrary}>
             <div
               className={`list-row list-row-enhanced ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""} ${rowSelected ? "is-selected" : ""}`}
               role="button"

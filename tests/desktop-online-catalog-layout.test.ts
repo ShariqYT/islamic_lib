@@ -25,6 +25,17 @@ describe('online catalog discovery', () => {
     expect(css).toContain('.online-catalog .station-card { min-height: 58px');
     expect(css).toContain('.online-catalog .card-tile.group .card-detail-link { display: -webkit-box');
   });
+  it('does not offer library deletion in catalog cards or their context menus', () => {
+    const catalogCards = page.split('\n').filter((line) => line.includes('<TrackCard '));
+    expect(catalogCards).toHaveLength(3);
+    expect(catalogCards.every((card) => card.includes('allowRemoveFromLibrary={false}'))).toBe(true);
+    expect(media).toContain('{allowRemoveFromLibrary && <HintTooltip label="Remove from library"');
+    expect(media).toContain('playbackContext={playbackContext} allowRemoveFromLibrary={allowRemoveFromLibrary}');
+    const context = readFileSync('apps/desktop/src/components/TrackContextMenu.tsx', 'utf8');
+    expect(context.match(/\{allowRemoveFromLibrary && <>/g)).toHaveLength(2);
+    expect(context).toContain('Add to favorites');
+    expect(context).toContain('Remove from favorites');
+  });
   it('provides separate playback and detail controls without nested buttons', () => {
     expect(page).not.toContain('className="card-open"');
     expect(page).toContain('onOpenDetails={() => setDetailSlug(track.slug!)}');
