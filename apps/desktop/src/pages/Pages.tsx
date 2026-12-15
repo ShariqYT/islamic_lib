@@ -48,6 +48,7 @@ import {
 import { motion } from "framer-motion";
 import gsap from "gsap";
 import { isOfflineTrack, offlineTracks, resolveTrackRefs } from "../lib/library";
+import { libraryMetadataColumns } from "../lib/libraryPresentation";
 import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
 import type { PageId, PowerMode, Track } from "../types";
@@ -608,9 +609,10 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
   );
   const itemIds = useMemo(() => items.map((t) => t.id), [items]);
   const allSelected = itemIds.length > 0 && itemIds.every((id) => selection.includes(id));
+  const metadata = useMemo(() => libraryMetadataColumns(tracks), [tracks]);
 
   return (
-    <div className="library-page">
+    <div className={`library-page ${metadata.reciter ? "has-reciters" : "no-reciters"} ${metadata.album ? "has-albums" : "no-albums"} ${metadata.category ? "has-categories" : "no-categories"}`}>
       <Heading page="library">
         <div className="library-head-controls">
           <button type="button" className="btn btn-primary btn-sm" disabled={!itemIds.length}
@@ -672,6 +674,7 @@ function LibraryPage({ onImportFolder }: { onImportFolder: () => void }) {
           ariaLabel="Sort recordings"
         />
       </div>
+      {!loading && tracks.length > 0 && <div className="library-results-label"><span>{query ? "SEARCH RESULTS" : "YOUR RECORDINGS"}</span><span>{items.length} {items.length === 1 ? "recording" : "recordings"}</span></div>}
       {loading ? (
         <div className="empty-state library-empty" role="status"><div className="empty-glyph"><Disc3 size={24} /></div><h2>Reading your library</h2><p>Finding recordings and artwork on your device.</p></div>
       ) : items.length === 0 ? (

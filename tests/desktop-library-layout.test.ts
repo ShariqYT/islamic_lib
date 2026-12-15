@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { libraryMetadataColumns } from '../apps/desktop/src/lib/libraryPresentation';
+import type { Track } from '../apps/desktop/src/types';
 const pages = readFileSync('apps/desktop/src/pages/Pages.tsx', 'utf8');
 const library = pages.slice(pages.indexOf('function LibraryPage('), pages.indexOf('function AlbumsPage('));
 const media = readFileSync('apps/desktop/src/components/Media.tsx', 'utf8');
@@ -25,9 +27,22 @@ describe('all recordings layouts', () => {
   });
   it('uses wider cards, multiline titles and responsive table columns', () => {
     expect(css).toContain('.library-grid .card-track-title');
-    expect(css).toContain('-webkit-line-clamp: 2');
+    expect(css).toContain('-webkit-line-clamp: 4');
+    expect(css).toContain('grid-template-columns: repeat(auto-fill, minmax(215px, 1fr))');
+    expect(css).toContain('.library-page.no-reciters .track-table-enhanced .col-reciter');
+    expect(css).toContain('.library-grid .card-sub--fallback { display: none; }');
     expect(css).toContain('@container (max-width: 620px)');
     expect(css).toContain('.library-page .list.track-table-enhanced .row-actions { display: flex; }');
     expect(css).toContain('.library-page .list.track-table-enhanced .list-head .col-title { display: block; }');
+  });
+});
+
+describe('recording metadata presentation', () => {
+  it('hides only columns containing scanner placeholder values', () => {
+    const fallback = { reciter: 'On this device', album: 'Local files' } as Track;
+    expect(libraryMetadataColumns([fallback])).toEqual({ reciter: false, album: false, category: false });
+    expect(libraryMetadataColumns([{ reciter: 'Unknown reciter', album: 'Unknown album' } as Track])).toEqual({ reciter: false, album: false, category: false });
+    expect(libraryMetadataColumns([fallback, { reciter: 'An artist', album: 'A record', genre: 'Nasheed' } as Track])).toEqual({ reciter: true, album: true, category: true });
+    expect(libraryMetadataColumns([{ ...fallback, recordingType: 'NAAT' }])).toEqual({ reciter: false, album: false, category: true });
   });
 });

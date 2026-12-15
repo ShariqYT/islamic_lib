@@ -14,6 +14,7 @@ import { downloadTrackToDevice } from "../services/downloads";
 import { notify } from "../services/api";
 import { formatTime } from "../data/tracks";
 import { usePlayer } from "../stores/player";
+import { meaningfulLibraryReciter } from "../lib/libraryPresentation";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
@@ -194,7 +195,7 @@ export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary 
                 {track.title}
               </button>
             ) : (
-              <strong className="card-track-title" title={track.title}>
+              <strong className="card-track-title" title={track.title} dir="auto">
                 {track.title}
               </strong>
             )}
@@ -228,9 +229,10 @@ export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary 
               </HintTooltip>}
             </div>
           </div>
-          <div className="card-sub">{track.reciter}</div>
+          <div className={`card-sub ${meaningfulLibraryReciter(track.reciter) ? "" : "card-sub--fallback"}`}>{track.reciter}</div>
           <div className="card-meta-row">
             <SourceBadge track={track} />
+            <span className="card-library-duration">{formatTime(track.duration)}</span>
             <DownloadButton track={track} small />
             {onOpenDetails ? <button type="button" className="card-view-details" onClick={(event) => { event.stopPropagation(); onOpenDetails(); }} aria-label={`View details for ${track.title}`}>Details <span aria-hidden="true">↗</span></button> : <span className="card-open-link" aria-hidden="true" />}
           </div>
@@ -419,7 +421,7 @@ export function TrackList({
                   <Artwork track={track} size="small" />
                 </div>
                 <div className="meta">
-                  <b>{track.title}</b>
+                  <b title={track.title} dir="auto">{track.title}</b>
                   <small>
                     {missing ? (
                       <span className="meta-chip">Not in library</span>
