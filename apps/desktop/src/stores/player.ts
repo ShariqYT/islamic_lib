@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { playbackQueue } from "../lib/playbackQueue";
+import { normalizeVisualizerMode } from "../lib/visualizer";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   AppearanceMode,
@@ -765,7 +766,7 @@ export const usePlayer = create<Store>()(
                 ? "one"
                 : "off",
         })),
-      setViz: (viz) => set({ viz }),
+      setViz: (viz) => set({ viz: normalizeVisualizerMode(viz) }),
       enqueue: (id) => {
         const state = get();
         if (!state.tracks.some((item) => item.id === id)) {
@@ -1031,6 +1032,7 @@ export const usePlayer = create<Store>()(
           ...(persistedState as Partial<Store>),
           // A countdown must not silently re-arm on the next launch.
           sleepTimer: { kind: "off" as const },
+          viz: normalizeVisualizerMode((persistedState as Partial<Store> | undefined)?.viz ?? currentState.viz),
           // Relaunch is always a paused, restored session — never autoplay.
           playing: false,
         };

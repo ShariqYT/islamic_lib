@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -736,7 +737,7 @@ export function App() {
         }}
         onTheme={(id) => setTheme(id)}
       />
-      <div className="toast-positioner">
+      {createPortal(<div className="toast-positioner">
         <AnimatePresence>
           {toast && (
             <motion.div
@@ -753,7 +754,7 @@ export function App() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </div>, document.body)}
     </>
   );
 }

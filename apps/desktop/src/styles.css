@@ -6342,7 +6342,7 @@ input[type="search"]::-webkit-search-cancel-button {
   position: fixed;
   inset-inline: 0;
   top: calc(var(--chrome-h, 40px) + 16px);
-  z-index: 110;
+  z-index: 20000;
   display: flex;
   justify-content: center;
   padding-inline: 24px;

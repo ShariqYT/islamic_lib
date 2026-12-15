@@ -13,6 +13,12 @@ describe('desktop toast animation', () => {
     expect(css).toMatch(/\.toast-positioner \.toast\s*\{[^}]*position:\s*relative;[^}]*transform:\s*none/s);
     expect(css).not.toContain('@keyframes toast-in');
   });
+  it('portals notifications above dialogs, warnings and player overlays', () => {
+    expect(app).toContain('{createPortal(<div className="toast-positioner">');
+    expect(app).toContain('</div>, document.body)}');
+    expect(css).toMatch(/\.toast-positioner\s*\{[^}]*z-index:\s*20000/s);
+    expect(css).toContain('pointer-events: auto;');
+  });
   it('has an accessible dismiss control and contains the progress bar', () => {
     expect(app).toContain('className="toast-message" role="status"');
     expect(app).toContain('aria-label="Dismiss notification"');
