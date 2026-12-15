@@ -7390,3 +7390,44 @@ textarea,
 @media (max-width: 520px) { .palette-now-hint { display: none; } .palette-foot span:last-child { display: none; } }
 
 .sidebar-search kbd { white-space: nowrap; }
+
+/* A quieter, editorial title bar: brand, listening context, and distinct tools. */
+.window-chrome {
+  position: relative;
+  gap: 20px;
+  padding-inline: 16px 10px;
+}
+.window-chrome::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 56%, transparent), color-mix(in srgb, var(--accent) 14%, transparent) 28%, transparent 60%);
+}
+.window-chrome-brand { flex: 0 0 auto; gap: 9px; }
+.window-brand-logo { width: 25px; height: 25px; flex-basis: 25px; border-radius: 8px; }
+.window-brand-lockup { display: flex; flex-direction: column; gap: 2px; }
+.window-brand-name { color: var(--text); font-size: 11px; line-height: 1; letter-spacing: .025em; text-transform: none; }
+.window-brand-edition { font-size: 8px; line-height: 1; letter-spacing: .13em; font-weight: 700; color: var(--text-3); }
+.window-chrome-context {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px;
+  color: var(--text-3); font-size: 9px; font-weight: 700; letter-spacing: .11em;
+}
+.window-context-label { white-space: nowrap; }
+.window-context-track { max-width: 240px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--text-2); }
+.window-context-indicator { display: flex; align-items: center; gap: 2px; height: 13px; color: var(--text-3); }
+.window-context-indicator i { width: 2px; height: 4px; border-radius: 2px; background: currentColor; }
+.window-context-indicator i:nth-child(2) { height: 9px; }
+.window-context-indicator i:nth-child(3) { height: 6px; }
+.window-context-indicator.is-playing { color: var(--accent); }
+.window-chrome-actions { flex: 0 0 auto; gap: 9px; }
+.window-utility-controls, .window-system-controls { display: flex; align-items: center; gap: 2px; height: 100%; }
+.window-utility-controls { padding-right: 9px; border-right: 1px solid var(--hairline); }
+.window-system-controls { margin-left: 0; }
+.window-action { width: 30px; height: 28px; }
+.window-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.window-action:disabled { opacity: .45; cursor: default; }
+.window-action:disabled:hover { background: transparent; color: var(--text-2); }
+@media (max-width: 760px) { .window-chrome-context { display: none; } .window-chrome { justify-content: space-between; gap: 8px; } }
+@media (max-width: 480px) { .window-brand-edition { display: none; } .window-chrome { padding-inline: 8px 4px; } .window-chrome-actions { gap: 3px; } .window-utility-controls { padding-right: 3px; } .window-action { width: 27px; } }
