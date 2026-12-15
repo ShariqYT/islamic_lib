@@ -29,9 +29,8 @@ import { HintTooltip } from "./ui/tooltip";
 
 /**
  * Zen Mode — immersive, distraction-free listening.
- * A full-screen canvas: breathing artwork, ambient light drawn from the
- * accent colour, live visualizer, and nothing else. All chrome fades away
- * after a few idle seconds; press Z / Esc or click the veil button to exit.
+ * A calm, artwork-led listening space with a live visualizer.
+ * Secondary chrome fades after a few idle seconds; Z / Esc exits.
  */
 export function ZenMode() {
   const zenMode = usePlayer((s) => s.zenMode);
@@ -153,6 +152,10 @@ export function ZenMode() {
           <motion.div className="zen-foreground" initial={quietMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
             transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .24 }}>
+          <div className="zen-header" aria-hidden="true">
+            <span className="zen-header-mark"><MoonStar size={16} strokeWidth={1.6} /> Zen mode</span>
+            <span className="zen-header-status"><span className={playing ? "is-playing" : ""} />{playing ? "Now playing" : "Paused"}</span>
+          </div>
           <HintTooltip label="Exit zen mode (Z)" side="left">
             <button
               className="zen-exit"
@@ -164,6 +167,7 @@ export function ZenMode() {
           </HintTooltip>
 
           <div className="zen-content">
+            <div className="zen-stage">
             <div className="zen-art-wrap" data-playing={playing}>
               {track ? (
                 <div className="zen-breathing">
@@ -176,14 +180,18 @@ export function ZenMode() {
               )}
             </div>
 
+            <div className="zen-listening">
             <div className="zen-meta">
               <span className="zen-album">{track?.album ?? "IslamicLib"}</span>
               <h1 className="zen-title" title={track?.title}>{track?.title ?? "Silence"}</h1>
               <p className="zen-artist">{track?.reciter ?? "Choose a recording to begin"}</p>
             </div>
 
+            <div className="zen-signal" aria-hidden="true">
+              <div className="zen-signal-label"><span>Sound in motion</span><span>{viz}</span></div>
             <div className="zen-visualizer" aria-hidden="true">
               <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+            </div>
             </div>
             <div className="zen-progress">
               <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" />
@@ -281,6 +289,8 @@ export function ZenMode() {
               />
             </div>
 
+            </div>
+            </div>
             <div className="zen-hint">
               <ChevronDown size={13} /> Z or Esc to exit
             </div>

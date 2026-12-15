@@ -7646,3 +7646,57 @@ textarea, .app-textarea {
 }
 
 .zen.has-cover-art .zen-aura { display: none; }
+
+/* A quieter, artwork-led listening room. */
+.zen { background: #101116; }
+.zen-artwork-backdrop { opacity: .20; }
+.zen-artwork-backdrop img { filter: blur(90px) saturate(.8); transform: scale(1.3); }
+.zen-grain { opacity: .018; }
+.zen-foreground::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, rgba(12,13,18,.36), rgba(12,13,18,.72)); }
+.zen-header { position: absolute; z-index: 3; left: clamp(24px, 5vw, 76px); right: clamp(85px, 9vw, 136px); top: 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: rgba(255,255,255,.6); font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.zen-header-mark, .zen-header-status { display: inline-flex; align-items: center; gap: 10px; }
+.zen-header-mark svg { color: var(--accent); }
+.zen-header-status span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.zen-header-status span.is-playing { background: var(--accent); }
+.zen-content { padding: 88px clamp(24px, 7vw, 110px) 64px !important; }
+.zen-stage { width: min(1120px, 100%); margin: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(48px, 8vw, 120px); align-items: center; text-align: left; }
+.zen-art-wrap { width: 100%; }
+.zen-breathing, .zen-breathing .playback-art-scale { width: 100%; }
+.zen-art { width: 100% !important; height: auto !important; aspect-ratio: 1; max-width: min(39vw, 480px); border-radius: 14px !important; box-shadow: 0 28px 70px rgba(0,0,0,.32) !important; }
+.zen-listening { min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
+.zen-meta { width: 100%; align-items: flex-start; text-align: left; gap: 10px; }
+.zen-album, .zen-title, .zen-artist { text-align: left; }
+.zen-album { font-size: 10px; letter-spacing: .18em; }
+.zen-title { align-self: stretch; max-width: 100%; font-size: clamp(28px, 3.4vw, 48px) !important; font-weight: 650; letter-spacing: -.035em; line-height: 1.08; }
+.zen-artist { font-size: 14px; letter-spacing: 0; }
+.zen-signal { margin-top: clamp(28px, 5vh, 48px); border-top: 1px solid rgba(255,255,255,.14); }
+.zen-signal-label { display: flex; justify-content: space-between; padding-top: 15px; color: rgba(255,255,255,.48); font-size: 9px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
+.zen-visualizer { width: 100%; height: clamp(52px, 8vh, 80px); margin-top: 6px; opacity: .9; }
+.zen-progress { width: 100%; }
+.zen-times { font-size: 10px; letter-spacing: .02em; color: rgba(255,255,255,.56); }
+.zen-controls { justify-content: center; margin-top: 25px; }
+.zen-play { background: var(--accent); color: #101116; box-shadow: none !important; border: 0; }
+.zen-play:hover { box-shadow: none !important; filter: brightness(1.1); }
+.zen-skip { background: transparent; border-color: rgba(255,255,255,.16); }
+.zen-tools { align-self: center; margin-top: 22px; border-color: rgba(255,255,255,.1); background: rgba(0,0,0,.16); }
+.zen-hint { bottom: 27px; letter-spacing: .15em; }
+.zen-idle .zen-header { opacity: 0; transition: opacity .9s ease; }
+.zen-header { transition: opacity .35s ease; }
+.zen-idle:focus-within { cursor: auto; }
+.zen-idle:focus-within .zen-header { opacity: 1; }
+@media (max-width: 760px), (max-height: 620px) {
+  .zen-content { justify-content: flex-start; padding: 86px 24px 62px !important; }
+  .zen-stage { width: min(480px, 100%); grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .zen-art { width: min(48vw, 28vh, 240px) !important; height: auto !important; }
+  .zen-meta { align-items: center; text-align: center; }
+  .zen-album, .zen-title, .zen-artist { text-align: center; }
+  .zen-title { font-size: clamp(24px, 5vw, 34px) !important; }
+  .zen-signal { margin-top: 22px; }
+  .zen-visualizer { height: 48px; }
+  .zen-controls { margin-top: 16px; }
+  .zen-tools { margin-top: 14px; }
+  .zen-hint { position: static; transform: none; margin: 24px auto 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zen-header, .zen-content, .zen-tools, .zen-controls { transition: none; }
+}

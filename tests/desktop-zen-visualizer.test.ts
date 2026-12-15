@@ -16,6 +16,14 @@ describe('desktop zen and now playing visualizers', () => {
     expect(css).toContain('.expanded-stage .now-playing-visualizer');
     expect(visualizer).toContain('Math.pow(frequencyBandLevel(data, i, count), .72)');
   });
+  it('presents an artwork-led listening room that adapts to smaller windows', () => {
+    expect(zen).toContain('className="zen-stage"');
+    expect(zen).toContain('className="zen-listening"');
+    expect(zen).toContain('{playing ? "Now playing" : "Paused"}');
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)');
+    expect(css).toContain('@media (max-width: 760px), (max-height: 620px)');
+    expect(css).toContain('.zen-idle:focus-within { cursor: auto; }');
+  });
   it('uses untransformed canvas dimensions while surfaces animate open', () => {
     expect(visualizer).toContain('canvas.clientWidth || box.width');
     expect(visualizer).toContain('canvas.clientHeight || box.height');
