@@ -3,38 +3,42 @@ import { invoke } from "@tauri-apps/api/core";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 
-let cachedSystemVolume = 100;
+let cachedSystemVolume: number | null = null;
 let lastSystemCheck = 0;
 
 /**
  * Query the Windows master output volume (0..100) via Tauri backend if available.
  */
-export async function refreshSystemVolume(): Promise<number> {
-  if (!isNativeDesktop) return cachedSystemVolume;
+export async function refreshSystemVolume(): Promise<number | null> {
+  if (!isNativeDesktop) return null;
   const now = Date.now();
   if (now - lastSystemCheck < 2500) return cachedSystemVolume;
   lastSystemCheck = now;
   try {
     const level = await invoke<number | null>("get_system_volume");
-    if (typeof level === "number" && Number.isFinite(level)) {
-      cachedSystemVolume = Math.max(0, Math.min(100, Math.round(level)));
-    }
+    cachedSystemVolume = typeof level === "number" && Number.isFinite(level)
+      ? Math.max(0, Math.min(100, Math.round(level))) : null;
   } catch {
-    // Fallback if OS endpoint check is unavailable
+    cachedSystemVolume = null;
   }
   return cachedSystemVolume;
+}
+
+/** When system output is unknown, still warn based on player volume alone. */
+export function isHighHearingRisk(playerVolume: number, systemVolume: number | null): boolean {
+  return playerVolume > 50 && (systemVolume === null || systemVolume >= 80);
 }
 
 /**
  * Hook that monitors app volume (`0..100`) and system volume (`0..100`).
  * Triggers the ear-protection popover ONLY when the user actively raises
- * the volume above 50% while system volume is high (>= 80%), never on
+ * the volume above 50% while system volume is high (>= 80%) or unavailable, never on
  * initial startup load.
  */
 export function useHearingProtection() {
   const volume = usePlayer((s) => s.volume);
   const setVolume = usePlayer((s) => s.setVolume);
-  const [sysVol, setSysVol] = useState<number>(cachedSystemVolume);
+  const [sysVol, setSysVol] = useState<number | null>(cachedSystemVolume);
   const [showWarningBanner, setShowWarningBanner] = useState(false);
   const prevVolRef = useRef<number>(volume);
   const hasDismissedThisSessionRef = useRef(false);
@@ -60,7 +64,7 @@ export function useHearingProtection() {
     // Trigger when user crosses from <=50% to >50%, or raises volume above 50%
     // for the first time in this high-volume range while system volume >= 80%.
     if (
-      sysVol >= 80 &&
+      isHighHearingRisk(volume, sysVol) &&
       volume > prev &&
       (prev <= 50 || (!hasDismissedThisSessionRef.current && !showWarningBanner))
     ) {
@@ -70,7 +74,7 @@ export function useHearingProtection() {
     }
   }, [volume, sysVol, showWarningBanner]);
 
-  const isEarRisk = volume > 50 && sysVol >= 80;
+  const isEarRisk = isHighHearingRisk(volume, sysVol);
 
   return {
     isEarRisk,
