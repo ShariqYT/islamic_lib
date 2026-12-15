@@ -7354,10 +7354,17 @@ textarea,
 
 /* Search: a single surface travels from the sidebar, keeping the player in view. */
 .palette-backdrop {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.palette-dim {
+  position: absolute; inset: 0; pointer-events: none;
   background: color-mix(in srgb, #000 32%, transparent);
   backdrop-filter: blur(3px) saturate(110%);
   -webkit-backdrop-filter: blur(3px) saturate(110%);
 }
+.palette { position: relative; }
 .sidebar-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .palette-input { min-width: 0; padding: 14px 18px; }
 .palette-input > svg { color: var(--accent); flex-shrink: 0; }

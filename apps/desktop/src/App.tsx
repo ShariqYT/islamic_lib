@@ -956,14 +956,20 @@ function CommandPalette({
       {open && (
         <motion.div
           className="palette-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: quietMotion ? 0 : 0.2 }}
+          initial="hidden"
+          animate="visible"
+          exit="hidden"
+          variants={{ visible: {}, hidden: { transition: { when: "afterChildren" } } }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
         >
+          <motion.div
+            className="palette-dim"
+            aria-hidden="true"
+            variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
+            transition={{ duration: quietMotion ? 0 : 0.32 }}
+          />
           <motion.div
             id="search-dialog"
             className="palette"
@@ -971,10 +977,18 @@ function CommandPalette({
             aria-modal="true"
             aria-label="Search recordings and commands"
             style={{ transformOrigin: "top left" }}
-            initial={quietMotion ? false : { opacity: 0.4, ...origin }}
-            animate={{ opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 }}
-            exit={quietMotion ? { opacity: 0 } : { opacity: 0, ...origin }}
-            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 330, damping: 32, mass: 0.8 }}
+            initial={quietMotion ? false : { opacity: 1, ...origin, borderRadius: 12 }}
+            animate={{ opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: 20 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+              ...origin,
+              borderRadius: 12,
+              opacity: 0,
+              transition: {
+                default: { type: "spring", stiffness: 230, damping: 19, mass: 0.9 },
+                opacity: { duration: 0.14, delay: 0.42 },
+              },
+            }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 230, damping: 19, mass: 0.9 }}
           >
             <div className="palette-input">
               <Search size={18} />
