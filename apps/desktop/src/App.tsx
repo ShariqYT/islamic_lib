@@ -122,6 +122,8 @@ const themeCommands: { id: ThemeId; title: string }[] = [
   title: `${id[0]!.toUpperCase()}${id.slice(1)} theme`,
 }));
 
+const TOAST_DURATION_MS = 4500;
+
 export function App() {
   const previewFileInput = useRef<HTMLInputElement>(null);
   const previewUrls = useRef<string[]>([]);
@@ -129,13 +131,15 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
+  const [toastRevision, setToastRevision] = useState(0);
   const toastTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const setToast = (message: string) => {
     window.clearTimeout(toastTimer.current);
     setToastState(message);
     if (message) {
-      toastTimer.current = window.setTimeout(() => setToastState(""), 4500);
+      setToastRevision((revision) => revision + 1);
+      toastTimer.current = window.setTimeout(() => setToastState(""), TOAST_DURATION_MS);
     }
   };
   const page = usePlayer((s) => s.page);
@@ -713,6 +717,7 @@ export function App() {
               transition={quietMotion ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             >
               {toast}
+              <span className="toast-progress" aria-hidden="true"><span key={toastRevision} className="toast-progress-fill" style={{ animationDuration: `${TOAST_DURATION_MS}ms` }}/></span>
             </motion.div>
           )}
         </AnimatePresence>

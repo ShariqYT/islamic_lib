@@ -17,4 +17,14 @@ describe('desktop toast animation', () => {
     expect(app).toContain('initial={quietMotion ? false : { opacity: 0, y: -20 }}');
     expect(app).toContain('useEffect(() => () => window.clearTimeout(toastTimer.current), []);');
   });
+  it('resets the decorative countdown for each toast and shares its dismissal duration', () => {
+    expect(app).toContain('const TOAST_DURATION_MS = 4500;');
+    expect(app).toContain('window.setTimeout(() => setToastState(""), TOAST_DURATION_MS)');
+    expect(app).toContain('setToastRevision((revision) => revision + 1)');
+    expect(app).toContain('key={toastRevision} className="toast-progress-fill"');
+    expect(app).toContain('animationDuration: `${TOAST_DURATION_MS}ms`');
+    expect(app).toContain('className="toast-progress" aria-hidden="true"');
+    expect(css).toContain('@keyframes toast-countdown');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce) { .toast-progress-fill { animation: none; } }');
+  });
 });
