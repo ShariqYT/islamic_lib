@@ -8253,3 +8253,20 @@ textarea, .app-textarea {
   .quran-reader .reader-head { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 20px; }
   .quran-reader .reader-head .reader-arabic-name { text-align: start; }
 }
+
+/* Persistent reading position — a location, not a completion claim. */
+.quran-reading-progress { position: sticky; top: 0; z-index: 5; max-width: 900px; margin: 0 auto 18px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--bg-elev); box-shadow: 0 8px 22px #0002; }
+.quran-reading-progress-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quran-reading-progress-main > div { display: grid; gap: 3px; min-width: 0; }
+.quran-reading-progress-main strong { color: var(--text); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.quran-reading-page { flex: 0 0 auto; color: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.quran-reading-page > span, .quran-portion-range { color: var(--text-2); font-weight: 400; }
+.quran-position-bar { height: 4px; width: 100%; overflow: hidden; border-radius: 99px; background: var(--surface-3); margin-top: 9px; }
+.quran-position-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.quran-reading-portion { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; color: var(--text-2); font-size: 11px; line-height: 1.5; margin-top: 8px; }
+@container (max-width: 520px) {
+  .quran-reading-progress { padding: 10px 12px; }
+  .quran-reading-progress-main { align-items: flex-start; flex-wrap: wrap; gap: 4px 10px; }
+  .quran-reading-progress-main > div { flex: 1 1 170px; }
+  .quran-portion-range { display: none; }
+}

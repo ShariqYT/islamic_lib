@@ -22,6 +22,7 @@ import { Input } from "../components/ui/input";
 import { Slider } from "../components/ui/slider";
 import { absoluteUrl, notify } from "../services/api";
 import { juzOfVerse, pageOfVerse } from "../data/quranMeta";
+import { quranReadingPosition, readingLineIndex } from "../lib/quranReadingProgress";
 import {
   BASMALAH,
   completeKhatamRange,
@@ -364,6 +365,7 @@ function QuranReader({
   const bookmarks = usePlayer((s) => s.quranBookmarks);
   const toggleBookmark = usePlayer((s) => s.toggleQuranBookmark);
   const setLastRead = usePlayer((s) => s.setQuranLastRead);
+  const khatamPlan = usePlayer((s) => s.khatamPlan);
   const memorise = usePlayer((s) => s.quranMemorise);
   const setMemorise = usePlayer((s) => s.setQuranMemorise);
   const tafsirSlugPref = usePlayer((s) => s.tafsirSlug);
@@ -372,6 +374,8 @@ function QuranReader({
   const [surah, setSurah] = useState<Surah | null>(null);
   const [error, setError] = useState("");
   const [playingVerse, setPlayingVerse] = useState<number | null>(null);
+  const [readingVerse, setReadingVerse] = useState(initialVerse ?? 1);
+  const [hasVisibleVerse, setHasVisibleVerse] = useState(false);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [tafsirOpen, setTafsirOpen] = useState<number | null>(null);
   const [tafsirText, setTafsirText] = useState("");
@@ -400,12 +404,54 @@ function QuranReader({
   useEffect(() => {
     if (!surah) return;
     const target = initialVerse ?? null;
-    if (target) {
-      requestAnimationFrame(() => {
-        document.getElementById(`qverse-${target}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-      });
-    }
+    const frame = requestAnimationFrame(() => {
+      if (target) {
+        document.getElementById(`qverse-${target}`)?.scrollIntoView({ block: "center", behavior: "instant" });
+      } else {
+        // Navigation between surahs should start at the heading, not retain the previous scroll offset.
+        const scroller = scrollRef.current?.closest<HTMLElement>(".canvas-scroll");
+        if (scroller) scroller.scrollTo({ top: 0, behavior: "instant" });
+        else window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [surah, initialVerse]);
+
+  // Track the verse at a stable reading line in the app's actual scroll container.
+  // Only update while the verse list is visible; merely opening a surah is not reading it.
+  useEffect(() => {
+    if (!surah) return;
+    const list = scrollRef.current;
+    if (!list) return;
+    const scroller = list.closest<HTMLElement>(".canvas-scroll");
+    const target: HTMLElement | Window = scroller ?? window;
+    const verses = Array.from(list.querySelectorAll<HTMLElement>("[data-reading-verse]"));
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const bounds = scroller?.getBoundingClientRect();
+      const top = bounds?.top ?? 0;
+      const bottom = bounds?.bottom ?? window.innerHeight;
+      const listRect = list.getBoundingClientRect();
+      if (listRect.bottom <= top || listRect.top >= bottom) return;
+      const line = top + (bottom - top) * 0.35;
+      const index = readingLineIndex(verses.length, line, (index) => verses[index]!.getBoundingClientRect().top);
+      const verse = Number(verses[index]?.dataset.readingVerse);
+      if (Number.isInteger(verse) && verse >= 1) { setReadingVerse(verse); setHasVisibleVerse(true); }
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    target.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    // The deep-link scroll runs on the first frame; measure after it has settled.
+    const initialFrame = requestAnimationFrame(() => { frame = requestAnimationFrame(update); });
+    return () => { target.removeEventListener("scroll", schedule); window.removeEventListener("resize", schedule); cancelAnimationFrame(initialFrame); if (frame) cancelAnimationFrame(frame); };
+  }, [surah]);
+
+  useEffect(() => {
+    if (!hasVisibleVerse) return;
+    const timer = window.setTimeout(() => setLastRead(`${surahId}:${readingVerse}`), 700);
+    return () => window.clearTimeout(timer);
+  }, [hasVisibleVerse, readingVerse, setLastRead, surahId]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -489,6 +535,7 @@ function QuranReader({
   const edition = tafsirFor(tafsirSlugPref ?? undefined, translation);
   const firstGlobal = globalVerseNumber(surahId, 1);
   const dir = translationDirection(translation);
+  const position = quranReadingPosition(surahId, readingVerse, khatamPlan);
 
   return (
     <div className="quran-reader">
@@ -531,6 +578,15 @@ function QuranReader({
         <p className="reader-arabic-name" lang="ar" dir="rtl">{surah.name}</p>
       </header>
 
+      {position && <section className="quran-reading-progress" aria-label="Reading position">
+        <div className="quran-reading-progress-main">
+          <div><span className="eyebrow">READING POSITION</span><strong>{surah.transliteration} · Verse {position.verse} of {position.totalVerses}</strong></div>
+          <span className="quran-reading-page">Mushaf page {position.page} <span>/ {position.totalPages}</span></span>
+        </div>
+        <div className="quran-position-bar" role="progressbar" aria-label="Position in surah" aria-valuemin={1} aria-valuemax={position.totalVerses} aria-valuenow={position.verse} aria-valuetext={`Verse ${position.verse} of ${position.totalVerses}`}><span style={{ width: `${position.versePercent}%` }} /></div>
+        {position.portion && <div className="quran-reading-portion"><span>Khatam day {position.portion.day} of {position.portion.days}{position.portion.done ? " · Completed" : ""}</span><span>Page {position.portion.pageIndex} of {position.portion.pageTotal} <span className="quran-portion-range">(Mushaf {position.portion.fromPage}–{position.portion.toPage})</span></span></div>}
+      </section>}
+
       {showsBasmalahHeader(surahId) && (
         <p className="reader-basmalah" lang="ar" dir="rtl" style={{ fontSize: Math.max(20, fontSize - 4) }}>{BASMALAH}</p>
       )}
@@ -542,7 +598,7 @@ function QuranReader({
           const active = playingVerse === verse.id;
           const hidden = memorise && !revealed.has(verse.id) && !active;
           return (
-            <article key={verse.id} id={`qverse-${verse.id}`} className={`verse-card ${active ? "active" : ""}`}>
+            <article key={verse.id} id={`qverse-${verse.id}`} data-reading-verse={verse.id} className={`verse-card ${active ? "active" : ""}`}>
               <div className="verse-head">
                 <span className="verse-number">{verse.id}</span>
                 <span className="verse-actions">
@@ -597,6 +653,8 @@ function QuranReader({
               <button
                 className="verse-body"
                 onClick={() => {
+                  setReadingVerse(verse.id);
+                  setHasVisibleVerse(true);
                   setLastRead(reference);
                   if (memorise) setRevealed((prev) => { const next = new Set(prev); next.add(verse.id); return next; });
                 }}
