@@ -21,7 +21,9 @@ describe('desktop launch splash', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce) { .startup-splash');
   });
   it('uses themed colors and an indeterminate indicator rather than fake progress', () => {
-    expect(css).toContain('.splash-orbit');
+    expect(splash).toContain('splash-brand-mark');
+    expect(splash).not.toContain('splash-orbit');
+    expect(splash).not.toContain('A quieter moment');
     expect(css).toContain('var(--accent)');
     expect(splash).toContain('splash-loading-indicator');
     expect(splash).not.toContain('aria-valuenow');

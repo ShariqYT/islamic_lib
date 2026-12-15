@@ -65,30 +65,22 @@ export function StartupSplash() {
   return (
     <div className={`startup-splash startup-splash-themed ${phase === "leaving" ? "is-leaving" : ""}`}
       role="status" aria-label="IslamicLib is starting" aria-hidden={phase === "leaving"}>
-      <div className="splash-ambient-glow" aria-hidden="true" />
       <div className="splash-inner">
-        <div className="splash-emblem-stage" aria-hidden="true">
-          <div className="splash-orbit splash-orbit-outer" />
-          <div className="splash-orbit splash-orbit-inner" />
-          <div className="splash-emblem-themed">
-            <svg viewBox="0 0 96 96" className="splash-emblem-svg">
-              <path d="M24 74V44C24 28 36 18 48 14C60 18 72 28 72 44V74H24Z"
-                fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-              <circle cx="48" cy="27" r="2.6" fill="currentColor" />
-              <rect x="35" y="48" width="5" height="18" rx="2.5" fill="currentColor" opacity="0.75" />
-              <rect x="45.5" y="38" width="5" height="28" rx="2.5" fill="currentColor" />
-              <rect x="56" y="44" width="5" height="22" rx="2.5" fill="currentColor" opacity="0.85" />
-            </svg>
-          </div>
-        </div>
-        <div className="splash-brand">
-          <h1 className="splash-word-themed">IslamicLib</h1>
-          <p className="splash-tag-themed">A quieter moment, just for you.</p>
-        </div>
+        <svg className="splash-brand-mark" viewBox="0 0 512 512" aria-hidden="true">
+          <path d="M118 408V252C118 182 176 134 256 80C336 134 394 182 394 252V408"
+            fill="none" stroke="currentColor" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" />
+          <g transform="translate(256 178)" fill="currentColor">
+            <rect x="-17" y="-17" width="34" height="34" />
+            <rect x="-17" y="-17" width="34" height="34" transform="rotate(45)" />
+          </g>
+          <path d="M196 314v50M256 266v98M316 314v50" fill="none" stroke="currentColor" strokeWidth="22" strokeLinecap="round" />
+        </svg>
+        <h1 className="splash-wordmark">IslamicLib</h1>
+        <span className="splash-edition">PLAYER</span>
       </div>
       <div className="splash-loading" aria-hidden="true">
         <span className="splash-loading-indicator"><i /></span>
-        <span>Getting things ready</span>
+        <span>Starting</span>
       </div>
     </div>
   );
