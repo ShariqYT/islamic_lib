@@ -22,6 +22,7 @@ import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
 import { useSeekDrag } from "../lib/useSeekDrag";
+import { seekTo } from "./SeekBar";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -29,11 +30,6 @@ import { HintTooltip } from "./ui/tooltip";
 import { EqDialog } from "./EqDialog";
 import { ConnectDialog } from "./ConnectDialog";
 
-function seek(seconds: number) {
-  if (isNativeDesktop)
-    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
-}
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
 }
@@ -87,7 +83,7 @@ export function BottomPlayer() {
   });
   const applySeek = (seconds: number) => {
     scrubTo(seconds);
-    seek(seconds);
+    seekTo(seconds);
   };
   const seekDrag = useSeekDrag(duration, applySeek);
 

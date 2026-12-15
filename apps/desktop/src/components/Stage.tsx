@@ -143,6 +143,7 @@ export function Stage({
     };
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       // F12 (alias F11) — complete full screen, taskbar included. Works even
       // while typing; it's a window-level mode, not an app action.

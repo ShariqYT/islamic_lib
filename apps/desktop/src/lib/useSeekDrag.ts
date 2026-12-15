@@ -74,6 +74,7 @@ export function useSeekDrag(duration: number, onScrub: (seconds: number) => void
     else if (event.key === "End") target = d;
     if (target === null) return;
     event.preventDefault();
+    event.stopPropagation();
     onScrubRef.current(target);
   }, []);
 
