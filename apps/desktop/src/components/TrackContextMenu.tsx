@@ -264,7 +264,7 @@ export function TrackContextMenu({
               <ContextMenu.Item className="track-context-item" onSelect={clearSelection}>
                 <ListX size={15} /> Clear selection
               </ContextMenu.Item>
-              {allowRemoveFromLibrary && <>
+              {allowRemoveFromLibrary && selectedTrackList().every((item) => item.source !== "online") && <>
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Item
                 className="track-context-item track-context-danger"
@@ -415,7 +415,7 @@ export function TrackContextMenu({
                   <ListX size={15} /> Clear selection ({resolvedSelection.length})
                 </ContextMenu.Item>
               )}
-              {allowRemoveFromLibrary && <>
+              {allowRemoveFromLibrary && track.source !== "online" && <>
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Item
                 className="track-context-item track-context-danger"

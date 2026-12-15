@@ -14,6 +14,7 @@ import {
 import { notify } from "../services/api";
 import { downloadTrackToDevice } from "../services/downloads";
 import { usePlayer } from "../stores/player";
+import { removableSelectionIds } from "../lib/library";
 
 /**
  * Floating action bar shown whenever one or more tracks are selected.
@@ -23,6 +24,7 @@ import { usePlayer } from "../stores/player";
 export function SelectionBar() {
   const selection = usePlayer((s) => s.selection);
   const tracks = usePlayer((s) => s.tracks);
+  const page = usePlayer((s) => s.page);
   const favorites = usePlayer((s) => s.favorites);
   const downloads = usePlayer((s) => s.downloads);
   const playlists = usePlayer((s) => s.playlists);
@@ -68,8 +70,10 @@ export function SelectionBar() {
         return;
       }
       if (event.key === "Delete" && state.selection.length) {
+        const removableIds = removableSelectionIds(state.tracks, state.selection, state.page);
+        if (!removableIds.length) return;
         event.preventDefault();
-        const count = state.removeTracksFromLibrary(state.selection);
+        const count = state.removeTracksFromLibrary(removableIds);
         if (count > 0) {
           notify(
             `Removed ${count} ${count === 1 ? "recording" : "recordings"} from your library`,
@@ -90,6 +94,7 @@ export function SelectionBar() {
     .filter((track) => selection.includes(track.id))
     .map((track) => track.id);
 
+  const removableIds = removableSelectionIds(tracks, selection, page);
   if (orderedIds.length === 0) return null;
 
   const allFavorites = orderedIds.length > 0 && orderedIds.every((id) => favorites.includes(id));
@@ -197,20 +202,20 @@ export function SelectionBar() {
         <button className="selection-bar-btn" onClick={copyTitles} title="Copy titles and reciters">
           <Copy size={14} /> Copy
         </button>
-        <button
+        {removableIds.length > 0 && <button
           className="selection-bar-btn selection-bar-danger"
           onClick={() => {
-            const count = removeTracksFromLibrary(orderedIds);
+            const count = removeTracksFromLibrary(removableIds);
             if (count > 0) {
               notify(
                 `Removed ${count} ${count === 1 ? "recording" : "recordings"} from your library`,
               );
             }
           }}
-          title="Remove selected recordings from library (Delete)"
+          title={removableIds.length === orderedIds.length ? "Remove selected recordings from library (Delete)" : `Remove ${removableIds.length} local recordings from library (Delete)`}
         >
-          <Trash2 size={14} /> Remove
-        </button>
+          <Trash2 size={14} /> {removableIds.length === orderedIds.length ? "Remove" : `Remove local (${removableIds.length})`}
+        </button>}
         <span className="selection-bar-divider" aria-hidden />
         <button className="selection-bar-clear" onClick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">
           <X size={16} />

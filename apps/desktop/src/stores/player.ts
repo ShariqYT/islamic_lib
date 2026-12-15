@@ -22,7 +22,7 @@ import type {
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { themeAccent } from "../lib/themes";
-import { snapshotOf, snapshotToTrack } from "../lib/library";
+import { isOfflineTrack, snapshotOf, snapshotToTrack } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 
 type Store = {
@@ -425,7 +425,7 @@ export const usePlayer = create<Store>()(
         const prev = get();
         const excludedSet = new Set(prev.excludedPaths.map(normPath));
         const isExcluded = (t: Track) =>
-          excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false);
+          isOfflineTrack(t) && (excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false));
         const filteredNext = next.filter((t) => !isExcluded(t));
         const keepIds = new Set([
           ...(prev.currentId ? [prev.currentId] : []),
@@ -469,9 +469,10 @@ export const usePlayer = create<Store>()(
       setAddedFiles: (paths) => set({ addedFiles: [...new Set(paths)] }),
       removeTracksFromLibrary: (ids) => {
         const state = get();
-        const targetIds = new Set(ids);
-        const toRemove = state.tracks.filter((t) => targetIds.has(t.id));
+        const requestedIds = new Set(ids);
+        const toRemove = state.tracks.filter((t) => requestedIds.has(t.id) && isOfflineTrack(t));
         if (toRemove.length === 0) return 0;
+        const targetIds = new Set(toRemove.map((track) => track.id));
         const removedPathNorms = new Set<string>();
         const newExclusions = new Set(state.excludedPaths);
         for (const t of toRemove) {
@@ -932,7 +933,7 @@ export const usePlayer = create<Store>()(
         const byId = new Map(state.tracks.map((track) => [track.id, track]));
         let changed = false;
         for (const track of incoming) {
-          if (excludedSet.has(normPath(track.id))) continue;
+          if (isOfflineTrack(track) && excludedSet.has(normPath(track.id))) continue;
           const existing = byId.get(track.id);
           // A downloaded copy wins over the streaming entry for the same id.
           if (existing?.source === "download" && track.source === "online") continue;

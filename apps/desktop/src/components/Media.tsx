@@ -212,7 +212,7 @@ export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary 
               >
                 <Heart size={13} fill={fav ? "currentColor" : "none"} />
               </button>
-              {allowRemoveFromLibrary && <HintTooltip label="Remove from library" side="top">
+              {allowRemoveFromLibrary && track.source !== "online" && <HintTooltip label="Remove from library" side="top">
                 <button
                   className="tool-btn row-delete-btn"
                   style={{ width: 26, height: 26, flex: "0 0 26px" }}
@@ -553,7 +553,7 @@ export function TrackList({
                   </HintTooltip>
                 )}
 
-                {!onAdd && !onRemove && allowRemoveFromLibrary && (
+                {!onAdd && !onRemove && allowRemoveFromLibrary && track.source !== "online" && (
                   <HintTooltip label="Remove from library" side="top">
                     <button
                       type="button"

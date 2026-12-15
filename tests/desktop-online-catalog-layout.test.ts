@@ -29,10 +29,11 @@ describe('online catalog discovery', () => {
     const catalogCards = page.split('\n').filter((line) => line.includes('<TrackCard '));
     expect(catalogCards).toHaveLength(3);
     expect(catalogCards.every((card) => card.includes('allowRemoveFromLibrary={false}'))).toBe(true);
-    expect(media).toContain('{allowRemoveFromLibrary && <HintTooltip label="Remove from library"');
+    expect(media).toContain('{allowRemoveFromLibrary && track.source !== "online" && <HintTooltip label="Remove from library"');
     expect(media).toContain('playbackContext={playbackContext} allowRemoveFromLibrary={allowRemoveFromLibrary}');
     const context = readFileSync('apps/desktop/src/components/TrackContextMenu.tsx', 'utf8');
-    expect(context.match(/\{allowRemoveFromLibrary && <>/g)).toHaveLength(2);
+    expect(context).toContain('allowRemoveFromLibrary && track.source !== "online"');
+    expect(context).toContain('allowRemoveFromLibrary && selectedTrackList().every((item) => item.source !== "online")');
     expect(context).toContain('Add to favorites');
     expect(context).toContain('Remove from favorites');
   });
