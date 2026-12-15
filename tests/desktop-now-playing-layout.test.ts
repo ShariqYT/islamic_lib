@@ -7,10 +7,13 @@ const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
 
 describe('desktop now playing', () => {
   it('animates the stage to and from the mini player without squashing the content', () => {
-    expect(stage).toContain('document.querySelector<HTMLElement>(".bp-expand")?.getBoundingClientRect()');
-    expect(stage).toContain('transformOrigin: `${origin.x}px ${origin.y}px`');
-    expect(stage).toContain('scaleX: origin.scaleX, scaleY: origin.scaleY');
+    expect(stage).toContain('document.querySelector<HTMLElement>(".bottom-player")?.getBoundingClientRect()');
+    expect(stage).toContain('transformOrigin: "center center"');
+    expect(stage).toContain('scaleX: launcher.width / window.innerWidth');
     expect(stage).toContain('exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}');
+    expect(stage).toContain('y: launcher.top + launcher.height / 2 - (chromeHeight + stageHeight / 2)');
+    expect(stage).toContain('initial={quietMotion ? false : { ...origin');
+    expect(stage).toContain('...origin, opacity: 0, borderRadius: 18');
     expect(stage).toContain('powerMode === "power-saver" || reducedMotion === true');
     expect(app).toContain('expanded: mounted.expanded || expanded');
   });

@@ -103,17 +103,17 @@ export function ExpandedStage() {
   const favorite = track ? favorites.includes(track.id) : false;
   const reducedMotion = useReducedMotion();
   const quietMotion = powerMode === "power-saver" || reducedMotion === true;
-  // The mini player remains mounted behind this surface, so both directions
-  // can use its expand control as the same visual anchor.
-  const launcher = document.querySelector<HTMLElement>(".bp-expand")?.getBoundingClientRect();
+  // The mini player remains mounted behind this surface. Match its entire
+  // rectangle, rather than just the expand button, in both directions.
+  const launcher = document.querySelector<HTMLElement>(".bottom-player")?.getBoundingClientRect();
   const chromeHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--chrome-h")) || 40;
   const stageHeight = Math.max(1, window.innerHeight - chromeHeight);
-  const origin = launcher ? {
-    x: launcher.left + launcher.width / 2,
-    y: launcher.top + launcher.height / 2 - chromeHeight,
-    scaleX: Math.max(.02, launcher.width / window.innerWidth),
-    scaleY: Math.max(.02, launcher.height / stageHeight),
-  } : { x: window.innerWidth / 2, y: stageHeight, scaleX: .18, scaleY: .08 };
+  const origin = launcher && launcher.width && launcher.height ? {
+    x: launcher.left + launcher.width / 2 - window.innerWidth / 2,
+    y: launcher.top + launcher.height / 2 - (chromeHeight + stageHeight / 2),
+    scaleX: launcher.width / window.innerWidth,
+    scaleY: launcher.height / stageHeight,
+  } : { x: 0, y: stageHeight / 2, scaleX: 1, scaleY: .08 };
 
   useEffect(() => {
     if (!expanded || !isCatalogTrack || !track?.slug) {
@@ -142,11 +142,11 @@ export function ExpandedStage() {
           <motion.div
             className="expanded-stage"
             key="expanded"
-            style={{ transformOrigin: `${origin.x}px ${origin.y}px` }}
-            initial={quietMotion ? false : { scaleX: origin.scaleX, scaleY: origin.scaleY, opacity: 1, borderRadius: 18 }}
-            animate={{ scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0 }}
+            style={{ transformOrigin: "center center" }}
+            initial={quietMotion ? false : { ...origin, opacity: 1, borderRadius: 18 }}
+            animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0 }}
             exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
-              scaleX: origin.scaleX, scaleY: origin.scaleY, opacity: 0, borderRadius: 18,
+              ...origin, opacity: 0, borderRadius: 18,
               transition: { default: { type: "spring", stiffness: 210, damping: 22, mass: .9, delay: .08 }, opacity: { duration: .1, delay: .48 } },
             }}
             transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 210, damping: 22, mass: .9 }}
