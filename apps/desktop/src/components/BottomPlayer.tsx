@@ -41,8 +41,8 @@ function RangeStyle(value: number, max: number): CSSProperties {
 /**
  * Bottom mini player — always-visible transport bar.
  * Artwork, meta and the expand button open the full immersive player;
- * every sound tool (EQ, sleep, zen, queue, speed…) lives in the expanded
- * stage and Zen mode.
+ * Quick tools are grouped separately from the playback transport; more
+ * detailed controls are available in the expanded player and Zen mode.
  */
 export function BottomPlayer() {
   const currentId = usePlayer((s) => s.currentId),
@@ -222,53 +222,57 @@ export function BottomPlayer() {
       </div>
 
       <div className="bp-side bp-right">
-        <HintTooltip label="Connect, Cast & Audio Output" side="top">
-          <button
-            className={`tool-btn ${connectOpen ? "active" : ""}`}
-            onClick={() => setConnectOpen(true)}
-            aria-label="Connect, Cast & Audio Output"
-            aria-haspopup="dialog"
-          >
-            <Cast size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Equalizer (E)" side="top">
-          <button
-            className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-            onClick={() => setEqOpen(true)}
-            aria-label="Open equalizer"
-            aria-haspopup="dialog"
-            data-tour="eq"
-          >
-            <SlidersHorizontal size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <SleepTimer
-          onExpire={() => {
-            if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
-            usePlayer.setState({ playing: false });
-          }}
-        />
-        <HintTooltip label="Queue (Q)" side="top">
-          <button className="tool-btn" onClick={openQueue} aria-label="Queue" data-tour="queue">
-            <ListMusic size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Zen mode (Z)" side="top">
-          <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" data-tour="zen">
-            <Feather size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Mini player (P)" side="top">
-          <button
-            className={`tool-btn ${miniPlayer ? "active" : ""}`}
-            onClick={toggleMiniPlayer}
-            aria-label="Toggle compact mini player"
-            aria-pressed={miniPlayer}
-          >
-            <PictureInPicture2 size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
+        <div className="bp-tool-group" role="group" aria-label="Queue and audio tools">
+          <HintTooltip label="Queue (Q)" side="top">
+            <button className="tool-btn" onClick={openQueue} aria-label="Queue" data-tour="queue">
+              <ListMusic size={16} strokeWidth={1.9} />
+            </button>
+          </HintTooltip>
+          <HintTooltip label="Equalizer (E)" side="top">
+            <button
+              className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
+              onClick={() => setEqOpen(true)}
+              aria-label="Open equalizer"
+              aria-haspopup="dialog"
+              data-tour="eq"
+            >
+              <SlidersHorizontal size={16} strokeWidth={1.9} />
+            </button>
+          </HintTooltip>
+          <HintTooltip label="Connect, Cast & Audio Output" side="top">
+            <button
+              className={`tool-btn ${connectOpen ? "active" : ""}`}
+              onClick={() => setConnectOpen(true)}
+              aria-label="Connect, Cast & Audio Output"
+              aria-haspopup="dialog"
+            >
+              <Cast size={16} strokeWidth={1.9} />
+            </button>
+          </HintTooltip>
+        </div>
+        <div className="bp-tool-group" role="group" aria-label="Listening modes">
+          <SleepTimer
+            onExpire={() => {
+              if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
+              usePlayer.setState({ playing: false });
+            }}
+          />
+          <HintTooltip label="Zen mode (Z)" side="top">
+            <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" data-tour="zen">
+              <Feather size={16} strokeWidth={1.9} />
+            </button>
+          </HintTooltip>
+          <HintTooltip label="Mini player (P)" side="top">
+            <button
+              className={`tool-btn ${miniPlayer ? "active" : ""}`}
+              onClick={toggleMiniPlayer}
+              aria-label="Toggle compact mini player"
+              aria-pressed={miniPlayer}
+            >
+              <PictureInPicture2 size={16} strokeWidth={1.9} />
+            </button>
+          </HintTooltip>
+        </div>
         <span className="bp-divider" aria-hidden="true" />
         <div className="bp-volume-wrap" style={{ position: "relative" }}>
           {showWarningBanner && (

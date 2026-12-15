@@ -7579,3 +7579,51 @@ textarea, .app-textarea {
 .palette-result-copy { display: flex; flex-direction: column; gap: 3px; }
 .palette-result-copy b { line-height: 1.35; font-size: 12.5px; }
 .palette-result-copy small { display: block; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mini player: recording, transport, then two balanced groups of quick tools. */
+.bottom-player { grid-template-columns: minmax(140px, 1fr) auto auto; gap: 12px; }
+.bp-left { min-width: 0; }
+.bp-track { flex: 0 1 auto; }
+.bp-meta { overflow: hidden; }
+.bp-meta b, .bp-meta small { max-width: 100%; }
+.bp-right { gap: 7px; }
+.bp-tool-group {
+  display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto;
+  padding: 3px; border: 1px solid var(--hairline); border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.bp-tool-group .tool-btn,
+.bp-tool-group .sleep-timer-wrap > .icon-button {
+  display: grid; place-items: center; position: relative;
+  width: 32px; height: 32px; padding: 0; border-radius: 9px;
+  color: var(--text-2); background: transparent; border: 1px solid transparent;
+}
+.bp-tool-group .tool-btn:hover,
+.bp-tool-group .sleep-timer-wrap > .icon-button:hover { color: var(--text); background: var(--surface-2); transform: none; }
+.bp-tool-group .tool-btn.active,
+.bp-tool-group .sleep-timer-wrap > .icon-button.is-active { color: var(--accent); background: var(--accent-soft-12); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+.bp-tool-group .tool-btn:focus-visible,
+.bp-tool-group .sleep-timer-wrap > .icon-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bp-tool-group .icon-button-badge { top: 4px; right: 4px; width: 6px; height: 6px; padding: 0; font-size: 0; transform: none; }
+.bp-tool-group .sleep-timer-popover { left: auto; right: 0; }
+.bp-right .bp-divider { margin: 0 1px; }
+.bp-right .bp-volume { display: flex; }
+@media (max-width: 980px) {
+  .bottom-player { height: auto; min-height: 78px; padding: 8px 12px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "track transport" "tools tools"; row-gap: 7px; }
+  .bp-left { grid-area: track; }
+  .bp-center { grid-area: transport; }
+  .bp-right { grid-area: tools; flex-wrap: wrap; justify-content: flex-end; }
+}
+@media (max-width: 560px) {
+  .bottom-player { gap: 6px; padding-inline: 8px; }
+  .bp-transport { gap: 0; }
+  .bp-transport .transport-btn { width: 29px; }
+  .bp-play { width: 40px; height: 40px; }
+  .bp-art { width: 40px !important; height: 40px !important; flex-basis: 40px; }
+  .bp-right { justify-content: center; }
+  .bp-right .bp-divider { display: none; }
+  .bp-volume input { width: 52px; }
+}
+@media (max-width: 560px) {
+  .bp-tool-group .sleep-timer-popover { right: auto; left: calc(50% - 120px); width: min(240px, calc(100vw - 32px)); }
+}

@@ -89,7 +89,7 @@ export function SleepTimer({ onExpire, direction = "up" }: { onExpire: () => voi
       >
         <button
           className={`icon-button ${active ? "is-active" : ""}`}
-          aria-label="Sleep timer"
+          aria-label={active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
         >
