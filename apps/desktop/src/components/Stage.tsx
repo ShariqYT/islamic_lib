@@ -389,7 +389,7 @@ export function Stage({
 
         {tip(
           "Search recordings (Ctrl K)",
-          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings" data-tour="search">
+          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings, pages, and themes" aria-haspopup="dialog" data-tour="search">
             <Search size={16} />
             <span>Search recordings…</span>
             <kbd>K</kbd>

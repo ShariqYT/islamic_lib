@@ -4238,9 +4238,9 @@ body {
   to   { opacity: 1; transform: none; filter: none; }
 }
 
-.palette-backdrop { animation: backdrop-in .32s var(--ease-apple) both; }
+
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-.palette { animation: palette-rise .46s var(--ease-apple-spring) both; }
+
 @keyframes palette-rise {
   from { opacity: 0; transform: translateY(-14px) scale(.97); filter: blur(6px); }
   to   { opacity: 1; transform: none; filter: none; }
@@ -7351,3 +7351,33 @@ textarea,
 @media(max-width:700px){.prayer-next.desktop-prayer-sky{min-height:290px}.prayer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prayer-grid .prayer-card{min-height:110px}}
 
 :root[data-mode="light"] .prayer-hero{background:transparent!important}
+
+/* Search: a single surface travels from the sidebar, keeping the player in view. */
+.palette-backdrop {
+  background: color-mix(in srgb, #000 32%, transparent);
+  backdrop-filter: blur(3px) saturate(110%);
+  -webkit-backdrop-filter: blur(3px) saturate(110%);
+}
+.sidebar-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.palette-input { min-width: 0; padding: 14px 18px; }
+.palette-input > svg { color: var(--accent); flex-shrink: 0; }
+.palette-input input { min-width: 0; }
+.palette-input kbd, .palette-foot kbd {
+  border: 1px solid var(--hairline-strong); border-radius: 5px;
+  padding: 2px 5px; font: inherit; color: var(--text-3);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.palette-results { overscroll-behavior: contain; }
+.palette-result-copy { flex: 1; min-width: 0; }
+.palette-result-copy b { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.palette-result > svg:last-child { flex: 0 0 auto; color: var(--text-3); }
+.palette-result:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.palette-now-playing { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.palette-now-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft-12); color: var(--accent); flex: 0 0 auto; }
+.palette-now-copy { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.palette-now-copy small { font-size: 9px; letter-spacing: .09em; color: var(--accent); font-weight: 700; }
+.palette-now-copy b { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-now-hint { font-size: 10px; color: var(--text-3); }
+.palette-foot { align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.palette-foot span { display: flex; align-items: center; gap: 4px; }
+@media (max-width: 520px) { .palette-now-hint { display: none; } .palette-foot span:last-child { display: none; } }

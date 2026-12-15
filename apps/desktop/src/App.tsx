@@ -134,6 +134,8 @@ export function App() {
     return () => { previewMounted.current = false; previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; };
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteOrigin, setPaletteOrigin] = useState({ x: 0, y: -12, scaleX: 0.97, scaleY: 0.97 });
+  const palettePreviousFocus = useRef<HTMLElement | null>(null);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
   const [toastRevision, setToastRevision] = useState(0);
@@ -624,7 +626,20 @@ export function App() {
     })();
     return () => { cancelled = true; unlisten?.(); };
   }, [rescan]);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    if (paletteOpen) return;
+    palettePreviousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const source = document.querySelector<HTMLElement>(".sidebar-search")?.getBoundingClientRect();
+    if (source && source.width && source.height) {
+      const width = Math.min(560, window.innerWidth * 0.92);
+      setPaletteOrigin({ x: source.left - (window.innerWidth - width) / 2, y: source.top - window.innerHeight * 0.14, scaleX: source.width / width, scaleY: 0.16 });
+    }
+    setPaletteOpen(true);
+  }, [paletteOpen]);
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    palettePreviousFocus.current?.focus();
+  }, []);
 
   return (
     <>
@@ -708,8 +723,10 @@ export function App() {
       <SelectionBar />
       <CommandPalette
         open={paletteOpen}
-        close={() => setPaletteOpen(false)}
+        close={closePalette}
+        origin={paletteOrigin}
         allTracks={libraryTracks}
+        quietMotion={quietMotion}
         onNavigate={(id) => {
           usePlayer.getState().setPage(id);
           navigate(`/${id}`);
@@ -744,17 +761,23 @@ function CommandPalette({
   onNavigate,
   onTheme,
   allTracks,
+  quietMotion,
+  origin,
 }: {
   open: boolean;
   close: () => void;
   onNavigate: (id: PageId) => void;
   onTheme: (id: ThemeId) => void;
   allTracks: typeof tracks;
+  quietMotion: boolean;
+  origin: { x: number; y: number; scaleX: number; scaleY: number };
 }) {
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const current = usePlayer((s) => s.currentId);
   const playing = usePlayer((s) => s.playing);
+  const currentTrack = allTracks.find((track) => track.id === current);
   const play = usePlayer((s) => s.play);
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -870,9 +893,13 @@ function CommandPalette({
     return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions, ...system];
   }, [query, current, favs, allTracks, playing, onlineResults]);
   useEffect(() => {
+    if (!open) return;
     setQuery("");
     setActive(0);
   }, [open]);
+  useEffect(() => {
+    if (open) resultsRef.current?.querySelector<HTMLElement>(`[data-result-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [active, open]);
   const run = (command: (typeof commands)[number] | undefined) => {
     if (!command) return;
     if (command.kind === "page") onNavigate(command.id as PageId);
@@ -897,16 +924,26 @@ function CommandPalette({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!open) return;
-      if (e.key === "Escape") close();
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActive((i) => Math.min(i + 1, commands.length - 1));
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Tab") {
+        const dialog = document.getElementById("search-dialog");
+        const focusable = dialog?.querySelectorAll<HTMLElement>('input, button:not([disabled])');
+        if (focusable?.length) {
+          const first = focusable[0]!;
+          const last = focusable[focusable.length - 1]!;
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
       }
-      if (e.key === "ArrowUp") {
+      if (e.key === "ArrowDown" && e.target instanceof HTMLInputElement) {
+        e.preventDefault();
+        setActive((i) => Math.max(0, Math.min(i + 1, commands.length - 1)));
+      }
+      if (e.key === "ArrowUp" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
         setActive((i) => Math.max(0, i - 1));
       }
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
         run(commands[active]);
       }
@@ -922,20 +959,28 @@ function CommandPalette({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={{ duration: quietMotion ? 0 : 0.2 }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
         >
           <motion.div
+            id="search-dialog"
             className="palette"
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search recordings and commands"
+            style={{ transformOrigin: "top left" }}
+            initial={quietMotion ? false : { opacity: 0.4, ...origin }}
+            animate={{ opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 }}
+            exit={quietMotion ? { opacity: 0 } : { opacity: 0, ...origin }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 330, damping: 32, mass: 0.8 }}
           >
             <div className="palette-input">
               <Search size={18} />
               <Input
                 autoFocus
+                aria-label="Search recordings, pages, and themes"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -953,7 +998,7 @@ function CommandPalette({
                 <X size={17} />
               </button>
             </div>
-            <div className="palette-results">
+            <div className="palette-results" ref={resultsRef}>
               {commands.length ? (
                 commands.map((c, i) => {
                   const Icon = c.icon;
@@ -961,13 +1006,14 @@ function CommandPalette({
                     <button
                       key={`${c.kind}-${c.id}`}
                       className={`palette-result ${active === i ? "active" : ""}`}
+                      data-result-index={i}
                       onMouseEnter={() => setActive(i)}
                       onClick={() => run(c)}
                     >
                       <span className="pi">
                         <Icon size={16} />
                       </span>
-                      <span>
+                      <span className="palette-result-copy">
                         <b>{c.title}</b>
                         <small>{c.detail}</small>
                       </span>
@@ -985,11 +1031,16 @@ function CommandPalette({
                 </div>
               )}
             </div>
+            {currentTrack && (
+              <div className="palette-now-playing">
+                <span className="palette-now-icon"><Disc3 size={15} /></span>
+                <span className="palette-now-copy"><small>{playing ? "NOW PLAYING" : "PAUSED"}</small><b>{currentTrack.title}</b></span>
+                <span className="palette-now-hint">Playback continues while you search</span>
+              </div>
+            )}
             <div className="palette-foot">
-              <span>
-                <Command size={12} /> K <i>to search from anywhere</i>
-              </span>
-              <span>LOCAL FILES + ONLINE CATALOG</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span>
+              <span><Command size={12} /> K to search anywhere</span>
             </div>
           </motion.div>
         </motion.div>
