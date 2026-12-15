@@ -17,11 +17,19 @@ describe('desktop bottom player layout', () => {
   });
   it('keeps tools and volume available on smaller windows', () => {
     expect(css).toContain('.bp-right .bp-volume { display: flex; }');
-    expect(css).toContain('grid-template-areas: "track transport" "tools tools"');
+    expect(css).toContain('grid-template-areas: "track" "transport" "tools"');
     expect(css).toContain('.bp-right { grid-area: tools; flex-wrap: wrap;');
     expect(sleep).toContain('`Sleep timer: ${formatRemaining(remaining ?? 0)}`');
     expect(sleep).toContain('if (!openRequest) return;');
     expect(css).toContain('.bp-tools-menu');
+  });
+});
+
+describe('centered playback controls', () => {
+  it('uses balanced columns or a centered transport row at narrow widths', () => {
+    expect(css).toContain('grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)');
+    expect(css).toContain('.bp-center { justify-self: center; }');
+    expect(css).toContain('@media (max-width: 700px)');
   });
 });
 

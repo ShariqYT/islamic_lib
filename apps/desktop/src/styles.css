@@ -7654,3 +7654,20 @@ textarea, .app-textarea {
   .bp-left, .bp-center, .bp-right { grid-area: auto; }
   .bp-right { flex-wrap: nowrap; }
 }
+
+/* Equal flexible side columns keep the transport at the bar's true midpoint,
+   regardless of the current title length or the controls on either side. */
+@media (min-width: 701px) {
+  .bottom-player { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .bp-left, .bp-right { min-width: 0; }
+  .bp-center { justify-self: center; }
+}
+@media (min-width: 701px) and (max-width: 800px) {
+  .bp-right { gap: 4px; }
+  .bp-volume input { width: 52px; }
+}
+@media (max-width: 700px) {
+  .bottom-player { grid-template-columns: minmax(0, 1fr); grid-template-areas: "track" "transport" "tools"; }
+  .bp-center { justify-self: center; }
+  .bp-right { justify-content: center; }
+}
