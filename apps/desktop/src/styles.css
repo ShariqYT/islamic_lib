@@ -9141,3 +9141,31 @@ textarea, .app-textarea {
 /* Identity should be a complete surface, not a rectangle clipped to its contents. */
 :root[data-mode][data-material] .account-page .profile-identity { width:100%; padding:16px; border:1px solid var(--line); border-radius:14px; min-width:0; }
 .account-page .profile-identity > div { min-width:0; overflow-wrap:anywhere; }
+
+/* Keep the sticky settings navigation to the size of its tabs. Only the
+   pill is a backdrop root, so the rest of the row remains unobstructed. */
+.settings-shell .settings-topbar {
+  width:max-content;
+  max-width:100%;
+  padding:0;
+  border-radius:0;
+  background:transparent;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+.settings-shell .settings-topbar-inner {
+  background:color-mix(in srgb,var(--bg-elev) 92%,transparent) !important;
+  backdrop-filter:blur(12px) saturate(115%) !important;
+  -webkit-backdrop-filter:blur(12px) saturate(115%) !important;
+  box-shadow:0 8px 24px #0003;
+}
+:root[data-power="power-saver"] .settings-shell .settings-topbar { background:transparent; }
+:root[data-power="power-saver"] .settings-shell .settings-topbar-inner {
+  background:var(--bg-elev) !important;
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+/* A neutral scrim gives modal contrast without turning the whole app into a
+   glowing, defocused image. The modal surface itself retains its finish. */
+.shared-modal-blur { backdrop-filter:none; -webkit-backdrop-filter:none; }
+.palette-dim { background:rgba(0,0,0,.46); }

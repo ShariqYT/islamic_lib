@@ -60,6 +60,10 @@ describe('rendering profiles', () => {
       expect(css).toContain(`:root[data-material="${id}"] {\n  --surface:`);
     }
     expect(css).toContain('background:var(--palette-surface, var(--bg-elev)) !important');
+    // The sticky wrapper must not paint a full-width strip, and the shared
+    // modal layer must not blur the entire application behind search.
+    expect(css).toMatch(/\.settings-shell \.settings-topbar \{\s*width:max-content;[\s\S]*?background:transparent;/);
+    expect(css).toContain('.shared-modal-blur { backdrop-filter:none; -webkit-backdrop-filter:none; }');
     expect(css).toContain('.about-layout { display:flex; align-items:flex-start; }');
     expect(css).toContain('.about-layout > .about-developer { flex:.7 1 250px; min-width:0; align-self:flex-start; height:auto; }');
     expect(css).toContain('.about-developer-links { margin-top:0; }');
