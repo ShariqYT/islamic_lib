@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Command,
   Compass,
   CornerDownLeft,
   Disc3,
@@ -31,6 +30,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
 import { readPreviewArtwork } from "./lib/preview-artwork";
+import { searchShortcut } from "./lib/shortcuts";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
@@ -1074,7 +1074,7 @@ function CommandPalette({
             )}
             <div className="palette-foot">
               <span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span>
-              <span><Command size={12} /> K to search anywhere</span>
+              <span><kbd>{searchShortcut()}</kbd> to search anywhere</span>
             </div>
             </motion.div>
           </motion.div>

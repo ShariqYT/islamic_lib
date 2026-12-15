@@ -26,6 +26,7 @@ import { usePlayer } from "../stores/player";
 import { isNativeDesktop } from "../services/adapters";
 import { notify } from "../services/api";
 import { navLabelKey, t } from "../lib/i18n";
+import { searchShortcut } from "../lib/shortcuts";
 import { tracks as allTracks } from "../data/tracks";
 import { offlineTracks } from "../lib/library";
 import { WindowChrome } from "./WindowChrome";
@@ -388,11 +389,11 @@ export function Stage({
         </div>
 
         {tip(
-          "Search recordings (Ctrl K)",
-          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings, pages, and themes" aria-haspopup="dialog" data-tour="search">
+          `Search recordings (${searchShortcut()})`,
+          <button className="sidebar-search" onClick={onSearch} aria-label={`Search recordings, pages, and themes (${searchShortcut()})`} aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" data-tour="search">
             <Search size={16} />
             <span>Search recordings…</span>
-            <kbd>K</kbd>
+            <kbd>{searchShortcut()}</kbd>
           </button>,
         )}
 

@@ -7388,3 +7388,5 @@ textarea,
 .palette-foot { align-items: center; gap: 10px; border-top: 1px solid var(--line); }
 .palette-foot span { display: flex; align-items: center; gap: 4px; }
 @media (max-width: 520px) { .palette-now-hint { display: none; } .palette-foot span:last-child { display: none; } }
+
+.sidebar-search kbd { white-space: nowrap; }

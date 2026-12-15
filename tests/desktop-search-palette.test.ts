@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { searchShortcut } from '../apps/desktop/src/lib/shortcuts';
 
 const app = readFileSync('apps/desktop/src/App.tsx', 'utf8');
 const css = readFileSync('apps/desktop/src/styles.css', 'utf8');
 const stage = readFileSync('apps/desktop/src/components/Stage.tsx', 'utf8');
 
 describe('desktop search palette', () => {
+  it('labels the actual shortcut for each platform', () => {
+    expect(searchShortcut('Win32')).toBe('Ctrl K');
+    expect(searchShortcut('MacIntel')).toBe('⌘ K');
+    expect(stage).toContain('<kbd>{searchShortcut()}</kbd>');
+    expect(app).toContain('<kbd>{searchShortcut()}</kbd> to search anywhere');
+  });
   it('connects the dialog animation to the sidebar and respects quiet motion', () => {
     expect(app).toContain('document.querySelector<HTMLElement>(".sidebar-search")?.getBoundingClientRect()');
     expect(app).toContain('initial={quietMotion ? false : { opacity: 1, ...originTransform, borderRadius: 12 }}');
