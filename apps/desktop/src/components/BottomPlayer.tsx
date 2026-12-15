@@ -52,6 +52,8 @@ export function BottomPlayer() {
     repeatMode = usePlayer((s) => s.repeatMode),
     cycleRepeat = usePlayer((s) => s.cycleRepeat),
     equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
+    expanded = usePlayer((s) => s.expanded),
+    zenMode = usePlayer((s) => s.zenMode),
     setExpanded = usePlayer((s) => s.setExpanded),
     setQueueOpen = usePlayer((s) => s.setQueueOpen),
     toggleZenMode = usePlayer((s) => s.toggleZenMode),
@@ -80,7 +82,7 @@ export function BottomPlayer() {
     }
     const thumb = thumbRef.current;
     if (thumb) thumb.style.left = `${pct}%`;
-  });
+  }, !expanded && !zenMode && !miniPlayer);
   const applySeek = (seconds: number) => {
     scrubTo(seconds);
     seekTo(seconds);

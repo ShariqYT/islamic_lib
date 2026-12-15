@@ -9124,3 +9124,20 @@ textarea, .app-textarea {
 .settings-shell .settings-restore-card { gap:18px; padding:20px; border-style:solid; }
 .settings-restore-copy { display:flex; flex-direction:column; gap:6px; min-width:0; }.settings-restore-copy b { font-size:14px; }.settings-restore-copy small { color:var(--text-2); max-width:75ch; }
 @media(max-width:700px) { .local-settings .settings-local-panel { padding:15px; }.local-device-badge { display:none; }.local-settings-actions { grid-template-columns:minmax(0,1fr); } }
+
+/* Wide player uses the available desktop, while the transport stays readable. */
+@media (min-width: 1000px) {
+  .expanded-stage .expanded-top { width:100%; max-width:none; }
+  .expanded-stage .expanded-body { width:100%; max-width:none; grid-template-columns:minmax(320px,.9fr) minmax(420px,1.1fr) !important; }
+  .expanded-stage .expanded-detail { width:min(100%,520px); }
+  .expanded-stage .expanded-art-wrap { width:min(100%,clamp(160px,34vh,360px)) !important; }
+}
+/* A restrained backdrop preserves context and avoids blurring the desktop into a haze. */
+.shared-modal-blur { backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
+.palette-dim { background:color-mix(in srgb,#000 22%,transparent); }
+/* The settings strip must obscure content scrolling behind it. */
+.settings-shell .settings-topbar { background:color-mix(in srgb,var(--bg-elev) 82%,transparent); border-radius:16px; backdrop-filter:blur(16px) saturate(125%) !important; -webkit-backdrop-filter:blur(16px) saturate(125%) !important; }
+:root[data-power="power-saver"] .settings-shell .settings-topbar { background:var(--bg-elev); backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+/* Identity should be a complete surface, not a rectangle clipped to its contents. */
+:root[data-mode][data-material] .account-page .profile-identity { width:100%; padding:16px; border:1px solid var(--line); border-radius:14px; min-width:0; }
+.account-page .profile-identity > div { min-width:0; overflow-wrap:anywhere; }

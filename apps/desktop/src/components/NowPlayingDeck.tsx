@@ -59,6 +59,8 @@ export function ExpandedStage() {
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     visualizerFps = usePlayer((s) => s.visualizerFps),
     powerMode = usePlayer((s) => s.powerMode),
+    zenMode = usePlayer((s) => s.zenMode),
+    miniPlayer = usePlayer((s) => s.miniPlayer),
     setViz = usePlayer((s) => s.setViz),
     favorites = usePlayer((s) => s.favorites),
     toggleFavorite = usePlayer((s) => s.toggleFavorite),
@@ -208,7 +210,7 @@ export function ExpandedStage() {
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
                 <div className="now-playing-visualizer" aria-hidden="true">
-                  <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+                  <AudioVisualizer playing={playing && !zenMode && !miniPlayer} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
                 </div>
                 <div className="seek-bar expanded-seek">
                   <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" />

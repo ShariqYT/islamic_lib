@@ -151,13 +151,14 @@ const PLAYHEAD_FRAME_MS = 15;
  * when the window is hidden, and under `prefers-reduced-motion`.
  * Also returns `scrubTo` for immediate visual feedback during drags.
  */
-export function useLiveProgress(duration: number, apply: (seconds: number, pct: number) => void) {
+export function useLiveProgress(duration: number, apply: (seconds: number, pct: number) => void, enabled = true) {
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const durationRef = useRef(duration);
   durationRef.current = duration;
 
   useEffect(() => {
+    if (!enabled) return;
     let raf = 0;
     let lastPaint = 0;
 
@@ -219,7 +220,7 @@ export function useLiveProgress(duration: number, apply: (seconds: number, pct: 
       unsub();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [enabled]);
 
   return {
     scrubTo(seconds: number) {

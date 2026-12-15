@@ -259,6 +259,14 @@ export function NativeAudio() {
         return;
       }
       state.next();
+      const after = usePlayer.getState();
+      // A one-item queue with repeat-all stays on the same track, so no
+      // currentId change will restart the media element for us.
+      if (active && after.playing && after.currentId === state.currentId) {
+        active.currentTime = 0;
+        setElapsed(0, true);
+        void active.play().catch(() => setPlaying(false));
+      }
     };
     const onError = () => {
       const active = audioRef.current;
@@ -397,13 +405,15 @@ export function NativeAudio() {
     }
     if (audio.dataset.trackId === currentId && audio.src) {
       applyPlaybackRate(audio, usePlayer.getState().speed);
-      const start = () =>
-        audio.play().catch((error) => {
+      const start = () => {
+        const state = usePlayer.getState();
+        if (!state.playing || state.currentId !== currentId || audio.dataset.trackId !== currentId) return;
+        void audio.play().catch((error) => {
+          if (!usePlayer.getState().playing || usePlayer.getState().currentId !== currentId) return;
           setPlaying(false);
-          notify(
-            `Could not start playback: ${error instanceof Error ? error.message : "media error"}`,
-          );
+          notify(`Could not start playback: ${error instanceof Error ? error.message : "media error"}`);
         });
+      };
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
       const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
@@ -517,8 +527,11 @@ export function NativeAudio() {
             setMasterGraphGain(1, 0);
           }
           const start = () => {
-            applyPlaybackRate(active, usePlayer.getState().speed);
+            const latest = usePlayer.getState();
+            if (cancelled || !latest.playing || latest.currentId !== currentId || active.dataset.trackId !== currentId) return;
+            applyPlaybackRate(active, latest.speed);
             active.play().catch((error) => {
+              if (cancelled || !usePlayer.getState().playing || usePlayer.getState().currentId !== currentId) return;
               setPlaying(false);
               notify(
                 `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,

@@ -35,6 +35,7 @@ import { Stage } from "./components/Stage";
 import { readPreviewArtwork } from "./lib/preview-artwork";
 import { searchResultTitle } from "./lib/search-result-title";
 import { searchShortcut } from "./lib/shortcuts";
+import { createPageHistory } from "./lib/pageHistory";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
@@ -199,6 +200,37 @@ export function App() {
       window.clearInterval(timer);
     };
   }, [tick]);
+
+  // Hardware mouse navigation must stay inside the SPA instead of letting
+  // WebView2 navigate away while an overlay/backdrop is mounted.
+  useEffect(() => {
+    const history = createPageHistory(usePlayer.getState().page);
+    let moving = false;
+    const unsubscribe = usePlayer.subscribe((state, previous) => {
+      if (!moving && state.page !== previous.page) history.record(state.page);
+    });
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== "mousedown") return;
+      const destination = history.move(event.button === 3 ? -1 : 1);
+      if (!destination) return;
+      setPaletteOpen(false);
+      moving = true;
+      usePlayer.getState().setPage(destination);
+      moving = false;
+    };
+    window.addEventListener("mousedown", onMouse, true);
+    window.addEventListener("mouseup", onMouse, true);
+    window.addEventListener("auxclick", onMouse, true);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("mousedown", onMouse, true);
+      window.removeEventListener("mouseup", onMouse, true);
+      window.removeEventListener("auxclick", onMouse, true);
+    };
+  }, []);
 
   // URL -> Store sync (only when URL pathname itself changes)
   useEffect(() => {
