@@ -35,12 +35,14 @@ export function TrackContextMenu({
   children,
   selectAllIds,
   playbackContext,
+  allowRemoveFromLibrary = true,
 }: {
   track: Track;
   children: ReactNode;
   /** Ids of every visible track, enabling "Select all" in the menu. */
   selectAllIds?: string[];
   playbackContext?: readonly string[];
+  allowRemoveFromLibrary?: boolean;
 }) {
   const play = usePlayer((state) => state.play);
   const playNext = usePlayer((state) => state.playNext);
@@ -262,6 +264,7 @@ export function TrackContextMenu({
               <ContextMenu.Item className="track-context-item" onSelect={clearSelection}>
                 <ListX size={15} /> Clear selection
               </ContextMenu.Item>
+              {allowRemoveFromLibrary && <>
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Item
                 className="track-context-item track-context-danger"
@@ -275,6 +278,7 @@ export function TrackContextMenu({
               >
                 <Trash2 size={14} /> Remove selection from library ({resolvedSelection.length})
               </ContextMenu.Item>
+              </>}
             </>
           ) : (
             <>
@@ -411,6 +415,7 @@ export function TrackContextMenu({
                   <ListX size={15} /> Clear selection ({resolvedSelection.length})
                 </ContextMenu.Item>
               )}
+              {allowRemoveFromLibrary && <>
               <ContextMenu.Separator className="track-context-separator" />
               <ContextMenu.Item
                 className="track-context-item track-context-danger"
@@ -423,6 +428,7 @@ export function TrackContextMenu({
               >
                 <Trash2 size={14} /> Remove from library
               </ContextMenu.Item>
+              </>}
             </>
           )}
         </ContextMenu.Content>

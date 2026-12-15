@@ -7935,3 +7935,33 @@ textarea, .app-textarea {
 .catalog-preview-notice > button { flex: 0 0 auto; }
 .online-catalog .online-tab:disabled { opacity: .4; cursor: not-allowed; }
 @container (max-width: 520px) { .catalog-preview-notice { align-items: flex-start; flex-direction: column; } }
+
+/* Put the catalog results first visually; moods remain compact, usable filters. */
+.online-catalog .page-head { margin-bottom: 18px; }
+.online-catalog .online-tabs { margin-bottom: 14px; }
+.online-catalog .catalog-preview-notice { padding: 10px 14px; margin-bottom: 14px; }
+.online-catalog .catalog-preview-notice p { margin-top: 2px; }
+.online-catalog .catalog-discovery { padding: 12px; border-radius: 14px; }
+.online-catalog .filter-row { margin-top: 8px; }
+.online-catalog .catalog-stations { margin: 22px 0 26px; }
+.online-catalog .catalog-section-head { align-items: center; }
+.online-catalog .catalog-section-head h2 { margin: 0; font-size: 15px; }
+.online-catalog .station-row { margin-top: 10px; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+.online-catalog .station-card { min-height: 58px; justify-content: center; padding: 10px 12px; gap: 3px; border-radius: 10px; }
+.online-catalog .station-card span { font-size: 13px; }
+.online-catalog .station-card small { font-size: 9px; }
+.catalog-results-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.catalog-results-head h2 { font-size: 19px; line-height: 1.2; letter-spacing: -.02em; margin: 4px 0 0; }
+.online-catalog .catalog-results-head .online-count { margin: 4px 0 0; }
+.online-catalog .card-grid { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.online-catalog .card-tile.group { padding: 10px; gap: 10px; height: 100%; background: color-mix(in srgb, var(--surface) 80%, var(--bg)); }
+.online-catalog .card-tile.group .card-detail-link { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.35; min-height: 2.7em; }
+.online-catalog .card-tile.group .card-sub { line-height: 1.4; }
+.online-catalog .card-tile.group .card-meta-row { gap: 8px; }
+.card-view-details { color: var(--text-2); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.card-view-details:hover { color: var(--accent); text-decoration: underline; }
+.online-catalog .card-cover-play:focus-visible, .online-catalog .card-art:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@container (max-width: 520px) {
+  .online-catalog .station-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .catalog-results-head { align-items: center; }
+}

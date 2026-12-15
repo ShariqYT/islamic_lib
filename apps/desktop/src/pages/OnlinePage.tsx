@@ -10,7 +10,6 @@ import {
   Link2,
   ListMusic,
   ListPlus,
-  Music2,
   Play,
   Plus,
   Search,
@@ -250,11 +249,7 @@ export function OnlinePage() {
         </div>
         <div className="page-head-actions">
           {!previewCatalog && <button className="btn btn-ghost btn-sm" onClick={() => { ++browseRequest.current; setMode("browse"); setPage(1); setPreviewCatalog(true); }}>Preview catalog</button>}
-          {mode === "browse" && items.length > 0 && (
-            <button className="btn btn-ghost btn-sm" onClick={() => playTracks(items)}>
-              <Play size={15} fill="currentColor" /> Play all
-            </button>
-          )}
+
         </div>
       </div>
 
@@ -291,7 +286,7 @@ export function OnlinePage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title, artist, album… (filters as you type)"
+              placeholder="Search recordings, artists, or albums"
               aria-label="Search the online catalog"
               className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             />
@@ -335,7 +330,7 @@ export function OnlinePage() {
           </section>
           <section className="catalog-stations" aria-labelledby="catalog-stations-title">
             <div className="catalog-section-head">
-              <div><span className="eyebrow">FIND YOUR MOMENT</span><h2 id="catalog-stations-title">Explore by mood</h2></div>
+              <div><h2 id="catalog-stations-title">Explore by mood</h2></div>
               {mood && <button type="button" className="btn btn-ghost btn-sm" onClick={() => resetPage(() => setMood(""))}>Clear selection <X size={14} /></button>}
             </div>
           <div className="station-row">
@@ -348,10 +343,8 @@ export function OnlinePage() {
                 onClick={() => resetPage(() => setMood(mood === station.mood ? "" : station.mood))}
                 title={station.description}
               >
-                <Music2 size={18} />
                 <span>{station.label}</span>
                 <small>{station.occasion ? "Collection" : "Station"}</small>
-                <span className="station-description">{station.description}</span>
               </button>
             ))}
           </div>
@@ -378,16 +371,20 @@ export function OnlinePage() {
             </div>
           ) : (
             <>
+              <div className="catalog-results-head">
+                <div><span className="eyebrow">{previewCatalog ? "SAMPLE RECORDINGS" : "CATALOG"}</span><h2>Recordings</h2>
               <p className="online-count">
                 {visibleItems.length !== items.length
                   ? `${visibleItems.length} of ${total}`
                   : total}{" "}
                 recording{total === 1 ? "" : "s"}
-                {mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} station` : ""}
-              </p>
+                {mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} ${STATIONS.find((s) => s.mood === mood)?.occasion ? "collection" : "station"}` : ""}
+              </p></div>
+                <button className="btn btn-ghost btn-sm" onClick={() => playTracks(visibleItems)}><Play size={14} fill="currentColor" /> Play all</button>
+              </div>
               <div className="card-grid">
                 {visibleItems.map((track) => (
-                  <TrackCard key={track.id} track={track} order={visibleItems.map((x) => x.id)} onOpenDetails={() => setDetailSlug(track.slug!)} />
+                  <TrackCard key={track.id} track={track} order={visibleItems.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => setDetailSlug(track.slug!)} />
                 ))}
               </div>
               {totalPages > 1 && (
@@ -446,7 +443,7 @@ function TrendingSection({ onOpen }: { onOpen: (slug: string) => void }) {
       <p className="online-count">Most played in the last 30 days</p>
       <div className="card-grid">
         {tracks.map((track) => (
-          <TrackCard key={track.id} track={track} order={tracks.map((x) => x.id)} onOpenDetails={() => onOpen(track.slug!)} />
+          <TrackCard key={track.id} track={track} order={tracks.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => onOpen(track.slug!)} />
         ))}
       </div>
     </>
@@ -902,7 +899,7 @@ function TrackDetailView({
           </div>
           <div className="card-grid">
             {related.map((t) => (
-              <TrackCard key={t.id} track={t} order={related.map((x) => x.id)} onOpenDetails={() => onOpenTrack(t.slug!)} />
+              <TrackCard key={t.id} track={t} order={related.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => onOpenTrack(t.slug!)} />
             ))}
           </div>
         </section>

@@ -19,10 +19,19 @@ describe('online catalog discovery', () => {
     expect(page).toContain('setPreviewCatalog(false)');
     expect(page).toContain('aria-label="Loading catalog"');
   });
+  it('keeps discovery compact and groups playback with the visible results', () => {
+    expect(page).toContain('className="catalog-results-head"');
+    expect(page).toContain('playTracks(visibleItems)');
+    expect(css).toContain('.online-catalog .station-card { min-height: 58px');
+    expect(css).toContain('.online-catalog .card-tile.group .card-detail-link { display: -webkit-box');
+  });
   it('provides separate playback and detail controls without nested buttons', () => {
     expect(page).not.toContain('className="card-open"');
     expect(page).toContain('onOpenDetails={() => setDetailSlug(track.slug!)}');
     expect(media).toContain('className="card-detail-link"');
+    expect(media).toContain('className="card-view-details"');
+    expect(page).toContain('allowRemoveFromLibrary={false}');
+    expect(media).toContain('if (isCatalogDemo(track.slug)) return <span className="source-badge">Sample</span>');
     expect(media).toContain('aria-label={`Play ${track.title}`}');
   });
 });

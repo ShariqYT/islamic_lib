@@ -1,3 +1,4 @@
+import { isCatalogDemo } from "../lib/catalogDemo";
 import {
   Check,
   Download,
@@ -86,6 +87,7 @@ function SelectCheck({
 }
 
 export function SourceBadge({ track }: { track: Track }) {
+  if (isCatalogDemo(track.slug)) return <span className="source-badge">Sample</span>;
   if (track.source === "download")
     return <span className="source-badge source-downloaded">Downloaded</span>;
   if (track.source === "online") return <span className="source-badge">Online</span>;
@@ -142,7 +144,7 @@ export function DownloadButton({
   );
 }
 
-export function TrackCard({ track, order, onOpenDetails }: { track: Track; order?: string[]; onOpenDetails?: () => void }) {
+export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary = true }: { track: Track; order?: string[]; onOpenDetails?: () => void; allowRemoveFromLibrary?: boolean }) {
   const play = usePlayer((s) => s.play);
   const fav = usePlayer((s) => s.favorites.includes(track.id));
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -152,7 +154,7 @@ export function TrackCard({ track, order, onOpenDetails }: { track: Track; order
   const removeTracksFromLibrary = usePlayer((s) => s.removeTracksFromLibrary);
   const ids = order && order.length ? order : [track.id];
   return (
-    <TrackContextMenu track={track} selectAllIds={order}>
+    <TrackContextMenu track={track} selectAllIds={order} allowRemoveFromLibrary={allowRemoveFromLibrary}>
       <article
         className={`card-tile group ${isSelected ? "is-selected" : ""}`}
         style={{ cursor: "default" }}
@@ -210,7 +212,7 @@ export function TrackCard({ track, order, onOpenDetails }: { track: Track; order
               >
                 <Heart size={13} fill={fav ? "currentColor" : "none"} />
               </button>
-              <HintTooltip label="Remove from library" side="top">
+              {allowRemoveFromLibrary && <HintTooltip label="Remove from library" side="top">
                 <button
                   className="tool-btn row-delete-btn"
                   style={{ width: 26, height: 26, flex: "0 0 26px" }}
@@ -225,14 +227,14 @@ export function TrackCard({ track, order, onOpenDetails }: { track: Track; order
                 >
                   <Trash2 size={13} />
                 </button>
-              </HintTooltip>
+              </HintTooltip>}
             </div>
           </div>
           <div className="card-sub">{track.reciter}</div>
           <div className="card-meta-row">
             <SourceBadge track={track} />
             <DownloadButton track={track} small />
-            <span className="card-open-link" aria-hidden="true" />
+            {onOpenDetails ? <button type="button" className="card-view-details" onClick={(event) => { event.stopPropagation(); onOpenDetails(); }} aria-label={`View details for ${track.title}`}>Details <span aria-hidden="true">↗</span></button> : <span className="card-open-link" aria-hidden="true" />}
           </div>
         </div>
       </article>
