@@ -18,6 +18,13 @@ describe('desktop sidebar layout', () => {
     expect(header).not.toContain('sidebar-brand-mark');
     expect(header).toContain('sidebar-toggle');
   });
+  it('centers collapsed icons even when items have counts or are hovered', () => {
+    expect(css).toMatch(/\.app-collapsed \.sidebar-item-label,\s*\.app-collapsed \.sidebar-item-count\s*\{[^}]*position: absolute; width: 0; margin: 0; flex: none;/s);
+    expect(css).toContain('.app-collapsed .sidebar-search kbd { flex: none; width: 0; margin: 0; }');
+    expect(css).toContain('.app-collapsed .sidebar-item:active { transform: none; }');
+    expect(css).toContain('.app-collapsed .sidebar-item-foot { padding-top: 0; }');
+    expect(stage).toContain('counts[item.countKey] > 0');
+  });
   it('keeps a usable compact rail and quiet motion settings', () => {
     expect(stage).toContain('aria-expanded={!collapsed}');
     expect(css).toContain('.app-collapsed .sidebar-search { gap: 0; }');

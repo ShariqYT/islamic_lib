@@ -7737,3 +7737,15 @@ textarea, .app-textarea {
 @media (max-width: 760px), (max-height: 620px) {
   .zen-foreground::before { background: rgba(10,11,17,.64); }
 }
+
+/* Collapsed navigation: hidden labels/counts must not participate in alignment. */
+.app-collapsed .sidebar-item-label,
+.app-collapsed .sidebar-item-count {
+  position: absolute; width: 0; margin: 0; flex: none;
+}
+.app-collapsed .sidebar-search span,
+.app-collapsed .sidebar-search kbd { flex: none; width: 0; margin: 0; }
+.app-collapsed .sidebar-item { justify-content: center; }
+.app-collapsed .sidebar-item:hover,
+.app-collapsed .sidebar-item:active { transform: none; }
+.app-collapsed .sidebar-item-foot { padding-top: 0; }
