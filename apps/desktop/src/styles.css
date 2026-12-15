@@ -4329,8 +4329,7 @@ input[type="range"] { transition: none; } /* playheads move via rAF, not transit
   position: fixed; inset: 0; z-index: 120;
   display: grid; place-items: center; padding: 20px;
   background: color-mix(in srgb, #04060b 66%, transparent);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  animation: backdrop-in .3s var(--ease-apple, cubic-bezier(0.36,0.07,0.19,0.97)) both;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 .app-modal {
   position: relative; max-height: min(84vh, 720px); overflow-y: auto;
@@ -7117,8 +7116,8 @@ textarea,
 .palette-dim {
   position: absolute; inset: 0; pointer-events: none;
   background: color-mix(in srgb, #000 32%, transparent);
-  backdrop-filter: blur(3px) saturate(110%);
-  -webkit-backdrop-filter: blur(3px) saturate(110%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .palette { position: relative; }
 .sidebar-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -7246,7 +7245,7 @@ textarea, .app-textarea {
 
 /* A separate dimmer leaves the morphing surface visible all the way home. */
 .gooey-modal-backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; animation: none; }
-.gooey-modal-dim { position: absolute; inset: 0; pointer-events: none; background: color-mix(in srgb, #04060b 66%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.gooey-modal-dim { position: absolute; inset: 0; pointer-events: none; background: color-mix(in srgb, #04060b 66%, transparent); }
 .gooey-modal { animation: none; transform-origin: center; }
 
 :root[data-power="power-saver"] .tour-spotlight,
@@ -7604,4 +7603,10 @@ textarea, .app-textarea {
 @media (max-width: 520px) {
   .connect-actions-grid { grid-template-columns: 1fr; }
   .connect-cast-bar { align-items: flex-start; flex-direction: column; }
+}
+
+/* One stable backdrop behind all modal surfaces; never animate its opacity or filter. */
+.shared-modal-blur {
+  position: fixed; inset: 0; z-index: 89; pointer-events: none;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }

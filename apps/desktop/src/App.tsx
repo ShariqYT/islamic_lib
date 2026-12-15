@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { BackdropLease } from "./components/ui/shared-backdrop";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -983,6 +984,7 @@ function CommandPalette({
             if (e.target === e.currentTarget) close();
           }}
         >
+          <BackdropLease />
           <motion.div
             className="palette-dim"
             aria-hidden="true"
