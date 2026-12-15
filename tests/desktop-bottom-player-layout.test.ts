@@ -25,6 +25,15 @@ describe('desktop bottom player layout', () => {
   });
 });
 
+describe('bottom player artwork background', () => {
+  it('uses the selected artwork as a visible, non-interactive background', () => {
+    expect(player).toContain('track?.artworkUrl && <div className="bp-artwork-backdrop"');
+    expect(css).toContain('.bp-artwork-backdrop { opacity: .62; }');
+    expect(css).toContain('filter: blur(10px) saturate(1.25)');
+    expect(css).toContain(':root[data-power="power-saver"] .bp-artwork-backdrop img { filter: none; transform: none; }');
+  });
+});
+
 describe('centered playback controls', () => {
   it('keeps the favorite button full size while the recording title truncates', () => {
     expect(css).toContain('.bp-left .bp-track { flex: 0 1 400px; min-width: 0; }');

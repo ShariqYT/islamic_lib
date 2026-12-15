@@ -7675,3 +7675,18 @@ textarea, .app-textarea {
 /* Keep the favorite control full size; truncate the recording label first. */
 .bp-left .bp-track { flex: 0 1 400px; min-width: 0; }
 .bp-left .bp-fav { flex: 0 0 38px; }
+
+/* Let the current cover color the player without obscuring the controls. */
+.bp-artwork-backdrop { opacity: .62; }
+.bp-artwork-backdrop img {
+  object-position: center 40%;
+  filter: blur(10px) saturate(1.25);
+  transform: scale(1.1);
+}
+.bp-artwork-backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-elev) 68%, transparent), color-mix(in srgb, var(--bg-elev) 36%, transparent) 50%, color-mix(in srgb, var(--bg-elev) 68%, transparent));
+}
+[data-mode="light"] .bp-artwork-backdrop { opacity: .42; }
+:root[data-power="power-saver"] .bp-artwork-backdrop { opacity: .3; }
+:root[data-power="power-saver"] .bp-artwork-backdrop img { filter: none; transform: none; }
