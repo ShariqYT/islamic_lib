@@ -142,7 +142,7 @@ export function DownloadButton({
   );
 }
 
-export function TrackCard({ track, order }: { track: Track; order?: string[] }) {
+export function TrackCard({ track, order, onOpenDetails }: { track: Track; order?: string[]; onOpenDetails?: () => void }) {
   const play = usePlayer((s) => s.play);
   const fav = usePlayer((s) => s.favorites.includes(track.id));
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -189,16 +189,15 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
         </button>
         <div className="card-body">
           <div className="card-title">
-            <strong
-              title={track.title}
-              style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {track.title}
-            </strong>
+            {onOpenDetails ? (
+              <button type="button" className="card-detail-link" title={`Open ${track.title}`} onClick={(event) => { event.stopPropagation(); onOpenDetails(); }}>
+                {track.title}
+              </button>
+            ) : (
+              <strong title={track.title} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {track.title}
+              </strong>
+            )}
             <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
               <button
                 className={`tool-btn ${fav ? "is-favorite" : ""}`}
