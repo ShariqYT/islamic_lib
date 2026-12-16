@@ -21,7 +21,7 @@ describe("Next development route watcher patch", () => {
     expect(check("app/page.tsx")).toBe(false);
     expect(check("apps")).toBe(true);
     expect(check("apps/desktop")).toBe(true);
-    expect(check("apps/mobile-rn")).toBe(true);
+    expect(check("apps/mobile")).toBe(true);
     expect(check("tsconfig.json")).toBe(false);
     expect(ignored(root, files, [app], { default: path })).toBe(false);
   });

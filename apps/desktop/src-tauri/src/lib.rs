@@ -52,6 +52,23 @@ fn is_allowed_outbound_url(url: &str) -> bool {
     )
 }
 
+/// Short-lived Cloudflare R2 signed GET links are issued by the catalog API.
+/// Never attach the app session cookie to these storage hosts.
+fn is_signed_r2_download_url(raw: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(raw) else { return false; };
+    let Some(host) = url.host_str() else { return false; };
+    if url.scheme() != "https" || url.username() != "" || url.password().is_some()
+        || url.port().is_some() || !host.ends_with(".r2.cloudflarestorage.com") {
+        return false;
+    }
+    let prefix = host.trim_end_matches(".r2.cloudflarestorage.com");
+    let account = prefix.rsplit('.').next().unwrap_or("");
+    if account.len() != 32 || !account.chars().all(|c| c.is_ascii_hexdigit()) { return false; }
+    let pairs: Vec<_> = url.query_pairs().collect();
+    ["X-Amz-Algorithm", "X-Amz-Credential", "X-Amz-Signature"].iter()
+        .all(|key| pairs.iter().any(|(name, value)| name.eq_ignore_ascii_case(key) && !value.is_empty()))
+}
+
 /// True when the URL targets the IslamicLib catalog API (the only host that
 /// may receive the stored session cookies).
 fn is_catalog_api_url(url: &str) -> bool {
@@ -457,7 +474,7 @@ fn parse_range(header: &str, total: u64) -> (u16, u64, u64) {
 #[cfg(test)]
 mod outbound_safety_tests {
     use super::{
-        is_allowed_extra_header, is_allowed_outbound_url, is_catalog_api_url, safe_media_path,
+        is_allowed_extra_header, is_allowed_outbound_url, is_catalog_api_url, is_signed_r2_download_url, safe_media_path,
     };
 
     #[test]
@@ -479,6 +496,17 @@ mod outbound_safety_tests {
         assert!(is_catalog_api_url("https://islamiclib.vercel.app/api/library/favorites"));
         assert!(!is_catalog_api_url("https://github.com/ShariqYT/islamic_lib"));
         assert!(!is_catalog_api_url("https://islamiclib.vercel.app.evil.example/"));
+    }
+
+    #[test]
+    fn signed_downloads_are_restricted_to_r2_and_never_accept_local_hosts() {
+        let signed = "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/bucket/audio?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=test&X-Amz-Signature=test";
+        assert!(is_signed_r2_download_url(signed));
+        assert!(is_signed_r2_download_url("https://bucket.0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/audio?X-Amz-Algorithm=x&X-Amz-Credential=x&X-Amz-Signature=x"));
+        assert!(!is_catalog_api_url(signed));
+        assert!(!is_signed_r2_download_url("http://127.0.0.1/audio?X-Amz-Algorithm=x&X-Amz-Credential=x&X-Amz-Signature=x"));
+        assert!(!is_signed_r2_download_url("https://evil.example/audio?X-Amz-Algorithm=x&X-Amz-Credential=x&X-Amz-Signature=x"));
+        assert!(!is_signed_r2_download_url("https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com/audio"));
     }
 
     #[test]
@@ -1032,8 +1060,8 @@ async fn download_file(
     url: String,
     filename: String,
 ) -> Result<DownloadedFileInfo, String> {
-    if !is_allowed_outbound_url(&url) {
-        return Err("refusing to download from a host outside the IslamicLib API".to_string());
+    if !is_catalog_api_url(&url) && !is_signed_r2_download_url(&url) {
+        return Err("refusing an untrusted download URL".to_string());
     }
     // Keep the last path component only: the download must land directly in
     // the app's downloads folder, never in a sub-path or the parent directory.
@@ -1062,27 +1090,45 @@ async fn download_file(
     if target.parent() != Some(dir.as_path()) {
         return Err("invalid download destination".to_string());
     }
-    let mut request = http_client().get(&url);
+    // Download links are already signed; never follow redirects to an
+    // unvalidated host or forward the session cookie to object storage.
+    let download_client = reqwest::Client::builder()
+        .user_agent("IslamicLibDesktop/0.2 (Tauri; Windows)")
+        .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
+        .build().map_err(|err| format!("could not start download: {err}"))?;
+    let mut request = download_client.get(&url);
     let cookie = cookie_jar(&app).header();
-    if !cookie.is_empty() {
+    if !cookie.is_empty() && is_catalog_api_url(&url) {
         request = request.header("Cookie", cookie);
     }
-    let response = request
+    let mut response = request
         .send()
         .await
         .map_err(|err| format!("download request failed: {err}"))?;
     if !response.status().is_success() {
         return Err(format!("download failed with status {}", response.status()));
     }
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|err| format!("download failed: {err}"))?;
-    std::fs::write(&target, &bytes).map_err(|err| format!("could not save download: {err}"))?;
+    // Write incrementally instead of holding the entire recording in RAM.
+    use std::io::Write;
+    let temp = target.with_extension("download-part");
+    let result: Result<u64, String> = async {
+        let mut file = std::fs::File::create(&temp).map_err(|err| format!("could not create download: {err}"))?;
+        let mut size = 0u64;
+        while let Some(chunk) = response.chunk().await.map_err(|err| format!("download failed: {err}"))? {
+            file.write_all(&chunk).map_err(|err| format!("could not save download: {err}"))?;
+            size += chunk.len() as u64;
+        }
+        drop(file);
+        std::fs::rename(&temp, &target).map_err(|err| format!("could not finish download: {err}"))?;
+        Ok(size)
+    }.await;
+    if result.is_err() { let _ = std::fs::remove_file(&temp); }
+    let size = result?;
     Ok(DownloadedFileInfo {
         filename: safe_name,
         path: target.to_string_lossy().into_owned(),
-        size_bytes: bytes.len() as u64,
+        size_bytes: size,
     })
 }
 
@@ -1199,13 +1245,8 @@ fn apply_native_effects_with_options(
     if is_opaque {
         let _ = clear_acrylic(window);
         let _ = clear_mica(window);
-        // Apply an opaque tint matching the mode so no desktop bleed occurs.
-        let tint = if is_light {
-            (246, 244, 239, 255)
-        } else {
-            (18, 20, 26, 255)
-        };
-        let _ = apply_acrylic(window, Some(tint));
+        // The webview paints an opaque theme surface in power saving mode.
+        // Do not re-enable Acrylic here: an opaque tint still activates DWM blur.
         return;
     }
     let tint = if is_light {

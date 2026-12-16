@@ -8,6 +8,9 @@ import {
   Clapperboard,
   Crown,
   Globe,
+  Eye,
+  EyeOff,
+  ShieldCheck,
   Heart,
   History,
   KeyRound,
@@ -76,16 +79,20 @@ import {
 export function AccountPage() {
   const signedInEmail = usePlayer((s) => s.signedInEmail);
   const accountName = usePlayer((s) => s.accountName);
+  const accountAvatar = usePlayer((s) => s.accountAvatar);
+  const unread = usePlayer((s) => s.unreadNotifications);
   const setSignedIn = usePlayer((s) => s.setSignedIn);
   const setAccountName = usePlayer((s) => s.setAccountName);
   const setUnread = usePlayer((s) => s.setUnreadNotifications);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [section, setSection] = useState<"account" | "library" | "notifications" | "reminders" | "creator" | "support">("account");
 
   const doSignIn = async () => {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -108,95 +115,61 @@ export function AccountPage() {
       /* local state is cleared either way */
     }
     setSignedIn(null);
+    setSection("account");
+    setShowPassword(false);
     setAccountName("");
     setUnread(0);
     setBusy(false);
     notify("Signed out. Local playback and downloads stay available.");
   };
 
+  const sections = [
+    ["account", "Profile & security"], ["library", "My library"],
+    ["notifications", "Notifications"], ["reminders", "Reminders"],
+    ["creator", "Creator studio"], ["support", "Support & reports"],
+  ] as const;
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <span className="eyebrow">YOUR ACCOUNT</span>
-          <h1>{signedInEmail ? "Assalamu alaikum" : "Sign in"}</h1>
-          <p>
-            {signedInEmail
-              ? `Signed in as ${accountName ? `${accountName} · ` : ""}${signedInEmail}. Favorites, playlists, history and reminders sync with the website.`
-              : "One IslamicLib account for the website, this app and Android. Streaming and downloads need sign-in; browsing stays open."}
-          </p>
-        </div>
-      </div>
-
-      {!signedInEmail ? (
-        <div className="auth-card">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void doSignIn();
-            }}
-          >
-            <label>
-              Email
-              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="username" />
-            </label>
-            <label>
-              Password
-              <Input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Your account password" autoComplete="current-password" />
-            </label>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <Button type="submit" disabled={busy}>
-              <LogIn size={15} /> {busy ? "Signing in…" : "Sign in"}
-            </Button>
-            <p className="online-count">
-              New here? Create a free account on the website, then sign in here. Passwords are sent only to the IslamicLib website over HTTPS.
-            </p>
+    <div className={`account-page ${signedInEmail ? "account-signed-in" : "account-signed-out"}`}>
+      <div className="page-head"><div><span className="eyebrow">YOUR ACCOUNT</span><h1>{signedInEmail ? "Your account" : "Sign in"}</h1><p>{signedInEmail ? "Manage your IslamicLib account and website library." : "Your IslamicLib account connects the website, desktop app and Android."}</p></div></div>
+      {!signedInEmail ? <>
+        <div className="account-welcome"><div className="account-welcome-icon" aria-hidden="true"><LogIn size={24}/></div><div><span className="eyebrow">WELCOME BACK</span><h2>Continue your listening.</h2><p>Sign in to stream and download eligible recordings. You can still browse the catalog without an account.</p></div></div>
+        <div className="auth-card account-auth-layout">
+          <form className="account-signin-form" onSubmit={(e) => { e.preventDefault(); void doSignIn(); }} aria-label="Sign in to IslamicLib">
+            <div className="account-card-heading"><span className="eyebrow">YOUR ACCOUNT</span><h2>Sign in</h2><p>Use your verified IslamicLib account.</p></div>
+            <label>Email<Input type="email" required value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} placeholder="you@example.com" autoComplete="username" /></label>
+            <label>Password<span className="account-password-field"><Input type={showPassword ? "text" : "password"} required value={password} onChange={(e) => { setPassword(e.target.value); if (error) setError(""); }} placeholder="Your account password" autoComplete="current-password"/><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}</button></span></label>
+            {error && <p className="form-error account-form-error" role="alert">{error}</p>}
+            <Button type="submit" disabled={busy}><LogIn size={15}/> {busy ? "Signing in…" : "Sign in"}</Button>
+            <p className="account-form-note"><ShieldCheck size={15} aria-hidden="true"/> Your credentials are used to sign in to the configured IslamicLib service.</p>
           </form>
-          <div className="auth-side">
-            <h3><Globe size={16} /> New to IslamicLib?</h3>
-            <p>One account works for the website, this app and Android — register, verify your email, then sign in with it here.</p>
-            <div className="auth-actions">
-              <a className="auth-action primary" href={absoluteUrl("/register") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/register")); }}>
-                <UserPlus size={16} /> Create account
-              </a>
-              <a className="auth-action" href={absoluteUrl("/forgot-password") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/forgot-password")); }}>
-                <KeyRound size={15} /> Forgot password
-              </a>
-              <a className="auth-action" href={absoluteUrl("/login") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/login")); }}>
-                <Globe size={15} /> Open website
-              </a>
-            </div>
-          </div>
+          <aside className="auth-side account-auth-side"><span className="eyebrow">ONE ACCOUNT, MORE WAYS TO LISTEN</span><h2>New to IslamicLib?</h2><p>Create an account on the website, verify your email, then come back to sign in here.</p><div className="auth-actions">
+            <a className="auth-action primary" href={absoluteUrl("/register") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/register")); }}><UserPlus size={16}/> Create account <ChevronRight size={15}/></a>
+            <a className="auth-action" href={absoluteUrl("/forgot-password") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/forgot-password")); }}><KeyRound size={15}/> Forgot password <ChevronRight size={15}/></a>
+            <a className="auth-action" href={absoluteUrl("/login") ?? "#"} onClick={(e) => { e.preventDefault(); openExternal(absoluteUrl("/login")); }}><Globe size={15}/> Open website <ChevronRight size={15}/></a>
+          </div><p className="account-side-note">Local recordings remain available without signing in.</p></aside>
         </div>
-      ) : (
-        <>
-          <div className="online-tabs" role="tablist" aria-label="Account sections">
-            {([
-              ["account", "Profile & security"],
-              ["library", "My library"],
-              ["notifications", "Notifications"],
-              ["reminders", "Reminders"],
-              ["creator", "Creator studio"],
-              ["support", "Support & reports"],
-            ] as const).map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={section === id} className={`online-tab ${section === id ? "active" : ""}`} onClick={() => setSection(id)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          {section === "account" && <ProfileSection onSignOut={() => void doSignOut()} />}
-          {section === "library" && <LibrarySection />}
-          {section === "notifications" && <NotificationsSection />}
-          {section === "reminders" && <ServerRemindersSection />}
-          {section === "creator" && <CreatorSection />}
-          {section === "support" && <SupportSection />}
-        </>
-      )}
-    </>
+      </> : <>
+        <section className="account-identity-hero" aria-label="Signed-in account"><Avatar url={accountAvatar} name={accountName || signedInEmail} email={signedInEmail} size={64}/><div><span className="eyebrow">SIGNED IN</span><h2>{accountName.trim() || signedInEmail.split("@")[0]}</h2><p>{signedInEmail}</p></div><span className="account-identity-note">Website account</span></section>
+        <div className="account-sections-heading"><div><span className="eyebrow">ACCOUNT SETTINGS</span><h2>Manage your account</h2></div><span>Select a section</span></div>
+        <div className="online-tabs account-tabs" role="tablist" aria-label="Account sections" onKeyDown={(event) => {
+          if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+          const index = sections.findIndex(([id]) => id === section);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + sections.length) % sections.length;
+          event.preventDefault(); setSection(sections[next]![0]);
+          (event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next])?.focus();
+        }}>
+          {sections.map(([id, label]) => <button type="button" id={`account-tab-${id}`} aria-controls={`account-panel-${id}`} key={id} role="tab" tabIndex={section === id ? 0 : -1} aria-selected={section === id} className={`online-tab ${section === id ? "active" : ""}`} onClick={() => setSection(id)}>{label}{id === "notifications" && unread > 0 && <span className="account-unread">{unread}</span>}</button>)}
+        </div>
+        <div role="tabpanel" id={`account-panel-${section}`} aria-labelledby={`account-tab-${section}`}>
+          {section === "account" && <ProfileSection onSignOut={() => void doSignOut()} signingOut={busy} />}
+          {section === "library" && <LibrarySection />}{section === "notifications" && <NotificationsSection />}{section === "reminders" && <ServerRemindersSection />}{section === "creator" && <CreatorSection />}{section === "support" && <SupportSection />}
+        </div>
+      </>}
+    </div>
   );
 }
 
-function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
+function ProfileSection({ onSignOut, signingOut }: { onSignOut: () => void; signingOut: boolean }) {
   const signedInEmail = usePlayer((s) => s.signedInEmail)!;
   const accountName = usePlayer((s) => s.accountName);
   const accountAvatar = usePlayer((s) => s.accountAvatar);
@@ -205,6 +178,8 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [weeklyDigest, setWeeklyDigest] = useState<boolean | null>(null);
+  const [digestBusy, setDigestBusy] = useState(false);
+  const [digestError, setDigestError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
 
@@ -212,7 +187,7 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
     let cancelled = false;
     getEmailPreferences()
       .then((prefs) => { if (!cancelled) setWeeklyDigest(prefs.weeklyDigest); })
-      .catch(() => undefined);
+      .catch(() => { if (!cancelled) setDigestError(true); });
     return () => { cancelled = true; };
   }, []);
 
@@ -256,22 +231,20 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
             Edit profile on the website
           </Button>
         </div>
-        <div className="check-row">
-          <Switch
-            checked={weeklyDigest ?? false}
-            onCheckedChange={(value) => {
-              setWeeklyDigest(value);
-              void apiSetWeeklyDigest(value).catch(() => notify("Could not save email preferences."));
-            }}
-            aria-label="Weekly digest email"
-          />
-          Weekly digest email
-        </div>
-        <Button variant="ghost" size="sm" className="signout-button" onClick={onSignOut}><LogOut size={14} /> Sign out</Button>
+        <div className="account-digest"><div><b>Weekly digest email</b><small>{weeklyDigest === null ? (digestError ? "Email preferences could not be loaded." : "Loading email preferences…") : "Receive the weekly IslamicLib email."}</small></div><Switch checked={weeklyDigest ?? false} disabled={weeklyDigest === null || digestBusy} onCheckedChange={(value) => {
+          const previous = weeklyDigest;
+          setWeeklyDigest(value); setDigestBusy(true);
+          void apiSetWeeklyDigest(value).catch(() => { setWeeklyDigest(previous); notify("Could not save email preferences."); }).finally(() => setDigestBusy(false));
+        }} aria-label="Weekly digest email"/></div>
+        {digestError && <Button variant="ghost" size="sm" disabled={digestBusy} onClick={() => {
+          setDigestBusy(true); setDigestError(false);
+          void getEmailPreferences().then((prefs) => setWeeklyDigest(prefs.weeklyDigest)).catch(() => setDigestError(true)).finally(() => setDigestBusy(false));
+        }}>Retry email preferences</Button>}
+        <Button variant="ghost" size="sm" className="signout-button" onClick={onSignOut} disabled={signingOut}><LogOut size={14} /> {signingOut ? "Signing out…" : "Sign out"}</Button>
       </section>
 
       <section className="account-card">
-        <h3><KeyRound size={16} /> Security</h3>
+        <h3><KeyRound size={16} /> Security</h3><p className="account-section-copy">Update your password or sign out other sessions.</p>
         <label>
           Current password
           <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
@@ -298,7 +271,7 @@ function ProfileSection({ onSignOut }: { onSignOut: () => void }) {
 
       <section className="account-card danger-zone">
         <h3><Trash2 size={16} /> Delete account</h3>
-        <p className="online-count">This permanently deletes your IslamicLib account, favorites, playlists and history on the website and in this app.</p>
+        <p className="online-count">This permanently deletes your IslamicLib account and its website data. Local recordings and device data are not deleted by this action.</p>
         <label>
           Confirm with your password
           <Input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} autoComplete="current-password" />

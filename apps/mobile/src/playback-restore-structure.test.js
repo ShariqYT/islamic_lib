@@ -6,10 +6,20 @@ describe('playback restore safeguards', () => {
   it('leaves web restore paused and ignores an older web audio source', () => {
     expect(source).toContain('if (restorePaused) setIsPlaying(false)');
     expect(source).toContain('webSourceId.current !== playing.id');
-    expect(source).toContain('if (!nativeActive || !isPlaying || castConnected');
+    expect(source).toContain('if (!nativeActive || castConnected');
   });
   it('does not auto-play the persisted native queue and ignores old in-app volume', () => {
     expect(service).toContain('player.playWhenReady = false');
     expect(service).toContain('crossfadeBaseVolume = 1f');
+  });
+});
+
+describe('Media3 controller permissions', () => {
+  it('uses the Media3 asynchronous connection defaults and grants our app player controls', () => {
+    expect(service).toContain('override fun onConnectAsync(');
+    expect(service).toContain('AcceptedResultBuilder(session, controller)');
+    expect(service).toContain('controller.packageName == packageName && controller.uid == android.os.Process.myUid()');
+    expect(service).toContain('.setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)');
+    expect(service).not.toContain('super.onConnect(session, controller)');
   });
 });

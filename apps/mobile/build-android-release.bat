@@ -1,6 +1,12 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Build the Tauri migration, NOT the published React Native app.
+rem The helper loads or securely saves the existing signing key once per Windows user.
+if /i "%~1"=="--signing-ready" goto :signing_ready
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\android-signing-setup.ps1" "%~f0"
+exit /b %ERRORLEVEL%
+:signing_ready
+set "ISLAMICLIB_RELEASE_GRADLE_ACTIVE="
+rem Build the active Android app.
 rem Only stage a freshly built, aligned, verified APK signed with the user's key.
 cd /d "%~dp0"
 
@@ -18,12 +24,10 @@ if not defined ANDROID_HOME if exist "%LOCALAPPDATA%\Android\Sdk" set "ANDROID_H
 if not defined ANDROID_HOME (echo ERROR: Set ANDROID_HOME to the Android SDK.& exit /b 1)
 if not exist "%ANDROID_HOME%\build-tools" (echo ERROR: Android SDK build-tools not found.& exit /b 1)
 
-rem Signing information stays in this process and is never written to this repo.
+rem The helper keeps encrypted credentials outside the repository and passes them only to this process.
 rem The key must be chosen by the app owner; this script never creates a key.
-if not defined ISLAMICLIB_ANDROID_KEYSTORE (echo ERROR: Set ISLAMICLIB_ANDROID_KEYSTORE to your signing keystore path.& exit /b 1)
-if not exist "%ISLAMICLIB_ANDROID_KEYSTORE%" (echo ERROR: Signing keystore was not found.& exit /b 1)
-if not defined ISLAMICLIB_ANDROID_KEY_ALIAS (echo ERROR: Set ISLAMICLIB_ANDROID_KEY_ALIAS.& exit /b 1)
-if not defined ISLAMICLIB_ANDROID_STORE_PASSWORD (echo ERROR: Set ISLAMICLIB_ANDROID_STORE_PASSWORD locally.& exit /b 1)
+node "%~dp0scripts\check-android-signing.cjs"
+if errorlevel 1 exit /b 1
 if not defined ISLAMICLIB_ANDROID_KEY_PASSWORD set "ISLAMICLIB_ANDROID_KEY_PASSWORD=%ISLAMICLIB_ANDROID_STORE_PASSWORD%"
 
 set "BUILD_TOOLS="
@@ -51,6 +55,12 @@ set "TARGET_CHECK=%ERRORLEVEL%"
 popd
 if not "%TARGET_CHECK%"=="0" goto :fail
 
+rem Isolate Gradle daemons from other projects and avoid persistent Gradle/Kotlin daemons.
+rem The dedicated cache is reused; --stop below affects only this build's Gradle home.
+set "GRADLE_USER_HOME=%LOCALAPPDATA%\IslamicLib\android-release-gradle"
+set "ISLAMICLIB_RELEASE_GRADLE_ACTIVE=1"
+set "GRADLE_OPTS=%GRADLE_OPTS% -Dorg.gradle.daemon=false -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process"
+
 echo [3/6] Preparing the Tauri Android project and IslamicLib icons...
 if not exist "src-tauri\gen\android\gradlew.bat" call npm run android:init || goto :fail
 call npm run android:icons || goto :fail
@@ -73,7 +83,7 @@ call "%BUILD_TOOLS%\apksigner.bat" verify --verbose --print-certs "%SIGNED%" || 
 
 echo [6/6] Staging the verified Tauri APK...
 if not exist "%OUT%" mkdir "%OUT%" || goto :fail
-rem Do not overwrite the published React Native APK or its release marker.
+rem Preserve legacy release filenames and their markers.
 copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-v%APP_VERSION%-arm64.apk" >nul || goto :fail
 copy /Y "%SIGNED%" "%OUT%\IslamicLib-Tauri-Android-latest.apk" >nul || goto :fail
 >"%OUT%\tauri-android-build-version.txt" echo %APP_VERSION%
@@ -84,11 +94,23 @@ echo.
 echo Signed APK assets for GitHub release v%APP_VERSION%:
 echo   %OUT%\IslamicLib-Tauri-Android-v%APP_VERSION%-arm64.apk
 echo   %OUT%\IslamicLib-Tauri-Android-latest.apk
-echo This APK installs separately from the existing React Native app.
+echo This APK installs separately from the legacy Android app.
+call :stop_gradle
 exit /b 0
 
 :fail
+call :stop_gradle
 if exist "%ALIGNED%" del /q "%ALIGNED%" >nul 2>nul
 if exist "%SIGNED%" del /q "%SIGNED%" >nul 2>nul
 echo ERROR: Build or verification failed. No new APK was staged.
 exit /b 1
+
+:stop_gradle
+if not defined ISLAMICLIB_RELEASE_GRADLE_ACTIVE exit /b 0
+if not exist "%~dp0src-tauri\gen\android\gradlew.bat" exit /b 0
+echo Stopping this app's Gradle daemons...
+pushd "%~dp0src-tauri\gen\android" || (echo WARNING: Could not enter Android project to stop Gradle.& exit /b 0)
+call gradlew.bat --stop
+if errorlevel 1 echo WARNING: Gradle daemon cleanup failed. Other Java applications were not stopped.
+popd
+exit /b 0

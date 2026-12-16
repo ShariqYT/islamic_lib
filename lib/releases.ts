@@ -44,7 +44,7 @@ const GITHUB_REPO =
 
 export const GITHUB_RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases`;
 export const GITHUB_LATEST_RELEASE_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
-export const FALLBACK_RELEASE_VERSION = "1.3.0";
+export const FALLBACK_RELEASE_VERSION = "2.0.0";
 
 type GhAsset = {
   id?: number;
@@ -229,7 +229,7 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
     const signal = AbortSignal.timeout(8_000);
     const latestRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers, signal, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300, tags: [RELEASE_CACHE_TAG] } },
     );
     if (latestRes.ok) {
       return { release: (await latestRes.json()) as GhRelease, error: null };
@@ -239,7 +239,7 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
     const privateRepo = [401, 403, 404].includes(latestRes.status);
     const listRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-      { headers, signal, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300, tags: [RELEASE_CACHE_TAG] } },
     );
     if (listRes.ok) {
       const list = (await listRes.json()) as GhRelease[];

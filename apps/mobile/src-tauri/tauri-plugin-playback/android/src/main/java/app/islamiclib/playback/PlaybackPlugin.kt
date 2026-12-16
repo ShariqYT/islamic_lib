@@ -2,16 +2,20 @@ package app.islamiclib.playback
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.media.audiofx.Visualizer
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.Context
 import android.content.ClipData
 import android.content.ComponentName
 import android.media.MediaRouter2
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Rational
+import android.util.Log
 import android.media.audiofx.AudioEffect
 import android.net.Uri
 import android.os.Bundle
@@ -82,6 +86,7 @@ class QueueArgs {
     var shuffle: Boolean = false
     var repeatMode: String = "off"
     var crossfadeSeconds: Int = 0
+    var startPlayback: Boolean = true
 }
 @InvokeArg
 class SeekArgs { var positionMs: Long = 0 }
@@ -102,9 +107,8 @@ class AndroidUpdateArgs { var version: String = ""; var url: String = ""; var di
 @InvokeArg
 class AndroidUpdateInstallArgs { var version: String = ""; var digest: String = ""; var size: Long = 0 }
 
-@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "audioVisualization")])
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.ACCESS_COARSE_LOCATION], alias = "location")])
 class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
-    private var visualizer: Visualizer? = null
     private val libraryWorker = Executors.newSingleThreadExecutor()
     private val updateWorker = Executors.newSingleThreadExecutor()
     private val updateHandler = Handler(Looper.getMainLooper())
@@ -170,10 +174,11 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             trigger("playback-state", event)
         }
         override fun onPlayerError(error: PlaybackException) {
+            Log.e("IslamicLibPlayback", "Player error: ${error.errorCodeName}")
             val event = JSObject()
             event.put("id", observed?.currentMediaItem?.mediaId ?: "")
             event.put("state", "error")
-            event.put("message", "Audio could not be played.")
+            event.put("message", error.errorCodeName)
             trigger("playback-state", event)
         }
     }
@@ -273,19 +278,34 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             result.addListener({
                 try {
                     if (result.get().resultCode != SessionResult.RESULT_SUCCESS) { invoke.reject("Could not configure Android queue"); return@addListener }
-                    controller.setMediaItems(mediaItems, start, args.positionMs)
+                    if (!args.startPlayback && controller.currentMediaItem?.mediaId != args.currentId) { invoke.reject("Playback changed during queue update"); return@addListener }
+                    val sameQueue = !args.startPlayback && controller.mediaItemCount == mediaItems.size &&
+                        controller.currentMediaItemIndex == start && mediaItems.indices.all {
+                            val existing = controller.getMediaItemAt(it)
+                            existing.mediaId == mediaItems[it].mediaId && existing.localConfiguration?.uri == mediaItems[it].localConfiguration?.uri
+                        }
+                    if (!sameQueue) {
+                        val position = if (args.startPlayback) args.positionMs else controller.currentPosition.coerceAtLeast(0)
+                        controller.setMediaItems(mediaItems, start, position)
+                    }
                     if (controller.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL) controller.volume = args.volume
                     controller.shuffleModeEnabled = args.shuffle
                     controller.repeatMode = when (args.repeatMode) { "all" -> Player.REPEAT_MODE_ALL; "one" -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF }
-                    controller.prepare()
-                    controller.play()
+                    if (args.startPlayback || controller.playbackState == Player.STATE_IDLE) controller.prepare()
+                    if (args.startPlayback) controller.play()
                     invoke.resolve(JSObject())
                 } catch (_: Exception) { invoke.reject("Could not start Android playback queue") }
             }, ContextCompat.getMainExecutor(activity))
         }
     }
     @Command fun pause(invoke: Invoke) = withController(invoke) { it.pause(); invoke.resolve(JSObject()) }
-    @Command fun resume(invoke: Invoke) = withController(invoke) { it.play(); invoke.resolve(JSObject()) }
+    @Command fun resume(invoke: Invoke) = withController(invoke) { controller ->
+        // A stopped player or an ExoPlayer error leaves the item idle; play() alone
+        // does not prepare it again. Retrying should actually reload the source.
+        if (controller.playbackState == Player.STATE_IDLE && controller.mediaItemCount > 0) controller.prepare()
+        controller.play()
+        invoke.resolve(JSObject())
+    }
     @Command fun stop(invoke: Invoke) = withController(invoke) { it.stop(); it.clearMediaItems(); invoke.resolve(JSObject()) }
     @Command fun seek(invoke: Invoke) {
         val args = invoke.parseArgs(SeekArgs::class.java)
@@ -322,47 +342,6 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject())
             } catch (_: Exception) { invoke.reject("No compatible equalizer is available on this device") }
         }, ContextCompat.getMainExecutor(activity))
-    }
-    // Android's Visualizer reads this app's playback session, not the microphone.
-    // RECORD_AUDIO is nevertheless required by the OS, and is requested separately by the UI.
-    @Command fun visualizerStart(invoke: Invoke) {
-        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { invoke.reject("Audio visualization permission is required"); return }
-        withController(invoke) { controller ->
-            val result = controller.sendCustomCommand(SessionCommand("app.islamiclib.playback.EQUALIZER_SESSION", Bundle.EMPTY), Bundle.EMPTY)
-            result.addListener({
-                try {
-                    val reply = result.get()
-                    val sessionId = reply.extras.getInt("audioSessionId", 0)
-                    if (reply.resultCode != SessionResult.RESULT_SUCCESS || sessionId <= 0) { invoke.reject("Playback visualization is unavailable"); return@addListener }
-                    visualizer?.release(); visualizer = null
-                    val effect = Visualizer(sessionId)
-                    try {
-                        effect.captureSize = Visualizer.getCaptureSizeRange()[0].coerceAtLeast(128)
-                        effect.enabled = true
-                        visualizer = effect
-                    } catch (error: Exception) { effect.release(); throw error }
-                    invoke.resolve(JSObject())
-                } catch (_: Exception) { invoke.reject("This device cannot visualize this audio session") }
-            }, ContextCompat.getMainExecutor(activity))
-        }
-    }
-    @Command fun visualizerRead(invoke: Invoke) {
-        try {
-            val effect = visualizer ?: run { invoke.reject("Visualizer is not running"); return }
-            val fft = ByteArray(effect.captureSize); val wave = ByteArray(effect.captureSize)
-            if (effect.getFft(fft) != Visualizer.SUCCESS || effect.getWaveForm(wave) != Visualizer.SUCCESS) { invoke.reject("Could not read playback audio"); return }
-            val frequencies = JSArray(); val waveform = JSArray()
-            for (i in 0 until fft.size / 2) {
-                val real = fft[i * 2].toInt(); val imaginary = fft[i * 2 + 1].toInt()
-                frequencies.put((kotlin.math.sqrt((real * real + imaginary * imaginary).toDouble()) * 2.0).toInt().coerceIn(0, 255))
-            }
-            for (sample in wave) waveform.put(sample.toInt() and 0xff)
-            invoke.resolve(JSObject().apply { put("frequency", frequencies); put("waveform", waveform) })
-        } catch (_: Exception) { invoke.reject("Playback visualization is unavailable") }
-    }
-    @Command fun visualizerStop(invoke: Invoke) {
-        try { visualizer?.release() } catch (_: Exception) { } finally { visualizer = null }
-        invoke.resolve(JSObject())
     }
     @Command fun setEqualizer(invoke: Invoke) {
         val args = invoke.parseArgs(EqualizerArgs::class.java)
@@ -404,21 +383,26 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         activity.runOnUiThread {
             try {
                 val castContext = CastContext.getSharedInstance(activity)
+                // MediaRouter dialogs require an AppCompat theme; Tauri's activity need not have one.
+                val dialogContext = androidx.appcompat.view.ContextThemeWrapper(activity, androidx.appcompat.R.style.Theme_AppCompat_DayNight_Dialog_Alert)
                 if (castContext.sessionManager.currentCastSession != null) {
-                    MediaRouteControllerDialog(activity).apply {
+                    MediaRouteControllerDialog(dialogContext).apply {
                         setTitle("Casting")
                         show()
                     }
                 } else {
                     val selector = castContext.mergedSelector ?: throw IllegalStateException("Cast routes unavailable")
-                    MediaRouteChooserDialog(activity).apply {
+                    MediaRouteChooserDialog(dialogContext).apply {
                         setRouteSelector(selector)
                         setTitle("Cast to device")
                         show()
                     }
                 }
                 invoke.resolve(JSObject())
-            } catch (_: Exception) { invoke.reject("Google Cast is unavailable on this device") }
+            } catch (error: Exception) {
+                Log.e("IslamicLibPlayback", "Could not open Cast picker", error)
+                invoke.reject("Google Cast is unavailable on this device")
+            }
         }
     }
     @Command fun openOutputPicker(invoke: Invoke) {
@@ -627,6 +611,47 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         result.put("artworkUri", it.currentMediaItem?.mediaMetadata?.artworkUri?.toString() ?: "")
         result.put("uri", it.currentMediaItem?.localConfiguration?.uri?.toString() ?: "")
         invoke.resolve(result)
+    }
+
+    @Command fun openAppSettings(invoke: Invoke) {
+        try {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
+            invoke.resolve(JSObject())
+        } catch (_: Exception) { invoke.reject("Could not open Android app settings") }
+    }
+
+    @Suppress("DEPRECATION")
+    @Command fun getDeviceLocation(invoke: Invoke) {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            invoke.reject("Location permission is not granted"); return
+        }
+        val manager = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val done = AtomicBoolean(false)
+        val handler = Handler(Looper.getMainLooper())
+        var listener: LocationListener? = null
+        val finish: (Location?) -> Unit = { location ->
+            if (done.compareAndSet(false, true)) {
+                listener?.let { runCatching { manager.removeUpdates(it) } }
+                if (location == null) invoke.reject("Could not get a current location. Check Android location services.")
+                else invoke.resolve(JSObject().apply { put("latitude", location.latitude); put("longitude", location.longitude); put("accuracy", location.accuracy.toDouble()) })
+            }
+        }
+        activity.runOnUiThread {
+            try {
+                if (!manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) { finish(null); return@runOnUiThread }
+                val last = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                if (last != null && System.currentTimeMillis() - last.time in 0L..60_000L) { finish(last); return@runOnUiThread }
+                val currentListener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) { finish(location) }
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) { finish(null) }
+                    @Deprecated("Deprecated in Android") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                }
+                listener = currentListener
+                manager.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, currentListener, Looper.getMainLooper())
+                handler.postDelayed({ finish(null) }, 15_000)
+            } catch (_: Exception) { finish(null) }
+        }
     }
 
     @Command fun chooseMusicFolder(invoke: Invoke) {

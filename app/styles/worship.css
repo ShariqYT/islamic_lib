@@ -45,7 +45,7 @@
 /* Prayer discovery */
 .prayer-hero { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:32px; align-items:center; }
 .prayer-hero-art { position:relative; border-radius:100px 100px 18px 18px; overflow:hidden; background:var(--forest-deep); }
-.prayer-hero-art img { display:block; width:100%; height:290px; object-fit:cover; object-position:50% 65%; }
+.prayer-hero-art img { display:block; width:100%; height:290px; object-fit:contain; background:#faf3e5; }
 .prayer-hero-art>span { display:block; color:#e8edf9; font-size:9px; line-height:1.6; padding:12px; text-align:center; }
 .prayer-picker { scroll-margin-top:110px; }
 .prayer-choices { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
@@ -231,3 +231,11 @@
 @media(max-width:800px) { .prayer-tour-intro { align-items:stretch; flex-direction:column; gap:.75rem; } .prayer-tour-intro > button { align-self:flex-start; } }
 @media(max-width:600px) { .rakah-step-audio { grid-column:1 / -1; } .prayer-tour-controls .ui-btn { flex:1 1 auto; } }
 @media(prefers-reduced-motion:reduce) { .rakah-movement { transition:none; } }
+/* Step-specific illustrations may include a sequence of two movements. */
+.rakah-movement-images { align-self:start; display:grid; gap:10px; min-width:0; }
+.rakah-movement-image { margin:0; }
+.rakah-movement-image img { aspect-ratio:1; object-fit:contain; background:#faf3e5; }
+.rakah-movement-image figcaption { padding:8px; font-size:10px; line-height:1.4; }
+.rakah-movement-image figcaption b,.rakah-movement-image figcaption span { display:block; }
+.rakah-movement-image figcaption span { margin-top:4px; opacity:.8; }
+@media(max-width:480px) { .rakah-movement-images { grid-column:1 / -1; display:flex; flex-wrap:wrap; grid-row:auto; } .rakah-movement-image { width:min(46%,150px); } }

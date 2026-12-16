@@ -2,7 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { authorizeCronRequest } from "@/lib/cron/authorization";
 import { syncReleaseDownloads } from "@/lib/stats/downloads";
 
-/** Daily download-count sync only; the general maintenance jobs stay unscheduled. */
+/** Weekly download-count sync only; the general maintenance jobs stay unscheduled. */
 export async function GET(request: Request) {
   const authorization = authorizeCronRequest(request);
   if (authorization === "misconfigured") return Response.json({ error: "Scheduled download sync is not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });

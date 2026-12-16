@@ -62,7 +62,7 @@ node -e "const fs=require('fs');const p='public/releases/latest.json';const j=fs
 
 echo.
 echo Updating GitHub Repository About, Description, Homepage ^& Topics...
-gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,react-native,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,expo,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
+gh repo edit ShariqYT/islamic_lib --description "A calm, vocal-first Nasheed streaming platform, local lossless audio player, 114-surah Qur'an reader & daily worship companion for Web, Windows Desktop & Android." --homepage "https://islamiclib.vercel.app" --add-topic "islamic,nasheed,quran,audio-player,tauri,nextjs,typescript,equalizer,visualizer,prayer-times,android,windows,rust,worship,muslim,quran-reader,offline-player,pwa" >nul 2>nul
 
 rem Snapshot before --clobber can delete/replace same-tag assets. Fail closed.
 node scripts\snapshot-release-downloads.cjs

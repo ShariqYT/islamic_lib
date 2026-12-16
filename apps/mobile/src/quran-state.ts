@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { confirmAction, notify } from './feedback';
 import { khatamDayOptions, localDateKey, toggleKhatamDay } from '../../desktop/src/services/quran';
 import type { KhatamPlan } from '../../desktop/src/types';
 
@@ -26,17 +27,17 @@ export function writeQuranState(value: QuranState): boolean {
 export function useQuranTools() {
   const [state, setState] = useState(readQuranState);
   const [storageError, setStorageError] = useState(false);
-  function update(next: QuranState) { if (writeQuranState(next)) { setState(next); setStorageError(false); } else setStorageError(true); }
+  function update(next: QuranState) { if (writeQuranState(next)) { setState(next); setStorageError(false); return true; } setStorageError(true); notify('Could not save reading progress on this device.', 'error'); return false; }
   function toggleBookmark(surah: number, verse: number) {
     const found = state.bookmarks.some((entry) => entry.surah === surah && entry.verse === verse);
-    update({ ...state, bookmarks: found ? state.bookmarks.filter((entry) => entry.surah !== surah || entry.verse !== verse) : [...state.bookmarks, { surah, verse }] });
+    if (update({ ...state, bookmarks: found ? state.bookmarks.filter((entry) => entry.surah !== surah || entry.verse !== verse) : [...state.bookmarks, { surah, verse }] })) notify(found ? 'Bookmark removed.' : 'Verse bookmarked.');
   }
-  function startPlan(days: number) {
+  async function startPlan(days: number) {
     if (!khatamDayOptions.some((option) => option === days)) return;
-    if (state.plan && !window.confirm('Replace your current reading plan?')) return;
-    update({ ...state, plan: { days, startDate: localDateKey(new Date()), done: [], createdAt: Date.now() } });
+    if (state.plan && !await confirmAction('Replace your current reading plan?')) return;
+    if (update({ ...state, plan: { days, startDate: localDateKey(new Date()), done: [], createdAt: Date.now() } })) notify('Reading plan started.');
   }
-  function cancelPlan() { if (state.plan && window.confirm('Cancel your reading plan?')) update({ ...state, plan: null }); }
-  function toggleDay(day: number) { if (state.plan) update({ ...state, plan: toggleKhatamDay(state.plan, day) }); }
+  async function cancelPlan() { if (state.plan && await confirmAction('Cancel your reading plan?') && update({ ...state, plan: null })) notify('Reading plan cancelled.'); }
+  function toggleDay(day: number) { if (state.plan && update({ ...state, plan: toggleKhatamDay(state.plan, day) })) notify(state.plan.done.includes(day) ? 'Day marked incomplete.' : 'Day marked complete.'); }
   return { state, storageError, toggleBookmark, startPlan, cancelPlan, toggleDay };
 }

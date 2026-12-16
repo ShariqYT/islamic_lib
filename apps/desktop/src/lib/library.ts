@@ -1,10 +1,17 @@
-import type { Track, TrackSnapshot } from "../types";
+import type { PageId, Track, TrackSnapshot } from "../types";
 
 /** Local and downloaded recordings. Online catalog streams belong to the
  *  Online catalog only — every local collection, list and Insight keeps
  *  the two apart. */
 export const isOfflineTrack = (track: Track) => track.source !== "online";
 export const offlineTracks = (list: Track[]) => list.filter(isOfflineTrack);
+
+/** Catalog selections are never removable; elsewhere only actual offline library entries qualify. */
+export function removableSelectionIds(tracks: Track[], selection: readonly string[], page: PageId): string[] {
+  if (page === "online") return [];
+  const selected = new Set(selection);
+  return tracks.filter((track) => selected.has(track.id) && isOfflineTrack(track)).map((track) => track.id);
+}
 
 /** Snapshot the fields a view needs; stored so views survive folder removal. */
 export const snapshotOf = (track: Track): TrackSnapshot => ({

@@ -11,8 +11,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ sura
   try {
     const translation = await getSurahTranslation(surah, language);
     if (!translation) return Response.json({ error: "That surah could not be found." }, { status: 404 });
-    // The text never changes for a deployment, so browsers and the CDN can keep it for a long time.
-    return Response.json(translation, { headers: { "Cache-Control": "public, max-age=86400, s-maxage=31536000, stale-while-revalidate=86400" } });
+    // Keep text at the CDN for 30 days. Browser revalidation helps existing clients see updates after a new deployment.
+    return Response.json(translation, { headers: { "Cache-Control": "public, max-age=0, must-revalidate, s-maxage=2592000" } });
   } catch {
     return Response.json({ error: "The translation could not be loaded." }, { status: 500 });
   }

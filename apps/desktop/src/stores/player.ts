@@ -1,5 +1,8 @@
 import { create } from "zustand";
+import { countDhikr, changeDhikrTarget } from "../lib/dhikrCycle";
+import { dhikrPresets } from "../services/worship";
 import { playbackQueue } from "../lib/playbackQueue";
+import { normalizeVisualizerMode } from "../lib/visualizer";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
   AppearanceMode,
@@ -21,7 +24,7 @@ import type {
 } from "../types";
 import { DEFAULT_API_BASE, configureApiBase, setServerFavorite } from "../services/api";
 import { themeAccent } from "../lib/themes";
-import { snapshotOf, snapshotToTrack } from "../lib/library";
+import { isOfflineTrack, snapshotOf, snapshotToTrack } from "../lib/library";
 import { tracks as libraryTracks, replaceTracks } from "../data/tracks";
 
 type Store = {
@@ -103,8 +106,10 @@ type Store = {
   quranBookmarks: string[];
   quranLastRead: string | null;
   quranMemorise: boolean;
+  quranOpenRequest: { surah: number; verse: number } | null;
   tafsirSlug: string | null;
   khatamPlan: KhatamPlan | null;
+  khatamReadingSession: { startId: number; surah: number; planCreatedAt: number } | null;
   // Prayer preferences
   prayerPlaceId: string;
   prayerMethod: string;
@@ -115,6 +120,7 @@ type Store = {
   dhikrCounts: Record<string, number>;
   dhikrPresetId: string;
   dhikrTarget: number;
+  dhikrCompleted: string[];
   // Personal reminders kept on this device
   localReminders: LocalReminder[];
   setPage: (page: PageId) => void;
@@ -135,8 +141,11 @@ type Store = {
   toggleQuranBookmark: (reference: string) => void;
   setQuranLastRead: (reference: string | null) => void;
   setQuranMemorise: (enabled: boolean) => void;
+  openQuranReference: (surah: number, verse: number) => void;
+  clearQuranOpenRequest: () => void;
   setTafsirSlug: (slug: string | null) => void;
   setKhatamPlan: (plan: KhatamPlan | null) => void;
+  setKhatamReadingSession: (session: { startId: number; surah: number; planCreatedAt: number } | null) => void;
   setPrayerPlaceId: (id: string) => void;
   setPrayerMethod: (method: string) => void;
   setPrayerMadhab: (madhab: string) => void;
@@ -146,6 +155,7 @@ type Store = {
   incrementDhikr: () => void;
   decrementDhikr: () => void;
   resetDhikr: () => void;
+  restartDhikr: () => void;
   addLocalReminder: (reminder: Omit<LocalReminder, "id">) => void;
   updateLocalReminder: (id: string, patch: Partial<LocalReminder>) => void;
   removeLocalReminder: (id: string) => void;
@@ -405,14 +415,17 @@ export const usePlayer = create<Store>()(
       quranBookmarks: [],
       quranLastRead: null,
       quranMemorise: false,
+      quranOpenRequest: null,
       tafsirSlug: null,
       khatamPlan: null,
+      khatamReadingSession: null,
       prayerPlaceId: "kanpur",
-      prayerMethod: "Karachi",
+      prayerMethod: "MuslimWorldLeague",
       prayerMadhab: "hanafi",
       prayerCustom: null,
       prayerAlerts: true,
       dhikrCounts: {},
+      dhikrCompleted: [],
       dhikrPresetId: "subhanallah",
       dhikrTarget: 33,
       localReminders: [],
@@ -424,7 +437,7 @@ export const usePlayer = create<Store>()(
         const prev = get();
         const excludedSet = new Set(prev.excludedPaths.map(normPath));
         const isExcluded = (t: Track) =>
-          excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false);
+          isOfflineTrack(t) && (excludedSet.has(normPath(t.id)) || (t.path ? excludedSet.has(normPath(t.path)) : false));
         const filteredNext = next.filter((t) => !isExcluded(t));
         const keepIds = new Set([
           ...(prev.currentId ? [prev.currentId] : []),
@@ -468,9 +481,10 @@ export const usePlayer = create<Store>()(
       setAddedFiles: (paths) => set({ addedFiles: [...new Set(paths)] }),
       removeTracksFromLibrary: (ids) => {
         const state = get();
-        const targetIds = new Set(ids);
-        const toRemove = state.tracks.filter((t) => targetIds.has(t.id));
+        const requestedIds = new Set(ids);
+        const toRemove = state.tracks.filter((t) => requestedIds.has(t.id) && isOfflineTrack(t));
         if (toRemove.length === 0) return 0;
+        const targetIds = new Set(toRemove.map((track) => track.id));
         const removedPathNorms = new Set<string>();
         const newExclusions = new Set(state.excludedPaths);
         for (const t of toRemove) {
@@ -765,7 +779,7 @@ export const usePlayer = create<Store>()(
                 ? "one"
                 : "off",
         })),
-      setViz: (viz) => set({ viz }),
+      setViz: (viz) => set({ viz: normalizeVisualizerMode(viz) }),
       enqueue: (id) => {
         const state = get();
         if (!state.tracks.some((item) => item.id === id)) {
@@ -931,7 +945,7 @@ export const usePlayer = create<Store>()(
         const byId = new Map(state.tracks.map((track) => [track.id, track]));
         let changed = false;
         for (const track of incoming) {
-          if (excludedSet.has(normPath(track.id))) continue;
+          if (isOfflineTrack(track) && excludedSet.has(normPath(track.id))) continue;
           const existing = byId.get(track.id);
           // A downloaded copy wins over the streaming entry for the same id.
           if (existing?.source === "download" && track.source === "online") continue;
@@ -975,36 +989,30 @@ export const usePlayer = create<Store>()(
             : [...state.quranBookmarks, reference],
         })),
       setQuranLastRead: (quranLastRead) => set({ quranLastRead }),
+      openQuranReference: (surah, verse) => set({ quranOpenRequest: { surah, verse }, page: "quran", query: "", selection: [], selectionAnchor: null }),
+      clearQuranOpenRequest: () => set({ quranOpenRequest: null }),
       setQuranMemorise: (quranMemorise) => set({ quranMemorise }),
       setTafsirSlug: (tafsirSlug) => set({ tafsirSlug }),
-      setKhatamPlan: (khatamPlan) => set({ khatamPlan }),
+      setKhatamPlan: (khatamPlan) => set((state) => ({ khatamPlan, khatamReadingSession: khatamPlan && state.khatamReadingSession?.planCreatedAt === khatamPlan.createdAt ? state.khatamReadingSession : null })),
+      setKhatamReadingSession: (khatamReadingSession) => set({ khatamReadingSession }),
       setPrayerPlaceId: (prayerPlaceId) => set({ prayerPlaceId, prayerCustom: null }),
       setPrayerMethod: (prayerMethod) => set({ prayerMethod }),
       setPrayerMadhab: (prayerMadhab) => set({ prayerMadhab }),
       setPrayerCustom: (prayerCustom) => set({ prayerCustom }),
       setPrayerAlerts: (prayerAlerts) => set({ prayerAlerts }),
-      setDhikrPreset: (dhikrPresetId, dhikrTarget) => set({ dhikrPresetId, dhikrTarget }),
-      incrementDhikr: () =>
-        set((state) => ({
-          dhikrCounts: {
-            ...state.dhikrCounts,
-            [state.dhikrPresetId]: (state.dhikrCounts[state.dhikrPresetId] ?? 0) + 1,
-          },
-        })),
-      decrementDhikr: () =>
-        set((state) => ({
-          dhikrCounts: {
-            ...state.dhikrCounts,
-            [state.dhikrPresetId]: Math.max(
-              0,
-              (state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1,
-            ),
-          },
-        })),
-      resetDhikr: () =>
-        set((state) => ({
-          dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 },
-        })),
+      setDhikrPreset: (id, target) => set((state) => {
+        const cycle = changeDhikrTarget({ presetId: state.dhikrPresetId, target: state.dhikrTarget, counts: state.dhikrCounts, completed: state.dhikrCompleted }, dhikrPresets.map((p) => p.id), target);
+        return { dhikrTarget: target, dhikrCompleted: cycle.completed, dhikrPresetId: cycle.completed.includes(id) ? cycle.presetId : id };
+      }),
+      incrementDhikr: () => set((state) => {
+        const cycle = countDhikr({ presetId: state.dhikrPresetId, target: state.dhikrTarget, counts: state.dhikrCounts, completed: state.dhikrCompleted }, dhikrPresets.map((p) => p.id));
+        return { dhikrCounts: cycle.counts, dhikrCompleted: cycle.completed, dhikrPresetId: cycle.presetId };
+      }),
+      decrementDhikr: () => set((state) => ({
+        dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: Math.max(0, Math.min(state.dhikrTarget, state.dhikrCounts[state.dhikrPresetId] ?? 0) - 1) },
+      })),
+      resetDhikr: () => set((state) => ({ dhikrCounts: { ...state.dhikrCounts, [state.dhikrPresetId]: 0 } })),
+      restartDhikr: () => set({ dhikrCounts: {}, dhikrCompleted: [], dhikrPresetId: dhikrPresets[0]!.id }),
       addLocalReminder: (reminder) =>
         set((state) => ({
           localReminders: [
@@ -1023,7 +1031,7 @@ export const usePlayer = create<Store>()(
     }),
     {
       name: "nasheedlibrary-ui-v1",
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => debouncedStorage),
       merge: (persistedState, currentState) => {
         const merged = {
@@ -1031,6 +1039,7 @@ export const usePlayer = create<Store>()(
           ...(persistedState as Partial<Store>),
           // A countdown must not silently re-arm on the next launch.
           sleepTimer: { kind: "off" as const },
+          viz: normalizeVisualizerMode((persistedState as Partial<Store> | undefined)?.viz ?? currentState.viz),
           // Relaunch is always a paused, restored session — never autoplay.
           playing: false,
         };
@@ -1115,6 +1124,21 @@ export const usePlayer = create<Store>()(
       },
       migrate: (persistedState, version) => {
         const state = persistedState as Partial<Store>;
+        if (version < 8) {
+          // Discard the former fictional catalog preview from restored sessions.
+          const isPreview = (id: string) => id === "__islamiclib_catalog_preview__" || id.startsWith("__islamiclib_catalog_preview__-");
+          const withoutPreview = (ids: string[]) => ids.filter((id) => !isPreview(id));
+          if (state.tracks) state.tracks = state.tracks.filter((track) => !isPreview(track.id));
+          if (state.trackSnapshots) state.trackSnapshots = Object.fromEntries(Object.entries(state.trackSnapshots).filter(([id]) => !isPreview(id)));
+          if (state.queue) state.queue = withoutPreview(state.queue);
+          if (state.currentId && isPreview(state.currentId)) { state.currentId = ""; state.elapsed = 0; }
+          if (state.favorites) state.favorites = withoutPreview(state.favorites);
+          if (state.recentIds) state.recentIds = withoutPreview(state.recentIds);
+          if (state.playlists) state.playlists = state.playlists.map((playlist) => ({ ...playlist, ids: withoutPreview(playlist.ids) }));
+          if (state.playCounts) state.playCounts = Object.fromEntries(Object.entries(state.playCounts).filter(([id]) => !isPreview(id)));
+          if (state.listeningSeconds) state.listeningSeconds = Object.fromEntries(Object.entries(state.listeningSeconds).filter(([id]) => !isPreview(id)));
+          if (state.positions) state.positions = Object.fromEntries(Object.entries(state.positions).filter(([id]) => !isPreview(id)));
+        }
         if (version < 6) {
           // v6 adds visualizerFps ("auto" matches the monitor refresh rate).
           if (state.visualizerFps === undefined) state.visualizerFps = "auto";
@@ -1191,7 +1215,7 @@ export const usePlayer = create<Store>()(
           if (state.tafsirSlug === undefined) state.tafsirSlug = null;
           if (state.khatamPlan === undefined) state.khatamPlan = null;
           if (state.prayerPlaceId === undefined) state.prayerPlaceId = "kanpur";
-          if (state.prayerMethod === undefined) state.prayerMethod = "Karachi";
+          if (state.prayerMethod === undefined) state.prayerMethod = "MuslimWorldLeague";
           if (state.prayerMadhab === undefined) state.prayerMadhab = "hanafi";
           if (state.prayerAlerts === undefined) state.prayerAlerts = true;
           if (state.prayerCustom === undefined) state.prayerCustom = null;
@@ -1288,12 +1312,14 @@ export const usePlayer = create<Store>()(
         quranMemorise: state.quranMemorise,
         tafsirSlug: state.tafsirSlug,
         khatamPlan: state.khatamPlan,
+        khatamReadingSession: state.khatamReadingSession,
         prayerPlaceId: state.prayerPlaceId,
         prayerMethod: state.prayerMethod,
         prayerMadhab: state.prayerMadhab,
         prayerCustom: state.prayerCustom,
         prayerAlerts: state.prayerAlerts,
         dhikrCounts: state.dhikrCounts,
+        dhikrCompleted: state.dhikrCompleted,
         dhikrPresetId: state.dhikrPresetId,
         dhikrTarget: state.dhikrTarget,
         localReminders: state.localReminders,

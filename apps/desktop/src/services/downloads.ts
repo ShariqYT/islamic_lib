@@ -87,7 +87,7 @@ export async function downloadTrackToDevice(track: Track): Promise<DownloadedTra
     notify(`Downloaded “${track.title}” for offline listening.`);
     return download;
   } catch (error) {
-    notify(error instanceof Error ? error.message : "Download failed.");
+    notify(error instanceof Error ? error.message : typeof error === "string" ? error : "Download failed.");
     return null;
   } finally {
     usePlayer.getState().setDownloading(track.slug, false);

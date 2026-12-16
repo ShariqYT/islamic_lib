@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getLatestReleaseCached } from "@/lib/releases";
+import { getLatestReleaseCached, RELEASE_CACHE_TAG } from "@/lib/releases";
 
 export async function GET() {
   const release = await getLatestReleaseCached();
@@ -8,7 +8,8 @@ export async function GET() {
     {
       headers: {
         "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": release.unavailable ? "no-store" : "public, max-age=0, must-revalidate, s-maxage=86400",
+        ...(release.unavailable ? {} : { "Vercel-Cache-Tag": RELEASE_CACHE_TAG }),
       },
     },
   );

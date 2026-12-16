@@ -7,12 +7,14 @@ export const VISUALIZER_MODES = [
   "Spectrum",
   "Mirror",
   "Waveform",
-  "Halo",
-  "Nebula",
-  "NCS",
 ] as const;
 
 export type VisualizerMode = (typeof VISUALIZER_MODES)[number];
+
+/** Older preferences may contain a retired visualizer. */
+export function normalizeVisualizerMode(value: unknown): VisualizerMode {
+  return VISUALIZER_MODES.find((mode) => mode === value) ?? "Spectrum";
+}
 
 export const VISUALIZER_OPTIONS = VISUALIZER_MODES.map((mode) => ({
   value: mode,

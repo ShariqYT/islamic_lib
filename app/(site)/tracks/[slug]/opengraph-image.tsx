@@ -1,4 +1,4 @@
-import { getPublishedTrackArtworkBySlug, getPublishedTrackBySlug } from "@/lib/catalog/service";
+import { getPublishedTrackForOg } from "@/lib/catalog/service";
 import { createPrivateAudioReadUrl } from "@/lib/storage/r2";
 import { instrumentationDetails, isInstrumentation } from "@/lib/catalog/sound";
 import { ogCard, ogSize, previewText } from "@/lib/og/card";
@@ -11,11 +11,10 @@ export const contentType = "image/png";
 // (`Cache-Control: s-maxage`), which is the supported route-segment-free way
 // to keep social-crawler hits from re-rendering the card.
 
-async function artworkDataUrl(slug: string) {
+async function artworkDataUrl(artworkObjectKey: string | null) {
   try {
-    const artwork = await getPublishedTrackArtworkBySlug(slug);
-    if (!artwork) return null;
-    const url = await createPrivateAudioReadUrl(artwork.artworkObjectKey, 120);
+    if (!artworkObjectKey) return null;
+    const url = await createPrivateAudioReadUrl(artworkObjectKey, 120);
     const response = await fetch(url, { signal: AbortSignal.timeout(3_000) });
     if (!response.ok) return null;
     const type = response.headers.get("content-type") ?? "image/jpeg";
@@ -28,8 +27,9 @@ async function artworkDataUrl(slug: string) {
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const track = await getPublishedTrackBySlug(slug).catch(() => null);
-  if (!track) return ogCard({ kicker: "IslamicLib", title: "Discover and listen to nasheeds", subtitle: "Reviewed recordings, lyrics and translations." });
+  const data = await getPublishedTrackForOg(slug).catch(() => null);
+  if (!data) return ogCard({ kicker: "IslamicLib", title: "Discover and listen to nasheeds", subtitle: "Reviewed recordings, lyrics and translations.", cacheControl: "no-store" });
+  const { track, artworkObjectKey } = data;
   const title = previewText(track.title) ?? previewText(track.transliteration) ?? `A ${track.language} nasheed`;
   const artist = previewText(track.primaryArtist.name);
   const sound = isInstrumentation(track.instrumentation) ? instrumentationDetails[track.instrumentation].label : null;
@@ -42,6 +42,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     quote,
     footer: track.lyrics ? "Listen with synced lyrics" : "Listen now",
     accent: "mint",
-    artwork: await artworkDataUrl(slug),
+    artwork: await artworkDataUrl(artworkObjectKey),
   });
 }

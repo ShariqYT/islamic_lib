@@ -8,7 +8,7 @@ export function androidPlaybackAvailable(): boolean {
   return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && isTauri();
 }
 export function playNative(source: NativeSource): Promise<unknown> { return invoke('plugin:playback|play', source); }
-export function setNativeQueue(items: NativeQueueSource[], currentId: string, positionMs: number, volume: number, shuffle: boolean, repeatMode: 'off' | 'all' | 'one', crossfadeSeconds: number): Promise<unknown> { return invoke('plugin:playback|set_native_queue', { items, currentId, positionMs: Math.max(0, Math.round(positionMs)), volume: Math.max(0, Math.min(1, volume)), shuffle, repeatMode, crossfadeSeconds: Math.max(0, Math.min(12, Math.round(crossfadeSeconds))) }); }
+export function setNativeQueue(items: NativeQueueSource[], currentId: string, positionMs: number, volume: number, shuffle: boolean, repeatMode: 'off' | 'all' | 'one', crossfadeSeconds: number, startPlayback = true): Promise<unknown> { return invoke('plugin:playback|set_native_queue', { items, currentId, positionMs: Math.max(0, Math.round(positionMs)), volume: Math.max(0, Math.min(1, volume)), shuffle, repeatMode, startPlayback, crossfadeSeconds: Math.max(0, Math.min(12, Math.round(crossfadeSeconds))) }); }
 export function pauseNative(): Promise<unknown> { return invoke('plugin:playback|pause'); }
 export function resumeNative(): Promise<unknown> { return invoke('plugin:playback|resume'); }
 export function stopNative(): Promise<unknown> { return invoke('plugin:playback|stop'); }
@@ -30,13 +30,3 @@ export function scanMusicFoldersNative(): Promise<{ items: DeviceLibraryItem[] }
 export function removeMusicFolderNative(uri: string): Promise<unknown> { return invoke('plugin:playback|remove_music_folder', { uri }); }
 export function setMusicItemExcludedNative(uri: string, excluded: boolean): Promise<unknown> { return invoke('plugin:playback|set_music_item_excluded', { uri, excluded }); }
 export function listenNative(handler: (event: NativePlaybackEvent) => void) { return addPluginListener<NativePlaybackEvent>('playback', 'playback-state', handler); }
-
-/** Android requires RECORD_AUDIO for the playback-session Visualizer, even though it does not capture microphone audio. */
-export async function requestVisualizationPermission(): Promise<boolean> {
-  let state = await invoke<{ audioVisualization?: string }>('plugin:playback|check_permissions');
-  if (state.audioVisualization === 'prompt' || state.audioVisualization === 'prompt-with-rationale') state = await invoke('plugin:playback|request_permissions', { permissions: ['audioVisualization'] });
-  return state.audioVisualization === 'granted';
-}
-export function startNativeVisualizer(): Promise<unknown> { return invoke('plugin:playback|visualizer_start'); }
-export function readNativeVisualizer(): Promise<{ frequency: number[]; waveform: number[] }> { return invoke('plugin:playback|visualizer_read'); }
-export function stopNativeVisualizer(): Promise<unknown> { return invoke('plugin:playback|visualizer_stop'); }

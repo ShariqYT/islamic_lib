@@ -1,2 +1,0 @@
-app.islamiclib.playback
-xml playback_update_file_paths

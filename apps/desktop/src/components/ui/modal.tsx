@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { BackdropLease } from "./shared-backdrop";
 
 /**
  * Shared application modal — centered, frosted, Apple-grade entrance.
@@ -47,6 +48,7 @@ export function Modal({
   // <body> makes the overlay truly viewport-anchored.
   return createPortal(
     <div className="app-modal-backdrop" onPointerDown={onClose}>
+      <BackdropLease />
       <div
         className="app-modal"
         role="dialog"

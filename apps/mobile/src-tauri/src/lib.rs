@@ -92,9 +92,15 @@ async fn catalog_discovery(kind: String, id: Option<String>, page: u32) -> Resul
     };
     let client = reqwest::Client::builder().timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none()).build().map_err(|_| "Could not initialize network client")?;
-    let response = client.get(format!("https://islamiclib.vercel.app/api/catalog/{path}"))
-        .query(&[("page", page.to_string()), ("limit", "24".to_string())])
-        .send().await.map_err(|_| "Could not load discovery")?;
+    // Trending is not paginated. Match the desktop request URL so identical
+    // public feeds can share the CDN cache instead of fragmenting it by page.
+    let request = client.get(format!("https://islamiclib.vercel.app/api/catalog/{path}"));
+    let request = if kind == "trending" {
+        request.query(&[("limit", "24".to_string())])
+    } else {
+        request.query(&[("page", page.to_string()), ("limit", "24".to_string())])
+    };
+    let response = request.send().await.map_err(|_| "Could not load discovery")?;
     if !response.status().is_success() { return Err("Discovery is temporarily unavailable".into()); }
     let mut response = response;
     let mut bytes = Vec::new();

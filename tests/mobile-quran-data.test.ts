@@ -1,18 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchChapterData, parseChapterData } from '../apps/mobile-rn/src/quranData';
+import { getSurah, globalVerseNumber, recitationUrl, translationDirection } from '../apps/desktop/src/services/quran';
 
-describe('mobile Quran chapter data', () => {
+describe('Android shared Quran data', () => {
   afterEach(() => vi.unstubAllGlobals());
-  it('reports a network failure rather than showing another surah', async () => {
+  it('propagates network failure instead of substituting a different surah', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    await expect(fetchChapterData('https://example.test/chapter')).rejects.toThrow('Could not load this surah');
+    await expect(getSurah(114)).rejects.toThrow('offline');
   });
-  it('rejects wrong, incomplete or unordered surah data', () => {
-    expect(() => parseChapterData(JSON.stringify({ id: 1, verses: [] }), 3, 7)).toThrow('does not match');
-    expect(() => parseChapterData(JSON.stringify({ id: 3, verses: [{ id: 2, text: 'text' }] }), 3, 1)).toThrow('does not match');
-  });
-  it('accepts complete data for the requested surah', () => {
-    const data = { id: 1, verses: Array.from({ length: 7 }, (_, i) => ({ id: i + 1, text: `verse ${i + 1}` })) };
-    expect(parseChapterData(JSON.stringify(data), 1, 7).verses).toHaveLength(7);
+  it('maps verse recitations to the correct global verse number', () => {
+    expect(globalVerseNumber(1, 1)).toBe(1);
+    expect(globalVerseNumber(2, 1)).toBe(8);
+    expect(recitationUrl(2, 1)).toContain('/8.mp3');
+    expect(translationDirection('ur')).toBe('rtl');
+    expect(translationDirection('en')).toBe('ltr');
   });
 });

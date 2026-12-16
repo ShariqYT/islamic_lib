@@ -259,6 +259,14 @@ export function NativeAudio() {
         return;
       }
       state.next();
+      const after = usePlayer.getState();
+      // A one-item queue with repeat-all stays on the same track, so no
+      // currentId change will restart the media element for us.
+      if (active && after.playing && after.currentId === state.currentId) {
+        active.currentTime = 0;
+        setElapsed(0, true);
+        void active.play().catch(() => setPlaying(false));
+      }
     };
     const onError = () => {
       const active = audioRef.current;
@@ -345,7 +353,7 @@ export function NativeAudio() {
     void startHistorySession(track.onlineId, sessionId).catch(() => undefined);
     const patch = () => {
       const s = usePlayer.getState();
-      if (s.currentId !== track.id) return;
+      if (s.currentId !== track.id || !s.playing) return;
       void updateHistorySession(sessionId, Math.min(Math.floor(s.elapsed), 7200)).catch(() => undefined);
     };
     const timer = window.setInterval(patch, 15000);
@@ -354,6 +362,16 @@ export function NativeAudio() {
       patch();
     };
   }, [currentId]);
+
+  // Persist the last position on pause, then avoid periodic writes until playback resumes.
+  useEffect(() => {
+    if (playing) return;
+    const state = usePlayer.getState();
+    const track = state.tracks.find((item) => item.id === currentId);
+    const session = sessionRef.current;
+    if (!session || !track?.onlineId || session.onlineId !== track.onlineId) return;
+    void updateHistorySession(session.sessionId, Math.min(Math.floor(state.elapsed), 7200)).catch(() => undefined);
+  }, [currentId, playing]);
 
   // Player-state sync (debounced) when the whole queue is catalog recordings.
   useEffect(() => {
@@ -397,13 +415,15 @@ export function NativeAudio() {
     }
     if (audio.dataset.trackId === currentId && audio.src) {
       applyPlaybackRate(audio, usePlayer.getState().speed);
-      const start = () =>
-        audio.play().catch((error) => {
+      const start = () => {
+        const state = usePlayer.getState();
+        if (!state.playing || state.currentId !== currentId || audio.dataset.trackId !== currentId) return;
+        void audio.play().catch((error) => {
+          if (!usePlayer.getState().playing || usePlayer.getState().currentId !== currentId) return;
           setPlaying(false);
-          notify(
-            `Could not start playback: ${error instanceof Error ? error.message : "media error"}`,
-          );
+          notify(`Could not start playback: ${error instanceof Error ? error.message : "media error"}`);
         });
+      };
       const track = currentTrack();
       const remote = track?.source === "online" && !track.path;
       const proxiedRemote = remote && /127\.0\.0\.1|localhost/.test(audio.src);
@@ -413,7 +433,7 @@ export function NativeAudio() {
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
           start();
         });
-      } else if (track?.source === "online" && !/127\.0\.0\.1|localhost/.test(audio.src)) {
+      } else if (remote && !/127\.0\.0\.1|localhost/.test(audio.src)) {
         void connectRemoteProbe(audio.src)
           .then((probeAnalyser) => probeAnalyser ?? connectStreamAnalysis(audio))
           .then((activeAnalyser) => {
@@ -517,8 +537,11 @@ export function NativeAudio() {
             setMasterGraphGain(1, 0);
           }
           const start = () => {
-            applyPlaybackRate(active, usePlayer.getState().speed);
+            const latest = usePlayer.getState();
+            if (cancelled || !latest.playing || latest.currentId !== currentId || active.dataset.trackId !== currentId) return;
+            applyPlaybackRate(active, latest.speed);
             active.play().catch((error) => {
+              if (cancelled || !usePlayer.getState().playing || usePlayer.getState().currentId !== currentId) return;
               setPlaying(false);
               notify(
                 `Could not play “${track.title}”: ${error instanceof Error ? error.message : "media error"}`,

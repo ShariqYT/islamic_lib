@@ -15,7 +15,7 @@ import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { CollectionCard } from "@/app/ui/collection-card";
 import { PlayTrackButton } from "@/app/player/play-track-button";
 import { DatabaseConfigurationError } from "@/lib/config/env";
-import { listPublishedTracks, listTrendingTracks, publishedArtistRecordingCounts } from "@/lib/catalog/service";
+import { cachedHomePublishedTracks, cachedHomeTrendingTracks, cachedHomeArtistCounts } from "@/lib/catalog/public-cache";
 import type { PlayerTrack } from "@/lib/player/types";
 import { pageMetadata } from "@/lib/seo/site";
 
@@ -33,8 +33,8 @@ export async function HomeDiscovery() {
   const h = t.home;
 
   const [publishedResult, trendingResult] = await Promise.allSettled([
-    listPublishedTracks(24),
-    listTrendingTracks(12, 30),
+    cachedHomePublishedTracks(24),
+    cachedHomeTrendingTracks(12, 30),
   ]);
   const tracks: PlayerTrack[] = publishedResult.status === "fulfilled" ? publishedResult.value : [];
   const trending: PlayerTrack[] = trendingResult.status === "fulfilled" ? trendingResult.value : [];
@@ -53,7 +53,7 @@ export async function HomeDiscovery() {
       : { slug, name: track.primaryArtist.name, count: 1 });
   }
   const homeArtists = [...artistCounts.values()].slice(0, 4);
-  const recordingCounts = await publishedArtistRecordingCounts(homeArtists.map((artist) => artist.slug)).catch(() => ({} as Record<string, number>));
+  const recordingCounts = await cachedHomeArtistCounts(homeArtists.map((artist) => artist.slug)).catch(() => ({} as Record<string, number>));
   const anyUnavailable = [publishedResult, trendingResult].some((result) =>
     result.status === "rejected" && !(result.reason instanceof DatabaseConfigurationError),
   );

@@ -14,6 +14,8 @@ import { downloadTrackToDevice } from "../services/downloads";
 import { notify } from "../services/api";
 import { formatTime } from "../data/tracks";
 import { usePlayer } from "../stores/player";
+import { meaningfulLibraryAlbum, meaningfulLibraryReciter } from "../lib/libraryPresentation";
+import type { LibrarySort } from "../lib/libraryPresentation";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
 import { TrackContextMenu } from "./TrackContextMenu";
@@ -142,7 +144,7 @@ export function DownloadButton({
   );
 }
 
-export function TrackCard({ track, order }: { track: Track; order?: string[] }) {
+export function TrackCard({ track, order, onOpenDetails, allowRemoveFromLibrary = true, librarySort }: { track: Track; order?: string[]; onOpenDetails?: () => void; allowRemoveFromLibrary?: boolean; librarySort?: LibrarySort }) {
   const play = usePlayer((s) => s.play);
   const fav = usePlayer((s) => s.favorites.includes(track.id));
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
@@ -152,7 +154,7 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
   const removeTracksFromLibrary = usePlayer((s) => s.removeTracksFromLibrary);
   const ids = order && order.length ? order : [track.id];
   return (
-    <TrackContextMenu track={track} selectAllIds={order}>
+    <TrackContextMenu track={track} selectAllIds={order} allowRemoveFromLibrary={allowRemoveFromLibrary}>
       <article
         className={`card-tile group ${isSelected ? "is-selected" : ""}`}
         style={{ cursor: "default" }}
@@ -189,17 +191,16 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
         </button>
         <div className="card-body">
           <div className="card-title">
-            <strong
-              title={track.title}
-              style={{
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {track.title}
-            </strong>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+            {onOpenDetails ? (
+              <button type="button" className="card-detail-link" title={`Open ${track.title}`} onClick={(event) => { event.stopPropagation(); onOpenDetails(); }}>
+                {track.title}
+              </button>
+            ) : (
+              <strong className="card-track-title" title={track.title} dir="auto">
+                {track.title}
+              </strong>
+            )}
+            <div className="card-track-actions" style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
               <button
                 className={`tool-btn ${fav ? "is-favorite" : ""}`}
                 style={{ width: 26, height: 26, flex: "0 0 26px" }}
@@ -211,7 +212,7 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
               >
                 <Heart size={13} fill={fav ? "currentColor" : "none"} />
               </button>
-              <HintTooltip label="Remove from library" side="top">
+              {allowRemoveFromLibrary && track.source !== "online" && <HintTooltip label="Remove from library" side="top">
                 <button
                   className="tool-btn row-delete-btn"
                   style={{ width: 26, height: 26, flex: "0 0 26px" }}
@@ -226,14 +227,15 @@ export function TrackCard({ track, order }: { track: Track; order?: string[] }) 
                 >
                   <Trash2 size={13} />
                 </button>
-              </HintTooltip>
+              </HintTooltip>}
             </div>
           </div>
-          <div className="card-sub">{track.reciter}</div>
+          <div className={`card-sub ${librarySort === "album" ? (meaningfulLibraryAlbum(track.album) ? "" : "card-sub--fallback") : (meaningfulLibraryReciter(track.reciter) ? "" : "card-sub--fallback")}`}>{librarySort === "album" ? track.album : track.reciter}</div>
           <div className="card-meta-row">
             <SourceBadge track={track} />
+            <span className="card-library-duration">{formatTime(track.duration)}</span>
             <DownloadButton track={track} small />
-            <span className="card-open-link" aria-hidden="true" />
+            {onOpenDetails ? <button type="button" className="card-view-details" onClick={(event) => { event.stopPropagation(); onOpenDetails(); }} aria-label={`View details for ${track.title}`}>Details <span aria-hidden="true">↗</span></button> : <span className="card-open-link" aria-hidden="true" />}
           </div>
         </div>
       </article>
@@ -247,8 +249,10 @@ export function TrackList({
   onRemove,
   allowRemoveFromLibrary = true,
   playbackContext,
+  librarySort,
 }: {
   items: Track[];
+  librarySort?: LibrarySort;
   playbackContext?: readonly string[];
   onAdd?: (track: Track) => void;
   onRemove?: (track: Track) => void;
@@ -348,7 +352,7 @@ export function TrackList({
               : "Nasheed");
 
         return (
-          <TrackContextMenu key={track.id} track={track} selectAllIds={ids} playbackContext={playbackContext}>
+          <TrackContextMenu key={track.id} track={track} selectAllIds={ids} playbackContext={playbackContext} allowRemoveFromLibrary={allowRemoveFromLibrary}>
             <div
               className={`list-row list-row-enhanced ${currentId === track.id ? "row-current" : ""} ${missing ? "row-missing" : ""} ${rowSelected ? "is-selected" : ""}`}
               role="button"
@@ -420,7 +424,7 @@ export function TrackList({
                   <Artwork track={track} size="small" />
                 </div>
                 <div className="meta">
-                  <b>{track.title}</b>
+                  <b title={track.title} dir="auto">{track.title}</b>
                   <small>
                     {missing ? (
                       <span className="meta-chip">Not in library</span>
@@ -428,6 +432,9 @@ export function TrackList({
                       <SourceBadge track={track} />
                     )}
                     {track.year ? <> · {track.year}</> : null}
+                    {librarySort === "album" && meaningfulLibraryAlbum(track.album) && <span className="library-sort-detail library-sort-detail--album"> · {track.album}</span>}
+                    {librarySort === "reciter" && meaningfulLibraryReciter(track.reciter) && <span className="library-sort-detail library-sort-detail--reciter"> · {track.reciter}</span>}
+                    {librarySort === "length" && <span className="library-sort-detail library-sort-detail--duration"> · {formatTime(track.duration)}</span>}
                   </small>
                 </div>
               </div>
@@ -552,7 +559,7 @@ export function TrackList({
                   </HintTooltip>
                 )}
 
-                {!onAdd && !onRemove && allowRemoveFromLibrary && (
+                {!onAdd && !onRemove && allowRemoveFromLibrary && track.source !== "online" && (
                   <HintTooltip label="Remove from library" side="top">
                     <button
                       type="button"

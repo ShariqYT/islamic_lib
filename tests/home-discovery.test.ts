@@ -18,10 +18,10 @@ vi.mock("next/cache", () => ({
   io: () => Promise.resolve(),
 }));
 
-vi.mock("@/lib/catalog/service", () => ({
-  listPublishedTracks: () => listPublishedTracksMock(),
-  listTrendingTracks: () => listTrendingTracksMock(),
-  publishedArtistRecordingCounts: async () => ({ "layth-al-madani": 5, "maryam-noor": 1 }),
+vi.mock("@/lib/catalog/public-cache", () => ({
+  cachedHomePublishedTracks: () => listPublishedTracksMock(),
+  cachedHomeTrendingTracks: () => listTrendingTracksMock(),
+  cachedHomeArtistCounts: async () => ({ "layth-al-madani": 5, "maryam-noor": 1 }),
 }));
 
 const sampleTrack = (index: number, overrides: Partial<PlayerTrack> = {}): PlayerTrack => ({

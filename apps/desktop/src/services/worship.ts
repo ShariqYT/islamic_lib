@@ -198,27 +198,37 @@ export async function resolvePlaceLabelFromCoords(
   return nearestKnownPlaceLabel(latitude, longitude);
 }
 
+/** Adhan reads local Date fields; construct those fields from the chosen place's civil date. */
+export function prayerCivilDate(instant: Date, timeZone?: string, offset = 0): Date {
+  if (!timeZone) return new Date(instant.getFullYear(), instant.getMonth(), instant.getDate() + offset, 12);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(instant);
+  const read = (key: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === key)?.value);
+  return new Date(read("year"), read("month") - 1, read("day") + offset, 12);
+}
+
 export function computePrayerTimes(input: {
   latitude: number;
   longitude: number;
   method: PrayerMethodId;
   madhab: AsrMadhab;
   date: Date;
+  timeZone?: string;
 }): PrayerSchedule {
   const parameters = CalculationMethod[input.method]();
   parameters.madhab = input.madhab === "hanafi" ? Madhab.Hanafi : Madhab.Shafi;
   if (Math.abs(input.latitude) > 48) parameters.highLatitudeRule = HighLatitudeRule.SeventhOfTheNight;
-  const times = new PrayerTimes(new Coordinates(input.latitude, input.longitude), input.date, parameters);
+  const times = new PrayerTimes(new Coordinates(input.latitude, input.longitude), prayerCivilDate(input.date, input.timeZone), parameters);
   return { fajr: times.fajr, sunrise: times.sunrise, dhuhr: times.dhuhr, asr: times.asr, maghrib: times.maghrib, isha: times.isha };
 }
 
 export function nextPrayer(
-  input: { latitude: number; longitude: number; method: PrayerMethodId; madhab: AsrMadhab },
+  input: { latitude: number; longitude: number; method: PrayerMethodId; madhab: AsrMadhab; timeZone?: string },
   now: Date,
 ): { name: PrayerName; at: Date } | null {
   for (const offset of [0, 1]) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
-    const schedule = computePrayerTimes({ ...input, date: day });
+    const day = prayerCivilDate(now, input.timeZone, offset);
+    // The constructed date already represents the target civil day.
+    const schedule = computePrayerTimes({ ...input, timeZone: undefined, date: day });
     for (const name of alertablePrayers) {
       if (schedule[name].getTime() > now.getTime()) return { name, at: schedule[name] };
     }
@@ -231,7 +241,7 @@ export function currentPrayerName(schedule: PrayerSchedule, now: Date): PrayerNa
   for (const name of order) {
     if (now.getTime() >= schedule[name].getTime()) return name;
   }
-  return null;
+  return Number.isFinite(schedule.fajr.getTime()) && now < schedule.fajr ? "isha" : null;
 }
 
 /** Direction of the Kaaba in degrees clockwise from true north. */
@@ -443,7 +453,7 @@ export function buildRakahs(guide: PrayerGuideDefinition, followingImam = false)
     const extraSurah = guide.kind !== "Fard" || number <= 2;
     const renewedThana = !guide.pairs && guide.kind === "Sunnah Ghayr Mu’akkadah" && number === 3;
     const steps: PrayerStep[] = [];
-    if (opening) steps.push(guideStep("Niyyah & takbir", { instruction: `Intend ${guide.prayer} ${guide.label} in your heart${guide.pairs ? " for this pair of two units" : ""}. Face the qibla and say the opening takbir, Allahu akbar. Raise the hands, then fold them for standing.`, note: "The image shows folded-hand standing, not the hand-raising motion. Follow the written Hanafi guidance and your teacher." }));
+    if (opening) steps.push(guideStep("Niyyah & takbir", { instruction: `Intend ${guide.prayer} ${guide.label} in your heart${guide.pairs ? " for this pair of two units" : ""}. Face the qibla and say the opening takbir, Allahu akbar. Raise the hands, then fold them for standing.`, note: "Raise the hands for the opening takbir, then fold them. Follow your teacher for posture details." }));
     if ((opening || renewedThana) && !follower) steps.push(guideStep("Thana / Sana", { instruction: `${renewedThana ? "At the start of the third unit of this four-unit non-emphasized Sunnah, recite Thana again." : "After the opening takbir, recite the opening praise quietly."} Then seek refuge before recitation.`, note: "Seek refuge: A‘udhu billahi minash-shaytanir-rajim. Say Bismillah before Al-Fatihah." }));
     steps.push(guideStep("Qiyam", follower ? {
       title: "Stand and follow the imam", arabic: "", transliteration: "", meaning: "", audioName: undefined,
@@ -457,12 +467,12 @@ export function buildRakahs(guide: PrayerGuideDefinition, followingImam = false)
     if (guide.kind === "Wajib" && number === 3) steps.push({ ...qunut });
     steps.push(
       guideStep("Ruku‘"),
-      guideStep("I‘tidal", { audioName: follower ? "Follower praise" : "I‘tidal", instruction: follower ? "Rise when the imam rises. Stand fully upright and say Rabbana wa lakal-hamd. Pause before following him into prostration." : "Rise fully, saying Sami‘allahu liman hamidah. When praying alone, also say Rabbana wa lakal-hamd. Pause upright.", note: "Hands rest at the sides while upright after ruku‘; the standing image is an illustrative cue, not this exact hand position." }),
+      guideStep("I‘tidal", { audioName: follower ? "Follower praise" : "I‘tidal", instruction: follower ? "Rise when the imam rises. Stand fully upright and say Rabbana wa lakal-hamd. Pause before following him into prostration." : "Rise fully, saying Sami‘allahu liman hamidah. When praying alone, also say Rabbana wa lakal-hamd. Pause upright.", note: "Hands rest at the sides while upright after ruku‘." }),
       guideStep("First sujud"),
       guideStep("Jalsah"),
       guideStep("Second sujud", { instruction: "Say Allahu akbar and perform the second prostration, becoming still and reciting the glorification. After this, follow the next instruction for this particular unit.", note: "Each unit contains two prostrations, separated by a calm sitting." }),
     );
-    if (middle || final) steps.push(guideStep("Tashahhud", { instruction: `After the second prostration, sit and recite the tashahhud. ${final ? "This is the final sitting of this prayer or pair. Continue with blessings and dua." : guide.kind === "Sunnah Ghayr Mu’akkadah" ? "In this non-emphasized four-unit Sunnah, also recite blessings and dua before rising for the third unit." : "This is the middle sitting: recite tashahhud only, then rise for the next unit. Do not end with salam."}`, note: "Follow your teacher for finger gestures and sitting details; images are illustrative." }));
+    if (middle || final) steps.push(guideStep("Tashahhud", { instruction: `After the second prostration, sit and recite the tashahhud. ${final ? "This is the final sitting of this prayer or pair. Continue with blessings and dua." : guide.kind === "Sunnah Ghayr Mu’akkadah" ? "In this non-emphasized four-unit Sunnah, also recite blessings and dua before rising for the third unit." : "This is the middle sitting: recite tashahhud only, then rise for the next unit. Do not end with salam."}`, note: "At the first ash-hadu, prepare the right hand: fold the little and ring fingers and join the thumb and middle finger. Raise the right index finger at la ilaha and lower it at illallah. Follow your teacher for details; recognized practices vary." }));
     if (final || (middle && guide.kind === "Sunnah Ghayr Mu’akkadah")) steps.push(guideStep("Salawat", { instruction: "While seated, recite blessings upon the Prophet after tashahhud." }), { ...finalDua });
     if (final) steps.push(guideStep("Taslim", { instruction: `Turn the head to the right and then the left, saying As-salamu ‘alaykum wa rahmatullah each time. ${guide.pairs && number < guide.count ? "This ends this pair. Begin the next pair with a fresh intention and opening takbir." : "This completes this prayer block."} ${follower ? "Follow the imam; do not end before him." : ""}` }));
     return {

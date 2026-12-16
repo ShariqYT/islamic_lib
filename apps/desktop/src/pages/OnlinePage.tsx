@@ -9,7 +9,6 @@ import {
   Link2,
   ListMusic,
   ListPlus,
-  Music2,
   Play,
   Plus,
   Search,
@@ -103,6 +102,7 @@ export function OnlinePage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const browseRequest = useRef(0);
 
   useEffect(() => {
     const catalogSearch = (event: Event) => {
@@ -151,6 +151,7 @@ export function OnlinePage() {
   }, []);
 
   const loadBrowse = useCallback(async () => {
+    const request = ++browseRequest.current;
     setLoading(true);
     setError("");
     try {
@@ -167,16 +168,18 @@ export function OnlinePage() {
         page,
         limit: 24,
       });
+      if (request !== browseRequest.current) return;
       const tracks = result.items.map(apiTrackToTrack);
       usePlayer.getState().addOnlineTracks(tracks);
       setItems(tracks);
       setTotal(result.total);
       setTotalPages(Math.max(1, result.pages));
     } catch (err) {
+      if (request !== browseRequest.current) return;
       setError(err instanceof Error ? err.message : "The catalog could not be loaded.");
       setItems([]);
     } finally {
-      setLoading(false);
+      if (request === browseRequest.current) setLoading(false);
     }
   }, [submittedQuery, lyricsSearch, artistFilter, albumFilter, language, recordingType, instrumentation, mood, sort, page]);
 
@@ -214,7 +217,7 @@ export function OnlinePage() {
   }
 
   return (
-    <>
+    <div className="online-catalog">
       <div className="page-head">
         <div>
           <span className="eyebrow">ISLAMICLIB CATALOG</span>
@@ -224,30 +227,24 @@ export function OnlinePage() {
             {signedInEmail ? " with your account library synced." : " — sign in to listen, save and download."}
           </p>
         </div>
-        <div className="page-head-actions">
-          {mode === "browse" && items.length > 0 && (
-            <Button variant="ghost" onClick={() => playTracks(items)}>
-              <Play size={15} fill="currentColor" /> Play all
-            </Button>
-          )}
-        </div>
       </div>
 
-      <div className="online-tabs" role="tablist" aria-label="Catalog sections">
+      <nav className="online-tabs" aria-label="Catalog sections">
         {([
           ["browse", "Explore"],
           ["trending", "Trending"],
           ["new", "New releases"],
           ["playlists", "Public playlists"],
         ] as [Mode, string][]).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={mode === id} className={`online-tab ${mode === id ? "active" : ""}`} onClick={() => setMode(id)}>
+          <button key={id} type="button" aria-pressed={mode === id} className={`online-tab ${mode === id ? "active" : ""}`} onClick={() => setMode(id)}>
             {label}
           </button>
         ))}
-      </div>
+      </nav>
 
       {mode === "browse" && (
         <>
+          <section className="catalog-discovery" aria-label="Search and filter recordings">
           <form
             className="online-search"
             onSubmit={(e) => {
@@ -259,7 +256,7 @@ export function OnlinePage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search title, artist, album… (filters as you type)"
+              placeholder="Search recordings, artists, or albums"
               aria-label="Search the online catalog"
               className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             />
@@ -279,7 +276,7 @@ export function OnlinePage() {
             )}
             <span className="online-lyrics-toggle">
               <Switch checked={lyricsSearch} onCheckedChange={(v) => resetPage(() => setLyricsSearch(v))} aria-label="Search inside lyrics" />
-              in lyrics
+              Search lyrics
             </span>
           </form>
 
@@ -300,29 +297,38 @@ export function OnlinePage() {
             )}
           </div>
 
-          <div className="station-row" aria-label="Stations">
+          </section>
+          <section className="catalog-stations" aria-labelledby="catalog-stations-title">
+            <div className="catalog-section-head">
+              <div><h2 id="catalog-stations-title">Explore by mood</h2></div>
+              {mood && <button type="button" className="btn btn-ghost btn-sm" onClick={() => resetPage(() => setMood(""))}>Clear selection <X size={14} /></button>}
+            </div>
+          <div className="station-row">
             {STATIONS.map((station) => (
               <button
                 key={station.mood}
                 className={`station-card ${mood === station.mood ? "active" : ""}`}
-                style={{ background: `linear-gradient(135deg, ${station.colors[0]}, ${station.colors[1]})` }}
+                style={{ background: `linear-gradient(135deg, rgba(10, 15, 25, .58), rgba(10, 15, 25, .55)), linear-gradient(135deg, ${station.colors[0]}, ${station.colors[1]})` }}
+                aria-pressed={mood === station.mood}
                 onClick={() => resetPage(() => setMood(mood === station.mood ? "" : station.mood))}
                 title={station.description}
               >
-                <Music2 size={18} />
                 <span>{station.label}</span>
                 <small>{station.occasion ? "Collection" : "Station"}</small>
               </button>
             ))}
           </div>
+          </section>
 
           {loading ? (
-            <div className="loading-grid" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
+            <div className="loading-grid" role="status" aria-label="Loading catalog" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="skeleton-card" />)}</div>
           ) : error ? (
-            <div className="empty-state">
+            <div className="empty-state catalog-message" role="alert">
+              <span className="catalog-message-icon" aria-hidden="true"><Info size={22} /></span>
               <h2>Catalog unavailable</h2>
-              <p>{error}</p>
-              <Button onClick={() => void loadBrowse()}>Retry</Button>
+              <p>We couldn’t load recordings right now. Please try again.</p>
+              <button className="btn btn-ghost btn-sm" onClick={() => void loadBrowse()}>Retry</button>
+              <details><summary>Technical details</summary><p>{error}</p></details>
             </div>
           ) : items.length === 0 ? (
             <div className="empty-state">
@@ -335,18 +341,20 @@ export function OnlinePage() {
             </div>
           ) : (
             <>
+              <div className="catalog-results-head">
+                <div><span className="eyebrow">CATALOG</span><h2>Recordings</h2>
               <p className="online-count">
                 {visibleItems.length !== items.length
                   ? `${visibleItems.length} of ${total}`
                   : total}{" "}
                 recording{total === 1 ? "" : "s"}
-                {mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} station` : ""}
-              </p>
+                {mood ? ` · ${STATIONS.find((s) => s.mood === mood)?.label} ${STATIONS.find((s) => s.mood === mood)?.occasion ? "collection" : "station"}` : ""}
+              </p></div>
+                <button className="btn btn-ghost btn-sm" onClick={() => playTracks(visibleItems)}><Play size={14} fill="currentColor" /> Play all</button>
+              </div>
               <div className="card-grid">
                 {visibleItems.map((track) => (
-                  <button key={track.id} className="card-open" onClick={() => setDetailSlug(track.slug!)} title={`Open ${track.title}`}>
-                    <TrackCard track={track} order={visibleItems.map((x) => x.id)} />
-                  </button>
+                  <TrackCard key={track.id} track={track} order={visibleItems.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => setDetailSlug(track.slug!)} />
                 ))}
               </div>
               {totalPages > 1 && (
@@ -373,7 +381,7 @@ export function OnlinePage() {
         />
       )}
       {mode === "playlists" && <PublicPlaylistsSection onOpenTrack={(slug) => setDetailSlug(slug)} />}
-    </>
+    </div>
   );
 }
 
@@ -405,9 +413,7 @@ function TrendingSection({ onOpen }: { onOpen: (slug: string) => void }) {
       <p className="online-count">Most played in the last 30 days</p>
       <div className="card-grid">
         {tracks.map((track) => (
-          <button key={track.id} className="card-open" onClick={() => onOpen(track.slug!)} title={`Open ${track.title}`}>
-            <TrackCard track={track} order={tracks.map((x) => x.id)} />
-          </button>
+          <TrackCard key={track.id} track={track} order={tracks.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => onOpen(track.slug!)} />
         ))}
       </div>
     </>
@@ -666,7 +672,7 @@ function TrackDetailView({
       .then((r) => { if (!cancelled) setServerPlaylists(r.items); })
       .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [signedInEmail]);
+  }, [signedInEmail, slug]);
 
   const track = detail ? apiTrackToTrack(detail as ApiTrack) : null;
   const lines = detail?.lyrics?.lines ?? [];
@@ -713,7 +719,7 @@ function TrackDetailView({
       <div className="track-detail">
         <div className="track-detail-art"><Artwork track={track} size="large" /></div>
         <div className="track-detail-main">
-          <span className="eyebrow">{detail.recordingType === "NAAT" ? "NAAT" : "NASHEED"} · {detail.language ?? "Catalog"}</span>
+          <span className="eyebrow">{`${detail.recordingType === "NAAT" ? "NAAT" : "NASHEED"} · ${detail.language ?? "Catalog"}`}</span>
           <h1>{detail.title}</h1>
           {detail.transliteration && <p className="track-detail-translit">{detail.transliteration}</p>}
           <p className="track-detail-artist">
@@ -863,9 +869,7 @@ function TrackDetailView({
           </div>
           <div className="card-grid">
             {related.map((t) => (
-              <button key={t.id} className="card-open" onClick={() => onOpenTrack(t.slug!)} title={`Open ${t.title}`}>
-                <TrackCard track={t} order={related.map((x) => x.id)} />
-              </button>
+              <TrackCard key={t.id} track={t} order={related.map((x) => x.id)} allowRemoveFromLibrary={false} onOpenDetails={() => onOpenTrack(t.slug!)} />
             ))}
           </div>
         </section>

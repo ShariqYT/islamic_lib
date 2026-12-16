@@ -1,3 +1,5 @@
+import { effectiveRenderProfile } from "../lib/renderProfile";
+import { frequencyBandLevel, smoothVisualizerValue, visualizerBarCount } from "../lib/visualizerMath";
 import { useEffect, useRef } from "react";
 import { currentAudioAnalyser } from "../services/audioGraph";
 import { detectRefreshRate, getRefreshRate } from "../lib/refreshRate";
@@ -6,10 +8,7 @@ import type { VisualizerFps } from "../types";
 
 /**
  * Canvas visualizer for the loopback audio analyser.
- * Modes: Spectrum, Waveform, Mirror (symmetric bars), Halo (radial ring),
- *        Nebula (golden-angle orbit of frequency-reactive light motes),
- *        NCS — the NoCopyrightSounds-style Trap Circle: a full-360° mirrored
- *        radial spectrum around a pulsing neon core.
+ * Modes: Spectrum, Mirror and Waveform.
  *
  * Motion design:
  * - Play/pause is smoothed by an energy envelope (exponential easing) so the
@@ -17,8 +16,7 @@ import type { VisualizerFps } from "../types";
  *   snapping; the loop sleeps entirely once settled while paused.
  * - Switching modes crossfades (snapshot of the outgoing scene dissolves
  *   under the new one) with a subtle canvas scale pulse.
- * - The accent colour is cached; analyser buffers and glow sprites are
- *   reused; rendering pauses while the page is hidden.
+ * - The accent colour is cached; analyser buffers are reused; rendering pauses while the page is hidden.
  * - Bar-based modes spread bins logarithmically across the audible range
  *   and run every bar through a fast-attack / slow-release envelope, so
  *   the spectrum breathes instead of snapping frame-to-frame.
@@ -45,17 +43,20 @@ export function AudioVisualizer({
     canvas: HTMLCanvasElement;
     wake: () => void;
     snapshot: () => void;
+    resize: () => void;
   } | null>(null);
 
   // After every render: sync params, detect a mode change (crossfade), and
   // make sure the render loop is awake. Runs after the mount effect below.
   useEffect(() => {
     const prevMode = envelopeRef.current.mode;
+    const powerChanged = paramsRef.current.powerMode !== powerMode;
     if (prevMode !== mode && handleRef.current && powerMode !== "power-saver") {
       handleRef.current.snapshot();
     }
     envelopeRef.current.mode = mode;
     paramsRef.current = { playing, mode, native, quality, fps, powerMode };
+    if (powerChanged) handleRef.current?.resize();
     handleRef.current?.wake();
   });
 
@@ -82,53 +83,27 @@ export function AudioVisualizer({
 
     let freqBuf: Uint8Array<ArrayBuffer> | null = null;
     let timeBuf: Uint8Array<ArrayBuffer> | null = null;
-    const sprites = new Map<string, HTMLCanvasElement>();
-    const glowSprite = (r: number, g: number, b: number) => {
-      const key = `${r},${g},${b}`;
-      let sprite = sprites.get(key);
-      if (sprite) return sprite;
-      sprite = document.createElement("canvas");
-      sprite.width = 64;
-      sprite.height = 64;
-      const sctx = sprite.getContext("2d")!;
-      const gradient = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gradient.addColorStop(0, `rgba(${key},1)`);
-      gradient.addColorStop(0.32, `rgba(${key},0.55)`);
-      gradient.addColorStop(1, `rgba(${key},0)`);
-      sctx.fillStyle = gradient;
-      sctx.fillRect(0, 0, 64, 64);
-      sprites.set(key, sprite);
-      return sprite;
-    };
-
     let analyser = currentAudioAnalyser();
-    if (paramsRef.current.fps === "auto") detectRefreshRate();
+    detectRefreshRate();
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    let nebulaAngle = 0;
-    let ncsAngle = 0;
     // Beat envelope: instantaneous bass vs its rolling average — pumps the
     // spectrum on kicks instead of merely shadowing the smoothed FFT.
     let beatEnv = 0;
     let bassAvg = 0.25;
     // Bar envelopes persist across frames: fast attack, slow release.
     const smoothedBars = new Float32Array(256);
+    let smoothingDt = 1 / 60;
+    let lastMode = paramsRef.current.mode;
     const smoothBar = (slot: number, target: number) => {
       const previous = smoothedBars[slot] ?? 0;
-      const rate = target >= previous ? 0.5 : 0.13;
-      const next = previous + (target - previous) * rate;
+      const next = smoothVisualizerValue(previous, target, smoothingDt);
       smoothedBars[slot] = next;
       return next;
     };
-    // Logarithmic frequency map over the audible ~72% of the FFT — linear
-    // mapping crammed all the musical energy into the leftmost bars and
-    // left the right half flat.
-    const logBin = (index: number, count: number, length: number) =>
-      Math.min(
-        length - 1,
-        Math.floor(Math.pow(index / count, 2.1) * length * 0.72),
-      );
+    const demoFrequency = new Uint8Array(96);
+    const demoWaveform = new Uint8Array(1024);
     const BEAT_DECAY = 3.4;
     const dtBeat = (dtSeconds: number) => {
       beatEnv *= Math.exp(-dtSeconds * BEAT_DECAY);
@@ -172,9 +147,11 @@ export function AudioVisualizer({
 
     const resize = () => {
       const box = canvas.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const cssWidth = Math.max(1, box.width);
-      const cssHeight = Math.max(1, box.height);
+      const ratio = effectiveRenderProfile(paramsRef.current.powerMode, paramsRef.current.quality, paramsRef.current.fps, getRefreshRate(), window.devicePixelRatio || 1).pixelRatio;
+      // Layout dimensions ignore the stage's opening transform. Measuring the
+      // scaled bounding box would permanently leave the canvas at icon size.
+      const cssWidth = Math.max(1, canvas.clientWidth || box.width);
+      const cssHeight = Math.max(1, canvas.clientHeight || box.height);
       canvas.width = Math.max(1, Math.round(cssWidth * ratio));
       canvas.height = Math.max(1, Math.round(cssHeight * ratio));
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -215,6 +192,8 @@ export function AudioVisualizer({
           ? Math.min(0.1, (now - lastDrawTime) / 1000)
           : 1 / 60;
       lastDrawTime = now;
+      smoothingDt = dt;
+      if (lastMode !== p.mode) { smoothedBars.fill(0); lastMode = p.mode; }
 
       // ease energy toward the playback target
       const target = p.playing ? 1 : 0;
@@ -237,7 +216,7 @@ export function AudioVisualizer({
       // pseudo-spectrum so the visualizer is alive everywhere.
       const t = now / 1000;
       const synth = (count: number) => {
-        const arr = new Uint8Array(count);
+        const arr = demoFrequency;
         for (let i = 0; i < count; i++) {
           const q = i / count;
           const envelope = Math.max(0.3, 1 - Math.abs(q - 0.42) * 1.25);
@@ -255,7 +234,7 @@ export function AudioVisualizer({
         return arr;
       };
       const synthWave = (count: number) => {
-        const arr = new Uint8Array(count);
+        const arr = demoWaveform;
         for (let i = 0; i < count; i++) {
           const q = i / count;
           const amp = 84 * (0.6 + 0.4 * Math.sin(t * 1.9 + 0.6));
@@ -273,9 +252,6 @@ export function AudioVisualizer({
       const normalized = p.mode.toLowerCase();
       const wantsWave = normalized.includes("wave");
       const wantsMirror = normalized.includes("mirror");
-      const wantsHalo = normalized.includes("halo");
-      const wantsNebula = normalized.includes("nebula");
-      const wantsNcs = normalized.includes("ncs");
 
       const liveAnalyser = currentAudioAnalyser() ?? analyser;
       if (liveAnalyser) analyser = liveAnalyser;
@@ -291,18 +267,16 @@ export function AudioVisualizer({
               const d = Math.abs((timeBuf[i] ?? 128) - 128);
               if (d > peakDev) peakDev = d;
             }
-            if (p.playing && peakDev < 2) {
-              dtBeat(dt);
-              return synthWave(1024);
-            }
+            // A quiet live signal is silence, not a reason to invent activity.
+            if (p.playing && peakDev < 2) dtBeat(dt);
             // beat reference still comes from the frequency bins
             if (!freqBuf || freqBuf.length !== analyser.frequencyBinCount)
               freqBuf = new Uint8Array(analyser.frequencyBinCount);
             analyser.getByteFrequencyData(freqBuf);
             updateBeat(bassOf(freqBuf), dt);
-            const mix = energy * (1 + beatEnv * 0.28);
+            const mix = energy * (1.6 + beatEnv * 0.28);
             for (let i = 0; i < timeBuf.length; i++)
-              timeBuf[i] = Math.round(128 + (timeBuf[i] - 128) * mix);
+              timeBuf[i] = Math.max(0, Math.min(255, Math.round(128 + (timeBuf[i] - 128) * mix)));
             return timeBuf;
           }
           dtBeat(dt);
@@ -318,10 +292,7 @@ export function AudioVisualizer({
             const v = freqBuf[i] ?? 0;
             if (v > maxVal) maxVal = v;
           }
-          if (p.playing && maxVal < 3) {
-            dtBeat(dt);
-            return synth(96);
-          }
+          if (p.playing && maxVal < 3) dtBeat(dt);
           updateBeat(bassOf(freqBuf), dt);
           const gain = energy * (1 + beatEnv * 0.32);
           for (let i = 0; i < freqBuf.length; i++)
@@ -332,24 +303,32 @@ export function AudioVisualizer({
         return synth(96);
       })();
 
-      const quality = p.quality;
+      const quality = effectiveRenderProfile(p.powerMode, p.quality, p.fps, getRefreshRate(), window.devicePixelRatio || 1).quality;
 
       {
         if (wantsWave) {
-          const denominator = data.length - 1;
           const gradient = context.createLinearGradient(0, 0, width, 0);
-          gradient.addColorStop(0, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.05)`);
-          gradient.addColorStop(0.18, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
-          gradient.addColorStop(0.82, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
-          gradient.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.05)`);
+          gradient.addColorStop(0, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.08)`);
+          gradient.addColorStop(0.16, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
+          gradient.addColorStop(0.84, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.95)`);
+          gradient.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, 0.08)`);
           context.strokeStyle = gradient;
+          context.lineCap = "round";
+          context.lineJoin = "round";
           context.beginPath();
-          data.forEach((value, index) => {
-            const x = (index / denominator) * width;
-            const y = (value / 255) * height;
-            if (index === 0) context.moveTo(x, y);
-            else context.lineTo(x, y);
-          });
+          // Preserve peaks while limiting work to the available canvas width.
+          const points = Math.max(2, Math.min(data.length, Math.ceil(width)));
+          for (let i = 0; i < points; i++) {
+            const from = Math.floor(i * data.length / points);
+            const to = Math.max(from + 1, Math.floor((i + 1) * data.length / points));
+            let value = 128;
+            for (let j = from; j < to; j++) {
+              if (Math.abs((data[j] ?? 128) - 128) > Math.abs(value - 128)) value = data[j]!;
+            }
+            const x = i / (points - 1) * width;
+            const y = height / 2 + (value - 128) / 128 * height * .45;
+            if (i === 0) context.moveTo(x, y); else context.lineTo(x, y);
+          }
           context.lineWidth = 1.75;
           context.stroke();
           context.globalAlpha = 0.22;
@@ -359,12 +338,17 @@ export function AudioVisualizer({
         } else if (wantsMirror) {
           const barLimit =
             quality === "efficient" ? 28 : quality === "balanced" ? 44 : 56;
-          const count = Math.min(barLimit, Math.floor(data.length / 2));
+          const count = visualizerBarCount(width, barLimit, Math.floor(data.length / 2));
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
           const mid = height / 2;
+          const fill = context.createLinearGradient(0, 0, 0, height);
+          fill.addColorStop(0, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .95)`);
+          fill.addColorStop(.5, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .42)`);
+          fill.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .95)`);
+          context.fillStyle = fill;
           for (let i = 0; i < count; i++) {
-            const raw = (data[logBin(i, count, data.length)] ?? 0) / 255;
+            const raw = Math.pow(frequencyBandLevel(data, i, count), .72);
             const sample = smoothBar(i, raw);
             const h = Math.max(2, sample * mid * 0.92);
             context.globalAlpha = 0.3 + sample * 0.6;
@@ -373,187 +357,18 @@ export function AudioVisualizer({
             context.fill();
           }
           context.globalAlpha = 1;
-        } else if (wantsNebula) {
-          const cx = width / 2;
-          const cy = height / 2;
-          const reach = Math.min(width, height) * 0.46;
-          const points =
-            quality === "efficient" ? 40 : quality === "balanced" ? 64 : 88;
-          let bass = 0;
-          for (let i = 0; i < 8; i++) bass += data[i] ?? 0;
-          bass /= 8 * 255;
-          nebulaAngle += (0.004 + bass * 0.028 + beatEnv * 0.012) * (0.25 + energy);
-          const sprite = glowSprite(accent.r, accent.g, accent.b);
-          context.globalAlpha = 0.1 + bass * 0.12;
-          context.beginPath();
-          context.arc(cx, cy, reach * (0.5 + bass * 0.3), 0, Math.PI * 2);
-          context.fill();
-          for (let i = 0; i < points; i++) {
-            const q = i / points;
-            const bin = Math.min(
-              data.length - 1,
-              Math.floor(Math.pow(q, 1.5) * data.length * 0.72),
-            );
-            const sample = (data[bin] ?? 0) / 255;
-            const angle = i * 2.399963 + nebulaAngle;
-            const orbit = (0.16 + q * 0.84) * reach * (1 + sample * 0.28 + bass * 0.12);
-            const x = cx + Math.cos(angle) * orbit;
-            const y = cy + Math.sin(angle) * orbit;
-            const radius = 0.7 + sample * 2.6;
-            const size = radius * (7 + sample * 5);
-            context.globalAlpha = 0.3 + sample * 0.7;
-            context.drawImage(sprite, x - size / 2, y - size / 2, size, size);
-          }
-          context.globalAlpha = 1;
-        } else if (wantsNcs) {
-          // The NCS "Trap Circle" (NoCopyrightSounds / NoCopyrightNation).
-          const cx = width / 2;
-          const cy = height / 2;
-          const minDim = Math.min(width, height);
-          const maxSpike = minDim * 0.24;
-          const barCount =
-            quality === "efficient" ? 72 : quality === "balanced" ? 108 : 144;
-          let bass = 0;
-          for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
-          bass /= 2550;
-          ncsAngle += (0.0012 + bass * 0.004 + beatEnv * 0.0018) * (0.25 + energy);
-          const discR = minDim * 0.2 * (1 + bass * 0.16);
-          const accentCss = `${accent.r}, ${accent.g}, ${accent.b}`;
-          const sprite = glowSprite(accent.r, accent.g, accent.b);
-          const glowSize = discR * (3.2 + bass * 1.6);
-          context.globalAlpha = 0.5 + bass * 0.3;
-          context.drawImage(sprite, cx - glowSize / 2, cy - glowSize / 2, glowSize, glowSize);
-          const grad = context.createRadialGradient(cx, cy, 0, cx, cy, discR);
-          grad.addColorStop(0, "rgba(5,8,16,0.96)");
-          grad.addColorStop(0.74, "rgba(5,8,16,0.8)");
-          grad.addColorStop(0.9, `rgba(${accentCss}, 0.9)`);
-          grad.addColorStop(1, `rgba(${accentCss}, 0.05)`);
-          context.globalAlpha = 0.97;
-          context.fillStyle = grad;
-          context.beginPath();
-          context.arc(cx, cy, discR, 0, Math.PI * 2);
-          context.fill();
-          context.globalAlpha = 0.78 + bass * 0.22;
-          context.strokeStyle = `rgba(${accentCss}, 0.98)`;
-          context.lineWidth = 1.6 + bass * 2.6;
-          context.beginPath();
-          context.arc(cx, cy, discR, 0, Math.PI * 2);
-          context.stroke();
-          if (bass > 0.03) {
-            context.globalAlpha = 0.1 + bass * 0.36;
-            context.lineWidth = 2.5 + bass * 8;
-            context.beginPath();
-            context.arc(cx, cy, discR * 0.8, 0, Math.PI * 2);
-            context.stroke();
-          }
-          const step = (Math.PI * 2) / barCount;
-          const inner = discR + 2;
-          const spikeW = Math.max(1.1, ((Math.PI * 2 * inner) / barCount) * 0.68);
-          const tipW = spikeW * 0.52;
-          const heights = new Float32Array(barCount);
-          const angles = new Float32Array(barCount);
-          for (let i = 0; i < barCount; i++) {
-            const q = i / barCount;
-            const half = q < 0.5 ? q * 2 : (1 - q) * 2;
-            const bin = Math.min(
-              data.length - 1,
-              Math.floor(Math.pow(half, 1.5) * data.length * 0.72),
-            );
-            const sample = (data[bin] ?? 0) / 255;
-            const len = Math.max(1.5, Math.pow(sample, 1.3) * maxSpike);
-            heights[i] = len;
-            angles[i] = i * step + ncsAngle - Math.PI / 2;
-            const cosA = Math.cos(angles[i]);
-            const sinA = Math.sin(angles[i]);
-            context.globalAlpha = 0.3 + sample * 0.7;
-            context.strokeStyle = `rgba(${accentCss}, ${0.4 + sample * 0.6})`;
-            context.lineWidth = spikeW;
-            context.beginPath();
-            context.moveTo(cx + cosA * inner, cy + sinA * inner);
-            context.lineTo(cx + cosA * (inner + len), cy + sinA * (inner + len));
-            context.stroke();
-            if (sample > 0.18) {
-              const tipStart = inner + len * 0.76;
-              context.globalAlpha = 0.25 + sample * 0.65;
-              context.strokeStyle = `rgba(255, 255, 255, ${0.28 + sample * 0.6})`;
-              context.lineWidth = tipW;
-              context.beginPath();
-              context.moveTo(cx + cosA * tipStart, cy + sinA * tipStart);
-              context.lineTo(cx + cosA * (inner + len), cy + sinA * (inner + len));
-              context.stroke();
-            }
-          }
-          const pts: Array<[number, number]> = [];
-          for (let i = 0; i < barCount; i++) {
-            const a = angles[i];
-            const r = inner + heights[i] + 1.5;
-            pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
-          }
-          context.globalAlpha = 0.85;
-          context.strokeStyle = `rgba(${accentCss}, 0.95)`;
-          context.lineWidth = 1.5;
-          context.beginPath();
-          const n = pts.length;
-          const pAt = (i: number) => pts[((i % n) + n) % n]!;
-          context.moveTo(pAt(0)[0], pAt(0)[1]);
-          for (let i = 0; i < n; i++) {
-            const p0 = pAt(i - 1), p1 = pAt(i), p2 = pAt(i + 1), p3 = pAt(i + 2);
-            const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
-            const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
-            const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
-            const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
-            context.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2[0], p2[1]);
-          }
-          context.closePath();
-          context.stroke();
-          context.globalAlpha = 0.09;
-          context.lineWidth = 1;
-          context.beginPath();
-          context.arc(cx, cy, inner + maxSpike + 6, 0, Math.PI * 2);
-          context.stroke();
-          context.globalAlpha = 1;
-        } else if (wantsHalo) {
-          const cx = width / 2;
-          const cy = height / 2;
-          const radius = Math.min(width, height) * 0.31;
-          const barCount =
-            quality === "efficient" ? 48 : quality === "balanced" ? 72 : 96;
-          const step = (Math.PI * 2) / barCount;
-          let bass = 0;
-          for (let i = 0; i < 10; i++) bass += data[i] ?? 0;
-          bass /= 10;
-          context.beginPath();
-          context.arc(cx, cy, radius * (0.92 + (bass / 255) * 0.14), 0, Math.PI * 2);
-          context.globalAlpha = 0.16;
-          context.lineWidth = 1.2;
-          context.stroke();
-          for (let i = 0; i < barCount; i++) {
-            const bin = Math.floor(Math.pow(i / barCount, 1.55) * data.length);
-            const sample = data[Math.min(bin, data.length - 1)] ?? 0;
-            const len = Math.max(2, (sample / 255) * radius * 0.85);
-            const angle = i * step - Math.PI / 2;
-            const innerR = radius;
-            const outer = radius + len;
-            context.globalAlpha = 0.28 + (sample / 255) * 0.62;
-            context.beginPath();
-            context.lineWidth = Math.max(2, (Math.PI * radius) / barCount / 2.1);
-            context.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
-            context.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
-            context.stroke();
-          }
-          context.globalAlpha = 0.2;
-          context.beginPath();
-          context.arc(cx, cy, radius * 0.66, 0, Math.PI * 2);
-          context.fill();
-          context.globalAlpha = 1;
         } else {
           const barLimit =
             quality === "efficient" ? 24 : quality === "balanced" ? 40 : 52;
-          const count = Math.min(barLimit, data.length);
+          const count = visualizerBarCount(width, barLimit, data.length);
           const gap = 3;
           const bar = Math.max(2, (width - gap * (count - 1)) / count);
+          const fill = context.createLinearGradient(0, 0, 0, height);
+          fill.addColorStop(0, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .95)`);
+          fill.addColorStop(1, `rgba(${accent.r}, ${accent.g}, ${accent.b}, .35)`);
+          context.fillStyle = fill;
           for (let i = 0; i < count; i++) {
-            const raw = (data[logBin(i, count, data.length)] ?? 0) / 255;
+            const raw = Math.pow(frequencyBandLevel(data, i, count), .72);
             const sample = smoothBar(i, raw);
             const h = Math.max(2, sample * height * 0.9);
             context.globalAlpha = 0.25 + sample * 0.65;
@@ -582,20 +397,9 @@ export function AudioVisualizer({
 
     // Effective fps: explicit cap, or the detected monitor rate when "auto".
     const fpsCap = (): number => {
-      if (paramsRef.current.powerMode === "power-saver") return 15;
-      if (paramsRef.current.powerMode === "balanced") {
-        const cap = paramsRef.current.fps;
-        const raw = cap === "auto" ? (getRefreshRate() ?? 60) : cap;
-        return Math.min(60, raw);
-      }
-      const cap = paramsRef.current.fps;
-      if (cap === "auto") {
-        const detectedRate = getRefreshRate();
-        if (detectedRate !== null) return detectedRate;
-        detectRefreshRate();
-        return 60; // until the measurement resolves
-      }
-      return cap;
+      const { powerMode, quality, fps } = paramsRef.current;
+      if (fps === "auto" && getRefreshRate() === null && powerMode !== "power-saver") detectRefreshRate();
+      return effectiveRenderProfile(powerMode, quality, fps, getRefreshRate(), window.devicePixelRatio || 1).fps || 1;
     };
     const intervalFor = () => 1000 / fpsCap();
 
@@ -646,7 +450,7 @@ export function AudioVisualizer({
       wake();
     };
 
-    handleRef.current = { canvas, wake, snapshot: snapshotCanvas };
+    handleRef.current = { canvas, wake, snapshot: snapshotCanvas, resize };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     window.addEventListener("nasheed-analyser-ready", ready);

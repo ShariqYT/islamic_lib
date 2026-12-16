@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  AlertTriangle,
   SlidersHorizontal,
   Cast,
   ChevronUp,
   Heart,
   ListMusic,
+  MoreHorizontal,
+  Moon,
   Pause,
   PictureInPicture2,
   Play,
@@ -14,26 +15,21 @@ import {
   SkipBack,
   SkipForward,
   Feather,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
-import { useHearingProtection } from "../lib/hearingProtection";
+import { HearingVolumeIcon, useHearingRisk } from "./HearingProtection";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
 import { useLiveProgress } from "../lib/liveProgress";
 import { useSeekDrag } from "../lib/useSeekDrag";
+import { seekTo } from "./SeekBar";
 import { Artwork } from "./Artwork";
 import { SleepTimer } from "./SleepTimer";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { HintTooltip } from "./ui/tooltip";
 import { EqDialog } from "./EqDialog";
 import { ConnectDialog } from "./ConnectDialog";
 
-function seek(seconds: number) {
-  if (isNativeDesktop)
-    window.dispatchEvent(new CustomEvent("nasheed-seek", { detail: seconds }));
-  else usePlayer.setState({ elapsed: seconds, elapsedFloat: seconds });
-}
 function RangeStyle(value: number, max: number): CSSProperties {
   return { "--range-fill": `${max > 0 ? (value / max) * 100 : 0}%` } as CSSProperties;
 }
@@ -41,8 +37,8 @@ function RangeStyle(value: number, max: number): CSSProperties {
 /**
  * Bottom mini player — always-visible transport bar.
  * Artwork, meta and the expand button open the full immersive player;
- * every sound tool (EQ, sleep, zen, queue, speed…) lives in the expanded
- * stage and Zen mode.
+ * Quick tools are grouped separately from the playback transport; more
+ * detailed controls are available in the expanded player and Zen mode.
  */
 export function BottomPlayer() {
   const currentId = usePlayer((s) => s.currentId),
@@ -56,6 +52,8 @@ export function BottomPlayer() {
     repeatMode = usePlayer((s) => s.repeatMode),
     cycleRepeat = usePlayer((s) => s.cycleRepeat),
     equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
+    expanded = usePlayer((s) => s.expanded),
+    zenMode = usePlayer((s) => s.zenMode),
     setExpanded = usePlayer((s) => s.setExpanded),
     setQueueOpen = usePlayer((s) => s.setQueueOpen),
     toggleZenMode = usePlayer((s) => s.toggleZenMode),
@@ -65,8 +63,7 @@ export function BottomPlayer() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setVolume = usePlayer((s) => s.setVolume);
-  const { isEarRisk, showWarningBanner, dismissWarning, lowerToSafeVolume } =
-    useHearingProtection();
+  const isEarRisk = useHearingRisk();
   const fillRef = useRef<HTMLSpanElement | null>(null);
   const bufferedRef = useRef<HTMLSpanElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
@@ -85,18 +82,26 @@ export function BottomPlayer() {
     }
     const thumb = thumbRef.current;
     if (thumb) thumb.style.left = `${pct}%`;
-  });
+  }, !expanded && !zenMode && !miniPlayer);
   const applySeek = (seconds: number) => {
     scrubTo(seconds);
-    seek(seconds);
+    seekTo(seconds);
   };
   const seekDrag = useSeekDrag(duration, applySeek);
 
   const [eqOpen, setEqOpen] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [connectSource, setConnectSource] = useState(".bp-more");
+  const [sleepRequest, setSleepRequest] = useState(0);
+  const toolsButtonRef = useRef<HTMLButtonElement>(null);
+  const skipMenuFocus = useRef(false);
+  const sleepActive = usePlayer((s) => s.sleepTimer.kind !== "off");
   useEffect(() => {
     const toggle = () => setEqOpen((v) => !v);
-    const toggleConnect = () => setConnectOpen((v) => !v);
+    const toggleConnect = () => {
+      setConnectSource(usePlayer.getState().expanded ? ".expanded-connect-trigger" : ".bp-more");
+      setConnectOpen((v) => !v);
+    };
     window.addEventListener("nasheed-toggle-eq", toggle);
     window.addEventListener("nasheed-toggle-connect", toggleConnect);
     return () => {
@@ -114,7 +119,7 @@ export function BottomPlayer() {
   return (
     <>
     <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
-    <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} />
+    <ConnectDialog open={connectOpen} onClose={() => setConnectOpen(false)} sourceSelector={connectSource} />
     <footer className="bottom-player" aria-label="Now playing bar">
       {track?.artworkUrl && <div className="bp-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
       {/* razor-thin seek line flush with the bar's top edge (custom overlay;
@@ -222,74 +227,40 @@ export function BottomPlayer() {
       </div>
 
       <div className="bp-side bp-right">
-        <HintTooltip label="Connect, Cast & Audio Output" side="top">
-          <button
-            className={`tool-btn ${connectOpen ? "active" : ""}`}
-            onClick={() => setConnectOpen(true)}
-            aria-label="Connect, Cast & Audio Output"
-            aria-haspopup="dialog"
-          >
-            <Cast size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Equalizer (E)" side="top">
-          <button
-            className={`tool-btn ${equalizerEnabled ? "active" : ""}`}
-            onClick={() => setEqOpen(true)}
-            aria-label="Open equalizer"
-            aria-haspopup="dialog"
-            data-tour="eq"
-          >
-            <SlidersHorizontal size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <SleepTimer
-          onExpire={() => {
-            if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
-            usePlayer.setState({ playing: false });
-          }}
-        />
-        <HintTooltip label="Queue (Q)" side="top">
-          <button className="tool-btn" onClick={openQueue} aria-label="Queue" data-tour="queue">
-            <ListMusic size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Zen mode (Z)" side="top">
-          <button className="tool-btn" onClick={toggleZenMode} aria-label="Zen mode" data-tour="zen">
-            <Feather size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
-        <HintTooltip label="Mini player (P)" side="top">
-          <button
-            className={`tool-btn ${miniPlayer ? "active" : ""}`}
-            onClick={toggleMiniPlayer}
-            aria-label="Toggle compact mini player"
-            aria-pressed={miniPlayer}
-          >
-            <PictureInPicture2 size={16} strokeWidth={1.9} />
-          </button>
-        </HintTooltip>
+        <div className="bp-more-anchor">
+          <DropdownMenu.Root>
+            <HintTooltip label="Player tools" side="top">
+              <DropdownMenu.Trigger asChild>
+                <button ref={toolsButtonRef} className="tool-btn bp-more" aria-label="Player tools" data-tour="player-tools">
+                  <MoreHorizontal size={19} />
+                  {(equalizerEnabled || sleepActive || miniPlayer) && <span className="bp-more-indicator" aria-hidden="true" />}
+                </button>
+              </DropdownMenu.Trigger>
+            </HintTooltip>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content className="bp-tools-menu" side="top" align="end" sideOffset={22} collisionPadding={12}
+                onCloseAutoFocus={(event) => { if (skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false; }}>
+                <DropdownMenu.Label className="bp-tools-label">Playback tools</DropdownMenu.Label>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; openQueue(); }}><ListMusic size={16} /><span>Queue</span><kbd>Q</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setEqOpen(true); }}><SlidersHorizontal size={16} /><span>Equalizer</span>{equalizerEnabled && <small>On</small>}<kbd>E</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setConnectSource(".bp-more"); setConnectOpen(true); }}><Cast size={16} /><span>Connect &amp; audio output</span></DropdownMenu.Item>
+                <DropdownMenu.Separator className="bp-tools-separator" />
+                <DropdownMenu.Label className="bp-tools-label">Listening modes</DropdownMenu.Label>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setSleepRequest((n) => n + 1); }}><Moon size={16} /><span>Sleep timer</span>{sleepActive && <small>On</small>}</DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          <SleepTimer hideTrigger openRequest={sleepRequest} onExternalClose={() => toolsButtonRef.current?.focus()}
+            onExpire={() => {
+              if (isNativeDesktop) window.dispatchEvent(new CustomEvent("nasheed-stop"));
+              usePlayer.setState({ playing: false });
+            }}
+          />
+        </div>
         <span className="bp-divider" aria-hidden="true" />
-        <div className="bp-volume-wrap" style={{ position: "relative" }}>
-          {showWarningBanner && (
-            <div className="ear-warning-popover" role="alert">
-              <div className="ear-warning-head">
-                <AlertTriangle size={15} />
-                <b>Hearing Protection Alert ({Math.round(volume)}%)</b>
-              </div>
-              <p>
-                Windows volume is ≥80% and player volume is above 50%. Listening at high volume for long periods can cause ear damage.
-              </p>
-              <div className="ear-warning-actions">
-                <button type="button" className="btn btn-primary btn-xs" onClick={lowerToSafeVolume}>
-                  Safe 50%
-                </button>
-                <button type="button" className="btn btn-ghost btn-xs" onClick={dismissWarning}>
-                  Dismiss
-                </button>
-              </div>
-            </div>
-          )}
+        <div className="bp-volume-wrap">
           <HintTooltip
             label={
               isEarRisk
@@ -300,19 +271,14 @@ export function BottomPlayer() {
           >
             <div
               className={`bp-volume ${isEarRisk ? "bp-volume-warn" : ""}`}
+              data-hearing-volume="bottom"
               onWheel={(e) => {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 1 : -1;
                 setVolume(Math.round(volume) + delta);
               }}
             >
-              {volume === 0 ? (
-                <VolumeX size={15} />
-              ) : isEarRisk ? (
-                <AlertTriangle size={14} className="ear-warn-icon" />
-              ) : (
-                <Volume2 size={15} />
-              )}
+              <HearingVolumeIcon volume={volume} size={15} />
               <input
                 aria-label="Volume"
                 type="range"

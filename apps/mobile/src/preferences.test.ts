@@ -9,23 +9,14 @@ describe('preferences', () => {
   });
   it('uses safe defaults for malformed or unknown values', () => {
     stored = JSON.stringify({ city: 'missing', translation: 'missing', reciter: 'missing' });
-    expect(readPreferences()).toEqual({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'city', madhab: 'hanafi' });
-    stored = JSON.stringify({ prayerMethod: 'unknown', madhab: 'invalid' }); expect(readPreferences()).toMatchObject({ prayerMethod: 'city', madhab: 'hanafi' });
+    expect(readPreferences()).toEqual({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'MuslimWorldLeague', madhab: 'hanafi' });
+    stored = JSON.stringify({ prayerMethod: 'unknown', madhab: 'invalid' }); expect(readPreferences()).toMatchObject({ prayerMethod: 'MuslimWorldLeague', madhab: 'hanafi' });
+    stored = JSON.stringify({ prayerMethod: 'city' }); expect(readPreferences().prayerMethod).toBe('city');
     stored = '{'; expect(readPreferences().translation).toBe('en');
   });
   it('reports storage failures', () => {
     vi.stubGlobal('localStorage', { setItem: () => { throw Error(); } });
     expect(savePreferences({ city: 'kanpur', translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'city', madhab: 'hanafi' })).toBe(false);
-  });
-});
-
-describe('display frame rates', () => {
-  it('offers only frame rates supported by the measured display', async () => {
-    const { fpsOptionsForDisplay, effectiveVisualizerFps } = await import('./player-preferences');
-    expect(fpsOptionsForDisplay(60).map((option) => option.value)).toEqual(['15', '30', '60']);
-    expect(fpsOptionsForDisplay(120).at(-1)?.value).toBe('120');
-    expect(effectiveVisualizerFps(144, 60)).toBe('auto');
-    expect(effectiveVisualizerFps(30, 60)).toBe(30);
   });
 });
 
@@ -38,13 +29,13 @@ describe('device-controlled volume', () => {
   });
 });
 
-describe('efficient mobile visualization', () => {
-  it('migrates previously selected detail modes to efficient', async () => {
-    const { readPlayerPreferences, defaultPlayerPreferences } = await import('./player-preferences');
-    for (const visualizerQuality of ['high', 'balanced', 'efficient']) {
-      stored = JSON.stringify({ visualizerQuality });
-      expect(readPlayerPreferences().visualizerQuality).toBe('efficient');
-    }
-    expect(defaultPlayerPreferences.visualizerQuality).toBe('efficient');
+describe('retired mobile visualizer preferences', () => {
+  it('ignores old visualizer settings without losing playback preferences', async () => {
+    const { readPlayerPreferences } = await import('./player-preferences');
+    stored = JSON.stringify({ visualizerMode: 'Halo', visualizerFps: 120, visualizerQuality: 'high', speed: 1.25, shuffle: true });
+    const restored = readPlayerPreferences();
+    expect(restored.speed).toBe(1.25);
+    expect(restored.shuffle).toBe(true);
+    expect(restored).not.toHaveProperty('visualizerMode');
   });
 });

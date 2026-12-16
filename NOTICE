@@ -16,6 +16,6 @@ Copyright (c) 2026 Mohammad Shariq. All Rights Reserved.
 
 All source code, UI/UX designs, custom audio engines (5-band Equalizer and
 6-mode live Visualizer across Web Audio API and Android Kotlin AudioFx),
-desktop Tauri/Rust integration, Android React Native/Expo implementation,
+desktop Tauri/Rust integration, Android Tauri/Rust and Kotlin implementation,
 and brand assets are the original property of Mohammad Shariq and protected
 under international copyright law and the terms in the LICENSE file.

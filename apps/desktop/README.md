@@ -1,6 +1,6 @@
 # IslamicLib Offline Player for Windows
 
-A local-first Tauri 2 desktop player built with Rust, React, TypeScript, and Vite. The player is intentionally **offline-only**: it scans folders selected by the user, reads local audio tags, and plays files from this computer. It does not embed or open the IslamicLib website, contact an online catalog, or require an account or network connection.
+A local-first Tauri 2 desktop player built with Rust, React, TypeScript, and Vite. It scans folders selected by the user, reads local audio tags and plays local files. It also offers an online catalog and optional account features that require a network connection.
 
 ## Features
 
@@ -8,7 +8,7 @@ A local-first Tauri 2 desktop player built with Rust, React, TypeScript, and Vit
 - Read supported audio metadata and lyrics from local files.
 - Play local files through the token-protected loopback media server, with seek/range support.
 - Queue, shuffle, repeat, favorites, playlists, themes, and playback controls.
-- Browser preview uses clearly labelled demo data and does not produce audio; local playback requires the Tauri app.
+- Browser preview can play files you explicitly select and show supported embedded artwork for that session. Files are read locally in the browser, not uploaded; the installed app uses its native library scanner. Reselect preview files after reloading.
 
 ## Run and build
 

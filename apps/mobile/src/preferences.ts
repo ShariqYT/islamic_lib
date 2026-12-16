@@ -6,7 +6,7 @@ import { prayerPlaces, prayerMethods, type PrayerMethodId, type AsrMadhab } from
 const KEY = 'islamiclib-mobile-preferences-v1';
 export type Preferences = { city: string; translation: QuranTranslationCode; reciter: QuranReciterId; theme: ThemeId; prayerMethod: PrayerMethodId | 'city'; madhab: AsrMadhab };
 export function readPreferences(): Preferences {
-  const defaults: Preferences = { city: prayerPlaces[0]!.id, translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'city', madhab: 'hanafi' };
+  const defaults: Preferences = { city: prayerPlaces[0]!.id, translation: 'en', reciter: 'ar.alafasy', theme: 'watermelon', prayerMethod: 'MuslimWorldLeague', madhab: 'hanafi' };
   try {
     const value: Partial<Preferences> = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     return {
@@ -14,7 +14,7 @@ export function readPreferences(): Preferences {
       translation: quranTranslationLanguages.some((item) => item.code === value.translation) ? value.translation! : defaults.translation,
       reciter: quranReciters.some((item) => item.id === value.reciter) ? value.reciter! : defaults.reciter,
       theme: themes.some((item) => item.id === value.theme) ? value.theme! : defaults.theme,
-      prayerMethod: prayerMethods.some((item) => item.id === value.prayerMethod) ? value.prayerMethod! : 'city',
+      prayerMethod: value.prayerMethod === 'city' || prayerMethods.some((item) => item.id === value.prayerMethod) ? value.prayerMethod! : defaults.prayerMethod,
       madhab: value.madhab === 'shafi' ? 'shafi' : 'hanafi',
     };
   } catch { return defaults; }

@@ -6,13 +6,12 @@ Playback controls for the IslamicLib Android player
 
 - `allow-play`
 - `allow-set-native-queue`
+- `allow-get-device-location`
+- `allow-open-app-settings`
 - `allow-pause`
 - `allow-resume`
 - `allow-stop`
 - `allow-status`
-- `allow-visualizer-start`
-- `allow-visualizer-read`
-- `allow-visualizer-stop`
 - `allow-check-permissions`
 - `allow-request-permissions`
 - `allow-seek`
@@ -33,6 +32,7 @@ Playback controls for the IslamicLib Android player
 - `allow-choose-audio-files`
 - `allow-scan-music-folders`
 - `allow-remove-music-folder`
+- `allow-set-music-item-excluded`
 - `allow-save-credentials`
 - `allow-load-credentials`
 - `allow-clear-credentials`
@@ -233,6 +233,32 @@ Denies the enter_picture_in_picture command without any pre-configured scope.
 <tr>
 <td>
 
+`playback:allow-get-device-location`
+
+</td>
+<td>
+
+Enables the get_device_location command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-get-device-location`
+
+</td>
+<td>
+
+Denies the get_device_location command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `playback:allow-install-android-update`
 
 </td>
@@ -278,6 +304,32 @@ Enables the load_credentials command without any pre-configured scope.
 <td>
 
 Denies the load_credentials command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:allow-open-app-settings`
+
+</td>
+<td>
+
+Enables the open_app_settings command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-open-app-settings`
+
+</td>
+<td>
+
+Denies the open_app_settings command without any pre-configured scope.
 
 </td>
 </tr>
@@ -701,6 +753,32 @@ Denies the set_equalizer command without any pre-configured scope.
 <tr>
 <td>
 
+`playback:allow-set-music-item-excluded`
+
+</td>
+<td>
+
+Enables the set_music_item_excluded command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`playback:deny-set-music-item-excluded`
+
+</td>
+<td>
+
+Denies the set_music_item_excluded command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `playback:allow-set-native-queue`
 
 </td>
@@ -850,84 +928,6 @@ Enables the stop command without any pre-configured scope.
 <td>
 
 Denies the stop command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:allow-visualizer-read`
-
-</td>
-<td>
-
-Enables the visualizer_read command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:deny-visualizer-read`
-
-</td>
-<td>
-
-Denies the visualizer_read command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:allow-visualizer-start`
-
-</td>
-<td>
-
-Enables the visualizer_start command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:deny-visualizer-start`
-
-</td>
-<td>
-
-Denies the visualizer_start command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:allow-visualizer-stop`
-
-</td>
-<td>
-
-Enables the visualizer_stop command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`playback:deny-visualizer-stop`
-
-</td>
-<td>
-
-Denies the visualizer_stop command without any pre-configured scope.
 
 </td>
 </tr>

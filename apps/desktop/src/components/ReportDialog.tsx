@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bug, ChevronRight, Loader2, Send } from "lucide-react";
-import { Modal } from "./ui/modal";
+import { GooeyModal } from "./ui/gooey-modal";
 import { Select } from "./ui/select";
 import { Textarea } from "./ui/textarea";
 import { Input } from "./ui/input";
@@ -44,6 +44,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [message, setMessage] = useState("");
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
   useEffect(() => {
@@ -52,6 +53,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
     setMessage("");
     setEmail("");
     setSending(false);
+    setSendError("");
     setShowDiagnostics(false);
   }, [open]);
 
@@ -67,13 +69,13 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
     [page, theme, appearanceMode, accent, surfaceMaterial, viz, visualizerQuality, speed, volume, uiLanguage, signedInEmail],
   );
 
-  if (!open) return null;
 
   const canSend = message.trim().length >= 10 && !sending;
 
   const send = async () => {
     if (!canSend) return;
     setSending(true);
+    setSendError("");
     try {
       await sendFeedback({
         kind: kind === "ui" || kind === "error" ? "SITE" : "OTHER",
@@ -89,13 +91,13 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
       notify("Thank you — your report was sent.");
       onClose();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Could not send the report.");
+      setSendError(err instanceof Error ? err.message : "Could not send the report. Please try again.");
       setSending(false);
     }
   };
 
   return (
-    <Modal
+    <GooeyModal open={open} sourceSelector=".window-report"
       title="Report a problem"
       label="Report a problem — UI bugs, errors, suggestions"
       icon={<Bug size={16} />}
@@ -103,9 +105,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
       width={540}
     >
       <p className="report-lede">
-        Found a visual bug, a crash, or something that feels off? Tell us — every
-        report goes straight to the team and the diagnostics block is attached
-        automatically.
+        Tell us what went wrong or share an idea. A diagnostic summary is attached when you send, so you can review it first.
       </p>
 
       <div className="report-field">
@@ -128,6 +128,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
           placeholder="e.g. The mini player volume slider jumps to 100 when I press arrow keys…"
           aria-label="Report message"
         />
+        <span className="report-message-hint">{message.trim().length < 10 ? `${10 - message.trim().length} more characters needed` : "Ready to send"}</span>
       </div>
 
       {!signedInEmail && (
@@ -145,23 +146,24 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
       )}
 
       <div className="report-diagnostics">
-        <button type="button" className="report-diagnostics-toggle" onClick={() => setShowDiagnostics((v) => !v)} aria-expanded={showDiagnostics}>
+        <button type="button" className="report-diagnostics-toggle" onClick={() => setShowDiagnostics((v) => !v)} aria-expanded={showDiagnostics} aria-controls="report-diagnostics-details">
           <ChevronRight size={12} className={showDiagnostics ? "open" : ""} aria-hidden />
           What gets attached
           <span>{APP_VERSION} · diagnostics</span>
         </button>
-        {showDiagnostics && <pre className="report-diagnostics-body">{diagnostics}</pre>}
+        {showDiagnostics && <pre id="report-diagnostics-details" className="report-diagnostics-body">{diagnostics}</pre>}
       </div>
 
+      {sendError && <p className="report-error" role="alert">{sendError}</p>}
       <div className="report-actions">
         <span className="report-footnote">
-          {signedInEmail ? `Signed in as ${signedInEmail}` : "Signed out — the report stays anonymous"}
+          {signedInEmail ? `Signed in as ${signedInEmail}` : email.trim() ? "Your email will be included for a reply" : "No reply email provided"}
         </span>
         <Button size="sm" disabled={!canSend} onClick={() => void send()}>
           {sending ? <Loader2 size={14} className="spin" /> : <Send size={14} />}
           {sending ? "Sending…" : "Send report"}
         </Button>
       </div>
-    </Modal>
+    </GooeyModal>
   );
 }

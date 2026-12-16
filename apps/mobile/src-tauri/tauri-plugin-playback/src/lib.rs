@@ -12,7 +12,7 @@ struct PlayRequest { uri: String, title: String, artist: String, playback_id: St
 struct NativeQueueItem { id: String, uri: String, title: String, artist: String, artwork_uri: Option<String> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct NativeQueueRequest { items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8 }
+struct NativeQueueRequest { items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8, start_playback: bool }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SeekRequest { position_ms: u64 }
@@ -86,7 +86,7 @@ async fn play<R: Runtime>(app: tauri::AppHandle<R>, uri: String, title: String, 
 }
 
 #[tauri::command]
-async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8) -> Result<serde_json::Value, String> {
+async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<NativeQueueItem>, current_id: String, position_ms: u64, volume: f32, shuffle: bool, repeat_mode: String, crossfade_seconds: u8, start_playback: bool) -> Result<serde_json::Value, String> {
     if items.is_empty() || items.len() > 1000 || !volume.is_finite() || !(0.0..=1.0).contains(&volume) || position_ms > 86_400_000 || !["off", "all", "one"].contains(&repeat_mode.as_str()) || crossfade_seconds > 12 {
         return Err("Invalid playback queue".into());
     }
@@ -94,9 +94,9 @@ async fn set_native_queue<R: Runtime>(app: tauri::AppHandle<R>, items: Vec<Nativ
         return Err("Invalid playback queue item".into());
     }
     #[cfg(target_os = "android")]
-    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("setQueue", NativeQueueRequest { items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds }).await.map_err(|_| "Could not update Android playback queue".into()); }
+    { let handle = app.state::<Playback<R>>().0.clone(); return handle.run_mobile_plugin_async("setQueue", NativeQueueRequest { items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds, start_playback }).await.map_err(|_| "Could not update Android playback queue".into()); }
     #[cfg(not(target_os = "android"))]
-    { let _ = (app, items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds); Err("Android playback is unavailable".into()) }
+    { let _ = (app, items, current_id, position_ms, volume, shuffle, repeat_mode, crossfade_seconds, start_playback); Err("Android playback is unavailable".into()) }
 }
 
 macro_rules! control {
@@ -110,13 +110,12 @@ macro_rules! control {
         }
     };
 }
+control!(get_device_location, "getDeviceLocation");
+control!(open_app_settings, "openAppSettings");
 control!(pause, "pause");
 control!(resume, "resume");
 control!(stop, "stop");
 control!(status, "status");
-control!(visualizer_start, "visualizerStart");
-control!(visualizer_read, "visualizerRead");
-control!(visualizer_stop, "visualizerStop");
 control!(open_equalizer, "openEqualizer");
 control!(open_cast_picker, "openCastPicker");
 control!(open_output_picker, "openOutputPicker");
@@ -268,7 +267,7 @@ async fn open_external_url<R: Runtime>(app: tauri::AppHandle<R>, url: String) ->
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("playback")
-        .invoke_handler(tauri::generate_handler![play, set_native_queue, pause, resume, stop, status, visualizer_start, visualizer_read, visualizer_stop, seek, sleep_timer, open_equalizer, open_cast_picker, open_output_picker, enter_picture_in_picture, set_equalizer, set_playback_speed, set_volume, open_external_url, open_update_release_page, download_android_update, cancel_android_update, install_android_update, choose_music_folder, choose_audio_files, scan_music_folders, remove_music_folder, set_music_item_excluded])
+        .invoke_handler(tauri::generate_handler![play, set_native_queue, get_device_location, open_app_settings, pause, resume, stop, status, seek, sleep_timer, open_equalizer, open_cast_picker, open_output_picker, enter_picture_in_picture, set_equalizer, set_playback_speed, set_volume, open_external_url, open_update_release_page, download_android_update, cancel_android_update, install_android_update, choose_music_folder, choose_audio_files, scan_music_folders, remove_music_folder, set_music_item_excluded])
         .setup(|_app, _api| {
             #[cfg(target_os = "android")]
             _app.manage(Playback(_api.register_android_plugin("app.islamiclib.playback", "PlaybackPlugin")?));

@@ -14,12 +14,13 @@ import { useHydrated } from "@/app/ui/use-hydrated";
 import { prayerClips, prayerTour, type TourStep } from "@/lib/worship/prayer-audio";
 import { PrayerTour, type PrayerTourHandle } from "./prayer-tour";
 import { buildRakahs, guideHref, prayerGuides, type PrayerGuideDefinition, type RakahStep } from "@/lib/worship/prayer-guides";
+import { guidePostures } from "@/lib/worship/prayer-illustrations";
 
-const images: Record<string, string> = { stand: "standing", bow: "bowing", prostrate: "prostration", sit: "sitting" };
 function Movement({ step, position, id, active, onPlay, onStop, reciter }: { step: RakahStep; position: number; id: string; active: boolean; onPlay: () => void; onStop: () => void; reciter: QuranReciterId }) {
   const clips = prayerClips(step.audioName, step.key, reciter);
+  const postures = guidePostures[step.name] ?? [];
   return <article className="rakah-movement" id={`movement-${id}`} data-current={active || undefined}>
-    <div className="rakah-movement-image"><Image src={`/worship/${images[step.pose]}.webp`} width={640} height={960} sizes="(max-width:600px) 100px, 150px" alt={`Illustrative ${images[step.pose]} posture for ${step.name}`} /></div>
+    <div className="rakah-movement-images">{postures.map((posture) => <figure className="rakah-movement-image" key={posture.label}><Image src={`/worship/prayer-guide/${posture.image}`} width={480} height={480} sizes="(max-width:600px) 125px, 150px" alt={posture.alt} /><figcaption><b>{posture.label}</b>{posture.detail && <span>{posture.detail}</span>}</figcaption></figure>)}</div>
     <div className="rakah-movement-body"><span className="worship-eyebrow">{String(position).padStart(2, "0")} / {step.name}{active ? " · Current audio step" : ""}</span><h3>{step.title}</h3><p>{step.instruction}</p>
       <div className="rakah-step-audio">{clips.length > 0 ? <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-label={`Play step: ${step.title}`} onClick={onPlay}><Play size={15} /> Play step audio</button> : <span className="worship-muted">{step.arabic ? "Matching recording not yet available · read the recitation below" : "Silent follower step · no recitation audio"}</span>}{active && <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={onStop}><Square size={14} /> Stop audio</button>}</div>
       {clips[0] && <p className="rakah-step-note">{clips[0].source}{clips.some((clip) => clip.note) && ` · ${clips.find((clip) => clip.note)?.note}`}</p>}
@@ -58,7 +59,7 @@ export function RakahGuide({ guide }: { guide: PrayerGuideDefinition }) {
         <Accordion.Content className="rakah-section-content"><div className="rakah-section-inner">{rakah.steps.map((step, i) => <Movement key={step.key} reciter={reciter} step={step} position={i + 1} id={`${guide.id}-${rakah.number}-${step.key}`} active={activeStep === `${guide.id}-${rakah.number}-${step.key}`} onPlay={() => tour.current?.playStep(`${guide.id}-${rakah.number}-${step.key}`)} onStop={() => tour.current?.stop()} />)}<div className="rakah-complete"><CheckCircle2 size={18} /><span>{rakah.summary}</span>{rakah.number < rakahs.length && <button className="ui-btn ui-btn-sm" onClick={() => { setOpen([String(rakah.number + 1)]); document.getElementById(`${guide.id}-rakah-next-${rakah.number}`)?.focus(); }}>Open rak‘ah {rakah.number + 1} <ArrowRight size={14} /></button>}</div></div></Accordion.Content>
       </Accordion.Item>)}</Accordion.Root>
     </section>
-    <aside className="worship-note">Images are AI-generated male-posture illustrations. They do not demonstrate every detail, hand position or transition. The written instructions take precedence. Learn pronunciation and your personal circumstances with a qualified Hanafi teacher. This guide assumes starting the prayer from its beginning.</aside>
+    <aside className="worship-note">These male-posture illustrations are learning cues, not exact demonstrations. The finger close-ups do not show the thumb and middle-finger circle; other hand and foot details may be obscured. The written instructions take precedence. Learn pronunciation and your personal circumstances with a qualified Hanafi teacher. This guide assumes starting the prayer from its beginning. Illustrations adapted from <a href="https://github.com/BernardoDeveloper/salah-imagens">BernardoDeveloper’s CC0 set</a>; finger close-ups are AI-generated.</aside>
     {alternatives.length > 0 && <section className="rakah-other-guides"><h2>More {guide.prayer} guides</h2><div className="worship-filters">{alternatives.map((item) => <Link className="ui-btn ui-btn-secondary" href={guideHref(item)} key={item.id}>{item.count} rak‘ahs · {item.label} <ArrowRight size={14} /></Link>)}</div></section>}
   </main>;
 }

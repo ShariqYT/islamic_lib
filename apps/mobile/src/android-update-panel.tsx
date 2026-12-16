@@ -4,10 +4,11 @@ import { checkForAndroidUpdate, getInstalledVersion, getLastAndroidUpdateCheck, 
 import { androidUpdaterAvailable, cancelAndroidUpdate, downloadAndroidUpdate, installAndroidUpdate, listenForUpdateProgress, openAndroidReleasePage } from './native-updater';
 
 export function AndroidUpdatePanel() {
-  const cachedCheck = getLastAndroidUpdateCheck();
+  const nativeAvailable = androidUpdaterAvailable();
+  const cachedCheck = nativeAvailable ? getLastAndroidUpdateCheck() : null;
   const [currentVersion, setCurrentVersion] = useState(cachedCheck?.currentVersion ?? '…');
   const [update, setUpdate] = useState<AndroidUpdateInfo | null>(cachedCheck);
-  const [checking, setChecking] = useState(!cachedCheck);
+  const [checking, setChecking] = useState(nativeAvailable && !cachedCheck);
   const [progress, setProgress] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -17,6 +18,7 @@ export function AndroidUpdatePanel() {
   const downloadActive = useRef(false);
 
   useEffect(() => {
+    if (!nativeAvailable) return;
     let active = true;
     let unlisten: (() => void) | undefined;
     void listenForUpdateProgress(({ downloaded, total }) => {
@@ -47,6 +49,7 @@ export function AndroidUpdatePanel() {
   }, []);
 
   const checkAgain = async () => {
+    if (!nativeAvailable) return;
     setChecking(true);
     setError('');
     setMessage('');
@@ -107,23 +110,23 @@ export function AndroidUpdatePanel() {
     <p className="footnote">Check for a newer version and install verified updates from here.</p>
     <div className="settings-status android-update-status">
       <span className="destination-icon">{update && !update.hasUpdate ? <CheckCircle2 size={18}/> : <Download size={18}/>}</span>
-      <span><strong>{checking ? 'Checking for updates…' : update?.hasUpdate ? 'Update available' : 'Installed version'}{!checking && <> · v{update?.hasUpdate ? update.latestVersion : currentVersion}</>}</strong>
-        <small>{update?.hasUpdate ? `Installed v${currentVersion}${update.publishedAt ? ` · Released ${new Date(update.publishedAt).toLocaleDateString()}` : ''}` : checking ? 'Checking for the latest version.' : update?.releaseFound ? `Latest version checked · ${update.tagName}` : update ? 'No Android update is available yet.' : 'Check for updates to see if a new version is available.'}</small>
+      <span><strong>{!nativeAvailable ? 'Android app required' : checking ? 'Checking for updates…' : update?.hasUpdate ? 'Update available' : 'Installed version'}{nativeAvailable && !checking && <> · v{update?.hasUpdate ? update.latestVersion : currentVersion}</>}</strong>
+        <small>{!nativeAvailable ? 'Update checks are unavailable in this browser preview.' : update?.hasUpdate ? `Installed v${currentVersion}${update.publishedAt ? ` · Released ${new Date(update.publishedAt).toLocaleDateString()}` : ''}` : checking ? 'Checking for the latest version.' : update?.releaseFound ? `Latest version checked · ${update.tagName}` : update ? 'No Android update is available yet.' : 'Check for updates to see if a new version is available.'}</small>
       </span>
     </div>
-    {!androidUpdaterAvailable() && <p className="footnote">In-app updates are available in the Android app.</p>}
+
     {update?.hasUpdate && !canInstall && <p className="footnote">A verified update is not available yet. Try again later.</p>}
     {progress !== null && <div className="update-progress" role="status"><span>Downloading update <b>{progress}%</b></span><progress max={100} value={progress}/></div>}
-    {message && <p className="update-message" role="status">{message}</p>}
+    {message && (update?.hasUpdate || progress !== null || installing || verifiedApkReady) && <p className="update-message" role="status">{message}</p>}
     {error && <p className="empty" role="alert">{error}</p>}
     <div className="settings-update-actions">
-      <button className="text-button" type="button" onClick={() => void checkAgain()} disabled={checking || progress !== null || installing}><RefreshCw size={15} className={checking ? 'spin' : ''}/>{checking ? 'Checking…' : 'Check for updates'}</button>
+      <button className="text-button" type="button" onClick={() => void checkAgain()} disabled={!nativeAvailable || checking || progress !== null || installing}><RefreshCw size={15} className={checking ? 'spin' : ''}/>{checking ? 'Checking…' : 'Check for updates'}</button>
       {update?.hasUpdate && canInstall && androidUpdaterAvailable() && (progress !== null
         ? <button className="text-button" type="button" onClick={() => void cancelDownload()} disabled={cancelling}>{cancelling ? 'Cancelling…' : 'Cancel download'}</button>
         : <button className="primary" type="button" onClick={() => void startDownloadOrInstall()} disabled={installing}>{installing ? 'Opening Android installer…' : verifiedApkReady ? 'Install update' : 'Download and install'}</button>)}
     </div>
     {update?.notes && <details className="update-release-notes"><summary>What’s new in <span>{update.tagName}</span></summary><pre>{update.notes}</pre></details>}
     {update?.hasUpdate && <p className="footnote update-signing-note">Android will ask before installing. Updates must come from the same source as your current app; update Play Store installs through Google Play.</p>}
-    <button className="update-release-link" type="button" onClick={() => void openAndroidReleasePage().catch(() => setError('Could not open the release page.'))}>Release page</button>
+    <button className="update-release-link" type="button" disabled={!nativeAvailable} onClick={() => void openAndroidReleasePage().catch(() => setError('Could not open the release page.'))}>Release page</button>
   </section>;
 }

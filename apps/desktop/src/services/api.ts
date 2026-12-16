@@ -116,7 +116,7 @@ async function rawRequest(
   }
   // Public catalog reads can be used from a browser preview without sharing
   // account cookies. Private routes and media keep their existing behavior.
-  const publicCatalog = isPublicCatalogRead(method, path);
+  const publicCatalog = isPublicCatalogRead(method, path) || (method.toUpperCase() === "GET" && /^\/api\/worship\/hisn\/\d+$/.test(path));
   const response = await fetch(url, {
     method,
     credentials: publicCatalog ? "omit" : "include",

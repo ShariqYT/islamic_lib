@@ -11,12 +11,13 @@ import index from "@/lib/worship/hisn-index.json";
  */
 const CACHE_HEADERS = {
   "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+  "Access-Control-Allow-Origin": "*",
 };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^\d{1,3}$/.test(id) || !index.some((chapter) => chapter.id === Number(id))) {
-    return Response.json({ error: "Unknown chapter." }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "Unknown chapter." }, { status: 404, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
   }
   try {
     // Fixed public provider, no user-supplied URL, no permanent local mirror.
@@ -33,7 +34,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   } catch {
     return Response.json(
       { error: "The external Hisn al-Muslim collection is temporarily unavailable. Retry or open the original source." },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
+      { status: 502, headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } },
     );
   }
 }

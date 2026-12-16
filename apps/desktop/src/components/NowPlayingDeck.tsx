@@ -1,9 +1,12 @@
+import { readArtworkColor } from "../lib/artworkColor";
+import { HearingVolumeIcon } from "./HearingProtection";
 import { AnimatedNumber } from './AnimatedNumber';
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BarChart3,
+  AudioLines,
   Cast,
   ChevronDown,
   ChevronUp,
@@ -17,12 +20,9 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Waves,
   Feather,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { formatTime } from "../lib/format";
@@ -59,6 +59,8 @@ export function ExpandedStage() {
     visualizerQuality = usePlayer((s) => s.visualizerQuality),
     visualizerFps = usePlayer((s) => s.visualizerFps),
     powerMode = usePlayer((s) => s.powerMode),
+    zenMode = usePlayer((s) => s.zenMode),
+    miniPlayer = usePlayer((s) => s.miniPlayer),
     setViz = usePlayer((s) => s.setViz),
     favorites = usePlayer((s) => s.favorites),
     toggleFavorite = usePlayer((s) => s.toggleFavorite),
@@ -74,9 +76,7 @@ export function ExpandedStage() {
     next = usePlayer((s) => s.next),
     previous = usePlayer((s) => s.previous),
     setPage = usePlayer((s) => s.setPage),
-    toggleZenMode = usePlayer((s) => s.toggleZenMode),
-    equalizerEnabled = usePlayer((s) => s.equalizerEnabled),
-    setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
+    toggleZenMode = usePlayer((s) => s.toggleZenMode);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
   const [catalogLyricsState, setCatalogLyricsState] = useState<{ trackId: string; status: "loading" | "error" } | null>(null);
@@ -100,6 +100,19 @@ export function ExpandedStage() {
   }, [expanded, setExpanded]);
 
   const favorite = track ? favorites.includes(track.id) : false;
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerMode === "power-saver" || reducedMotion === true;
+  // The mini player remains mounted behind this surface. Match its entire
+  // rectangle, rather than just the expand button, in both directions.
+  const launcher = document.querySelector<HTMLElement>(".bottom-player")?.getBoundingClientRect();
+  const chromeHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--chrome-h")) || 40;
+  const stageHeight = Math.max(1, window.innerHeight - chromeHeight);
+  const origin = launcher && launcher.width && launcher.height ? {
+    x: launcher.left + launcher.width / 2 - window.innerWidth / 2,
+    y: launcher.top + launcher.height / 2 - (chromeHeight + stageHeight / 2),
+    scaleX: launcher.width / window.innerWidth,
+    scaleY: launcher.height / stageHeight,
+  } : { x: 0, y: stageHeight / 2, scaleX: 1, scaleY: .08 };
 
   useEffect(() => {
     if (!expanded || !isCatalogTrack || !track?.slug) {
@@ -126,27 +139,24 @@ export function ExpandedStage() {
       {expanded &&
         (track ? (
           <motion.div
-            className="expanded-stage"
+            className={`expanded-stage ${track.artworkUrl ? "has-cover-art" : ""}`}
             key="expanded"
-            initial={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.65 }}
-            animate={{ y: "0%", opacity: 1 }}
-            exit={powerMode === "power-saver" ? { opacity: 0 } : { y: "100%", opacity: 0.45 }}
-            transition={
-              powerMode === "power-saver"
-                ? { duration: 0 }
-                : { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
-            }
+            style={{ transformOrigin: "center center" }}
+            initial={quietMotion ? false : { ...origin, opacity: 1, borderRadius: 18 }}
+            animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+              ...origin, opacity: 0, borderRadius: 18,
+              transition: { default: { type: "spring", stiffness: 210, damping: 22, mass: .9, delay: .08 }, opacity: { duration: .1, delay: .48 } },
+            }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 110, damping: 19, mass: 1.15 }}
           >
             <div className="expanded-ambient" aria-hidden />
             {track.artworkUrl && <div className="expanded-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
-            {powerMode !== "power-saver" && (
-              <div className="expanded-viz-bg" aria-hidden>
-                <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
-              </div>
-            )}
             <div className="expanded-grain" aria-hidden />
 
-            <header className="expanded-top">
+            <motion.header className="expanded-top" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
+              transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .28 }}>
               <HintTooltip label="Close (Esc)" side="bottom">
                 <button className="icon-btn expanded-close" onClick={() => setExpanded(false)} aria-label="Close full-screen player">
                   <Minimize2 size={20} />
@@ -159,21 +169,11 @@ export function ExpandedStage() {
               <div className="expanded-top-actions">
                 <HintTooltip label="Connect, Cast & Audio Output (C)" side="bottom">
                   <button
-                    className="icon-btn"
+                    className="icon-btn expanded-connect-trigger"
                     onClick={() => window.dispatchEvent(new CustomEvent("nasheed-toggle-connect"))}
                     aria-label="Connect, Cast & Audio Output"
                   >
                     <Cast size={17} />
-                  </button>
-                </HintTooltip>
-                <HintTooltip label="Equalizer" side="bottom">
-                  <button
-                    className={`icon-btn ${equalizerEnabled ? "icon-btn-active" : ""}`}
-                    onClick={() => setEqualizerEnabled(!equalizerEnabled)}
-                    aria-label="Toggle equalizer"
-                    aria-pressed={equalizerEnabled}
-                  >
-                    <SlidersHorizontal size={17} />
                   </button>
                 </HintTooltip>
                 <HintTooltip label="Listening insights" side="bottom">
@@ -194,9 +194,11 @@ export function ExpandedStage() {
                   }}
                 />
               </div>
-            </header>
+            </motion.header>
 
-            <div className="expanded-body">
+            <motion.div className="expanded-body" initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
+              transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .28 }}>
               <div className="expanded-art-col">
                 <div className="expanded-art-wrap" data-playing={playing}>
                   <div className="playback-art-scale"><Artwork track={track} size="large" className="expanded-art" /></div>
@@ -207,6 +209,9 @@ export function ExpandedStage() {
                 <h1 title={track.title}>{track.title}</h1>
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
+                <div className="now-playing-visualizer" aria-hidden="true">
+                  <AudioVisualizer playing={playing && !zenMode && !miniPlayer} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+                </div>
                 <div className="seek-bar expanded-seek">
                   <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" />
                   <div className="seek-times">
@@ -291,6 +296,7 @@ export function ExpandedStage() {
                   </span>
                   <div
                     className="expanded-volume"
+                    data-hearing-volume="expanded-volume"
                     aria-hidden={false}
                     onWheel={(e) => {
                       e.preventDefault();
@@ -298,7 +304,7 @@ export function ExpandedStage() {
                       setVolume(Math.round(volume) + delta);
                     }}
                   >
-                    {volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                    <HearingVolumeIcon volume={volume} size={16} />
                     <input
                       aria-label="Volume"
                       type="range"
@@ -319,7 +325,7 @@ export function ExpandedStage() {
                 catalogLyricsState={catalogLyricsState}
                 onRetryLyrics={() => setLyricsRetryKey((key) => key + 1)}
               />
-            </div>
+            </motion.div>
           </motion.div>
         ) : null)}
     </AnimatePresence>
@@ -525,6 +531,17 @@ function ExpandedTabs({ catalogLyricsState, onRetryLyrics }: {
 
 function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track; elapsed: number; loading: boolean; loadError: boolean; onRetry: () => void }) {
   const [showTranslation, setShowTranslation] = useState(false);
+  const [coverColor, setCoverColor] = useState<{ src: string; color: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (track.artworkUrl) void readArtworkColor(track.artworkUrl).then((color) => {
+      if (!cancelled) setCoverColor(color ? { src: track.artworkUrl!, color } : null);
+    });
+    else setCoverColor(null);
+    return () => { cancelled = true; };
+  }, [track.artworkUrl]);
+  const lyricColorStyle = coverColor && coverColor.src === track.artworkUrl
+    ? { "--lyric-accent": coverColor.color } as CSSProperties : undefined;
   const activeLineRef = useRef<HTMLDivElement>(null);
   const scrolledAt = useRef(0);
   const localLines = (track.lyrics ?? "").trim().split(/\r?\n/).filter((line) => line.trim()).map((line) => {
@@ -577,7 +594,7 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
   if (catalog) {
     const synced = catalog.lines ?? [];
     if (synced.length) return (
-      <div className="lyrics-panel expanded-lyrics catalog-live-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
+      <div style={lyricColorStyle} className="lyrics-panel expanded-lyrics catalog-live-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
         <span className="overline">{catalog.language ? `LYRICS · ${catalog.language}` : "LYRICS"}</span>
         {(catalog.unsyncedTranslation || synced.some((line) => line.translation)) && <label>Language <select value={showTranslation ? "translation" : "original"} onChange={(event) => setShowTranslation(event.target.value === "translation")}><option value="original">Original</option><option value="translation">{catalog.translationLanguage || "Translation"}</option></select></label>}
         {synced.map((line, index) => (
@@ -608,13 +625,14 @@ function Lyrics({ track, elapsed, loading, loadError, onRetry }: { track: Track;
   const current = currentLine;
   if (!lines || !lines.length)
     return (
-      <div className="lyrics-panel">
-        <span className="overline">NO LYRICS AVAILABLE</span>
-        <p>No embedded or sidecar lyrics were found for this recording.</p>
+      <div className="lyrics-panel lyrics-empty">
+        <span className="lyrics-empty-icon" aria-hidden="true"><AudioLines size={22} /></span>
+        <b>No lyrics found</b>
+        <p>This recording doesn’t have embedded or sidecar lyrics.</p>
       </div>
     );
   return (
-    <div className={`lyrics-panel expanded-lyrics catalog-live-lyrics${lines.some((line) => line.time !== null) ? "" : " plain-lyrics"}`} onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
+    <div style={lyricColorStyle} className={`lyrics-panel expanded-lyrics catalog-live-lyrics${lines.some((line) => line.time !== null) ? "" : " plain-lyrics"}`} onWheel={() => { scrolledAt.current = Date.now(); }} onTouchMove={() => { scrolledAt.current = Date.now(); }} onPointerDown={() => { scrolledAt.current = Date.now(); }}>
       <span className="overline">{lines.some((line) => line.time !== null) ? "TIMED LYRICS" : "PLAIN TEXT"}</span>
       {lines.map((line, i) => (
         <div key={`${i}-${line.text}`} ref={i === current ? activeLineRef : undefined} className={`catalog-lyric-line ${i === current ? "lyric-current" : i < current ? "lyric-past" : i === current + 1 && current >= 0 ? "lyric-next" : ""}`} dir="auto" aria-current={i === current ? "time" : undefined}>

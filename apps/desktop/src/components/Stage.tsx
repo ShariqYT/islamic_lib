@@ -26,6 +26,7 @@ import { usePlayer } from "../stores/player";
 import { isNativeDesktop } from "../services/adapters";
 import { notify } from "../services/api";
 import { navLabelKey, t } from "../lib/i18n";
+import { searchShortcut } from "../lib/shortcuts";
 import { tracks as allTracks } from "../data/tracks";
 import { offlineTracks } from "../lib/library";
 import { WindowChrome } from "./WindowChrome";
@@ -142,6 +143,7 @@ export function Stage({
     };
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       // F12 (alias F11) — complete full screen, taskbar included. Works even
       // while typing; it's a window-level mode, not an app action.
@@ -150,6 +152,9 @@ export function Stage({
         void toggleFullscreen();
         return;
       }
+      // Menus and dialogs own their arrow keys and text shortcuts. In particular,
+      // navigating the player tools must not seek or change volume underneath.
+      if (e.target instanceof Element && e.target.closest('[role="menu"], [role="dialog"]')) return;
       // Block browser-native shortcuts so the desktop app never behaves like a web browser.
       if (e.key === "F5" || e.key === "F7") {
         e.preventDefault();
@@ -368,13 +373,7 @@ export function Stage({
       <WindowChrome />
       <aside className="sidebar" aria-label="Primary navigation" data-tour="sidebar">
         <div className="sidebar-brand">
-          <div className="sidebar-brand-mark">
-            <img src="/brand/islamiclib-mark.svg" alt="" draggable={false} />
-          </div>
-          <div className="sidebar-brand-text">
-            <b>IslamicLib</b>
-            <small>Nasheed Player</small>
-          </div>
+          <div className="sidebar-brand-text"><span className="sidebar-navigation-label">Navigation</span></div>
           <HintTooltip label={collapsed ? "Expand sidebar" : "Collapse sidebar"} side="right">
             <button
               className="sidebar-toggle"
@@ -388,11 +387,11 @@ export function Stage({
         </div>
 
         {tip(
-          "Search recordings (Ctrl K)",
-          <button className="sidebar-search" onClick={onSearch} aria-label="Search recordings" data-tour="search">
+          `Search recordings (${searchShortcut()})`,
+          <button className="sidebar-search" onClick={onSearch} aria-label={`Search recordings, pages, and themes (${searchShortcut()})`} aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" data-tour="search">
             <Search size={16} />
             <span>Search recordings…</span>
-            <kbd>K</kbd>
+            <kbd>{searchShortcut()}</kbd>
           </button>,
         )}
 

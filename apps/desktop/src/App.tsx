@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { BackdropLease } from "./components/ui/shared-backdrop";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -7,7 +9,6 @@ import {
   ArrowRight,
   BarChart3,
   BookOpen,
-  Command,
   Compass,
   CornerDownLeft,
   Disc3,
@@ -16,6 +17,7 @@ import {
   Headphones,
   Heart,
   Home,
+  Info,
   ListMusic,
   ListOrdered,
   MoonStar,
@@ -30,6 +32,10 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Stage } from "./components/Stage";
+import { readPreviewArtwork } from "./lib/preview-artwork";
+import { searchResultTitle } from "./lib/search-result-title";
+import { searchShortcut } from "./lib/shortcuts";
+import { createPageHistory } from "./lib/pageHistory";
 import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
@@ -39,11 +45,12 @@ import { SelectionBar } from "./components/SelectionBar";
 import { AppTour, openTour } from "./components/AppTour";
 import { Input } from "./components/ui/input";
 import { Pages } from "./pages/Pages";
-import { tracks } from "./data/tracks";
+import { tracks, formatTime } from "./data/tracks";
 import { isNativeDesktop, nativeLibraryService } from "./services/adapters";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   apiTrackToTrack,
+  absoluteUrl,
   configureApiBase,
   getPlayerState,
   listNotifications,
@@ -122,19 +129,30 @@ const themeCommands: { id: ThemeId; title: string }[] = [
   title: `${id[0]!.toUpperCase()}${id.slice(1)} theme`,
 }));
 
+const TOAST_DURATION_MS = 4500;
+
 export function App() {
   const previewFileInput = useRef<HTMLInputElement>(null);
   const previewUrls = useRef<string[]>([]);
-  useEffect(() => () => { previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; }, []);
+  const previewMounted = useRef(false);
+  useEffect(() => {
+    previewMounted.current = true;
+    return () => { previewMounted.current = false; previewUrls.current.forEach((url) => URL.revokeObjectURL(url)); previewUrls.current = []; };
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteOrigin, setPaletteOrigin] = useState({ x: 0, y: -12, scaleX: 0.97, scaleY: 0.97, sourceHeight: 36 });
+  const palettePreviousFocus = useRef<HTMLElement | null>(null);
   const [playerOverlays, setPlayerOverlays] = useState({ expanded: false, zen: false, mini: false });
   const [toast, setToastState] = useState("");
+  const [toastRevision, setToastRevision] = useState(0);
   const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const setToast = (message: string) => {
     window.clearTimeout(toastTimer.current);
     setToastState(message);
     if (message) {
-      toastTimer.current = window.setTimeout(() => setToastState(""), 4500);
+      setToastRevision((revision) => revision + 1);
+      toastTimer.current = window.setTimeout(() => setToastState(""), TOAST_DURATION_MS);
     }
   };
   const page = usePlayer((s) => s.page);
@@ -182,6 +200,37 @@ export function App() {
       window.clearInterval(timer);
     };
   }, [tick]);
+
+  // Hardware mouse navigation must stay inside the SPA instead of letting
+  // WebView2 navigate away while an overlay/backdrop is mounted.
+  useEffect(() => {
+    const history = createPageHistory(usePlayer.getState().page);
+    let moving = false;
+    const unsubscribe = usePlayer.subscribe((state, previous) => {
+      if (!moving && state.page !== previous.page) history.record(state.page);
+    });
+    const onMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== "mousedown") return;
+      const destination = history.move(event.button === 3 ? -1 : 1);
+      if (!destination) return;
+      setPaletteOpen(false);
+      moving = true;
+      usePlayer.getState().setPage(destination);
+      moving = false;
+    };
+    window.addEventListener("mousedown", onMouse, true);
+    window.addEventListener("mouseup", onMouse, true);
+    window.addEventListener("auxclick", onMouse, true);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("mousedown", onMouse, true);
+      window.removeEventListener("mouseup", onMouse, true);
+      window.removeEventListener("auxclick", onMouse, true);
+    };
+  }, []);
 
   // URL -> Store sync (only when URL pathname itself changes)
   useEffect(() => {
@@ -270,18 +319,18 @@ export function App() {
       if (!state.prayerAlerts) return;
       const place =
         state.prayerCustom != null
-          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const }
+          ? { latitude: state.prayerCustom.latitude, longitude: state.prayerCustom.longitude, method: "MuslimWorldLeague" as const, madhab: "hanafi" as const, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
           : (() => {
               const preset = prayerPlaces.find((x) => x.id === state.prayerPlaceId) ?? prayerPlaces[0]!;
-              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab };
+              return { latitude: preset.latitude, longitude: preset.longitude, method: preset.method, madhab: preset.madhab, timeZone: preset.timeZone };
             })();
       const method = isPrayerMethod(state.prayerMethod) ? state.prayerMethod : place.method;
       const madhab = state.prayerMadhab === "shafi" ? "shafi" : "hanafi";
       const now = new Date();
-      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now });
+      const schedule = computePrayerTimes({ latitude: place.latitude, longitude: place.longitude, method, madhab: madhab as "hanafi" | "shafi", date: now, timeZone: place.timeZone });
       for (const name of ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const) {
         const at = schedule[name];
-        const key = `${now.toDateString()}-${name}`;
+        const key = `${place.latitude},${place.longitude}-${at.getTime()}-${name}`;
         if (now.getTime() >= at.getTime() && now.getTime() < at.getTime() + 60_000 && !prayerAlertsFired.current.has(key)) {
           prayerAlertsFired.current.add(key);
           void nativeNotify("IslamicLib — prayer time", `It is time for ${prayerLabels[name].label}.`);
@@ -306,6 +355,7 @@ export function App() {
         void nativeNotify(reminder.title, reminder.note || reminder.kind);
       }
     };
+    check();
     const timer = window.setInterval(check, 20000);
     return () => window.clearInterval(timer);
   }, []);
@@ -614,7 +664,20 @@ export function App() {
     })();
     return () => { cancelled = true; unlisten?.(); };
   }, [rescan]);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    if (paletteOpen) return;
+    palettePreviousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const source = document.querySelector<HTMLElement>(".sidebar-search")?.getBoundingClientRect();
+    if (source && source.width && source.height) {
+      const width = Math.min(560, window.innerWidth * 0.92);
+      setPaletteOrigin({ x: source.left - (window.innerWidth - width) / 2, y: source.top - window.innerHeight * 0.14, scaleX: source.width / width, scaleY: 0.16, sourceHeight: source.height });
+    }
+    setPaletteOpen(true);
+  }, [paletteOpen]);
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+    palettePreviousFocus.current?.focus();
+  }, []);
 
   return (
     <>
@@ -642,9 +705,16 @@ export function App() {
           });
           if (duration <= 0) { URL.revokeObjectURL(path); previewUrls.current = previewUrls.current.filter((url) => url !== path); return null; }
           const title = file.name.replace(/\.[^.]+$/, "") || file.name;
-          const lyrics = await sidecars.get(title.toLowerCase())?.text().catch(() => "");
-          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, source: "local" };
+          const [lyrics, artwork] = await Promise.all([
+            sidecars.get(title.toLowerCase())?.text().catch(() => "") ?? Promise.resolve(""),
+            readPreviewArtwork(file),
+          ]);
+          if (!previewMounted.current) return null;
+          const artworkUrl = artwork ? URL.createObjectURL(artwork) : null;
+          if (artworkUrl) previewUrls.current.push(artworkUrl);
+          return { id: `browser-file:${crypto.randomUUID()}`, title, reciter: "On this device", album: "Local files", duration: Math.max(1, Math.round(duration)), palette: "sand", mark: title.slice(0, 1), path, lyrics, artworkUrl, source: "local" };
         })).then((items) => {
+          if (!previewMounted.current) return;
           const added = items.filter((item): item is import("./types").Track => item !== null);
           usePlayer.getState().setTracks([...usePlayer.getState().tracks, ...added]);
           notify(added.length ? `Added ${added.length} recording${added.length === 1 ? "" : "s"} for this preview session.` : "No playable audio files were selected.");
@@ -691,29 +761,34 @@ export function App() {
       <SelectionBar />
       <CommandPalette
         open={paletteOpen}
-        close={() => setPaletteOpen(false)}
+        close={closePalette}
+        origin={paletteOrigin}
         allTracks={libraryTracks}
+        quietMotion={quietMotion}
         onNavigate={(id) => {
           usePlayer.getState().setPage(id);
           navigate(`/${id}`);
         }}
         onTheme={(id) => setTheme(id)}
       />
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            className="toast"
-            role="status"
-            onClick={() => setToast("")}
-            initial={quietMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: 8 }}
-            transition={quietMotion ? { duration: 0 } : { duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-          >
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {createPortal(<div className="toast-positioner">
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              className="toast"
+              initial={quietMotion ? false : { opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -12 }}
+              transition={quietMotion ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <span className="toast-icon" aria-hidden="true"><Info size={16} /></span>
+              <span className="toast-message" role="status">{toast}</span>
+              <button className="toast-dismiss" type="button" aria-label="Dismiss notification" onClick={() => setToast("")}><X size={15} /></button>
+              <span className="toast-progress" aria-hidden="true"><span key={toastRevision} className="toast-progress-fill" style={{ animationDuration: `${TOAST_DURATION_MS}ms` }}/></span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>, document.body)}
     </>
   );
 }
@@ -724,22 +799,40 @@ function CommandPalette({
   onNavigate,
   onTheme,
   allTracks,
+  quietMotion,
+  origin,
 }: {
   open: boolean;
   close: () => void;
   onNavigate: (id: PageId) => void;
   onTheme: (id: ThemeId) => void;
   allTracks: typeof tracks;
+  quietMotion: boolean;
+  origin: { x: number; y: number; scaleX: number; scaleY: number; sourceHeight: number };
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const current = usePlayer((s) => s.currentId);
   const playing = usePlayer((s) => s.playing);
+  const currentTrack = allTracks.find((track) => track.id === current);
   const play = usePlayer((s) => s.play);
   const toggle = usePlayer((s) => s.toggle);
   const toggleFavorite = usePlayer((s) => s.toggleFavorite);
   const favs = usePlayer((s) => s.favorites);
-  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string }[]>([]);
+  const [onlineResults, setOnlineResults] = useState<{ slug: string; title: string; artist: string; artworkUrl: string | null }[]>([]);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const measure = () => setPanelHeight(panel.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [open]);
+  const originTransform = { x: origin.x, y: origin.y, scaleX: origin.scaleX, scaleY: panelHeight ? origin.sourceHeight / panelHeight : origin.scaleY };
   useEffect(() => {
     if (!open || !isNativeDesktop || query.trim().length < 2) {
       setOnlineResults([]);
@@ -750,7 +843,7 @@ function CommandPalette({
       void searchCatalog({ q: query.trim(), limit: 6 })
         .then((result) => {
           if (!cancelled) {
-            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "" })));
+            setOnlineResults(result.items.map((t) => ({ slug: t.slug, title: t.title, artist: t.primaryArtist?.name ?? "", artworkUrl: absoluteUrl(t.artworkUrl) })));
           }
         })
         .catch(() => { if (!cancelled) setOnlineResults([]); });
@@ -790,8 +883,10 @@ function CommandPalette({
       .slice(0, 6)
       .map((t) => ({
         kind: "track" as const,
-        title: t.title,
-        detail: t.reciter,
+        title: searchResultTitle(t.title, t.id.startsWith("browser-file:")),
+        originalTitle: t.title,
+        detail: [t.reciter, t.duration > 0 ? formatTime(t.duration) : null].filter(Boolean).join(" · "),
+        artworkUrl: t.artworkUrl ?? null,
         icon: Disc3,
         id: t.id,
       }));
@@ -819,6 +914,7 @@ function CommandPalette({
       kind: "online" as const,
       title: t.title,
       detail: t.artist ? `${t.artist} · Online catalog` : "Online catalog",
+      artworkUrl: t.artworkUrl,
       icon: Globe,
       id: t.slug,
     }));
@@ -850,9 +946,13 @@ function CommandPalette({
     return [...found, ...online, ...onlineSearch, ...pages, ...themes, ...actions, ...system];
   }, [query, current, favs, allTracks, playing, onlineResults]);
   useEffect(() => {
+    if (!open) return;
     setQuery("");
     setActive(0);
   }, [open]);
+  useEffect(() => {
+    if (open) resultsRef.current?.querySelector<HTMLElement>(`[data-result-index="${active}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [active, open]);
   const run = (command: (typeof commands)[number] | undefined) => {
     if (!command) return;
     if (command.kind === "page") onNavigate(command.id as PageId);
@@ -877,16 +977,26 @@ function CommandPalette({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!open) return;
-      if (e.key === "Escape") close();
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setActive((i) => Math.min(i + 1, commands.length - 1));
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Tab") {
+        const dialog = document.getElementById("search-dialog");
+        const focusable = dialog?.querySelectorAll<HTMLElement>('input, button:not([disabled])');
+        if (focusable?.length) {
+          const first = focusable[0]!;
+          const last = focusable[focusable.length - 1]!;
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
       }
-      if (e.key === "ArrowUp") {
+      if (e.key === "ArrowDown" && e.target instanceof HTMLInputElement) {
+        e.preventDefault();
+        setActive((i) => Math.max(0, Math.min(i + 1, commands.length - 1)));
+      }
+      if (e.key === "ArrowUp" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
         setActive((i) => Math.max(0, i - 1));
       }
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
         run(commands[active]);
       }
@@ -895,27 +1005,59 @@ function CommandPalette({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, commands, active]);
   return (
+    <>
+    <BackdropLease active={open} />
     <AnimatePresence>
       {open && (
         <motion.div
           className="palette-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          initial="hidden"
+          animate="visible"
+          exit="hidden"
+          variants={{ visible: {}, hidden: { transition: { when: "afterChildren" } } }}
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) close();
           }}
         >
           <motion.div
+            className="palette-dim"
+            aria-hidden="true"
+            variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
+            transition={{ duration: quietMotion ? 0 : 0.32 }}
+          />
+          <motion.div
+            id="search-dialog"
+            ref={panelRef}
             className="palette"
-            initial={{ opacity: 0, y: -12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search recordings and commands"
+            style={{ transformOrigin: "top left" }}
+            initial={quietMotion ? false : { opacity: 1, ...originTransform, borderRadius: 12 }}
+            animate={{ opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1, borderRadius: 20 }}
+            exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+              ...originTransform,
+              borderRadius: 12,
+              opacity: 0,
+              transition: {
+                default: { type: "spring", stiffness: 230, damping: 20, mass: 0.9, delay: 0.08 },
+                opacity: { duration: 0.12, delay: 0.52 },
+              },
+            }}
+            transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 230, damping: 19, mass: 0.9 }}
           >
+            <motion.div
+              className="palette-content"
+              initial={quietMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : 0.08 } }}
+              transition={{ duration: quietMotion ? 0 : 0.18, delay: quietMotion ? 0 : 0.2 }}
+            >
             <div className="palette-input">
               <Search size={18} />
               <Input
                 autoFocus
+                aria-label="Search recordings, pages, and themes"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
@@ -933,7 +1075,7 @@ function CommandPalette({
                 <X size={17} />
               </button>
             </div>
-            <div className="palette-results">
+            <div className="palette-results" ref={resultsRef}>
               {commands.length ? (
                 commands.map((c, i) => {
                   const Icon = c.icon;
@@ -941,14 +1083,17 @@ function CommandPalette({
                     <button
                       key={`${c.kind}-${c.id}`}
                       className={`palette-result ${active === i ? "active" : ""}`}
+                      data-result-index={i}
                       onMouseEnter={() => setActive(i)}
                       onClick={() => run(c)}
                     >
-                      <span className="pi">
-                        <Icon size={16} />
-                      </span>
-                      <span>
-                        <b>{c.title}</b>
+                      {c.kind === "track" || c.kind === "online" ? (
+                        <SearchResultArtwork src={c.artworkUrl} />
+                      ) : (
+                        <span className="pi"><Icon size={16} /></span>
+                      )}
+                      <span className="palette-result-copy">
+                        <b dir="auto" title={c.kind === "track" ? c.originalTitle : c.title}>{c.title}</b>
                         <small>{c.detail}</small>
                       </span>
                       {i === active ? (
@@ -965,15 +1110,29 @@ function CommandPalette({
                 </div>
               )}
             </div>
+            {currentTrack && (
+              <div className="palette-now-playing">
+                <span className="palette-now-icon"><Disc3 size={15} /></span>
+                <span className="palette-now-copy"><small>{playing ? "NOW PLAYING" : "PAUSED"}</small><b>{currentTrack.title}</b></span>
+                <span className="palette-now-hint">Playback continues while you search</span>
+              </div>
+            )}
             <div className="palette-foot">
-              <span>
-                <Command size={12} /> K <i>to search from anywhere</i>
-              </span>
-              <span>LOCAL FILES + ONLINE CATALOG</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> select</span>
+              <span><kbd>{searchShortcut()}</kbd> to search anywhere</span>
             </div>
+            </motion.div>
           </motion.div>
         </motion.div>
       )}
     </AnimatePresence>
+    </>
   );
+}
+
+/** Artwork is decorative here: the recording title already names the result. */
+function SearchResultArtwork({ src }: { src: string | null }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const cover = src && src !== failedSrc ? src : "/brand/universal-artwork.jpg";
+  return <span className="palette-result-art" aria-hidden="true"><img src={cover} alt="" loading="lazy" draggable={false} onError={() => { if (src && cover === src) setFailedSrc(src); }} /></span>;
 }

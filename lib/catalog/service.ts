@@ -290,7 +290,7 @@ export async function getPublishedAlbumBySlug(slug: string, requestedPage = 1) {
     artist: { name: artist.name, slug: artist.slug }, tracks, pageTracks, summary, page, pages };
 }
 
-export async function getPublishedTrackBySlug(slug: string) {
+async function getPublishedTrackDetails(slug: string) {
   await connectToDatabase();
   const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
     .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed recordingType instrumentation moods +artworkObjectKey")
@@ -307,7 +307,7 @@ export async function getPublishedTrackBySlug(slug: string) {
   const estimatedLegacyLyrics = lyrics && lyrics.lines.length === 0 && lyrics.unsyncedText
     ? parseSubmissionLyrics(lyrics.unsyncedText, lyrics.unsyncedTranslation, track.durationSeconds)
     : null;
-  return {
+  const result = {
     id: track._id.toString(),
     title: track.title,
     slug: track.slug,
@@ -333,6 +333,17 @@ export async function getPublishedTrackBySlug(slug: string) {
       unsyncedTranslation: lyrics.lines.length ? lyrics.unsyncedTranslation : estimatedLegacyLyrics?.unsyncedTranslation ?? lyrics.unsyncedTranslation,
     } : null,
   };
+  return { track: result, artworkObjectKey: track.artworkObjectKey ?? null };
+}
+
+/** Public detail response: never expose private storage keys to the client. */
+export async function getPublishedTrackBySlug(slug: string) {
+  return (await getPublishedTrackDetails(slug))?.track ?? null;
+}
+
+/** Server-only card data, including the already-validated cover key. */
+export async function getPublishedTrackForOg(slug: string) {
+  return getPublishedTrackDetails(slug);
 }
 
 export async function getPublishedTrackMediaBySlug(slug: string) {

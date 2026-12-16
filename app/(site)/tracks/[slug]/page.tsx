@@ -93,7 +93,7 @@ async function TrackContent({ params }: Props) {
         titleLang={languageTag(track.language)}
         byline={<>
           {track.transliteration ? <span className="track-hero-transliteration" dir="auto">{track.transliteration}</span> : null}
-          <span>{x.byLabel} <Link href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link>{track.album ? <> · {x.fromLabel} <Link href={`/albums/${track.album.slug}`}>{track.album.title}</Link></> : null}</span>
+          <span>{x.byLabel} <Link prefetch={false} href={`/artists/${track.primaryArtist.slug}`}>{track.primaryArtist.name}</Link>{track.album ? <> · {x.fromLabel} <Link prefetch={false} href={`/albums/${track.album.slug}`}>{track.album.title}</Link></> : null}</span>
         </>}
         description={track.description || undefined}
         stats={[
@@ -113,7 +113,7 @@ async function TrackContent({ params }: Props) {
         {track.credits ? <p className="track-hero-credits"><strong>{x.credits}</strong> {track.credits}</p> : null}
         <div className="track-hero-reports">
           <FeedbackButton variant="link" className="track-hero-report" target={{ type: "track", ref: track.slug, label: `${track.title} — ${track.primaryArtist.name}` }} label={t.feedback.suggest}><PencilLine size={13} aria-hidden="true" /> <span>{t.feedback.suggest}</span></FeedbackButton>
-          <Link className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> {x.report}</Link>
+          <Link prefetch={false} className="track-hero-report" href={`/copyright/report?track=${encodeURIComponent(track.id)}`}><Flag size={13} aria-hidden="true" /> {x.report}</Link>
         </div>
       </CollectionHero>
       {lyrics ? (

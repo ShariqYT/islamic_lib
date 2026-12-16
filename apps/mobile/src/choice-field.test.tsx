@@ -44,4 +44,17 @@ describe('custom choice field', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
+  it('groups options while preserving selection and keyboard navigation', async () => {
+    const onChange = vi.fn();
+    const grouped = [{ value: 'a', group: 'Fajr', label: 'Sunnah', displayLabel: 'Fajr Sunnah' }, { value: 'b', group: 'Dhuhr', label: 'Fard', displayLabel: 'Dhuhr Fard' }];
+    await act(async () => root.render(<ChoiceField label="Prayer" value="a" options={grouped} onChange={onChange}/>));
+    expect(app.querySelector('.choice-trigger')?.textContent).toContain('Fajr Sunnah');
+    await act(async () => app.querySelector<HTMLButtonElement>('.choice-trigger')!.click());
+    expect([...document.querySelectorAll('[role="group"]')].map((group) => group.getAttribute('aria-label'))).toEqual(['Fajr', 'Dhuhr']);
+    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
+    expect(document.activeElement?.textContent).toContain('Fard');
+    await act(async () => (document.activeElement as HTMLButtonElement).click());
+    expect(onChange).toHaveBeenCalledWith('b');
+  });
+
 });

@@ -3,7 +3,7 @@ import { Bug, Compass, Expand, Keyboard, Minus, Minimize2, Shrink, Square, X } f
 import { openTour } from "./AppTour";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isNativeDesktop } from "../services/adapters";
-import { flushPersistedPlayerState } from "../stores/player";
+import { flushPersistedPlayerState, usePlayer } from "../stores/player";
 import {
   refreshWindowState,
   reapplyAfterResize,
@@ -17,6 +17,9 @@ export function WindowChrome() {
   const [maximized, setMaximized] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const currentId = usePlayer((s) => s.currentId);
+  const playing = usePlayer((s) => s.playing);
+  const currentTrack = usePlayer((s) => s.tracks.find((track) => track.id === s.currentId) ?? s.trackSnapshots[s.currentId]);
 
   useEffect(() => {
     const toggle = () => setShortcutsOpen((v) => !v);
@@ -120,17 +123,23 @@ export function WindowChrome() {
           draggable={false}
           data-tauri-drag-region
         />
-        <span className="window-brand-name" data-tauri-drag-region>
-          IslamicLib Player
+        <span className="window-brand-lockup" data-tauri-drag-region>
+          <span className="window-brand-name" data-tauri-drag-region>IslamicLib</span>
+          <span className="window-brand-edition" data-tauri-drag-region>DESKTOP PLAYER</span>
         </span>
       </div>
-      <div
-        className="window-chrome-actions window-system-controls"
-        aria-label="Window controls"
-      >
+      <div className="window-chrome-context" data-tauri-drag-region>
+        {currentTrack && <>
+          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i /><i /><i /></span>
+          <span className="window-context-label" data-tauri-drag-region>{playing ? "PLAYING" : "PAUSED"}</span>
+          <span className="window-context-track" data-tauri-drag-region title={currentTrack.title}>{currentTrack.title}</span>
+        </>}
+      </div>
+      <div className="window-chrome-actions">
+        <div className="window-utility-controls" role="group" aria-label="Help and tools">
         <HintTooltip label="Report a problem" side="bottom">
           <button
-            className="window-action"
+            className="window-action window-report"
             onClick={() => setReportOpen(true)}
             aria-label="Report a problem"
             aria-haspopup="dialog"
@@ -158,6 +167,8 @@ export function WindowChrome() {
             <Keyboard size={16} strokeWidth={1.8} />
           </button>
         </HintTooltip>
+        </div>
+        <div className="window-system-controls" role="group" aria-label="Window controls">
         <HintTooltip label={isNativeDesktop ? "Minimize" : "Available in the installed app"} side="bottom">
           <button
             className="window-action"
@@ -225,6 +236,7 @@ export function WindowChrome() {
             <X size={16} strokeWidth={1.8} />
           </button>
         </HintTooltip>
+        </div>
       </div>
     </header>
     {/* Dialogs are siblings of the drag region, never children — the window

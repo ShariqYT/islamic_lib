@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ChevronDown,
   Heart,
@@ -24,15 +24,13 @@ import { AudioVisualizer } from "./AudioVisualizer";
 import { VISUALIZER_MODES } from "../lib/visualizer";
 import { SleepTimer } from "./SleepTimer";
 import { EqDialog } from "./EqDialog";
-import { Particles } from "./Particles";
 import { HintTooltip } from "./ui/tooltip";
 
 
 /**
  * Zen Mode — immersive, distraction-free listening.
- * A full-screen canvas: breathing artwork, ambient light drawn from the
- * accent colour, live visualizer, and nothing else. All chrome fades away
- * after a few idle seconds; press Z / Esc or click the veil button to exit.
+ * A calm, artwork-led listening space with a live visualizer.
+ * Secondary chrome fades after a few idle seconds; Z / Esc exits.
  */
 export function ZenMode() {
   const zenMode = usePlayer((s) => s.zenMode);
@@ -52,6 +50,9 @@ export function ZenMode() {
   const visualizerQuality = usePlayer((s) => s.visualizerQuality);
   const visualizerFps = usePlayer((s) => s.visualizerFps);
   const powerMode = usePlayer((s) => s.powerMode);
+  const expanded = usePlayer((s) => s.expanded);
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerMode === "power-saver" || !!reducedMotion;
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
@@ -60,6 +61,26 @@ export function ZenMode() {
   const [eqOpen, setEqOpen] = useState(false);
   const allTracks = usePlayer((s) => s.tracks);
   const track = allTracks.find((item) => item.id === currentId) ?? null;
+
+  const originRef = useRef({ x: 0, y: 0, scaleX: .94, scaleY: .94 });
+  const sourceRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (zenMode && !wasOpen.current) {
+    const source = document.querySelector<HTMLElement>(expanded ? ".zen-entry" : ".bp-more");
+    const rect = source?.getBoundingClientRect();
+    sourceRef.current = source ?? null;
+    originRef.current = rect && rect.width && rect.height ? {
+      x: rect.left + rect.width / 2 - window.innerWidth / 2,
+      y: rect.top + rect.height / 2 - window.innerHeight / 2,
+      scaleX: rect.width / window.innerWidth,
+      scaleY: rect.height / window.innerHeight,
+    } : { x: 0, y: 0, scaleX: .94, scaleY: .94 };
+  }
+  wasOpen.current = zenMode;
+  const closeZen = () => {
+    toggleZenMode();
+    sourceRef.current?.focus();
+  };
 
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<number | null>(null);
@@ -77,9 +98,14 @@ export function ZenMode() {
     }
     poke();
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('.app-modal[role="dialog"]') ||
+          (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'))) return;
       if (e.key === "Escape" || e.key.toLowerCase() === "z") {
         e.preventDefault();
         toggleZenMode();
+        sourceRef.current?.focus();
+      } else {
+        poke();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -105,34 +131,35 @@ export function ZenMode() {
     <AnimatePresence>
       {zenMode && (
         <motion.div
-          className={`zen ${idle ? "zen-idle" : ""}`}
+          className={`zen ${idle ? "zen-idle" : ""} ${track?.artworkUrl ? "has-cover-art" : ""}`}
           key="zen"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }}
+          style={{ transformOrigin: "center center" }}
+          initial={quietMotion ? false : { ...originRef.current, opacity: 1, borderRadius: 16 }}
+          animate={{ x: 0, y: 0, scaleX: 1, scaleY: 1, opacity: 1, borderRadius: 0 }}
+          exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : {
+            ...originRef.current, opacity: 0, borderRadius: 16,
+            transition: { default: { type: "spring", stiffness: 210, damping: 22, mass: .9, delay: .08 }, opacity: { duration: .1, delay: .48 } },
+          }}
+          transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 120, damping: 20, mass: 1.1 }}
           onMouseMove={poke}
           onTouchStart={poke}
         >
           {track?.artworkUrl && <div className="zen-artwork-backdrop" aria-hidden="true"><img src={track.artworkUrl} alt="" draggable={false} /></div>}
           <div className="zen-aura zen-aura-a" />
           <div className="zen-aura zen-aura-b" />
-          <div className="zen-viz-bg" aria-hidden="true">
-            <AudioVisualizer
-              playing={playing}
-              mode={viz}
-              native={isNativeDesktop}
-              quality={visualizerQuality}
-              fps={visualizerFps}
-            />
-          </div>
-          {powerMode === "performance" && <Particles className="zen-particles" density={72} />}
           <div className="zen-grain" />
 
+          <motion.div className="zen-foreground" initial={quietMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .08 } }}
+            transition={{ duration: quietMotion ? 0 : .25, delay: quietMotion ? 0 : .24 }}>
+          <div className="zen-header" aria-hidden="true">
+            <span className="zen-header-mark"><MoonStar size={16} strokeWidth={1.6} /> Zen mode</span>
+            <span className="zen-header-status"><span className={playing ? "is-playing" : ""} />{playing ? "Now playing" : "Paused"}</span>
+          </div>
           <HintTooltip label="Exit zen mode (Z)" side="left">
             <button
               className="zen-exit"
-              onClick={toggleZenMode}
+              onClick={closeZen}
               aria-label="Exit zen mode"
             >
               <X size={18} />
@@ -140,6 +167,7 @@ export function ZenMode() {
           </HintTooltip>
 
           <div className="zen-content">
+            <div className="zen-stage">
             <div className="zen-art-wrap" data-playing={playing}>
               {track ? (
                 <div className="zen-breathing">
@@ -150,15 +178,21 @@ export function ZenMode() {
                   <MoonStar size={72} strokeWidth={1.1} className="zen-moon" />
                 </div>
               )}
-              <div className="zen-halo" />
             </div>
 
+            <div className="zen-listening">
             <div className="zen-meta">
               <span className="zen-album">{track?.album ?? "IslamicLib"}</span>
               <h1 className="zen-title" title={track?.title}>{track?.title ?? "Silence"}</h1>
               <p className="zen-artist">{track?.reciter ?? "Choose a recording to begin"}</p>
             </div>
 
+            <div className="zen-signal" aria-hidden="true">
+              <div className="zen-signal-label"><span>Sound in motion</span><span>{viz}</span></div>
+            <div className="zen-visualizer" aria-hidden="true">
+              <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
+            </div>
+            </div>
             <div className="zen-progress">
               <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" />
               <div className="zen-times">
@@ -255,10 +289,13 @@ export function ZenMode() {
               />
             </div>
 
+            </div>
+            </div>
             <div className="zen-hint">
               <ChevronDown size={13} /> Z or Esc to exit
             </div>
           </div>
+          </motion.div>
         </motion.div>
       )}
       <EqDialog open={eqOpen} onClose={() => setEqOpen(false)} />
