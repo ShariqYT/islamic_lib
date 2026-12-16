@@ -36,6 +36,11 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages only: API routes, Next.js internals, metadata files and anything with a file extension pass through.
-  matcher: ["/((?!api|_next|\\.well-known|.*\\..*).*)"],
+  // Ordinary clean pages do not need proxy execution. Private-path noindex
+  // headers are supplied by next.config.ts. Keep legacy locale redirects and
+  // the old lang query cleanup, excluding the same non-page paths as before.
+  matcher: [
+    "/:locale(en|hi|bn|ur|ar|id|tr|fr|es|zh)/:path*",
+    { source: "/((?!api|_next|\\.well-known|.*\\..*).*)", has: [{ type: "query", key: "lang" }] },
+  ],
 };

@@ -353,7 +353,7 @@ export function NativeAudio() {
     void startHistorySession(track.onlineId, sessionId).catch(() => undefined);
     const patch = () => {
       const s = usePlayer.getState();
-      if (s.currentId !== track.id) return;
+      if (s.currentId !== track.id || !s.playing) return;
       void updateHistorySession(sessionId, Math.min(Math.floor(s.elapsed), 7200)).catch(() => undefined);
     };
     const timer = window.setInterval(patch, 15000);
@@ -362,6 +362,16 @@ export function NativeAudio() {
       patch();
     };
   }, [currentId]);
+
+  // Persist the last position on pause, then avoid periodic writes until playback resumes.
+  useEffect(() => {
+    if (playing) return;
+    const state = usePlayer.getState();
+    const track = state.tracks.find((item) => item.id === currentId);
+    const session = sessionRef.current;
+    if (!session || !track?.onlineId || session.onlineId !== track.onlineId) return;
+    void updateHistorySession(session.sessionId, Math.min(Math.floor(state.elapsed), 7200)).catch(() => undefined);
+  }, [currentId, playing]);
 
   // Player-state sync (debounced) when the whole queue is catalog recordings.
   useEffect(() => {

@@ -33,3 +33,13 @@ describe("English-only website routing", () => {
   });
 
 });
+
+describe("proxy matcher", () => {
+  it("runs for legacy paths and language query strings, not ordinary pages or APIs", async () => {
+    const { unstable_doesMiddlewareMatch } = await import("next/experimental/testing/server");
+    const { config } = await import("@/proxy");
+    const match = (url: string) => unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+    for (const url of ["/ur/explore?sort=new", "/en", "/explore?lang=ur", "/?lang=en", "/admin?lang=ar"]) expect(match(url), url).toBe(true);
+    for (const url of ["/", "/explore", "/tracks/something", "/api/catalog/tracks?lang=ur", "/_next/static/chunk.js?lang=en", "/brand/icon.png?lang=en"]) expect(match(url), url).toBe(false);
+  });
+});
