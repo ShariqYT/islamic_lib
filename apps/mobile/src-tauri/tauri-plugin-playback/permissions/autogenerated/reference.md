@@ -931,5 +931,4 @@ Denies the stop command without any pre-configured scope.
 
 </td>
 </tr>
-
 </table>
