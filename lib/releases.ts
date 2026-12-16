@@ -229,7 +229,7 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
     const signal = AbortSignal.timeout(8_000);
     const latestRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
-      { headers, signal, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300, tags: [RELEASE_CACHE_TAG] } },
     );
     if (latestRes.ok) {
       return { release: (await latestRes.json()) as GhRelease, error: null };
@@ -239,7 +239,7 @@ export async function fetchGithubReleaseState(): Promise<GithubReleaseState> {
     const privateRepo = [401, 403, 404].includes(latestRes.status);
     const listRes = await fetch(
       `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=5`,
-      { headers, signal, next: { revalidate: 300 } },
+      { headers, signal, next: { revalidate: 300, tags: [RELEASE_CACHE_TAG] } },
     );
     if (listRes.ok) {
       const list = (await listRes.json()) as GhRelease[];

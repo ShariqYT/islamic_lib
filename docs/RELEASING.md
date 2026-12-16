@@ -60,9 +60,11 @@ The publisher saves GitHub installer download counts in MongoDB before replacing
 - Local Windows publishing: install the root dependencies and set `MONGODB_URI` in the environment or your ignored `.env.local` (never commit it).
 - GitHub Actions publishing: configure `MONGODB_URI` as a repository Actions secret. The workflow fails closed if it is missing or unreachable.
 
-After deploying the statistics feature, use **Refresh download counts** on the admin dashboard once to capture existing assets, then verify the counts on the home page. The daily download-count sync also snapshots them when configured. Counts saved by asset ID remain in the database after deletion or replacement and are not counted twice. Back up the database as usual; losing the database loses the saved history.
+After deploying the statistics feature, use **Refresh download counts** on the admin dashboard once to capture existing assets, then verify the counts on the home page. The weekly download-count sync also snapshots them when configured. Counts saved by asset ID remain in the database after deletion or replacement and are not counted twice. Back up the database as usual; losing the database loses the saved history.
 
 Deleting or replacing an asset or release directly in GitHub bypasses these safeguards. In that case only the last successful snapshot survives; downloads between that snapshot and manual deletion cannot be recovered. Counts for assets deleted before snapshotting began cannot be reconstructed. Downloads may arrive between a final API read and deletion, so even guarded deletion cannot guarantee the exact last increment. Counts reflect downloads, not installations or unique people.
+
+After publishing a new release, use **Refresh release information** on the admin dashboard to expire the cached release metadata. CDN propagation and clients holding previously cached data can delay visibility; confirm the app page and update endpoint afterward.
 
 ## 3. Publish
 

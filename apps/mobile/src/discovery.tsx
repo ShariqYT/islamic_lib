@@ -9,6 +9,7 @@ import { Download, ListMusic, Play, TrendingUp, Disc3, ArrowRight, ArrowLeft } f
 import type { DetailTarget } from './catalog-detail';
 import { LocalizedTree, useMobileLanguage } from './mobile-i18n';
 import { cachedCatalogRequest, catalogCacheTtl } from './catalog-cache';
+import { catalogDiscoveryQuery } from './catalog-discovery-query';
 
 export type CatalogLyrics = { language?: string; translationLanguage?: string; lines?: { startMs: number; text: string; transliteration?: string; translation?: string }[]; unsyncedText?: string; unsyncedTranslation?: string };
 export type DiscoveryTrack = { id: string; slug: string; title: string; primaryArtist?: { name?: string }; artworkUrl?: string | null; downloadAllowed?: boolean; lyrics?: CatalogLyrics | null };
@@ -20,7 +21,8 @@ async function load<T>(kind: Feed | 'playlist', page: number, id?: string, force
   return cachedCatalogRequest(cacheKey, async () => {
     if (isTauri()) return invoke<T>('catalog_discovery', { kind, page, id: id ?? null });
     const path = kind === 'playlist' ? `public-playlists/${encodeURIComponent(id ?? '')}` : kind;
-    const response = await fetch(`https://islamiclib.vercel.app/api/catalog/${path}?page=${page}&limit=24`);
+    const query = catalogDiscoveryQuery(kind, page);
+    const response = await fetch(`https://islamiclib.vercel.app/api/catalog/${path}?${query}`);
     if (!response.ok) throw new Error('Catalog unavailable');
     return response.json() as Promise<T>;
   }, { ttlMs: kind === 'playlist' ? catalogCacheTtl.detail : catalogCacheTtl.discovery, forceRefresh });

@@ -59,6 +59,7 @@ export async function ogCard(input: {
   footer?: string | null;
   accent?: "gold" | "mint" | "indigo";
   artwork?: string | null;
+  cacheControl?: string;
 }) {
   const accent = input.accent === "gold" ? "#e2bf74" : input.accent === "mint" ? "#9fd8cf" : "#aab8ef";
   const fonts = await loadFonts();
@@ -95,7 +96,7 @@ export async function ogCard(input: {
     {
       ...ogSize,
       fonts,
-      headers: { "Cache-Control": OG_CACHE_CONTROL },
+      headers: { "Cache-Control": input.cacheControl ?? OG_CACHE_CONTROL },
     },
   );
 }

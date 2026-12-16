@@ -19,7 +19,7 @@ The reviewed catalogue search and several library list functions use aggregation
 
 Other per-item database work remains in bounded or action-driven paths: storage deletion checks references separately per cleanup key to avoid deleting a currently referenced object; submission-review notification writes are per recipient to preserve deduplication and batch email semantics; push delivery updates each subscription independently. These are not a measurement of production traffic and should be profiled before changing their transaction or failure semantics. Query fan-out can increase concurrency and instance creation, but it does not itself prove the cause of a connection spike.
 
-A new browser session can also call the visitor-statistics endpoint (unless opted out or a privacy signal is set); account/session checks and user actions can access the database too. The only configured Vercel cron remains the daily download-count job. No polling or new background jobs have been added here.
+A new browser session can also call the visitor-statistics endpoint (unless opted out or a privacy signal is set); account/session checks and user actions can access the database too. The only configured Vercel cron remains the weekly download-count job. No polling or new background jobs have been added here.
 
 ## Verify which revision is live
 

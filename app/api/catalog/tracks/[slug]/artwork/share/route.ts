@@ -16,7 +16,15 @@ export async function GET(_request: Request, context: RouteContext) {
     if (!upstream.ok || !upstream.body || !contentType?.startsWith("image/")) {
       return new Response(null, { status: 502, headers });
     }
-    return new Response(upstream.body, { headers: { ...headers, "Content-Type": contentType } });
+    // Public artwork only: briefly share the successful image between requests.
+    // No stale window: takedowns and replacements propagate on the next CDN
+    // miss, at most 30 seconds after an entry was stored.
+    return new Response(upstream.body, { headers: {
+      "Cache-Control": "public, max-age=0, must-revalidate",
+      "Vercel-CDN-Cache-Control": "public, s-maxage=30",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Type": contentType,
+    } });
   } catch {
     return new Response(null, { status: 503, headers });
   }
