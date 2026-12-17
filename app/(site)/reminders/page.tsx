@@ -14,6 +14,7 @@ import { PrayerTimesCard } from "@/app/(site)/reminders/prayer-times-card";
 import { DhikrCounter } from "@/app/(site)/reminders/dhikr-counter";
 import { QiblaCompass } from "@/app/(site)/reminders/qibla-compass";
 import { BackgroundReminders } from "@/app/(site)/reminders/background-reminders";
+import { WorshipShell } from "@/app/ui/worship-shell";
 import { pageMetadata } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,7 +52,7 @@ export default async function RemindersPage() {
   const t = await getDictionary();
   const r = t.reminders;
   return (
-    <main className="reminders-page page-width">
+    <WorshipShell><main className="reminders-page page-width worship-page">
       <header className="reminders-hero">
         <p className="quran-kicker"><BellRing size={14} aria-hidden="true" /> {r.kicker}</p>
         <h1>{r.titleLine1}<br /><em>{r.titleLine2}</em></h1>
@@ -113,6 +114,6 @@ export default async function RemindersPage() {
           </section>
         </aside>
       </div>
-    </main>
+    </main></WorshipShell>
   );
 }

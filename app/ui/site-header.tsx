@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Search } from "lucide-react";
 import { BrandLogo } from "@/app/ui/brand-logo";
 import { SiteNavigation } from "@/app/ui/site-navigation";
 import { ThemeToggle } from "@/app/ui/theme-toggle";
+import { HeaderSearch } from "@/app/ui/header-search";
 import { HeaderAuthActions } from "@/app/ui/header-auth-actions";
 import { getDictionary } from "@/lib/i18n/server";
 
@@ -19,7 +19,7 @@ export async function SiteHeader() {
           <SiteNavigation />
         </Suspense>
         <div className="header-actions">
-          <Link prefetch={false} className="header-search" href="/search" aria-label={t.header.searchLibrary}><Search size={17} aria-hidden="true" /><span>{t.nav.search}</span></Link>
+          <HeaderSearch />
           <ThemeToggle />
           <Suspense fallback={<span className="header-auth-placeholder" aria-hidden="true" />}>
             <HeaderAuthActions />

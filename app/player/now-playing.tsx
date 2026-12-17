@@ -3,6 +3,7 @@
 import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
 
 import { Toggle } from "@/app/ui/toggle";
+import { morphSurface } from "@/app/ui/morph-surface";
 
 
 import Link from "next/link";
@@ -253,16 +254,26 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
 }
 
 /** Desktop side drawer for lyrics and the queue while browsing (the mini player stays usable). */
-export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
+export function PlayerDrawer({ panel, closing, onPanel, onClose }: { panel: PlayerPanel; closing: boolean; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
   const { artworkHue } = usePlayerUi();
   const drawerRef = useRef<HTMLElement>(null);
+  const origin = useRef<HTMLElement | null>(null);
   const { t } = useI18n();
 
   useLayoutEffect(() => {
-    if (!drawerRef.current || reducedMotion()) return;
-    const tween = gsap.fromTo(drawerRef.current, { x: 40, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.55, ease: "expo.out" });
-    return () => { tween.kill(); };
+    origin.current = document.querySelector<HTMLElement>(`[data-player-panel-trigger="${panel}"]`);
+    morphSurface("player-drawer", origin.current, drawerRef.current);
+    // Capture the button that opened the drawer, even if its internal tab changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    if (closing) {
+      if (drawerRef.current?.contains(document.activeElement)) origin.current?.focus({ preventScroll: true });
+      morphSurface("player-drawer", origin.current, drawerRef.current, true);
+    } else if (drawerRef.current && origin.current) {
+      morphSurface("player-drawer", origin.current, drawerRef.current);
+    }
+  }, [closing]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -273,7 +284,7 @@ export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; 
   }, [onClose]);
 
   return (
-    <aside ref={drawerRef} className="np-drawer" style={{ "--np-hue": artworkHue } as CSSProperties} aria-label={t.player.panel}>
+    <aside ref={drawerRef} className="np-drawer" data-state={closing ? "closed" : "open"} inert={closing} style={{ "--np-hue": artworkHue } as CSSProperties} aria-label={t.player.panel}>
       <button className="np-icon-button np-drawer-close" type="button" aria-label={t.player.closePanel} onClick={onClose}><X size={18} aria-hidden="true" /></button>
       <PlayerPanels idPrefix="np-drawer" panel={panel} onPanel={onPanel} />
     </aside>

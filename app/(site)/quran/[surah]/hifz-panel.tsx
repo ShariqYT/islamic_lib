@@ -10,7 +10,7 @@ import type { HifzPlan, HifzSession } from "@/app/(site)/quran/use-recitation";
 
 const verseRepeatOptions = [1, 3, 5, 10, 0];
 const rangeRepeatOptions = [1, 2, 3, 0];
-const repeatLabel = (count: number) => count === 0 ? "Until stopped" : `${count} times`;
+const repeatLabel = (count: number) => count === 0 ? "Until stopped" : `${count} ${count === 1 ? "time" : "times"}`;
 
 /** Memorisation controls: a verse range, repeats per verse and per passage, and hide-the-text practice. */
 export function HifzPanel({ totalVerses, initialStart, session, hideArabic, onHideArabic, onStart, onStop }: {
@@ -51,13 +51,13 @@ export function HifzPanel({ totalVerses, initialStart, session, hideArabic, onHi
         <div className="ui-field">
           <span className="ui-label" id="hifz-verse-repeats">{h.repeatVerse}</span>
           <RadioGroup className="hifz-segments" value={String(verseRepeats)} onValueChange={(next) => setVerseRepeats(Number(next))} aria-labelledby="hifz-verse-repeats">
-            {verseRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</RadioItem>)}
+            {verseRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} ${count === 1 ? "time" : "times"}`}>{repeatLabel(count)}</RadioItem>)}
           </RadioGroup>
         </div>
         <div className="ui-field">
           <span className="ui-label" id="hifz-range-repeats">{h.repeatPassage}</span>
           <RadioGroup className="hifz-segments" value={String(rangeRepeats)} onValueChange={(next) => setRangeRepeats(Number(next))} aria-labelledby="hifz-range-repeats">
-            {rangeRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} times`}>{repeatLabel(count)}</RadioItem>)}
+            {rangeRepeatOptions.map((count) => <RadioItem key={count} type="button" value={String(count)}   aria-label={count === 0 ? "Until stopped" : `${count} ${count === 1 ? "time" : "times"}`}>{repeatLabel(count)}</RadioItem>)}
           </RadioGroup>
         </div>
       </div>

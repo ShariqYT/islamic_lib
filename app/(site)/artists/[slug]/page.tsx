@@ -73,7 +73,7 @@ async function ArtistContent({ params, searchParams }: PageProps) {
       <div className="section-kicker"><span>ARTIST</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
       <CollectionHero
         id="artist-name"
-        cover={<CollectionCover kind="artist" title={artist.name} size="lg" />}
+        cover={<CollectionCover kind="artist" title={artist.name} size="lg" artworkUrls={artist.tracks.map((track) => track.artworkUrl)} />}
         badge={<span className="ui-badge"><Mic2 size={13} aria-hidden="true" /> Artist</span>}
         title={artist.name}
         byline={artist.aliases.length > 0 ? <>Also known as {artist.aliases.join(" · ")}</> : undefined}
@@ -94,7 +94,7 @@ async function ArtistContent({ params, searchParams }: PageProps) {
         <SectionHeader id="artist-releases" title="Releases" description={`Albums published by ${artist.name}`} aside={<Link className="ui-btn ui-btn-ghost ui-btn-sm" href={`/search?artist=${encodeURIComponent(artist.name)}`}><Search size={14} aria-hidden="true" /> Search this artist</Link>} />
         {artist.albums.length ? <CollectionGrid label={`${artist.name} releases`}>
           {artist.albums.map((album) => <li key={album.slug}>
-            <CollectionCard kind="album" href={`/albums/${album.slug}`} title={album.title} subtitle={formatReleaseDate(album.releaseDate)} />
+            <CollectionCard kind="album" artworkUrls={artist.tracks.filter((track) => track.album?.slug === album.slug).map((track) => track.artworkUrl)} href={`/albums/${album.slug}`} title={album.title} subtitle={formatReleaseDate(album.releaseDate)} />
           </li>)}
         </CollectionGrid> : <div className="ui-empty library-empty-card"><span className="ui-empty-icon"><Disc3 size={24} aria-hidden="true" /></span><h3>No published albums yet.</h3><p>Singles by {artist.name} are listed under recordings below.</p></div>}
         {artist.albumPages > 1 && <nav className="ui-pagination ui-pager" aria-label={`${artist.name} release pages`}>

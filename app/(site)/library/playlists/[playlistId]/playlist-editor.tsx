@@ -140,7 +140,7 @@ export function PlaylistEditor({ initialPlaylist }: { initialPlaylist: Playlist 
     <>
       <CollectionHero
         id="playlist-title"
-        cover={<CollectionCover kind="playlist" title={saved.title} size="lg" />}
+        cover={<CollectionCover kind="playlist" title={saved.title} size="lg" artworkUrls={playerTracks.map((track) => track.artworkUrl)} />}
         badge={<PlaylistVisibilityBadge visibility={saved.visibility} />}
         title={saved.title}
         description={saved.description || undefined}

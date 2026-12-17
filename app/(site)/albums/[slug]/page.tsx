@@ -67,7 +67,7 @@ async function AlbumContent({ params, searchParams }: PageProps) {
       <div className="section-kicker"><span>RELEASE</span><span className="kicker-line" /> PUBLISHED CATALOG</div>
       <CollectionHero
         id="album-title"
-        cover={<CollectionCover kind="album" title={album.title} size="lg" artworkUrl={coverArtwork} />}
+        cover={<CollectionCover kind="album" title={album.title} size="lg" artworkUrl={coverArtwork} artworkUrls={album.tracks.map((track) => track.artworkUrl)} />}
         badge={<span className="ui-badge"><Disc3 size={13} aria-hidden="true" /> Album</span>}
         title={album.title}
         byline={<>by <Link href={`/artists/${album.artist.slug}`}>{album.artist.name}</Link></>}

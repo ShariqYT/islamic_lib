@@ -77,11 +77,15 @@ export async function HomeDiscovery() {
           <div className="sound-orbit orbit-one" aria-hidden="true" /><div className="sound-orbit orbit-two" aria-hidden="true" />
           <span className="floating-tag">{h.floatingTag}</span>
           <div className="sound-disc" aria-hidden="true"><div className="disc-label"><AudioLines size={45} strokeWidth={1.4} /><span>ISLAMIC<br />LIB</span><i /></div></div>
+          {feature?.artworkUrl ? <div className="home-hero-artwork-wrap" aria-hidden="true"><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="home-hero-artwork" /></div> : null}
           {feature ? (
             <div className="glass-listening-card">
               <div className="listening-card-top"><span className="live-dot" /> {h.spotlightKicker} · {feature.language.toUpperCase()} <Headphones size={16} /></div>
-              <h2><Link prefetch={false} href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2>
-              <p className="listening-card-artist"><Link prefetch={false} href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {formatDuration(feature.durationSeconds)}</p>
+              <div className="home-feature-identity">
+                <Link prefetch={false} className="home-feature-art-link" href={`/tracks/${feature.slug}`} tabIndex={-1} aria-hidden="true"><CatalogArtwork src={feature.artworkUrl} title={feature.title} className="home-feature-art" /></Link>
+                <div><h2><Link prefetch={false} href={`/tracks/${feature.slug}`}>{feature.title}</Link></h2>
+                <p className="listening-card-artist"><Link prefetch={false} href={`/artists/${feature.primaryArtist.slug}`}>{feature.primaryArtist.name}</Link> · {formatDuration(feature.durationSeconds)}</p></div>
+              </div>
               <div className="sound-visualizer" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <i key={i} style={{ height: `${12 + ((i * 17 + 9) % 37)}px`, animationDelay: `${i * -0.13}s` }} />)}</div>
               <div className="listening-card-footer">
                 <Link prefetch={false} href={`/tracks/${feature.slug}`}>{h.openRecording} <ArrowRight size={15} /></Link>
@@ -93,15 +97,6 @@ export async function HomeDiscovery() {
           )}
           <span className="floating-note">{h.floatingNote}</span>
         </div>
-      </section>
-
-      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
-        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
-        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
-      </section>
-
-      <section className="discovery-statement" aria-label={h.statementLabel}>
-        <p data-motion="words-scrub">{h.statement}</p>
       </section>
 
       <nav className="discovery-browse" aria-label={h.browseLabel}>
@@ -139,6 +134,7 @@ export async function HomeDiscovery() {
                   kind="artist"
                   href={`/artists/${encodeURIComponent(artist.slug)}`}
                   title={artist.name}
+                  artworkUrls={[...primaryGrid, ...recentAdditions].filter((track) => track.primaryArtist.slug === artist.slug).map((track) => track.artworkUrl)}
                   meta={recordingCounts[artist.slug] === undefined ? undefined : fill(recordingCounts[artist.slug] === 1 ? h.artistOneRecording : h.artistRecordings, { count: recordingCounts[artist.slug] })}
                 />
               </li>
@@ -169,6 +165,15 @@ export async function HomeDiscovery() {
           <span>{h.remindersBody}</span>
           <span className="discovery-companion-link">{h.remindersLink} <ArrowRight size={15} aria-hidden="true" /></span>
         </Link>
+      </section>
+
+      <section id="website-statistics" className="home-website-stats" aria-labelledby="home-statistics-title">
+        <div className="discovery-section-heading"><div><p className="discovery-eyebrow">OUR COMMUNITY</p><h2 id="home-statistics-title">IslamicLib in numbers<span>.</span></h2><p>Recorded activity and the catalog we share together.</p></div></div>
+        <Suspense fallback={<p role="status">Loading statistics…</p>}><WebsiteStatsPanel /></Suspense>
+      </section>
+
+      <section className="discovery-statement" aria-label={h.statementLabel}>
+        <p data-motion="words-scrub">{h.statement}</p>
       </section>
 
       <section className="discovery-invitation"><div className="discovery-invitation-icon"><Headphones size={35} strokeWidth={1} /></div><div><p className="discovery-eyebrow">{h.invitationEyebrow}</p><h2>{h.invitationLine1}<br /><em>{h.invitationLine2}</em></h2><p>{h.invitationBody}</p></div><Link prefetch={false} className="button" href="/creators">{h.meetVoices} <ArrowRight size={16} /></Link></section>

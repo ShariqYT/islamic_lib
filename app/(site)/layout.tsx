@@ -23,6 +23,8 @@ import { jsonLdGraph, organizationNode, websiteNode } from "@/lib/seo/json-ld";
 // Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
 // Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
 import "@fontsource-variable/inter/opsz.css";
+// A self-hosted editorial face reserved for the brand wordmark.
+import "@fontsource-variable/playfair-display/wght.css";
 import "@fontsource-variable/inter/opsz-italic.css";
 import "@fontsource-variable/noto-naskh-arabic/index.css";
 import "@fontsource-variable/noto-nastaliq-urdu/index.css";
@@ -40,6 +42,8 @@ import "../styles/collections.css";
 import "../styles/admin.css";
 import "../styles/website-stats.css";
 import "../styles/navigation.css";
+import "../styles/quick-search.css";
+import "../styles/auth-pages.css";
 import "../styles/player.css";
 import "../styles/quran.css";
 import "../styles/motion.css";
@@ -48,12 +52,19 @@ import "../styles/typography.css";
 import "../styles/performance.css";
 // Load once, after theme/component layers, for consistent direct and client navigation.
 import "../styles/worship.css";
+import "../styles/footer.css";
+import "../styles/home.css";
+import "../styles/explore.css";
+import "../styles/trending.css";
+import "../styles/new-releases.css";
+import "../styles/mini-player.css";
+import "../styles/brand.css";
 
 const OG_IMAGE = {
-  url: "/brand/islamiclib-opengraph.png?v=islamiclib",
+  url: "/brand/islamiclib-opengraph.png?v=midnight-1200",
   width: 1200,
   height: 630,
-  alt: "IslamicLib — Less noise. More soul. An indigo and mint listening space with an open arch and sound wave.",
+  alt: "IslamicLib — Your premium nasheed library. Listen online and offline on mobile and desktop.",
 };
 
 const SITE_KEYWORDS = [
@@ -87,12 +98,12 @@ export const metadata: Metadata = {
   generator: "Next.js",
   icons: {
     icon: [
-      { url: "/brand/icon-512.png?v=islamiclib", type: "image/png", sizes: "512x512" },
-      { url: "/icon.svg?v=islamiclib", type: "image/svg+xml", sizes: "512x512" },
-      { url: "/brand/icon-192.png?v=islamiclib", type: "image/png", sizes: "192x192" },
+      { url: "/brand/icon-512.png?v=arch-book-1", type: "image/png", sizes: "512x512" },
+      { url: "/icon.svg?v=arch-book-1", type: "image/svg+xml", sizes: "512x512" },
+      { url: "/brand/icon-192.png?v=arch-book-1", type: "image/png", sizes: "192x192" },
     ],
-    shortcut: [{ url: "/brand/icon-512.png?v=islamiclib", type: "image/png", sizes: "512x512" }],
-    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+    shortcut: [{ url: "/brand/icon-512.png?v=arch-book-1", type: "image/png", sizes: "512x512" }],
+    apple: [{ url: "/apple-icon.png?v=arch-book-1", sizes: "180x180", type: "image/png" }],
   },
   title: {
     default: "IslamicLib — Discover devotional recordings",

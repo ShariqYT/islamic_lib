@@ -1,8 +1,5 @@
 "use client";
 
-import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
-
-
 import Link from "next/link";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -11,6 +8,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
 import { BellRing, BookOpen, ChevronDown, Compass, Copyright, Disc3, FileText, Flame, Info, Library, ListMusic, LogIn, Menu, MessageSquare, Mic2, Moon, PartyPopper, Radio, Search, ShieldCheck, Smartphone, UploadCloud, UserPlus, X } from "lucide-react";
 import { useHydrated } from "@/app/ui/use-hydrated";
+import { morphSurface } from "@/app/ui/morph-surface";
 import { hasAdminAccess, hasPermission } from "@/lib/auth/permissions";
 import { InstallAppButton } from "@/app/ui/install-app";
 import { useI18n } from "@/app/ui/i18n";
@@ -49,6 +47,28 @@ export function SiteNavigation() {
   const role = session?.user?.role;
   const canUseLibrary = role ? hasPermission(role, "library:manage-own") : false;
   const canOpenAdmin = role ? hasAdminAccess(role) : false;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreCloseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const moreOpenedByHover = useRef(false);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
+  const morePanelRef = useRef<HTMLDivElement>(null);
+  function closeMore() {
+    morphSurface("more", moreTriggerRef.current, morePanelRef.current, true);
+    setMoreOpen(false);
+  }
+  function cancelMoreClose() { clearTimeout(moreCloseTimer.current); }
+  function openMoreOnHover(event: React.PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    cancelMoreClose();
+    if (!moreOpen) moreOpenedByHover.current = true;
+    setMoreOpen(true);
+  }
+  function closeMoreAfterHover(event: React.PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    cancelMoreClose();
+    moreCloseTimer.current = setTimeout(closeMore, 220);
+  }
+  useEffect(() => () => clearTimeout(moreCloseTimer.current), []);
   const [openPathname, setOpenPathname] = useState<string | null>(null);
   const open = openPathname === pathname;
   const panelId = useId();
@@ -93,6 +113,13 @@ export function SiteNavigation() {
       ],
     },
   ];
+  // Split the long discovery column so the desktop directory stays compact.
+  const desktopLinkGroups = [
+    { title: t.footer.discover, links: publicLinkGroups[0].links.slice(0, 5) },
+    { title: t.nav.listen, links: publicLinkGroups[0].links.slice(5) },
+    publicLinkGroups[1],
+    publicLinkGroups[2],
+  ];
   const mobileExtraGroups = [
     {
       title: t.footer.community,
@@ -133,17 +160,17 @@ export function SiteNavigation() {
       {primaryLinks.map(({ href, key }) => <Link prefetch={false} href={href} key={href} aria-current={isActive(pathname, href) ? "page" : undefined}>{t.nav[key]}</Link>)}
       <Link prefetch={false} href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined}>{t.routes.prayerGuide}</Link>
       <Link prefetch={false} href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined}>{t.routes.dua}</Link>
-      <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Root modal={false} open={moreOpen} onOpenChange={(next) => { cancelMoreClose(); if (next) { moreOpenedByHover.current = false; setMoreOpen(true); } else closeMore(); }}>
         <DropdownMenu.Trigger asChild>
-          <button className="nav-more-trigger" type="button" aria-label={t.nav.moreLinks}>
+          <button ref={moreTriggerRef} className="nav-more-trigger" type="button" aria-label={t.nav.moreLinks} onPointerEnter={openMoreOnHover} onPointerLeave={closeMoreAfterHover}>
             <span>{t.nav.more}</span><ChevronDown size={13} aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="public-nav-menu" align="center" side="bottom" sideOffset={12} collisionPadding={14} aria-label={t.nav.moreLinks}>
+          <DropdownMenu.Content ref={morePanelRef} {...{ onPlaced: () => morphSurface("more", moreTriggerRef.current, morePanelRef.current) }} className="public-nav-menu" align="center" side="bottom" sideOffset={12} collisionPadding={14} aria-label={t.nav.moreLinks} onPointerEnter={openMoreOnHover} onPointerLeave={closeMoreAfterHover} {...{ onOpenAutoFocus: (event: Event) => { if (moreOpenedByHover.current) event.preventDefault(); } }} onCloseAutoFocus={(event) => { if (moreOpenedByHover.current) event.preventDefault(); }}>
             <p className="public-nav-menu-kicker">{t.nav.moreLinks}</p>
             <div className="public-nav-menu-grid">
-              {publicLinkGroups.map((group) => <section className="public-nav-menu-group" key={group.title}>
+              {desktopLinkGroups.map((group) => <section className="public-nav-menu-group" key={group.title}>
                 <DropdownMenu.Group>
                   <DropdownMenu.Label className="public-nav-menu-title">{group.title}</DropdownMenu.Label>
                   <div className="public-nav-menu-links">
@@ -172,16 +199,20 @@ export function SiteNavigation() {
         {open ? <X size={19} /> : <Menu size={19} />}
       </span>
     </button></Collapsible.Trigger>
-    <Collapsible.Content forceMount asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" data-state={open ? "open" : "closed"} hidden={!open}>
+    <Collapsible.Content asChild><div ref={panelRef} id={panelId} className="mobile-nav-panel" inert={!open} aria-hidden={!open}>
       <nav aria-label={t.nav.mobile}>
         <p className="mobile-nav-heading">{t.nav.listen}</p>
-        <Link prefetch={false} className="mobile-worship-link" href="/prayer-guide" aria-current={isActive(pathname, "/prayer-guide") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.prayerGuide} <UiArrowUpRight size={15} aria-hidden="true" /></Link>
-        <Link prefetch={false} className="mobile-worship-link" href="/dua" aria-current={isActive(pathname, "/dua") ? "page" : undefined} onClick={() => setOpenPathname(null)}>{t.routes.dua} <UiArrowUpRight size={15} aria-hidden="true" /></Link>
         <ul className="mobile-nav-grid">
           {[...primaryLinks, ...secondaryLinks].map(({ href, key, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index } as CSSProperties}>
             <Link prefetch={false} href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
               <span className="mobile-nav-icon" aria-hidden="true"><Icon size={18} /></span>
               <span className="mobile-nav-copy"><strong>{key === "ramadan" ? t.footer.ramadan : t.nav[key]}</strong><small>{t.nav.hints[key]}</small></span>
+            </Link>
+          </li>)}
+          {[{ href: "/prayer-guide", label: t.routes.prayerGuide, icon: BookOpen }, { href: "/dua", label: t.routes.dua, icon: Moon }].map(({ href, label, icon: Icon }, index) => <li key={href} style={{ "--nav-index": index + 5 } as CSSProperties}>
+            <Link prefetch={false} href={href} aria-current={isActive(pathname, href) ? "page" : undefined} onClick={() => setOpenPathname(null)}>
+              <span className="mobile-nav-icon" aria-hidden="true"><Icon size={18} /></span>
+              <span className="mobile-nav-copy"><strong>{label}</strong></span>
             </Link>
           </li>)}
         </ul>

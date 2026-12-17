@@ -1,3 +1,4 @@
+import { AuthMotion } from "@/app/ui/auth-motion";
 import type { Metadata } from "next";
 import { KeyRound } from "lucide-react";
 import { ResetRequestForm } from "@/app/(site)/forgot-password/reset-request-form";
@@ -6,7 +7,7 @@ export const metadata: Metadata = { title: "Reset your password", robots: { inde
 
 export default function ForgotPasswordPage() {
   return (
-    <main className="auth-page auth-page-single page-width">
+    <AuthMotion><main className="auth-page auth-page-single page-width">
       <section className="auth-card" aria-labelledby="forgot-title">
         <span className="auth-single-icon" aria-hidden="true"><KeyRound size={24} /></span>
         <p className="section-kicker"><span>ACCOUNT ACCESS</span><span className="kicker-line" /></p>
@@ -14,6 +15,6 @@ export default function ForgotPasswordPage() {
         <p className="auth-description">Enter the address on your account. If it is active and verified, we’ll email you a one-time reset link.</p>
         <ResetRequestForm />
       </section>
-    </main>
+    </main></AuthMotion>
   );
 }

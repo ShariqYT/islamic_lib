@@ -66,9 +66,19 @@ it('provides a native launch background and early WebView fallback before React 
   const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
   expect(manifest).toContain('android:theme="@style/Theme.IslamicLib.Launch"');
   expect(theme).toContain('@drawable/islamiclib_launch_background');
+  const emblem = readFileSync(`${base}res/drawable/islamiclib_launch_emblem.xml`, 'utf8');
+  expect(emblem).toContain('M111,337');
+  expect(html).toContain('M111 337');
   expect(theme31).toContain('android:windowSplashScreenAnimatedIcon');
   expect(theme31).toContain('android:windowSplashScreenBackground');
-  expect(config.app.windows[0].backgroundColor.toLowerCase()).toBe('#160f14');
+  expect(config.app.windows[0].backgroundColor.toLowerCase()).toBe('#1b234b');
   expect(html).toContain('class="launch-fallback"');
   expect(html).toContain('IslamicLib is starting');
+});
+
+it('constrains release notes and wraps table content on small screens', () => {
+  const css = readFileSync('src/style.css', 'utf8');
+  expect(css).toContain('.android-update-card,.update-release-notes,.update-release-markdown,.update-release-table{min-width:0;max-width:100%');
+  expect(css).toContain('.update-release-table table{width:100%;min-width:0;table-layout:fixed}');
+  expect(css).toContain('overflow-wrap:anywhere;word-break:break-word');
 });

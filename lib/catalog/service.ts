@@ -449,6 +449,15 @@ export async function listNewReleases(page = 1, limit = 24) {
       items: [
         { $skip: (page - 1) * limit },
         { $limit: limit },
+        { $lookup: {
+          from: TrackModel.collection.name,
+          let: { albumId: "$_id", artistId: "$primaryArtist" },
+          pipeline: [
+            { $match: { artworkObjectKey: { $exists: true, $nin: [null, ""] }, status: "PUBLISHED", $expr: { $and: [{ $eq: ["$album", "$$albumId"] }, { $eq: ["$primaryArtist", "$$artistId"] }] } } },
+            { $sort: { _id: 1 } }, { $limit: 3 }, { $project: { _id: 0, slug: 1 } },
+          ],
+          as: "artworkTracks",
+        } },
         { $project: {
           _id: 0,
           id: { $toString: "$_id" },
@@ -456,6 +465,7 @@ export async function listNewReleases(page = 1, limit = 24) {
           slug: 1,
           releaseDate: 1,
           trackCount: 1,
+          artworkTracks: 1,
           artist: { name: "$artist.name", slug: "$artist.slug" },
         } },
       ],
@@ -463,7 +473,7 @@ export async function listNewReleases(page = 1, limit = 24) {
     } },
   ]);
   const total = Number(result?.total?.[0]?.value ?? 0);
-  return { items: (result?.items ?? []) as NewReleaseSummary[], page, limit, total, pages: Math.ceil(total / limit) };
+  return { items: ((result?.items ?? []) as (NewReleaseSummary & { artworkTracks?: { slug: string }[] })[]).map(({ artworkTracks, ...album }) => ({ ...album, artworkUrls: (artworkTracks ?? []).map((track) => `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork`) })), page, limit, total, pages: Math.ceil(total / limit) };
 }
 
 export interface NewReleaseSummary {

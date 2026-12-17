@@ -128,7 +128,9 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   context.fillText(input.kicker.toUpperCase(), WIDTH / 2, 170);
   spaced.letterSpacing = "0px";
 
-  let y = 260;
+  // Short verses sit in the visual centre instead of leaving a large empty lower half.
+  const shortPassage = (input.primary?.text.length ?? 0) < 100 && (input.secondary?.length ?? 0) < 180;
+  let y = shortPassage ? 400 : 260;
   const contentWidth = WIDTH - 220;
   if (input.primary) {
     const rtl = input.primary.script !== "latin";

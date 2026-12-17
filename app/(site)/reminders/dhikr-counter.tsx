@@ -1,4 +1,5 @@
 "use client";
+import { AnimatedNumber } from "@/app/ui/animated-number";
 import { RadioGroup, RadioItem } from "@/app/ui/radio-group";
 import { Toggle } from "@/app/ui/toggle";
 
@@ -119,8 +120,8 @@ export function DhikrCounter() {
           <circle className="dhikr-progress" cx="100" cy="100" r={radius} strokeDasharray={circumference} strokeDashoffset={circumference * (1 - progress)} />
         </svg>
         <span className="dhikr-bead-inner">
-          <span className="dhikr-arabic quran-text" lang="ar" dir="rtl">{phrase.arabic}</span>
-          <strong className="dhikr-count" aria-live="polite">{hydrated ? lap || (count ? state.target : 0) : 0}</strong>
+          <span className="dhikr-arabic" lang="ar" dir="rtl">{phrase.arabic}</span>
+          <strong className="dhikr-count" aria-live="polite"><AnimatedNumber value={hydrated ? lap || (count ? state.target : 0) : 0} /></strong>
           <small>of {state.target}{rounds ? ` · ${rounds} ${rounds === 1 ? "round" : "rounds"}` : ""}</small>
         </span>
       </button>
@@ -131,7 +132,7 @@ export function DhikrCounter() {
         </div>
         <button className="ui-btn ui-btn-ghost ui-btn-sm" type="button" onClick={reset} disabled={!count}><RotateCcw size={13} aria-hidden="true" /> Reset</button>
       </div>
-      <p className="dhikr-tally">{hydrated ? <>Today: <strong>{todayTotal.toLocaleString("en")}</strong> · All time on this device: <strong>{state.lifetime.toLocaleString("en")}</strong></> : "\u00a0"}</p>
+      <p className="dhikr-tally">{hydrated ? <>Today: <strong><AnimatedNumber value={todayTotal} grouped /></strong> · All time on this device: <strong><AnimatedNumber value={state.lifetime} grouped /></strong></> : "\u00a0"}</p>
     </div>
   );
 }

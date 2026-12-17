@@ -7,6 +7,8 @@ import { JsonLd } from "@/app/ui/json-ld";
 import { pageMetadata } from "@/lib/seo/site";
 import { breadcrumbNode, jsonLdGraph, quranChapterNode } from "@/lib/seo/json-ld";
 
+export const instant = false;
+
 type Props = { params: Promise<{ surah: string }> };
 
 function surahNumber(raw: string) {

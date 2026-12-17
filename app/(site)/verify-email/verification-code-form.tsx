@@ -4,6 +4,8 @@ import { ArrowRight as UiArrowRight } from "lucide-react";
 
 
 import Link from "next/link";
+import { AuthPending } from "@/app/ui/auth-pending";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { showToast } from "@/app/ui/toast-viewport";
 
@@ -130,9 +132,10 @@ export function VerificationCodeForm({ initialEmail = "", showContinueLink = fal
         <span className="verification-code-hint" id="verification-code-hint">You can paste the code from your email.</span>
         {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
         <button className="button button-dark auth-submit" type="submit" disabled={pending || resendPending || code.length !== 8}>
-          {pending ? "Verifying…" : "Verify email"}<UiArrowRight size={16} aria-hidden="true" />
+          {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Verifying…</> : <>Verify email<UiArrowRight size={16} aria-hidden="true" /></>}
         </button>
       </form>
+      <AuthPending pending={pending || resendPending} message={resendPending ? "Sending another verification code…" : "Verifying your email…"} />
       <div className="verification-code-actions">
         <button className="verification-resend-button" type="button" onClick={resendCode} disabled={resendPending || pending || resendCooldown > 0 || !email}>
           {resendPending ? "Sending…" : resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend code"}

@@ -99,7 +99,7 @@ body { background-image: radial-gradient(ellipse at 90% 8%,rgba(133, 153, 255,.1
 .brand { min-width: 0; }
 .brand-name { font-family: var(--font-sans); font-weight: 750; font-size: 18px; letter-spacing: -.035em; }
 .brand-name span { font-weight: 400; }
-.brand-mark svg rect { fill: #5061b5; }
+/* The mark retains its own theme-matched gradient. */
 .main-nav { gap: 24px; }
 .main-nav a { font-size: 12px; }
 .header-actions { gap: 9px; }

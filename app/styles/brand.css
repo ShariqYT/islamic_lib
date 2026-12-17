@@ -1,0 +1,3 @@
+/* A distinctive self-hosted editorial wordmark, separate from the interface typeface. */
+.brand .brand-name { font-family: "Playfair Display Variable", "Playfair Display", Georgia, serif; font-optical-sizing: auto; font-weight: 700; letter-spacing: -.045em; line-height: 1.1; }
+.brand .brand-name span { font-weight: 700; }

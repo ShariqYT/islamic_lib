@@ -4,6 +4,8 @@ import { ArrowRight as UiArrowRight } from "lucide-react";
 
 
 import Link from "next/link";
+import { AuthPending } from "@/app/ui/auth-pending";
+import { PasswordInput } from "@/app/ui/password-input";
 import { useI18n } from "@/app/ui/i18n";
 import { en } from "@/lib/i18n/dictionaries/en";
 import { useActionState, useEffect, useRef, type FormEvent } from "react";
@@ -41,21 +43,22 @@ export function LoginForm({ callbackUrl = "/library", adminOnly = false }: { cal
   }
 
   return (
-    <form className={`auth-form${adminOnly ? " admin-login-form" : ""}`} action={formAction} onSubmit={protectDuplicateSubmit} aria-busy={pending}>
+    <form className={`auth-form${adminOnly ? " admin-login-form" : ""}`} action={formAction} onSubmit={protectDuplicateSubmit} >
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
       {adminOnly ? <input type="hidden" name="adminOnly" value="true" /> : null}
       <label htmlFor="email">{a.email}</label>
       <input id="email" name="email" type="email" autoComplete={adminOnly ? "username" : "email"} required maxLength={254} placeholder={adminOnly ? "admin@yourdomain.com" : undefined} />
       <label htmlFor="password">{a.password}</label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
+      <PasswordInput id="password" name="password" autoComplete="current-password" required maxLength={128} />
       {state.error ? <p className="form-message form-error" role="alert">{state.error}</p> : null}
       <button className="button button-dark auth-submit" type="submit" disabled={pending || Boolean(state.redirectTo)} aria-live="polite">
-        {pending
+        {pending || state.redirectTo
           ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Signing in…</>
           : adminOnly
             ? <><ShieldCheck size={16} aria-hidden="true" /> Sign in to admin</>
             : <>{a.signInTitle}<UiArrowRight size={16} aria-hidden="true" /></>}
       </button>
+      <AuthPending pending={pending || Boolean(state.redirectTo)} message={state.redirectTo ? "Sign-in successful. Taking you to your account…" : "Signing you in securely…"} />
       {adminOnly ? null : <>
         <p className="auth-recovery"><Link href="/forgot-password">{a.forgot}</Link></p>
         <p className="auth-switch">{a.newHere} <Link href="/register">{a.createAccount}</Link></p>

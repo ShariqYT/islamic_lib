@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100"><defs><clipPath id="board-hero"><rect x="24" y="24" width="1552" height="410" rx="28"/></clipPath></defs><rect width="1600" height="1100" fill="#F5F7FC"/><rect x="24" y="24" width="1552" height="410" rx="28" fill="#11172E"/><circle cx="1260" cy="80" r="300" fill="#5360A8" opacity=".15" clip-path="url(#board-hero)"/><svg x="210" y="96" width="260" height="260" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="brand-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5360A8"/><stop offset="1" stop-color="#1B234B"/></linearGradient>
+    <linearGradient id="brand-arch" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5F3E9"/><stop offset=".55" stop-color="#EDE3C6"/><stop offset="1" stop-color="#D4AF60"/></linearGradient>
+    <linearGradient id="brand-book" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5E8BF"/><stop offset="1" stop-color="#C59A48"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#brand-bg)"/>
+  <g id="mark-symbol">
+    <path d="M126 315v-66c0-73 52-113 130-164 78 51 130 91 130 164v66" fill="none" stroke="url(#brand-arch)" stroke-width="27" stroke-linejoin="round"/>
+    <path d="M111 337c59-9 106 8 145 56 39-48 86-65 145-56l-12 27c-55-5-98 15-133 58-35-43-78-63-133-58z" fill="url(#brand-book)"/>
+    <path d="M145 317c44 1 81 17 111 51 30-34 67-50 111-51" fill="none" stroke="#BEEBD7" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M214 239v45M256 211v86M298 239v45" fill="none" stroke="#BEEBD7" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg><text x="515" y="258" fill="#F5F3E9" font-family="Georgia, serif" font-size="128" letter-spacing="-4">IslamicLib</text><path d="M520 313h76" stroke="#D4AF60" stroke-width="2"/><text x="620" y="321" fill="#BEEBD7" font-family="Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="5">LESS NOISE. MORE SOUL.</text><path d="M1070 313h76" stroke="#D4AF60" stroke-width="2"/>
+<rect x="24" y="454" width="760" height="252" rx="24" fill="#FFFFFF" stroke="#DAE0EE"/><svg x="80" y="500" width="150" height="150" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="brand-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5360A8"/><stop offset="1" stop-color="#1B234B"/></linearGradient>
+    <linearGradient id="brand-arch" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5F3E9"/><stop offset=".55" stop-color="#EDE3C6"/><stop offset="1" stop-color="#D4AF60"/></linearGradient>
+    <linearGradient id="brand-book" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5E8BF"/><stop offset="1" stop-color="#C59A48"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#brand-bg)"/>
+  <g id="mark-symbol">
+    <path d="M126 315v-66c0-73 52-113 130-164 78 51 130 91 130 164v66" fill="none" stroke="url(#brand-arch)" stroke-width="27" stroke-linejoin="round"/>
+    <path d="M111 337c59-9 106 8 145 56 39-48 86-65 145-56l-12 27c-55-5-98 15-133 58-35-43-78-63-133-58z" fill="url(#brand-book)"/>
+    <path d="M145 317c44 1 81 17 111 51 30-34 67-50 111-51" fill="none" stroke="#BEEBD7" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M214 239v45M256 211v86M298 239v45" fill="none" stroke="#BEEBD7" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg><text x="250" y="575" fill="#1B234B" font-family="Georgia, serif" font-size="70" letter-spacing="-2">IslamicLib</text><text x="255" y="615" fill="#5360A8" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="4">LESS NOISE. MORE SOUL.</text>
+<rect x="804" y="454" width="772" height="252" rx="24" fill="#1B234B"/><svg x="858" y="500" width="150" height="150" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="brand-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5360A8"/><stop offset="1" stop-color="#1B234B"/></linearGradient>
+    <linearGradient id="brand-arch" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5F3E9"/><stop offset=".55" stop-color="#EDE3C6"/><stop offset="1" stop-color="#D4AF60"/></linearGradient>
+    <linearGradient id="brand-book" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5E8BF"/><stop offset="1" stop-color="#C59A48"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#brand-bg)"/>
+  <g id="mark-symbol">
+    <path d="M126 315v-66c0-73 52-113 130-164 78 51 130 91 130 164v66" fill="none" stroke="url(#brand-arch)" stroke-width="27" stroke-linejoin="round"/>
+    <path d="M111 337c59-9 106 8 145 56 39-48 86-65 145-56l-12 27c-55-5-98 15-133 58-35-43-78-63-133-58z" fill="url(#brand-book)"/>
+    <path d="M145 317c44 1 81 17 111 51 30-34 67-50 111-51" fill="none" stroke="#BEEBD7" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M214 239v45M256 211v86M298 239v45" fill="none" stroke="#BEEBD7" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg><text x="1028" y="575" fill="#F5F3E9" font-family="Georgia, serif" font-size="70" letter-spacing="-2">IslamicLib</text><text x="1032" y="615" fill="#BEEBD7" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="4">LESS NOISE. MORE SOUL.</text>
+<rect x="24" y="726" width="340" height="340" rx="24" fill="#FFFFFF" stroke="#DAE0EE"/><svg x="94" y="770" width="200" height="200" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="brand-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5360A8"/><stop offset="1" stop-color="#1B234B"/></linearGradient>
+    <linearGradient id="brand-arch" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5F3E9"/><stop offset=".55" stop-color="#EDE3C6"/><stop offset="1" stop-color="#D4AF60"/></linearGradient>
+    <linearGradient id="brand-book" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5E8BF"/><stop offset="1" stop-color="#C59A48"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#brand-bg)"/>
+  <g id="mark-symbol">
+    <path d="M126 315v-66c0-73 52-113 130-164 78 51 130 91 130 164v66" fill="none" stroke="url(#brand-arch)" stroke-width="27" stroke-linejoin="round"/>
+    <path d="M111 337c59-9 106 8 145 56 39-48 86-65 145-56l-12 27c-55-5-98 15-133 58-35-43-78-63-133-58z" fill="url(#brand-book)"/>
+    <path d="M145 317c44 1 81 17 111 51 30-34 67-50 111-51" fill="none" stroke="#BEEBD7" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M214 239v45M256 211v86M298 239v45" fill="none" stroke="#BEEBD7" stroke-width="20" stroke-linecap="round"/>
+  </g>
+</svg><text x="194" y="1016" text-anchor="middle" fill="#5360A8" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2">APP ICON</text>
+<rect x="384" y="726" width="1192" height="340" rx="24" fill="#FFFFFF" stroke="#DAE0EE"/><text x="434" y="784" fill="#1B234B" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="2">WEBSITE PALETTE</text>
+<circle cx="490" cy="875" r="48" fill="#1B234B"/><circle cx="730" cy="875" r="48" fill="#5360A8"/><circle cx="970" cy="875" r="48" fill="#BEEBD7"/><circle cx="1210" cy="875" r="48" fill="#D4AF60"/><circle cx="1450" cy="875" r="48" fill="#F5F3E9" stroke="#D3D8EC"/>
+<g fill="#1B234B" font-family="Arial, sans-serif" font-size="16" text-anchor="middle"><text x="490" y="960">Midnight</text><text x="490" y="986">#1B234B</text><text x="730" y="960">Indigo</text><text x="730" y="986">#5360A8</text><text x="970" y="960">Mint</text><text x="970" y="986">#BEEBD7</text><text x="1210" y="960">Gold</text><text x="1210" y="986">#D4AF60</text><text x="1450" y="960">Ivory</text><text x="1450" y="986">#F5F3E9</text></g></svg>

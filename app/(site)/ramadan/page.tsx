@@ -3,12 +3,13 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { Suspense, type CSSProperties } from "react";
 import { io } from "next/cache";
-import { ArrowRight, BellRing, BookOpen, Compass, PartyPopper } from "lucide-react";
+import { ArrowRight, BellRing, BookOpen, Compass, Moon, PartyPopper } from "lucide-react";
 import { RamadanDashboard } from "@/app/(site)/ramadan/ramadan-dashboard";
 import { TrackCard, TrackList } from "@/app/ui/track-card";
 import { StationPlayButton } from "@/app/(site)/stations/station-play-button";
 import { searchPublishedTracks } from "@/lib/catalog/service";
 import { moodDetails, type Mood } from "@/lib/catalog/sound";
+import { WorshipShell } from "@/app/ui/worship-shell";
 import { pageMetadata } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -57,13 +58,15 @@ export default async function RamadanPage() {
   const t = await getDictionary();
   const r = t.ramadan;
   return (
-    <main className="subpage page-width ramadan-page">
+    <WorshipShell><main className="subpage page-width ramadan-page worship-page">
       <div className="section-kicker"><span>{r.kicker}</span><span className="kicker-line" /> {r.kickerNote}</div>
       <div className="subpage-heading">
         <p className="eyebrow"><span className="eyebrow-dot" /> {r.eyebrow}</p>
         <h1>{r.titleLine1}<br /><em>{r.titleLine2}</em></h1>
         <p className="subpage-lede">{r.lede}</p>
         <nav className="reminders-jump" aria-label={r.related}>
+          <Link className="ui-chip" href="/prayer-guide"><BookOpen size={14} aria-hidden="true" /> Prayer guide</Link>
+          <Link className="ui-chip" href="/dua"><Moon size={14} aria-hidden="true" /> Dua collection</Link>
           <Link className="ui-chip" href="/reminders#prayer-times"><BellRing size={14} aria-hidden="true" /> {r.prayerLink}</Link>
           <Link className="ui-chip" href="/reminders#qibla"><Compass size={14} aria-hidden="true" /> {t.reminders.qibla}</Link>
           <Link className="ui-chip" href="/quran"><BookOpen size={14} aria-hidden="true" /> {r.khatamLink}</Link>
@@ -72,6 +75,6 @@ export default async function RamadanPage() {
       <RamadanDashboard />
       <Suspense fallback={<div className="ramadan-shelf-skeleton" aria-hidden="true" />}><SeasonalShelf mood="RAMADAN" /></Suspense>
       <Suspense fallback={<div className="ramadan-shelf-skeleton" aria-hidden="true" />}><SeasonalShelf mood="EID" /></Suspense>
-    </main>
+    </main></WorshipShell>
   );
 }

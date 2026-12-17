@@ -3,9 +3,10 @@ import { Toggle } from "@/app/ui/toggle";
 
 
 import Link from "next/link";
+import { morphSurface } from "@/app/ui/morph-surface";
 import { Slider } from "@/app/ui/slider";
 import { useI18n } from "@/app/ui/i18n";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Airplay, Cast, Check, Disc3, Flag, Heart, Link2, ListMusic, LoaderCircle, MoonStar, MoreHorizontal, Pause, Play, Repeat, Repeat1, Shuffle,
@@ -125,16 +126,19 @@ export function SleepTimerMenu({ showLabel = false }: { showLabel?: boolean }) {
   const { sleepTimerMode, sleepTimerEndsAt, setSleepTimer } = usePlayerUi();
   const remaining = useCountdown(sleepTimerEndsAt);
   const active = sleepTimerMode !== "off";
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const label = sleepTimerMode === "end" ? "Ends after this recording" : remaining !== null ? `Stops in ${formatTime(remaining)}` : "Sleep timer";
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => { if (!next) morphSurface("sleep-timer", trigger.current, surface.current, true); setOpen(next); }}>
       <DropdownMenu.Trigger asChild>
-        <button className={`np-icon-button${showLabel ? " np-labelled-button" : ""}`} type="button" aria-label={`Sleep timer${active ? `: ${label}` : ""}`} data-active={active ? "true" : undefined}>
+        <button ref={trigger} className={`np-icon-button${showLabel ? " np-labelled-button" : ""}`} type="button" aria-label={`Sleep timer${active ? `: ${label}` : ""}`} data-active={active ? "true" : undefined}>
           <MoonStar size={17} aria-hidden="true" />{showLabel ? <span>{active ? label : "Sleep timer"}</span> : null}
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="ui-menu np-menu" side="top" align="center" sideOffset={10} collisionPadding={12}>
+        <DropdownMenu.Content ref={surface} {...{ onPlaced: () => morphSurface("sleep-timer", trigger.current, surface.current) }} className="ui-menu np-menu np-sleep-menu" side="top" align="center" sideOffset={10} collisionPadding={12}>
           <DropdownMenu.Label className="ui-menu-label">Sleep timer{active ? ` · ${label}` : ""}</DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={sleepTimerMode} onValueChange={(value) => {
             setSleepTimer(value as SleepTimerMode);

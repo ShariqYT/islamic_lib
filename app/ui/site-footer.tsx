@@ -10,7 +10,13 @@ export async function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-callout page-width">
-        <div><span className="footer-callout-label"><AudioLines size={16} aria-hidden="true" /> {f.kicker}</span><h2>{f.titleLine1}<br /><span>{f.titleLine2}</span></h2></div>
+        <div className="footer-callout-copy">
+          <span className="footer-callout-icon" aria-hidden="true"><AudioLines size={22} /></span>
+          <div>
+            <span className="footer-callout-label">{f.kicker}</span>
+            <h2>{f.titleLine1}<br /><span>{f.titleLine2}</span></h2>
+          </div>
+        </div>
         <Link prefetch={false} className="button" href="/explore">{f.findYourSound} <ArrowRight size={18} aria-hidden="true" /></Link>
       </div>
       <div className="footer-main page-width">
@@ -21,7 +27,7 @@ export async function SiteFooter() {
         </div>
         <nav className="footer-link-group" aria-label={f.discover}>
           <h2>{f.discover}</h2>
-          <Link prefetch={false} href="/explore">{f.allRecordings}</Link><Link prefetch={false} href="/trending">{f.trending}</Link><Link prefetch={false} href="/new-releases">{f.newReleases}</Link><Link prefetch={false} href="/stations">{f.stations}</Link><Link prefetch={false} href="/playlists">{f.playlists}</Link><Link prefetch={false} href="/quran">{f.quran}</Link><Link prefetch={false} href="/prayer-guide">Prayer / Namaz guide</Link><Link prefetch={false} href="/dua">Dua & daily reflection</Link>
+          <Link prefetch={false} href="/explore">{f.allRecordings}</Link><Link prefetch={false} href="/trending">{f.trending}</Link><Link prefetch={false} href="/new-releases">{f.newReleases}</Link><Link prefetch={false} href="/stations">{f.stations}</Link><Link prefetch={false} href="/playlists">{f.playlists}</Link><Link prefetch={false} href="/quran">{f.quran}</Link><Link prefetch={false} href="/prayer-guide">{t.workspace.prayerGuide}</Link><Link prefetch={false} href="/dua">{t.workspace.duaReflection}</Link>
         </nav>
         <nav className="footer-link-group" aria-label={f.community}>
           <h2>{f.community}</h2>

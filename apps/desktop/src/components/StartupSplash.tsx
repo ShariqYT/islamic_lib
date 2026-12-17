@@ -67,13 +67,9 @@ export function StartupSplash() {
       role="status" aria-label="IslamicLib is starting" aria-hidden={phase === "leaving"}>
       <div className="splash-inner">
         <svg className="splash-brand-mark" viewBox="0 0 512 512" aria-hidden="true">
-          <path d="M118 408V252C118 182 176 134 256 80C336 134 394 182 394 252V408"
-            fill="none" stroke="currentColor" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" />
-          <g transform="translate(256 178)" fill="currentColor">
-            <rect x="-17" y="-17" width="34" height="34" />
-            <rect x="-17" y="-17" width="34" height="34" transform="rotate(45)" />
-          </g>
-          <path d="M196 314v50M256 266v98M316 314v50" fill="none" stroke="currentColor" strokeWidth="22" strokeLinecap="round" />
+          <path d="M126 315v-66c0-73 52-113 130-164 78 51 130 91 130 164v66" fill="none" stroke="currentColor" strokeWidth="27" strokeLinejoin="round" />
+          <path d="M111 337c59-9 106 8 145 56 39-48 86-65 145-56l-12 27c-55-5-98 15-133 58-35-43-78-63-133-58z" fill="currentColor" />
+          <path d="M145 317c44 1 81 17 111 51 30-34 67-50 111-51M214 239v45M256 211v86M298 239v45" fill="none" stroke="currentColor" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <h1 className="splash-wordmark">IslamicLib</h1>
         <span className="splash-edition">PLAYER</span>

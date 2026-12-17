@@ -83,6 +83,7 @@ async function ExploreContent({ searchParams }: Props) {
     </nav>
     <section className="explore-results" aria-labelledby="explore-results-title">
       <header className="explore-results-heading"><div><p className="section-kicker"><span>{x.kicker}</span><span className="kicker-line" /> {x.kickerNote}</p><h2 id="explore-results-title">{heading}</h2></div><span className="explore-result-total">{pageData.total ? (pageData.total === 1 ? t.common.oneRecording : fill(t.common.recordings, { count: pageData.total.toLocaleString("en") })) : x.growing}</span></header>
+      <div className="explore-filter-panel">
       <nav className="explore-language-filter explore-type-filter" aria-label={x.filterType}>
         <span className="explore-filter-label">{x.filterType}</span>
         <Link className="ui-chip" href={exploreHref({ language, sound })} aria-current={!recordingType ? "page" : undefined}>{x.allTypes}</Link>
@@ -98,6 +99,8 @@ async function ExploreContent({ searchParams }: Props) {
         <Link className="ui-chip" href={exploreHref({ language, type: typeParam })} aria-current={!instrumentation ? "page" : undefined}>{x.anySound}</Link>
         {soundOptions.map((value) => <Link key={value} className="ui-chip" data-sound={value} href={exploreHref({ language, sound: instrumentationDetails[value].param, type: typeParam })} aria-current={instrumentation === value ? "page" : undefined}>{instrumentationLabel(t, value)}<span className="explore-language-count">{(soundCounts[value] ?? 0).toLocaleString("en")}</span></Link>)}
       </nav> : null}
+      {hasExploreFilters ? <Link className="explore-clear-filters" href="/explore#explore-results-title">{x.allRecordings} <ArrowRight size={14} aria-hidden="true" /></Link> : null}
+      </div>
       {pageData.items.length ? <>
         <TrackList label={language || instrumentation || recordingType ? heading : x.published} layout="grid">
           {pageData.items.map((track, index) => <li key={track.id}><TrackCard track={track} position={(pageData.page - 1) * pageData.limit + index + 1} /></li>)}

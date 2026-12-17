@@ -1,7 +1,7 @@
 import { ListMusic } from "lucide-react";
 import { CollectionCard, CollectionGrid, PlaylistVisibilityBadge, type PlaylistVisibility } from "@/app/ui/collection-card";
 
-type OwnPlaylist = { id: string; title: string; description?: string | null; visibility: PlaylistVisibility; trackCount: number };
+type OwnPlaylist = { id: string; title: string; description?: string | null; visibility: PlaylistVisibility; trackCount: number; artworkUrls?: string[] };
 
 /** The signed-in listener's playlists as cards, or an empty state that points at the create form. */
 export function OwnPlaylistGrid({ playlists }: { playlists: OwnPlaylist[] }) {
@@ -20,6 +20,7 @@ export function OwnPlaylistGrid({ playlists }: { playlists: OwnPlaylist[] }) {
         <li key={playlist.id}>
           <CollectionCard
             kind="playlist"
+            artworkUrls={playlist.artworkUrls}
             href={`/library/playlists/${playlist.id}`}
             title={playlist.title}
             subtitle={playlist.description || undefined}

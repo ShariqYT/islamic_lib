@@ -7,9 +7,9 @@ import { Disclosure, DisclosureTrigger, DisclosureContent } from "@/app/ui/discl
 import Link from "next/link";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
-import { useCallback, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ArrowRight, BookOpenCheck, CalendarCheck2, Check, ChevronDown, PartyPopper, RotateCcw, Target } from "lucide-react";
-import { khatamDayOptions, khatamStatus, parseKhatamPlan, toggleKhatamDay, type KhatamPlan } from "@/lib/quran/khatam";
+import { khatamDayOptions, khatamStatus, parseKhatamPlan, toggleKhatamDay, completeKhatamSurah, updateKhatamPosition, type KhatamPlan } from "@/lib/quran/khatam";
 import { localDateKey } from "@/lib/quran/meta";
 import type { KhatamPortion } from "@/lib/quran/divisions";
 import { useHydrated } from "@/app/ui/use-hydrated";
@@ -37,6 +37,20 @@ function writePlan(plan: KhatamPlan | null) {
   } catch {
     // Without storage the plan lasts for this visit only.
   }
+}
+
+export function recordKhatamPosition(surah: number, verse: number) {
+  const plan = parseKhatamPlan(readSnapshot());
+  if (!plan) return;
+  const next = updateKhatamPosition(plan, surah, verse);
+  if (next !== plan) writePlan(next);
+}
+
+export function recordKhatamNextSurah(surah: number) {
+  const plan = parseKhatamPlan(readSnapshot());
+  if (!plan) return;
+  const next = completeKhatamSurah(plan, surah);
+  if (next !== plan) writePlan(next);
 }
 
 export function useKhatamPlan() {
@@ -67,6 +81,13 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
   const { t } = useI18n();
   const k = t.khatam;
   const [days, setDays] = useState<number>(30);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleMounted, setScheduleMounted] = useState(false);
+  useEffect(() => {
+    if (scheduleOpen) return;
+    const timeout = window.setTimeout(() => setScheduleMounted(false), 350);
+    return () => window.clearTimeout(timeout);
+  }, [scheduleOpen]);
 
   if (!hydrated || !now) return <section className="khatam-card khatam-card-skeleton" aria-hidden="true" />;
 
@@ -152,8 +173,10 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
           </div>
         </div>
       ) : null}
-      <Disclosure className="khatam-schedule">
-        <DisclosureTrigger><BookOpenCheck size={15} aria-hidden="true" /> {k.allPortions} <ChevronDown className="khatam-chevron" size={15} aria-hidden="true" /></DisclosureTrigger><DisclosureContent forceMount>
+      {plan.position ? <div className="khatam-position"><span>Last reading position</span><Link href={`/quran/${plan.position.surah}#v-${plan.position.verse}`}>{surahNames[plan.position.surah] ?? `Surah ${plan.position.surah}`} · verse {plan.position.verse} <ArrowRight size={15} aria-hidden="true" /></Link></div> : null}
+      <p className="khatam-explainer">Your reading position is saved on this device. Choosing the next surah marks the current surah as read; portions are completed when all their surahs are marked read. You can also mark portions yourself.</p>
+      <Disclosure className="khatam-schedule" open={scheduleOpen} onOpenChange={(open) => { if (open) setScheduleMounted(true); setScheduleOpen(open); }}>
+        <DisclosureTrigger><BookOpenCheck size={15} aria-hidden="true" /> {k.allPortions} <ChevronDown className="khatam-chevron" size={15} aria-hidden="true" /></DisclosureTrigger>{scheduleMounted && <DisclosureContent forceMount>
         <ol>
           {status.portions.map((portion) => (
             <li key={portion.day} data-done={done.has(portion.day) ? "true" : undefined} data-today={portion.day === status.scheduledDay ? "true" : undefined}>
@@ -165,7 +188,7 @@ export function KhatamPlanner({ surahNames }: { surahNames: SurahNames }) {
           ))}
         </ol>
         <button className="ui-btn ui-btn-ghost ui-btn-sm khatam-reset" type="button" onClick={() => void reset()}><RotateCcw size={13} aria-hidden="true" /> {k.reset}</button>
-      </DisclosureContent></Disclosure>
+      </DisclosureContent>}</Disclosure>
     </section>
   );
 }

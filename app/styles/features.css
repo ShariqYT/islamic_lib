@@ -740,3 +740,51 @@ html #main-content .feedback-tip { display: flex; gap: 8px; margin: 18px 0 0; pa
 .app-safety-verify p:last-child { margin-bottom: 0; }
 .app-safety code { overflow-wrap: anywhere; }
 @media (max-width: 860px) { .app-safety-cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* Reader tools: clearly grouped controls that remain usable on narrow screens. */
+.hifz-panel { gap: 20px; padding: clamp(18px, 2.5vw, 28px); border-color: color-mix(in srgb, var(--quran-gold) 44%, var(--glass-border)); background: radial-gradient(ellipse at 100% 0%, var(--quran-gold-soft), transparent 48%), var(--surface); box-shadow: 0 12px 36px -28px var(--quran-gold); }
+.hifz-panel header { align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.hifz-panel h2 { font-size: 20px; letter-spacing: -.025em; }
+.hifz-panel header p { max-width: 70ch; margin-top: 5px; }
+.hifz-icon { width: 48px; height: 48px; border-radius: 16px; }
+.hifz-grid { grid-template-columns: minmax(165px, .8fr) minmax(0, 1.6fr) minmax(0, 1.35fr); gap: 18px; align-items: start; justify-content: stretch; }
+.hifz-grid > .ui-field { min-width: 0; }
+.hifz-grid .ui-label { margin-bottom: 4px; }
+.hifz-range .ui-input { min-width: 0; width: 76px; }
+.hifz-segments { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; border-radius: 16px; gap: 2px; }
+.hifz-segments button { min-height: 38px; white-space: nowrap; }
+.hifz-actions { padding-top: 16px; border-top: 1px solid var(--line); }
+.hifz-status { padding: 10px 14px; border-radius: 12px; background: var(--quran-gold-soft); line-height: 1.5; }
+.tafsir-drawer { overflow: hidden; background: var(--surface); }
+.tafsir-head { padding: 24px 24px 16px; }
+.tafsir-controls { padding: 0 24px 18px; }
+.tafsir-body { min-height: 0; padding: 24px clamp(22px, 4vw, 34px); line-height: 1.9; overflow-wrap: anywhere; }
+.tafsir-body p + p { margin-top: 1.25em; padding-top: 1.25em; border-top: 1px solid var(--line); }
+.tafsir-foot { align-items: center; padding: 16px 24px max(16px, env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--ui-primary-soft) 28%, var(--surface)); }
+.share-card-dialog { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.share-card-head { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.share-card-preview { max-height: min(55dvh, 580px); border-radius: 16px; box-shadow: 0 16px 36px -24px #000a; }
+.share-card-actions .ui-btn { min-width: 0; min-height: 44px; }
+.feedback-dialog .ui-dialog-title { margin-top: 14px; font-size: 23px; letter-spacing: -.025em; }
+.feedback-dialog .ui-dialog-description { max-width: 54ch; line-height: 1.6; }
+.feedback-dialog .ui-dialog-body { margin-top: 20px; }
+.feedback-target { padding: 14px 16px; border-inline-start: 3px solid var(--quran-gold); }
+.feedback-form .ui-field { min-width: 0; }
+.feedback-form .ui-textarea { min-height: 8.5em; max-height: 17em; }
+@media (max-width: 900px) { .hifz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hifz-grid > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 560px) {
+  .hifz-grid { grid-template-columns: minmax(0, 1fr); }
+  .hifz-grid > :first-child { grid-column: auto; }
+  .hifz-actions { align-items: stretch; flex-direction: column; }
+  .hifz-actions > .ui-btn { width: 100%; justify-content: center; min-height: 46px; }
+  .tafsir-head { padding: 20px 18px 14px; }
+  .tafsir-controls { padding: 0 18px 14px; }
+  .tafsir-body { padding: 20px 18px; }
+  .tafsir-foot { padding: 14px 18px max(14px, env(safe-area-inset-bottom)); }
+}
+/* The WAAPI morph owns the surface transform; these opacity-only shells keep Radix mounted. */
+.origin-dialog.ui-dialog[data-state="open"], .origin-dialog.tafsir-drawer[data-state="open"] { animation: origin-shell-in .48s linear both; }
+.origin-dialog.ui-dialog[data-state="closed"], .origin-dialog.tafsir-drawer[data-state="closed"] { animation: origin-shell-out .01s linear both; }
+@keyframes origin-shell-in { from, to { opacity: 1; } }
+@keyframes origin-shell-out { from, to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .origin-dialog.ui-dialog[data-state], .origin-dialog.tafsir-drawer[data-state] { animation: none; } }

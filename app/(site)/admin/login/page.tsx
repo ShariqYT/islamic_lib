@@ -1,5 +1,7 @@
+import { AuthMotion } from "@/app/ui/auth-motion";
 import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -20,7 +22,7 @@ async function AdminLoginContent({ searchParams }: AdminLoginPageProps) {
   if (session?.user?.id && hasAdminAccess(session.user.role)) redirect(callbackUrl);
 
   return (
-    <main className="admin-login-page">
+    <AuthMotion><main className="admin-login-page">
       <section className="admin-login-card" aria-labelledby="admin-login-title">
         <div className="admin-login-brand">
           <span className="admin-login-icon" aria-hidden="true"><ShieldCheck size={26} /></span>
@@ -32,8 +34,9 @@ async function AdminLoginContent({ searchParams }: AdminLoginPageProps) {
         {session?.user?.id ? <div className="ui-alert" data-tone="warning" role="status"><CircleAlert size={17} aria-hidden="true" /><div><strong>Signed in without admin access</strong><p>You’re currently signed in as {session.user.email}. Enter an authorized account to switch sessions.</p></div></div> : null}
         <LoginForm callbackUrl={callbackUrl} adminOnly />
         <p className="admin-login-note"><LockKeyhole size={14} aria-hidden="true" /> Permissions are checked on every administration page, and decisions are recorded in the audit log.</p>
+        <div className="auth-single-footer"><Link href="/login">Back to sign in</Link></div>
       </section>
-    </main>
+    </main></AuthMotion>
   );
 }
 

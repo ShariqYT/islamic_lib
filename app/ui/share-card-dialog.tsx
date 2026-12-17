@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
+import { useOriginDialog } from "@/app/ui/use-origin-dialog";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, ImageIcon, Link2, LoaderCircle, Share2, X } from "lucide-react";
 import { renderShareCard, type ShareCardInput } from "@/lib/share/share-card";
@@ -13,7 +14,8 @@ export type ShareRequest = { title: string; text?: string; path: string; card: O
  * Share a link (with its preview image) or a ready-made picture card. The card is drawn on this device;
  * on phones it can go straight to WhatsApp, Instagram and other apps through the system share sheet.
  */
-export function ShareCardDialog({ request, onClose }: { request: ShareRequest | null; onClose: () => void }) {
+export function ShareCardDialog({ request, onClose, origin }: { request: ShareRequest | null; onClose: () => void; origin?: RefObject<HTMLElement | null> }) {
+  const motion = useOriginDialog(onClose, origin);
   const [image, setImage] = useState<{ key: string; url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}|${request.card.artworkUrl ?? ""}` : "";
@@ -77,10 +79,10 @@ export function ShareCardDialog({ request, onClose }: { request: ShareRequest | 
   }
 
   return (
-    <Dialog.Root open={request !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog.Root open={request !== null} onOpenChange={(open) => { if (!open) motion.close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay" />
-        <Dialog.Content className="ui-dialog share-card-dialog">
+        <Dialog.Content ref={motion.mount} className="ui-dialog share-card-dialog origin-dialog">
           <header className="share-card-head">
             <span className="ui-dialog-icon" aria-hidden="true"><ImageIcon size={20} /></span>
             <div>

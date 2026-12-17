@@ -4,6 +4,8 @@ import { ArrowRight as UiArrowRight } from "lucide-react";
 
 
 import Link from "next/link";
+import { AuthPending } from "@/app/ui/auth-pending";
+import { PasswordInput } from "@/app/ui/password-input";
 import { useRef, useState, type FormEvent } from "react";
 import { CircleCheck, LoaderCircle } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -74,17 +76,18 @@ export function RegisterForm({ providers }: { providers: OAuthProviderId[] }) {
 
   return (
     <>
-      <form className="auth-form" onSubmit={handleSubmit} aria-busy={pending}>
+      <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="name">Your name</label>
         <input id="name" name="name" type="text" autoComplete="name" required minLength={2} maxLength={100} disabled={pending} />
         <label htmlFor="email">Email address</label>
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} disabled={pending} />
         <label htmlFor="password">Password <span className="field-hint">12 characters or more</span></label>
-        <input id="password" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={pending} />
+        <PasswordInput id="password" name="password" autoComplete="new-password" required minLength={12} maxLength={128} disabled={pending} />
         {status ? <p className={`form-message form-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>{status.message}</p> : null}
         <button className="button button-dark auth-submit" type="submit" disabled={pending} aria-live="polite">
           {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Creating account…</> : <>Create account<UiArrowRight size={16} aria-hidden="true" /></>}
         </button>
+        <AuthPending pending={pending} message="Creating your account…" />
         <p className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></p>
       </form>
       <OAuthSignInButtons providers={providers} redirectTo="/library" />

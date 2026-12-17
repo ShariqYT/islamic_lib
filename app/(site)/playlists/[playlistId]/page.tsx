@@ -74,7 +74,7 @@ async function PublicPlaylistContent({ params, searchParams }: PageProps) {
       <div className="section-kicker"><span>COMMUNITY PLAYLIST</span><span className="kicker-line" /> {unlisted ? "UNLISTED LINK" : "PUBLIC"}</div>
       <CollectionHero
         id="public-playlist-title"
-        cover={<CollectionCover kind="playlist" title={playlist.title} size="lg" />}
+        cover={<CollectionCover kind="playlist" title={playlist.title} size="lg" artworkUrls={tracks.map((track) => track.artworkUrl)} />}
         badge={<span className="ui-badge">{unlisted ? <Link2 size={13} aria-hidden="true" /> : <Globe2 size={13} aria-hidden="true" />} {unlisted ? "Unlisted playlist" : "Public playlist"}</span>}
         title={playlist.title}
         description={playlist.description || undefined}

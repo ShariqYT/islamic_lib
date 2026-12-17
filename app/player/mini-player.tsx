@@ -89,15 +89,19 @@ export function MiniPlayer({ hidden }: { hidden: boolean }) {
         <ProgressBar variant="compact" />
       </div>
       <div className="np-mini-tools">
+        <div className="np-mini-tool-group np-mini-panel-tools">
         <EqualizerControl />
-        <Toggle className="np-icon-button" type="button" aria-label={t.player.lyrics} pressed={drawer === "lyrics"} data-active={drawer === "lyrics" ? "true" : undefined} onClick={() => togglePanel("lyrics")}><Captions size={18} aria-hidden="true" /></Toggle>
-        <Toggle className="np-icon-button np-queue-button" type="button" aria-label={upcoming ? fill(t.player.upNextQueued, { count: upcoming }) : t.player.upNext} pressed={drawer === "queue"} data-active={drawer === "queue" ? "true" : undefined} onClick={() => togglePanel("queue")}>
+        <Toggle className="np-icon-button" type="button" data-player-panel-trigger="lyrics" aria-label={t.player.lyrics} pressed={drawer === "lyrics"} data-active={drawer === "lyrics" ? "true" : undefined} onClick={() => togglePanel("lyrics")}><Captions size={18} aria-hidden="true" /></Toggle>
+        <Toggle className="np-icon-button np-queue-button" type="button" data-player-panel-trigger="queue" aria-label={upcoming ? fill(t.player.upNextQueued, { count: upcoming }) : t.player.upNext} pressed={drawer === "queue"} data-active={drawer === "queue" ? "true" : undefined} onClick={() => togglePanel("queue")}>
           <ListMusic size={18} aria-hidden="true" />{upcoming ? <span className="np-badge" aria-hidden="true">{upcoming > 99 ? "99+" : upcoming}</span> : null}
         </Toggle>
         <SleepTimerMenu />
+        </div>
         <VolumeSlider className="np-mini-volume" />
+        <div className="np-mini-tool-group np-mini-window-tools">
         <button className="np-icon-button" type="button" aria-label={t.player.openNowPlaying} onClick={() => openSheet(null)}><Maximize2 size={16} aria-hidden="true" /></button>
         <button className="np-icon-button np-mini-dismiss" type="button" aria-label={t.player.clearAndClose} title={t.player.closePlayer} onClick={clearQueue}><X size={16} aria-hidden="true" /></button>
+        </div>
       </div>
       <div className="np-mini-phone-actions">
         <button className="np-icon-button" type="button" aria-label={t.player.clearAndClose} onClick={clearQueue}><X size={17} aria-hidden="true" /></button>

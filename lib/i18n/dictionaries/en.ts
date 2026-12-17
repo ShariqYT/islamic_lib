@@ -266,6 +266,7 @@ export const en = {
     placeholder: "Search a title, artist, album, or transliteration",
     button: "Search",
     filters: "Filters and sorting",
+    advancedSearch: "Advanced search and filters",
     filtersHint: "Lyrics, artist, album, type, language, sound, mood, release dates",
     lyrics: "Lyrics",
     artist: "Artist",

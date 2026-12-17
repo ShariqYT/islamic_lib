@@ -1,0 +1,70 @@
+/* Mini player: identity, transport, and utility controls form separate groups. */
+@media (min-width: 1025px) {
+  html .np-mini { width: min(1320px, calc(100% - 32px)); grid-template-columns: minmax(190px, .9fr) minmax(240px, 1.1fr) auto; gap: clamp(12px, 2vw, 26px); padding: 10px 14px; border-radius: 21px; }
+  .np-mini-track { gap: 10px; }
+  .np-mini-copy { flex: 1; gap: 4px; }
+  .np-mini-track .np-like { flex: none; }
+  .np-mini-center { min-width: 0; gap: 3px; }
+  .np-mini-center .np-transport { gap: 5px; }
+  .np-mini-center .np-progress { padding-inline: 4px; }
+  .np-mini-tools { gap: 8px; }
+  .np-mini-tool-group { display: flex; flex: none; align-items: center; gap: 2px; padding: 3px; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: rgba(0,0,0,.13); }
+  .np-mini-tool-group .np-icon-button { width: 36px; height: 36px; }
+  .np-mini-window-tools { gap: 1px; }
+  .np-mini-dismiss { margin-left: 0; border: 0 !important; }
+  .np-mini-volume { padding-inline: 2px; }
+  .np-mini-volume .ui-slider { width: clamp(50px, 5vw, 82px); }
+}
+@media (min-width: 1025px) and (max-width: 1250px) {
+  html .np-mini { grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.15fr) auto; gap: 10px; }
+  .np-mini-volume { display: none; }
+  .np-mini-tools { gap: 5px; }
+}
+@media (max-width: 1024px) {
+  html .np-mini { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 9px 10px 12px; }
+  .np-mini-copy { gap: 3px; }
+  .np-mini-phone-actions { gap: 3px; }
+  .np-mini-phone-actions .np-icon-button { width: 36px; min-width: 36px; height: 40px; }
+}
+@media (max-width: 360px) {
+  .np-mini-track { gap: 8px; }
+  .np-mini-phone-actions { gap: 0; }
+  .np-mini-phone-actions .np-icon-button { width: 32px; min-width: 32px; }
+}
+/* Side drawer travels from its initiating lyrics/queue button and fades its
+   contents independently, so words do not stretch while the surface morphs. */
+.np-drawer { transform-origin: center center; }
+.np-drawer[data-state="closed"] { pointer-events: none; }
+.np-drawer[data-state="open"] { animation: np-panel-shell-in .48s linear both; }
+.np-drawer[data-state="closed"] { animation: np-panel-shell-out .4s linear both; }
+.np-drawer[data-state="open"] > * { animation: np-panel-content-in .48s ease both; }
+.np-drawer[data-state="closed"] > * { animation: np-panel-content-out .4s ease both; }
+.np-drawer .np-panels { border-radius: 22px; }
+.np-drawer .np-tabs { gap: 5px; padding: 10px 54px 10px 10px; }
+.np-drawer .np-tab { min-height: 42px; border-radius: 12px; }
+.np-drawer-close { top: 12px; right: 10px; }
+/* Dialog and timer surfaces use the same origin-connected treatment. */
+.np-equalizer-dialog.ui-dialog { transform-origin: center center; padding: clamp(20px, 3vw, 28px); border-radius: 24px; }
+.np-equalizer-dialog.ui-dialog[data-state="open"], .np-sleep-menu.ui-menu[data-state="open"] { animation: np-panel-shell-in .48s linear both; }
+.np-equalizer-dialog.ui-dialog[data-state="closed"], .np-sleep-menu.ui-menu[data-state="closed"] { pointer-events: none; animation: np-panel-shell-out .4s linear both; }
+.np-equalizer-dialog[data-state="open"] > *, .np-sleep-menu[data-state="open"] > * { animation: np-panel-content-in .48s ease both; }
+.np-equalizer-dialog[data-state="closed"] > *, .np-sleep-menu[data-state="closed"] > * { animation: np-panel-content-out .4s ease both; }
+.np-equalizer-overlay[data-state="closed"] { animation: np-overlay-out .4s ease both; }
+.np-equalizer-heading { align-items: flex-start; }
+.np-equalizer-heading > div { min-width: 0; }
+.np-equalizer-heading .ui-dialog-description { max-width: 34ch; line-height: 1.55; }
+.np-equalizer-power { padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 13px; background: var(--surface-muted); }
+.np-equalizer-presets { gap: 7px; }
+.np-equalizer-preset { min-height: 36px; padding-inline: 13px; }
+.np-equalizer-bands { gap: 13px; padding: 16px; border: 1px solid var(--glass-border); border-radius: 15px; background: var(--surface-muted); }
+.np-equalizer-band > div:first-child { gap: 12px; }
+.np-sleep-menu.ui-menu { transform-origin: center center; padding: 8px; border-radius: 17px; }
+.np-sleep-menu .ui-menu-item { min-height: 42px; }
+@keyframes np-panel-shell-in { from { opacity: .55; } to { opacity: 1; } }
+@keyframes np-panel-shell-out { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes np-panel-content-in { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes np-panel-content-out { 0% { opacity: 1; } 30%, 100% { opacity: 0; } }
+@keyframes np-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .np-drawer[data-state], .np-drawer[data-state] > *, .np-equalizer-dialog.ui-dialog[data-state], .np-equalizer-dialog[data-state] > *, .np-sleep-menu.ui-menu[data-state], .np-sleep-menu[data-state] > *, .np-equalizer-overlay[data-state] { animation: none !important; }
+}

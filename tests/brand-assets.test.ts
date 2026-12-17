@@ -9,11 +9,11 @@ describe("IslamicLib brand assets", () => {
     const layout = read("app/(site)/layout.tsx").toString();
     expect(read("public/icon.svg").toString()).toBe(mark);
     expect(mark).toContain('width="512" height="512" viewBox="0 0 512 512"');
-    expect(layout).toContain("/brand/icon-512.png?v=islamiclib");
+    expect(layout).toContain("/brand/icon-512.png?v=arch-book-1");
     expect(layout).toContain('sizes: "512x512"');
-    expect(layout).toContain("/icon.svg?v=islamiclib");
-    expect(mark).toContain("#E2BC63");
-    expect(mark).toContain("#0B1030");
+    expect(layout).toContain("/icon.svg?v=arch-book-1");
+    expect(mark).toContain("#BEEBD7");
+    expect(mark).toContain("#1B234B");
   });
 
   it("ships correctly sized social, touch, and installable PNGs", () => {
@@ -45,7 +45,24 @@ describe("IslamicLib brand assets", () => {
   });
 
   it("supports both light and dark wordmarks", () => {
-    expect(read("public/brand/islamiclib-wordmark.svg").toString()).toContain("#1A2048");
-    expect(read("public/brand/islamiclib-wordmark-dark.svg").toString()).toContain("#F5F7FC");
+    expect(read("public/brand/islamiclib-wordmark.svg").toString()).toContain("#1B234B");
+    expect(read("public/brand/islamiclib-wordmark-dark.svg").toString()).toContain("#F5F3E9");
   });
+});
+
+
+it("keeps native apps and website on the same mark", () => {
+  const mark = read("public/brand/islamiclib-mark.svg").toString();
+  expect(read("apps/desktop/public/brand/islamiclib-mark.svg").toString()).toBe(mark);
+  expect(read("apps/mobile/public/brand/islamiclib-mark.svg").toString()).toBe(mark);
+  expect(read("apps/mobile/package.json").toString()).toContain("assets/brand/icons.json");
+});
+
+it("uses the self-hosted wordmark font in both website brand placements", () => {
+  const style = read("app/styles/brand.css").toString();
+  const layout = read("app/(site)/layout.tsx").toString();
+  expect(style).toContain('"Playfair Display Variable"');
+  expect(layout).toContain('@fontsource-variable/playfair-display/wght.css');
+  expect(read("app/ui/site-header.tsx").toString()).toContain("BrandLogo");
+  expect(read("app/ui/site-footer.tsx").toString()).toContain("BrandLogo");
 });

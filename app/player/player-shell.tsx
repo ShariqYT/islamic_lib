@@ -103,6 +103,20 @@ export function PlayerShell() {
   const [sheetMounted, setSheetMounted] = useState(false);
   const [sheetPanel, setSheetPanel] = useState<PlayerPanel | null>(null);
   const [drawer, setDrawer] = useState<PlayerPanel | null>(null);
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const drawerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(drawerTimer.current), []);
+  const openDrawer = useCallback((panel: PlayerPanel) => {
+    clearTimeout(drawerTimer.current);
+    setDrawerClosing(false);
+    setDrawer(panel);
+  }, []);
+  const closeDrawer = useCallback(() => {
+    clearTimeout(drawerTimer.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setDrawer(null); setDrawerClosing(false); return; }
+    setDrawerClosing(true);
+    drawerTimer.current = setTimeout(() => { setDrawer(null); setDrawerClosing(false); }, 400);
+  }, []);
   const [lyricsClock, setLyricsClock] = useState<{ trackId: string | undefined; position: number }>({ trackId: undefined, position: 0 });
   const lyricsVisible = drawer === "lyrics" || (sheetOpen && (sheetPanel === "lyrics" || sheetPanel === null));
   const playerSyncReady = useRef(false);
@@ -438,6 +452,8 @@ export function PlayerShell() {
     // Capture before the mini player becomes inert and the browser clears focus.
     sheetTrigger.current = document.activeElement as HTMLElement | null;
     setSheetPanel(panel);
+    clearTimeout(drawerTimer.current);
+    setDrawerClosing(false);
     setDrawer(null);
     setSheetMounted(true);
     setSheetOpen(true);
@@ -576,9 +592,9 @@ export function PlayerShell() {
     sheetOpen,
     openSheet,
     closeSheet,
-    drawer,
-    openDrawer: (panel: PlayerPanel) => setDrawer(panel),
-    closeDrawer: () => setDrawer(null),
+    drawer: drawerClosing ? null : drawer,
+    openDrawer,
+    closeDrawer,
   } : null;
 
   const audioElement = (
@@ -623,7 +639,7 @@ export function PlayerShell() {
     <PlayerUiContext.Provider value={ui as PlayerUi}>
       {audioElement}
       {sheetMounted ? <NowPlayingSheet open={sheetOpen} panel={sheetPanel} onPanel={setSheetPanel} onClose={closeSheet} onClosed={onSheetClosed} onRestoreFocus={restoreSheetFocus} /> : null}
-      {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} onPanel={setDrawer} onClose={() => setDrawer(null)} /> : null}
+      {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} closing={drawerClosing} onPanel={setDrawer} onClose={closeDrawer} /> : null}
       <MiniPlayer hidden={sheetOpen} />
     </PlayerUiContext.Provider>
   );

@@ -4,6 +4,7 @@ import { ArrowRight as UiArrowRight } from "lucide-react";
 
 
 import Link from "next/link";
+import { AuthPending } from "@/app/ui/auth-pending";
 import { useState } from "react";
 import { ArrowLeft, LoaderCircle, MailCheck } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
@@ -61,6 +62,7 @@ export function ResetRequestForm() {
       <button className="button button-dark auth-submit" type="submit" disabled={pending}>
         {pending ? <><LoaderCircle className="ui-spinner" size={16} aria-hidden="true" /> Sending request…</> : <>Request reset link<UiArrowRight size={16} aria-hidden="true" /></>}
       </button>
+      <AuthPending pending={pending} message="Sending your reset request…" />
       <div className="auth-single-footer"><Link href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to sign in</Link></div>
     </form>
   );

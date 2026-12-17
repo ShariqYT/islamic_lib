@@ -5,7 +5,8 @@ import { Toggle } from "@/app/ui/toggle";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { morphSurface } from "@/app/ui/morph-surface";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Disc3, Heart, Link2, ListEnd, ListMusic, ListPlus, MoreHorizontal, Pause, Play, UserRound } from "lucide-react";
 import { usePlayerStore } from "@/lib/player/store";
@@ -40,6 +41,9 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
   const addNext = usePlayerStore((state) => state.addNext);
   const guardListening = useListenGate();
   const [playlistOpen, setPlaylistOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const active = hydrated && isCurrent;
   const isPlaying = active && playing;
@@ -105,14 +109,17 @@ export function TrackActions({ track, showLabel = false, size = "md" }: TrackAct
         {isPlaying ? <Pause size={showLabel ? 16 : 17} fill="currentColor" aria-hidden="true" /> : <Play className="track-play-icon" size={showLabel ? 16 : 17} fill="currentColor" aria-hidden="true" />}
         {showLabel ? <span>{isPlaying ? "Pause" : active ? "Resume" : "Play"}</span> : null}
       </Toggle>
-      <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={(open) => {
+        if (!open) morphSurface("track-menu", menuTriggerRef.current, menuPanelRef.current, true);
+        setMenuOpen(open);
+      }}>
         <DropdownMenu.Trigger asChild>
-          <button className="ui-icon-btn track-more-button" type="button" aria-label={`More options for ${track.title}`}>
+          <button ref={menuTriggerRef} className="ui-icon-btn track-more-button" type="button" aria-label={`More options for ${track.title}`}>
             <MoreHorizontal size={18} aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="ui-menu track-menu" align="end" sideOffset={8} collisionPadding={12}>
+          <DropdownMenu.Content ref={menuPanelRef} {...{ onPlaced: () => morphSurface("track-menu", menuTriggerRef.current, menuPanelRef.current) }} className="ui-menu track-menu" align="end" sideOffset={8} collisionPadding={12}>
             <DropdownMenu.Label className="ui-menu-label track-menu-heading">
               <strong>{track.title}</strong>
               <span>{track.primaryArtist.name}</span>

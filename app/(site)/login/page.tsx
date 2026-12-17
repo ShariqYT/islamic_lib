@@ -1,3 +1,5 @@
+import { LogIn } from "lucide-react";
+import { AuthMotion } from "@/app/ui/auth-motion";
 import { PageLoading } from "@/app/ui/page-loading";
 import { getDictionary } from "@/lib/i18n/server";
 import type { Metadata } from "next";
@@ -28,13 +30,14 @@ async function LoginContent({ searchParams }: LoginPageProps) {
   const t = await getDictionary();
   const a = t.auth;
   return (
-    <main className="auth-page page-width">
+    <AuthMotion><main className="auth-page page-width">
       <div className="auth-aside">
         <p className="eyebrow"><span className="eyebrow-dot" /> {a.home}</p>
         <h1>{a.goodTo}<br /><em>{a.haveYouBack}</em></h1>
         <p>{a.returnBody}</p>
       </div>
       <section className="auth-card" aria-labelledby="login-title">
+        <span className="auth-card-mark" aria-hidden="true"><LogIn size={21} /></span>
         <p className="section-kicker"><span>{a.welcomeBack}</span><span className="kicker-line" /></p>
         <h2 id="login-title">{a.signInTitle}</h2>
         {query.error ? <p className="form-message form-error" role="alert">Social sign-in could not be completed. Try a verified account or sign in with your email and password.</p> : null}
@@ -42,7 +45,7 @@ async function LoginContent({ searchParams }: LoginPageProps) {
         <OAuthSignInButtons providers={oauthProviders} redirectTo={callbackUrl} />
         <p className="auth-switch admin-login-link">{a.administrator} <Link href="/admin/login">{a.adminSignIn}</Link></p>
       </section>
-    </main>
+    </main></AuthMotion>
   );
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useOriginDialog } from "@/app/ui/use-origin-dialog";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useSession } from "next-auth/react";
 import { BellRing, CheckCircle2, CircleAlert, Flag, LoaderCircle, MessageSquareWarning, Send, X } from "lucide-react";
@@ -138,25 +139,27 @@ export function FeedbackForm({ target, defaultKind, onSent, onCancel, inline = f
 }
 
 /** A controlled report dialog — one instance can serve a whole list (for example every verse of a surah). */
-export function FeedbackDialog({ open, onOpenChange, target, defaultKind }: {
+export function FeedbackDialog({ open, onOpenChange, target, defaultKind, origin }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   target: FeedbackTarget | null;
   defaultKind?: FeedbackKind;
+  origin?: RefObject<HTMLElement | null>;
 }) {
   const { t } = useI18n();
   const f = t.feedback;
+  const motion = useOriginDialog(() => onOpenChange(false), origin);
   return (
-    <Dialog.Root open={open && Boolean(target)} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open && Boolean(target)} onOpenChange={(next) => { if (!next) motion.close(); else onOpenChange(true); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay" />
-        <Dialog.Content className="ui-dialog ui-dialog-wide feedback-dialog">
+        <Dialog.Content ref={motion.mount} className="ui-dialog ui-dialog-wide feedback-dialog origin-dialog">
           <span className="ui-dialog-icon" data-tone="warning"><MessageSquareWarning size={22} aria-hidden="true" /></span>
           <Dialog.Title className="ui-dialog-title">{f.title}</Dialog.Title>
           <Dialog.Description className="ui-dialog-description">{f.description}</Dialog.Description>
           <Dialog.Close asChild><button className="ui-icon-btn ui-dialog-close" type="button" aria-label={t.common.close}><X size={16} aria-hidden="true" /></button></Dialog.Close>
           <div className="ui-dialog-body">
-            {target ? <FeedbackForm key={`${target.type}:${target.ref}`} target={target} defaultKind={defaultKind} onSent={() => onOpenChange(false)} onCancel={() => onOpenChange(false)} /> : null}
+            {target ? <FeedbackForm key={`${target.type}:${target.ref}`} target={target} defaultKind={defaultKind} onSent={motion.close} onCancel={motion.close} /> : null}
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -175,14 +178,15 @@ export function FeedbackButton({ target, defaultKind, variant = "button", label,
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const text = label ?? t.feedback.open;
   const classes = variant === "icon" ? "ui-icon-btn" : variant === "link" ? "feedback-link" : "ui-btn ui-btn-secondary";
   return (
     <>
-      <button className={[classes, className].filter(Boolean).join(" ")} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={variant === "icon" ? text : undefined} title={variant === "icon" ? text : undefined}>
+      <button ref={triggerRef} className={[classes, className].filter(Boolean).join(" ")} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={variant === "icon" ? text : undefined} title={variant === "icon" ? text : undefined}>
         {children ?? <><Flag size={variant === "link" ? 13 : 15} aria-hidden="true" />{variant === "icon" ? null : <span>{text}</span>}</>}
       </button>
-      <FeedbackDialog open={open} onOpenChange={setOpen} target={target} defaultKind={defaultKind} />
+      <FeedbackDialog open={open} onOpenChange={setOpen} target={target} defaultKind={defaultKind} origin={triggerRef} />
     </>
   );
 }

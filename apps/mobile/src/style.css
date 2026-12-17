@@ -822,3 +822,21 @@ textarea{min-height:calc(4 * 1.5em + 24px);max-height:calc(15 * 1.5em + 24px);li
 .catalog-detail-identity .catalog-detail-artist,.catalog-detail-identity .footnote,.catalog-detail-recordings h3,.player-identity h2,.player-identity p{overflow-wrap:anywhere;white-space:normal}
 @media(max-width:340px){.player-quick-tools{grid-template-columns:repeat(3,minmax(0,1fr))}.catalog-detail-hero{align-items:flex-start}.catalog-detail-hero>.artwork-frame{width:min(88px,30vw)}}
 .mobile-guide-illustration-options{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;color:var(--text-2);font-size:11px;line-height:1.45}.mobile-guide-illustration-options button{flex:none;border:1px solid var(--surface-3);border-radius:9px;padding:8px;background:var(--surface-2);color:var(--text);font:inherit;font-weight:700}.mobile-prayer-illustrations{display:flex;gap:9px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}.mobile-prayer-illustrations figure{width:min(46%,160px);margin:0;overflow:hidden;border:1px solid var(--surface-3);border-radius:12px;background:var(--surface-2)}.mobile-prayer-illustrations img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#faf3e5}.mobile-prayer-illustrations figcaption{display:grid;gap:4px;padding:8px;font-size:10px;line-height:1.4}.mobile-prayer-illustrations figcaption span{color:var(--text-2)}
+/* Compact brand lockup; the word remains readable on narrow screens. */
+.app .brand { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+.app .brand .mobile-brand-mark { flex:none; width:30px; height:30px; border-radius:8px; }
+.app .brand .mobile-brand-word { min-width:0; color:var(--text); }
+.app .brand .mobile-brand-word > span { color:var(--accent); }
+@media(max-width:360px) { .topbar-leading > .brand .mobile-brand-mark { width:26px; height:26px; } }
+/* Readable release notes on narrow screens; GitHub tables scroll within the panel. */
+.update-release-markdown{max-height:360px;overflow:auto;overscroll-behavior:contain;color:var(--text-2);font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+.update-release-markdown :is(h1,h2,h3,h4){color:var(--text);line-height:1.35;margin:1.15em 0 .45em;font-size:1.1em}
+.update-release-markdown p{margin:.6em 0}.update-release-markdown :is(ul,ol){padding-inline-start:1.4em;margin:.6em 0}.update-release-markdown li{margin:.35em 0}.update-release-markdown a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}.update-release-markdown hr{border:0;border-top:1px solid var(--surface-3);margin:1em 0}.update-release-markdown code{font-size:.95em;overflow-wrap:anywhere}.update-release-table{max-width:100%;overflow-x:auto}.update-release-table table{border-collapse:collapse;min-width:420px}.update-release-table :is(th,td){padding:8px;text-align:start;vertical-align:top;border:1px solid var(--surface-3)}
+/* Keep the notes inside the settings card, including wide GitHub tables and filenames. */
+.android-update-card,.update-release-notes,.update-release-markdown,.update-release-table{min-width:0;max-width:100%;box-sizing:border-box}
+.update-release-markdown{overflow-x:hidden;overflow-y:auto;word-break:normal;overflow-wrap:anywhere}
+.update-release-markdown :is(p,li,th,td,a,code,pre){min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+.update-release-markdown pre{white-space:pre-wrap}
+.update-release-table{width:100%;overflow-x:auto}
+.update-release-table table{width:100%;min-width:0;table-layout:fixed}
+.update-release-table :is(th,td){padding:6px;overflow-wrap:anywhere;word-break:break-word}

@@ -76,7 +76,7 @@ async function PublicPlaylistDirectory({ searchParams }: Props) {
           <CollectionGrid label="Public playlists">
             {result.items.map((playlist) => (
               <li key={playlist.id}>
-                <CollectionCard kind="playlist" href={`/playlists/${playlist.id}`} title={playlist.title} subtitle={playlist.description || undefined} meta={`${playlist.trackCount} ${playlist.trackCount === 1 ? "recording" : "recordings"}`} />
+                <CollectionCard kind="playlist" artworkUrls={playlist.artworkUrls} href={`/playlists/${playlist.id}`} title={playlist.title} subtitle={playlist.description || undefined} meta={`${playlist.trackCount} ${playlist.trackCount === 1 ? "recording" : "recordings"}`} />
               </li>
             ))}
           </CollectionGrid>

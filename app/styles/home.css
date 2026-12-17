@@ -1,0 +1,110 @@
+/* Homepage-specific visual hierarchy; content, links and player controls stay unchanged. */
+.discovery-home { padding-bottom: clamp(60px, 8vw, 110px); }
+.discovery-home .discovery-hero { gap: clamp(32px, 5vw, 72px); padding-block: clamp(34px, 5vw, 70px) clamp(52px, 6vw, 78px); }
+.discovery-home .discovery-intro h1 { font-size: clamp(50px, 5.6vw, 78px); line-height: 1.04; }
+.discovery-home .discovery-description { max-width: 440px; font-size: 15px; line-height: 1.75; }
+.discovery-home .discovery-actions { gap: 18px; }
+.discovery-home .discovery-actions .button { min-height: 52px; border-radius: 14px; padding-inline: 19px; }
+.discovery-home .discovery-promise { margin-top: 26px; }
+.discovery-home .glass-listening-card {
+  left: 0; right: 8px; bottom: 32px; transform: rotate(-2deg);
+  padding: 22px; border-radius: 24px; background: var(--surface);
+  box-shadow: 0 25px 60px rgba(10, 14, 34, .18), inset 0 1px rgba(255,255,255,.12);
+}
+.home-feature-identity { display: flex; align-items: center; gap: 16px; min-width: 0; margin: 19px 0 14px; }
+.home-feature-identity > div { min-width: 0; }
+.home-feature-art-link { flex: 0 0 76px; display: block; border-radius: 13px; overflow: hidden; }
+.home-feature-art { width: 76px; height: 76px; border-radius: 13px; overflow: hidden; }
+.home-feature-art img { width: 100%; height: 100%; object-fit: cover; }
+.discovery-home .glass-listening-card .home-feature-identity h2 { margin: 0 0 9px; font-size: clamp(20px, 2vw, 27px); overflow-wrap: anywhere; }
+.discovery-home .glass-listening-card .home-feature-identity .listening-card-artist { margin: 0; line-height: 1.5; }
+.discovery-home .discovery-browse { grid-template-columns: 1.2fr repeat(4, minmax(0,1fr)); padding: 20px; gap: 10px; border: 1px solid var(--glass-border); box-shadow: none; background: var(--surface); }
+.discovery-home .discovery-browse > div { padding-inline: 8px; }
+.discovery-home .discovery-browse h2 { font-size: 19px; }
+.discovery-home .discovery-browse > a, .discovery-home .discovery-browse > a:first-of-type { min-width: 0; min-height: 62px; padding: 12px; background: color-mix(in srgb, var(--ui-primary) 7%, var(--surface)); border-color: var(--glass-border); font-size: 12px; font-weight: 700; }
+.discovery-home .discovery-browse > a > span { min-width: 0; }
+.discovery-home .discovery-browse > a:hover { border-color: var(--ui-primary); }
+.discovery-home .discovery-recordings { padding-block: clamp(36px, 4vw, 56px); }
+.discovery-home .discovery-section-heading { margin-bottom: 24px; }
+.discovery-home .discovery-section-heading h2 { font-size: clamp(28px, 3vw, 38px); }
+.discovery-home .discovery-section-heading > a { min-height: 40px; padding: 0 13px; border: 1px solid var(--glass-border); border-radius: 11px; font-size: 12px; font-weight: 650; }
+.discovery-home .discovery-section-heading > a:hover { background: var(--ui-primary-soft); border-color: var(--ui-primary); }
+.discovery-home .discovery-track-grid { gap: 16px; }
+.discovery-home .discovery-track { min-width: 0; padding: 10px 10px 18px; border-radius: 20px; background: var(--surface); }
+.discovery-home .discovery-track:hover { border-color: color-mix(in srgb, var(--ui-primary) 45%, var(--glass-border)); }
+.discovery-home .discovery-track-cover { overflow: hidden; border-radius: 14px; }
+.discovery-home .discovery-track-art { aspect-ratio: 1; }
+.discovery-home .discovery-track h3 { margin: 8px 4px; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.35; overflow-wrap: anywhere; }
+.discovery-home .discovery-track-language { margin: 15px 4px 0; font-size: 11px; }
+.discovery-home .discovery-track > a { display: block; margin-inline: 4px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.discovery-home .discovery-artists { padding-top: 18px; }
+.discovery-home .discovery-spotlight { margin-block: 18px 0; padding: 20px; background: linear-gradient(110deg, color-mix(in srgb, var(--ui-primary) 12%, var(--surface)), var(--surface)); }
+.discovery-home .discovery-spotlight > div { min-width: 0; }
+.discovery-home .discovery-spotlight h2 { overflow-wrap: anywhere; }
+.discovery-home .discovery-stations { margin-top: clamp(48px, 6vw, 72px); }
+.discovery-home .discovery-station { min-height: 100px; background: color-mix(in srgb, var(--mood-a) 8%, var(--surface)); }
+.discovery-home .discovery-companions { margin-block: clamp(48px, 6vw, 72px); }
+.discovery-home .discovery-companion { min-height: 295px; padding-top: 110px; }
+.discovery-home .discovery-companion-art { top: 22px; right: 26px; left: auto; font-size: clamp(52px, 6vw, 76px); line-height: 1; opacity: .72; }
+.discovery-home .discovery-companion-art svg { width: 52px; height: 52px; }
+.discovery-home .home-website-stats { padding: clamp(24px, 3vw, 38px); border: 1px solid var(--glass-border); border-radius: 24px; background: var(--surface); scroll-margin-top: 120px; }
+.discovery-home .home-website-stats .discovery-section-heading { margin-bottom: 18px; }
+.discovery-home .home-website-stats .discovery-section-heading p:last-child { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.discovery-home .website-stats-grid { margin: 0; gap: 9px; }
+.discovery-home .website-stat-card { background: color-mix(in srgb, var(--ui-primary) 5%, var(--surface)); }
+.discovery-home .discovery-statement { max-width: none; margin: 24px 0 48px; padding: clamp(24px, 4vw, 42px); border-inline-start: 3px solid var(--ui-primary); border-radius: 4px 20px 20px 4px; background: color-mix(in srgb, var(--ui-primary) 7%, var(--surface)); }
+.discovery-home .discovery-statement p { font-size: clamp(21px, 2.5vw, 30px); font-weight: 650; line-height: 1.4; color: var(--ink); }
+.discovery-home .discovery-invitation { padding: clamp(24px, 3vw, 38px); }
+.discovery-home .discovery-search { min-height: 58px; }
+.discovery-home :is(a, button):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .discovery-home .discovery-browse { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .discovery-home .discovery-browse > div { grid-column: 1 / -1; padding-block: 4px 8px; }
+}
+@media (max-width: 1024px) {
+  .discovery-home .discovery-hero { gap: 22px; padding-block: 28px 44px; }
+  .discovery-home .discovery-intro h1 { font-size: clamp(44px, 8vw, 68px); }
+  .discovery-home .discovery-art { max-width: 480px; }
+  .discovery-home .discovery-track-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .discovery-home .discovery-companions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .discovery-home .discovery-browse { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 15px; }
+  .discovery-home .discovery-browse > a, .discovery-home .discovery-browse > a:first-of-type { min-height: 56px; font-size: 11px; }
+  .discovery-home .discovery-companions { grid-template-columns: minmax(0,1fr); }
+  .discovery-home .discovery-section-heading { flex-wrap: wrap; gap: 10px; }
+  .discovery-home .discovery-section-heading > a { min-height: 36px; }
+  .discovery-home .discovery-track-grid { gap: 10px; }
+  .discovery-home .discovery-track { padding: 8px 8px 14px; border-radius: 16px; }
+  .discovery-home .discovery-track h3 { font-size: 15px; }
+  .discovery-home .discovery-track-cover .home-feature-play { right: 8px; bottom: 8px; }
+  .discovery-home .home-website-stats { padding: 20px 14px; }
+  .discovery-home .discovery-statement { margin-bottom: 32px; }
+}
+@media (max-width: 380px) {
+  .discovery-home .discovery-intro h1 { font-size: clamp(37px, 10.5vw, 44px); }
+  .home-feature-art-link { flex-basis: 58px; }
+  .home-feature-art { width: 58px; height: 58px; }
+  .discovery-home .glass-listening-card { padding: 16px; }
+  .discovery-home .discovery-spotlight { gap: 12px; padding: 14px; }
+  .discovery-home .discovery-spotlight-art { width: 65px; height: 65px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discovery-home .discovery-companion:hover, .discovery-home .discovery-station:hover { transform: none; }
+}
+
+/* The featured recording's real artwork sits behind its listening card. */
+.discovery-home .home-hero-artwork-wrap {
+  position: absolute; z-index: 1; top: 4px; left: 50%; width: min(330px, 78%);
+  transform: translateX(-44%) rotate(5deg); border: 1px solid var(--glass-border); border-radius: 30px;
+  box-shadow: 0 22px 55px rgba(10, 14, 34, .28); pointer-events: none;
+}
+.discovery-home .home-hero-artwork-wrap:has(.catalog-artwork-fallback) { display: none; }
+.discovery-home .home-hero-artwork { width: 100%; border-radius: 29px; }
+.discovery-home .home-hero-artwork::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 45%, rgba(12, 16, 31, .2)); pointer-events: none; }
+.discovery-home .home-hero-artwork img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 480px) {
+  .discovery-home .home-hero-artwork-wrap { width: min(290px, 75%); top: 12px; transform: translateX(-46%) rotate(5deg); }
+}
+
+html[dir="rtl"] .discovery-home .discovery-companion-art { right: auto; left: 26px; }

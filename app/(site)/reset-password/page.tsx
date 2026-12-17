@@ -1,3 +1,4 @@
+import { AuthMotion } from "@/app/ui/auth-motion";
 import { PageLoading } from "@/app/ui/page-loading";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -20,7 +21,7 @@ export default function ResetPasswordPage(props: {
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
   return (
-    <main className="auth-page auth-page-single page-width">
+    <AuthMotion><main className="auth-page auth-page-single page-width">
       <section className="auth-card" aria-labelledby="reset-title">
         <span className="auth-single-icon" aria-hidden="true"><LockKeyhole size={24} /></span>
         <p className="section-kicker"><span>ACCOUNT ACCESS</span><span className="kicker-line" /></p>
@@ -29,6 +30,6 @@ export default function ResetPasswordPage(props: {
           <ResetPasswordContent searchParams={props.searchParams} />
         </Suspense>
       </section>
-    </main>
+    </main></AuthMotion>
   );
 }
