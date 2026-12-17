@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/islamiclib_launch_background" />
+    <item android:gravity="center" android:drawable="@drawable/islamiclib_launch_emblem" />
+</layer-list>

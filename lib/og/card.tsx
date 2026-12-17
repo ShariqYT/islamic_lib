@@ -41,6 +41,16 @@ export function clip(text: string, max: number) {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
+/**
+ * Dynamic Open Graph cards are rendered on demand by `next/og` (Satori + resvg
+ * WASM). On a Vercel Hobby plan every uncached render is Fluid Active CPU and
+ * each new URL is another cache write, so the card is cached aggressively at
+ * the edge and revalidated in the background instead of re-rendering per view.
+ * The artwork URL is part of the route's params, so a changed cover produces a
+ * new cache key.
+ */
+export const OG_CACHE_CONTROL = "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=604800";
+
 export async function ogCard(input: {
   kicker: string;
   title: string;
@@ -49,6 +59,7 @@ export async function ogCard(input: {
   footer?: string | null;
   accent?: "gold" | "mint" | "indigo";
   artwork?: string | null;
+  cacheControl?: string;
 }) {
   const accent = input.accent === "gold" ? "#e2bf74" : input.accent === "mint" ? "#9fd8cf" : "#aab8ef";
   const fonts = await loadFonts();
@@ -82,6 +93,10 @@ export async function ogCard(input: {
         </div>
       </div>
     ),
-    { ...ogSize, fonts },
+    {
+      ...ogSize,
+      fonts,
+      headers: { "Cache-Control": input.cacheControl ?? OG_CACHE_CONTROL },
+    },
   );
 }

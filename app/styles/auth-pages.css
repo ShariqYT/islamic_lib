@@ -1,0 +1,88 @@
+/* Account access pages: one clear, responsive layout for every step. */
+.auth-motion { min-width: 0; }
+.auth-motion .auth-page:not(.auth-page-single) {
+  width: min(1150px, calc(100% - 64px)); min-height: min(690px, calc(100svh - 120px));
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 450px); gap: clamp(48px, 9vw, 120px);
+  padding-block: clamp(42px, 6vw, 80px);
+}
+.auth-motion .auth-aside { max-width: 500px; }
+.auth-motion .auth-aside .eyebrow { color: var(--ui-primary); }
+html #main-content .auth-motion .auth-aside h1 { margin: 20px 0; font-size: clamp(54px, 5.3vw, 76px); line-height: 1.02; }
+.auth-motion .auth-aside > p:last-child { max-width: 390px; font-size: 14px; line-height: 1.75; }
+html #main-content .auth-motion .auth-card,
+.auth-motion .admin-login-card {
+  position: relative; overflow: hidden; width: 100%; min-width: 0;
+  padding: clamp(26px, 3vw, 38px); border: 1px solid var(--glass-border); border-radius: 26px;
+  background: var(--surface); box-shadow: 0 22px 64px rgba(16, 22, 46, .12), inset 0 1px color-mix(in srgb, white 9%, transparent);
+}
+.auth-motion .auth-card-mark, .auth-motion .auth-single-icon {
+  display: grid; place-items: center; width: 46px; height: 46px; margin: 0 0 19px; border-radius: 15px;
+  color: var(--ui-primary); background: var(--ui-primary-soft); border: 1px solid color-mix(in srgb, var(--ui-primary) 18%, transparent);
+}
+.auth-motion .auth-card > .section-kicker { margin: 0; }
+.auth-motion .auth-card > h2 { margin: 12px 0 20px; color: var(--ink); font-size: clamp(25px, 2.4vw, 31px); line-height: 1.18; letter-spacing: -.035em; }
+.auth-motion .auth-card > .auth-description { margin: -5px 0 18px; font-size: 13px; line-height: 1.65; }
+.auth-motion .auth-form > label { margin: 15px 0 7px; color: var(--ink); font-size: 12px; font-weight: 700; }
+html #main-content .auth-motion .auth-form input:not([type="hidden"]) {
+  width: 100%; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px;
+  background: var(--surface-raised); color: var(--ink); font-size: 14px;
+}
+html #main-content .auth-motion .auth-form input:not([type="hidden"]):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; border-color: var(--ui-primary); }
+.auth-motion .auth-password-field { position: relative; display: flex; min-width: 0; }
+html #main-content .auth-motion .auth-password-field input { padding-inline-end: 52px; }
+.auth-motion .auth-password-toggle { position: absolute; inset-inline-end: 5px; top: 4px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); }
+.auth-motion .auth-password-toggle:hover { background: var(--ui-hover); color: var(--ui-primary); }
+.auth-motion :is(.auth-password-toggle, a, button):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+.auth-motion .auth-submit { min-height: 48px; margin-top: 22px; border-radius: 13px; font-size: 13px; }
+.auth-motion .auth-recovery { margin-top: 13px; font-size: 12px; }
+.auth-motion .auth-switch { font-size: 12px; line-height: 1.6; }
+.auth-motion .oauth-divider { font-size: 10px; }
+.auth-motion .oauth-button { min-height: 46px; font-size: 12px; }
+.auth-motion .oauth-security-note { font-size: 11px; }
+.auth-motion .auth-page.auth-page-single:not(.upload-layout) { min-height: min(590px, calc(100svh - 140px)); padding-block: clamp(48px, 7vw, 84px); align-content: center; }
+.auth-motion .auth-page-single .auth-card > .auth-single-icon { margin-inline: auto; }
+.auth-motion .auth-page-single .auth-card > h2 { margin-bottom: 20px; }
+.auth-motion .auth-result { padding-top: 4px; }
+.auth-motion :is(.auth-result, .register-verification-step) { animation: auth-copy-enter .35s ease both; }
+.auth-motion .admin-login-page { min-height: min(690px, calc(100svh - 120px)); padding: clamp(48px, 7vw, 84px) 24px; }
+.auth-motion .admin-login-card { max-width: 450px; }
+.auth-motion .admin-login-note { line-height: 1.6; }
+/* Only the surface moves; labels and form fields fade rather than stretch. */
+.auth-motion :is(.auth-card, .admin-login-card) { transform-origin: 50% 48%; animation: auth-card-enter .48s cubic-bezier(.22, 1, .36, 1) both; }
+.auth-motion :is(.auth-card, .admin-login-card) > * { animation: auth-content-enter .42s ease both; }
+.auth-motion .auth-aside { animation: auth-copy-enter .45s ease both; }
+.auth-motion[data-exiting="true"] :is(.auth-card, .admin-login-card) { pointer-events: none; animation: auth-card-exit .22s ease-in both; }
+.auth-motion[data-exiting="true"] :is(.auth-card, .admin-login-card) > * { animation: auth-content-exit .16s ease both; }
+.auth-motion[data-exiting="true"] .auth-aside { animation: auth-content-exit .16s ease both; }
+@keyframes auth-card-enter { from { opacity: 0; transform: translateY(18px) scale(.97); border-radius: 38px; } to { opacity: 1; transform: none; } }
+@keyframes auth-card-exit { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.98); border-radius: 34px; } }
+@keyframes auth-content-enter { 0%, 25% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes auth-copy-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes auth-content-exit { from { opacity: 1; } to { opacity: 0; } }
+@media (max-width: 800px) {
+  .auth-motion .auth-page:not(.auth-page-single) { width: min(520px, calc(100% - 40px)); min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-block: 38px 64px; }
+  html #main-content .auth-motion .auth-aside h1 { margin: 14px 0 12px; font-size: clamp(38px, 8vw, 54px); }
+  .auth-motion .auth-aside > p:last-child { font-size: 13px; }
+  .auth-motion .auth-page.auth-page-single:not(.upload-layout) { width: min(520px, calc(100% - 40px)); min-height: 0; padding-block: 42px 70px; }
+  .auth-motion .admin-login-page { min-height: 0; padding: 42px 20px 70px; }
+}
+@media (max-width: 480px) {
+  .auth-motion .auth-page:not(.auth-page-single), .auth-motion .auth-page.auth-page-single:not(.upload-layout) { width: calc(100% - 28px); }
+  html #main-content .auth-motion .auth-card, .auth-motion .admin-login-card { padding: 24px 20px; border-radius: 22px; }
+  html #main-content .auth-motion .auth-form input:not([type="hidden"]) { font-size: 16px; }
+  .auth-motion .admin-login-page { padding-inline: 14px; }
+  .auth-motion .oauth-buttons { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-motion :is(.auth-card, .admin-login-card, .auth-aside, .auth-result, .register-verification-step), .auth-motion :is(.auth-card, .admin-login-card) > * { animation: none !important; }
+}
+
+.auth-pending:empty { display: none; }
+.auth-pending:not(:empty) {
+  display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 25%, transparent); border-radius: 12px;
+  background: var(--ui-primary-soft); color: var(--ink); font-size: 13px; line-height: 1.45;
+}
+.auth-pending svg { flex: none; color: var(--ui-primary); }
+.auth-pending-hint { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .auth-pending .ui-spinner { animation: none; } }

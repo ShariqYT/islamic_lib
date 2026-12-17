@@ -1,0 +1,11 @@
+/* TEAM */
+Creator, Architect & Lead Engineer: Mohammad Shariq
+Site: https://shariqmohammad.vercel.app
+GitHub: https://github.com/ShariqYT
+LinkedIn: https://www.linkedin.com/in/mohd-shariq-sheikh/
+
+/* SITE */
+Product: IslamicLib (Web, Windows Desktop & Android)
+URL: https://islamiclib.vercel.app
+Repository: https://github.com/ShariqYT/islamic_lib
+Copyright: Copyright (c) 2026 Mohammad Shariq. All Rights Reserved.

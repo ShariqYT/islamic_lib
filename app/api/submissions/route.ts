@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/auth/require-permission";
 import { listMySubmissions, startSubmission } from "@/lib/submissions/service";
 import { libraryPageSchema } from "@/lib/validation/library";
 import { submissionUploadSchema } from "@/lib/validation/submission";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 export async function GET(request: Request) {
   try {
@@ -18,6 +19,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("submission:create", request);
     const body = submissionUploadSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) {

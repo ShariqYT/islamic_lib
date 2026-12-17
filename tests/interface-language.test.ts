@@ -1,67 +1,31 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { fill } from "@/lib/i18n/fill";
-import { isLocale, localeDetails, locales } from "@/lib/i18n/locales";
-import { translationLanguages } from "@/lib/translation/shared";
+import { isLegacyLocale, isLocale, locales } from "@/lib/i18n/locales";
+import { catalogLanguages } from "@/lib/validation/catalog";
 
-function keys(value: unknown, prefix = ""): string[] {
-  if (typeof value === "string") return [prefix];
-  return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keys(child, prefix ? `${prefix}.${key}` : key));
-}
-
-function read(dictionary: unknown, key: string): string {
-  return key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], dictionary) as string;
-}
-
-const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-const firstPassLocales = ["hi", "bn", "id", "tr", "fr", "es", "zh"] as const;
-
-describe("interface languages", () => {
-  it("offers the full locale set and preserves right-to-left metadata", () => {
-    expect(locales).toEqual(["en", "hi", "bn", "ur", "ar", "id", "tr", "fr", "es", "zh"]);
-    expect(localeDetails.ur.dir).toBe("rtl");
-    expect(localeDetails.ar.dir).toBe("rtl");
-    expect(localeDetails.hi.dir).toBe("ltr");
-    expect(localeDetails.bn.dir).toBe("ltr");
-    expect(localeDetails.zh.name).toBe("简体中文");
-    expect(isLocale("ur")).toBe(true);
-    expect(isLocale("fr")).toBe(true);
-    expect(isLocale("zh")).toBe(true);
-    expect(isLocale("xx")).toBe(false);
+describe("English website interface", () => {
+  it("serves only English while still recognizing old locale links", () => {
+    expect(locales).toEqual(["en"]);
+    expect(isLocale("en")).toBe(true);
+    expect(isLocale("ur")).toBe(false);
+    expect(isLegacyLocale("ur")).toBe(true);
+    expect(isLegacyLocale("xx")).toBe(false);
+    expect(Object.keys(dictionaries)).toEqual(["en"]);
   });
-
-  it("clearly marks machine-translated locales as unreviewed", () => {
-    for (const locale of firstPassLocales) expect(localeDetails[locale].reviewed).toBe(false);
-    expect(localeDetails.en.reviewed).toBe(true);
-    expect(localeDetails.ur.reviewed).toBe(true);
-    expect(localeDetails.ar.reviewed).toBe(true);
-  });
-
-  it("localizes the prayer and dua links across all interface dictionaries", () => {
-    for (const locale of locales.filter((item) => item !== "en")) {
-      expect(dictionaries[locale].routes.prayerGuide).not.toBe(dictionaries.en.routes.prayerGuide);
-      expect(dictionaries[locale].routes.dua).not.toBe(dictionaries.en.routes.dua);
+  it("has no interface-language switcher in the header, navigation, or footer", () => {
+    for (const path of ["app/ui/site-header.tsx", "app/ui/site-navigation.tsx", "app/ui/site-footer.tsx"]) {
+      const source = readFileSync(path, "utf8");
+      expect(source).not.toMatch(/LanguageSwitcher|LanguageSelector|LanguageToggle|choose language/i);
     }
   });
-
-  it("offers each first-pass locale as a Google translation target", () => {
-    const targets = translationLanguages.map(({ id }) => id);
-    for (const locale of firstPassLocales) expect(targets).toContain(locale);
+  it("keeps recording content languages separate from interface language", () => {
+    expect(catalogLanguages).toContain("English");
+    expect(catalogLanguages).toContain("Arabic");
+    expect(catalogLanguages).toContain("Urdu");
   });
-
-  it("translates every key in every locale and keeps placeholders intact", () => {
-    const english = keys(dictionaries.en).sort();
-    for (const locale of locales.filter((item) => item !== "en")) {
-      expect(keys(dictionaries[locale]).sort()).toEqual(english);
-      for (const key of english) {
-        expect(placeholders(read(dictionaries[locale], key)), `${locale}:${key}`).toEqual(placeholders(read(dictionaries.en, key)));
-        expect(read(dictionaries[locale], key).trim(), `${locale}:${key}`).not.toBe("");
-      }
-    }
-  });
-
-  it("fills placeholders", () => {
+  it("fills English placeholders", () => {
     expect(fill("{count} recordings", { count: 3 })).toBe("3 recordings");
-    expect(fill("Day {day} of {days}", { day: 2 })).toBe("Day 2 of {days}");
   });
 });

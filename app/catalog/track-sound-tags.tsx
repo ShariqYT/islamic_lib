@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { instrumentationLabel } from "@/lib/i18n/labels";
 import type { CSSProperties } from "react";
-import { Mic2, Radio, Sparkles } from "lucide-react";
+import { Mic2, Radio, ListMusic as ContextIcon } from "lucide-react";
 import { instrumentationDetails, isInstrumentation, moodDetails, type Mood } from "@/lib/catalog/sound";
 
 /** "Vocals only" plus the stations and collections a recording belongs to, each linking to more like it. */
@@ -16,7 +16,7 @@ export async function TrackSoundTags({ instrumentation, moods }: { instrumentati
       {moods.map((mood) => {
         const details = moodDetails[mood];
         return <li key={mood}><Link className="sound-tag mood-tag" data-kind={details.kind} href={`/stations/${details.slug}`} style={{ "--mood-a": details.colors[0], "--mood-b": details.colors[1] } as CSSProperties}>
-          {details.kind === "mood" ? <Radio size={13} aria-hidden="true" /> : <Sparkles size={13} aria-hidden="true" />} {t.stations.moods[mood].title}
+          {details.kind === "mood" ? <Radio size={13} aria-hidden="true" /> : <ContextIcon size={13} aria-hidden="true" />} {t.stations.moods[mood].title}
         </Link></li>;
       })}
     </ul>

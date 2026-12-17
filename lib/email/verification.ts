@@ -2,8 +2,6 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 
-const emailBrandUrl = "https://islamiclib.vercel.app";
-
 const smtpConfigurationSchema = z.object({
   host: z.string().trim().min(1),
   port: z.coerce.number().int().refine((port) => port === 465 || port === 587),
@@ -20,6 +18,20 @@ export class EmailConfigurationError extends Error {
   }
 }
 
+function emailBaseUrl() {
+  const configured = process.env.AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (process.env.NODE_ENV !== "production") return configured || "http://localhost:3000";
+  const isLocal = (value: string) => {
+    try { return ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(new URL(value).hostname.toLowerCase()); }
+    catch { return false; }
+  };
+  if (configured && !isLocal(configured)) return configured;
+  const publicUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (publicUrl && !isLocal(publicUrl)) return publicUrl;
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return productionHost ? `https://${productionHost}` : "https://islamiclib.vercel.app";
+}
+
 export function getSmtpConfiguration() {
   const result = smtpConfigurationSchema.safeParse({
     host: process.env.SMTP_HOST,
@@ -27,7 +39,7 @@ export function getSmtpConfiguration() {
     user: process.env.SMTP_USER,
     password: process.env.SMTP_PASS,
     from: process.env.SMTP_FROM,
-    baseUrl: process.env.AUTH_URL || "http://localhost:3000",
+    baseUrl: emailBaseUrl(),
   });
   
   if (!result.success) throw new EmailConfigurationError();
@@ -82,79 +94,29 @@ function renderBrandedEmail(input: {
   notice?: { label: string; text: string };
   detail?: { label: string; value: string };
   items?: Array<{ title: string; meta: string; url: string }>;
+  summaryItems?: Array<{ title: string; artistName?: string; status?: string }>;
   footnote?: { text: string; link: { label: string; url: string } };
 }) {
-  const paragraphMarkup = input.paragraphs.map((paragraph) =>
-    `<p style="margin:0 0 15px;color:#53596a;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">${escapeHtml(paragraph).replace(/\r?\n/g, "<br />")}</p>`,
-  ).join("");
-  const greetingMarkup = input.greeting
-    ? `<p style="margin:0 0 12px;color:#293052;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;">Hello ${escapeHtml(input.greeting)},</p>`
-    : "";
-  const codeMarkup = input.code
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:21px 0;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:18px;"><tr><td align="center" style="padding:21px 14px;"><p style="margin:0 0 9px;color:#596181;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;">YOUR VERIFICATION CODE</p><p style="margin:0;color:#171d3c;font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:700;letter-spacing:5px;line-height:1.25;font-variant-numeric:tabular-nums;">${escapeHtml(input.code)}</p></td></tr></table>`
-    : "";
-  const actionMarkup = input.action
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:25px 0 12px;"><tr><td align="center" bgcolor="#171d3c" style="border-radius:999px;"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:14px 24px;border:1px solid #171d3c;border-radius:999px;background:#171d3c;color:#f5f7fc;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;">${escapeHtml(input.action.label)}</a></td></tr></table><p style="margin:0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.65;">If the button doesn’t work, copy this link into your browser:<br /><a href="${escapeHtml(input.action.url)}" style="color:#4656a2;word-break:break-all;">${escapeHtml(input.action.url)}</a></p>`
-    : "";
-  const noticeMarkup = input.notice
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:16px;"><tr><td style="padding:16px 18px;"><p style="margin:0 0 5px;color:#38436f;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;">${escapeHtml(input.notice.label)}</p><p style="margin:0;color:#53596a;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">${escapeHtml(input.notice.text).replace(/\r?\n/g, "<br />")}</p></td></tr></table>`
-    : "";
-  const itemsMarkup = input.items?.length
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px;">${input.items.map((item) =>
-      `<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f7f8fc" style="width:100%;background:#f7f8fc;border:1px solid #e5e8f1;border-radius:14px;"><tr><td style="padding:14px 16px;"><a href="${escapeHtml(item.url)}" style="color:#20274a;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;line-height:1.45;text-decoration:none;">${escapeHtml(item.title)}</a><div style="margin-top:4px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">${escapeHtml(item.meta)}</div></td></tr></table></td></tr>`,
-    ).join("")}</table>`
-    : "";
-  const footnoteMarkup = input.footnote
-    ? `<p style="margin:22px 0 0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;">${escapeHtml(input.footnote.text)} <a href="${escapeHtml(input.footnote.link.url)}" style="color:#4656a2;">${escapeHtml(input.footnote.link.label)}</a></p>`
-    : "";
-  const detailMarkup = input.detail
-    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px;background:#f3f5fb;border:1px solid #e1e5f0;border-radius:16px;"><tr><td style="padding:14px 17px;"><p style="margin:0 0 5px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.detail.label)}</p><p style="margin:0;color:#293052;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.5;word-break:break-word;">${escapeHtml(input.detail.value)}</p></td></tr></table>`
-    : "";
-
+  const lineBreaks = (value: string) => escapeHtml(value).replace(/\r?\n/g, "<br />");
+  const paragraphs = input.paragraphs.map(value => `<p style="margin:0 0 16px;color:#46576b;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;">${lineBreaks(value)}</p>`).join("");
+  const greeting = input.greeting ? `<p style="margin:0 0 13px;color:#1c2a3b;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;">Hello ${escapeHtml(input.greeting)},</p>` : "";
+  const code = input.code ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;background:#f3f8f6;border:1px solid #d9eae2;border-radius:12px;"><tr><td style="padding:20px 24px;"><p style="margin:0 0 10px;color:#607a70;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;">Your verification code</p><p style="margin:0;color:#143c32;font-family:Arial,Helvetica,sans-serif;font-size:32px;font-weight:700;letter-spacing:5px;line-height:1.2;">${escapeHtml(input.code)}</p></td></tr></table>` : "";
+  const detail = input.detail ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 0;background:#f5f7fa;border:1px solid #e5ebf0;border-radius:10px;"><tr><td style="padding:16px 20px;"><p style="margin:0 0 5px;color:#718095;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">${escapeHtml(input.detail.label)}</p><p style="margin:0;color:#25364c;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.5;word-break:break-word;">${escapeHtml(input.detail.value)}</p></td></tr></table>` : "";
+  const summary = input.summaryItems?.length ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 6px;border:1px solid #e2e9ee;border-radius:10px;"><tr><td style="padding:15px 20px;background:#f5f8fa;color:#68798a;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Recordings &nbsp;·&nbsp; ${input.summaryItems.length}</td></tr>${input.summaryItems.map(item => `<tr><td style="padding:14px 20px;border-top:1px solid #e9eef1;"><div style="color:#172a3c;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;line-height:1.4;">${escapeHtml(item.title)}</div><div style="margin-top:5px;color:#697b88;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">${[item.artistName, item.status].filter((value): value is string => Boolean(value)).map(escapeHtml).join(" &nbsp;·&nbsp; ")}</div></td></tr>`).join("")}</table>` : "";
+  const items = input.items?.length ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 4px;border:1px solid #e2e9ee;border-radius:10px;"><tr><td style="padding:15px 20px;background:#f5f8fa;color:#68798a;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Your new releases</td></tr>${input.items.map(item => `<tr><td style="padding:14px 20px;border-top:1px solid #e9eef1;"><a href="${escapeHtml(item.url)}" style="color:#183b35;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;line-height:1.4;text-decoration:none;">${escapeHtml(item.title)}</a><div style="margin-top:5px;color:#697b88;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;">${escapeHtml(item.meta)}</div></td></tr>`).join("")}</table>` : "";
+  const action = input.action ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:26px 0 15px;"><tr><td bgcolor="#173e35" style="border-radius:8px;"><a href="${escapeHtml(input.action.url)}" style="display:inline-block;padding:15px 22px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;">${escapeHtml(input.action.label)} &nbsp; &#8594;</a></td></tr></table><p style="margin:0;color:#758596;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;">If the button doesn’t work, copy this link:<br /><a href="${escapeHtml(input.action.url)}" style="color:#446e61;word-break:break-all;">${escapeHtml(input.action.url)}</a></p>` : "";
+  const notice = input.notice ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:26px 0 0;background:#f4f8f6;border-left:3px solid #9bcdb3;"><tr><td style="padding:15px 18px;"><p style="margin:0 0 5px;color:#285447;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;line-height:1.5;">${escapeHtml(input.notice.label)}</p><p style="margin:0;color:#52675f;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.65;">${lineBreaks(input.notice.text)}</p></td></tr></table>` : "";
+  const footnote = input.footnote ? `<p style="margin:24px 0 0;color:#718095;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;">${escapeHtml(input.footnote.text)} <a href="${escapeHtml(input.footnote.link.url)}" style="color:#446e61;">${escapeHtml(input.footnote.link.label)}</a></p>` : "";
   return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <meta name="supported-color-schemes" content="light" />
-    <title>${escapeHtml(input.title)}</title>
-    <style>
-      @media only screen and (max-width:600px) {
-        .email-outer { padding:22px 10px !important; }
-        .email-card-pad { padding:30px 22px !important; }
-        .email-title { font-size:28px !important; }
-      }
-    </style>
-  </head>
-  <body style="margin:0;padding:0;background:#f1f3fa;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(input.preheader)}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f1f3fa" style="width:100%;background:#f1f3fa;">
-      <tr><td class="email-outer" align="center" style="padding:42px 16px;">
-        <table role="presentation" width="620" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;">
-          <tr><td style="padding:0 8px 20px;">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-              <td width="46" height="46" align="center" valign="middle" style="width:46px;height:46px;"><img src="${emailBrandUrl}/brand/icon-192.png" width="46" height="46" alt="IslamicLib" style="display:block;width:46px;height:46px;border:0;border-radius:14px;" /></td>
-              <td style="padding-left:12px;">
-                <div style="color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:700;">Islamic<span style="color:#a47a2c;font-weight:400;">Lib</span></div>
-                <div style="margin-top:3px;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:9px;font-weight:700;">DISCOVER · LISTEN · CONNECT</div>
-              </td>
-            </tr></table>
-          </td></tr>
-          <tr><td class="email-card-pad" bgcolor="#ffffff" style="padding:40px 44px;background:#ffffff;border:1px solid #e0e4ef;border-top:3px solid #e2bc63;border-radius:24px;box-shadow:0 18px 48px rgba(23,29,60,.08);">
-            <div style="display:inline-block;margin-bottom:18px;padding:7px 11px;border:1px solid #e0e5f1;border-radius:999px;background:#f3f5fb;color:#46517b;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;">${escapeHtml(input.eyebrow ?? "ACCOUNT UPDATE")}</div>
-            <h1 class="email-title" style="margin:0 0 21px;color:#171d3c;font-family:Georgia,'Times New Roman',serif;font-size:34px;font-weight:400;line-height:1.2;">${escapeHtml(input.title)}</h1>
-            ${greetingMarkup}${paragraphMarkup}${codeMarkup}${detailMarkup}${itemsMarkup}${actionMarkup}${footnoteMarkup}${noticeMarkup}
-          </td></tr>
-          <tr><td align="center" style="padding:22px 12px 0;color:#747b8d;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;">
-            <p style="margin:0 0 5px;">A service email from <a href="${escapeHtml(input.baseUrl)}" style="color:#293052;text-decoration:none;font-weight:700;">IslamicLib</a></p>
-            <p style="margin:0;">Discover · Listen · Connect</p>
-          </td></tr>
-        </table>
-      </td></tr>
-    </table>
-  </body>
-</html>`;
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="color-scheme" content="light" /><meta name="supported-color-schemes" content="light" /><title>${escapeHtml(input.title)}</title>
+<style>@media only screen and (max-width:600px){.email-outer{padding:18px 10px !important}.email-content{padding:30px 22px !important}.email-header{padding:22px !important}.email-title{font-size:26px !important}}</style></head>
+<body style="margin:0;padding:0;background:#f1f4f7;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(input.preheader)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f1f4f7" style="background:#f1f4f7;width:100%;"><tr><td class="email-outer" align="center" style="padding:48px 16px;">
+<table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;">
+<tr><td class="email-header" bgcolor="#101c2d" style="padding:27px 36px;background:#101c2d;border-radius:14px 14px 0 0;"><a href="${escapeHtml(input.baseUrl)}" style="color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:700;letter-spacing:-.5px;text-decoration:none;">Islamic<span style="color:#b5d9c5;font-weight:400;">Lib</span></a><p style="margin:6px 0 0;color:#a8c1b8;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;line-height:1.4;text-transform:uppercase;">Discover &nbsp;·&nbsp; Listen &nbsp;·&nbsp; Connect</p></td></tr>
+<tr><td class="email-content" bgcolor="#ffffff" style="padding:38px 36px 40px;background:#ffffff;border-left:1px solid #e0e7ec;border-right:1px solid #e0e7ec;border-bottom:1px solid #e0e7ec;border-radius:0 0 14px 14px;"><p style="margin:0 0 13px;color:#48816d;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.3px;line-height:1.5;text-transform:uppercase;">${escapeHtml(input.eyebrow ?? "ACCOUNT UPDATE")}</p><h1 class="email-title" style="margin:0 0 24px;color:#142237;font-family:Arial,Helvetica,sans-serif;font-size:30px;font-weight:700;letter-spacing:-.7px;line-height:1.25;">${escapeHtml(input.title)}</h1>${greeting}${paragraphs}${code}${detail}${summary}${items}${action}${notice}${footnote}</td></tr>
+<tr><td align="center" style="padding:24px 14px 0;color:#85939f;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.7;"><p style="margin:0 0 4px;">A service email from <a href="${escapeHtml(input.baseUrl)}" style="color:#526b62;font-weight:700;text-decoration:none;">IslamicLib</a></p><p style="margin:0;">Discover · Listen · Connect</p></td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 export async function sendVerificationCodeEmail(input: { email: string; name: string; code: string }) {
@@ -293,6 +255,8 @@ export async function sendNotificationEmail(input: {
   body: string;
   actionPath?: string;
   notificationId: string;
+  batchItems?: Array<{ submissionId: string; title: string; artistName?: string }>;
+  batchStatus?: string;
 }) {
   const configuration = getSmtpConfiguration();
   let actionUrl: string | undefined;
@@ -304,6 +268,7 @@ export async function sendNotificationEmail(input: {
       actionUrl = undefined;
     }
   }
+  const batchLines = input.batchItems?.map((item, index) => `${index + 1}. ${item.title}${item.artistName ? ` — ${item.artistName}` : ""}${input.batchStatus ? ` — ${input.batchStatus}` : ""}`).join("\n") ?? "";
   const subject = `IslamicLib: ${input.title.replace(/[\r\n]+/g, " ").slice(0, 160)}`;
 
   await getTransporter(configuration).sendMail({
@@ -311,7 +276,7 @@ export async function sendNotificationEmail(input: {
     to: input.email,
     subject,
     messageId: `<notification-${input.notificationId}@islamiclib>`,
-    text: `Hello ${input.name},\n\n${input.body}${actionUrl ? `\n\nOpen: ${actionUrl}` : ""}`,
+    text: `Hello ${input.name},\n\n${input.body}${batchLines ? `\n\n${batchLines}` : ""}${actionUrl ? `\n\nOpen: ${actionUrl}` : ""}`,
     html: renderBrandedEmail({
       baseUrl: configuration.baseUrl,
       preheader: input.body,
@@ -319,6 +284,7 @@ export async function sendNotificationEmail(input: {
       title: input.title,
       greeting: input.name,
       paragraphs: [input.body],
+      summaryItems: input.batchItems?.map(item => ({ title: item.title, artistName: item.artistName, status: input.batchStatus })),
       action: actionUrl ? { label: "Open IslamicLib", url: actionUrl } : undefined,
     }),
   });

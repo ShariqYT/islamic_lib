@@ -1,5 +1,9 @@
 "use client";
+
+import { ArrowUpRight as UiArrowUpRight } from "lucide-react";
+
 import { Toggle } from "@/app/ui/toggle";
+import { morphSurface } from "@/app/ui/morph-surface";
 
 
 import Link from "next/link";
@@ -11,10 +15,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { gsap } from "gsap";
 import { Captions, ChevronDown, Info, ListMusic, LoaderCircle, X } from "lucide-react";
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
+import { EqualizerControl } from "@/app/player/equalizer-control";
 import { OfflineSaveControl } from "@/app/player/offline-save-control";
 import { PlayerLyricsPanel } from "@/app/player/player-lyrics-panel";
 import { UpNext } from "@/app/player/up-next";
-import { formatTime, hueFor, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
+import { formatTime, usePlayerUi, type PlayerPanel } from "@/app/player/player-context";
 import { CastButton, LikeButton, PlayerMoreMenu, ProgressBar, SleepTimerMenu, TransportControls, VolumeSlider } from "@/app/player/player-ui";
 import { languageTag } from "@/lib/i18n/language";
 import { dismissToasts } from "@/app/ui/toast-viewport";
@@ -66,10 +71,10 @@ function AboutPanel({ onNavigate }: { onNavigate?: () => void }) {
       </dl>
       <div className="np-about-actions">
         <OfflineSaveControl track={current} />
-        <Link className="np-chip" href={`/tracks/${current.slug}`} onClick={onNavigate}>Open recording page <span aria-hidden="true">↗</span></Link>
-        <Link className="np-chip" href="/offline" onClick={onNavigate}>Offline recordings <span aria-hidden="true">↗</span></Link>
+        <Link className="np-chip" href={`/tracks/${current.slug}`} onClick={onNavigate}>Open recording page <UiArrowUpRight size={15} aria-hidden="true" /></Link>
+        <Link className="np-chip" href="/offline" onClick={onNavigate}>Offline recordings <UiArrowUpRight size={15} aria-hidden="true" /></Link>
       </div>
-      <p className="np-shortcuts"><kbd>Space</kbd> play/pause · <kbd>M</kbd> mute · <kbd>←</kbd>/<kbd>→</kbd> seek 10s · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> previous/next · <kbd>Esc</kbd> close</p>
+      <p className="np-shortcuts"><kbd>Space</kbd> play/pause · <kbd>M</kbd> mute · <kbd>Left Arrow</kbd>/<kbd>Right Arrow</kbd> seek 10s · <kbd>Alt</kbd>+<kbd>Left Arrow</kbd>/<kbd>Right Arrow</kbd> previous/next · <kbd>Esc</kbd> close</p>
     </div>
   );
 }
@@ -87,7 +92,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
   onClosed: () => void;
   onRestoreFocus: () => void;
 }) {
-  const { current, playing, loading, buffering, error, retry } = usePlayerUi();
+  const { current, playing, loading, buffering, error, retry, artworkHue } = usePlayerUi();
   const { t } = useI18n();
   const sheetRef = useRef<HTMLElement>(null);
   const artRef = useRef<HTMLDivElement>(null);
@@ -95,7 +100,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
   const [desktopPanel, setDesktopPanel] = useState<PlayerPanel>("lyrics");
   const panelChosen = useRef(panel !== null);
   const activeDesktopPanel = panel ?? desktopPanel;
-  const hue = hueFor(current.title);
+  const hue = artworkHue;
   const statusLabel = loading ? t.player.connecting : buffering ? t.player.buffering : playing ? t.player.nowPlaying : t.player.paused;
 
   // Entrance / exit choreography.
@@ -219,6 +224,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
           <div className="np-reveal"><TransportControls size="lg" /></div>
           <div className="np-utilities np-reveal">
             <VolumeSlider className="np-volume-wide" />
+            <EqualizerControl />
             <CastButton />
             <SleepTimerMenu />
           </div>
@@ -237,7 +243,7 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
             onNavigate={onClose}
             onLyricsEmpty={() => {
               // Without lyrics, open on the queue unless the listener picked the lyrics tab themselves.
-              if (!panelChosen.current && window.matchMedia("(min-width: 768px)").matches) setDesktopPanel("queue");
+              if (!panelChosen.current && window.matchMedia("(min-width: 1025px)").matches) setDesktopPanel("queue");
             }}
           />
         </aside>
@@ -248,15 +254,26 @@ export function NowPlayingSheet({ open, panel, onPanel, onClose, onClosed, onRes
 }
 
 /** Desktop side drawer for lyrics and the queue while browsing (the mini player stays usable). */
-export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
+export function PlayerDrawer({ panel, closing, onPanel, onClose }: { panel: PlayerPanel; closing: boolean; onPanel: (panel: PlayerPanel) => void; onClose: () => void }) {
+  const { artworkHue } = usePlayerUi();
   const drawerRef = useRef<HTMLElement>(null);
+  const origin = useRef<HTMLElement | null>(null);
   const { t } = useI18n();
 
   useLayoutEffect(() => {
-    if (!drawerRef.current || reducedMotion()) return;
-    const tween = gsap.fromTo(drawerRef.current, { x: 40, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.55, ease: "expo.out" });
-    return () => { tween.kill(); };
+    origin.current = document.querySelector<HTMLElement>(`[data-player-panel-trigger="${panel}"]`);
+    morphSurface("player-drawer", origin.current, drawerRef.current);
+    // Capture the button that opened the drawer, even if its internal tab changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useLayoutEffect(() => {
+    if (closing) {
+      if (drawerRef.current?.contains(document.activeElement)) origin.current?.focus({ preventScroll: true });
+      morphSurface("player-drawer", origin.current, drawerRef.current, true);
+    } else if (drawerRef.current && origin.current) {
+      morphSurface("player-drawer", origin.current, drawerRef.current);
+    }
+  }, [closing]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -267,7 +284,7 @@ export function PlayerDrawer({ panel, onPanel, onClose }: { panel: PlayerPanel; 
   }, [onClose]);
 
   return (
-    <aside ref={drawerRef} className="np-drawer" aria-label={t.player.panel}>
+    <aside ref={drawerRef} className="np-drawer" data-state={closing ? "closed" : "open"} inert={closing} style={{ "--np-hue": artworkHue } as CSSProperties} aria-label={t.player.panel}>
       <button className="np-icon-button np-drawer-close" type="button" aria-label={t.player.closePanel} onClick={onClose}><X size={18} aria-hidden="true" /></button>
       <PlayerPanels idPrefix="np-drawer" panel={panel} onPanel={onPanel} />
     </aside>

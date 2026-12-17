@@ -8,7 +8,7 @@ Radix Primitives supply accessible interactions; IslamicLib's existing CSS varia
 - Radio Group: performance options, Khatam duration, dhikr selection, memorisation repeat counts and admin account roles.
 - Toggle: pressed-state controls across Prayer/Dua, Qur'an, reminders, theme/language preferences, player actions and admin filters.
 - Switch: autoplay, email preferences, reminders, background notifications and memorisation visibility.
-- Collapsible: Prayer FAQs/recitations, Hisn chapters, Google translation panels, advanced search, prayer-time settings, Khatam schedule and the mobile navigation disclosure.
+- Collapsible: Prayer FAQs/recitations, Hisn chapters, advanced search, prayer-time settings, Khatam schedule and the mobile navigation disclosure.
 - Slider: player seek and volume.
 - Tabs: player side panels, replacing the hand-written arrow-key implementation.
 - Dialog: expanded player and first-visit performance chooser. Existing Radix dialogs, alert dialogs, dropdowns, selects and rak‘ah accordions remain in use.

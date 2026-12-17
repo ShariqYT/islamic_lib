@@ -1,0 +1,13 @@
+diff --git a/dist/server/lib/router-utils/setup-dev-bundler.js b/dist/server/lib/router-utils/setup-dev-bundler.js
+index 659b5f0ef64073791886073776f73220a1436ed1..f74ffee5593197c8a87d64bf20ecf7f6318e9c40 100644
+--- a/dist/server/lib/router-utils/setup-dev-bundler.js
++++ b/dist/server/lib/router-utils/setup-dev-bundler.js
+@@ -347,7 +347,7 @@ async function startWatcher(opts) {
+             // Watchpack default is 200ms which adds 200ms of dead time on bootup.
+             aggregateTimeout: 5,
+             ignored: (pathname)=>{
+-                return !files.some((file)=>file.startsWith(pathname)) && !directories.some((d)=>pathname.startsWith(d) || d.startsWith(pathname));
++                return !files.some((file)=>file.startsWith(pathname)) && !directories.some((d)=>pathname === d || pathname.startsWith(d + _path.default.sep) || d.startsWith(pathname + _path.default.sep));
+             }
+         });
+         const fileWatchTimes = new Map();

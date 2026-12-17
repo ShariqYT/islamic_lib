@@ -4,13 +4,23 @@ import { ArrowUpRight, Disc3, Globe2, Link2, ListMusic, Lock } from "lucide-reac
 import { CatalogArtwork } from "@/app/catalog/catalog-artwork";
 import { avatarToneFor, initialsFor } from "@/app/ui/initials";
 
+/** A decorative fan of actual recording covers, never fabricated artwork. */
+export function ArtworkStack({ urls, title, size = "md" }: { urls: (string | null | undefined)[]; title: string; size?: "md" | "lg" }) {
+  const covers = [...new Set(urls.filter((url): url is string => Boolean(url)))].slice(0, 3);
+  if (!covers.length) return null;
+  return <span className={`artwork-stack artwork-stack-${size}`} aria-hidden="true" data-count={covers.length}>
+    {covers.map((url, index) => <span className="artwork-stack-item" key={url} data-layer={index}><CatalogArtwork src={url} title={title} className="artwork-stack-image" /></span>)}
+  </span>;
+}
+
 export type CollectionKind = "album" | "playlist" | "artist";
 
 /**
  * Cover art for albums, playlists, and artists. Albums and playlists use a tinted tile with an icon (or the
  * first recording's artwork when one is available); artists use their initials.
  */
-export function CollectionCover({ kind, title, size = "md", artworkUrl }: { kind: CollectionKind; title: string; size?: "md" | "lg"; artworkUrl?: string | null }) {
+export function CollectionCover({ kind, title, size = "md", artworkUrl, artworkUrls }: { kind: CollectionKind; title: string; size?: "md" | "lg"; artworkUrl?: string | null; artworkUrls?: (string | null | undefined)[] }) {
+  if (artworkUrls?.some(Boolean)) return <ArtworkStack urls={artworkUrls} title={title} size={size} />;
   if (kind === "artist") {
     return <span className={`ui-avatar collection-avatar collection-cover-${size}`} data-tone={avatarToneFor(title)} aria-hidden="true">{initialsFor(title)}</span>;
   }
@@ -36,15 +46,16 @@ type CollectionCardProps = {
   /** Optional control (for example “Remove”) placed above the card-wide link. */
   action?: ReactNode;
   artworkUrl?: string | null;
+  artworkUrls?: (string | null | undefined)[];
   headingLevel?: "h2" | "h3";
 };
 
 /** A card that links to an album, playlist, or artist. The whole card is clickable through the title link. */
-export function CollectionCard({ href, title, kind, subtitle, meta, badge, action, artworkUrl, headingLevel = "h3" }: CollectionCardProps) {
+export function CollectionCard({ href, title, kind, subtitle, meta, badge, action, artworkUrl, artworkUrls, headingLevel = "h3" }: CollectionCardProps) {
   const Heading = headingLevel;
   return (
     <article className="collection-card" data-kind={kind}>
-      <CollectionCover kind={kind} title={title} artworkUrl={artworkUrl} />
+      <CollectionCover kind={kind} title={title} artworkUrl={artworkUrl} artworkUrls={artworkUrls} />
       <div className="collection-card-copy">
         <Heading className="collection-card-title"><Link href={href}>{title}</Link></Heading>
         {subtitle ? <p className="collection-card-sub">{subtitle}</p> : null}

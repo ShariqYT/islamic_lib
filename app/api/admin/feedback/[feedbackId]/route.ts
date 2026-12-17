@@ -3,11 +3,14 @@ import { AccessDeniedError, requirePermission } from "@/lib/auth/require-permiss
 import { hasPermission } from "@/lib/auth/permissions";
 import { updateFeedback } from "@/lib/feedback/service";
 import { feedbackUpdateSchema } from "@/lib/validation/feedback";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 type RouteContext = { params: Promise<{ feedbackId: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("catalog:read", request);
     if (!hasPermission(user.role, "submission:review") && !hasPermission(user.role, "catalog:manage")) throw new AccessDeniedError(403);
     const body = feedbackUpdateSchema.safeParse(await request.json().catch(() => null));

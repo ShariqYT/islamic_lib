@@ -1,7 +1,18 @@
 {
   "name": "islamiclib",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Mohammad Shariq",
+    "email": "shariqmohd737@gmail.com",
+    "url": "https://shariqmohammad.vercel.app"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ShariqYT/islamic_lib.git"
+  },
+  "homepage": "https://islamiclib.vercel.app",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,8 +22,7 @@
     "test:e2e": "playwright test",
     "bootstrap:super-admin": "node scripts/bootstrap-super-admin.mjs",
     "push:keys": "node scripts/generate-vapid-keys.mjs",
-    "quran:words": "node scripts/build-quran-words.mjs",
-    "seed:catalog": "node scripts/seed-catalog.mjs"
+    "quran:words": "node scripts/build-quran-words.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",
@@ -36,13 +46,12 @@
     "@radix-ui/react-switch": "^1.4.1",
     "@radix-ui/react-tabs": "^1.2.1",
     "@radix-ui/react-toggle": "^1.2.1",
-    "@sentry/nextjs": "11.23.0",
     "adhan": "4.4.6",
     "gsap": "^3.15.1",
     "lucide-react": "^1.87.0",
     "mongoose": "^9.13.2",
     "music-metadata": "^13.0.5",
-    "next": "16.5.0",
+    "next": "16.5.1",
     "next-auth": "5.0.0-beta.32",
     "nodemailer": "^10.6.3",
     "qrcode": "1.5.4",
@@ -50,14 +59,16 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-is": "^19.3.1",
+    "react-markdown": "^10.1.0",
     "recharts": "^3.11.3",
+    "remark-gfm": "^4.0.1",
     "sonner": "^2.0.8",
     "web-push": "4.0.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@next/env": "^16.5.0",
+    "@next/env": "16.5.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^26.6.11",
@@ -67,10 +78,12 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "eslint": "^10.16.0",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^26.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "5.9.3",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.11.2"
+  "packageManager": "pnpm@12.26.0"
 }

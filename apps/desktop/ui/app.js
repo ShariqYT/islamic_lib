@@ -217,80 +217,15 @@ function hasTauriBridge() {
     (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke));
 }
 
-/* Browser preview mode: when there is no Tauri bridge (e.g. the UI is
-   served over HTTP for a live preview), seed a demo library with
-   generated ambient audio so every feature can be tried. Never active
-   inside the real desktop app. */
+/* Browser preview mode substitutes for commands unavailable without Tauri. */
 const DEMO_MODE = !hasTauriBridge();
 let mediaServerBase = "";
 
-function makePadWavUrl(rootFreq) {
-  const sr = 22050;
-  const dur = 12;
-  const n = sr * dur;
-  const buf = new ArrayBuffer(44 + n * 2);
-  const v = new DataView(buf);
-  const writeStr = (o, str) => { for (let i = 0; i < str.length; i += 1) v.setUint8(o + i, str.charCodeAt(i)); };
-  writeStr(0, "RIFF");
-  v.setUint32(4, 36 + n * 2, true);
-  writeStr(8, "WAVE");
-  writeStr(12, "fmt ");
-  v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true);
-  v.setUint32(24, sr, true);
-  v.setUint32(28, sr * 2, true);
-  v.setUint16(32, 2, true);
-  v.setUint16(34, 16, true);
-  writeStr(36, "data");
-  v.setUint32(40, n * 2, true);
-  const ratios = [1, 1.2599, 1.4983, 2];
-  for (let i = 0; i < n; i += 1) {
-    const t = i / sr;
-    const env = Math.min(1, t / 1.2) * Math.min(1, Math.max(0, (dur - t) / 1.5));
-    const trem = 0.85 + 0.15 * Math.sin(2 * Math.PI * 0.4 * t);
-    let sample = 0;
-    ratios.forEach((r, idx) => {
-      sample += Math.sin(2 * Math.PI * rootFreq * r * t + idx * 0.7) * (idx === 0 ? 0.5 : 0.22 / idx);
-    });
-    sample = Math.max(-1, Math.min(1, sample * env * trem * 0.5));
-    v.setInt16(44 + i * 2, Math.round(sample * 32767), true);
-  }
-  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
-}
-
-const DEMO_TRACK_DEFS = [
-  ["Ar-Rahman — Heavenly Light", "Demo Nasheed Ensemble", "Sacred Echoes"],
-  ["Light Upon Light", "Demo Nasheed Ensemble", "Sacred Echoes"],
-  ["Path of the Heart", "Voices of Peace (Demo)", "Journey"],
-  ["Ya Allah (Demo)", "Demo Choir", "Devotion"],
-  ["Road to Jannah", "Demo Nasheed Ensemble", "Sacred Echoes"],
-  ["Peace in Remembrance", "Voices of Peace (Demo)", "Journey"],
-  ["Starlit Night Prayer", "Demo Choir", "Devotion"],
-  ["Everlasting Mercy", "Demo Nasheed Ensemble", "Sacred Echoes"],
-];
-
-function seedDemoTracks() {
-  return DEMO_TRACK_DEFS.map(([title, artist, album], i) => {
-    const path = `demo://track-${i}`;
-    return {
-      id: path,
-      title,
-      artist,
-      album,
-      duration_secs: 12,
-      path,
-      lyrics: "",
-      demoUrl: makePadWavUrl(174.61 * Math.pow(2, ((i % 5) * 2) / 12)),
-    };
-  });
-}
-
 async function invoke(cmd, args) {
   if (DEMO_MODE) {
-    if (cmd === "scan_folder") return seedDemoTracks();
+    if (cmd === "scan_folder") return [];
     if (cmd === "pick_folder") return null;
-    if (cmd === "default_music_folder") return "Demo Library";
+    if (cmd === "default_music_folder") return null;
     if (cmd === "reveal_file") return true;
     if (cmd === "media_server_base") return "";
     return null;
@@ -326,7 +261,6 @@ function hueFor(text) {
 }
 
 function mediaUrl(track) {
-  if (track.path.startsWith("demo://")) return track.demoUrl || "";
   if (!mediaServerBase) return "";
   return `${mediaServerBase}&path=${encodeURIComponent(track.path)}`;
 }
@@ -357,7 +291,7 @@ function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       folders: state.folders,
-      tracks: state.tracks.filter((t) => !t.path.startsWith("demo://")),
+      tracks: state.tracks,
       shuffle: state.shuffle,
       repeat: state.repeat,
       volume: state.volume,
@@ -365,7 +299,7 @@ function save() {
       favorites: Array.from(state.favorites),
       sortMode: state.sortMode,
       playlists: state.playlists,
-      queue: state.queue.filter((id) => !id.startsWith("demo://")),
+      queue: state.queue,
       stats: state.stats,
       eq: state.eq,
       playback: state.playback,
@@ -382,8 +316,29 @@ function loadSaved() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (Array.isArray(data.folders)) state.folders = data.folders;
-    if (Array.isArray(data.tracks)) state.tracks = data.tracks;
+    if (Array.isArray(data.folders)) {
+      state.folders = data.folders.filter((folder) => folder !== "Demo Library");
+    }
+    let demoIds = new Set();
+    if (Array.isArray(data.tracks)) {
+      demoIds = new Set(
+        data.tracks
+          .filter((track) => track && typeof track.path === "string" && track.path.startsWith("demo://"))
+          .map((track) => track.id),
+      );
+      state.tracks = data.tracks.filter(
+        (track) => track && (typeof track.path !== "string" || !track.path.startsWith("demo://")),
+      );
+      if (typeof data.currentId === "string" && demoIds.has(data.currentId)) {
+        data.currentId = null;
+      }
+      if (Array.isArray(data.queue)) {
+        data.queue = data.queue.filter((id) => !demoIds.has(id));
+      }
+      if (Array.isArray(data.favorites)) {
+        data.favorites = data.favorites.filter((id) => !demoIds.has(id));
+      }
+    }
     if (typeof data.shuffle === "boolean") state.shuffle = data.shuffle;
     if (["off", "all", "one"].includes(data.repeat)) state.repeat = data.repeat;
     if (Number.isFinite(data.volume)) state.volume = Math.min(1, Math.max(0, data.volume));
@@ -391,10 +346,16 @@ function loadSaved() {
     if (Array.isArray(data.favorites)) state.favorites = new Set(data.favorites);
     if (["title", "artist", "duration"].includes(data.sortMode)) state.sortMode = data.sortMode;
     if (Array.isArray(data.playlists)) {
-      state.playlists = data.playlists.filter((p) => p && typeof p.name === "string" && Array.isArray(p.trackIds));
+      state.playlists = data.playlists
+        .filter((p) => p && typeof p.name === "string" && Array.isArray(p.trackIds))
+        .map((p) => ({ ...p, trackIds: p.trackIds.filter((id) => !demoIds.has(id)) }));
     }
     if (Array.isArray(data.queue)) state.queue = data.queue.filter((id) => typeof id === "string");
-    if (data.stats && typeof data.stats === "object") state.stats = data.stats;
+    if (data.stats && typeof data.stats === "object") {
+      state.stats = Object.fromEntries(
+        Object.entries(data.stats).filter(([id]) => !demoIds.has(id)),
+      );
+    }
     if (data.eq && Array.isArray(data.eq.gains) && data.eq.gains.length === 5) {
       state.eq.gains = data.eq.gains.map((g) => Math.min(12, Math.max(-12, Number(g) || 0)));
       if (typeof data.eq.preset === "string") state.eq.preset = data.eq.preset;
@@ -2363,12 +2324,6 @@ async function init() {
       showToast(`Local audio service did not start: ${error}`, true);
     }
   }
-  if (DEMO_MODE) {
-    state.folders = ["Demo Library"];
-    state.tracks = seedDemoTracks();
-    state.currentId = null;
-    state.queue = [];
-  }
   els.audio.volume = state.volume;
   els.sortSelect.value = state.sortMode;
   buildSettingsUI();
@@ -2410,7 +2365,7 @@ async function init() {
   }
 
   if (DEMO_MODE) {
-    showToast("Browser preview — demo library with generated audio. Try Customize, EQ, theatre and mini-player!");
+    showToast("Browser preview — native folder scanning is unavailable. Try Customize, EQ, theatre and mini-player!");
   } else if (!state.folders.length) {
     await useMusicFolder();
   } else {

@@ -19,6 +19,7 @@ type ViewTransitionDocument = Document & {
 const storageKey = "islamiclib-theme";
 const themeColors: Record<Theme, string> = { light: "#f5f7fc", dark: "#10141f" };
 const themeEvent = "islamiclib-theme-change";
+const revealEasing = "cubic-bezier(0.4, 0, 0.2, 1)";
 
 function readTheme(): Theme {
   try {
@@ -55,7 +56,7 @@ function subscribeTheme(listener: () => void) {
   };
 }
 
-export function ThemeToggle({ duration = 400 }: { duration?: number }) {
+export function ThemeToggle({ duration = 680 }: { duration?: number }) {
   const { t } = useI18n();
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light");
   const [isAnimating, setIsAnimating] = useState(false);
@@ -85,7 +86,7 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
     const maxRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
       Math.max(y, window.innerHeight - y),
-    );
+    ) + 2; // Cover the farthest corner completely, including fractional pixels.
 
     // A full-page clip-path reveal is expensive; lite devices (lib/perf/tier.ts) switch instantly.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || isLitePerformance()) {
@@ -102,7 +103,7 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
         await transition.ready;
         const reveal = document.documentElement.animate(
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxRadius}px at ${x}px ${y}px)`] },
-          { duration, easing: "ease-in-out", pseudoElement: "::view-transition-new(root)" } as KeyframeAnimationOptions & { pseudoElement: string },
+          { duration, easing: revealEasing, pseudoElement: "::view-transition-new(root)" } as KeyframeAnimationOptions & { pseudoElement: string },
         );
         await reveal.finished;
         await transition.finished;
@@ -119,13 +120,13 @@ export function ThemeToggle({ duration = 400 }: { duration?: number }) {
       overlay.style.display = "block";
       const cover = overlay.animate(
         [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${maxRadius}px at ${x}px ${y}px)` }],
-        { duration: duration / 2, easing: "ease-in-out", fill: "forwards" },
+        { duration: duration / 2, easing: revealEasing, fill: "forwards" },
       );
       await cover.finished;
       commitTheme(nextTheme);
       const uncover = overlay.animate(
         [{ clipPath: `circle(${maxRadius}px at ${x}px ${y}px)` }, { clipPath: `circle(0px at ${x}px ${y}px)` }],
-        { duration: duration / 2, easing: "ease-in-out", fill: "forwards" },
+        { duration: duration / 2, easing: revealEasing, fill: "forwards" },
       );
       await uncover.finished;
     } catch {

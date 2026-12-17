@@ -70,6 +70,6 @@ describe("site-wide Radix control conventions", () => {
   });
   it("retains native date, file and text inputs rather than inventing Radix equivalents", () => {
     expect(readFileSync("app/ui/file-dropzone.tsx", "utf8")).toContain('type="file"');
-    expect(readFileSync("app/[lang]/search/page.tsx", "utf8")).toContain('type="date"');
+    expect(readFileSync("app/(site)/search/page.tsx", "utf8")).toContain('type="date"');
   });
 });

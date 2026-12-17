@@ -368,3 +368,54 @@ body:has(.recitation-bar):has(.np-mini) { padding-bottom: calc(var(--np-mini-cle
   .reminder-skeleton, .prayer-card-skeleton { animation: none; }
   .dhikr-progress, .dhikr-bead { transition: none; }
 }
+
+/* Qur'an workspace: calm, legible surfaces with a single search field. */
+html #main-content .surah-search input[type="search"], html[data-theme="dark"] #main-content .surah-search input[type="search"] { appearance: none; -webkit-appearance: none; background: transparent !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; height: 100%; }
+.quran-page .quran-hero { padding: clamp(25px, 4vw, 48px); border: 1px solid var(--glass-border); border-radius: 30px; background: radial-gradient(ellipse at 90% 0%, var(--quran-gold-soft), transparent 52%), var(--surface); }
+.quran-page .quran-hero-stats { gap: 12px; }
+.quran-page .quran-hero-stats > div { min-width: 95px; padding: 11px 13px; border: 1px solid var(--glass-border); border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.quran-page .daily-passage { margin-top: 28px; padding: clamp(26px, 4vw, 42px); }
+.quran-page .daily-passage-arabic { line-height: 2.25; }
+.quran-page .surah-browser { margin-top: 42px; }
+.quran-page .surah-browser-head { gap: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--glass-border); }
+.quran-page .surah-card { min-height: 92px; }
+.quran-page .surah-card-copy strong { font-size: 15px; }
+.quran-reader-page .surah-hero { margin-top: 24px; }
+.quran-reader-page .quran-toolbar { gap: 12px; padding: 18px; border-radius: 20px; }
+.quran-reading-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 20px; margin: 0 0 18px; padding: 15px 18px; border: 1px solid color-mix(in srgb, var(--ui-primary) 32%, var(--glass-border)); border-radius: 18px; background: color-mix(in srgb, var(--ui-primary) 7%, var(--surface)); }
+.quran-reading-progress > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 12px; flex: 1 1 240px; }
+.quran-reading-progress strong { color: var(--ink); font-size: 13px; }
+.quran-reading-progress span, .quran-reading-progress small { color: var(--muted); font-size: 12px; }
+.quran-reading-progress a { display: inline-flex; align-items: center; gap: 6px; color: var(--ui-primary); font-size: 12px; font-weight: 750; }
+.quran-reading-progress small { flex-basis: 100%; }
+.khatam-card .khatam-position { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 14px 16px; border: 1px solid var(--glass-border); border-radius: 15px; background: color-mix(in srgb, var(--surface) 75%, transparent); color: var(--muted); font-size: 12px; }
+.khatam-position a { display: inline-flex; align-items: center; gap: 8px; color: var(--ui-primary); font-size: 13px; font-weight: 750; }
+.khatam-card .khatam-explainer { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.khatam-schedule .ui-disclosure-trigger { min-height: 44px; padding: 0 14px; border: 1px solid var(--glass-border); border-radius: 14px; background: var(--surface); }
+.khatam-schedule .ui-disclosure-content { transform-origin: 28px top; }
+.khatam-schedule .ui-disclosure-content[data-state="open"] { animation: khatam-unfurl .45s cubic-bezier(.2,.8,.2,1) both; }
+.khatam-schedule .ui-disclosure-content[data-state="open"] > * { animation: khatam-content-in .26s .13s ease both; }
+@keyframes khatam-unfurl { from { opacity: 0; transform: translateY(-12px) scale(.96); } 65% { opacity: 1; transform: translateY(2px) scale(1.006); } to { opacity: 1; transform: none; } }
+@keyframes khatam-content-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 700px) {
+  .quran-page .quran-hero { padding: 25px 20px; border-radius: 23px; }
+  .quran-page .quran-hero-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .quran-page .quran-hero-stats > div { min-width: 0; }
+  .quran-reader-page .surah-hero { margin-top: 12px; }
+  .quran-reading-progress { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .khatam-schedule .ui-disclosure-content[data-state="open"], .khatam-schedule .ui-disclosure-content[data-state="open"] > * { animation: none; } }
+.khatam-schedule .ui-disclosure-content[data-state="closed"] { display: block; pointer-events: none; animation: khatam-fold .34s cubic-bezier(.4,0,.8,.4) both; }
+.khatam-schedule .ui-disclosure-content[data-state="closed"] > * { animation: khatam-content-out .14s ease both; }
+@keyframes khatam-fold { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-12px) scale(.96); } }
+@keyframes khatam-content-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .khatam-schedule .ui-disclosure-content[data-state="closed"], .khatam-schedule .ui-disclosure-content[data-state="closed"] > * { animation: none; visibility: hidden; } }
+.quran-reading-meter { flex: 1 0 100% !important; height: 5px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.quran-reading-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--ui-primary); transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .quran-reading-meter > span { transition: none; } }
+#hifz-panel { transform-origin: 65% top; }
+#hifz-panel[data-state="open"] { animation: khatam-unfurl .45s cubic-bezier(.2,.8,.2,1) both; }
+#hifz-panel[data-state="open"] > * { animation: khatam-content-in .26s .13s ease both; }
+#hifz-panel[data-state="closed"] { pointer-events: none; animation: khatam-fold .34s cubic-bezier(.4,0,.8,.4) both; }
+#hifz-panel[data-state="closed"] > * { animation: khatam-content-out .14s ease both; }
+@media (prefers-reduced-motion: reduce) { #hifz-panel[data-state] , #hifz-panel[data-state] > * { animation: none; } #hifz-panel[data-state="closed"] { visibility: hidden; } }

@@ -27,8 +27,9 @@ vi.mock("@/models/submission", () => ({
 vi.mock("@/models/track", () => ({ TrackModel: { exists: mocks.trackExists } }));
 vi.mock("@/models/notification", () => ({ NotificationModel: { updateOne: mocks.notificationUpdateOne, deleteMany: mocks.notificationDeleteMany } }));
 vi.mock("@/models/audit-log", () => ({ AuditLogModel: { create: mocks.auditCreate } }));
-vi.mock("@/models/album", () => ({ AlbumModel: {} }));
-vi.mock("@/models/artist", () => ({ ArtistModel: {} }));
+vi.mock("@/models/album", () => ({ AlbumModel: { exists: vi.fn(async () => null) } }));
+vi.mock("@/models/artist", () => ({ ArtistModel: { exists: vi.fn(async () => null) } }));
+vi.mock("@/models/playlist", () => ({ PlaylistModel: { exists: vi.fn(async () => null) } }));
 vi.mock("@/models/lyric", () => ({ LyricModel: {} }));
 vi.mock("@/models/user", () => ({ UserModel: {} }));
 vi.mock("@/lib/auth/rate-limit", () => ({ consumeAuthAttempt: vi.fn() }));

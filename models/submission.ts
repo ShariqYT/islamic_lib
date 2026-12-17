@@ -18,6 +18,7 @@ export type SubmissionStatus = (typeof submissionStatuses)[number];
 
 export interface SubmissionRecord {
   uploader: Types.ObjectId;
+  adminDirect?: boolean;
   title: string;
   artistName: string;
   artist?: Types.ObjectId | null;
@@ -60,6 +61,7 @@ export interface SubmissionRecord {
 const submissionSchema = new Schema<SubmissionRecord>(
   {
     uploader: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    adminDirect: { type: Boolean, default: false, select: false },
     title: { type: String, required: true, trim: true, maxlength: 180 },
     artistName: { type: String, required: true, trim: true, maxlength: 120 },
     artist: { type: Schema.Types.ObjectId, ref: "Artist", default: null },

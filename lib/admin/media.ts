@@ -5,6 +5,9 @@ import { connectToDatabase } from "@/lib/db/connect";
 import { AuditLogModel } from "@/models/audit-log";
 import { SubmissionModel, type SubmissionStatus } from "@/models/submission";
 import { TrackModel } from "@/models/track";
+import { ArtistModel } from "@/models/artist";
+import { AlbumModel } from "@/models/album";
+import { PlaylistModel } from "@/models/playlist";
 import {
   copyPrivateAudioObject,
   createPrivateAudioReadUrl,
@@ -102,8 +105,8 @@ export async function isStorageKeyReferenced(key: string, exclude?: { subject: M
   const submissionFilter: Record<string, unknown> = { $or: [{ audioObjectKey: key }, { artworkObjectKey: key }, { uploadObjectKey: key }, { uploadArtworkObjectKey: key }] };
   if (exclude?.subject === "tracks") trackFilter._id = { $ne: exclude.id };
   if (exclude?.subject === "submissions") submissionFilter._id = { $ne: exclude.id };
-  const [track, submission] = await Promise.all([TrackModel.exists(trackFilter), SubmissionModel.exists(submissionFilter)]);
-  return Boolean(track || submission);
+  const [track, submission, artist, album, playlist] = await Promise.all([TrackModel.exists(trackFilter), SubmissionModel.exists(submissionFilter), ArtistModel.exists({ artworkObjectKey: key }), AlbumModel.exists({ artworkObjectKey: key }), PlaylistModel.exists({ artworkObjectKey: key })]);
+  return Boolean(track || submission || artist || album || playlist);
 }
 
 /** Deletes storage objects that no record references any more. Returns how many deletions failed. */

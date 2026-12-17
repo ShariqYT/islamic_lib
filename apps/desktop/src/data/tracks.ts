@@ -1,10 +1,7 @@
 import type { Track } from "../types";
-import { seedTracks } from "./seed";
 
-/** The in-memory library. Starts with demo recordings so every feature is
- *  browsable on first launch; when a native user scans a local folder,
- *  `replaceTracks` swaps these out for their real indexed files. */
-export let tracks: Track[] = [...seedTracks];
+/** The library starts empty in both the installed app and browser preview. */
+export let tracks: Track[] = [];
 
 export function replaceTracks(next: Track[]) {
   tracks = next;

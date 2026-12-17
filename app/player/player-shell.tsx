@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerTrack } from "@/lib/player/types";
 import { showToast } from "@/app/ui/toast-viewport";
 import { useRemotePlayback } from "@/app/player/use-remote-playback";
-import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { usePlayerStore } from "@/lib/player/store";
 import { isSleepTimerExpired } from "@/lib/player/sleep-timer";
@@ -12,6 +11,8 @@ import { getOfflineTrack } from "@/lib/player/offline-library";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestListenAccess } from "@/app/player/listen-gate";
 import { PlayerUiContext, type PlayerPanel, type PlayerUi } from "@/app/player/player-context";
+import { useEqualizer } from "@/app/player/use-equalizer";
+import { useArtworkHue } from "@/app/player/use-artwork-hue";
 import { MiniPlayer } from "@/app/player/mini-player";
 import dynamic from "next/dynamic";
 
@@ -31,6 +32,7 @@ export function PlayerShell() {
   const current = queue[currentIndex] ?? null;
   const currentId = current?.id;
   const currentSlug = current?.slug;
+  const artworkHue = useArtworkHue(current?.artworkUrl, current?.title ?? "");
   const playing = usePlayerStore((state) => state.playing);
   const position = usePlayerStore((state) => state.positionSeconds);
   const volume = usePlayerStore((state) => state.volume);
@@ -54,14 +56,12 @@ export function PlayerShell() {
   const autoplay = usePlayerStore((state) => state.autoplay);
   const setAutoplay = usePlayerStore((state) => state.setAutoplay);
   const continueWith = usePlayerStore((state) => state.continueWith);
-  const cast = useRemotePlayback(audioRef);
   const seekRequest = usePlayerStore((state) => state.seekRequest);
   const consumeSeekRequest = usePlayerStore((state) => state.consumeSeekRequest);
   const updatedAt = usePlayerStore((state) => state.updatedAt);
   const serverUpdatedAt = usePlayerStore((state) => state.serverUpdatedAt);
   const syncedUserId = usePlayerStore((state) => state.syncedUserId);
   const hydrateSyncedState = usePlayerStore((state) => state.hydrateSyncedState);
-  const pathname = usePathname();
   const { data: authSession, status: sessionStatus } = useSession();
   // Only accounts with a personal library sync playback and record listening history;
   // skipping the requests for everyone else avoids guaranteed 401/403 responses.
@@ -103,6 +103,20 @@ export function PlayerShell() {
   const [sheetMounted, setSheetMounted] = useState(false);
   const [sheetPanel, setSheetPanel] = useState<PlayerPanel | null>(null);
   const [drawer, setDrawer] = useState<PlayerPanel | null>(null);
+  const [drawerClosing, setDrawerClosing] = useState(false);
+  const drawerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(drawerTimer.current), []);
+  const openDrawer = useCallback((panel: PlayerPanel) => {
+    clearTimeout(drawerTimer.current);
+    setDrawerClosing(false);
+    setDrawer(panel);
+  }, []);
+  const closeDrawer = useCallback(() => {
+    clearTimeout(drawerTimer.current);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setDrawer(null); setDrawerClosing(false); return; }
+    setDrawerClosing(true);
+    drawerTimer.current = setTimeout(() => { setDrawer(null); setDrawerClosing(false); }, 400);
+  }, []);
   const [lyricsClock, setLyricsClock] = useState<{ trackId: string | undefined; position: number }>({ trackId: undefined, position: 0 });
   const lyricsVisible = drawer === "lyrics" || (sheetOpen && (sheetPanel === "lyrics" || sheetPanel === null));
   const playerSyncReady = useRef(false);
@@ -110,6 +124,9 @@ export function PlayerShell() {
   const sourceIsCurrent = Boolean(currentId && mediaSource?.trackId === currentId);
   const sourceUrl = sourceIsCurrent ? mediaSource?.url ?? "" : "";
   const lyricsPosition = lyricsClock.trackId === currentId ? lyricsClock.position : position;
+  const equalizer = useEqualizer(audioRef, sourceUrl, setPosition);
+  const audioKey = `${currentId ?? "empty"}-${equalizer.active ? "eq" : "direct"}`;
+  const cast = useRemotePlayback(audioRef, audioKey);
 
   const refreshSyncedPlayer = useCallback(async () => {
     try {
@@ -155,20 +172,17 @@ export function PlayerShell() {
       return;
     }
     void refreshSyncedPlayer();
-  }, [pathname, refreshSyncedPlayer, canSyncLibrary]);
+  }, [refreshSyncedPlayer, canSyncLibrary]);
 
   useEffect(() => {
     if (!canSyncLibrary) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") void refreshSyncedPlayer();
     };
-    const interval = window.setInterval(refreshWhenVisible, 30_000);
+    // Refresh when the listener returns, rather than polling while the tab is idle.
     window.addEventListener("focus", refreshWhenVisible);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", refreshWhenVisible);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, [refreshSyncedPlayer, canSyncLibrary]);
 
@@ -340,7 +354,7 @@ export function PlayerShell() {
     } else {
       audio.pause();
     }
-  }, [playing, sourceUrl, volume, setPlaying]);
+  }, [playing, sourceUrl, volume, setPlaying, audioKey]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -438,6 +452,8 @@ export function PlayerShell() {
     // Capture before the mini player becomes inert and the browser clears focus.
     sheetTrigger.current = document.activeElement as HTMLElement | null;
     setSheetPanel(panel);
+    clearTimeout(drawerTimer.current);
+    setDrawerClosing(false);
     setDrawer(null);
     setSheetMounted(true);
     setSheetOpen(true);
@@ -451,6 +467,12 @@ export function PlayerShell() {
     setLoading(true);
     setError("");
     try {
+      const existing = audioRef.current;
+      if (existing && sourceUrl && existing.src === sourceUrl && !existing.error && existing.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        await existing.play();
+        setPlaying(true);
+        return;
+      }
       const url = await refreshSource(currentSlug, currentId);
       const audio = audioRef.current;
       if (audio) {
@@ -537,6 +559,8 @@ export function PlayerShell() {
     buffering,
     error,
     position,
+    audioRef,
+    audioKey,
     duration: maxDuration,
     volume,
     shuffle,
@@ -544,6 +568,8 @@ export function PlayerShell() {
     sleepTimerMode,
     sleepTimerEndsAt,
     lyricsPosition,
+    artworkHue,
+    equalizer,
     canUseLibrary: canSyncLibrary,
     toggle: togglePlayback,
     previous: previousTrack,
@@ -566,14 +592,16 @@ export function PlayerShell() {
     sheetOpen,
     openSheet,
     closeSheet,
-    drawer,
-    openDrawer: (panel: PlayerPanel) => setDrawer(panel),
-    closeDrawer: () => setDrawer(null),
+    drawer: drawerClosing ? null : drawer,
+    openDrawer,
+    closeDrawer,
   } : null;
 
   const audioElement = (
     <audio
+      key={audioKey}
       ref={audioRef}
+      crossOrigin={equalizer.active ? "anonymous" : undefined}
       preload="metadata"
       x-webkit-airplay="allow"
       onPlay={() => { if (currentId) recordHistory(currentId); }}
@@ -598,7 +626,10 @@ export function PlayerShell() {
       onPlaying={() => setBuffering(false)}
       onCanPlay={() => setBuffering(false)}
       onEnded={handleEnded}
-      onError={() => { if (playing) setError("Audio link expired or unavailable. Press Play to refresh it."); }}
+      onError={() => {
+        if (equalizer.active) { equalizer.fallback(); return; }
+        if (playing) setError("Audio link expired or unavailable. Press Play to refresh it.");
+      }}
     />
   );
 
@@ -608,7 +639,7 @@ export function PlayerShell() {
     <PlayerUiContext.Provider value={ui as PlayerUi}>
       {audioElement}
       {sheetMounted ? <NowPlayingSheet open={sheetOpen} panel={sheetPanel} onPanel={setSheetPanel} onClose={closeSheet} onClosed={onSheetClosed} onRestoreFocus={restoreSheetFocus} /> : null}
-      {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} onPanel={setDrawer} onClose={() => setDrawer(null)} /> : null}
+      {drawer && !sheetMounted ? <PlayerDrawer panel={drawer} closing={drawerClosing} onPanel={setDrawer} onClose={closeDrawer} /> : null}
       <MiniPlayer hidden={sheetOpen} />
     </PlayerUiContext.Provider>
   );

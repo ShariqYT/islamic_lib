@@ -28,5 +28,5 @@ export function ShareButton({ request, label, className = "ui-btn ui-btn-seconda
 /** Script of a piece of text, for choosing the share-card font. */
 export function scriptOf(text: string, language?: string): "arabic" | "urdu" | "latin" {
   if (!/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(text)) return "latin";
-  return language === "Urdu" ? "urdu" : "arabic";
+  return /^(?:urdu|ur)(?:-|$)/i.test(language ?? "") ? "urdu" : "arabic";
 }

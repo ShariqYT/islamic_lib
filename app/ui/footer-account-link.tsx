@@ -11,6 +11,6 @@ export function FooterAccountLink() {
   const { t } = useI18n();
   // Match the server render until hydration finishes, then follow the live session.
   const hydrated = useHydrated();
-  if (hydrated && status === "authenticated") return <Link href="/library">{t.footer.yourLibrary}</Link>;
-  return <Link href="/login">{t.footer.signIn}</Link>;
+  if (hydrated && status === "authenticated") return <Link prefetch={false} href="/library">{t.footer.yourLibrary}</Link>;
+  return <Link prefetch={false} href="/login">{t.footer.signIn}</Link>;
 }

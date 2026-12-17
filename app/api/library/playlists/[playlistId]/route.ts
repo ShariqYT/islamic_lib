@@ -2,6 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { deletePlaylist, getPlaylist, updatePlaylist } from "@/lib/library/service";
 import { playlistIdSchema, updatePlaylistSchema } from "@/lib/validation/library";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 type RouteContext = { params: Promise<{ playlistId: string }> };
 
@@ -24,6 +25,8 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const playlistId = await getPlaylistId(context);
     if (!playlistId.success) return Response.json({ error: "Invalid playlist identifier." }, { status: 400 });
@@ -40,6 +43,8 @@ export async function PATCH(request: Request, context: RouteContext) {
 
 export async function DELETE(request: Request, context: RouteContext) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const playlistId = await getPlaylistId(context);
     if (!playlistId.success) return Response.json({ error: "Invalid playlist identifier." }, { status: 400 });

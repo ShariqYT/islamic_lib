@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { z } from "zod";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
@@ -11,6 +12,8 @@ const querySchema = z.object({
 });
 
 export async function GET(request: Request) {
+  // Read request-scoped authentication only at request time, not during prerender.
+  await connection();
   try {
     await requirePermission("copyright:review", request);
     const query = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams.entries()));

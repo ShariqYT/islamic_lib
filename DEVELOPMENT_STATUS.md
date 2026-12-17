@@ -1,10 +1,14 @@
 # IslamicLib development status
 
-Updated: 2026-10-15
+Updated: 2026-12-06
 
 ## Implementation status
 
 The requested application feature set is implemented, including the recent public/admin UI refresh and word-level player highlighting. Production launch is not fully verified yet: the external checks below still need to be completed. Lyrics without timestamps now receive duration-weighted line and word timing automatically; the upload preview also supports one-click manual line timing. Automatic pacing is an estimate from text and track length, not speech recognition or forced alignment. Translations are entered by uploaders rather than generated automatically.
+
+## Android application
+
+The active Android app is `apps/mobile` (Tauri, Rust and Kotlin). The previous Android implementation has been removed from this checkout. The app uses a separate application ID and does not automatically migrate data from legacy installations. See `apps/mobile/docs/android-release-1.3.0-checklist.md` for release checks.
 
 ## Delivered
 
@@ -16,7 +20,7 @@ The requested application feature set is implemented, including the recent publi
 - [x] Public home, Explore, search, release and trending shelves, artist/album/track pages, public playlist directory and pages, About, Privacy, Terms, and Copyright pages. Public catalog visibility is checked against related artists/albums.
 - [x] Catalog filters and pagination for title/transliteration, artist, album, approved lyrics/translations, language, and dates; Arabic letter/diacritic normalization and a bounded fuzzy fallback over recent public tracks. Public playlists can be searched by title and description. Search history is opt-in, local to the device, and clearable.
 - [x] Credentials authentication, registration, email verification, password recovery, rate limits, secure password hashing, session checks/revocation, account settings, and confirmed account deletion.
-- [x] Server-enforced role/permission checks and same-origin validation for browser mutations. Response security headers, private-page `noindex`, sitemap and robots metadata, Sentry privacy scrubbing, and audit records are implemented.
+- [x] Server-enforced role/permission checks and same-origin validation for browser mutations. Response security headers, private-page `noindex`, sitemap and robots metadata, and audit records are implemented.
 - [x] User library for saved tracks and albums, followed artists, private/public/unlisted playlists, playlist editing and reordering, searchable listening history, and paginated collection pages.
 - [x] Persistent player that stays mounted across route changes, with queue controls, a mini-player close action, seek, volume, shuffle/repeat, Media Session support, fresh authorized media URLs, sleep timer, playback history, cross-session queue/position synchronization for signed-in users, and animated expanded-player transitions.
 - [x] Lyrics with automatic duration-weighted timing when no cues are supplied, plus preview controls to capture individual line starts manually. Word-by-word karaoke highlighting outlines upcoming words and glows the active word; explicit Enhanced LRC word cues (`<MM:SS.xx>`) remain supported. Automatic pacing is approximate because it does not recognize speech; uploader-provided timestamps give a closer match. Translation selection is uploader-provided.
@@ -67,7 +71,6 @@ The requested application feature set is implemented, including the recent publi
 - Complete a real private R2 audio/artwork upload, moderator review, approved playback, and browser byte-range seek using the production bucket. No production media was uploaded during this task.
 - Configure the production R2 CORS rule to allow direct audio downloads from the exact site origin and expose `Content-Length`, `Content-Range`, `Accept-Ranges`, and `ETag`. Offline listening also needs at least one approved recording with explicit offline permission.
 - Invoke the maintenance route in the deployment using its configured bearer secret, then confirm the deployed schedule and outbox processing.
-- `SENTRY_DSN` is not configured. Sentry SDK setup and event scrubbing are implemented, but event ingestion cannot be checked until a DSN is supplied.
 - Confirm deployment plan eligibility, quotas, billing alerts, and retained-media costs before launch.
 - Review key routes visually on real mobile, tablet, and low-end devices; responsive styles and reduced-motion behavior are implemented, but device-by-device visual sign-off is still needed.
 

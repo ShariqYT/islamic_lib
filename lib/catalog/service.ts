@@ -120,6 +120,7 @@ export async function searchPublishedTracks(query: CatalogSearch) {
               transliteration: "$transliteration",
               durationSeconds: "$durationSeconds",
               offlineAllowed: { $eq: ["$offlineAllowed", true] },
+              downloadAllowed: { $eq: ["$downloadAllowed", true] },
               artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
               releaseDate: "$releaseDate",
               albumTitle: "$album.title",
@@ -149,6 +150,7 @@ export async function searchPublishedTracks(query: CatalogSearch) {
         transliteration: 1,
         durationSeconds: 1,
         offlineAllowed: { $eq: ["$offlineAllowed", true] },
+        downloadAllowed: { $eq: ["$downloadAllowed", true] },
         artworkUrl: { $cond: [{ $ifNull: ["$artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$slug", "/artwork"] }, null] },
         releaseDate: 1,
         albumTitle: "$album.title",
@@ -185,7 +187,7 @@ export interface CatalogTrackSummary extends PlayerTrack {
   offlineAllowed?: boolean;
 }
 
-async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit = 50): Promise<CatalogTrackSummary[]> {
+async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit = 50, offset = 0): Promise<CatalogTrackSummary[]> {
   const items = await TrackModel.aggregate([
     { $match: { ...filter, status: "PUBLISHED" } },
     { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
@@ -196,6 +198,7 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
     { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
     { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
     { $sort: { releaseDate: -1, _id: -1 } },
+    { $skip: Math.max(0, offset) },
     { $limit: Math.max(1, Math.min(500, limit)) },
     { $project: {
       _id: 0,
@@ -216,55 +219,78 @@ async function listRelatedPublishedTracks(filter: Record<string, unknown>, limit
   return items as CatalogTrackSummary[];
 }
 
-export async function getPublishedArtistBySlug(slug: string) {
+/** Complete published recording counts for a small set of artist slugs, with the same visibility rules as artist pages. */
+export async function publishedArtistRecordingCounts(slugs: string[]): Promise<Record<string, number>> {
+  const unique = [...new Set(slugs)].slice(0, 4);
+  if (!unique.length) return {};
+  await connectToDatabase();
+  const rows = await TrackModel.aggregate([
+    { $match: { status: "PUBLISHED" } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED", "artist.slug": { $in: unique } } },
+    { $set: { albumId: "$album" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "albumId", foreignField: "_id", as: "album" } },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
+    { $group: { _id: "$artist.slug", count: { $sum: 1 } } },
+  ]);
+  return Object.fromEntries(rows.map((row: { _id: string; count: number }) => [row._id, row.count]));
+}
+
+/** Complete totals use the same visibility rules as the paginated catalog. */
+async function publishedTrackSummary(filter: Record<string, unknown>) {
+  const [summary] = await TrackModel.aggregate<{ count: number; seconds: number; languages: string[] }>([
+    ...publicTrackPipeline(filter),
+    { $group: { _id: null, count: { $sum: 1 }, seconds: { $sum: { $ifNull: ["$durationSeconds", 0] } }, languages: { $addToSet: "$language" } } },
+  ]);
+  return { count: summary?.count ?? 0, seconds: summary?.seconds ?? 0, languages: (summary?.languages ?? []).filter((language): language is string => typeof language === "string" && Boolean(language)).sort() };
+}
+
+export async function getPublishedArtistBySlug(slug: string, requestedPage = 1, requestedAlbumPage = 1) {
   await connectToDatabase();
   const artist = await ArtistModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
-    .select("name slug aliases biography")
-    .lean();
+    .select("name slug aliases biography").lean();
   if (!artist) return null;
-
-  const [albums, tracks] = await Promise.all([
-    AlbumModel.find({ primaryArtist: artist._id, status: "PUBLISHED" })
-      .select("title slug releaseDate")
-      .sort({ releaseDate: -1, _id: -1 })
-      .limit(100)
-      .lean(),
-    // Detail pages paginate the list on screen; the full set feeds the totals and "Play all".
-    listRelatedPublishedTracks({ primaryArtist: artist._id }, 300),
+  const filter = { primaryArtist: artist._id };
+  const [albumCount, tracks, summary] = await Promise.all([
+    AlbumModel.countDocuments({ primaryArtist: artist._id, status: "PUBLISHED" }),
+    listRelatedPublishedTracks(filter, 300),
+    publishedTrackSummary(filter),
+  ]);
+  const pages = Math.max(1, Math.ceil(summary.count / 24));
+  const page = Math.max(1, Math.min(requestedPage, pages));
+  const albumPages = Math.max(1, Math.ceil(albumCount / 24));
+  const albumPage = Math.max(1, Math.min(requestedAlbumPage, albumPages));
+  const [pageTracks, albums] = await Promise.all([
+    listRelatedPublishedTracks(filter, 24, (page - 1) * 24),
+    AlbumModel.find({ primaryArtist: artist._id, status: "PUBLISHED" }).select("title slug releaseDate").sort({ releaseDate: -1, _id: -1 }).skip((albumPage - 1) * 24).limit(24).lean(),
   ]);
   return {
-    id: artist._id.toString(),
-    name: artist.name,
-    slug: artist.slug,
-    aliases: artist.aliases ?? [],
-    biography: artist.biography,
+    id: artist._id.toString(), name: artist.name, slug: artist.slug,
+    aliases: artist.aliases ?? [], biography: artist.biography,
     albums: albums.map((album) => ({ title: album.title, slug: album.slug, releaseDate: album.releaseDate })),
-    tracks,
+    albumCount, albumPage, albumPages, tracks, pageTracks, summary, page, pages,
   };
 }
 
-export async function getPublishedAlbumBySlug(slug: string) {
+export async function getPublishedAlbumBySlug(slug: string, requestedPage = 1) {
   await connectToDatabase();
   const album = await AlbumModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
-    .select("title slug primaryArtist releaseDate")
-    .lean();
+    .select("title slug primaryArtist releaseDate").lean();
   if (!album) return null;
-  const artist = await ArtistModel.findOne({ _id: album.primaryArtist, status: "PUBLISHED" })
-    .select("name slug")
-    .lean();
+  const artist = await ArtistModel.findOne({ _id: album.primaryArtist, status: "PUBLISHED" }).select("name slug").lean();
   if (!artist) return null;
-  const tracks = await listRelatedPublishedTracks({ album: album._id }, 100);
-  return {
-    id: album._id.toString(),
-    title: album.title,
-    slug: album.slug,
-    releaseDate: album.releaseDate,
-    artist: { name: artist.name, slug: artist.slug },
-    tracks,
-  };
+  const filter = { album: album._id };
+  const [tracks, summary] = await Promise.all([listRelatedPublishedTracks(filter, 100), publishedTrackSummary(filter)]);
+  const pages = Math.max(1, Math.ceil(summary.count / 24));
+  const page = Math.max(1, Math.min(requestedPage, pages));
+  const pageTracks = await listRelatedPublishedTracks(filter, 24, (page - 1) * 24);
+  return { id: album._id.toString(), title: album.title, slug: album.slug, releaseDate: album.releaseDate,
+    artist: { name: artist.name, slug: artist.slug }, tracks, pageTracks, summary, page, pages };
 }
 
-export async function getPublishedTrackBySlug(slug: string) {
+async function getPublishedTrackDetails(slug: string) {
   await connectToDatabase();
   const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) }, status: "PUBLISHED" })
     .select("title slug primaryArtist album language transliteration description credits durationSeconds releaseDate offlineAllowed downloadAllowed recordingType instrumentation moods +artworkObjectKey")
@@ -281,7 +307,7 @@ export async function getPublishedTrackBySlug(slug: string) {
   const estimatedLegacyLyrics = lyrics && lyrics.lines.length === 0 && lyrics.unsyncedText
     ? parseSubmissionLyrics(lyrics.unsyncedText, lyrics.unsyncedTranslation, track.durationSeconds)
     : null;
-  return {
+  const result = {
     id: track._id.toString(),
     title: track.title,
     slug: track.slug,
@@ -307,6 +333,17 @@ export async function getPublishedTrackBySlug(slug: string) {
       unsyncedTranslation: lyrics.lines.length ? lyrics.unsyncedTranslation : estimatedLegacyLyrics?.unsyncedTranslation ?? lyrics.unsyncedTranslation,
     } : null,
   };
+  return { track: result, artworkObjectKey: track.artworkObjectKey ?? null };
+}
+
+/** Public detail response: never expose private storage keys to the client. */
+export async function getPublishedTrackBySlug(slug: string) {
+  return (await getPublishedTrackDetails(slug))?.track ?? null;
+}
+
+/** Server-only card data, including the already-validated cover key. */
+export async function getPublishedTrackForOg(slug: string) {
+  return getPublishedTrackDetails(slug);
 }
 
 export async function getPublishedTrackMediaBySlug(slug: string) {
@@ -353,23 +390,23 @@ export async function getOfflineEligibleTrackMediaBySlug(slug: string) {
 
 export async function getPublishedTrackArtworkBySlug(slug: string) {
   await connectToDatabase();
-  const track = await TrackModel.findOne({ slug: { $in: slugCandidates(slug) } })
-    .select("status primaryArtist album +artworkObjectKey")
-    .lean();
-  if (!track?.artworkObjectKey) return null;
-  const [artist, album] = await Promise.all([
-    ArtistModel.findById(track.primaryArtist).select("status").lean(),
-    track.album
-      ? AlbumModel.findOne({ _id: track.album, primaryArtist: track.primaryArtist }).select("status").lean()
-      : Promise.resolve(null),
+  // Resolve publication visibility in one database round trip rather than
+  // fetching the track, artist and album separately for every cover image.
+  const [track] = await TrackModel.aggregate<{ artworkObjectKey: string }>([
+    { $match: { slug: { $in: slugCandidates(slug) }, status: "PUBLISHED", artworkObjectKey: { $exists: true, $nin: [null, ""] } } },
+    { $lookup: { from: ArtistModel.collection.name, localField: "primaryArtist", foreignField: "_id", as: "artist" } },
+    { $unwind: "$artist" },
+    { $match: { "artist.status": "PUBLISHED" } },
+    { $lookup: { from: AlbumModel.collection.name, localField: "album", foreignField: "_id", as: "artworkAlbum" } },
+    { $unwind: { path: "$artworkAlbum", preserveNullAndEmptyArrays: true } },
+    { $match: { $or: [
+      { album: null },
+      { $and: [{ "artworkAlbum.status": "PUBLISHED" }, { $expr: { $eq: ["$artworkAlbum.primaryArtist", "$primaryArtist"] } }] },
+    ] } },
+    { $project: { _id: 0, artworkObjectKey: 1 } },
+    { $limit: 1 },
   ]);
-  if (!canStreamPublishedTrack({
-    trackStatus: track.status,
-    artistStatus: artist?.status ?? null,
-    albumRequired: Boolean(track.album),
-    albumStatus: album?.status ?? null,
-  })) return null;
-  return { artworkObjectKey: track.artworkObjectKey };
+  return track ?? null;
 }
 
 export async function listPublishedTracks(limit = 24): Promise<PlayerTrack[]> {
@@ -412,6 +449,15 @@ export async function listNewReleases(page = 1, limit = 24) {
       items: [
         { $skip: (page - 1) * limit },
         { $limit: limit },
+        { $lookup: {
+          from: TrackModel.collection.name,
+          let: { albumId: "$_id", artistId: "$primaryArtist" },
+          pipeline: [
+            { $match: { artworkObjectKey: { $exists: true, $nin: [null, ""] }, status: "PUBLISHED", $expr: { $and: [{ $eq: ["$album", "$$albumId"] }, { $eq: ["$primaryArtist", "$$artistId"] }] } } },
+            { $sort: { _id: 1 } }, { $limit: 3 }, { $project: { _id: 0, slug: 1 } },
+          ],
+          as: "artworkTracks",
+        } },
         { $project: {
           _id: 0,
           id: { $toString: "$_id" },
@@ -419,6 +465,7 @@ export async function listNewReleases(page = 1, limit = 24) {
           slug: 1,
           releaseDate: 1,
           trackCount: 1,
+          artworkTracks: 1,
           artist: { name: "$artist.name", slug: "$artist.slug" },
         } },
       ],
@@ -426,7 +473,7 @@ export async function listNewReleases(page = 1, limit = 24) {
     } },
   ]);
   const total = Number(result?.total?.[0]?.value ?? 0);
-  return { items: (result?.items ?? []) as NewReleaseSummary[], page, limit, total, pages: Math.ceil(total / limit) };
+  return { items: ((result?.items ?? []) as (NewReleaseSummary & { artworkTracks?: { slug: string }[] })[]).map(({ artworkTracks, ...album }) => ({ ...album, artworkUrls: (artworkTracks ?? []).map((track) => `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork`) })), page, limit, total, pages: Math.ceil(total / limit) };
 }
 
 export interface NewReleaseSummary {
@@ -478,6 +525,7 @@ const trendingProjection: PipelineStage.Project = { $project: {
   transliteration: "$track.transliteration",
   durationSeconds: "$track.durationSeconds",
   offlineAllowed: { $eq: ["$track.offlineAllowed", true] },
+  downloadAllowed: { $eq: ["$track.downloadAllowed", true] },
   artworkUrl: { $cond: [{ $ifNull: ["$track.artworkObjectKey", false] }, { $concat: ["/api/catalog/tracks/", "$track.slug", "/artwork"] }, null] },
   plays: 1,
   primaryArtist: { name: "$artist.name", slug: "$artist.slug" },
@@ -555,6 +603,13 @@ function publicTrackPipeline(match: Record<string, unknown> = {}): PipelineStage
     { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
     { $match: { $or: [{ albumId: null }, { $and: [{ "album.status": "PUBLISHED" }, { $expr: { $eq: ["$album.primaryArtist", "$primaryArtist"] } }] }] } },
   ];
+}
+
+/** Count only recordings reachable in the public catalog. */
+export async function countPublicRecordings() {
+  await connectToDatabase();
+  const [result] = await TrackModel.aggregate<{ count: number }>([...publicTrackPipeline(), { $count: "count" }]);
+  return result?.count ?? 0;
 }
 
 /** Published recordings per mood or occasion, for stations and the Ramadan collection. */

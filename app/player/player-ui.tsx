@@ -3,17 +3,19 @@ import { Toggle } from "@/app/ui/toggle";
 
 
 import Link from "next/link";
+import { morphSurface } from "@/app/ui/morph-surface";
 import { Slider } from "@/app/ui/slider";
 import { useI18n } from "@/app/ui/i18n";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Airplay, Cast, Check, Disc3, Flag, Heart, Link2, ListMusic, LoaderCircle, MoonStar, MoreHorizontal, Pause, Play, Repeat, Repeat1, Shuffle,
   SkipBack, SkipForward, UserRound, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { formatTime, usePlayerUi } from "@/app/player/player-context";
+import { usePlaybackFrame } from "@/app/player/use-playback-frame";
 import { showToast } from "@/app/ui/toast-viewport";
-import { AddToPlaylistDialog } from "@/app/[lang]/explore/add-to-playlist-dialog";
+import { AddToPlaylistDialog } from "@/app/(site)/explore/add-to-playlist-dialog";
 import type { PlayerTrack } from "@/lib/player/types";
 import type { SleepTimerMode } from "@/lib/player/sleep-timer";
 
@@ -47,9 +49,12 @@ export function TransportControls({ size = "md" }: { size?: "md" | "lg" }) {
 
 /** Seek bar with a filled track, buffered hint and tabular time labels. Radix slider with keyboard and touch support. */
 export function ProgressBar({ variant = "full" }: { variant?: "full" | "compact" | "line" }) {
-  const { position, duration, seek } = usePlayerUi();
+  const { position, duration, seek, audioRef, audioKey, playing, buffering } = usePlayerUi();
+  const [sample, setSample] = useState<{ key: string; seconds: number } | null>(null);
+  usePlaybackFrame(audioRef, audioKey, playing, buffering, (seconds) => setSample({ key: audioKey, seconds }));
+  const smoothPosition = sample?.key === audioKey ? sample.seconds : position;
   const max = Math.max(1, duration);
-  const value = Math.min(position, max);
+  const value = Math.min(Math.max(0, smoothPosition), max);
   const percent = (value / max) * 100;
   const style = { "--np-progress": `${percent}%` } as CSSProperties;
   if (variant === "line") {
@@ -121,16 +126,19 @@ export function SleepTimerMenu({ showLabel = false }: { showLabel?: boolean }) {
   const { sleepTimerMode, sleepTimerEndsAt, setSleepTimer } = usePlayerUi();
   const remaining = useCountdown(sleepTimerEndsAt);
   const active = sleepTimerMode !== "off";
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
   const label = sleepTimerMode === "end" ? "Ends after this recording" : remaining !== null ? `Stops in ${formatTime(remaining)}` : "Sleep timer";
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={(next) => { if (!next) morphSurface("sleep-timer", trigger.current, surface.current, true); setOpen(next); }}>
       <DropdownMenu.Trigger asChild>
-        <button className={`np-icon-button${showLabel ? " np-labelled-button" : ""}`} type="button" aria-label={`Sleep timer${active ? `: ${label}` : ""}`} data-active={active ? "true" : undefined}>
+        <button ref={trigger} className={`np-icon-button${showLabel ? " np-labelled-button" : ""}`} type="button" aria-label={`Sleep timer${active ? `: ${label}` : ""}`} data-active={active ? "true" : undefined}>
           <MoonStar size={17} aria-hidden="true" />{showLabel ? <span>{active ? label : "Sleep timer"}</span> : null}
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="ui-menu np-menu" side="top" align="center" sideOffset={10} collisionPadding={12}>
+        <DropdownMenu.Content ref={surface} {...{ onPlaced: () => morphSurface("sleep-timer", trigger.current, surface.current) }} className="ui-menu np-menu np-sleep-menu" side="top" align="center" sideOffset={10} collisionPadding={12}>
           <DropdownMenu.Label className="ui-menu-label">Sleep timer{active ? ` · ${label}` : ""}</DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={sleepTimerMode} onValueChange={(value) => {
             setSleepTimer(value as SleepTimerMode);

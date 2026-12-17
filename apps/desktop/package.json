@@ -1,7 +1,13 @@
 {
   "name": "islamiclib-desktop",
-  "version": "0.2.0",
+  "version": "2.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Mohammad Shariq",
+    "email": "shariqmohd737@gmail.com",
+    "url": "https://shariqmohammad.vercel.app"
+  },
   "description": "Offline local nasheed player for Windows, built with React and Tauri 2.",
   "type": "module",
   "scripts": {
@@ -13,18 +19,26 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
     "@radix-ui/react-context-menu": "^2.4.2",
+    "@radix-ui/react-dropdown-menu": "^2.2.4",
     "@radix-ui/react-label": "^2.1.18",
+    "@radix-ui/react-select": "^2.4.2",
     "@radix-ui/react-separator": "^1.2.1",
     "@radix-ui/react-slider": "^1.6.2",
     "@radix-ui/react-slot": "^1.5.1",
     "@radix-ui/react-switch": "^1.4.2",
     "@radix-ui/react-tooltip": "^1.4.2",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-notification": "^2.8.1",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "adhan": "4.4.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^15.0.1",
+    "gsap": "^3.15.1",
     "lucide-react": "^1.88.0",
+    "music-metadata": "13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",

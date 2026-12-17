@@ -2,6 +2,7 @@ import { apiErrorResponse } from "@/lib/api/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { isArtistFollowed, listFollowedArtists, setArtistFollowed } from "@/lib/library/service";
 import { followArtistSchema, libraryPageSchema, objectIdSchema } from "@/lib/validation/library";
+import { sameOriginFailureResponse } from "@/lib/auth/same-origin";
 
 export async function GET(request: Request) {
   try {
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const body = followArtistSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "A valid artist identifier is required.", fields: body.error.flatten().fieldErrors }, { status: 400 });
@@ -34,6 +37,8 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const originFailure = sameOriginFailureResponse(request);
+    if (originFailure) return originFailure;
     const user = await requirePermission("library:manage-own", request);
     const body = followArtistSchema.safeParse(await request.json().catch(() => null));
     if (!body.success) return Response.json({ error: "A valid artist identifier is required.", fields: body.error.flatten().fieldErrors }, { status: 400 });

@@ -28,7 +28,7 @@ export type RemotePlaybackState = {
  * cast receivers) or Safari's AirPlay picker. No SDK is loaded; the receiver streams the same short-lived
  * audio link the page already plays.
  */
-export function useRemotePlayback(audioRef: RefObject<HTMLAudioElement | null>): RemotePlaybackState {
+export function useRemotePlayback(audioRef: RefObject<HTMLAudioElement | null>, audioKey = ""): RemotePlaybackState {
   const [available, setAvailable] = useState(false);
   const [state, setState] = useState<RemoteState>("disconnected");
   const [kind, setKind] = useState<RemotePlaybackState["kind"]>(null);
@@ -77,7 +77,7 @@ export function useRemotePlayback(audioRef: RefObject<HTMLAudioElement | null>):
       if (watchId !== undefined) void audio.remote?.cancelWatchAvailability(watchId).catch(() => undefined);
       for (const cleanup of cleanups) cleanup();
     };
-  }, [audioRef]);
+  }, [audioRef, audioKey]);
 
   const prompt = useCallback(async () => {
     const audio = audioRef.current as CastableAudio | null;

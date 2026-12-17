@@ -7,7 +7,7 @@ import { showToast } from "@/app/ui/toast-viewport";
 import { useListenGate } from "@/app/player/listen-gate";
 
 /** Starts the first recording and queues the rest, skipping anything already in the queue. */
-export function PlayAllButton({ tracks, context, size = "lg" }: { tracks: PlayerTrack[]; context: string; size?: "md" | "lg" }) {
+export function PlayAllButton({ tracks, context, size = "lg", label = "Play & queue" }: { tracks: PlayerTrack[]; context: string; size?: "md" | "lg"; label?: string }) {
   const playTrack = usePlayerStore((state) => state.playTrack);
   const addToQueue = usePlayerStore((state) => state.addToQueue);
   const guardListening = useListenGate();
@@ -18,14 +18,29 @@ export function PlayAllButton({ tracks, context, size = "lg" }: { tracks: Player
     guardListening(() => {
       const queued = new Set(usePlayerStore.getState().queue.map((track) => track.id));
       playTrack(first);
-      for (const track of rest) if (!queued.has(track.id)) addToQueue(track);
-      showToast(`Playing ${tracks.length} ${tracks.length === 1 ? "recording" : "recordings"}`, "success", { description: context });
+      const afterPlay = usePlayerStore.getState();
+      if (afterPlay.queue[afterPlay.currentIndex]?.id !== first.id) {
+        showToast("Queue is full", "error", { description: "Remove a recording from the queue and try again." });
+        return;
+      }
+      queued.add(first.id);
+      let added = 0;
+      for (const track of rest) {
+        if (queued.has(track.id)) continue;
+        const before = usePlayerStore.getState().queue.length;
+        addToQueue(track);
+        if (usePlayerStore.getState().queue.length === before) break;
+        queued.add(track.id);
+        added += 1;
+      }
+      const skipped = rest.filter((track) => !queued.has(track.id)).length;
+      showToast(`Playing ${first.title}`, "success", { description: `${context} · ${added} added to queue${skipped ? ` · ${skipped} not added (queue full)` : ""}` });
     }, { title: context });
   }
 
   return (
     <button className={`ui-btn${size === "lg" ? " ui-btn-lg" : ""}`} type="button" disabled={!tracks.length} onClick={playAll}>
-      <Play size={16} fill="currentColor" aria-hidden="true" /> Play all
+      <Play size={16} fill="currentColor" aria-hidden="true" /> {label}
     </button>
   );
 }

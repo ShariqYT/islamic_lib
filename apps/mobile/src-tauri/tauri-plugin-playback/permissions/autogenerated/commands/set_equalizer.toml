@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-equalizer"
+description = "Enables the set_equalizer command without any pre-configured scope."
+commands.allow = ["set_equalizer"]
+
+[[permission]]
+identifier = "deny-set-equalizer"
+description = "Denies the set_equalizer command without any pre-configured scope."
+commands.deny = ["set_equalizer"]

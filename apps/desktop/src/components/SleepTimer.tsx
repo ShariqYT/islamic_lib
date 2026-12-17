@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Moon, Timer, Check, X } from "lucide-react";
 import { usePlayer } from "../stores/player";
+import { HintTooltip } from "./ui/tooltip";
 import type { SleepTimer as SleepTimerState } from "../types";
 
 const DURATION_PRESETS = [5, 10, 15, 30, 45, 60];
@@ -12,9 +14,15 @@ function formatRemaining(ms: number): string {
   return `${min}:${String(sec).padStart(2, "0")} left`;
 }
 
-/** Sleep timer — fades the player to silence after a chosen duration. */
-export function SleepTimer({ onExpire }: { onExpire: () => void }) {
+/** Sleep timer — fades the player to silence after a chosen duration.
+ *  `direction="up"` (default) opens the popover above the trigger, which is
+ *  what the bottom player and Zen tools need; the full-screen header
+ *  passes direction="down". */
+export function SleepTimer({ onExpire, direction = "up", openRequest = 0, hideTrigger = false, onExternalClose }: { onExpire: () => void; direction?: "up" | "down"; openRequest?: number; hideTrigger?: boolean; onExternalClose?: () => void }) {
   const sleepTimer = usePlayer((s) => s.sleepTimer);
+  const powerSaver = usePlayer((s) => s.powerMode === "power-saver");
+  const reducedMotion = useReducedMotion();
+  const quietMotion = powerSaver || !!reducedMotion;
   const setSleepTimer = usePlayer((s) => s.setSleepTimer);
   const clearSleepTimer = usePlayer((s) => s.clearSleepTimer);
   const [open, setOpen] = useState(false);
@@ -59,6 +67,33 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sleepTimer, clearSleepTimer]);
 
+  // The bottom-player tools menu can open this persistently mounted timer.
+  useEffect(() => {
+    if (!openRequest) return;
+    setOpen(true);
+    const timer = window.setTimeout(() => wrapRef.current?.querySelector<HTMLButtonElement>(".sleep-timer-option")?.focus(), 0);
+    return () => window.clearTimeout(timer);
+  }, [openRequest]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      if (hideTrigger) onExternalClose?.();
+      else wrapRef.current?.querySelector<HTMLButtonElement>(".icon-button")?.focus();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open, hideTrigger, onExternalClose]);
+
+  const closeAfterSelection = () => {
+    setOpen(false);
+    if (hideTrigger) onExternalClose?.();
+  };
+
   // Click-away to close the dropdown.
   useEffect(() => {
     if (!open) return;
@@ -79,21 +114,32 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
 
   return (
     <div className="sleep-timer-wrap" ref={wrapRef}>
-      <button
-        className={`icon-button ${active ? "is-active" : ""}`}
-        aria-label="Sleep timer"
-        title={
-          active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"
-        }
-        onClick={() => setOpen((v) => !v)}
+      {!hideTrigger && <HintTooltip
+        label={active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"}
+        side="top"
       >
-        <Moon size={17} />
-        {active && remaining !== null && (
-          <span className="icon-button-badge">{formatRemaining(remaining)}</span>
-        )}
-      </button>
+        <button
+          className={`icon-button ${active ? "is-active" : ""}`}
+          aria-label={active ? `Sleep timer: ${formatRemaining(remaining ?? 0)}` : "Sleep timer"}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Moon size={17} />
+          {active && remaining !== null && (
+            <span className="icon-button-badge">{formatRemaining(remaining)}</span>
+          )}
+        </button>
+      </HintTooltip>}
+      <AnimatePresence>
       {open && (
-        <div className="sleep-timer-popover" role="menu">
+        <motion.div className={`sleep-timer-popover sleep-timer-${direction}`} role="dialog" aria-label="Sleep timer"
+          initial={quietMotion ? false : { scaleX: .18, scaleY: .12, opacity: 0 }}
+          animate={{ scaleX: 1, scaleY: 1, opacity: 1 }}
+          exit={quietMotion ? { opacity: 0, transition: { duration: 0 } } : { scaleX: .18, scaleY: .12, opacity: 0, pointerEvents: "none", transition: { type: "spring", stiffness: 260, damping: 22 } }}
+          transition={quietMotion ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 22 }}>
+          <motion.div initial={quietMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: quietMotion ? 0 : .07 } }}
+            transition={{ duration: quietMotion ? 0 : .16, delay: quietMotion ? 0 : .12 }}>
           <div className="sleep-timer-head">
             <span className="sleep-timer-title">
               <Timer size={15} /> Sleep timer
@@ -103,7 +149,7 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
                 className="text-button"
                 onClick={() => {
                   clearSleepTimer();
-                  setOpen(false);
+                  closeAfterSelection();
                 }}
                 aria-label="Clear sleep timer"
               >
@@ -116,7 +162,7 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
               className={`sleep-timer-option ${isChosen("off") ? "chosen" : ""}`}
               onClick={() => {
                 clearSleepTimer();
-                setOpen(false);
+                closeAfterSelection();
               }}
             >
               {isChosen("off") && <Check size={14} />} Off
@@ -127,7 +173,7 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
                 className={`sleep-timer-option ${isChosen("minutes", min) ? "chosen" : ""}`}
                 onClick={() => {
                   setSleepTimer({ kind: "minutes", value: min });
-                  setOpen(false);
+                  closeAfterSelection();
                 }}
               >
                 {isChosen("minutes", min) && <Check size={14} />}
@@ -138,7 +184,7 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
               className={`sleep-timer-option ${isChosen("track") ? "chosen" : ""}`}
               onClick={() => {
                 setSleepTimer({ kind: "track" });
-                setOpen(false);
+                closeAfterSelection();
               }}
             >
               {isChosen("track") && <Check size={14} />} End of track
@@ -149,8 +195,10 @@ export function SleepTimer({ onExpire }: { onExpire: () => void }) {
               ? `Fades playback to silence in ${formatRemaining(remaining ?? 0)}.`
               : "Stop playback automatically when you drift off."}
           </p>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

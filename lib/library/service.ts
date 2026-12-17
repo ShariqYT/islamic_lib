@@ -1,3 +1,4 @@
+import { playlistContainsTrack } from "@/lib/library/playlist-membership";
 import "server-only";
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/db/connect";
@@ -218,7 +219,7 @@ export async function setTrackFavorite(userId: string, trackId: string, favorite
   return { favorited: false };
 }
 
-export async function listPlaylists(userId: string, page = 1, limit = 24) {
+export async function listPlaylists(userId: string, page = 1, limit = 24, trackId?: string) {
   await connectToDatabase();
   const filter = { owner: id(userId) };
   const [playlists, total] = await Promise.all([
@@ -230,8 +231,11 @@ export async function listPlaylists(userId: string, page = 1, limit = 24) {
     .lean(),
     PlaylistModel.countDocuments(filter),
   ]);
+  const trackIds = [...new Set(playlists.flatMap((playlist) => playlist.tracks.map((entry) => String(entry.track))))];
+  const artworkTracks = trackIds.length && !trackId ? await TrackModel.find({ _id: { $in: trackIds }, status: "PUBLISHED", artworkObjectKey: { $exists: true, $nin: [null, ""] } }).select("slug primaryArtist").populate({ path: "primaryArtist", match: { status: "PUBLISHED" }, select: "_id" }).lean() : [];
+  const artworkById = new Map(artworkTracks.filter((track) => track.primaryArtist).map((track) => [String(track._id), `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork`]));
   return {
-    items: playlists.map(({ tracks, _id, ...playlist }) => ({ ...playlist, id: _id.toString(), trackCount: tracks.length })),
+    items: playlists.map(({ tracks, _id, ...playlist }) => ({ ...playlist, id: _id.toString(), trackCount: tracks.length, artworkUrls: tracks.map((entry) => artworkById.get(String(entry.track))).filter((url): url is string => Boolean(url)).slice(0, 3), ...(trackId ? { containsTrack: playlistContainsTrack(tracks, trackId) } : {}) })),
     page,
     limit,
     total,
@@ -268,7 +272,7 @@ async function loadPlaylist(input: { playlistId: string; ownerId?: string; publi
     .populate({
       path: "tracks.track",
       match: { status: "PUBLISHED" },
-      select: "title slug primaryArtist language transliteration durationSeconds releaseDate offlineAllowed",
+      select: "title slug primaryArtist language transliteration durationSeconds releaseDate offlineAllowed +artworkObjectKey",
       populate: { path: "primaryArtist", match: { status: "PUBLISHED" }, select: "name slug" },
     })
     .lean();
@@ -284,6 +288,7 @@ function serializePlaylist(playlist: NonNullable<Awaited<ReturnType<typeof loadP
       transliteration?: string;
       durationSeconds: number;
       offlineAllowed?: boolean;
+      artworkObjectKey?: string;
       primaryArtist?: { name?: string; slug?: string } | Types.ObjectId | null;
     };
     if (!track || typeof track !== "object" || !("title" in track) || !track.primaryArtist || !("name" in track.primaryArtist)) return [];
@@ -299,6 +304,7 @@ function serializePlaylist(playlist: NonNullable<Awaited<ReturnType<typeof loadP
         transliteration: track.transliteration ? String(track.transliteration) : undefined,
         durationSeconds: Number(track.durationSeconds),
         offlineAllowed: track.offlineAllowed === true,
+        artworkUrl: track.artworkObjectKey ? `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork` : null,
         primaryArtist: { name: artist.name ?? "Unknown artist", slug: artist.slug ?? "" },
       },
     }];
@@ -366,7 +372,7 @@ export async function listPublicPlaylists(page: number, limit: number, query?: s
           },
           { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
           { $match: { $or: [{ albumId: null }, { "album._id": { $exists: true } }] } },
-          { $project: { _id: 1 } },
+          { $project: { _id: 1, slug: 1, artworkObjectKey: 1 } },
         ],
         as: "publicTracks",
       },
@@ -385,6 +391,7 @@ export async function listPublicPlaylists(page: number, limit: number, query?: s
             title: 1,
             description: 1,
             trackCount: 1,
+            artworkTracks: { $slice: [{ $filter: { input: "$publicTracks", as: "track", cond: { $ifNull: ["$$track.artworkObjectKey", false] } } }, 3] },
             updatedAt: 1,
           } },
         ],
@@ -394,7 +401,7 @@ export async function listPublicPlaylists(page: number, limit: number, query?: s
   ]);
   const total = Number(result?.total?.[0]?.value ?? 0);
   return {
-    items: (result?.items ?? []) as { id: string; title: string; description?: string; trackCount: number; updatedAt: Date }[],
+    items: ((result?.items ?? []) as { id: string; title: string; description?: string; trackCount: number; updatedAt: Date; artworkTracks?: { slug: string }[] }[]).map(({ artworkTracks, ...playlist }) => ({ ...playlist, artworkUrls: (artworkTracks ?? []).map((track) => `/api/catalog/tracks/${encodeURIComponent(track.slug)}/artwork`) })),
     page,
     limit,
     total,

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-set-music-item-excluded"
+description = "Enables the set_music_item_excluded command without any pre-configured scope."
+commands.allow = ["set_music_item_excluded"]
+
+[[permission]]
+identifier = "deny-set-music-item-excluded"
+description = "Denies the set_music_item_excluded command without any pre-configured scope."
+commands.deny = ["set_music_item_excluded"]

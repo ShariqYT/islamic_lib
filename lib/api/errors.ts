@@ -12,7 +12,6 @@ import { CreatorResourceError } from "@/lib/creator/service";
 import { PlayerStateError } from "@/lib/player/sync-service";
 import { AdminMediaError } from "@/lib/admin/media";
 import { LyricsGenerationError } from "@/lib/lyrics/transcription";
-import * as Sentry from "@sentry/nextjs";
 
 export function apiErrorResponse(error: unknown, message: string): Response {
   if (error instanceof AccessDeniedError) {
@@ -84,7 +83,8 @@ export function apiErrorResponse(error: unknown, message: string): Response {
     return Response.json({ error: "Private file storage is not configured." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 
-  Sentry.captureException(error);
+  // Avoid logging request data, signed URLs or credentials from the error.
+  console.error("Unexpected API error:", message);
   return Response.json(
     { error: error instanceof DatabaseConfigurationError ? "Database is not configured." : message },
     { status: error instanceof DatabaseConfigurationError ? 503 : 500, headers: { "Cache-Control": "no-store" } },

@@ -4,11 +4,11 @@ const optional = (count: number): PrayerUnit => ({ count, kind: "Nafl" });
 const fard = (count: number): PrayerUnit => ({ count, kind: "Fard" });
 const unconfirmed = (count: number): PrayerUnit => ({ count, kind: "Sunnah Ghayr Mu’akkadah" });
 export const hanafiPrayers: readonly { name: string; time: string; units: readonly PrayerUnit[]; note: string }[] = [
-  { name: "Fajr", time: "True dawn → sunrise", units: [confirmed(2), fard(2)], note: "The two Sunnah units precede the obligatory prayer. Do not delay Fajr until sunrise." },
-  { name: "Dhuhr", time: "After solar noon → Asr", units: [confirmed(4), fard(4), confirmed(2), optional(2)], note: "The final two Nafl units are optional. Four confirmed Sunnah before Dhuhr are commonly offered with one final salam." },
-  { name: "Asr", time: "Afternoon → sunset", units: [unconfirmed(4), fard(4)], note: "The first four are non-emphasized Sunnah, not Fard. Use a local Hanafi timetable for the beginning of Asr; avoid delaying it until the sun yellows." },
-  { name: "Maghrib", time: "After sunset → Isha", units: [fard(3), confirmed(2), optional(2)], note: "Offer the Fard promptly after sunset. The last two units shown are optional." },
-  { name: "Isha", time: "After twilight → true dawn", units: [unconfirmed(4), fard(4), confirmed(2), optional(2), { count: 3, kind: "Wajib" } as PrayerUnit, optional(2)], note: "Witr is Wajib in Hanafi fiqh, distinct from Fard. Optional units are not a fixed obligation. Witr may be delayed until after Tahajjud if you expect to wake up." },
+  { name: "Fajr", time: "True dawn to sunrise", units: [confirmed(2), fard(2)], note: "The two Sunnah units precede the obligatory prayer. Do not delay Fajr until sunrise." },
+  { name: "Dhuhr", time: "After solar noon to Asr", units: [confirmed(4), fard(4), confirmed(2), optional(2)], note: "The final two Nafl units are optional. Four confirmed Sunnah before Dhuhr are commonly offered with one final salam." },
+  { name: "Asr", time: "Afternoon to sunset", units: [unconfirmed(4), fard(4)], note: "The first four are non-emphasized Sunnah, not Fard. Use a local Hanafi timetable for the beginning of Asr; avoid delaying it until the sun yellows." },
+  { name: "Maghrib", time: "After sunset to Isha", units: [fard(3), confirmed(2), optional(2)], note: "Offer the Fard promptly after sunset. The last two units shown are optional." },
+  { name: "Isha", time: "After twilight to true dawn", units: [unconfirmed(4), fard(4), confirmed(2), optional(2), { count: 3, kind: "Wajib" } as PrayerUnit, optional(2)], note: "Witr is Wajib in Hanafi fiqh, distinct from Fard. Optional units are not a fixed obligation. Witr may be delayed until after Tahajjud if you expect to wake up." },
   { name: "Jumu’ah", time: "Friday · after solar noon", units: [confirmed(4), fard(2), confirmed(4), { ...confirmed(2), note: "Emphasized according to some Hanafi scholars." }, optional(2)], note: "The two Fard units follow the khutbah in congregation and replace Dhuhr for those validly attending. Jumu’ah is obligatory for eligible resident adult men, with exemptions. Those not attending pray Dhuhr. Listen attentively when the khutbah begins." },
 ] as const;
 export const voluntaryPrayers = [
