@@ -75,3 +75,10 @@ it('provides a native launch background and early WebView fallback before React 
   expect(html).toContain('class="launch-fallback"');
   expect(html).toContain('IslamicLib is starting');
 });
+
+it('constrains release notes and wraps table content on small screens', () => {
+  const css = readFileSync('src/style.css', 'utf8');
+  expect(css).toContain('.android-update-card,.update-release-notes,.update-release-markdown,.update-release-table{min-width:0;max-width:100%');
+  expect(css).toContain('.update-release-table table{width:100%;min-width:0;table-layout:fixed}');
+  expect(css).toContain('overflow-wrap:anywhere;word-break:break-word');
+});
