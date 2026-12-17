@@ -1,13 +1,14 @@
 "use client";
 import { recordKhatamPosition, recordKhatamNextSurah, useKhatamPlan } from "@/app/(site)/quran/khatam-planner";
 import { Toggle } from "@/app/ui/toggle";
+import { morphSurface } from "@/app/ui/morph-surface";
 
 
 import Link from "next/link";
 import { FeedbackDialog } from "@/app/ui/feedback-dialog";
 import { useI18n } from "@/app/ui/i18n";
 import { fill } from "@/lib/i18n/fill";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, BookOpenText, Bookmark, BookmarkCheck, Brain, Check, ChevronLeft, ChevronRight, Copy, Languages, LoaderCircle,
   Flag, Minus, Pause, Play, Plus, Repeat1, Share2, SkipBack, SkipForward, Square,
@@ -72,6 +73,11 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const [shareRequest, setShareRequest] = useState<ShareRequest | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<number>>(() => new Set());
   const listRef = useRef<HTMLOListElement>(null);
+  const hifzOrigin = useRef<HTMLButtonElement | null>(null);
+  const hifzSurface = useRef<HTMLDivElement | null>(null);
+  const shareOrigin = useRef<HTMLButtonElement | null>(null);
+  const reportOrigin = useRef<HTMLButtonElement | null>(null);
+  const tafsirOrigin = useRef<HTMLButtonElement | null>(null);
 
   const code: QuranTranslationCode = hydrated ? preferences.translation : "en";
   const lines = code === "en" ? null : translations[code];
@@ -85,9 +91,13 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
   const tafsirEdition = tafsirFor(preferences.tafsir, code);
   const hifzSession = recitation.state.surah === surah.id ? recitation.state.hifz : null;
 
+  useLayoutEffect(() => {
+    if (hifzOpen && hifzMounted) morphSurface("memorise", hifzOrigin.current, hifzSurface.current);
+  }, [hifzOpen, hifzMounted]);
+
   useEffect(() => {
     if (hifzOpen || hifzSession) return;
-    const timer = window.setTimeout(() => setHifzMounted(false), 350);
+    const timer = window.setTimeout(() => setHifzMounted(false), 410);
     return () => window.clearTimeout(timer);
   }, [hifzOpen, hifzSession]);
 
@@ -258,7 +268,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
           <Toggle className="quran-toggle" type="button" pressed={preferences.showTransliteration} onClick={() => setPreferences({ showTransliteration: !preferences.showTransliteration })}>{q.transliteration}</Toggle>
           <Toggle className="quran-toggle" type="button" pressed={wordByWord} onClick={() => setPreferences({ wordByWord: !preferences.wordByWord })} >{q.wordByWord}</Toggle>
           <Toggle className="quran-toggle" type="button" pressed={preferences.autoScroll} onClick={() => setPreferences({ autoScroll: !preferences.autoScroll })} >{q.followRecitation}</Toggle>
-          <Toggle className="quran-toggle quran-toggle-accent" type="button" pressed={hifzOpen || Boolean(hifzSession)} aria-expanded={hifzOpen} aria-controls="hifz-panel" onClick={() => { if (!hifzOpen) setHifzMounted(true); setHifzOpen(!hifzOpen); }}><Brain size={14} aria-hidden="true" /> {q.memorise}</Toggle>
+          <Toggle className="quran-toggle quran-toggle-accent" type="button" pressed={hifzOpen || Boolean(hifzSession)} aria-expanded={hifzOpen} aria-controls="hifz-panel" onClick={(event) => { hifzOrigin.current = event.currentTarget; if (!hifzOpen) setHifzMounted(true); else if (!hifzSession) morphSurface("memorise", hifzOrigin.current, hifzSurface.current, true); setHifzOpen(!hifzOpen); }}><Brain size={14} aria-hidden="true" /> {q.memorise}</Toggle>
         </div>
         <div className="quran-toolbar-group quran-size" aria-label="Arabic text size">
           <button className="ui-icon-btn" type="button" disabled={preferences.arabicSize <= 0} onClick={() => setPreferences({ arabicSize: preferences.arabicSize - 1 })} aria-label="Smaller Arabic text"><Minus size={14} aria-hidden="true" /></button>
@@ -273,7 +283,7 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
       </div>
 
       {hifzMounted || hifzSession ? (
-        <div id="hifz-panel" data-state={hifzOpen || hifzSession ? "open" : "closed"} inert={!hifzOpen && !hifzSession}>
+        <div ref={hifzSurface} id="hifz-panel" data-state={hifzOpen || hifzSession ? "open" : "closed"} inert={!hifzOpen && !hifzSession}>
           <HifzPanel
             totalVerses={surah.totalVerses}
             initialStart={activeVerse ?? 1}
@@ -306,16 +316,16 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
                   <Toggle className="ui-icon-btn" type="button" onClick={() => bookmark(verse.id)} pressed={saved} aria-label={saved ? `Remove bookmark from verse ${verse.id}` : `Bookmark verse ${verse.id}`} title={saved ? "Remove bookmark" : "Bookmark"}>
                     {saved ? <BookmarkCheck size={15} aria-hidden="true" /> : <Bookmark size={15} aria-hidden="true" />}
                   </Toggle>
-                  <button className="ui-icon-btn" type="button" onClick={() => setTafsirVerse(verse.id)} aria-label={`${q.tafsir} ${surah.id}:${verse.id}`} title={q.tafsir}>
+                  <button className="ui-icon-btn" type="button" onClick={(event) => { tafsirOrigin.current = event.currentTarget; setTafsirVerse(verse.id); }} aria-label={`${q.tafsir} ${surah.id}:${verse.id}`} title={q.tafsir}>
                     <BookOpenText size={15} aria-hidden="true" />
                   </button>
                   <button className="ui-icon-btn" type="button" onClick={() => void copyVerse(verse.id)} aria-label={`Copy verse ${verse.id}`} title="Copy">
                     {copiedVerse === verse.id ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
                   </button>
-                  <button className="ui-icon-btn" type="button" onClick={() => shareVerse(verse.id)} aria-label={`Share verse ${verse.id}`} title="Share">
+                  <button className="ui-icon-btn" type="button" onClick={(event) => { shareOrigin.current = event.currentTarget; shareVerse(verse.id); }} aria-label={`Share verse ${verse.id}`} title="Share">
                     <Share2 size={15} aria-hidden="true" />
                   </button>
-                  <button className="ui-icon-btn quran-report-btn" type="button" onClick={() => setReportVerse(verse.id)} aria-haspopup="dialog" aria-label={fill(t.feedback.openVerse, { ref: `${surah.id}:${verse.id}` })} title={t.feedback.open}>
+                  <button className="ui-icon-btn quran-report-btn" type="button" onClick={(event) => { reportOrigin.current = event.currentTarget; setReportVerse(verse.id); }} aria-haspopup="dialog" aria-label={fill(t.feedback.openVerse, { ref: `${surah.id}:${verse.id}` })} title={t.feedback.open}>
                     <Flag size={15} aria-hidden="true" />
                   </button>
                 </div>
@@ -339,15 +349,17 @@ export function QuranReader({ surah, previous, next }: { surah: Surah; previous:
         })}
       </ol>
 
-      <ShareCardDialog request={shareRequest} onClose={() => setShareRequest(null)} />
+      <ShareCardDialog origin={shareOrigin} request={shareRequest} onClose={() => setShareRequest(null)} />
 
       <FeedbackDialog
+        origin={reportOrigin}
         open={reportVerse !== null}
         onOpenChange={(open) => { if (!open) setReportVerse(null); }}
         target={reportVerse === null ? null : { type: "verse", ref: `${surah.id}:${reportVerse}`, label: `${surah.transliteration} ${surah.id}:${reportVerse}` }}
       />
 
       <TafsirDrawer
+        origin={tafsirOrigin}
         open={tafsirVerse !== null}
         onOpenChange={(open) => { if (!open) setTafsirVerse(null); }}
         surah={{ id: surah.id, transliteration: surah.transliteration, totalVerses: surah.totalVerses }}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AnimatedNumber } from "@/app/ui/animated-number";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Bell, BellOff, Check, CheckCheck, CircleCheck, CircleX, FileCheck, Inbox, LoaderCircle, Megaphone, PencilLine, ShieldAlert, type LucideIcon } from "lucide-react";
@@ -108,8 +109,8 @@ export function NotificationList({ initialItems, initialUnread, allCount, filter
     <section className="notification-center" aria-label="Your notifications">
       <div className="notification-toolbar">
         <nav className="ui-tabs-list" aria-label="Filter notifications">
-          <Link className="ui-tab" href="/notifications" aria-current={filter === "all" ? "page" : undefined}>All<span className="ui-tab-count">{allCount}</span></Link>
-          <Link className="ui-tab" href="/notifications?filter=unread" aria-current={filter === "unread" ? "page" : undefined}>Unread<span className="ui-tab-count">{unread}</span></Link>
+          <Link className="ui-tab" href="/notifications" aria-current={filter === "all" ? "page" : undefined}>All<span className="ui-tab-count"><AnimatedNumber value={allCount} /></span></Link>
+          <Link className="ui-tab" href="/notifications?filter=unread" aria-current={filter === "unread" ? "page" : undefined}>Unread<span className="ui-tab-count"><AnimatedNumber value={unread} /></span></Link>
         </nav>
         <button className="ui-btn ui-btn-secondary ui-btn-sm" type="button" disabled={unread === 0 || markingAll} onClick={() => void markRead()}>
           {markingAll ? <LoaderCircle className="ui-spinner" size={15} aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />} Mark all as read

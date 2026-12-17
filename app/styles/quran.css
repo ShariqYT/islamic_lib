@@ -419,3 +419,9 @@ html #main-content .surah-search input[type="search"], html[data-theme="dark"] #
 #hifz-panel[data-state="closed"] { pointer-events: none; animation: khatam-fold .34s cubic-bezier(.4,0,.8,.4) both; }
 #hifz-panel[data-state="closed"] > * { animation: khatam-content-out .14s ease both; }
 @media (prefers-reduced-motion: reduce) { #hifz-panel[data-state] , #hifz-panel[data-state] > * { animation: none; } #hifz-panel[data-state="closed"] { visibility: hidden; } }
+/* Transform comes from the actual memorise button, not a fixed guessed origin. */
+#hifz-panel[data-state="open"] { animation: hifz-shell-in .48s linear both; }
+#hifz-panel[data-state="closed"] { animation: hifz-shell-out .4s linear both; }
+@keyframes hifz-shell-in { from, to { opacity: 1; } }
+@keyframes hifz-shell-out { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #hifz-panel[data-state] { animation: none; } }

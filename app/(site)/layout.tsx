@@ -23,6 +23,8 @@ import { jsonLdGraph, organizationNode, websiteNode } from "@/lib/seo/json-ld";
 // Self-hosted variable fonts: Inter for Latin/Cyrillic/Greek UI text, Noto Naskh Arabic for Arabic,
 // Noto Nastaliq Urdu for Urdu, Noto Sans Bengali/Devanagari for Bengali and Hindi, Amiri Quran for Qur'anic text.
 import "@fontsource-variable/inter/opsz.css";
+// A self-hosted editorial face reserved for the brand wordmark.
+import "@fontsource-variable/playfair-display/wght.css";
 import "@fontsource-variable/inter/opsz-italic.css";
 import "@fontsource-variable/noto-naskh-arabic/index.css";
 import "@fontsource-variable/noto-nastaliq-urdu/index.css";

@@ -239,3 +239,104 @@
 .rakah-movement-image figcaption b,.rakah-movement-image figcaption span { display:block; }
 .rakah-movement-image figcaption span { margin-top:4px; opacity:.8; }
 @media(max-width:480px) { .rakah-movement-images { grid-column:1 / -1; display:flex; flex-wrap:wrap; grid-row:auto; } .rakah-movement-image { width:min(46%,150px); } }
+
+/* A connected worship space across prayer, dua, reminders and Ramadan. */
+.worship-shell .reminders-page,.worship-shell .ramadan-page { width:100%; max-width:none; }
+.worship-shell .reminders-page { padding-top:12px; }
+.worship-sidebar { background:linear-gradient(160deg, var(--ui-primary-soft), transparent 45%), var(--surface); box-shadow:0 16px 40px -35px #111a45; }
+.worship-sidebar nav a { min-height:44px; transition:background .2s ease,color .2s ease; }
+.worship-sidebar nav a:focus-visible,.worship-discover-card:focus-visible { outline:3px solid var(--ui-ring); outline-offset:3px; }
+.worship-discover { margin:48px 0; }
+.worship-discover-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.worship-discover-card { display:flex; align-items:center; gap:16px; min-width:0; padding:20px; border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--ink); transition:transform .2s ease,border-color .2s ease,background .2s ease; }
+.worship-discover-card:hover { transform:translateY(-3px); border-color:var(--ui-primary); background:var(--ui-primary-soft); }
+.worship-discover-icon { display:grid; place-items:center; flex:0 0 46px; height:46px; border-radius:15px; background:var(--ui-primary-soft); color:var(--ui-primary); }
+.worship-discover-card > span:nth-child(2) { display:grid; gap:5px; min-width:0; flex:1; }
+.worship-discover-card strong { font-size:14px; line-height:1.4; }
+.worship-discover-card small { color:var(--muted); font-size:12px; line-height:1.55; }
+.worship-discover-card > svg { flex:none; color:var(--ui-primary); }
+.worship-faq { margin:48px 0 24px; }
+.worship-faq .ui-disclosure { margin:8px 0; padding:0; border:1px solid var(--line); border-radius:16px; background:var(--surface); overflow:hidden; }
+.worship-faq .ui-disclosure[data-state="open"] { border-color:var(--ui-ring); }
+.worship-faq .ui-disclosure-trigger { display:flex; justify-content:space-between; gap:16px; width:100%; padding:18px 20px; text-align:start; line-height:1.5; }
+.worship-faq .ui-disclosure-trigger span { flex:1; min-width:0; }
+.worship-faq .ui-disclosure-trigger svg { flex:none; color:var(--ui-primary); transition:transform .25s ease; }
+.worship-faq .ui-disclosure-trigger[data-state="open"] svg { transform:rotate(180deg); }
+.worship-faq .ui-disclosure-content { padding:0 20px 18px; }
+.worship-faq .ui-disclosure-content p { margin:0; line-height:1.85; }
+.worship-faq .ui-disclosure-content ul { padding-inline-start:20px; }
+@media(max-width:600px) { .worship-discover-grid { grid-template-columns:minmax(0,1fr); } .worship-discover-card { padding:16px; } .worship-faq .ui-disclosure-trigger { padding:16px; } .worship-faq .ui-disclosure-content { padding:0 16px 16px; } }
+@media(prefers-reduced-motion:reduce) { .worship-sidebar nav a,.worship-discover-card,.worship-faq .ui-disclosure-trigger svg { transition:none; } .worship-discover-card:hover { transform:none; } }
+/* Preserve the control as the origin of each FAQ expansion, in both directions. */
+.worship-faq .ui-disclosure-content[data-state="open"] { overflow:hidden; animation:worship-answer-open .32s cubic-bezier(.2,.8,.2,1) both; transform-origin:top; }
+.worship-faq .ui-disclosure-content[data-state="closed"] { display:block; overflow:hidden; visibility:hidden; height:0; padding-top:0; padding-bottom:0; animation:worship-answer-close .25s ease-in both; transform-origin:top; }
+@keyframes worship-answer-open { from { height:0; opacity:0; } to { height:var(--radix-collapsible-content-height); opacity:1; } }
+@keyframes worship-answer-close { from { height:var(--radix-collapsible-content-height); opacity:1; visibility:visible; } to { height:0; opacity:0; visibility:hidden; } }
+.worship-shell .reminders-hero,.worship-shell .ramadan-page .subpage-heading { padding:clamp(24px,4vw,42px); border:1px solid var(--line); border-radius:24px; background:radial-gradient(ellipse at 100% 0%,var(--ui-primary-soft),transparent 62%),var(--surface); }
+.worship-shell .reminders-hero h1,.worship-shell .ramadan-page .subpage-heading h1 { font-size:clamp(34px,4.2vw,58px); line-height:1.12; }
+.worship-shell .reminders-jump { gap:8px; }
+.worship-shell .reminders-section { min-width:0; scroll-margin-top:110px; }
+.worship-shell .reminders-section-head { margin-bottom:18px; }
+.worship-shell .reminders-section-head h2 { letter-spacing:-.04em; }
+.worship-shell .ramadan-dashboard { gap:16px; }
+.worship-shell .dua-featured { background:radial-gradient(ellipse at 100% 0%,var(--ui-primary-soft),transparent 60%),var(--surface); border-color:var(--ui-ring); }
+.worship-shell .dua-card { transition:border-color .2s ease,box-shadow .2s ease; }
+.worship-shell .dua-card:hover { border-color:var(--ui-ring); box-shadow:0 16px 34px -28px var(--ui-primary); }
+@media(max-width:600px) { .worship-shell .reminders-hero,.worship-shell .ramadan-page .subpage-heading { padding:22px 18px; border-radius:20px; } }
+@media(prefers-reduced-motion:reduce) { .worship-faq .ui-disclosure-content[data-state] { animation:none; } .worship-shell .dua-card { transition:none; } }
+
+/* Prayer learning: a persistent visual hierarchy from overview to individual steps. */
+.rakah-hero { padding:clamp(24px,4vw,42px); border:1px solid var(--line); border-radius:24px; background:radial-gradient(ellipse at 100% 0%,var(--ui-primary-soft),transparent 62%),var(--surface); }
+.rakah-hero h1 { margin:16px 0; }
+.rakah-quick-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:20px 0; padding:16px 18px; border:1px solid var(--line); border-radius:16px; background:var(--surface); }
+.rakah-quick-nav > span { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; font-weight:700; }
+.rakah-quick-nav > span svg { color:var(--ui-primary); }
+.rakah-quick-nav > div { display:flex; flex-wrap:wrap; gap:8px; }
+.rakah-quick-nav button { display:grid; place-items:center; min-width:42px; min-height:42px; border:1px solid var(--line); border-radius:12px; background:var(--page-bg); color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+.rakah-quick-nav button:hover { background:var(--ui-primary-soft); border-color:var(--ui-primary); }
+.rakah-quick-nav button:focus-visible { outline:3px solid var(--ui-ring); outline-offset:2px; }
+.rakah-section { overflow:hidden; }
+.rakah-section-trigger { min-height:84px; transition:background .2s ease; }
+.rakah-section-trigger:hover,.rakah-section-trigger[data-state="open"] { background:var(--ui-primary-soft); }
+.rakah-section-trigger:focus-visible { outline:3px solid var(--ui-ring); outline-offset:-4px; }
+.rakah-movement { padding:28px 4px; }
+.rakah-movement[data-current] { border-radius:14px; padding-inline:14px; }
+.rakah-movement-body h3 { font-size:clamp(20px,2vw,25px); }
+.rakah-recitation { border-radius:16px; overflow:hidden; }
+.rakah-recitation .ui-disclosure-trigger { min-height:48px; padding:14px 16px; }
+.rakah-recitation .ui-disclosure-trigger:hover { background:var(--ui-primary-soft); }
+.rakah-recitation .ui-disclosure-trigger > svg:last-child { transition:transform .22s ease; }
+/* Dua collections retain their original source content and bookmark behaviour. */
+.dua-shortcuts { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
+.dua-shortcuts a { display:inline-flex; gap:8px; align-items:center; min-height:42px; padding:8px 14px; border:1px solid var(--line); border-radius:999px; background:var(--surface); color:var(--ink); font-size:12px; font-weight:700; }
+.dua-shortcuts a:hover { border-color:var(--ui-primary); background:var(--ui-primary-soft); }
+.dua-shortcuts a:focus-visible { outline:3px solid var(--ui-ring); outline-offset:2px; }
+.dua-daily-section,#dua-collection { scroll-margin-top:110px; }
+.worship-shell .dua-featured { color:var(--ink); }
+.worship-shell .dua-featured :is(.worship-eyebrow,.worship-muted,.worship-transliteration) { color:var(--muted); }
+.worship-shell .dua-featured .worship-arabic { color:var(--ink); }
+.worship-shell .dua-featured .dua-card-footer,.worship-shell .dua-featured .dua-card-footer button { border-color:var(--line); }
+.dua-grid .dua-card { border-radius:20px; }
+.dua-card-footer button { width:44px; height:44px; }
+.hisn-results { margin:18px 0 10px; color:var(--muted); font-size:12px; font-weight:700; }
+.hisn-chapters > .ui-disclosure { overflow:hidden; border-radius:16px; }
+.hisn-chapters > .ui-disclosure[data-state="open"] { border-color:var(--ui-ring); }
+.hisn-chapters > .ui-disclosure > .ui-disclosure-trigger { min-height:60px; text-align:start; }
+.hisn-chapters > .ui-disclosure > .ui-disclosure-trigger > span { display:grid; place-items:center; flex:0 0 38px; height:38px; border-radius:12px; background:var(--ui-primary-soft); }
+.hisn-entries .worship-card { background:var(--page-bg); }
+/* Responsive reminders and seasonal dates remain readable inside the shared sidebar. */
+.worship-shell .reminder-item,.worship-shell .ramadan-events li { min-width:0; }
+.worship-shell .ramadan-event-copy,.worship-shell .reminder-copy { overflow-wrap:anywhere; }
+.worship-shell .ramadan-events ol { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+@media(max-width:600px) { .rakah-hero { padding:22px 18px; border-radius:20px; } .rakah-quick-nav { align-items:flex-start; flex-direction:column; } .rakah-section-trigger { padding:16px; } .rakah-section-inner { padding-inline:16px; } .rakah-movement { gap:14px; } .dua-shortcuts a { flex:1 1 auto; justify-content:center; } }
+@media(prefers-reduced-motion:reduce) { .rakah-section-trigger,.rakah-recitation .ui-disclosure-trigger > svg:last-child { transition:none; } }
+
+/* Script-aware typography: Qur'anic verses and other Arabic use their own faces. */
+.worship-page { font-family:var(--font-sans); font-optical-sizing:auto; }
+.worship-page :is(h1,h2,h3,h4) { font-family:var(--font-display); text-wrap:balance; }
+.worship-page :is(p,li,small) { text-wrap:pretty; }
+.worship-page .worship-arabic { font-family:var(--font-arabic),serif; font-feature-settings:"calt","liga","kern"; letter-spacing:0; word-spacing:.04em; line-height:2.15; }
+.worship-page .worship-arabic.quran-text { font-family:var(--font-quran); line-height:2.3; }
+.worship-page .worship-transliteration { font-family:var(--font-sans); line-height:1.85; letter-spacing:normal; }
+.worship-page :is(.rakah-number,.prayer-block-count,.ramadan-countdown strong,.dhikr-count,.ramadan-event-date) { font-variant-numeric:tabular-nums; }
+.worship-page :is(.dhikr-arabic,.ramadan-today-arabic) { font-family:var(--font-arabic),serif; letter-spacing:0; }

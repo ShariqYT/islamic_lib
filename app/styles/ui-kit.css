@@ -475,3 +475,7 @@ html[dir="rtl"] .ui-switch[aria-checked="true"] .ui-switch-thumb { transform: tr
 .ui-slider-thumb:focus-visible { outline:3px solid var(--ui-ring); outline-offset:4px; }
 .ui-slider[data-disabled] { opacity:.5; cursor:not-allowed; }
 @media (prefers-reduced-motion:reduce) { .ui-check-control { transition:none; } }
+/* Let long notifications wrap without being cut off or covering their close control. */
+[data-sonner-toaster] [data-sonner-toast].nl-toast { padding-block: 16px; padding-inline: 16px 42px; border-radius: 18px; }
+[data-sonner-toaster] [data-sonner-toast].nl-toast [data-content] { flex: 1 1 auto; padding-inline-end: 0; }
+[data-sonner-toaster] [data-sonner-toast].nl-toast [data-close-button].nl-toast-close { top: 10px; transform: none; }

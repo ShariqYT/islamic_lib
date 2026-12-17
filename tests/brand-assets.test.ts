@@ -57,3 +57,12 @@ it("keeps native apps and website on the same mark", () => {
   expect(read("apps/mobile/public/brand/islamiclib-mark.svg").toString()).toBe(mark);
   expect(read("apps/mobile/package.json").toString()).toContain("assets/brand/icons.json");
 });
+
+it("uses the self-hosted wordmark font in both website brand placements", () => {
+  const style = read("app/styles/brand.css").toString();
+  const layout = read("app/(site)/layout.tsx").toString();
+  expect(style).toContain('"Playfair Display Variable"');
+  expect(layout).toContain('@fontsource-variable/playfair-display/wght.css');
+  expect(read("app/ui/site-header.tsx").toString()).toContain("BrandLogo");
+  expect(read("app/ui/site-footer.tsx").toString()).toContain("BrandLogo");
+});

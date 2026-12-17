@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
+import { useOriginDialog } from "@/app/ui/use-origin-dialog";
 import { FeedbackButton } from "@/app/ui/feedback-dialog";
 import { useI18n } from "@/app/ui/i18n";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -41,7 +42,8 @@ const groups = Object.entries(tafsirEditions.reduce<Record<string, TafsirEdition
 }, {})).map(([language, editions]) => ({ label: language, options: editions.map((edition) => ({ value: edition.slug, label: `${edition.name}${edition.concise ? " · concise" : ""}`, description: edition.author })) }));
 
 /** Side panel with the commentary for one verse, with a choice of tafsir and verse-by-verse stepping. */
-export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, edition, onEdition }: {
+export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, edition, onEdition, origin }: {
+  origin?: RefObject<HTMLElement | null>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   surah: { id: number; transliteration: string; totalVerses: number };
@@ -50,6 +52,7 @@ export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, editio
   edition: TafsirEdition;
   onEdition: (slug: string) => void;
 }) {
+  const motion = useOriginDialog(() => onOpenChange(false), origin);
   const { t } = useI18n();
   const key = `${edition.slug}/${surah.id}/${verse}`;
   const [result, setResult] = useState<{ key: string; text?: string; error?: string } | null>(null);
@@ -67,10 +70,10 @@ export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, editio
   const paragraphs = current?.text ? tafsirParagraphs(current.text) : [];
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) motion.close(); else onOpenChange(true); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay tafsir-overlay" />
-        <Dialog.Content className="tafsir-drawer" aria-describedby={undefined}>
+        <Dialog.Content ref={motion.mount} className="tafsir-drawer origin-dialog" aria-describedby={undefined}>
           <header className="tafsir-head">
             <span className="tafsir-icon" aria-hidden="true"><BookOpenText size={18} /></span>
             <div>

@@ -56,7 +56,7 @@ function subscribeTheme(listener: () => void) {
   };
 }
 
-export function ThemeToggle({ duration = 680 }: { duration?: number }) {
+export function ThemeToggle({ duration = 1000 }: { duration?: number }) {
   const { t } = useI18n();
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "light");
   const [isAnimating, setIsAnimating] = useState(false);
