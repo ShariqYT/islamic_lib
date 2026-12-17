@@ -1,3 +1,4 @@
+import { ReleaseNotes } from './release-notes';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, RefreshCw } from 'lucide-react';
 import { checkForAndroidUpdate, getInstalledVersion, getLastAndroidUpdateCheck, isTrustedAndroidApk, type AndroidUpdateInfo } from './app-updater';
@@ -125,7 +126,7 @@ export function AndroidUpdatePanel() {
         ? <button className="text-button" type="button" onClick={() => void cancelDownload()} disabled={cancelling}>{cancelling ? 'Cancelling…' : 'Cancel download'}</button>
         : <button className="primary" type="button" onClick={() => void startDownloadOrInstall()} disabled={installing}>{installing ? 'Opening Android installer…' : verifiedApkReady ? 'Install update' : 'Download and install'}</button>)}
     </div>
-    {update?.notes && <details className="update-release-notes"><summary>What’s new in <span>{update.tagName}</span></summary><pre>{update.notes}</pre></details>}
+    {update?.notes && <details className="update-release-notes"><summary>What’s new in <span>{update.tagName}</span></summary><ReleaseNotes notes={update.notes} /></details>}
     {update?.hasUpdate && <p className="footnote update-signing-note">Android will ask before installing. Updates must come from the same source as your current app; update Play Store installs through Google Play.</p>}
     <button className="update-release-link" type="button" disabled={!nativeAvailable} onClick={() => void openAndroidReleasePage().catch(() => setError('Could not open the release page.'))}>Release page</button>
   </section>;
