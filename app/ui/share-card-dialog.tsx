@@ -15,7 +15,7 @@ export type ShareRequest = { title: string; text?: string; path: string; card: O
  * on phones it can go straight to WhatsApp, Instagram and other apps through the system share sheet.
  */
 export function ShareCardDialog({ request, onClose, origin }: { request: ShareRequest | null; onClose: () => void; origin?: RefObject<HTMLElement | null> }) {
-  const motion = useOriginDialog(onClose, origin);
+  const [mount, close] = useOriginDialog(onClose, origin);
   const [image, setImage] = useState<{ key: string; url: string; blob: Blob } | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(null);
   const key = request ? `${request.path}|${request.card.reference}|${request.card.primary?.text ?? ""}|${request.card.secondary ?? ""}|${request.card.artworkUrl ?? ""}` : "";
@@ -79,10 +79,10 @@ export function ShareCardDialog({ request, onClose, origin }: { request: ShareRe
   }
 
   return (
-    <Dialog.Root open={request !== null} onOpenChange={(open) => { if (!open) motion.close(); }}>
+    <Dialog.Root open={request !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay" />
-        <Dialog.Content ref={motion.mount} className="ui-dialog share-card-dialog origin-dialog">
+        <Dialog.Content ref={mount} className="ui-dialog share-card-dialog origin-dialog">
           <header className="share-card-head">
             <span className="ui-dialog-icon" aria-hidden="true"><ImageIcon size={20} /></span>
             <div>

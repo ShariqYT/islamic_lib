@@ -3,8 +3,8 @@ import nextConfig from "@/next.config";
 import vercel from "@/vercel.json";
 
 describe("Hobby resource policies", () => {
-  it("schedules only the weekly download-count sync", () => {
-    expect(vercel.crons).toEqual([{ path: "/api/cron/download-counts", schedule: "0 3 * * 0" }]);
+  it("does not schedule background jobs", () => {
+    expect(vercel).not.toHaveProperty("crons");
   });
   it("does not use on-demand Next image transformations", () => {
     expect(nextConfig.images?.unoptimized).toBe(true);

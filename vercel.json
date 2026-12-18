@@ -60,11 +60,5 @@
         }
       ]
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/download-counts",
-      "schedule": "0 3 * * 0"
-    }
   ]
 }

@@ -52,7 +52,7 @@ export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, editio
   edition: TafsirEdition;
   onEdition: (slug: string) => void;
 }) {
-  const motion = useOriginDialog(() => onOpenChange(false), origin);
+  const [mount, close] = useOriginDialog(() => onOpenChange(false), origin);
   const { t } = useI18n();
   const key = `${edition.slug}/${surah.id}/${verse}`;
   const [result, setResult] = useState<{ key: string; text?: string; error?: string } | null>(null);
@@ -70,10 +70,10 @@ export function TafsirDrawer({ open, onOpenChange, surah, verse, onVerse, editio
   const paragraphs = current?.text ? tafsirParagraphs(current.text) : [];
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) motion.close(); else onOpenChange(true); }}>
+    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) close(); else onOpenChange(true); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay tafsir-overlay" />
-        <Dialog.Content ref={motion.mount} className="tafsir-drawer origin-dialog" aria-describedby={undefined}>
+        <Dialog.Content ref={mount} className="tafsir-drawer origin-dialog" aria-describedby={undefined}>
           <header className="tafsir-head">
             <span className="tafsir-icon" aria-hidden="true"><BookOpenText size={18} /></span>
             <div>

@@ -148,18 +148,18 @@ export function FeedbackDialog({ open, onOpenChange, target, defaultKind, origin
 }) {
   const { t } = useI18n();
   const f = t.feedback;
-  const motion = useOriginDialog(() => onOpenChange(false), origin);
+  const [mount, close] = useOriginDialog(() => onOpenChange(false), origin);
   return (
-    <Dialog.Root open={open && Boolean(target)} onOpenChange={(next) => { if (!next) motion.close(); else onOpenChange(true); }}>
+    <Dialog.Root open={open && Boolean(target)} onOpenChange={(next) => { if (!next) close(); else onOpenChange(true); }}>
       <Dialog.Portal>
         <Dialog.Overlay className="ui-dialog-overlay" />
-        <Dialog.Content ref={motion.mount} className="ui-dialog ui-dialog-wide feedback-dialog origin-dialog">
+        <Dialog.Content ref={mount} className="ui-dialog ui-dialog-wide feedback-dialog origin-dialog">
           <span className="ui-dialog-icon" data-tone="warning"><MessageSquareWarning size={22} aria-hidden="true" /></span>
           <Dialog.Title className="ui-dialog-title">{f.title}</Dialog.Title>
           <Dialog.Description className="ui-dialog-description">{f.description}</Dialog.Description>
           <Dialog.Close asChild><button className="ui-icon-btn ui-dialog-close" type="button" aria-label={t.common.close}><X size={16} aria-hidden="true" /></button></Dialog.Close>
           <div className="ui-dialog-body">
-            {target ? <FeedbackForm key={`${target.type}:${target.ref}`} target={target} defaultKind={defaultKind} onSent={motion.close} onCancel={motion.close} /> : null}
+            {target ? <FeedbackForm key={`${target.type}:${target.ref}`} target={target} defaultKind={defaultKind} onSent={close} onCancel={close} /> : null}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

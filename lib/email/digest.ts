@@ -37,7 +37,7 @@ function smtpConfigured() {
 }
 
 /**
- * Sends this week's digest to listeners who opted in. Runs from the daily maintenance job; each listener is
+ * Sends this week's digest to listeners who opted in when maintenance is explicitly invoked. Each listener is
  * handled once per ISO week (the week is claimed before sending), and weeks without new releases send nothing.
  */
 export async function processWeeklyDigests(input: { now?: Date; limit?: number } = {}) {

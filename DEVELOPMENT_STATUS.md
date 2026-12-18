@@ -33,7 +33,7 @@ The active Android app is `apps/mobile` (Tauri, Rust and Kotlin). The previous A
 - [x] Admin refinement for assigned in-review submissions and published catalog tracks: correct title, artist/album links, language, description, credits, lyrics, translations, timestamps, and catalog visibility. Reviewers can stamp lyric lines from audio playback; unstamped lines retain the automatic timing path. Changes are audited. The uploader’s rights/offline declarations and original audio remain protected.
 - [x] Copyright reports with optional private evidence, reviewer decisions, takedowns, claimant notices, and retryable email delivery.
 - [x] Creator profile review, release views, and permitted play analytics; administration for catalog, users, playlists, submissions, moderation, rights reports, notifications, settings, and audit logs.
-- [x] MongoDB-backed notification/email outboxes, bounded retries, and the protected daily maintenance route. Deployment and free-tier constraints are documented in [DEPLOYMENT.md](./DEPLOYMENT.md).
+- [x] MongoDB-backed notification/email outboxes, bounded retries, and the protected on-demand maintenance route. No automatic schedule is configured. Deployment and free-tier constraints are documented in [DEPLOYMENT.md](./DEPLOYMENT.md).
 - [x] Unit and end-to-end coverage uses mocked/local workflows and does not send email, call the production maintenance route, promote an administrator, or upload real media.
 
 - [x] Sign-in required to listen (dialog for signed-out visitors, `401` from media routes), mobile header order fixed (brand left, search/theme/account and menu right), and multilingual typography: Inter for Latin, Noto Naskh Arabic, Noto Nastaliq Urdu, Noto Sans Bengali and Devanagari, and Amiri Quran for Qur'an text.

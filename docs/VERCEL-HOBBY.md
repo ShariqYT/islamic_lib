@@ -88,12 +88,15 @@ created. Artwork is served at its original uploaded size, not resized by Vercel.
 * `cacheComponents` + `partialPrefetching` stay enabled: eligible HTML shells can be cached and prefetched links reuse the same payload.
 * Selected public catalog lists use `s-maxage=60` and `stale-while-revalidate=300`; private or permission-sensitive endpoints remain uncached.
 
-## 7. Known limits on Hobby (documented, not hidden)
+## 7. Scheduled work is disabled
 
-* **Cron frequency** — Hobby allows daily crons only. `vercel.json` therefore
-  declares just the daily maintenance job. Reminder fan-out (`/api/cron/reminders`)
-  must be triggered by an external scheduler on Hobby; it is *not* in the cron
-  list, because a sub-daily expression fails the deploy on Hobby.
+`vercel.json` declares no Vercel cron jobs. The download-count and maintenance
+routes are not invoked automatically; queued cleanup and retry work remains
+pending until an operator invokes the appropriate protected route manually.
+Do not configure an external scheduler if the deployment must have no scheduled
+background work. Vercel may keep a function instance warm briefly after a
+request, but with no incoming requests or configured schedules the application
+does not intentionally execute work.
 * **Per-page dynamic streaming** — eligible pages use partial prerender (`◐`): the shell is cached, but auth-dependent and other dynamic fragments still execute per request. `next build` shows them in the route table so the
   count of dynamic pages stays visible.
 * **Cloudflare** — nothing in the app requires Cloudflare; all caching above is

@@ -23,7 +23,7 @@ describe('desktop dialogs and textareas', () => {
     expect(css).toContain('min-height: calc(7.75em + 22px)');
     expect(css).toContain('max-height: calc(15.5em + 22px)');
     const raw = tsxFiles(root).filter((file) => /<textarea\b/.test(readFileSync(file, 'utf8')));
-    expect(raw).toEqual([`${root}/components/ui/textarea.tsx`]);
+    expect(raw).toEqual([join(root, 'components/ui/textarea.tsx')]);
   });
   it('uses compact shortcut keys and a responsive non-overlapping layout', () => {
     expect(shortcuts).toContain('Shift + ← / →');
