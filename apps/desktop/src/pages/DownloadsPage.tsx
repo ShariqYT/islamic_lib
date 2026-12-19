@@ -14,6 +14,8 @@ import type { DownloadedTrack } from "../types";
 export function DownloadsPage() {
   const signedInEmail = usePlayer((s) => s.signedInEmail);
   const downloads = usePlayer((s) => s.downloads);
+  const syncedDownloadRefs = usePlayer((s) => s.syncedDownloadRefs);
+  const trackSnapshots = usePlayer((s) => s.trackSnapshots);
   const downloadingSlugs = usePlayer((s) => s.downloadingSlugs);
   const addOnlineTracks = usePlayer((s) => s.addOnlineTracks);
   const play = usePlayer((s) => s.play);
@@ -117,6 +119,14 @@ export function DownloadsPage() {
           return <div className="downloads-item" key={entry.slug}><div className="online-track-row downloads-row"><button type="button" className="online-track-main" onClick={() => start(visibleEntries, index)} aria-label={`Play ${entry.title}`}><span className="downloads-art"><Artwork track={track} size="small"/></span><span className="downloads-copy"><b>{entry.title}</b><small>{entry.reciter} · {entry.album}</small><small>{formatBytes(entry.sizeBytes)} · saved {new Date(entry.at).toLocaleDateString()}</small></span></button><span className="meta-chip downloads-offline"><Check size={12}/> Offline</span><Button variant="ghost" size="sm" disabled={busySlug === entry.slug} onClick={() => setConfirmSlug(entry.slug)}><Trash2 size={14}/> Remove</Button></div>
           {confirmSlug === entry.slug && <div className="downloads-confirm" role="group" aria-label={`Remove ${entry.title} download`}><span>Remove this download? Its file will be deleted from this device, and it will be removed from your library, queue and favorites.</span><Button variant="ghost" size="sm" disabled={busySlug === entry.slug} onClick={() => setConfirmSlug(null)}>Cancel</Button><Button size="sm" disabled={busySlug === entry.slug} onClick={() => void remove(entry)}>{busySlug === entry.slug ? "Removing…" : "Remove download"}</Button></div>}</div>;
         })}</div></>}
+      {signedInEmail && syncedDownloadRefs.some((item) => !downloads[item.slug]) && <section className="downloads-synced" aria-label="Downloads from other devices">
+        <div className="album-section-heading"><div><span className="eyebrow">SYNCED REFERENCES</span><h3>Downloaded on another device</h3></div></div>
+        <p className="downloads-notice">These are account references, not offline files on this device. Open the catalog to download again if available.</p>
+        <div className="downloads-list">{syncedDownloadRefs.filter((item) => !downloads[item.slug]).map((item) => {
+          const snapshot = Object.values(trackSnapshots).find((entry) => entry.onlineId === item.onlineId);
+          return <div className="online-track-row downloads-row" key={item.onlineId}><div className="downloads-copy"><b>{snapshot?.title ?? item.slug}</b><small>Not downloaded on this device</small></div><Button variant="ghost" size="sm" onClick={() => { usePlayer.getState().setPage("online"); window.dispatchEvent(new CustomEvent("nl-open-track", { detail: item.slug })); }}>Open catalog</Button></div>;
+        })}</div>
+      </section>}
       <p className="online-count downloads-footnote">Downloads are stored in the app's data folder and remain after restarts. Removing a download deletes its file from disk and removes it from your library, queue and favorites.</p>
     </div>
   );

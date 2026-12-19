@@ -9169,3 +9169,6 @@ textarea, .app-textarea {
    glowing, defocused image. The modal surface itself retains its finish. */
 .shared-modal-blur { backdrop-filter:none; -webkit-backdrop-filter:none; }
 .palette-dim { background:rgba(0,0,0,.46); }
+
+/* The context menu disappears on selection; retain a brief visual anchor for the editor morph. */
+.gooey-modal-source { position: fixed; z-index: 1; pointer-events: none; display: flex; align-items: center; padding: 0 12px; overflow: hidden; white-space: nowrap; border-radius: 9px; background: var(--surface-2); color: var(--text); border: 1px solid var(--hairline-strong); font-size: 12px; font-weight: 600; box-shadow: var(--shadow-sm); }

@@ -77,6 +77,8 @@ import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
 import { prayerMethods, prayerPlaces } from "../services/worship";
 import { notify } from "../services/api";
+import { refreshAccountFavorites } from "../services/manual-favorites-sync";
+import { DesktopSyncControl } from "../components/DesktopSyncControl";
 import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
 
 // Route-level pages are code-split: the core home/library experience ships in
@@ -1419,6 +1421,19 @@ function AccountSettingsRow() {
   const accountAvatar = usePlayer((s) => s.accountAvatar);
   const unread = usePlayer((s) => s.unreadNotifications);
   const setPage = usePlayer((s) => s.setPage);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+  useEffect(() => { setSyncMessage(""); }, [signedInEmail]);
+  const refreshFavorites = async () => {
+    setSyncing(true);
+    setSyncMessage("");
+    try {
+      const count = await refreshAccountFavorites();
+      setSyncMessage(`Fetched ${count} account favorite${count === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setSyncMessage(error instanceof Error ? error.message : "Could not fetch favorites. Please try again.");
+    } finally { setSyncing(false); }
+  };
   return (
     <div className="account-settings-content">
       <div className="account-settings-identity">
@@ -1431,6 +1446,14 @@ function AccountSettingsRow() {
         </div>
       </div>
       <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Stream the catalog and sync favorites, playlists and history with your account."}</p>
+      {signedInEmail && <DesktopSyncControl />}
+      {signedInEmail && <div className="account-settings-sync">
+        <p className="account-settings-description">Fetch online favorites from your account. This only adds favorites on this device; it does not upload local files, settings or playlists, or remove favorites.</p>
+        <Button size="sm" variant="ghost" onClick={() => void refreshFavorites()} disabled={syncing}>
+          <RotateCcw size={14} /> {syncing ? "Fetching favorites…" : "Fetch account favorites"}
+        </Button>
+        {syncMessage && <p role="status" className="account-settings-description">{syncMessage}</p>}
+      </div>}
       <Button size="sm" variant={signedInEmail ? "ghost" : "default"} onClick={() => setPage("account")}>
         <CircleUserRound size={14} /> {signedInEmail ? "Manage account" : "Sign in"} <ChevronRight size={14} aria-hidden="true" />
       </Button>

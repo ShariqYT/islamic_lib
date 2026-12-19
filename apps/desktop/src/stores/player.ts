@@ -96,6 +96,8 @@ type Store = {
   accountAvatar: string | null;
   unreadNotifications: number;
   downloads: Record<string, DownloadedTrack>;
+  /** Catalog references synced from other devices; not offline files. Session only. */
+  syncedDownloadRefs: { onlineId: string; slug: string }[];
   downloadingSlugs: string[];
   lastPlayerSyncAt: number;
   uiLanguage: UiLanguage;
@@ -406,6 +408,7 @@ export const usePlayer = create<Store>()(
       accountAvatar: null,
       unreadNotifications: 0,
       downloads: {},
+      syncedDownloadRefs: [],
       downloadingSlugs: [],
       lastPlayerSyncAt: 0,
       uiLanguage: "en",
@@ -930,11 +933,9 @@ export const usePlayer = create<Store>()(
         set({ apiBaseUrl });
       },
       setSignedIn: (signedInEmail) =>
-        set(
-          signedInEmail
-            ? { signedInEmail }
-            : { signedInEmail: null, unreadNotifications: 0, accountName: "", accountAvatar: null },
-        ),
+        set((state) => signedInEmail && state.signedInEmail === signedInEmail
+          ? { signedInEmail }
+          : { signedInEmail, unreadNotifications: 0, accountName: "", accountAvatar: null, syncedDownloadRefs: [] }),
       setAccountName: (accountName) => set({ accountName }),
       setAccountAvatar: (accountAvatar) => set({ accountAvatar }),
       setUnreadNotifications: (unreadNotifications) => set({ unreadNotifications }),
@@ -1299,7 +1300,7 @@ export const usePlayer = create<Store>()(
         apiBaseUrl: state.apiBaseUrl,
         signedInEmail: state.signedInEmail,
         accountName: state.accountName,
-        accountAvatar: state.accountAvatar,
+        // Avatar blob URLs are session-scoped and must not survive a restart.
         unreadNotifications: state.unreadNotifications,
         downloads: state.downloads,
         lastPlayerSyncAt: state.lastPlayerSyncAt,

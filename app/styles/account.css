@@ -436,3 +436,12 @@ html[data-theme="dark"] .upload-progress { background: linear-gradient(135deg, r
   .profile-menu.ui-menu[data-state] { animation: none; }
   .profile-trigger-chevron { transition: none; }
 }
+
+.profile-crop { display: grid; justify-items: start; gap: 14px; padding: 18px; border: 1px solid var(--glass-border); border-radius: 18px; background: color-mix(in srgb, var(--surface) 85%, transparent); }
+.profile-crop > div:first-child strong { color: var(--ink); }
+.profile-crop > div:first-child p { margin: 5px 0 0; }
+.profile-crop-preview { position: relative; overflow: hidden; width: min(220px, 100%); aspect-ratio: 1; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); }
+.profile-crop-preview img { position: absolute; max-width: none; object-fit: fill; }
+.profile-crop-controls { display: grid; gap: 12px; width: min(100%, 420px); }
+.profile-crop-controls label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink); }
+.profile-crop-controls input { width: 100%; accent-color: var(--accent); }

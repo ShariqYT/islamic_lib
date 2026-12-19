@@ -6,6 +6,7 @@ import { Camera, Check, LoaderCircle, Trash2 } from "lucide-react";
 import { showToast } from "@/app/ui/toast-viewport";
 import { UserAvatar } from "@/app/ui/user-avatar";
 import { maxProfileAvatarBytes } from "@/lib/validation/account-avatar";
+import { squareCrop } from "@/lib/images/square-crop";
 
 type FormStatus = { kind: "error" | "success"; message: string } | null;
 const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -17,6 +18,12 @@ export function ProfileForm({ initialName, initialAvatarUrl }: { initialName: st
   const [name, setName] = useState(initialName);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialAvatarUrl ?? null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [horizontal, setHorizontal] = useState(50);
+  const [vertical, setVertical] = useState(50);
+  const cropImage = useRef<HTMLImageElement>(null);
   const [pending, setPending] = useState(false);
   const [avatarPending, setAvatarPending] = useState(false);
   const [error, setError] = useState("");
@@ -116,7 +123,34 @@ export function ProfileForm({ initialName, initialAvatarUrl }: { initialName: st
       return;
     }
     setAvatarPreview(URL.createObjectURL(file));
-    void uploadAvatar(file);
+    setCropFile(file);
+    setImageSize(null);
+    setZoom(1); setHorizontal(50); setVertical(50);
+    setPhotoStatus(null);
+  }
+
+
+  async function confirmAvatarCrop() {
+    const image = cropImage.current;
+    if (!image || !imageSize || !cropFile || avatarPending) return;
+    setAvatarPending(true);
+    try {
+      const crop = squareCrop(imageSize.width, imageSize.height, zoom, horizontal, vertical);
+      const canvas = document.createElement("canvas");
+      canvas.width = 512; canvas.height = 512;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Image editing is not available in this browser.");
+      context.fillStyle = "#ffffff"; context.fillRect(0, 0, 512, 512);
+      context.drawImage(image, crop.x, crop.y, crop.side, crop.side, 0, 0, 512, 512);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      if (!blob || blob.size > maxProfileAvatarBytes) throw new Error("Could not prepare the photo. Please choose another image.");
+      setCropFile(null);
+      await uploadAvatar(new File([blob], "avatar.jpg", { type: "image/jpeg" }));
+    } catch (cropError) {
+      setPhotoStatus({ kind: "error", message: cropError instanceof Error ? cropError.message : "Could not prepare this photo." });
+    } finally {
+      setAvatarPending(false);
+    }
   }
 
   async function removeAvatar() {
@@ -144,7 +178,7 @@ export function ProfileForm({ initialName, initialAvatarUrl }: { initialName: st
   return (
     <form className="settings-form" onSubmit={(event) => void submit(event)}>
       <div className="profile-avatar-editor">
-        <UserAvatar size="xl" src={avatarPreview ?? avatarUrl} name={name} />
+        <UserAvatar size="xl" src={cropFile ? avatarUrl : avatarPreview ?? avatarUrl} name={name} />
         <div className="profile-avatar-tools">
           <strong className="profile-avatar-title">Profile photo</strong>
           <p>Shown in your account menu and settings. JPEG, PNG, or WebP, up to 3 MB.</p>
@@ -159,6 +193,21 @@ export function ProfileForm({ initialName, initialAvatarUrl }: { initialName: st
           {photoStatus ? <p className={`form-message form-${photoStatus.kind}`} role={photoStatus.kind === "error" ? "alert" : "status"}>{photoStatus.message}</p> : null}
         </div>
       </div>
+      {cropFile && avatarPreview ? <section className="profile-crop" aria-label="Position profile photo">
+        <div><strong>Position your photo</strong><p className="ui-hint">Adjust the framing before uploading. The circle shows how it will appear.</p></div>
+        <div className="profile-crop-preview" aria-label="Profile photo preview">
+          {(() => {
+            const crop = imageSize ? squareCrop(imageSize.width, imageSize.height, zoom, horizontal, vertical) : null;
+            return <img ref={cropImage} src={avatarPreview} alt="" onLoad={(event) => setImageSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setPhotoStatus({ kind: "error", message: "This photo could not be opened." })} style={crop && imageSize ? { width: `${imageSize.width / crop.side * 100}%`, height: `${imageSize.height / crop.side * 100}%`, left: `${-crop.x / crop.side * 100}%`, top: `${-crop.y / crop.side * 100}%` } : { visibility: "hidden" }} />;
+          })()}
+        </div>
+        <div className="profile-crop-controls">
+          <label>Zoom <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.currentTarget.value))} /></label>
+          <label>Horizontal position <input type="range" min="0" max="100" value={horizontal} onChange={(event) => setHorizontal(Number(event.currentTarget.value))} /></label>
+          <label>Vertical position <input type="range" min="0" max="100" value={vertical} onChange={(event) => setVertical(Number(event.currentTarget.value))} /></label>
+        </div>
+        <div className="profile-avatar-actions"><button type="button" className="ui-btn" disabled={!imageSize || avatarPending} onClick={() => void confirmAvatarCrop()}>Save photo</button><button type="button" className="ui-btn ui-btn-ghost" disabled={avatarPending} onClick={() => { setCropFile(null); setAvatarPreview(null); setPhotoStatus(null); }}>Cancel</button></div>
+      </section> : null}
       <div className="ui-field">
         <label className="ui-label" htmlFor="account-name">Display name <small>{name.length} / 100</small></label>
         <input id="account-name" className="ui-input" name="name" type="text" autoComplete="name" minLength={2} maxLength={100} required value={name} onChange={(event) => setName(event.currentTarget.value)} />

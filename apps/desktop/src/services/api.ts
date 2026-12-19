@@ -389,6 +389,26 @@ export async function hasValidSession(): Promise<boolean> {
   }
 }
 
+/** Session data and private avatar use the native session, not WebView cookies. */
+export async function loadAccountIdentity(): Promise<{ name: string; email: string; image: string | null }> {
+  const session = await apiJson<{ user?: { name?: string | null; email?: string | null; image?: string | null } }>("GET", "/api/auth/session");
+  if (!session.user?.email) throw new ApiError(401, "Sign in to load your profile.");
+  let image: string | null = null;
+  if (session.user.image) {
+    if (isNativeDesktop) {
+      const bytes = await invoke<number[] | null>("fetch_account_avatar", { baseUrl });
+      if (bytes?.length) {
+        const type = bytes[0] === 0x89 ? "image/png" : bytes[0] === 0x52 ? "image/webp" : "image/jpeg";
+        image = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
+      }
+    } else {
+      const url = absoluteUrl(session.user.image);
+      if (url) image = url;
+    }
+  }
+  return { name: session.user.name ?? "", email: session.user.email, image };
+}
+
 // ---------------------------------------------------------------------------
 // Catalog
 // ---------------------------------------------------------------------------

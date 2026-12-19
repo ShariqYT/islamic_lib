@@ -37,7 +37,9 @@ describe('account experience', () => {
     await act(async () => { inputValue(container.querySelector<HTMLInputElement>('input[type=email]')!, 'user@example.com'); inputValue(container.querySelector<HTMLInputElement>('input[type=password]')!, 'password'); });
     await submit(); expect(usePlayer.getState().signedInEmail).toBe('user@example.com');
     expect(container.querySelector('.account-identity-hero')?.textContent).toContain('user@example.com');
-    expect(container.querySelector('#account-tab-notifications')?.textContent).toContain('2');
+    // A previous account's unread count must not leak into a new sign-in.
+    expect(usePlayer.getState().unreadNotifications).toBe(0);
+    expect(container.querySelector('#account-tab-notifications')?.textContent).not.toContain('2');
     const tabs = container.querySelector<HTMLElement>('[role=tablist]')!;
     await act(async () => tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
     expect(container.querySelector('#account-tab-support')?.getAttribute('aria-selected')).toBe('true');

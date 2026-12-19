@@ -15,6 +15,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{Emitter, Manager};
+mod audio_tag_editor;
 
 const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "wav", "ogg", "oga", "opus", "flac", "m4a", "aac", "wma",
@@ -290,6 +291,8 @@ fn scan_folder_blocking(root: &str, artwork_cache: Option<&Path>) -> Result<Vec<
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
+                // Safety backups are recoverable, but are not library recordings.
+                if path.file_name().is_some_and(|name| name.eq_ignore_ascii_case(".islamiclib-backups")) { continue; }
                 stack.push(path);
                 continue;
             }
@@ -1049,6 +1052,91 @@ async fn http_request(
     })
 }
 
+/// Fetch the current user's private avatar without exposing session cookies to
+/// the webview or to the signed storage host. Never follow untrusted redirects.
+#[tauri::command]
+async fn fetch_account_avatar(app: tauri::AppHandle, base_url: String) -> Result<Option<Vec<u8>>, String> {
+    let parsed = reqwest::Url::parse(&base_url).map_err(|_| "Invalid account host".to_string())?;
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some()
+        || parsed.port().is_some() || parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some()
+        || !matches!(parsed.host_str(), Some("islamiclib.vercel.app" | "www.islamiclib.vercel.app")) {
+        return Err("Untrusted account host".to_string());
+    }
+    let client = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30)).build().map_err(|_| "Could not create avatar client".to_string())?;
+    let cookie = cookie_jar(&app).header();
+    if cookie.is_empty() { return Err("Sign in to load your profile photo".to_string()); }
+    let response = client.get(format!("{}/api/account/avatar", parsed.origin().ascii_serialization()))
+        .header(reqwest::header::COOKIE, cookie).send().await.map_err(|_| "Could not fetch profile photo".to_string())?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND { return Ok(None); }
+    if response.status() != reqwest::StatusCode::FOUND { return Err("Could not load profile photo".to_string()); }
+    let url = response.headers().get(reqwest::header::LOCATION).and_then(|value| value.to_str().ok()).ok_or("Missing profile photo URL")?;
+    if !is_signed_r2_download_url(url) { return Err("Untrusted profile photo URL".to_string()); }
+    let mut image = client.get(url).send().await.map_err(|_| "Could not load profile photo".to_string())?;
+    if !image.status().is_success() { return Err("Could not load profile photo".to_string()); }
+    let content_type = image.headers().get(reqwest::header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").split(';').next().unwrap_or("");
+    if !matches!(content_type, "image/jpeg" | "image/png" | "image/webp") { return Err("Unsupported profile photo".to_string()); }
+    const MAX_AVATAR_BYTES: usize = 3 * 1024 * 1024;
+    if image.content_length().is_some_and(|length| length > MAX_AVATAR_BYTES as u64) { return Err("Profile photo is too large".to_string()); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = image.chunk().await.map_err(|_| "Could not read profile photo".to_string())? {
+        if bytes.len() + chunk.len() > MAX_AVATAR_BYTES { return Err("Profile photo is too large".to_string()); }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(Some(bytes))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AudioTagEdit {
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    genre: Option<String>,
+    year: Option<u32>,
+    artwork_jpeg: Option<Vec<u8>>,
+    remove_artwork: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AudioTagSaveResult { path: String, backup_path: Option<String> }
+
+/// Save an edited copy or replace the original only after preserving a backup.
+#[tauri::command]
+async fn export_tagged_audio(path: String, edit: AudioTagEdit, save_mode: String) -> Result<Option<AudioTagSaveResult>, String> {
+    tauri::async_runtime::spawn_blocking(move || -> Result<Option<AudioTagSaveResult>, String> {
+        let source = safe_media_path(&path).ok_or("Invalid audio file path")?;
+        let ext = source.extension().and_then(|x| x.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !["mp3", "flac", "m4a", "ogg", "opus", "wav"].contains(&ext.as_str()) { return Err("This audio format is not supported by the editor.".into()); }
+        if [&edit.title, &edit.artist, &edit.album, &edit.genre].iter().filter_map(|value| value.as_ref()).any(|value| value.len() > 1000 || value.contains('\0')) { return Err("A tag is too long or invalid.".into()); }
+        if edit.year.is_some_and(|year| year == 0 || year > 9999) { return Err("Invalid year.".into()); }
+        if edit.remove_artwork && edit.artwork_jpeg.is_some() { return Err("Choose either a new cover or remove the existing cover.".into()); }
+        if let Some(bytes) = &edit.artwork_jpeg {
+            if bytes.len() > 3 * 1024 * 1024 || !bytes.starts_with(b"\xff\xd8\xff") { return Err("Invalid or oversized artwork.".into()); }
+        }
+        if save_mode == "original" {
+            let backup = audio_tag_editor::replace_original(&source, edit)?;
+            return Ok(Some(AudioTagSaveResult { path: source.to_string_lossy().into_owned(), backup_path: Some(backup.to_string_lossy().into_owned()) }));
+        }
+        if save_mode != "copy" { return Err("Choose a valid save option.".into()); }
+        let original = std::fs::File::open(&source).map_err(|_| "Could not open the original recording.")?;
+        let filename = source.file_stem().and_then(|s| s.to_str()).unwrap_or("recording");
+        let suggested = format!("{filename} - edited.{ext}");
+        let destination = match rfd::FileDialog::new().set_title("Save an edited copy")
+            .set_file_name(&suggested).add_filter("Audio", &[ext.as_str()]).save_file() {
+                Some(path) => path,
+                None => return Ok(None),
+            };
+        if destination.extension().and_then(|s| s.to_str()).map(|s| s.to_ascii_lowercase()).as_deref() != Some(ext.as_str()) {
+            return Err("The edited copy must use the same file extension as the original.".into());
+        }
+        drop(original);
+        audio_tag_editor::write_edited_copy(&source, &destination, edit)?;
+        Ok(Some(AudioTagSaveResult { path: destination.to_string_lossy().into_owned(), backup_path: None }))
+    }).await.map_err(|_| "The metadata editor stopped unexpectedly.".to_string())?
+}
+
 #[tauri::command]
 fn http_clear_cookies(app: tauri::AppHandle) {
     cookie_jar(&app).clear();
@@ -1641,6 +1729,8 @@ pub fn run() {
             default_music_folder,
             media_server_base,
             http_request,
+            fetch_account_avatar,
+            export_tagged_audio,
             http_clear_cookies,
             download_file,
             list_downloads,

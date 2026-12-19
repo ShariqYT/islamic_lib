@@ -54,6 +54,7 @@ import {
   configureApiBase,
   getPlayerState,
   listNotifications,
+  loadAccountIdentity,
   listServerFavorites,
   nativeNotify,
   notify,
@@ -359,6 +360,28 @@ export function App() {
     const timer = window.setInterval(check, 20000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Profile images are private and must be fetched using the native session.
+  useEffect(() => {
+    if (!signedInEmail) return;
+    let cancelled = false;
+    let image: string | null = null;
+    usePlayer.getState().setAccountAvatar(null);
+    void loadAccountIdentity().then((profile) => {
+      if (cancelled || usePlayer.getState().signedInEmail?.toLowerCase() !== profile.email.toLowerCase()) {
+        if (profile.image?.startsWith("blob:")) URL.revokeObjectURL(profile.image);
+        return;
+      }
+      image = profile.image;
+      usePlayer.getState().setAccountName(profile.name);
+      usePlayer.getState().setAccountAvatar(image);
+    }).catch(() => { /* Keep the initials fallback when offline. */ });
+    return () => {
+      cancelled = true;
+      if (image?.startsWith("blob:")) URL.revokeObjectURL(image);
+      usePlayer.getState().setAccountAvatar(null);
+    };
+  }, [signedInEmail]);
 
   // Sync server favorites + restore the saved queue into the library, and
   // poll account notifications, whenever the user is signed in.
