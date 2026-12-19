@@ -1,4 +1,5 @@
-import { cacheLife } from "next/cache";
+import { io } from "next/cache";
+import { cachedSitemapShardIds } from "@/lib/seo/sitemap-shards";
 import { sitemapIndexXml } from "@/lib/seo/site";
 
 /**
@@ -12,17 +13,17 @@ import { sitemapIndexXml } from "@/lib/seo/site";
  * Tools both accept `/sitemap.xml` as a sitemap index URL, and a user only has to
  * submit one address.
  */
-async function index() {
-  "use cache";
-  cacheLife("hours");
-  return sitemapIndexXml();
-}
-
 export async function GET() {
-  return new Response(await index(), {
+  // Count the public candidates on demand rather than connecting at build time.
+  // On database failure return 503, never a misleading incomplete index.
+  await io();
+  let groups: string[];
+  try { groups = await cachedSitemapShardIds(); }
+  catch { return new Response("Sitemap temporarily unavailable.", { status: 503, headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } }); }
+  return new Response(sitemapIndexXml(undefined, groups), {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=0, s-maxage=240, stale-while-revalidate=60",
     },
   });
 }

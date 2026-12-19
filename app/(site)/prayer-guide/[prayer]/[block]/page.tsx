@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { findPrayerGuide, prayerGuides, guideHref } from "@/lib/worship/prayer-guides";
+import { pageMetadata } from "@/lib/seo/site";
 import { WorshipShell } from "@/app/ui/worship-shell";
 import { RakahGuide } from "../../rakah-guide";
 
@@ -12,8 +13,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { prayer, block } = await params;
   const guide = findPrayerGuide(prayer, block);
-  if (!guide) return { title: "Prayer guide not found" };
-  return { title: `${guide.prayer}: ${guide.count} rak‘ahs ${guide.label}`, description: `A Hanafi ${guide.prayer} guide with a separate illustrated section for each of its ${guide.count} rak‘ahs.`, alternates: { canonical: guideHref(guide) } };
+  if (!guide) return { title: "Prayer guide not found", robots: { index: false, follow: false } };
+  return pageMetadata({ path: guideHref(guide), title: `${guide.prayer}: ${guide.count} rak‘ahs ${guide.label}`, description: `A Hanafi ${guide.prayer} guide with a separate illustrated section for each of its ${guide.count} rak‘ahs.` });
 }
 async function GuideContent({ params }: Props) {
   const { prayer, block } = await params;

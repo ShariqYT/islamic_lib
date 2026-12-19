@@ -130,9 +130,9 @@ export const sitemapGroups = ["pages", "artists", "albums", "tracks", "playlists
 export type SitemapGroup = (typeof sitemapGroups)[number];
 
 /** The sitemap index, served at /sitemap-index.xml and rewritten to /sitemap.xml. */
-export function sitemapIndexXml(base = resolveSiteUrl()): string {
+export function sitemapIndexXml(base = resolveSiteUrl(), groups: readonly string[] = sitemapGroups): string {
   // Do not claim the index changed daily when no reliable modification time exists.
-  const entries = sitemapGroups
+  const entries = groups
     .map((group) => `  <sitemap>\n    <loc>${base}/sitemap/${group}.xml</loc>\n  </sitemap>`)
     .join("\n");
   return [

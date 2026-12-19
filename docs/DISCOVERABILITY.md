@@ -1,184 +1,78 @@
-# Discoverability: metadata, sitemaps, robots, RSS and llms.txt
+# Search and answer-engine discoverability
 
-Everything a crawler or an answer engine reads is generated from code in this
-repository — there are no hand-maintained XML files to drift out of sync.
+## Public surfaces
 
-## Where each surface lives
+- `lib/seo/site.ts` defines the canonical origin, public routes, private route
+  prefixes and shared metadata helpers. In production `AUTH_URL` takes priority
+  over `NEXT_PUBLIC_SITE_URL`, then the Vercel production hostname/fallback. The
+  configured origin should be the intended public canonical domain.
+- `app/robots.ts` advertises `/sitemap.xml` and applies the existing bot policy.
+  `/api/` remains blocked, with a narrow exception for public published track
+  artwork at `/api/catalog/tracks/*/artwork`. The matching header exception in
+  `next.config.ts` removes the general API `noindex` rule for this route only;
+  the artwork handler still validates publication and signs a short-lived R2 URL.
+- `/sitemap.xml` is an index; the children include public pages, prayer-guide
+  details, surahs, artists, albums, tracks, playlists and creators. Catalogue
+  groups are split into 5,000-entry shards when needed. Public candidate counts
+  are conservative upper bounds; filtering unpublished related records can make
+  the last shard empty, but cannot omit eligible results. Index and child data
+  are cached on demand with a five-minute expiry and stale revalidation. A database
+  failure on a cache miss returns an error for the index and child ID validation,
+  rather than an apparently complete but truncated index. Cached responses may
+  still be served during an outage. Catalogue changes or takedowns may remain
+  visible during stale revalidation; CDN caching can add delay. Do not treat this
+  as an immediate removal mechanism.
+- `lib/seo/json-ld.ts` supplies JSON-LD for public pages; `app/ui/json-ld.tsx`
+  escapes markup. Never invent reviews, ratings, author credentials or FAQ
+  answers. Google rich results have type-specific eligibility rules and are not
+  guaranteed by JSON-LD. Google discontinued FAQ rich results in 2026.
+- `/llms.txt`, `/llms-full.txt` and `/rss.xml` provide additional public
+  discovery; AI services may ignore `llms.txt`. These endpoints have caches;
+  they do not start background jobs.
 
-| Surface | File | Cached |
-| --- | --- | --- |
-| Page metadata (title, description, canonical, hreflang, Open Graph, Twitter) | `lib/seo/site.ts` (`pageMetadata`, `languageAlternates`) and `app/(site)/layout.tsx` | static |
-| Structured data (JSON-LD) | `lib/seo/json-ld.ts` + `app/ui/json-ld.tsx` | static |
-| Sitemaps | `app/sitemap.ts` (`generateSitemaps`) | request-time (`io()`) |
-| Sitemap index | `app/sitemap-index.xml/route.ts` + rewrite in `next.config.ts` | 1 h |
-| robots.txt | `app/robots.ts` | static |
-| RSS | `app/rss.xml/route.ts` → `lib/seo/rss.ts` | 1 h (`use cache`) |
-| llms.txt | `app/llms.txt/route.ts` → `lib/seo/llms.ts` | 1 h (`use cache`) |
-| llms-full.txt | `app/llms-full.txt/route.ts` → `lib/seo/llms.ts` | 1 h (`use cache`) |
-| Web app manifest | `app/manifest.ts` | static |
-| Language routing | `proxy.ts` (`?lang=` and the cookie) | — |
+## Privacy, crawl policy and cost
 
-## One origin, one list
+Robots rules are voluntary crawl guidance, not access control. Private account,
+admin and API routes remain authenticated and `noindex`; robots blocking can
+prevent a crawler from seeing `noindex`. Verify previously indexed URLs in
+Search Console and use its removal tools where needed. Do not expose account
+pages or tokens just to make their directives crawlable.
 
-`resolveSiteUrl()` in `lib/seo/site.ts` is the only place the canonical origin is
-decided: `NEXT_PUBLIC_SITE_URL`, then `AUTH_URL`, then `localhost:3000`. Every
-crawler-facing surface imports it, so an sitemap entry, a `hreflang` link, an RSS
-`<link>`, a JSON-LD `@id` and a `<link rel="canonical">` can never disagree.
+The bot policy is unchanged: GPTBot and other named AI crawlers are currently
+allowed on public content. This includes crawlers associated with training. Get
+an explicit owner decision before changing that policy.
 
-The same file exports:
+Sitemap count and child caches are request-driven, not scheduled. On a cold
+cache, database counts and aggregation queries still cost CPU and database work;
+crawlers can cause requests while no human is browsing. Artwork redirects keep
+the existing 30-second CDN policy; do not increase it without considering the
+signed URL lifetime and takedowns. Next image optimization remains disabled.
+Monitor Vercel function invocations/active CPU, cache behavior and bandwidth,
+plus MongoDB query load, before and after rollout. Do not cache private data.
 
-- `publicPaths` — the only paths advertised in `llms.txt` and the sitemap. It
-  contains routes that actually exist (there is no `/tracks`, `/artists` or
-  `/albums` hub page — those are detail-only segments).
-- `privatePathPrefixes` — the only list of private prefixes. `robots.txt`
-  (`Disallow`), `next.config.ts` (`X-Robots-Tag`) and per-page `noindex` all read
-  it, so adding a private route is a one-line change.
-- `sitemapGroups` — enumerated by both `app/sitemap.ts` and `robots.txt`.
+## Verification and rollout
 
-## Sitemaps
+Run `corepack pnpm exec vitest run tests/seo-discoverability.test.ts tests/sitemap-shards.test.ts tests/security-headers.test.ts tests/artwork-delivery.test.ts`,
+`corepack pnpm exec tsc --noEmit`, and `corepack pnpm build`. Tests mock the
+database; test real public and private records against a staging database before
+production, including over 5,000 candidates, page boundaries, moderation and
+outages. Use the deployed origin and verify:
 
-`app/sitemap.ts` uses `generateSitemaps` to publish one sitemap per content group
-at `/sitemap/<group>.xml`:
+1. Fetch `/robots.txt`, `/sitemap.xml`, each advertised child and `/llms.txt`;
+   verify status, XML, canonical URLs, cache headers and no private entries.
+2. Check one published artwork URL can be crawled, while lyrics and other APIs
+   still have `noindex` and are disallowed. Test missing/unpublished artwork.
+3. Inspect actual rendered HTML and JSON-LD on home, track, artist, playlist,
+   Qur'an and prayer-guide pages. Test canonical, Open Graph and missing routes.
+4. In Google Search Console and Bing Webmaster Tools, verify the property, submit
+   `/sitemap.xml`, inspect representative public/private URLs and monitor the
+   indexing and crawl reports. Access to the owner's property is required.
+5. Use Google's Rich Results Test for eligible structured data and PageSpeed
+   Insights for field/lab performance. Schema.org validity is not the same as
+   rich-result eligibility; neither guarantees rankings or AI citations.
+6. Compare Vercel usage and error rates against a pre-rollout baseline. No
+   dashboard results should be claimed without checking the deployed version.
 
-```
-/sitemap/pages.xml      /sitemap/playlists.xml
-/sitemap/artists.xml    /sitemap/creators.xml
-/sitemap/albums.xml     /sitemap/quran.xml
-/sitemap/tracks.xml
-```
-
-Each `<url>` carries `<xhtml:link rel="alternate" hreflang="…">` for all ten
-interface languages plus `x-default`.
-
-Next.js generates the child files for a `generateSitemaps` route but **not** an
-index, and a Route Handler cannot live at `/sitemap.xml` because that collides with
-the `sitemap.ts` metadata route (`Conflicting route and metadata at /sitemap.xml`).
-So:
-
-- the index is served at `/sitemap-index.xml` (`app/sitemap-index.xml/route.ts`);
-- `next.config.ts` rewrites `/sitemap.xml` → `/sitemap-index.xml`.
-
-That gives Search Console and Bing the single conventional URL they expect, while
-the file itself is always a valid `<sitemapindex>`. `robots.txt` also advertises
-`/sitemap.xml`. A user only ever submits one address; both consoles then read the
-index and discover the seven children.
-
-Each child is generated per request on purpose (`io()`): the catalogue queries are
-Mongo aggregations over tens of thousands of rows, and prerendering them at build
-time is both slow and immediately stale. Response caching is the platform's job,
-not an `export const revalidate` (unsupported with `cacheComponents`).
-
-A briefly unavailable database yields an **empty group with HTTP 200**, never a
-5xx — Search Console reports a 5xx as *"Couldn't fetch"* and can drop the whole
-file, whereas an empty list simply re-crawls next time.
-
-`lastmod` for static pages and the Qur'an is derived from the release version, not
-the request time. A `lastmod` that moves on every crawl teaches Google to ignore
-the field.
-
-## Language alternates
-
-The site serves one URL per language through the `nl-lang` cookie, so:
-
-- the canonical URL is the **clean path** (`/explore`), never `/ur/explore`;
-- each language is a real, crawlable alternate at `?lang=<code>`
-  (`/explore?lang=ur`), which `proxy.ts` honours by rewrites and then strips from
-  the URL the page sees. A crawler sends no cookies, so without this every
-  alternate would silently render English;
-- an unknown `?lang=` value is dropped with a redirect instead of rendering
-  unlocalized content under an indexable URL.
-
-## robots.txt
-
-Three rule blocks:
-
-1. `*` — allow everything, disallow every `privatePathPrefixes` entry.
-2. AI crawlers (`GPTBot`, `OAI-SearchBot`, `ClaudeBot`, `PerplexityBot`,
-   `Google-Extended`, …) — same allow/deny split, explicitly permitted to read
-   `/llms.txt`, `/llms-full.txt` and `/rss.xml`.
-3. `Googlebot`, `Bingbot` — same allow/deny split.
-
-## llms.txt
-
-`/llms.txt` follows <https://llmstxt.org>: what the project is, the canonical
-origin, the language rule, then grouped links (Listen / Read and worship / About
-the project), the machine-readable files, and an explicit "do not crawl" section
-for account, admin, library and token paths.
-
-`/llms-full.txt` appends the published catalogue (title, artist, language,
-recording type, canonical URL) and all 114 surah URLs, so an answer engine can
-cite a page without crawling the JSON API.
-
-## Structured data
-
-One `<script type="application/ld+json">` per page containing a single `@graph`:
-
-- `Organization` + `WebSite` on every page (root layout), with `@id`s other nodes
-  reference (`…/#organization`, `…/#website`).
-- `MusicRecording` on a track page (with `recordingOf` lyrics when present),
-  `MusicAlbum` on a release, `MusicPlaylist` on a playlist, `MusicGroup` on an
-  artist, `Book` on a surah, `WebApplication` on `/app`, plus a `BreadcrumbList`.
-- Content is escaped (`<` → `\u003c`) before it reaches the script body, so a
-  database title containing `</script>` cannot inject markup.
-- Nothing is invented: no `aggregateRating`, no fake offers, no unpublished
-  records.
-
-## Verification
-
-```bash
-npx vitest run tests/seo-discoverability.test.ts   # 17 assertions
-npx next build && npx next start -p 3000
-
-curl -s localhost:3000/robots.txt
-curl -s localhost:3000/sitemap/pages.xml | head
-curl -s localhost:3000/llms.txt | head -30
-curl -s localhost:3000/rss.xml | head
-curl -s localhost:3000/ | grep -o '<link rel="canonical"[^>]*>'
-curl -s "localhost:3000/explore?lang=ur" | grep -o '<html lang="[a-z]*"'
-```
-
-The `next build` route table should show `○` (static) for `robots.txt`,
-`llms.txt`, `llms-full.txt`, `rss.xml` and `manifest.webmanifest`, and `ƒ` for
-`/sitemap/[__metadata_id__]`.
-
-## Search Console / Bing Webmaster setup
-
-Verification is supported three ways, so any of them works:
-
-1. **HTML file (Google, already in the repo).** `public/google9a656a2d77e60f48.html`
-   is served at the site root.
-2. **Meta tag.** Set `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` /
-   `YANDEX_VERIFICATION` and redeploy. The tag is rendered on every page.
-   ⚠️ These are read at **build time** (like every `metadata` export), so set the
-   variable in Vercel *before* the deployment you verify against — adding it to a
-   running deployment does nothing until the next build.
-3. **DNS record.** No code involved.
-
-Then:
-
-- Set `NEXT_PUBLIC_SITE_URL` (or `AUTH_URL`) to the production origin before you
-  submit anything: every canonical, alternate and sitemap URL is derived from it,
-  and `localhost:3000` in a submitted sitemap is rejected.
-- Submit **one** sitemap URL: `https://<origin>/sitemap.xml`. Both consoles read
-  the index and discover the seven children.
-- Bing: "Submit URL" / IndexNow is not wired up; the sitemap is the supported path.
-
-### What both consoles check, and where this app satisfies it
-
-| Requirement | Where |
-| --- | --- |
-| `robots.txt` reachable and not blocking the sitemap | `app/robots.ts` |
-| Sitemap is valid XML, ≤ 50k URLs / file | `app/sitemap.ts` (7 groups) |
-| Every sitemap URL returns 200, canonical and indexable | detail pages + `publicPaths` |
-| No `noindex` on an advertised URL | `tests/seo-discoverability.test.ts` |
-| Self-referencing canonical per language | `languageAlternates(path, locale)` |
-| Reciprocal `hreflang` set on every alternate | `pageMetadata` + proxy `?lang=` |
-| Structured data parses (no invented fields) | `lib/seo/json-ld.ts` |
-| Private paths `noindex` *and* disallowed | `privatePathPrefixes` → robots, headers, proxy |
-
-The last row matters: blocking a URL *without* a `noindex` produces
-"Indexed, though blocked by robots.txt" in Search Console. `next.config.ts` sends
-`X-Robots-Tag: noindex, nofollow` for the public private paths, and `proxy.ts`
-mirrors it for the localized paths it rewrites to internally (`/ur/library`),
-which the Next.js header rule never sees. A test asserts the header list matches
-`privatePathPrefixes`.
+References: [Google robots and noindex](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag),
+[structured data guidance](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data),
+[AI controls](https://developers.google.com/search/docs/fundamentals/gen-ai-controls).

@@ -27,21 +27,24 @@ const publishedTracks = vi.hoisted(() => [
 ]);
 
 vi.mock("@/lib/db/connect", () => ({ connectToDatabase: vi.fn(async () => undefined) }));
-vi.mock("@/models/artist", () => ({ ArtistModel: { find: () => ({ select: () => ({ sort: () => ({ limit: () => ({ lean: async () => [{ slug: "test-artist", updatedAt: new Date("2026-02-01T00:00:00Z") }] }) }) }) }), collection: { name: "artists" } } }));
+vi.mock("@/models/artist", () => ({ ArtistModel: { countDocuments: async () => 1, find: () => ({ select: () => ({ sort: () => ({ skip: () => ({ limit: () => ({ lean: async () => [{ slug: "test-artist", updatedAt: new Date("2026-02-01T00:00:00Z") }] }) }) }) }) }), collection: { name: "artists" } } }));
 vi.mock("@/models/album", () => ({
   AlbumModel: {
+    countDocuments: async () => 1,
     collection: { name: "albums" },
     aggregate: async () => [{ slug: "first-light", updatedAt: new Date("2026-02-02T00:00:00Z") }],
   },
 }));
 vi.mock("@/models/track", () => ({
   TrackModel: {
+    countDocuments: async () => 1,
     collection: { name: "tracks" },
     aggregate: async () => [{ slug: "subhan-allah", updatedAt: new Date("2026-02-01T00:00:00Z") }],
   },
 }));
-vi.mock("@/models/creator-profile", () => ({ CreatorProfileModel: { collection: { name: "creatorprofiles" }, aggregate: async () => [{ id: "65f0000000000000000000aa", updatedAt: new Date("2026-02-03T00:00:00Z") }] } }));
+vi.mock("@/models/creator-profile", () => ({ CreatorProfileModel: { countDocuments: async () => 1, collection: { name: "creatorprofiles" }, aggregate: async () => [{ id: "65f0000000000000000000aa", updatedAt: new Date("2026-02-03T00:00:00Z") }] } }));
 vi.mock("@/models/user", () => ({ UserModel: { collection: { name: "users" } } }));
+vi.mock("@/models/playlist", () => ({ PlaylistModel: { countDocuments: async () => 1 } }));
 vi.mock("@/lib/library/service", () => ({ listPublicPlaylists: vi.fn(async () => ({ items: [{ id: "65f0000000000000000000bb", updatedAt: new Date("2026-02-04T00:00:00Z"), title: "Calm" }] })) }));
 vi.mock("@/lib/catalog/service", () => ({ listPublishedTracks: vi.fn(async () => publishedTracks) }));
 vi.mock("@/lib/quran/data", () => ({
@@ -73,6 +76,19 @@ async function sitemapFor(id: string) {
   return sitemap({ id: Promise.resolve(id) });
 }
 
+describe("sitemap sharding", () => {
+  it("enumerates only the shards needed without silently truncating large catalogues", async () => {
+    const { sitemapShardIds, parseSitemapShard } = await import("@/lib/seo/sitemap-shards");
+    const ids = sitemapShardIds({ artists: 0, albums: 5000, tracks: 10001, playlists: 5001, creators: 1 });
+    expect(ids).toContain("tracks-2"); expect(ids).toContain("tracks-3"); expect(ids).toContain("playlists-2");
+    expect(ids).not.toContain("albums-2");
+    expect(parseSitemapShard("tracks-2")).toEqual({ group: "tracks", page: 2 });
+    expect(parseSitemapShard("tracks-0")).toBeNull();
+    expect(parseSitemapShard("pages-2")).toBeNull();
+    expect(sitemapIndexXml(ORIGIN, ids)).toContain(`${ORIGIN}/sitemap/tracks-3.xml`);
+  });
+});
+
 describe("sitemap groups", () => {
   it("splits content into per-group sitemaps instead of one giant file", async () => {
     const groups = (await generateSitemaps()).map((group) => group.id);
@@ -102,6 +118,12 @@ describe("sitemap groups", () => {
     expect(paths).not.toContain("/artists");
     expect(paths).not.toContain("/albums");
     expect(paths).toEqual(expect.arrayContaining(["/", "/explore", "/quran", "/app"]));
+  });
+
+  it("includes individual prayer guides with canonical URLs", async () => {
+    const pages = await sitemapFor("pages");
+    const { prayerGuides, guideHref } = await import("@/lib/worship/prayer-guides");
+    for (const guide of prayerGuides) expect(pages.some((page) => page.url === `${ORIGIN}${guideHref(guide)}`)).toBe(true);
   });
 
   it("includes catalogue and Qur'an URLs with absolute, encoded links", async () => {
@@ -161,7 +183,19 @@ describe("robots.txt", () => {
     expect(disallow).toContain("/admin$");
     expect(disallow).toContain("/creator$");
     expect(disallow).not.toContain("/creator");
-    expect(wildcard.allow).toEqual(["/"]);
+    expect(wildcard.allow).toEqual(["/", "/api/catalog/tracks/*/artwork$"]);
+  });
+
+  it("allows only the public track artwork exception, not other API routes", async () => {
+    const rules = robots().rules;
+    for (const rule of Array.isArray(rules) ? rules : [rules]) {
+      expect(rule.allow).toContain("/api/catalog/tracks/*/artwork$");
+      expect(rule.disallow).toContain("/api/");
+    }
+    const { default: config } = await import("@/next.config");
+    const headers = await config.headers?.();
+    const artwork = headers?.find((item) => item.source === "/api/catalog/tracks/:slug/artwork");
+    expect(artwork?.headers).toContainEqual({ key: "X-Robots-Tag", value: "all" });
   });
 
   it("names the AI crawlers and lets them read the machine-readable files", () => {

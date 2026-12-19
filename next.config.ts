@@ -98,6 +98,12 @@ const nextConfig: NextConfig = {
         "/(api|admin|account|settings|profile|library|history|notifications|upload|my-submissions|creator|recommendations|login|register|forgot-password|reset-password|verify-email|email|copyright/report|feedback/report|offline)/:path*",
       headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
     },
+    // Permit indexing of published artwork only; the general /api noindex rule
+    // continues to protect every other API. The route itself checks publication.
+    {
+      source: "/api/catalog/tracks/:slug/artwork",
+      headers: [{ key: "X-Robots-Tag", value: "all" }],
+    },
     // These endpoints return published public catalog data only. Anonymous
     // cross-origin GETs let app previews browse without exposing cookies or
     // opening authenticated media/account endpoints to cross-origin scripts.
