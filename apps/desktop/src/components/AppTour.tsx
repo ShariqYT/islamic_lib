@@ -228,7 +228,7 @@ export function AppTour() {
     if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
   }, []);
 
-  // First-run offer — wait for the startup splash to dissolve first.
+  // First-run offer — let the workspace settle before starting the walkthrough.
   useEffect(() => {
     if (seen()) return;
     const timer = window.setTimeout(start, 2400);

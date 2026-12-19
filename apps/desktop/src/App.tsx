@@ -36,7 +36,6 @@ import { readPreviewArtwork } from "./lib/preview-artwork";
 import { searchResultTitle } from "./lib/search-result-title";
 import { searchShortcut } from "./lib/shortcuts";
 import { createPageHistory } from "./lib/pageHistory";
-import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
 const ZenMode = lazy(() => import("./components/ZenMode").then((m) => ({ default: m.ZenMode })));
@@ -713,7 +712,6 @@ export function App() {
 
   return (
     <>
-      <StartupSplash />
       {!isNativeDesktop && <input ref={previewFileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.lrc" multiple hidden onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
@@ -764,7 +762,7 @@ export function App() {
         </div>
       )}
       <Stage onSearch={openPalette}>
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={page}
             className="page"

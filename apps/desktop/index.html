@@ -10,6 +10,24 @@
     />
     <link rel="icon" type="image/svg+xml" href="/brand/islamiclib-mark.svg" />
     <title>IslamicLib Player</title>
+    <style>
+      /* A minimal shell paints before the bundled app is ready; React replaces it. */
+      html, body, #root { width: 100%; height: 100%; margin: 0; }
+      .boot-shell { --boot-bg: #101a17; --boot-fg: #e4ece9; --boot-panel: #1b2824; --boot-line: #30403a; box-sizing: border-box; width: 100%; height: 100%; display: grid; grid-template: 42px minmax(0,1fr) 78px / 240px minmax(0,1fr); background: var(--boot-bg); color: var(--boot-fg); font: 500 12px system-ui, sans-serif; }
+      :root[data-mode="light"] .boot-shell { --boot-bg: #eef2f4; --boot-fg: #23384b; --boot-panel: #e2e9ed; --boot-line: #cbd8de; }
+      .boot-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 9px; padding: 0 16px; font-weight: 700; }
+      .boot-head img { width: 23px; height: 23px; }
+      .boot-side { margin: 4px 0 8px 6px; padding: 25px 16px; border-radius: 16px; background: var(--boot-panel); }
+      .boot-main { padding: 42px 32px; overflow: hidden; }
+      .boot-player { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--boot-line); }
+      .boot-bar { display: block; height: 8px; border-radius: 8px; background: var(--boot-line); margin-bottom: 18px; }
+      .boot-bar.short { width: 42%; } .boot-bar.mid { width: 70%; }
+      .boot-main .boot-bar { max-width: 320px; height: 14px; }
+      .boot-main .boot-bar.short { max-width: 180px; height: 8px; }
+      .boot-art { flex: 0 0 46px; width: 46px; height: 46px; border-radius: 10px; background: var(--boot-panel); }
+      .boot-player .boot-bar { width: 120px; margin: 0; }
+      @media (max-width: 600px) { .boot-shell { grid-template-columns: 64px minmax(0,1fr); } .boot-side { padding-inline: 12px; } .boot-main { padding-inline: 20px; } }
+    </style>
     <script>
       (function () {
         try {
@@ -40,7 +58,12 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot-shell" role="status" aria-label="Loading IslamicLib">
+      <div class="boot-head"><img src="/brand/islamiclib-mark.svg" alt="" />IslamicLib</div>
+      <div class="boot-side" aria-hidden="true"><i class="boot-bar mid"></i><i class="boot-bar"></i><i class="boot-bar mid"></i><i class="boot-bar short"></i><i class="boot-bar"></i></div>
+      <div class="boot-main" aria-hidden="true"><i class="boot-bar short"></i><i class="boot-bar mid"></i><i class="boot-bar"></i></div>
+      <div class="boot-player" aria-hidden="true"><div class="boot-art"></div><i class="boot-bar"></i></div>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

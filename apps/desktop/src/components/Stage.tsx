@@ -370,7 +370,7 @@ export function Stage({
   );
 
   return (
-    <div className={`app ${collapsed ? "app-collapsed" : ""}`}>
+    <div className={`app app-launch ${collapsed ? "app-collapsed" : ""}`}>
       <WindowChrome />
       <aside className="sidebar" aria-label="Primary navigation" data-tour="sidebar">
         <div className="sidebar-brand">

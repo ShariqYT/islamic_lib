@@ -20,7 +20,7 @@
         "minHeight": 640,
         "center": true,
         "resizable": true,
-        "visible": false,
+        "visible": true,
         "decorations": false,
         "transparent": true,
         "backgroundColor": "#00000000",

@@ -1533,12 +1533,6 @@ fn get_system_volume() -> Option<f32> {
     }
 }
 
-#[tauri::command]
-fn show_main_window(window: tauri::WebviewWindow) {
-    let _ = window.show();
-    let _ = window.set_focus();
-}
-
 // The update path intentionally obtains its own GitHub release metadata rather
 // than accepting a URL, filename or checksum from the webview.
 static UPDATE_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1738,8 +1732,7 @@ pub fn run() {
             pick_file,
             upload_file,
             reapply_window_effects,
-            get_system_volume,
-            show_main_window
+            get_system_volume
         ])
         .on_window_event(|window, event| {
             // Exit the whole process when the user closes the player window.
@@ -1757,16 +1750,6 @@ pub fn run() {
                 .expect("main window is missing");
 
             apply_native_effects(&window);
-
-            // Safety fallback: if the frontend hasn't called show_main_window
-            // within 900ms, show the window automatically so it never stays hidden.
-            let win_clone = window.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(900));
-                if !win_clone.is_visible().unwrap_or(true) {
-                    let _ = win_clone.show();
-                }
-            });
 
             Ok(())
         })
