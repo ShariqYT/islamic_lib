@@ -32,7 +32,7 @@ if errorlevel 1 (
 if not exist "dist-releases" mkdir "dist-releases"
 
 echo Checking installers and build versions for %TAG%...
-node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile/src-tauri/tauri.conf.json').version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
+node scripts\check-release-versions.cjs "%VERSION%" || exit /b 1
 set "EXE=dist-releases\IslamicLib-Windows-Setup.exe"
 set "MSI=dist-releases\IslamicLib-Windows.msi"
 set "APK=dist-releases\IslamicLib-Tauri-Android-latest.apk"
