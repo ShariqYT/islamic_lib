@@ -40,3 +40,11 @@ describe("desktop sync validation", () => {
     expect(desktopSyncWriteSchema.safeParse(other).success).toBe(false);
   });
 });
+
+it("validates optional effect settings and rejects malformed levels", () => {
+  const input = valid();
+  Object.assign(input.data.settings, { audioEffects: { reverb: 35, muffled: 0, bass: 40 }, audioEffectPreset: "custom" });
+  expect(desktopSyncWriteSchema.safeParse(input).success).toBe(true);
+  Object.assign(input.data.settings, { audioEffects: { reverb: 101, muffled: 0, bass: 40 } });
+  expect(desktopSyncWriteSchema.safeParse(input).success).toBe(false);
+});

@@ -24,9 +24,12 @@ export function WindowChrome() {
   useEffect(() => {
     const toggle = () => setShortcutsOpen((v) => !v);
     const openReport = () => setReportOpen(true);
+    const onTourSurface = (event: Event) => setShortcutsOpen((event as CustomEvent<string>).detail === "shortcuts");
+    window.addEventListener("nasheed-tour-surface", onTourSurface);
     window.addEventListener("nasheed-toggle-shortcuts", toggle);
     window.addEventListener("nasheed-open-report", openReport);
     return () => {
+      window.removeEventListener("nasheed-tour-surface", onTourSurface);
       window.removeEventListener("nasheed-toggle-shortcuts", toggle);
       window.removeEventListener("nasheed-open-report", openReport);
     };

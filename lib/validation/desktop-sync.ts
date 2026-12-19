@@ -36,6 +36,8 @@ const settings = z.object({
   equalizer: z.array(z.number().finite().min(-24).max(24)).length(5).optional(),
   equalizerPreset: z.string().max(100).optional(),
   equalizerEnabled: z.boolean().optional(),
+  audioEffects: z.object({ reverb: z.number().int().min(0).max(100), muffled: z.number().int().min(0).max(100), bass: z.number().int().min(0).max(100) }).strict().optional(),
+  audioEffectPreset: z.enum(["off", "slowed", "reverb", "muffled", "bass", "custom"]).optional(),
   visualizerQuality: z.enum(["efficient", "balanced", "high"]).optional(),
   visualizerFps: z.union([z.literal("auto"), z.literal(15), z.literal(30), z.literal(60), z.literal(75), z.literal(90), z.literal(120), z.literal(144), z.literal(200), z.literal(240), z.literal(360)]).optional(),
   viz: z.enum(["None", "Spectrum", "Mirror", "Waveform"]).optional(),

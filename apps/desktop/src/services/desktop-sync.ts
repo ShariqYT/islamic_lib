@@ -90,6 +90,8 @@ export async function commitDesktopSync(preview: SyncPreview, choices: Record<st
     appearanceMode: settings.appearanceMode as AppearanceMode, powerMode: settings.powerMode as PowerMode,
     volume: settings.volume, speed: settings.speed, shuffle: settings.shuffle,
     repeatMode: settings.repeatMode as "off" | "one" | "all", uiLanguage: settings.uiLanguage as UiLanguage,
+    ...(settings.audioEffects === undefined ? {} : { audioEffects: settings.audioEffects }),
+    ...(settings.audioEffectPreset === undefined ? {} : { audioEffectPreset: settings.audioEffectPreset }),
     ...(settings.equalizer === undefined ? {} : { equalizer: settings.equalizer }),
     ...(settings.equalizerPreset === undefined ? {} : { equalizerPreset: settings.equalizerPreset }),
     ...(settings.equalizerEnabled === undefined ? {} : { equalizerEnabled: settings.equalizerEnabled }),

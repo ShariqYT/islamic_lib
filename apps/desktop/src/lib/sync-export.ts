@@ -35,7 +35,7 @@ export function exportSyncData(state: SyncSource, identities: LocalIdentityMap, 
     throw new Error("Multiple tracks refer to the same catalog recording. Review the library before syncing.");
   }
   const downloads = Object.values(state.downloads).map(({ onlineId, slug }) => ({ onlineId, slug }));
-  const extraKeys = ["equalizer", "equalizerPreset", "equalizerEnabled", "visualizerQuality", "visualizerFps", "viz", "zenMode", "sidebarCollapsed", "crossfade", "quranTranslation", "quranReciter", "quranFontSize", "quranMemorise", "tafsirSlug", "prayerPlaceId", "prayerMethod", "prayerMadhab", "prayerCustom", "prayerAlerts", "dhikrPresetId", "dhikrTarget"] as const;
+  const extraKeys = ["audioEffects", "audioEffectPreset", "equalizer", "equalizerPreset", "equalizerEnabled", "visualizerQuality", "visualizerFps", "viz", "zenMode", "sidebarCollapsed", "crossfade", "quranTranslation", "quranReciter", "quranFontSize", "quranMemorise", "tafsirSlug", "prayerPlaceId", "prayerMethod", "prayerMadhab", "prayerCustom", "prayerAlerts", "dhikrPresetId", "dhikrTarget"] as const;
   const extraSettings = Object.fromEntries(extraKeys.filter((key) => state[key] !== undefined).map((key) => [key, state[key]]));
   return {
     identities: portable.identities,

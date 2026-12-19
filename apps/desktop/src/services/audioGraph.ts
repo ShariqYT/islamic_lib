@@ -1,3 +1,7 @@
+import { normalizeEffects, type EffectLevels } from "../lib/audioEffects";
+import { createEffectsGraph } from "./effectsGraph";
+import type { SoundTouchNode } from "@soundtouchjs/audio-worklet";
+
 /**
  * WebAudio analysis + 5-band peaking equalizer graph.
  *
@@ -22,6 +26,13 @@ let filters: BiquadFilterNode[] = [];
 let smoothingFilter: BiquadFilterNode | null = null;
 let masterGain: GainNode | null = null;
 let currentSource: MediaElementAudioSourceNode | null = null;
+let effectsGraph: ReturnType<typeof createEffectsGraph> | null = null;
+let effectLevels: EffectLevels = normalizeEffects(null);
+let pitchNode: SoundTouchNode | null = null;
+let pitchLoad: Promise<SoundTouchNode> | null = null;
+let pitchElement: HTMLAudioElement | null = null;
+let pitchGeneration = 0;
+let pitchFailureNotified = false;
 const sourceByElement = new WeakMap<HTMLMediaElement, MediaElementAudioSourceNode>();
 
 let streamContext: AudioContext | null = null;
@@ -80,12 +91,88 @@ function ensureGraph(): { ctx: AudioContext; node: AnalyserNode } | null {
     const last = filters[filters.length - 1];
     if (last) {
       last.connect(smoothingFilter);
-      smoothingFilter.connect(masterGain);
+      effectsGraph = createEffectsGraph(context);
+      effectsGraph.apply(effectLevels);
+      smoothingFilter.connect(effectsGraph.input);
+      effectsGraph.output.connect(masterGain);
       masterGain.connect(analyser);
     }
     analyser.connect(context.destination);
   }
   return { ctx: context, node: analyser };
+}
+
+/** Store the levels even before the first audio source opens the graph. */
+export function setAudioEffects(levels: EffectLevels): void {
+  effectLevels = normalizeEffects(levels);
+  effectsGraph?.apply(effectLevels);
+}
+
+function preservePitch(audio: HTMLAudioElement, enabled: boolean) {
+  const media = audio as HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean };
+  media.preservesPitch = enabled;
+  media.webkitPreservesPitch = enabled;
+  media.mozPreservesPitch = enabled;
+}
+
+export function isPitchCorrectionActive(audio: HTMLAudioElement): boolean {
+  return pitchElement === audio && pitchNode !== null;
+}
+
+/** Use a dedicated real-time pitch shifter for moderate slowdown. Fallback is
+ * WebView's own pitch-preserving playback if worklets cannot be loaded. */
+export async function configurePitchCorrection(audio: HTMLAudioElement, rate: number): Promise<void> {
+  const source = sourceByElement.get(audio);
+  const head = filters[0];
+  const ctx = context;
+  if (!source || !head || !ctx || source !== currentSource) return;
+  const serial = ++pitchGeneration;
+  const wantsPitch = rate >= 0.5 && rate < 0.99;
+  if (!wantsPitch) {
+    if (pitchElement === audio && pitchNode) {
+      try { source.disconnect(); pitchNode.disconnect(); source.connect(head); } catch { /* already disconnected */ }
+      pitchElement = null;
+    }
+    preservePitch(audio, rate >= 0.5);
+    return;
+  }
+  if (pitchElement === audio && pitchNode) {
+    pitchNode.playbackRate.value = rate;
+    preservePitch(audio, false);
+    return;
+  }
+  try {
+    if (!pitchLoad) {
+      pitchLoad = (async () => {
+        const [{ SoundTouchNode }, { default: processorUrl }] = await Promise.all([
+          import("@soundtouchjs/audio-worklet"),
+          import("@soundtouchjs/audio-worklet/processor?url"),
+        ]);
+        await SoundTouchNode.register(ctx, processorUrl);
+        return new SoundTouchNode({ context: ctx });
+      })();
+    }
+    const node = await pitchLoad;
+    if (serial !== pitchGeneration || context !== ctx || currentSource !== source || audio.playbackRate !== rate) return;
+    node.playbackRate.value = rate;
+    node.pitch.value = 1;
+    source.disconnect();
+    source.connect(node); node.connect(head);
+    pitchNode = node; pitchElement = audio;
+    preservePitch(audio, false);
+  } catch (error) {
+    // A stale async failure must not change a newer source or playback rate.
+    if (context === ctx) pitchLoad = null;
+    if (serial !== pitchGeneration || context !== ctx || currentSource !== source || audio.playbackRate !== rate) return;
+    try { source.disconnect(); pitchNode?.disconnect(); source.connect(head); } catch { /* already disconnected */ }
+    pitchElement = null;
+    preservePitch(audio, true);
+    if (!pitchFailureNotified) {
+      pitchFailureNotified = true;
+      console.warn("Enhanced slowdown unavailable; using browser playback", error);
+      window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: "Enhanced slowdown unavailable here; using standard pitch-preserving playback." }));
+    }
+  }
 }
 
 /** Adjust the anti-aliasing/warmth filter based on playback speed (<1x speeds get gentle HF smoothing). */
@@ -150,7 +237,11 @@ export async function connectAudioAnalysis(
     /* not connected yet */
   }
   source.connect(head);
+  if (pitchElement) preservePitch(pitchElement, pitchElement.playbackRate >= 0.5);
+  pitchElement = null;
+  pitchNode?.disconnect();
   currentSource = source;
+  void configurePitchCorrection(element, element.playbackRate);
   if (ctx.state === "suspended") {
     try {
       await ctx.resume();
@@ -312,6 +403,11 @@ export function seekRemoteProbe(seconds: number): void {
 }
 
 export async function closeAudioAnalysis(): Promise<void> {
+  pitchGeneration++;
+  pitchElement = null;
+  pitchNode?.disconnect();
+  pitchNode = null;
+  pitchLoad = null;
   pauseRemoteProbe();
   if (currentSource) {
     try {
@@ -331,6 +427,7 @@ export async function closeAudioAnalysis(): Promise<void> {
     analyser = null;
     filters = [];
     smoothingFilter = null;
+    effectsGraph = null;
     masterGain = null;
   }
   if (streamContext) {

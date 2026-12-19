@@ -702,6 +702,15 @@ export function App() {
     palettePreviousFocus.current?.focus();
   }, []);
 
+  useEffect(() => {
+    const onTourSurface = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === "search") openPalette();
+      else setPaletteOpen(false);
+    };
+    window.addEventListener("nasheed-tour-surface", onTourSurface);
+    return () => window.removeEventListener("nasheed-tour-surface", onTourSurface);
+  }, [openPalette]);
+
   return (
     <>
       <StartupSplash />

@@ -9182,3 +9182,20 @@ textarea, .app-textarea {
 .graphics-auto p { flex:1 1 260px; margin:0; color:var(--text-2); font-size:11px; line-height:1.5; }
 .graphics-auto button { border:1px solid var(--line-strong); border-radius:9px; padding:8px 12px; background:var(--surface-2); color:var(--text); font-size:11px; font-weight:650; cursor:pointer; }
 .graphics-auto button:hover { background:var(--surface-3); }
+
+/* Playback effects share the app's equalizer visual language. */
+.audio-effects { margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:14px; background:color-mix(in srgb,var(--surface-2) 60%,var(--surface)); color:var(--text); }
+.audio-effects-heading { display:flex; align-items:flex-start; gap:11px; }
+.audio-effects-icon { display:grid; place-items:center; width:36px; height:36px; flex:none; color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,transparent); border:1px solid var(--line); border-radius:11px; }
+.audio-effects-heading h3 { font-size:14px; margin:3px 0; }.audio-effects-heading p { margin:0; font-size:11px; color:var(--text-2); }
+.audio-effects-presets { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0; }
+.audio-effects-sliders { display:grid; gap:9px; }
+.audio-effects-row { display:grid; grid-template-columns:85px minmax(70px,1fr) 38px; align-items:center; gap:10px; font-size:11px; color:var(--text-2); }
+.audio-effects-row input { width:100%; min-width:0; accent-color:var(--accent); cursor:pointer; }
+.audio-effects-row output { text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+.audio-effects-speed { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:14px; color:var(--text-2); font-size:11px; }
+.audio-effects-speed b { color:var(--text); }.audio-effects-speed button { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--text); padding:7px 9px; font-size:11px; cursor:pointer; }.audio-effects-speed button:disabled { opacity:.45; cursor:default; }
+.audio-effects-note { margin:10px 0 0; color:var(--text-2); font-size:10.5px; line-height:1.5; }.audio-effects-status { margin:10px 0 0; padding:9px; border:1px solid var(--line-strong); border-radius:8px; color:var(--text); font-size:11px; }
+
+/* Tour owns input and must sit above its opened preview menu. */
+.bp-tools-menu[data-tour-preview] { z-index: 124; }

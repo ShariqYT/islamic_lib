@@ -3,6 +3,8 @@ import { mergeSyncCollection, type PortablePlaylist, type PortableTrack } from "
 export type SyncSettings = {
   theme: string; accent: string; surfaceMaterial: string; appearanceMode: string; powerMode: string;
   volume: number; speed: number; shuffle: boolean; repeatMode: string; uiLanguage: string;
+  audioEffects?: { reverb: number; muffled: number; bass: number };
+  audioEffectPreset?: "off" | "slowed" | "reverb" | "muffled" | "bass" | "custom";
   equalizer?: number[]; equalizerPreset?: string; equalizerEnabled?: boolean;
   visualizerQuality?: "efficient" | "balanced" | "high";
   visualizerFps?: "auto" | 15 | 30 | 60 | 75 | 90 | 120 | 144 | 200 | 240 | 360;

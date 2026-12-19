@@ -40,3 +40,11 @@ it('round-trips synced local metadata without inventing a file on the other devi
   expect(roundTrip.data.insights).toEqual(first.data.insights);
   expect(Object.values(imported.trackSnapshots)[0]?.path).toBeUndefined();
 });
+
+it("exports playback effects settings for reviewed desktop sync", () => {
+  const input = { ...state(), audioEffects: { reverb: 35, muffled: 20, bass: 55 }, audioEffectPreset: "custom" as const };
+  const { data } = exportSyncData(input, {}, () => identity);
+  expect(data.settings.audioEffects).toEqual(input.audioEffects);
+  expect(data.settings.audioEffectPreset).toBe("custom");
+  expect(desktopSyncDataSchema.safeParse(data).success).toBe(true);
+});

@@ -7,6 +7,10 @@ import {
   connectRemoteProbe,
   pauseRemoteProbe,
   setAudioEqualizer,
+  setAudioEffects,
+  configurePitchCorrection,
+  isPitchCorrectionActive,
+  isElementCapturedByEq,
   setAudioSpeedSmoothing,
   setMasterGraphGain,
 } from "../services/audioGraph";
@@ -19,6 +23,7 @@ import {
   startHistorySession,
   updateHistorySession,
 } from "../services/api";
+import { effectsActive } from "../lib/audioEffects";
 import { setLiveAudioElement } from "../lib/liveProgress";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
@@ -49,13 +54,14 @@ function applyPlaybackRate(audio: HTMLAudioElement, rawSpeed: number) {
     webkitPreservesPitch?: boolean;
     mozPreservesPitch?: boolean;
   };
-  const preserve = clamped >= 0.5;
+  const preserve = clamped >= 0.5 && !isPitchCorrectionActive(audio);
   pitchPinned.preservesPitch = preserve;
   pitchPinned.webkitPreservesPitch = preserve;
   pitchPinned.mozPreservesPitch = preserve;
   audio.defaultPlaybackRate = clamped;
   audio.playbackRate = clamped;
   setAudioSpeedSmoothing(clamped);
+  void configurePitchCorrection(audio, clamped);
 }
 
 async function resolveTrackSource(
@@ -102,6 +108,7 @@ export function NativeAudio() {
   const playing = usePlayer((s) => s.playing);
   const volume = usePlayer((s) => s.volume);
   const speed = usePlayer((s) => s.speed);
+  const audioEffects = usePlayer((s) => s.audioEffects);
   const equalizer = usePlayer((s) => s.equalizer);
   const equalizerEnabled = usePlayer((s) => s.equalizerEnabled);
   const effectiveEqualizer = useMemo(
@@ -126,6 +133,8 @@ export function NativeAudio() {
         /* ignore */
       }
     }
+    const active = audioRef.current;
+    if (active) active.volume = Math.max(0, Math.min(1, usePlayer.getState().volume / 100));
     setMasterGraphGain(1, 0.04);
   };
 
@@ -148,6 +157,10 @@ export function NativeAudio() {
     }
   };
   const setPlaying = (playing: boolean) => usePlayer.setState({ playing });
+  const updateProcessing = (audio: HTMLAudioElement) => {
+    if (audioRef.current === audio && audio.dataset.trackId === usePlayer.getState().currentId)
+      usePlayer.setState({ audioProcessing: isElementCapturedByEq(audio) ? "active" : "unavailable" });
+  };
 
   useEffect(() => {
     const audio = new Audio();
@@ -180,6 +193,7 @@ export function NativeAudio() {
       if (
         st.playing &&
         cf.enabled &&
+        !effectsActive(st.audioEffects) && st.speed >= 0.99 &&
         cf.seconds >= 1 &&
         Number.isFinite(dur) &&
         dur > cf.seconds + 3
@@ -336,9 +350,14 @@ export function NativeAudio() {
     if (xfadeAudioRef.current) {
       applyPlaybackRate(xfadeAudioRef.current, speed);
     }
+    if (speed < 0.99) stopCrossfadeDeck();
   }, [speed]);
 
   useEffect(() => setAudioEqualizer(effectiveEqualizer), [effectiveEqualizer]);
+  useEffect(() => {
+    setAudioEffects(audioEffects);
+    if (effectsActive(audioEffects)) stopCrossfadeDeck();
+  }, [audioEffects]);
 
   // Listening-history session for signed-in online playback.
   useEffect(() => {
@@ -431,6 +450,7 @@ export function NativeAudio() {
         void connectAudioAnalysis(audio, effectiveEqualizer).then((activeAnalyser) => {
           if (activeAnalyser)
             window.dispatchEvent(new Event("nasheed-analyser-ready"));
+          updateProcessing(audio);
           start();
         });
       } else if (remote && !/127\.0\.0\.1|localhost/.test(audio.src)) {
@@ -439,6 +459,7 @@ export function NativeAudio() {
           .then((activeAnalyser) => {
             if (activeAnalyser)
               window.dispatchEvent(new Event("nasheed-analyser-ready"));
+            updateProcessing(audio);
             start();
           });
       } else {
@@ -447,6 +468,7 @@ export function NativeAudio() {
           .then((activeAnalyser) => {
             if (activeAnalyser)
               window.dispatchEvent(new Event("nasheed-analyser-ready"));
+            updateProcessing(audio);
             start();
           });
       }
@@ -457,6 +479,7 @@ export function NativeAudio() {
     const audio = audioRef.current;
     const track = currentTrack();
     if (!audio) return;
+    usePlayer.setState({ audioProcessing: "idle" });
     stopCrossfadeDeck();
     if (!track || (!track.path && !(isNativeDesktop && track.source === "online" && track.slug))) {
       audio.pause();
@@ -530,7 +553,7 @@ export function NativeAudio() {
 
         if (usePlayer.getState().playing) {
           const cf = usePlayer.getState().crossfade;
-          if (cf.enabled && cf.seconds > 0) {
+          if (cf.enabled && cf.seconds > 0 && !effectsActive(usePlayer.getState().audioEffects) && usePlayer.getState().speed >= 0.99) {
             setMasterGraphGain(0.18, 0);
             window.setTimeout(() => setMasterGraphGain(1, Math.min(1.2, cf.seconds * 0.35)), 30);
           } else {
@@ -558,6 +581,7 @@ export function NativeAudio() {
               .then((activeAnalyser) => {
                 if (activeAnalyser)
                   window.dispatchEvent(new Event("nasheed-analyser-ready"));
+                updateProcessing(active);
                 start();
               });
           } else {
@@ -566,6 +590,7 @@ export function NativeAudio() {
               .then((activeAnalyser) => {
                 if (activeAnalyser)
                   window.dispatchEvent(new Event("nasheed-analyser-ready"));
+                updateProcessing(active);
                 start();
               });
           }

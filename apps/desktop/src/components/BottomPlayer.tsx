@@ -90,6 +90,8 @@ export function BottomPlayer() {
   const seekDrag = useSeekDrag(duration, applySeek);
 
   const [eqOpen, setEqOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [tourTools, setTourTools] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectSource, setConnectSource] = useState(".bp-more");
   const [sleepRequest, setSleepRequest] = useState(0);
@@ -102,9 +104,16 @@ export function BottomPlayer() {
       setConnectSource(usePlayer.getState().expanded ? ".expanded-connect-trigger" : ".bp-more");
       setConnectOpen((v) => !v);
     };
+    const onTourSurface = (event: Event) => {
+      const active = (event as CustomEvent<string>).detail === "tools";
+      setTourTools(active);
+      setToolsOpen(active);
+    };
+    window.addEventListener("nasheed-tour-surface", onTourSurface);
     window.addEventListener("nasheed-toggle-eq", toggle);
     window.addEventListener("nasheed-toggle-connect", toggleConnect);
     return () => {
+      window.removeEventListener("nasheed-tour-surface", onTourSurface);
       window.removeEventListener("nasheed-toggle-eq", toggle);
       window.removeEventListener("nasheed-toggle-connect", toggleConnect);
     };
@@ -228,7 +237,7 @@ export function BottomPlayer() {
 
       <div className="bp-side bp-right">
         <div className="bp-more-anchor">
-          <DropdownMenu.Root>
+          <DropdownMenu.Root open={toolsOpen} onOpenChange={setToolsOpen} modal={!tourTools}>
             <HintTooltip label="Player tools" side="top">
               <DropdownMenu.Trigger asChild>
                 <button ref={toolsButtonRef} className="tool-btn bp-more" aria-label="Player tools" data-tour="player-tools">
@@ -238,7 +247,7 @@ export function BottomPlayer() {
               </DropdownMenu.Trigger>
             </HintTooltip>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content className="bp-tools-menu" side="top" align="end" sideOffset={22} collisionPadding={12}
+              <DropdownMenu.Content className="bp-tools-menu" data-tour-preview={tourTools || undefined} side="top" align="end" sideOffset={22} collisionPadding={12}
                 onCloseAutoFocus={(event) => { if (skipMenuFocus.current) event.preventDefault(); skipMenuFocus.current = false; }}>
                 <DropdownMenu.Label className="bp-tools-label">Playback tools</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; openQueue(); }}><ListMusic size={16} /><span>Queue</span><kbd>Q</kbd></DropdownMenu.Item>
@@ -247,8 +256,8 @@ export function BottomPlayer() {
                 <DropdownMenu.Separator className="bp-tools-separator" />
                 <DropdownMenu.Label className="bp-tools-label">Listening modes</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setSleepRequest((n) => n + 1); }}><Moon size={16} /><span>Sleep timer</span>{sleepActive && <small>On</small>}</DropdownMenu.Item>
-                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
-                <DropdownMenu.Item className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item data-tour="zen-option" className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item data-tour="compact-option" className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
