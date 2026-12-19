@@ -51,7 +51,8 @@ if not exist "%MSI%" ( echo ERROR: Expected MSI bundle not found: %MSI% & exit /
 if not exist "%~dp0..\..\dist-releases" mkdir "%~dp0..\..\dist-releases"
 copy /Y "%NSIS%" "%~dp0..\..\dist-releases\IslamicLib-Windows-Setup.exe" >nul || exit /b 1
 copy /Y "%MSI%" "%~dp0..\..\dist-releases\IslamicLib-Windows.msi" >nul || exit /b 1
->"%~dp0..\..\dist-releases\windows-build-version.txt" echo %VERSION% || exit /b 1
+>"%~dp0..\..\dist-releases\windows-build-version.txt" echo(%VERSION%
+if errorlevel 1 exit /b 1
 
 echo.
 echo ============================================================

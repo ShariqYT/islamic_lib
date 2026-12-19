@@ -42,12 +42,7 @@ for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "d
     exit /b 1
   )
 )
-set "WINDOWS_BUILT="
-set "ANDROID_BUILT="
-set /p WINDOWS_BUILT=<"dist-releases\windows-build-version.txt"
-set /p ANDROID_BUILT=<"dist-releases\tauri-android-build-version.txt"
-if not "!WINDOWS_BUILT!"=="!VERSION!" ( echo ERROR: Windows installer marker does not match %TAG%. Rebuild Windows. & exit /b 1 )
-if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker does not match %TAG%. Rebuild Android. & exit /b 1 )
+node scripts\check-release-versions.cjs "%VERSION%" --markers || exit /b 1
 set "VERSIONED_APK=dist-releases\IslamicLib-Tauri-Android-v%VERSION%-arm64.apk"
 if not exist "!VERSIONED_APK!" ( echo ERROR: Missing versioned Tauri Android APK. Rebuild Android. & exit /b 1 )
 set "FILES="!EXE!" "!MSI!" "!APK!" "!VERSIONED_APK!""
