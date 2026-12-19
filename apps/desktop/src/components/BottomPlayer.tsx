@@ -237,7 +237,7 @@ export function BottomPlayer() {
 
       <div className="bp-side bp-right">
         <div className="bp-more-anchor">
-          <DropdownMenu.Root open={toolsOpen} onOpenChange={setToolsOpen} modal={!tourTools}>
+          <DropdownMenu.Root open={toolsOpen} onOpenChange={(open) => { if (!tourTools) setToolsOpen(open); }} modal={!tourTools}>
             <HintTooltip label="Player tools" side="top">
               <DropdownMenu.Trigger asChild>
                 <button ref={toolsButtonRef} className="tool-btn bp-more" aria-label="Player tools" data-tour="player-tools">
@@ -254,10 +254,12 @@ export function BottomPlayer() {
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setEqOpen(true); }}><SlidersHorizontal size={16} /><span>Equalizer</span>{equalizerEnabled && <small>On</small>}<kbd>E</kbd></DropdownMenu.Item>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setConnectSource(".bp-more"); setConnectOpen(true); }}><Cast size={16} /><span>Connect &amp; audio output</span></DropdownMenu.Item>
                 <DropdownMenu.Separator className="bp-tools-separator" />
+                <DropdownMenu.Group data-tour="listening-modes">
                 <DropdownMenu.Label className="bp-tools-label">Listening modes</DropdownMenu.Label>
                 <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; setSleepRequest((n) => n + 1); }}><Moon size={16} /><span>Sleep timer</span>{sleepActive && <small>On</small>}</DropdownMenu.Item>
-                <DropdownMenu.Item data-tour="zen-option" className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
-                <DropdownMenu.Item data-tour="compact-option" className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={() => { skipMenuFocus.current = true; toggleZenMode(); }}><Feather size={16} /><span>Zen mode</span><kbd>Z</kbd></DropdownMenu.Item>
+                <DropdownMenu.Item className="bp-tools-item" onSelect={toggleMiniPlayer}><PictureInPicture2 size={16} /><span>Compact mini player</span>{miniPlayer && <small>On</small>}<kbd>P</kbd></DropdownMenu.Item>
+                </DropdownMenu.Group>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>

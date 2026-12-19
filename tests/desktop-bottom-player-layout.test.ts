@@ -64,12 +64,10 @@ describe('player tools keyboard and guided tour', () => {
     expect(stage).toContain(`e.target.closest('[role="menu"], [role="dialog"]')`);
     expect(sleep).toContain('role="dialog" aria-label="Sleep timer"');
   });
-  it('opens player tools and spotlights the actual menu options in the tour', () => {
+  it('opens player tools and spotlights listening modes for Zen and compact steps', () => {
     expect(player).toContain('data-tour="player-tools"');
-    for (const option of ['zen-option', 'compact-option']) {
-      expect(player).toContain(`data-tour="${option}"`);
-      expect(tour).toContain(`data-tour="${option}"`);
-    }
+    expect(player).toContain('<DropdownMenu.Group data-tour="listening-modes">');
+    expect(tour.match(/selector: '\[data-tour="listening-modes"\]'/g)).toHaveLength(2);
     expect(tour).toContain('surface: "tools"');
   });
 });

@@ -117,7 +117,7 @@ const STEPS: TourStep[] = [
   },
   {
     id: "zen",
-    selector: '[data-tour="zen-option"]',
+    selector: '[data-tour="listening-modes"]',
     surface: "tools",
     title: "Zen mode",
     body: "Open Zen from Player tools or press Z. On desktop Zen enters fullscreen and restores the previous window state on exit. Its visualizer button cycles styles, including None.",
@@ -125,7 +125,7 @@ const STEPS: TourStep[] = [
   },
   {
     id: "compact",
-    selector: '[data-tour="compact-option"]',
+    selector: '[data-tour="listening-modes"]',
     surface: "tools",
     title: "Compact player",
     body: "Open Compact mini player from Player tools or press P. The app becomes a movable compact window; use its restore button or Esc to return. Pin keeps it above other windows.",
