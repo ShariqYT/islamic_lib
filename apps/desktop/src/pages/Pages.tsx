@@ -1445,7 +1445,7 @@ function AccountSettingsRow() {
           {signedInEmail && unread > 0 && <small>{unread} unread notification{unread === 1 ? "" : "s"}</small>}
         </div>
       </div>
-      <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Stream the catalog and sync favorites, playlists and history with your account."}</p>
+      <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Sign in to stream the catalog and use the desktop backup and account features."}</p>
       {signedInEmail && <DesktopSyncControl />}
       {signedInEmail && <div className="account-settings-sync">
         <p className="account-settings-description">Fetch online favorites from your account. This only adds favorites on this device; it does not upload local files, settings or playlists, or remove favorites.</p>
@@ -1871,7 +1871,7 @@ function SettingsPage() {
             <div className="settings-group-title">
               <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
               <h2><span className="settings-group-icon"><CircleUserRound size={15} /></span> Your IslamicLib account</h2>
-              <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
+              <p>Sign in to stream the catalog, save downloads and manage your desktop backup.</p>
             </div>
             <div className="account-language-grid">
               <div className="settings-subpanel account-settings-panel"><div className="settings-subhead"><div><span className="eyebrow">YOUR ACCOUNT</span><h3>Account connection</h3></div></div><AccountSettingsRow /></div>

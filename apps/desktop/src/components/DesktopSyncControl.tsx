@@ -34,7 +34,7 @@ export function DesktopSyncControl() {
     finally { setBusy(false); }
   };
   return <div className="account-settings-sync">
-    <p className="account-settings-description">Sync a desktop backup of playlists, favorites, recently played, listening insights, download references and selected appearance and playback settings. Audio files, paths and artwork are not uploaded. Website playlists and favorites are separate.</p>
+    <p className="account-settings-description">Sync a desktop backup of playlists, favorites, recently played, listening insights, download references and selected appearance and playback settings. Audio files, paths and artwork are not uploaded. Website playlists, favorites and history are separate from this backup.</p>
     <Button size="sm" variant="ghost" disabled={busy} onClick={() => void start()}><RotateCcw size={14} /> {busy ? "Syncing…" : "Sync desktop backup"}</Button>
     {message && <p role="status" className="account-settings-description">{message}</p>}
     {preview && <Modal title="Review desktop sync" onClose={() => { if (!busy) setPreview(null); }} width={660}>

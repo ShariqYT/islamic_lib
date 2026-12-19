@@ -58,6 +58,20 @@ const STEPS: TourStep[] = [
     placement: "bottom",
   },
   {
+    id: "tag-editor",
+    selector: '[data-tour="library-nav"]',
+    title: "Make a recording your own",
+    body: "In All recordings, right-click a supported local audio file and choose Edit tags and artwork. Adjust its details or cover, then save a copy or review replacing the original with a backup.",
+    placement: "right",
+  },
+  {
+    id: "desktop-sync",
+    selector: '[data-tour="settings-nav"]',
+    title: "Sync your desktop backup",
+    body: "Sign in, then open Settings → Account & language → Sync desktop backup. Review conflicts before syncing. Audio files stay here; website playlists, favorites and history are separate from this backup.",
+    placement: "right",
+  },
+  {
     id: "transport",
     selector: '[data-tour="transport"]',
     title: "Transport & time",
