@@ -6169,7 +6169,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .wmp-mini-docked .wmp-mini-stage {
   flex: 1 1 auto;
-  min-height: 160px;
+  min-height: 110px;
 }
 .wmp-mini-art {
   width: 100% !important;
@@ -6286,6 +6286,11 @@ input[type="search"]::-webkit-search-cancel-button {
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+.wmp-mini-docked .wmp-mini-queue {
+  flex: 0 1 110px;
+  min-height: 45px;
+  overflow: hidden;
 }
 .wmp-mini-queue-head {
   font-size: 9.5px;

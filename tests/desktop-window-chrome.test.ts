@@ -14,7 +14,7 @@ describe('desktop window chrome', () => {
   });
   it('preserves drag region, window actions and compact layouts', () => {
     expect(chrome).toContain('data-tauri-drag-region');
-    expect(chrome).toContain('startDragging()');
+    expect(chrome).not.toContain('startDragging()'); // Tauri's drag region already handles native double-clicks.
     expect(chrome).toContain('aria-label="Window controls"');
     expect(chrome).toContain('aria-label="Help and tools"');
     expect(chrome).toContain('disabled={!isNativeDesktop}');

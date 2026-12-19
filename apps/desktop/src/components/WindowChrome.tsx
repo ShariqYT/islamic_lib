@@ -105,15 +105,6 @@ export function WindowChrome() {
     <header
       className="window-chrome"
       data-tauri-drag-region
-      onMouseDown={(event) => {
-        if (!isNativeDesktop || event.button !== 0) return;
-        if (
-          event.target instanceof Element &&
-          event.target.closest("button, a, input, select, [role='menu'], [role='dialog']")
-        )
-          return;
-        void getCurrentWindow().startDragging();
-      }}
     >
       <div className="window-chrome-brand" data-tauri-drag-region>
         <img
@@ -130,7 +121,7 @@ export function WindowChrome() {
       </div>
       <div className="window-chrome-context" data-tauri-drag-region>
         {currentTrack && <>
-          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i /><i /><i /></span>
+          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i data-tauri-drag-region /><i data-tauri-drag-region /><i data-tauri-drag-region /></span>
           <span className="window-context-label" data-tauri-drag-region>{playing ? "PLAYING" : "PAUSED"}</span>
           <span className="window-context-track" data-tauri-drag-region title={currentTrack.title}>{currentTrack.title}</span>
         </>}
