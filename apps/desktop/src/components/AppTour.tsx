@@ -53,8 +53,8 @@ const STEPS: TourStep[] = [
   {
     id: "canvas",
     selector: '[data-tour="canvas"]',
-    title: "Batch selection, built in",
-    body: "Hover any row or card to reveal its checkbox. Ctrl/Command+click toggles, Shift+click selects a range, and right-click opens batch actions — play, queue, favorite, playlist — for everything selected.",
+    title: "Your workspace",
+    body: "This area shows the page you choose in the sidebar. In All recordings, use selection checkboxes or right-click supported recordings for available actions.",
     placement: "bottom",
   },
   {
@@ -69,6 +69,13 @@ const STEPS: TourStep[] = [
     selector: '[data-tour="settings-nav"]',
     title: "Sync your desktop backup",
     body: "Sign in, then open Settings → Account & language → Sync desktop backup. Review conflicts before syncing. Audio files stay here; website playlists, favorites and history are separate from this backup.",
+    placement: "right",
+  },
+  {
+    id: "visualizer",
+    selector: '[data-tour="settings-nav"]',
+    title: "Choose your visualizer",
+    body: "In Settings → Sound & playback, choose a visualizer style or None to turn it off. The full player also offers a style selector; the Zen and compact controls cycle the same styles.",
     placement: "right",
   },
   {
@@ -96,7 +103,14 @@ const STEPS: TourStep[] = [
     id: "zen",
     selector: '[data-tour="player-tools"]',
     title: "Zen mode",
-    body: "A distraction-free, full-screen listen with the artwork front and center. Open it from Player tools or press Z to enter or leave — Esc glides back too.",
+    body: "Open Zen from Player tools or press Z. On desktop Zen enters fullscreen and restores the previous window state on exit. Its visualizer button cycles styles, including None.",
+    placement: "top",
+  },
+  {
+    id: "compact",
+    selector: '[data-tour="player-tools"]',
+    title: "Compact player",
+    body: "Open Compact mini player from Player tools or press P. The app becomes a movable compact window; use its restore button or Esc to return. Pin keeps it above other windows.",
     placement: "top",
   },
   {
@@ -155,12 +169,15 @@ export function AppTour() {
   const [cardSize, setCardSize] = useState({ w: 340, h: 190 });
   const cardRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
+  const savedSidebarScroll = useRef<{ node: HTMLElement; top: number } | null>(null);
   const rafRef = useRef(0);
 
   const start = useCallback(() => {
     const available = STEPS.filter((step) => document.querySelector(step.selector));
     if (!available.length) return;
     previousFocus.current = document.activeElement;
+    const sidebarScroll = document.querySelector<HTMLElement>(".sidebar-nav");
+    savedSidebarScroll.current = sidebarScroll ? { node: sidebarScroll, top: sidebarScroll.scrollTop } : null;
     setSteps(available);
     setStepIndex(0);
     setRect(null);
@@ -170,6 +187,8 @@ export function AppTour() {
   const close = useCallback(() => {
     markSeen();
     setOpen(false);
+    if (savedSidebarScroll.current?.node.isConnected) savedSidebarScroll.current.node.scrollTop = savedSidebarScroll.current.top;
+    savedSidebarScroll.current = null;
     const restore = previousFocus.current;
     previousFocus.current = null;
     if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
@@ -202,17 +221,35 @@ export function AppTour() {
 
   useLayoutEffect(() => {
     if (!open) return;
+    const target = document.querySelector<HTMLElement>(steps[stepIndex]?.selector ?? "");
+    // Items can be clipped by the sidebar scroller. Bring small landmarks into
+    // view before measuring, without scrolling large workspace landmarks.
+    if (target && typeof target.scrollIntoView === "function" && !["sidebar", "canvas"].includes(steps[stepIndex]?.id ?? "")) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
     scheduleMeasure();
+    // Follow layout / sidebar transitions briefly, then stop doing per-frame work.
+    let measureFrames = 0;
+    let followFrame = 0;
+    const follow = () => {
+      scheduleMeasure();
+      if (++measureFrames < 30) followFrame = requestAnimationFrame(follow);
+    };
+    followFrame = requestAnimationFrame(follow);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleMeasure);
+    if (target) observer?.observe(target);
     const onResize = () => scheduleMeasure();
     const onScroll = () => scheduleMeasure();
     window.addEventListener("resize", onResize);
     document.addEventListener("scroll", onScroll, true);
     return () => {
       cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(followFrame);
+      observer?.disconnect();
       window.removeEventListener("resize", onResize);
       document.removeEventListener("scroll", onScroll, true);
     };
-  }, [open, scheduleMeasure]);
+  }, [open, scheduleMeasure, steps, stepIndex]);
 
   // Card size is needed for edge clamping and flip decisions.
   useLayoutEffect(() => {

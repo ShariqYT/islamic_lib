@@ -295,7 +295,7 @@ export function Stage({
           state.toggleMiniPlayer();
           return;
         case "z":
-          if (state.zenMode) return; // ZenMode registers its own exit keys
+          if (state.zenMode || state.miniPlayer) return; // Restore the compact window before entering Zen.
           e.preventDefault();
           state.toggleZenMode();
           return;

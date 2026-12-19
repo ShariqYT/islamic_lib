@@ -15,6 +15,9 @@ import {
   Waves,
   X,
 } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { createZenFullscreenController } from "../lib/zenFullscreen";
+import { refreshWindowState, reapplyWindowEffects } from "../services/windowState";
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
@@ -81,6 +84,21 @@ export function ZenMode() {
     toggleZenMode();
     sourceRef.current?.focus();
   };
+
+  const fullscreenController = useRef<ReturnType<typeof createZenFullscreenController> | null>(null);
+  useEffect(() => {
+    if (!isNativeDesktop) return;
+    if (!fullscreenController.current) {
+      fullscreenController.current = createZenFullscreenController(getCurrentWindow(), async () => {
+        await refreshWindowState();
+        await reapplyWindowEffects();
+      }, (error) => {
+        console.warn("[IslamicLib] Zen fullscreen unavailable", error);
+        window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: "Could not change fullscreen mode. Zen remains available in this window." }));
+      });
+    }
+    void fullscreenController.current(zenMode);
+  }, [zenMode]);
 
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<number | null>(null);
@@ -187,12 +205,12 @@ export function ZenMode() {
               <p className="zen-artist">{track?.reciter ?? "Choose a recording to begin"}</p>
             </div>
 
-            <div className="zen-signal" aria-hidden="true">
+            {viz !== "None" && <div className="zen-signal" aria-hidden="true">
               <div className="zen-signal-label"><span>Sound in motion</span><span>{viz}</span></div>
             <div className="zen-visualizer" aria-hidden="true">
               <AudioVisualizer playing={playing} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
             </div>
-            </div>
+            </div>}
             <div className="zen-progress">
               <SeekBar duration={duration} ariaLabel="Seek" className="seekbar--zen" />
               <div className="zen-times">

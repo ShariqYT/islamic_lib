@@ -38,7 +38,7 @@ const settings = z.object({
   equalizerEnabled: z.boolean().optional(),
   visualizerQuality: z.enum(["efficient", "balanced", "high"]).optional(),
   visualizerFps: z.union([z.literal("auto"), z.literal(15), z.literal(30), z.literal(60), z.literal(75), z.literal(90), z.literal(120), z.literal(144), z.literal(200), z.literal(240), z.literal(360)]).optional(),
-  viz: z.enum(["Spectrum", "Mirror", "Waveform"]).optional(),
+  viz: z.enum(["None", "Spectrum", "Mirror", "Waveform"]).optional(),
   zenMode: z.boolean().optional(), sidebarCollapsed: z.boolean().optional(),
   crossfade: z.object({ enabled: z.boolean(), seconds: z.number().finite().min(0).max(60) }).strict().optional(),
   quranTranslation: z.string().max(100).optional(), quranReciter: z.string().max(100).optional(),

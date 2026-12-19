@@ -13,6 +13,11 @@ const valid = () => ({
 });
 describe("desktop sync validation", () => {
   it("accepts portable metadata for the requested areas", () => expect(desktopSyncWriteSchema.safeParse(valid()).success).toBe(true));
+  it("accepts the disabled visualizer in a desktop backup", () => {
+    const input = valid();
+    Object.assign(input.data.settings, { viz: "None" });
+    expect(desktopSyncWriteSchema.safeParse(input).success).toBe(true);
+  });
   it("rejects local paths and artwork fields", () => {
     const input = valid();
     Object.assign(input.data.tracks[0]!, { path: "C:\\private\\file.mp3", artworkUrl: "data:image/png;base64,AAAA" });

@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { countDhikr, changeDhikrTarget } from "../lib/dhikrCycle";
 import { dhikrPresets } from "../services/worship";
 import { playbackQueue } from "../lib/playbackQueue";
+import { detectGraphicsProfile } from "../lib/graphicsRecommendation";
+import { isNativeDesktop } from "../services/adapters";
 import { normalizeVisualizerMode } from "../lib/visualizer";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
@@ -351,6 +353,8 @@ const resetListenSession = (trackId: string) => {
   activeListenSessionCounted = false;
 };
 
+const initialGraphicsMode = isNativeDesktop ? detectGraphicsProfile() : "balanced";
+
 export const usePlayer = create<Store>()(
   persist(
     (set, get) => ({
@@ -375,11 +379,11 @@ export const usePlayer = create<Store>()(
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
       appearanceMode: "system",
-      powerMode: "balanced",
+      powerMode: initialGraphicsMode,
       equalizer: [0, 0, 0, 0, 0],
       equalizerPreset: "Flat",
       equalizerEnabled: true,
-      visualizerQuality: "balanced",
+      visualizerQuality: initialGraphicsMode === "performance" ? "high" : "balanced",
       visualizerFps: "auto",
       zenMode: false,
       miniPlayer: false,

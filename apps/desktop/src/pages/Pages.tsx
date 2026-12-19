@@ -58,6 +58,7 @@ import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
 import type { PageId, PowerMode, Track } from "../types";
 import { themes, surfaceMaterials } from "../lib/themes";
+import { detectGraphicsProfile } from "../lib/graphicsRecommendation";
 import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
 import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
@@ -1707,6 +1708,10 @@ function SettingsPage() {
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="graphics-auto">
+              <p>New installs choose an initial profile from available graphics information. Detection may be unavailable or report an integrated GPU on hybrid systems. You can choose any profile.</p>
+              <button type="button" onClick={() => setPowerMode(detectGraphicsProfile())}>Use recommended profile</button>
             </div>
 
             <div className="setting-row">

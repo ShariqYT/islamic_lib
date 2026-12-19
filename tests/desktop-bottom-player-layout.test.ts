@@ -66,6 +66,6 @@ describe('player tools keyboard and guided tour', () => {
   });
   it('keeps the guided tour anchored to the player tools trigger', () => {
     expect(player).toContain('data-tour="player-tools"');
-    expect(tour.match(/selector: '\[data-tour="player-tools"\]'/g)).toHaveLength(3);
+    expect(tour.match(/selector: '\[data-tour="player-tools"\]'/g)).toHaveLength(4);
   });
 });

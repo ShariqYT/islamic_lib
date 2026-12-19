@@ -14,8 +14,10 @@ import {
   SkipBack,
   SkipForward,
   X,
+  Waves,
 } from "lucide-react";
 import { enterCompactWindow, restoreCompactWindow, type SavedWindow } from "../lib/compactWindow";
+import { VISUALIZER_MODES } from "../lib/visualizer";
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
@@ -53,6 +55,7 @@ export function MiniPlayerPiP() {
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
   const viz = usePlayer((s) => s.viz);
+  const setViz = usePlayer((s) => s.setViz);
   const visualizerQuality = usePlayer((s) => s.visualizerQuality);
   const visualizerFps = usePlayer((s) => s.visualizerFps);
   const powerMode = usePlayer((s) => s.powerMode);
@@ -194,6 +197,12 @@ export function MiniPlayerPiP() {
                   <Pin size={13} />
                 </button>
               </HintTooltip>}
+              <HintTooltip label={`Visualizer: ${viz}`} side="bottom">
+                <button type="button" className="tool-btn wmp-head-btn" aria-label={`Change visualizer: ${viz}`} onClick={() => {
+                  const index = VISUALIZER_MODES.indexOf(viz as (typeof VISUALIZER_MODES)[number]);
+                  setViz(VISUALIZER_MODES[(index + 1) % VISUALIZER_MODES.length]!);
+                }}><Waves size={14} /></button>
+              </HintTooltip>
               <HintTooltip label="Toggle Up Next queue" side="bottom">
                 <button
                   type="button"
@@ -221,7 +230,7 @@ export function MiniPlayerPiP() {
             <>
               <div className="wmp-mini-stage">
                 <Artwork track={track} size="large" className="wmp-mini-art" />
-                {powerMode !== "power-saver" && (
+                {powerMode !== "power-saver" && viz !== "None" && (
                   <div className="wmp-mini-viz">
                     <AudioVisualizer
                       playing={playing}
