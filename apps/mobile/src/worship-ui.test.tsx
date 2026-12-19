@@ -28,11 +28,25 @@ describe('worship tools interface', () => {
     expect(countButton().getAttribute('aria-label')).toContain('Current count 0');
   });
   it('shows a bearing before the sensor starts and gives an honest unavailable state', async () => {
+    vi.stubGlobal('DeviceOrientationEvent', undefined);
     await act(async () => root.render(<Compass bearing={123.4}/>));
     expect(document.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('123° from true north');
     expect(document.querySelector('.qibla-readings')?.textContent).toContain('Start compass');
     await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
     expect(document.querySelector('[role="status"]')?.textContent).toContain('does not provide a compass');
+  });
+  it('reports when an available orientation API produces no compass readings', async () => {
+    vi.stubGlobal('DeviceOrientationEvent', class DeviceOrientationEvent {});
+    vi.useFakeTimers();
+    try {
+      await act(async () => root.render(<Compass bearing={123.4}/>));
+      await act(async () => document.querySelector<HTMLButtonElement>('.qibla-toggle')!.click());
+      expect(document.querySelector('[role="status"]')?.textContent).toContain('Waiting for a compass reading');
+      await act(async () => vi.advanceTimersByTime(6000));
+      expect(document.querySelector('[role="status"]')?.textContent).toContain('No compass reading available');
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('starts only on request and displays an absolute sensor direction', async () => {
     vi.stubGlobal('DeviceOrientationEvent', class DeviceOrientationEvent {});

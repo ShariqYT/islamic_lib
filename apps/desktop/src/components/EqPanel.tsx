@@ -1,3 +1,4 @@
+import { AudioEffectsPanel } from "./AudioEffectsPanel";
 import { AnimatedNumber } from './AnimatedNumber';
 import { useRef, useState } from "react";
 import { Power, RotateCcw } from "lucide-react";
@@ -24,6 +25,7 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
   const setEqualizerEnabled = usePlayer((s) => s.setEqualizerEnabled);
 
   return (
+    <>
     <div className={`eq-console ${equalizerEnabled ? "" : "eq-bypassed"}`}>
       <div className="eq-console-head">
         <div>
@@ -91,6 +93,8 @@ export function EqPanel({ idSuffix = "np" }: { idSuffix?: string }) {
         <RotateCcw size={12} /> Reset to flat
       </button>
     </div>
+    <AudioEffectsPanel />
+    </>
   );
 }
 

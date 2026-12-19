@@ -24,9 +24,12 @@ export function WindowChrome() {
   useEffect(() => {
     const toggle = () => setShortcutsOpen((v) => !v);
     const openReport = () => setReportOpen(true);
+    const onTourSurface = (event: Event) => setShortcutsOpen((event as CustomEvent<string>).detail === "shortcuts");
+    window.addEventListener("nasheed-tour-surface", onTourSurface);
     window.addEventListener("nasheed-toggle-shortcuts", toggle);
     window.addEventListener("nasheed-open-report", openReport);
     return () => {
+      window.removeEventListener("nasheed-tour-surface", onTourSurface);
       window.removeEventListener("nasheed-toggle-shortcuts", toggle);
       window.removeEventListener("nasheed-open-report", openReport);
     };
@@ -105,15 +108,6 @@ export function WindowChrome() {
     <header
       className="window-chrome"
       data-tauri-drag-region
-      onMouseDown={(event) => {
-        if (!isNativeDesktop || event.button !== 0) return;
-        if (
-          event.target instanceof Element &&
-          event.target.closest("button, a, input, select, [role='menu'], [role='dialog']")
-        )
-          return;
-        void getCurrentWindow().startDragging();
-      }}
     >
       <div className="window-chrome-brand" data-tauri-drag-region>
         <img
@@ -130,7 +124,7 @@ export function WindowChrome() {
       </div>
       <div className="window-chrome-context" data-tauri-drag-region>
         {currentTrack && <>
-          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i /><i /><i /></span>
+          <span className={`window-context-indicator ${currentId && playing ? "is-playing" : ""}`} aria-hidden="true" data-tauri-drag-region><i data-tauri-drag-region /><i data-tauri-drag-region /><i data-tauri-drag-region /></span>
           <span className="window-context-label" data-tauri-drag-region>{playing ? "PLAYING" : "PAUSED"}</span>
           <span className="window-context-track" data-tauri-drag-region title={currentTrack.title}>{currentTrack.title}</span>
         </>}

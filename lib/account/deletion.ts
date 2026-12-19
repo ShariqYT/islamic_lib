@@ -17,6 +17,7 @@ import { PushSubscriptionModel } from "@/models/push-subscription";
 import { SubmissionModel, type SubmissionStatus } from "@/models/submission";
 import { UserModel } from "@/models/user";
 import { UserPlayerStateModel } from "@/models/user-player-state";
+import { UserDesktopSyncModel } from "@/models/user-desktop-sync";
 import { deletePrivateAudioObject } from "@/lib/storage/r2";
 import { acquireAdminUserMutationLock, ensureAdminUserMutationLock } from "@/models/admin-user-mutation-lock";
 
@@ -86,6 +87,7 @@ export async function deleteOwnAccount(input: { userId: string; currentPassword:
       await FollowModel.deleteMany({ user: userId }, { session });
       await ListeningHistoryModel.deleteMany({ user: userId }, { session });
       await UserPlayerStateModel.deleteOne({ user: userId }, { session });
+      await UserDesktopSyncModel.deleteOne({ user: userId }, { session });
       await NotificationModel.deleteMany({ user: userId }, { session });
       await ReminderModel.deleteMany({ user: userId }, { session });
       await PushSubscriptionModel.deleteMany({ user: userId }, { session });

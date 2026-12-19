@@ -36,7 +36,6 @@ import { readPreviewArtwork } from "./lib/preview-artwork";
 import { searchResultTitle } from "./lib/search-result-title";
 import { searchShortcut } from "./lib/shortcuts";
 import { createPageHistory } from "./lib/pageHistory";
-import { StartupSplash } from "./components/StartupSplash";
 import { NativeAudio } from "./components/NativeAudio";
 const ExpandedStage = lazy(() => import("./components/NowPlayingDeck").then((m) => ({ default: m.ExpandedStage })));
 const ZenMode = lazy(() => import("./components/ZenMode").then((m) => ({ default: m.ZenMode })));
@@ -54,6 +53,7 @@ import {
   configureApiBase,
   getPlayerState,
   listNotifications,
+  loadAccountIdentity,
   listServerFavorites,
   nativeNotify,
   notify,
@@ -359,6 +359,28 @@ export function App() {
     const timer = window.setInterval(check, 20000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Profile images are private and must be fetched using the native session.
+  useEffect(() => {
+    if (!signedInEmail) return;
+    let cancelled = false;
+    let image: string | null = null;
+    usePlayer.getState().setAccountAvatar(null);
+    void loadAccountIdentity().then((profile) => {
+      if (cancelled || usePlayer.getState().signedInEmail?.toLowerCase() !== profile.email.toLowerCase()) {
+        if (profile.image?.startsWith("blob:")) URL.revokeObjectURL(profile.image);
+        return;
+      }
+      image = profile.image;
+      usePlayer.getState().setAccountName(profile.name);
+      usePlayer.getState().setAccountAvatar(image);
+    }).catch(() => { /* Keep the initials fallback when offline. */ });
+    return () => {
+      cancelled = true;
+      if (image?.startsWith("blob:")) URL.revokeObjectURL(image);
+      usePlayer.getState().setAccountAvatar(null);
+    };
+  }, [signedInEmail]);
 
   // Sync server favorites + restore the saved queue into the library, and
   // poll account notifications, whenever the user is signed in.
@@ -679,9 +701,17 @@ export function App() {
     palettePreviousFocus.current?.focus();
   }, []);
 
+  useEffect(() => {
+    const onTourSurface = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === "search") openPalette();
+      else setPaletteOpen(false);
+    };
+    window.addEventListener("nasheed-tour-surface", onTourSurface);
+    return () => window.removeEventListener("nasheed-tour-surface", onTourSurface);
+  }, [openPalette]);
+
   return (
     <>
-      <StartupSplash />
       {!isNativeDesktop && <input ref={previewFileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.lrc" multiple hidden onChange={(event) => {
         const files = Array.from(event.currentTarget.files ?? []);
         event.currentTarget.value = "";
@@ -732,7 +762,7 @@ export function App() {
         </div>
       )}
       <Stage onSearch={openPalette}>
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={page}
             className="page"

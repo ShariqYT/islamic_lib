@@ -1,7 +1,7 @@
 import { HearingVolumeIcon } from "./HearingProtection";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
+import { AnimatePresence, motion, useDragControls } from "framer-motion";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Heart,
   ListOrdered,
@@ -14,7 +14,10 @@ import {
   SkipBack,
   SkipForward,
   X,
+  Waves,
 } from "lucide-react";
+import { enterCompactWindow, restoreCompactWindow, type SavedWindow } from "../lib/compactWindow";
+import { VISUALIZER_MODES } from "../lib/visualizer";
 import { formatTime } from "../lib/format";
 import { isNativeDesktop } from "../services/adapters";
 import { usePlayer } from "../stores/player";
@@ -30,7 +33,7 @@ function RangeStyle(value: number, max: number): CSSProperties {
 
 /**
  * Windows Media Player style Compact / Picture-in-Picture Mini Player.
- * Supports both floating in-app PiP and native OS compact window docking.
+ * On desktop the main native window becomes compact; browser preview uses an in-app overlay.
  */
 export function MiniPlayerPiP() {
   const miniPlayer = usePlayer((s) => s.miniPlayer);
@@ -52,73 +55,77 @@ export function MiniPlayerPiP() {
   const next = usePlayer((s) => s.next);
   const previous = usePlayer((s) => s.previous);
   const viz = usePlayer((s) => s.viz);
+  const setViz = usePlayer((s) => s.setViz);
   const visualizerQuality = usePlayer((s) => s.visualizerQuality);
   const visualizerFps = usePlayer((s) => s.visualizerFps);
   const powerMode = usePlayer((s) => s.powerMode);
   const tracks = usePlayer((s) => s.tracks);
+  const currentSnapshot = usePlayer((s) => s.trackSnapshots[s.currentId]);
   const queue = usePlayer((s) => s.queue);
   const removeQueued = usePlayer((s) => s.removeQueued);
 
   const [showQueue, setShowQueue] = useState(false);
   const [windowDocked, setWindowDocked] = useState(false);
-  const savedBoundsRef = useRef<{ width: number; height: number; maximized: boolean } | null>(null);
+  const [alwaysOnTop, setAlwaysOnTop] = useState(false);
+  const savedBoundsRef = useRef<SavedWindow | null>(null);
+  const pinRef = useRef(false);
+  const transitionRef = useRef<Promise<void>>(Promise.resolve());
+  const dragControls = useDragControls();
 
-  const track = tracks.find((t) => t.id === currentId) ?? tracks[0] ?? null;
+  const track = tracks.find((t) => t.id === currentId) ?? currentSnapshot ?? null;
   const isFav = track ? favorites.includes(track.id) : false;
   const queuedTracks = queue
     .map((id) => tracks.find((t) => t.id === id))
     .filter((t): t is Track => Boolean(t));
 
-  const restoreNativeWindow = async () => {
-    if (!isNativeDesktop || !savedBoundsRef.current) return;
-    try {
-      const win = getCurrentWindow();
-      await win.setAlwaysOnTop(false);
-      const prev = savedBoundsRef.current;
-      savedBoundsRef.current = null;
-      await win.setSize(new LogicalSize(prev.width, prev.height));
-      if (prev.maximized) {
-        await win.maximize();
-      }
-    } catch {
-      /* ignore */
-    }
-    setWindowDocked(false);
-  };
-
-  const toggleCompactWindow = async () => {
-    if (!isNativeDesktop) {
-      setWindowDocked((d) => !d);
-      return;
-    }
-    try {
-      const win = getCurrentWindow();
-      if (!windowDocked) {
-        const isMax = await win.isMaximized();
-        const factor = await win.scaleFactor();
-        const phys = await win.innerSize();
-        savedBoundsRef.current = {
-          width: Math.max(960, Math.round(phys.width / factor)),
-          height: Math.max(640, Math.round(phys.height / factor)),
-          maximized: isMax,
-        };
-        if (isMax) await win.unmaximize();
-        await win.setSize(new LogicalSize(390, 520));
-        await win.setAlwaysOnTop(true);
-        setWindowDocked(true);
-      } else {
-        await restoreNativeWindow();
-      }
-    } catch {
-      setWindowDocked((d) => !d);
-    }
-  };
-
+  // Serialize transitions: a quick P / Escape during an OS resize must not
+  // leave the app stranded in a small window or overwrite its saved bounds.
   useEffect(() => {
-    if (!miniPlayer && windowDocked) {
-      void restoreNativeWindow();
-    }
-  }, [miniPlayer, windowDocked]);
+    if (!isNativeDesktop) return;
+    transitionRef.current = transitionRef.current.then(async () => {
+      const win = getCurrentWindow();
+      if (miniPlayer && !savedBoundsRef.current) {
+        try {
+          savedBoundsRef.current = await enterCompactWindow(win);
+          pinRef.current = true;
+          setAlwaysOnTop(true);
+          setWindowDocked(true);
+        } catch (error) {
+          console.error("Could not open compact player", error);
+          window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: error instanceof Error && error.message.startsWith("Exit full screen") ? error.message : "Could not open compact player. Please try again." }));
+          setMiniPlayer(false);
+        }
+      } else if (!miniPlayer && savedBoundsRef.current) {
+        try {
+          await restoreCompactWindow(win, savedBoundsRef.current);
+          savedBoundsRef.current = null;
+          setWindowDocked(false);
+          pinRef.current = false;
+          setAlwaysOnTop(false);
+        } catch (error) {
+          console.error("Could not restore full player", error);
+          window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: "Could not restore the full window. Please try again." }));
+          setMiniPlayer(true);
+        }
+      }
+    });
+  }, [miniPlayer, setMiniPlayer]);
+
+  const toggleAlwaysOnTop = () => {
+    if (!isNativeDesktop || !windowDocked) return;
+    transitionRef.current = transitionRef.current.then(async () => {
+      if (!savedBoundsRef.current) return;
+      try {
+        const next = !pinRef.current;
+        await getCurrentWindow().setAlwaysOnTop(next);
+        pinRef.current = next;
+        setAlwaysOnTop(next);
+      } catch (error) {
+        console.error("Could not change compact player pin", error);
+        window.dispatchEvent(new CustomEvent("nasheed-toast", { detail: "Could not change always-on-top mode." }));
+      }
+    });
+  };
 
   useEffect(() => {
     if (!miniPlayer) return;
@@ -145,16 +152,18 @@ export function MiniPlayerPiP() {
         <motion.aside
           key="mini-player-pip"
           className={`wmp-mini-player ${windowDocked ? "wmp-mini-docked" : ""}`}
-          drag={!windowDocked}
+          drag={!isNativeDesktop}
+          dragListener={false}
+          dragControls={dragControls}
           dragMomentum={false}
           initial={
-            powerMode === "power-saver"
+            powerMode === "power-saver" || isNativeDesktop
               ? { opacity: 0 }
               : { opacity: 0, y: 48, scale: 0.92 }
           }
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={
-            powerMode === "power-saver"
+            powerMode === "power-saver" || isNativeDesktop
               ? { opacity: 0 }
               : { opacity: 0, y: 40, scale: 0.92 }
           }
@@ -165,28 +174,34 @@ export function MiniPlayerPiP() {
           }
           aria-label="Compact Mini Player"
         >
-          <header className="wmp-mini-header" data-tauri-drag-region>
+          <header
+            className="wmp-mini-header"
+            data-tauri-drag-region
+            onMouseDown={(event) => { if (isNativeDesktop && event.detail > 1) event.stopPropagation(); }}
+            onPointerDown={(event) => { if (!isNativeDesktop && event.button === 0 && event.target instanceof Element && !event.target.closest("button")) dragControls.start(event); }}
+          >
             <div className="wmp-mini-brand" data-tauri-drag-region>
-              <img src="/brand/islamiclib-mark.svg" alt="" width={16} height={16} draggable={false} />
-              <span>MINI PLAYER</span>
+              <img src="/brand/islamiclib-mark.svg" alt="" width={16} height={16} draggable={false} data-tauri-drag-region />
+              <span data-tauri-drag-region>MINI PLAYER</span>
             </div>
             <div className="wmp-mini-head-actions">
-              <HintTooltip
-                label={
-                  windowDocked
-                    ? "Unpin compact window"
-                    : "Dock as compact always-on-top window"
-                }
-                side="bottom"
-              >
+              {isNativeDesktop && <HintTooltip label={alwaysOnTop ? "Unpin from top" : "Keep above other windows"} side="bottom">
                 <button
                   type="button"
-                  className={`tool-btn wmp-head-btn ${windowDocked ? "active" : ""}`}
-                  onClick={() => void toggleCompactWindow()}
-                  aria-label="Toggle compact window mode"
+                  className={`tool-btn wmp-head-btn ${alwaysOnTop ? "active" : ""}`}
+                  onClick={() => void toggleAlwaysOnTop()}
+                  aria-label="Always on top"
+                  aria-pressed={alwaysOnTop}
+                  disabled={!windowDocked}
                 >
                   <Pin size={13} />
                 </button>
+              </HintTooltip>}
+              <HintTooltip label={`Visualizer: ${viz}`} side="bottom">
+                <button type="button" className="tool-btn wmp-head-btn" aria-label={`Change visualizer: ${viz}`} onClick={() => {
+                  const index = VISUALIZER_MODES.indexOf(viz as (typeof VISUALIZER_MODES)[number]);
+                  setViz(VISUALIZER_MODES[(index + 1) % VISUALIZER_MODES.length]!);
+                }}><Waves size={14} /></button>
               </HintTooltip>
               <HintTooltip label="Toggle Up Next queue" side="bottom">
                 <button
@@ -215,7 +230,7 @@ export function MiniPlayerPiP() {
             <>
               <div className="wmp-mini-stage">
                 <Artwork track={track} size="large" className="wmp-mini-art" />
-                {powerMode !== "power-saver" && (
+                {powerMode !== "power-saver" && viz !== "None" && (
                   <div className="wmp-mini-viz">
                     <AudioVisualizer
                       playing={playing}

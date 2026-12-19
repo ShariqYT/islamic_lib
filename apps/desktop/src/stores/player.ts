@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { countDhikr, changeDhikrTarget } from "../lib/dhikrCycle";
 import { dhikrPresets } from "../services/worship";
 import { playbackQueue } from "../lib/playbackQueue";
+import { EFFECT_PRESETS, FLAT_EFFECTS, normalizeEffects, type EffectLevels, type EffectPreset } from "../lib/audioEffects";
+import { detectGraphicsProfile } from "../lib/graphicsRecommendation";
+import { isNativeDesktop } from "../services/adapters";
 import { normalizeVisualizerMode } from "../lib/visualizer";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
@@ -59,6 +62,9 @@ type Store = {
   equalizer: number[];
   equalizerPreset: string;
   equalizerEnabled: boolean;
+  audioEffects: EffectLevels;
+  audioEffectPreset: EffectPreset;
+  audioProcessing: "idle" | "active" | "unavailable";
   visualizerQuality: VisualizerQuality;
   visualizerFps: VisualizerFps;
   zenMode: boolean;
@@ -96,6 +102,8 @@ type Store = {
   accountAvatar: string | null;
   unreadNotifications: number;
   downloads: Record<string, DownloadedTrack>;
+  /** Catalog references synced from other devices; not offline files. Session only. */
+  syncedDownloadRefs: { onlineId: string; slug: string }[];
   downloadingSlugs: string[];
   lastPlayerSyncAt: number;
   uiLanguage: UiLanguage;
@@ -191,6 +199,8 @@ type Store = {
   setEqualizer: (bands: number[]) => void;
   setEqualizerPreset: (name: string, bands: number[]) => void;
   setEqualizerEnabled: (enabled: boolean) => void;
+  setAudioEffectPreset: (preset: Exclude<EffectPreset, "custom">) => void;
+  setAudioEffectLevel: (key: keyof EffectLevels, value: number) => void;
   setVisualizerQuality: (quality: VisualizerQuality) => void;
   setVisualizerFps: (fps: VisualizerFps) => void;
   toggleZenMode: () => void;
@@ -349,6 +359,8 @@ const resetListenSession = (trackId: string) => {
   activeListenSessionCounted = false;
 };
 
+const initialGraphicsMode = isNativeDesktop ? detectGraphicsProfile() : "balanced";
+
 export const usePlayer = create<Store>()(
   persist(
     (set, get) => ({
@@ -373,11 +385,14 @@ export const usePlayer = create<Store>()(
       accent: "#ff7182",
       surfaceMaterial: "acrylic",
       appearanceMode: "system",
-      powerMode: "balanced",
+      powerMode: initialGraphicsMode,
       equalizer: [0, 0, 0, 0, 0],
       equalizerPreset: "Flat",
       equalizerEnabled: true,
-      visualizerQuality: "balanced",
+      audioEffects: { ...FLAT_EFFECTS },
+      audioEffectPreset: "off",
+      audioProcessing: "idle",
+      visualizerQuality: initialGraphicsMode === "performance" ? "high" : "balanced",
       visualizerFps: "auto",
       zenMode: false,
       miniPlayer: false,
@@ -406,6 +421,7 @@ export const usePlayer = create<Store>()(
       accountAvatar: null,
       unreadNotifications: 0,
       downloads: {},
+      syncedDownloadRefs: [],
       downloadingSlugs: [],
       lastPlayerSyncAt: 0,
       uiLanguage: "en",
@@ -755,6 +771,11 @@ export const usePlayer = create<Store>()(
       setEqualizerPreset: (equalizerPreset, equalizer) =>
         set({ equalizerPreset, equalizer }),
       setEqualizerEnabled: (equalizerEnabled) => set({ equalizerEnabled }),
+      setAudioEffectPreset: (preset) => {
+        const selected = EFFECT_PRESETS.find((item) => item.id === preset);
+        if (selected) set({ audioEffectPreset: preset, audioEffects: { ...selected.levels }, ...(selected.speed === undefined ? {} : { speed: selected.speed }) });
+      },
+      setAudioEffectLevel: (key, value) => set((state) => ({ audioEffectPreset: "custom", audioEffects: normalizeEffects({ ...state.audioEffects, [key]: value }) })),
       setVisualizerQuality: (visualizerQuality) => set({ visualizerQuality }),
       setVisualizerFps: (visualizerFps) => set({ visualizerFps }),
       toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
@@ -930,11 +951,9 @@ export const usePlayer = create<Store>()(
         set({ apiBaseUrl });
       },
       setSignedIn: (signedInEmail) =>
-        set(
-          signedInEmail
-            ? { signedInEmail }
-            : { signedInEmail: null, unreadNotifications: 0, accountName: "", accountAvatar: null },
-        ),
+        set((state) => signedInEmail && state.signedInEmail === signedInEmail
+          ? { signedInEmail }
+          : { signedInEmail, unreadNotifications: 0, accountName: "", accountAvatar: null, syncedDownloadRefs: [] }),
       setAccountName: (accountName) => set({ accountName }),
       setAccountAvatar: (accountAvatar) => set({ accountAvatar }),
       setUnreadNotifications: (unreadNotifications) => set({ unreadNotifications }),
@@ -1039,6 +1058,8 @@ export const usePlayer = create<Store>()(
           ...(persistedState as Partial<Store>),
           // A countdown must not silently re-arm on the next launch.
           sleepTimer: { kind: "off" as const },
+          audioProcessing: "idle" as const,
+          audioEffects: normalizeEffects((persistedState as Partial<Store> | undefined)?.audioEffects),
           viz: normalizeVisualizerMode((persistedState as Partial<Store> | undefined)?.viz ?? currentState.viz),
           // Relaunch is always a paused, restored session — never autoplay.
           playing: false,
@@ -1283,6 +1304,8 @@ export const usePlayer = create<Store>()(
         equalizer: state.equalizer,
         equalizerPreset: state.equalizerPreset,
         equalizerEnabled: state.equalizerEnabled,
+        audioEffects: state.audioEffects,
+        audioEffectPreset: state.audioEffectPreset,
         visualizerQuality: state.visualizerQuality,
         visualizerFps: state.visualizerFps,
         zenMode: state.zenMode,
@@ -1299,7 +1322,7 @@ export const usePlayer = create<Store>()(
         apiBaseUrl: state.apiBaseUrl,
         signedInEmail: state.signedInEmail,
         accountName: state.accountName,
-        accountAvatar: state.accountAvatar,
+        // Avatar blob URLs are session-scoped and must not survive a restart.
         unreadNotifications: state.unreadNotifications,
         downloads: state.downloads,
         lastPlayerSyncAt: state.lastPlayerSyncAt,

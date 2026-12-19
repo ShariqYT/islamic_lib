@@ -33,6 +33,8 @@ interface TourStep {
   title: string;
   body: string;
   placement: Placement;
+  page?: "library" | "settings" | "queue";
+  surface?: "tools" | "shortcuts" | "search";
 }
 
 const STEPS: TourStep[] = [
@@ -45,7 +47,8 @@ const STEPS: TourStep[] = [
   },
   {
     id: "search",
-    selector: '[data-tour="search"]',
+    selector: '.palette-input',
+    surface: "search",
     title: "Search (almost) anything",
     body: "Ctrl/Command K opens one palette for recordings, pages, themes and actions. Type a name, pick a result, done — no hunting through menus.",
     placement: "bottom",
@@ -53,9 +56,41 @@ const STEPS: TourStep[] = [
   {
     id: "canvas",
     selector: '[data-tour="canvas"]',
-    title: "Batch selection, built in",
-    body: "Hover any row or card to reveal its checkbox. Ctrl/Command+click toggles, Shift+click selects a range, and right-click opens batch actions — play, queue, favorite, playlist — for everything selected.",
+    title: "Your workspace",
+    body: "This area shows the page you choose in the sidebar. In All recordings, use selection checkboxes or right-click supported recordings for available actions.",
     placement: "bottom",
+  },
+  {
+    id: "tag-editor",
+    selector: '.library-toolbar',
+    page: "library",
+    title: "Make a recording your own",
+    body: "In All recordings, right-click a supported local audio file and choose Edit tags and artwork. Adjust its details or cover, then save a copy or review replacing the original with a backup.",
+    placement: "right",
+  },
+  {
+    id: "desktop-sync",
+    selector: '.account-settings-panel',
+    page: "settings",
+    title: "Sync your desktop backup",
+    body: "Sign in, then open Settings → Account & language → Sync desktop backup. Review conflicts before syncing. Audio files stay here; website playlists, favorites and history are separate from this backup.",
+    placement: "right",
+  },
+  {
+    id: "visualizer",
+    selector: '.sound-options-panel .setting-row',
+    page: "settings",
+    title: "Choose your visualizer",
+    body: "In Settings → Sound & playback, choose a visualizer style or None to turn it off. The full player also offers a style selector; the Zen and compact controls cycle the same styles.",
+    placement: "right",
+  },
+  {
+    id: "effects",
+    selector: '.sound-equalizer .audio-effects-presets',
+    page: "settings",
+    title: "Playback effects",
+    body: "Combine reverb, muffling and bass boost, or choose a preset. Slowed + reverb sets a slower playback speed; Off bypasses the effects without changing your files.",
+    placement: "top",
   },
   {
     id: "transport",
@@ -66,28 +101,40 @@ const STEPS: TourStep[] = [
   },
   {
     id: "eq",
-    selector: '[data-tour="player-tools"]',
+    selector: '.sound-equalizer .eq-preset-strip',
+    page: "settings",
     title: "Shape the sound",
     body: "A five-band equalizer with one-tap presets — Nasheed, Duff, Vocal, Warm and more — in Player tools on the mini player, or press E from anywhere.",
     placement: "top",
   },
   {
     id: "queue",
-    selector: '[data-tour="player-tools"]',
+    selector: '.queue-page .page-heading, .queue-page .queue-empty, .queue-page .queue-list-label',
+    page: "queue",
     title: "Up next",
     body: "Open the queue from Player tools, or press Q. In the full player, click any row to jump straight to it, or clear the queue when you're done.",
     placement: "top",
   },
   {
     id: "zen",
-    selector: '[data-tour="player-tools"]',
+    selector: '[data-tour="listening-modes"]',
+    surface: "tools",
     title: "Zen mode",
-    body: "A distraction-free, full-screen listen with the artwork front and center. Open it from Player tools or press Z to enter or leave — Esc glides back too.",
+    body: "Open Zen from Player tools or press Z. On desktop Zen enters fullscreen and restores the previous window state on exit. Its visualizer button cycles styles, including None.",
+    placement: "top",
+  },
+  {
+    id: "compact",
+    selector: '[data-tour="listening-modes"]',
+    surface: "tools",
+    title: "Compact player",
+    body: "Open Compact mini player from Player tools or press P. The app becomes a movable compact window; use its restore button or Esc to return. Pin keeps it above other windows.",
     placement: "top",
   },
   {
     id: "shortcuts",
-    selector: '[data-tour="shortcuts"]',
+    selector: '.shortcut-group',
+    surface: "shortcuts",
     title: "Every shortcut, one key",
     body: "Press ? for the complete list any time. Want this tour again? The compass button beside it — or Ctrl/Command K, then “Take the guided tour” — replays it instantly.",
     placement: "bottom",
@@ -132,6 +179,9 @@ const toRect = (r: DOMRect): Rect => ({
 
 export function AppTour() {
   const [open, setOpen] = useState(false);
+  const page = usePlayer((state) => state.page);
+  const savedNavigation = useRef<Pick<ReturnType<typeof usePlayer.getState>, "page" | "query" | "selection" | "selectionAnchor"> | null>(null);
+  const savedCanvasScroll = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
   const powerSaver = usePlayer((state) => state.powerMode === "power-saver");
   const quietMotion = reducedMotion || powerSaver;
@@ -141,12 +191,18 @@ export function AppTour() {
   const [cardSize, setCardSize] = useState({ w: 340, h: 190 });
   const cardRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
+  const savedSidebarScroll = useRef<{ node: HTMLElement; top: number } | null>(null);
   const rafRef = useRef(0);
 
   const start = useCallback(() => {
-    const available = STEPS.filter((step) => document.querySelector(step.selector));
+    const available = STEPS.filter((step) => step.page || step.surface || document.querySelector(step.selector));
     if (!available.length) return;
+    const { page, query, selection, selectionAnchor } = usePlayer.getState();
+    savedNavigation.current = { page, query, selection, selectionAnchor };
+    savedCanvasScroll.current = document.querySelector<HTMLElement>(".canvas-scroll")?.scrollTop ?? null;
     previousFocus.current = document.activeElement;
+    const sidebarScroll = document.querySelector<HTMLElement>(".sidebar-nav");
+    savedSidebarScroll.current = sidebarScroll ? { node: sidebarScroll, top: sidebarScroll.scrollTop } : null;
     setSteps(available);
     setStepIndex(0);
     setRect(null);
@@ -155,13 +211,24 @@ export function AppTour() {
 
   const close = useCallback(() => {
     markSeen();
+    window.dispatchEvent(new CustomEvent("nasheed-tour-surface", { detail: "" }));
     setOpen(false);
+    if (savedNavigation.current) usePlayer.setState(savedNavigation.current);
+    savedNavigation.current = null;
+    const scrollTop = savedCanvasScroll.current;
+    savedCanvasScroll.current = null;
+    if (scrollTop !== null) requestAnimationFrame(() => requestAnimationFrame(() => {
+      const canvas = document.querySelector<HTMLElement>(".canvas-scroll");
+      if (canvas) canvas.scrollTop = scrollTop;
+    }));
+    if (savedSidebarScroll.current?.node.isConnected) savedSidebarScroll.current.node.scrollTop = savedSidebarScroll.current.top;
+    savedSidebarScroll.current = null;
     const restore = previousFocus.current;
     previousFocus.current = null;
     if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
   }, []);
 
-  // First-run offer — wait for the startup splash to dissolve first.
+  // First-run offer — let the workspace settle before starting the walkthrough.
   useEffect(() => {
     if (seen()) return;
     const timer = window.setTimeout(start, 2400);
@@ -174,6 +241,11 @@ export function AppTour() {
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, [start]);
+
+  useEffect(() => {
+    if (!open) return;
+    window.dispatchEvent(new CustomEvent("nasheed-tour-surface", { detail: steps[stepIndex]?.surface ?? "" }));
+  }, [open, steps, stepIndex]);
 
   // Measure the anchored element; re-measure on resize and any scroll
   // (the canvas scrolls inside an inner container, caught via capture).
@@ -188,17 +260,50 @@ export function AppTour() {
 
   useLayoutEffect(() => {
     if (!open) return;
+    const step = steps[stepIndex];
+    if (step?.page && step.page !== page) {
+      usePlayer.getState().setPage(step.page);
+      return;
+    }
+    const target = document.querySelector<HTMLElement>(step?.selector ?? "");
+    // Items can be clipped by the sidebar scroller. Bring small landmarks into
+    // view before measuring, without scrolling large workspace landmarks.
+    if (target && typeof target.scrollIntoView === "function" && !["sidebar", "canvas"].includes(steps[stepIndex]?.id ?? "")) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+    }
     scheduleMeasure();
+    // Follow layout / sidebar transitions briefly, then stop doing per-frame work.
+    let measureFrames = 0;
+    let followFrame = 0;
+    const follow = () => {
+      // Previewed dialogs and menus may autofocus as they mount. The tour
+      // remains the active modal until it is dismissed.
+      if (cardRef.current && !cardRef.current.contains(document.activeElement)) cardRef.current.focus({ preventScroll: true });
+      const currentTarget = document.querySelector<HTMLElement>(steps[stepIndex]?.selector ?? "");
+      if (steps[stepIndex]?.page && currentTarget) {
+        const bounds = currentTarget.getBoundingClientRect();
+        if (bounds.top < 55 || bounds.top > window.innerHeight - 100) {
+          currentTarget.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        }
+      }
+      scheduleMeasure();
+      if (++measureFrames < 30) followFrame = requestAnimationFrame(follow);
+    };
+    followFrame = requestAnimationFrame(follow);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(scheduleMeasure);
+    if (target) observer?.observe(target);
     const onResize = () => scheduleMeasure();
     const onScroll = () => scheduleMeasure();
     window.addEventListener("resize", onResize);
     document.addEventListener("scroll", onScroll, true);
     return () => {
       cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(followFrame);
+      observer?.disconnect();
       window.removeEventListener("resize", onResize);
       document.removeEventListener("scroll", onScroll, true);
     };
-  }, [open, scheduleMeasure]);
+  }, [open, page, scheduleMeasure, steps, stepIndex]);
 
   // Card size is needed for edge clamping and flip decisions.
   useLayoutEffect(() => {

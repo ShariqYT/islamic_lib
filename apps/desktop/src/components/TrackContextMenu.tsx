@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import {
   ChevronRight,
@@ -15,6 +15,7 @@ import {
   ListX,
   Mic2,
   Play,
+  Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { downloadTrackToDevice } from "../services/downloads";
 import { usePlayer } from "../stores/player";
 import type { Track } from "../types";
 import { Artwork } from "./Artwork";
+import { AudioTagEditor } from "./AudioTagEditor";
 
 /** Native-feeling, nasheed-only actions shown when a track is right-clicked.
  *  When the right-clicked track is part of a multi-selection (more than one
@@ -58,6 +60,10 @@ export function TrackContextMenu({
   const removeTracksFromLibrary = usePlayer((state) => state.removeTracksFromLibrary);
   const favorites = usePlayer((state) => state.favorites);
   const downloads = usePlayer((state) => state.downloads);
+  const [editingTags, setEditingTags] = useState(false);
+  const [editorSession, setEditorSession] = useState(0);
+  const [editorOrigin, setEditorOrigin] = useState<{ left: number; top: number; width: number; height: number }>();
+  const triggerRef = useRef<HTMLElement>(null);
 
   // Resolve against tracks that still exist (a re-scan may have removed some),
   // so batch labels and counts stay truthful.
@@ -190,8 +196,8 @@ export function TrackContextMenu({
   };
 
   return (
-    <ContextMenu.Root onOpenChange={openChange}>
-      <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+    <><ContextMenu.Root onOpenChange={openChange}>
+      <ContextMenu.Trigger asChild ref={triggerRef}>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content
           className="track-context-menu"
@@ -369,6 +375,9 @@ export function TrackContextMenu({
               <ContextMenu.Item className="track-context-item" onSelect={copyTitle}>
                 <Copy size={14} /> Copy title and reciter
               </ContextMenu.Item>
+              {isNativeDesktop && track.source !== "online" && track.source !== "download" && track.path && /\.(mp3|flac|m4a|ogg|opus|wav)$/i.test(track.path) && (
+                <ContextMenu.Item className="track-context-item" onSelect={(event) => { const rect = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect(); setEditorOrigin(rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : undefined); setEditorSession((value) => value + 1); setEditingTags(true); }}><Pencil size={14} /> Edit tags and artwork…</ContextMenu.Item>
+              )}
               {canReveal && (
                 <ContextMenu.Item className="track-context-item" onSelect={revealInFolder}>
                   <FolderOpen size={15} /> Reveal in folder
@@ -432,6 +441,6 @@ export function TrackContextMenu({
           )}
         </ContextMenu.Content>
       </ContextMenu.Portal>
-    </ContextMenu.Root>
+    </ContextMenu.Root>{editorSession > 0 && <AudioTagEditor key={editorSession} open={editingTags} sourceRect={editorOrigin} returnFocus={() => triggerRef.current?.focus()} track={track} onClose={() => setEditingTags(false)} />}</>
   );
 }

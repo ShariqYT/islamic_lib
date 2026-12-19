@@ -58,6 +58,7 @@ import { usePlayer } from "../stores/player";
 import { Modal } from "../components/ui/modal";
 import type { PageId, PowerMode, Track } from "../types";
 import { themes, surfaceMaterials } from "../lib/themes";
+import { detectGraphicsProfile } from "../lib/graphicsRecommendation";
 import { VISUALIZER_MODES, VISUALIZER_FPS } from "../lib/visualizer";
 import { useMonitorRefreshRate } from "../lib/refreshRate";
 import { TrackCard, TrackList } from "../components/Media";
@@ -77,6 +78,8 @@ import { Avatar } from "../components/Avatar";
 import { isNativeDesktop } from "../services/adapters";
 import { prayerMethods, prayerPlaces } from "../services/worship";
 import { notify } from "../services/api";
+import { refreshAccountFavorites } from "../services/manual-favorites-sync";
+import { DesktopSyncControl } from "../components/DesktopSyncControl";
 import { formatTime, matchesSearchQuery, matchesTrackQuery } from "../lib/format";
 
 // Route-level pages are code-split: the core home/library experience ships in
@@ -1419,6 +1422,19 @@ function AccountSettingsRow() {
   const accountAvatar = usePlayer((s) => s.accountAvatar);
   const unread = usePlayer((s) => s.unreadNotifications);
   const setPage = usePlayer((s) => s.setPage);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+  useEffect(() => { setSyncMessage(""); }, [signedInEmail]);
+  const refreshFavorites = async () => {
+    setSyncing(true);
+    setSyncMessage("");
+    try {
+      const count = await refreshAccountFavorites();
+      setSyncMessage(`Fetched ${count} account favorite${count === 1 ? "" : "s"}.`);
+    } catch (error) {
+      setSyncMessage(error instanceof Error ? error.message : "Could not fetch favorites. Please try again.");
+    } finally { setSyncing(false); }
+  };
   return (
     <div className="account-settings-content">
       <div className="account-settings-identity">
@@ -1430,7 +1446,15 @@ function AccountSettingsRow() {
           {signedInEmail && unread > 0 && <small>{unread} unread notification{unread === 1 ? "" : "s"}</small>}
         </div>
       </div>
-      <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Stream the catalog and sync favorites, playlists and history with your account."}</p>
+      <p className="account-settings-description">{signedInEmail ? "Manage your profile, notifications and account connection." : "Sign in to stream the catalog and use the desktop backup and account features."}</p>
+      {signedInEmail && <DesktopSyncControl />}
+      {signedInEmail && <div className="account-settings-sync">
+        <p className="account-settings-description">Fetch online favorites from your account. This only adds favorites on this device; it does not upload local files, settings or playlists, or remove favorites.</p>
+        <Button size="sm" variant="ghost" onClick={() => void refreshFavorites()} disabled={syncing}>
+          <RotateCcw size={14} /> {syncing ? "Fetching favorites…" : "Fetch account favorites"}
+        </Button>
+        {syncMessage && <p role="status" className="account-settings-description">{syncMessage}</p>}
+      </div>}
       <Button size="sm" variant={signedInEmail ? "ghost" : "default"} onClick={() => setPage("account")}>
         <CircleUserRound size={14} /> {signedInEmail ? "Manage account" : "Sign in"} <ChevronRight size={14} aria-hidden="true" />
       </Button>
@@ -1685,6 +1709,10 @@ function SettingsPage() {
                 ))}
               </div>
             </div>
+            <div className="graphics-auto">
+              <p>New installs choose an initial profile from available graphics information. Detection may be unavailable or report an integrated GPU on hybrid systems. You can choose any profile.</p>
+              <button type="button" onClick={() => setPowerMode(detectGraphicsProfile())}>Use recommended profile</button>
+            </div>
 
             <div className="setting-row">
               <div className="label"><b>Interface appearance</b><small>System follows your OS; light and dark pin one mode</small></div>
@@ -1848,7 +1876,7 @@ function SettingsPage() {
             <div className="settings-group-title">
               <span className="eyebrow">ACCOUNT &amp; LANGUAGE</span>
               <h2><span className="settings-group-icon"><CircleUserRound size={15} /></span> Your IslamicLib account</h2>
-              <p>Sign in once to stream the catalog, save downloads and sync favorites, playlists and history with the website.</p>
+              <p>Sign in to stream the catalog, save downloads and manage your desktop backup.</p>
             </div>
             <div className="account-language-grid">
               <div className="settings-subpanel account-settings-panel"><div className="settings-subhead"><div><span className="eyebrow">YOUR ACCOUNT</span><h3>Account connection</h3></div></div><AccountSettingsRow /></div>

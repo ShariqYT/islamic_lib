@@ -295,7 +295,7 @@ export function Stage({
           state.toggleMiniPlayer();
           return;
         case "z":
-          if (state.zenMode) return; // ZenMode registers its own exit keys
+          if (state.zenMode || state.miniPlayer) return; // Restore the compact window before entering Zen.
           e.preventDefault();
           state.toggleZenMode();
           return;
@@ -341,6 +341,7 @@ export function Stage({
         className={`sidebar-item ${page === item.id ? "active" : ""}`}
         onClick={() => go(item.id)}
         aria-label={item.label}
+        data-tour={item.id === "library" ? "library-nav" : undefined}
         aria-current={page === item.id ? "page" : undefined}
       >
         {page === item.id && (
@@ -369,7 +370,7 @@ export function Stage({
   );
 
   return (
-    <div className={`app ${collapsed ? "app-collapsed" : ""}`}>
+    <div className={`app app-launch ${collapsed ? "app-collapsed" : ""}`}>
       <WindowChrome />
       <aside className="sidebar" aria-label="Primary navigation" data-tour="sidebar">
         <div className="sidebar-brand">
@@ -448,6 +449,7 @@ export function Stage({
             className={`sidebar-item sidebar-item-foot ${page === "settings" ? "active" : ""}`}
             onClick={() => go("settings")}
             aria-label="Settings"
+            data-tour="settings-nav"
             aria-current={page === "settings" ? "page" : undefined}
           >
             <span className="sidebar-item-icon">

@@ -8,7 +8,10 @@ import { usePlayer } from "../../stores/player";
 type Props = {
   open: boolean;
   onClose: () => void;
-  sourceSelector: string;
+  sourceSelector?: string;
+  sourceRect?: { left: number; top: number; width: number; height: number };
+  returnFocus?: () => void;
+  sourceLabel?: string;
   title: string;
   label?: string;
   icon?: ReactNode;
@@ -23,7 +26,8 @@ export function GooeyModal({ open, ...props }: Props) {
   const quietMotion = reducedMotion || powerSaver;
   const closeRef = useRef(props.onClose);
   closeRef.current = () => {
-    document.querySelector<HTMLElement>(props.sourceSelector)?.focus();
+    if (props.returnFocus) props.returnFocus();
+    else if (props.sourceSelector) document.querySelector<HTMLElement>(props.sourceSelector)?.focus();
     props.onClose();
   };
   useEffect(() => {
@@ -56,11 +60,11 @@ export function GooeyModal({ open, ...props }: Props) {
   );
 }
 
-function GooeyModalSurface({ onClose, sourceSelector, title, label, icon, width, children, quietMotion }: Omit<Props, "open"> & { quietMotion: boolean }) {
+function GooeyModalSurface({ onClose, sourceSelector, sourceRect, sourceLabel, title, label, icon, width, children, quietMotion }: Omit<Props, "open"> & { quietMotion: boolean }) {
   const isPresent = useIsPresent();
   const panelRef = useRef<HTMLDivElement>(null);
   const [panelHeight, setPanelHeight] = useState(0);
-  const [source] = useState(() => document.querySelector<HTMLElement>(sourceSelector)?.getBoundingClientRect());
+  const [source] = useState(() => sourceRect ?? (sourceSelector ? document.querySelector<HTMLElement>(sourceSelector)?.getBoundingClientRect() : undefined));
   useEffect(() => {
     const panel = panelRef.current;
     if (!panel) return;
@@ -86,6 +90,7 @@ function GooeyModalSurface({ onClose, sourceSelector, title, label, icon, width,
       <motion.div className="gooey-modal-dim" aria-hidden="true"
         variants={{ hidden: { opacity: 0 }, visible: { opacity: 1 } }}
         transition={{ duration: quietMotion ? 0 : 0.3 }} />
+      {sourceLabel && source && !quietMotion && <motion.div aria-hidden="true" className="gooey-modal-source" style={{ left: source.left, top: source.top, width: source.width, height: source.height }} initial={{ opacity: 1 }} animate={{ opacity: 0, transition: { duration: .16, delay: .12 } }} exit={{ opacity: [0, 1, 0], transition: { duration: .48, times: [0, .68, 1] } }}>{sourceLabel}</motion.div>}
       <motion.div ref={panelRef} className="app-modal gooey-modal" role="dialog" aria-modal="true"
         aria-label={label ?? title} aria-hidden={!isPresent || undefined}
         style={{ width: `min(${width}px, calc(100vw - 32px))` }} onPointerDown={(event) => event.stopPropagation()}

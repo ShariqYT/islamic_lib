@@ -32,7 +32,7 @@ if errorlevel 1 (
 if not exist "dist-releases" mkdir "dist-releases"
 
 echo Checking installers and build versions for %TAG%...
-node -e "const d=require('./apps/desktop/src-tauri/tauri.conf.json').version,m=require('./apps/mobile/src-tauri/tauri.conf.json').version,v=process.argv[1];if(d!==v||m!==v){console.error('ERROR: App configuration versions must match the release version.');process.exit(1)}" "%VERSION%" || exit /b 1
+node scripts\check-release-versions.cjs "%VERSION%" || exit /b 1
 set "EXE=dist-releases\IslamicLib-Windows-Setup.exe"
 set "MSI=dist-releases\IslamicLib-Windows.msi"
 set "APK=dist-releases\IslamicLib-Tauri-Android-latest.apk"
@@ -42,12 +42,7 @@ for %%F in ("!EXE!" "!MSI!" "!APK!" "dist-releases\windows-build-version.txt" "d
     exit /b 1
   )
 )
-set "WINDOWS_BUILT="
-set "ANDROID_BUILT="
-set /p WINDOWS_BUILT=<"dist-releases\windows-build-version.txt"
-set /p ANDROID_BUILT=<"dist-releases\tauri-android-build-version.txt"
-if not "!WINDOWS_BUILT!"=="!VERSION!" ( echo ERROR: Windows installer marker does not match %TAG%. Rebuild Windows. & exit /b 1 )
-if not "!ANDROID_BUILT!"=="!VERSION!" ( echo ERROR: Android installer marker does not match %TAG%. Rebuild Android. & exit /b 1 )
+node scripts\check-release-versions.cjs "%VERSION%" --markers || exit /b 1
 set "VERSIONED_APK=dist-releases\IslamicLib-Tauri-Android-v%VERSION%-arm64.apk"
 if not exist "!VERSIONED_APK!" ( echo ERROR: Missing versioned Tauri Android APK. Rebuild Android. & exit /b 1 )
 set "FILES="!EXE!" "!MSI!" "!APK!" "!VERSIONED_APK!""

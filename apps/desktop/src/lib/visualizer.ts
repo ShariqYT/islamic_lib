@@ -4,6 +4,7 @@
  * full-screen player style select.
  */
 export const VISUALIZER_MODES = [
+  "None",
   "Spectrum",
   "Mirror",
   "Waveform",

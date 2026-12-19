@@ -15,7 +15,8 @@ import { privatePathPrefixes, resolveSiteUrl } from "@/lib/seo/site";
  */
 export default function robots(): MetadataRoute.Robots {
   const base = resolveSiteUrl();
-  const allow = ["/"];
+  // Narrow exception: only published track artwork, not other catalog APIs.
+  const allow = ["/", "/api/catalog/tracks/*/artwork$"];
   // Cover both the exact route and its descendants without blocking public
   // neighbours such as /creators when /creator is private.
   const disallow = privatePathPrefixes.flatMap((prefix) => {
@@ -33,7 +34,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         // Answer engines that respect attribution.
         userAgent: ["GPTBot", "ChatGPT-User", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Claude-User", "Google-Extended", "Applebot-Extended", "Amazonbot"],
-        allow: ["/", "/llms.txt", "/llms-full.txt", "/rss.xml"],
+        allow: [...allow, "/llms.txt", "/llms-full.txt", "/rss.xml"],
         disallow,
       },
       {

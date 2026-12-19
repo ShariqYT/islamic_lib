@@ -209,9 +209,9 @@ export function ExpandedStage() {
                 <h1 title={track.title}>{track.title}</h1>
                 <p className="expanded-reciter">{track.reciter} <span>·</span> {track.album}</p>
 
-                <div className="now-playing-visualizer" aria-hidden="true">
+                {viz !== "None" && <div className="now-playing-visualizer" aria-hidden="true">
                   <AudioVisualizer playing={playing && !zenMode && !miniPlayer} mode={viz} native={isNativeDesktop} quality={visualizerQuality} fps={visualizerFps} />
-                </div>
+                </div>}
                 <div className="seek-bar expanded-seek">
                   <SeekBar duration={track.duration} ariaLabel="Playback position" className="seekbar--expanded" />
                   <div className="seek-times">
